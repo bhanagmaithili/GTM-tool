@@ -113,3 +113,17 @@ class BeaconFactsRecord(Base):
     note: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class RepTemplateRecord(Base):
+    """A rep's own wording for one kind of message (Sales Library > My templates; Rakesh, 12 Nov). ``personalized`` on: the writer follows it for
+    that rep. Off: the team's default in Settings > Prompts, as before. It isn't a row of the sheet, so the sync never touches it."""
+
+    __tablename__ = "rep_template"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(60))
+    text: Mapped[str] = mapped_column(Text, default="")
+    personalized: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

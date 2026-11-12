@@ -9,6 +9,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, ErrorState, Field, Input, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { MyTemplates } from "./MyTemplates";
 
 function Items({ rows }: { rows: LibraryRow[] }) {
   return (
@@ -82,7 +83,7 @@ function Summary({ view }: { view: LibraryPage }) {
 }
 
 /** The master link, the cached copy agents read, and what's broken (spec 33.15, 33.16). */
-export function SalesLibrarySection({ canEdit }: SectionProps) {
+export function SalesLibrarySection({ canEdit, me }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetSalesLibrary({ query: { refetchInterval: (state) => (state.state.data?.sync_pending ? 5_000 : false) } });
   const [link, setLink] = useState("");
@@ -157,6 +158,9 @@ export function SalesLibrarySection({ canEdit }: SectionProps) {
                 Proof points ({view.proof_points.length})
               </TabsTrigger>
               <TabsTrigger value="log">Change log</TabsTrigger>
+              <TabsTrigger value="mine" data-tour="my-templates-tab">
+                My templates
+              </TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="items">
@@ -174,6 +178,9 @@ export function SalesLibrarySection({ canEdit }: SectionProps) {
                 </li>
               ))}
             </ul>
+          </TabsContent>
+          <TabsContent value="mine">
+            <MyTemplates readOnly={Boolean(me.impersonated_by)} />
           </TabsContent>
         </Tabs>
       </SettingsCard>

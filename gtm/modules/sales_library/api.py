@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from gtm.modules.sales_library import service
+from gtm.modules.sales_library import my_templates, service
 from gtm.modules.sales_library.service import FactsChange, FactsPage, LibraryChange, LibraryPage
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -26,6 +26,18 @@ async def change_sales_library(body: LibraryChange, session: DbSession, actor: C
 async def sync_sales_library(session: DbSession, actor: CurrentActor) -> LibraryPage:
     """Sync now: the worker reads the sheet within a minute, with your Google access."""
     return await service.request_sync(session, actor, utc_now_naive())
+
+
+@router.get("/sales-library/my-templates", response_model=my_templates.TemplatesPage)
+async def get_my_templates(session: DbSession, actor: CurrentActor) -> my_templates.TemplatesPage:
+    """Your own wording for each kind of deal-cycle email and campaign reply, beside the team's default."""
+    return await my_templates.page(session, actor)
+
+
+@router.put("/sales-library/my-templates/{kind}", response_model=my_templates.TemplatesPage)
+async def save_my_template(kind: str, body: my_templates.TemplateChange, session: DbSession, actor: CurrentActor) -> my_templates.TemplatesPage:
+    """Save your wording for one kind, and whether the writer follows it (Personalized) or the default."""
+    return await my_templates.save(session, actor, kind, body, utc_now_naive())
 
 
 @router.get("/beacon-facts", response_model=FactsPage)

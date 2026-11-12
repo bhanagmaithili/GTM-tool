@@ -28,7 +28,9 @@ import type {
   FactsPage,
   HTTPValidationError,
   LibraryChange,
-  LibraryPage
+  LibraryPage,
+  TemplateChange,
+  TemplatesPage
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -377,6 +379,180 @@ export const useChangeSalesLibrary = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getChangeSalesLibraryMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Your own wording for each kind of deal-cycle email and campaign reply, beside the team's default.
+ * @summary Get My Templates
+ */
+export const getGetMyTemplatesUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-library/my-templates`
+}
+
+export const getMyTemplates = async ( options?: RequestInit): Promise<TemplatesPage> => {
+  
+  return apiFetch<TemplatesPage>(getGetMyTemplatesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMyTemplatesQueryKey = () => {
+    return [
+    `/api/v2/sales-library/my-templates`
+    ] as const;
+    }
+
+    
+export const getGetMyTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof getMyTemplates>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyTemplatesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyTemplates>>> = ({ signal }) => getMyTemplates({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof getMyTemplates>>>
+export type GetMyTemplatesQueryError = unknown
+
+
+export function useGetMyTemplates<TData = Awaited<ReturnType<typeof getMyTemplates>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof getMyTemplates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyTemplates<TData = Awaited<ReturnType<typeof getMyTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof getMyTemplates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyTemplates<TData = Awaited<ReturnType<typeof getMyTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get My Templates
+ */
+
+export function useGetMyTemplates<TData = Awaited<ReturnType<typeof getMyTemplates>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyTemplates>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyTemplatesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save your wording for one kind, and whether the writer follows it (Personalized) or the default.
+ * @summary Save My Template
+ */
+export const getSaveMyTemplateUrl = (kind: string,) => {
+
+
+  
+
+  return `/api/v2/sales-library/my-templates/${kind}`
+}
+
+export const saveMyTemplate = async (kind: string,
+    templateChange: TemplateChange, options?: RequestInit): Promise<TemplatesPage> => {
+  
+  return apiFetch<TemplatesPage>(getSaveMyTemplateUrl(kind),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateChange,)
+  }
+);}
+
+
+
+
+export const getSaveMyTemplateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyTemplate>>, TError,{kind: string;data: TemplateChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMyTemplate>>, TError,{kind: string;data: TemplateChange}, TContext> => {
+
+const mutationKey = ['saveMyTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMyTemplate>>, {kind: string;data: TemplateChange}> = (props) => {
+          const {kind,data} = props ?? {};
+
+          return  saveMyTemplate(kind,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMyTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof saveMyTemplate>>>
+    export type SaveMyTemplateMutationBody = TemplateChange
+    export type SaveMyTemplateMutationError = HTTPValidationError
+
+    /**
+ * @summary Save My Template
+ */
+export const useSaveMyTemplate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyTemplate>>, TError,{kind: string;data: TemplateChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMyTemplate>>,
+        TError,
+        {kind: string;data: TemplateChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveMyTemplateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

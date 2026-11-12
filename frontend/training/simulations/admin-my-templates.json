@@ -1,0 +1,45 @@
+{
+  "id": "admin-my-templates",
+  "title": "My templates: Default and Personalized (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v5.00-my-wording",
+  "version": "v5.00-my-wording",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/sales-library"
+  ],
+  "summary": "Keep your own wording for deal-cycle emails and replies, and choose Default or Personalized.",
+  "learned": [
+    "Where My templates is",
+    "What Personalized on and off do",
+    "How to change one email only",
+    "That you can make your own campaign"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/sales-library",
+      "target": "my-templates-tab",
+      "text": "Settings, Sales Library has a new tab: My templates. Open it.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "my-templates-list",
+      "text": "There is one row for each kind of deal-cycle email, such as the intro, the follow-ups, a reschedule and the minutes, plus the reply to their email and a reply in a campaign. Each shows the team's default. Write your own wording in the box and switch Personalized on. From then on, drafts of that kind that you send are written in your wording, filled in for the person and the deal. Switch it off and they are written from the default again. Your wording is kept either way. Each rep writes only their own.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "To change one email only, edit it on its card before it goes; your template is not changed. For campaigns you do not need a template: in Sequences, press New sequence, or Duplicate a shared one, write each step your way and publish it. It is then in your list when you start a campaign. The default for each kind is still the prompt in Settings, Prompts, which admins edit. A rep's wording is added to it for the writer, so the team's rules and Beacon facts still apply. The first draft of a campaign reply is written by the reply agent and does not use it yet; it applies when the rep presses Regenerate.",
+      "action": "next"
+    }
+  ]
+}
