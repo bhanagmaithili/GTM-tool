@@ -41,7 +41,7 @@ async def _day(session: AsyncSession, actor: Actor, tz: str) -> list[str]:
     if d.meetings:
         lines.append("Meetings today: " + "; ".join(f"[{m.title}](/meetings/{m.id}) at {m.at:%H:%M} UTC" for m in d.meetings[:TOP]) + ".")
     if d.to_close:
-        lines.append(f"{len(d.to_close)} of their meetings from the last three days have no outcome logged.")
+        lines.append(f"{len(d.to_close)} of their meetings from the last six weeks have no outcome logged.")
     if d.followups:
         lines.append(f"{len(d.followups)} follow-ups due: " + ", ".join(f"[{f.prospect.name}](/prospects/{f.prospect.id})" for f in d.followups[:TOP]) + ".")
     if d.replies:

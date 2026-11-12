@@ -357,7 +357,7 @@ async def test_admins_can_open_a_teammates_day_and_reps_cannot(api, db_session):
     assert response.status_code == 200 and response.json()["person"]["id"] == str(rep)
 
 
-async def test_meetings_that_ended_without_an_outcome_are_asked_about_for_three_days(api, db_session):
+async def test_meetings_that_ended_without_an_outcome_are_asked_about_until_the_rep_answers(api, db_session):
     me = await make_user(db_session, role="ae")
     now = utc_now_naive()
 
@@ -368,12 +368,20 @@ async def test_meetings_that_ended_without_an_outcome_are_asked_about_for_three_
     ended = await meeting("Ended this morning", scheduled_at=now - timedelta(hours=3))
     await meeting("Still going", scheduled_at=now - timedelta(minutes=20))
     await meeting("Held", scheduled_at=now - timedelta(hours=5), status="completed")
-    await meeting("Last week", scheduled_at=now - timedelta(days=5))
+    last_week = await meeting("Last week", scheduled_at=now - timedelta(days=5))
+    old = await meeting("Last month", scheduled_at=now - timedelta(days=30))
+    await meeting("Months ago", scheduled_at=now - timedelta(days=60))
+    await meeting("Moved already", scheduled_at=now - timedelta(days=10), status="rescheduled")
     await meeting("Internal sync", scheduled_at=now - timedelta(hours=4), is_internal=True)
 
     body = (await _my_day(api, me, "ae")).json()
 
-    assert [m["id"] for m in body["to_close"]] == [str(ended)]
+    assert [m["id"] for m in body["to_close"]] == [str(ended), str(last_week), str(old)]  # newest first; answered and very old ones are not asked
+
+    # The rep's answer is final and the meeting is never asked about again.
+    await db_session.execute(text("UPDATE meetings SET status = 'no_show', outcome_source = 'manual' WHERE id = :id"), {"id": old})  # what the rep's answer writes
+    await db_session.commit()
+    assert [m["id"] for m in (await _my_day(api, me, "ae")).json()["to_close"]] == [str(ended), str(last_week)]
 
 
 async def test_first_meetings_waiting_on_my_call_for_the_sales_plan_are_listed_until_i_mark_them(api, db_session):

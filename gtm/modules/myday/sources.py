@@ -80,9 +80,11 @@ LEAD_WINDOW = timedelta(days=7)
 REPLY_WINDOW = timedelta(days=3)
 SUGGESTION_WINDOW = timedelta(days=14)
 LIST_CAP = 100
-# A meeting counts as over an hour after it starts; its outcome is asked for over the next three days.
+# A meeting counts as over an hour after it starts. Its outcome is asked for until the rep answers, back to six weeks: nothing
+# changes without that answer, and an old one is no longer a first meeting the plan could count.
 ENDED = timedelta(hours=1)
-CLOSE_WINDOW = timedelta(days=3)
+CLOSE_WINDOW = timedelta(days=42)
+CLOSE_CAP = 50
 LINK_AHEAD = timedelta(days=7)
 LINK_BEHIND = timedelta(days=14)
 
@@ -193,11 +195,11 @@ async def meetings(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[
 
 
 async def to_close(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
-    """Your meetings from the last few days that ended with nothing logged: say what happened while it's fresh."""
+    """Your meetings from the last six weeks that ended with nothing logged: say what happened (held, no-show or moved). It stays until you do."""
     m = _meetings
     window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now - ENDED)
     query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.not_in(hold_ids()), await _in_it(session, me))
-    return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at.desc()).limit(10))).all()]
+    return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at.desc()).limit(CLOSE_CAP))).all()]
 
 
 async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:

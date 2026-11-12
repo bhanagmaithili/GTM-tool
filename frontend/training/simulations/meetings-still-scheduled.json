@@ -1,0 +1,35 @@
+{
+  "id": "meetings-still-scheduled",
+  "title": "Say how an old meeting went",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.85-stale-meetings",
+  "version": "v4.85-stale-meetings",
+  "duration_min": 1,
+  "sandbox": "my_day_stale_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "A meeting that ended with nothing logged stays on My day until you say what happened.",
+  "learned": [
+    "Where a meeting that never got an outcome shows up",
+    "How to answer Held, No-show or Rescheduled"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-row-log_outcome",
+      "text": "A meeting that ended with nothing logged stays here as \"How did it go?\", for up to six weeks. Choose Held, or open the arrow for No-show or Rescheduled. Your answer is final and the meeting is never asked about again.",
+      "action": "next"
+    }
+  ]
+}
