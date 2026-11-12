@@ -93,3 +93,7 @@ export function recordHref(record: { type: string; id: string }): string {
 
 // A campaign's tasks are decided on Review & send, where the choices are.
 export const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch", "pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact", "reply_opted_out", "scheduled_held"]);
+
+// A reminder about a place in the app, not about a record: where it opens.
+const ACTION_HREFS: Record<string, string> = { overdue_followups: "/review-send#review-overdue-section" };
+export const actionHref = (action?: string | null): string | undefined => (action ? ACTION_HREFS[action] : undefined);

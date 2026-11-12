@@ -175,3 +175,13 @@ describe("campaign steps", () => {
     expect(screen.getByRole("link", { name: "Sort it out" })).toHaveAttribute("href", "#delivery-step-d9");
   });
 });
+
+describe("a reminder about overdue follow-ups", () => {
+  it("opens the Overdue section of Review & send", () => {
+    const task = { id: "t9", title: "4 follow-ups are overdue and waiting for your approval", status: "open", kind: "task", due_at: "2026-11-02T14:00:00Z", prospect: null, record: null, step: null, recommended_action: "overdue_followups", can_manage: true };
+    show({ kind: "task", source: task } as never);
+
+    expect(screen.getByText("4 follow-ups are overdue and waiting for your approval")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/review-send#review-overdue-section");
+  });
+});

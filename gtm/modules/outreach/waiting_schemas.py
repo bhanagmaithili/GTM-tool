@@ -21,5 +21,6 @@ class WaitingSummary(BaseModel):
     follow_ups: int = Field(description="Of that, the follow-ups already due today.")
     new_a_day: int = Field(description="New people that leaves room to start in a day.")
     days_to_clear: int | None = Field(None, description="About how many days until the last waiting person starts at this pace. Empty when nobody can start.")
+    no_longer_holding: int = Field(0, description="Overdue follow-ups still waiting for the rep's approval that no longer hold room: more than 3 workspace days past due.")
     link: str = Field(description="Where the limits are changed.")
     link_label: str

@@ -49,16 +49,23 @@ def one_reason(*, fit_note: str | None, hold: Any, sequence_live: bool, sequence
     return None
 
 
+def no_longer_holding(count: int) -> str:
+    """The sentence about overdue follow-ups that stopped holding room, or nothing when there are none."""
+    if not count:
+        return ""
+    return f" {count:,} overdue {'follow-up no longer holds' if count == 1 else 'follow-ups no longer hold'} room."
+
+
 async def summarise(session: AsyncSession, rep: uuid.UUID, conf: dict[str, Any], now: datetime, waiting: int) -> WaitingSummary | None:
     """What a rep's room comes to, and how long the people waiting for it take to clear at this pace."""
     if not waiting:
         return None
-    per_day, followups, started, limit = await capacity.day_numbers(session, rep, conf, now)
+    per_day, followups, started, limit, lapsed = await capacity.day_numbers(session, rep, conf, now)
     new_a_day = max(per_day - followups, 0)
     if isinstance(limit, int):
         new_a_day = min(new_a_day, limit)
     days = math.ceil(waiting / new_a_day) if new_a_day else None
-    people = f"{waiting:,} {'person' if waiting == 1 else 'people'} waiting for room."
+    people = f"{waiting:,} {'person' if waiting == 1 else 'people'} waiting for room.{no_longer_holding(lapsed)}"
     if per_day <= 0:
         note = f"{people} None of your inboxes can send today ({await inbox_trouble(session, rep, conf, now)}), so nobody starts until one can."
     elif new_a_day <= 0:
@@ -67,7 +74,7 @@ async def summarise(session: AsyncSession, rep: uuid.UUID, conf: dict[str, Any],
         capped = f", and your workspace starts at most {limit:,} new people a day" if isinstance(limit, int) and limit <= max(per_day - followups, 0) else ""
         note = (f"{people} Your inboxes send {per_day:,} a day; follow-ups due take {followups:,} of that, so about {new_a_day:,} new {'person starts' if new_a_day == 1 else 'people start'} a day{capped}. "
                 f"At this pace the last one starts in about {days:,} {'day' if days == 1 else 'days'}.")
-    return WaitingSummary(note=note, per_day=per_day, follow_ups=followups, new_a_day=new_a_day, days_to_clear=days, link=SETTING_LINK, link_label="Change an inbox's cap or warm-up date")
+    return WaitingSummary(note=note, per_day=per_day, follow_ups=followups, new_a_day=new_a_day, days_to_clear=days, no_longer_holding=lapsed, link=SETTING_LINK, link_label="Change an inbox's cap or warm-up date")
 
 
 async def split(session: AsyncSession, rep: uuid.UUID, conf: dict[str, Any], now: datetime, queued: list[Any]) -> tuple[int, list[WaitingHeld], WaitingSummary | None]:

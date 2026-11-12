@@ -19,6 +19,8 @@ export interface WaitingSummary {
   link_label: string;
   /** New people that leaves room to start in a day. */
   new_a_day: number;
+  /** Overdue follow-ups still waiting for the rep's approval that no longer hold room: more than 3 workspace days past due. */
+  no_longer_holding?: number;
   /** The whole sentence, in the rep's words: how many wait, what the inboxes send, and about how long at this pace. */
   note: string;
   /** What the rep's inboxes can send today. */

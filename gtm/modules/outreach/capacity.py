@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import inbox_limits
@@ -16,6 +16,10 @@ from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRe
 from gtm.modules.sequences.vocabulary import OPEN_RUN, outreach_settings
 
 _e = EnrollmentRecord
+# A follow-up that's the rep's to act on holds room on the day it's due and for this many workspace days after. Past that
+# it stops holding back new people: it stays on Review & send, and still goes out when the rep approves it.
+ROOM_DAYS = 3
+REPS_TO_ACT = ("waiting", "attention")
 
 
 def timezone_for(contact: Any, account: Any) -> str | None:
@@ -37,21 +41,36 @@ async def daily_capacity(session: AsyncSession, rep_id: uuid.UUID, conf: dict[st
 
 
 async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
-    per_day, followups, started, limit = await day_numbers(session, rep_id, conf, now)
+    per_day, followups, started, limit, _lapsed = await day_numbers(session, rep_id, conf, now)
     room = per_day - followups - started
     return min(room, limit - started) if isinstance(limit, int) else room
 
 
-async def day_numbers(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> tuple[int, int, int, Any]:
-    """What room_today is made of: what the inboxes can send today, follow-ups due, people started today, and the new-people limit if one is set."""
-    tz = timing.zone(conf.get("workspace_timezone"))
-    start = timing.day_start(now, tz)
-    end = start + timedelta(days=1)
-    followups = await session.scalar(
-        select(func.count()).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
-        .where(_e.sender_id == rep_id, _e.status == "active", SequenceRecord.reviewed.is_(True), RunRecord.kind == "email", RunRecord.status.in_(OPEN_RUN), RunRecord.due_at < end, _e.enrolled_at < start)
-    ) or 0  # fmt: skip
+def day_bounds(conf: dict[str, Any], now: datetime) -> tuple[datetime, datetime]:
+    """Where the workspace's day starts and ends."""
+    start = timing.day_start(now, timing.zone(conf.get("workspace_timezone")))
+    return start, start + timedelta(days=1)
+
+
+def followups_due(start: datetime) -> tuple[Any, ...]:
+    """On step runs joined to their enrollment and sequence: the email follow-ups still open and due by the end of the day that starts at ``start``."""
+    return (_e.status == "active", SequenceRecord.reviewed.is_(True), RunRecord.kind == "email", RunRecord.status.in_(OPEN_RUN), RunRecord.due_at < start + timedelta(days=1), _e.enrolled_at < start)
+
+
+def lapsed(start: datetime) -> Any:
+    """Of those, the ones waiting on the rep for more than ROOM_DAYS workspace days: they no longer hold room. One already approved and on its way always does."""
+    return and_(RunRecord.status.in_(REPS_TO_ACT), RunRecord.due_at < start - timedelta(days=ROOM_DAYS))
+
+
+async def day_numbers(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> tuple[int, int, int, Any, int]:
+    """What room_today is made of: what the inboxes can send today, follow-ups due that hold room, people started today, the new-people limit if one is set,
+    and the overdue follow-ups that no longer hold room. Read as it's counted: no step is changed, skipped or ended."""
+    start, _end = day_bounds(conf, now)
+    followups, no_longer = (await session.execute(
+        select(func.count().filter(not_(lapsed(start))), func.count().filter(lapsed(start))).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+        .where(_e.sender_id == rep_id, *followups_due(start))
+    )).one()  # fmt: skip
     started = await session.scalar(
         select(func.count()).select_from(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(_e.sender_id == rep_id, _e.status == "active", SequenceRecord.reviewed.is_(True), _e.enrolled_at >= start)
     ) or 0  # fmt: skip
-    return await daily_capacity(session, rep_id, conf, now), followups, started, outreach_settings(conf).get("new_per_day")
+    return await daily_capacity(session, rep_id, conf, now), followups, started, outreach_settings(conf).get("new_per_day"), no_longer

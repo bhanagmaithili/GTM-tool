@@ -33,4 +33,15 @@ describe("What the room comes to", () => {
     expect(screen.getByText(/about 18 new people start a day/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Change an inbox's cap or warm-up date" }).getAttribute("href")).toBe("/settings/inboxes");
   });
+
+  it("shows the note as it comes, with the overdue follow-ups that stopped holding room", () => {
+    const note = "12 people waiting for room. 3 overdue follow-ups no longer hold room. Your inboxes send 70 a day; follow-ups due take 52 of that, so about 18 new people start a day. At this pace the last one starts in about 1 day.";
+    const summary = { note, per_day: 70, follow_ups: 52, new_a_day: 18, days_to_clear: 1, no_longer_holding: 3, link: "/settings/inboxes", link_label: "Change an inbox's cap or warm-up date" };
+    render(
+      <MemoryRouter>
+        <WaitingSummaryLine summary={summary} waiting={12} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/3 overdue follow-ups no longer hold room\. Your inboxes send 70 a day/)).toBeTruthy();
+  });
 });
