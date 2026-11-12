@@ -18,7 +18,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     handled = await signals.scan(session, now) if allowed else 0
     planned = await drafter.plan(session, now, allowed=allowed)
     returned = await linkedin_queue.sweep(session, now)
-    returned += await linkedin_seen.reconcile(session, now)
+    returned += await linkedin_seen.sweep(session, now)
     returned += await linkedin_verify.reconcile(session, now)
     returned += await linkedin_verify.expire(session, now)
     held = await scheduled_held.sweep(session, now)

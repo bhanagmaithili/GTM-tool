@@ -164,3 +164,53 @@ async def test_one_invitation_marks_only_the_earliest_connect_step_for_a_person_
     await db_session.flush()
     assert await seen.reconcile(db_session, now) == 1
     assert sorted([await _status(db_session, first.id), await _status(db_session, second.id)]) == ["approved", "sent"]
+
+
+async def test_a_pending_invitation_with_no_readable_label_settles_the_step_from_the_day_it_was_first_seen(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.sweep(db_session, rep.user_id, SweepBody(read_at=now.isoformat(), total=1, read_count=1, source="rep_page", invites=[SweepInvite(linkedin_url=contact.linkedin_url, sent_days_ago=None)]), now)
+    [row] = (await db_session.scalars(select(LinkedInSeenRecord))).all()
+    assert row.event_on is None
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+
+
+async def test_a_connection_the_rep_never_asked_for_marks_the_step_done_and_counts_no_connect(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=now.isoformat(), total=1, read_count=1, source="rep_page", connections=[ConnectionRow(linkedin_url=contact.linkedin_url, connected_label="Connected 3 days ago")]), now)
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+    assert (await db_session.execute(text("SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"), {"c": contact.id})).scalar() == 0  # done, nothing counted for the rep
+
+
+async def test_a_conversation_with_a_prospect_means_connected_and_settles_the_connect_step_without_a_count(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(person_url=contact.linkedin_url, person_url_kind="public", person_name="Dana", new_sent=["hi"], observed_at=now.isoformat())]), now)
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+
+
+async def test_the_minute_pass_never_raises_so_the_rest_of_the_tick_goes_on(db_session, monkeypatch):
+    async def boom(session, now):
+        raise RuntimeError("one bad row")
+
+    monkeypatch.setattr(seen, "reconcile", boom)
+    assert await seen.sweep(db_session, _now()) == 0
