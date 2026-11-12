@@ -131,7 +131,8 @@ async def test_an_ae_is_measured_on_first_year_acv_won_and_ramp_and_founder_deal
     assert card["year_booked"] == 300000 + 127000  # the GBP deal counts at its first-year ACV; the founder-closed one doesn't count
     assert card["quarter_quota"] == 250000  # the owner's quota for Oct to Dec 2026, from the quotas table
     assert card["year_label"] == fiscal_year_of(today, 4).label
-    assert next(m for m in card["pipeline"] if m["key"] == "open_qualified")["value"] == 500000
+    buckets = {b["key"]: b for b in card["pipeline_buckets"]}
+    assert buckets["unscheduled"]["amount"] == 500000 and buckets["unscheduled"]["deals"] == 1 and buckets["this"]["amount"] == buckets["next"]["amount"] == 0  # no close date: in neither quarter
     ramping = (await api.get(f"/api/v2/plan/people/{new_ae}", headers=bearer(admin))).json()["ae"]
     assert ramping["quarter_quota"] == 0 and ramping["ramp"].startswith("Month 1 of ramp")
 

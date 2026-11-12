@@ -119,9 +119,23 @@ export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: nu
       </Card>
 
       <Card>
-        <CardHeader title={`Pipeline for ${card.next_quarter_label}`} />
+        <CardHeader title="Qualified pipeline by close date" />
         <CardBody className="flex flex-col gap-3" data-tour="quota-pipeline">
-          <Line label={`Qualified pipeline now, against 3× next quarter's quota (${money(card.next_quarter_quota, "USD")})`} value={card.open_pipeline} of={card.pipeline_needed} percent={pipelineCover} to={dealsLink("open_qualified", userId, "quarter")} />
+          <ul className="flex flex-col divide-y divide-line-subtle text-sm">
+            {card.pipeline_buckets.map((bucket) => (
+              <li key={bucket.key} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
+                <span className={bucket.key === "this" || bucket.key === "next" ? "text-fg" : "text-fg-muted"}>{bucket.label}</span>
+                <span className="text-fg-muted tabular-nums">
+                  <FigureLink to={dealsLink(`pipeline_${bucket.key}`, userId, "quarter")} count={bucket.deals}>
+                    <span className="font-medium text-fg">{money(bucket.amount, "USD")}</span> · {bucket.deals} deal{bucket.deals === 1 ? "" : "s"}
+                  </FigureLink>
+                  {bucket.key === "this" ? ` against ${money(card.still_to_close, "USD")} still to close` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-fg-muted">Deals with no close date, one beyond next quarter or one that has passed count in neither quarter.</p>
+          <Line label={`${card.next_quarter_label} pipeline against 3× its quota (${money(card.next_quarter_quota, "USD")})`} value={card.open_pipeline} of={card.pipeline_needed} percent={pipelineCover} to={dealsLink("pipeline_next", userId, "quarter")} />
           <MeasureList measures={newQualified} line={100} links={links} />
         </CardBody>
       </Card>

@@ -1,0 +1,31 @@
+{
+  "id": "sdr-my-numbers-links",
+  "title": "Pipeline by close date and My numbers links",
+  "personas": [
+    "sdr"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.91-drills",
+  "version": "v4.91-drills",
+  "duration_min": 1,
+  "sandbox": "analytics_mine_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "Pipeline is counted by close date, and My numbers opens the list behind each figure.",
+  "learned": [
+    "That each figure opens the list it counts"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics",
+      "target": "analytics-mine",
+      "text": "Each figure on your numbers opens the list it counts: click a step under Your accounts, People reached, Responded or Meetings booked, or the Calls and Emails tiles. A bar on the page says which figure it came from; Clear leaves it.",
+      "action": "next"
+    }
+  ]
+}

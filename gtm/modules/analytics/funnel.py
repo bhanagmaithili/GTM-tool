@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics import milestones as steps
+from gtm.modules.analytics import drill, milestones as steps
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics import roster as team
 from gtm.modules.analytics.facts import DealFact
@@ -15,7 +15,7 @@ from gtm.modules.analytics.journey_tables import account_plan, accounts, drafts,
 from gtm.modules.analytics.reach import Reach
 from gtm.modules.analytics.risks import risks
 from gtm.modules.analytics.sourcing_view import review_counts, was_researched
-from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
+from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 
 PARKED = ("not_a_fit", "dnd", "cold")
@@ -46,25 +46,15 @@ def step(key: str, count: int, now: str | None = None) -> JourneyStep:
 
 
 async def _account_counts(session: AsyncSession, window: Window, reps: list[uuid.UUID], geographies: set[str]) -> dict[str, int]:
-    rows = (await session.execute(
-        select(accounts.c.assigned_to_id, accounts.c.sdr_id, accounts.c.region, accounts.c.created_at, accounts.c.sdr_assigned_at, accounts.c.prospected_at)
-        .where(accounts.c.deleted_at.is_(None), accounts.c.merged_into_id.is_(None))
-    )).all()  # fmt: skip
-    mine = [row for row in rows if (not reps or row.assigned_to_id in reps or row.sdr_id in reps) and (not geographies or geography_of(row.region) in geographies)]
-    return {
-        "new_accounts": sum(row.created_at in window for row in mine),
-        "assigned": sum(row.sdr_assigned_at in window for row in mine),
-        "prospected": sum(row.prospected_at in window for row in mine),
-    }
+    return {key: len(ids) for key, ids in (await drill.account_sets(session, window, reps, geographies)).items()}
 
 
-def build_steps(*, counted: dict[str, int], sourced: int | None, reach: Reach, reps: list[uuid.UUID], items: list[steps.Milestone], window: Window, credit: list[tuple[uuid.UUID, str]], now: dict[str, str]) -> list[JourneyStep]:
-    work = reach.everyone(reps)
+def build_steps(*, counted: dict[str, int], sourced: int | None, reach: Reach, reps: list[uuid.UUID], items: list[steps.Milestone], window: Window, credit: list[tuple[uuid.UUID, str]], now: dict[str, str], live: set[uuid.UUID] | None = None) -> list[JourneyStep]:
     rows = [step(key, counted[key], now.get(key)) for key in ("new_accounts",)]
     if sourced is not None:
         rows.append(step("sourced", sourced, now.get("sourced")))
     rows += [step(key, counted[key], now.get(key)) for key in ("assigned", "prospected")]
-    rows += [step("reached", len(reach.accounts_of(work.reached)), now.get("reached")), step("responded", len(reach.accounts_of(work.responded)), now.get("responded"))]
+    rows += [step(key, len(drill.reach_accounts(reach, reps, key, live)), now.get(key)) for key in ("reached", "responded")]
     rows += [step(key, steps.count(items, key, window, credit), now.get(key)) for key in ("meeting", "demo_done", "qualified", "poc", "commercial", "won")]
     return rows
 

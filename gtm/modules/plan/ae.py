@@ -24,7 +24,7 @@ from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.first_meetings import Context, local_day
 from gtm.modules.plan import lists
 from gtm.modules.plan.quotas import AE_CLOSURE, Quotas
-from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, HeldMeeting, PlanSettings
+from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, HeldMeeting, PipelineBucket, PlanSettings
 from gtm.modules.plan.sdr import gate, measure
 from gtm.platform import workspace
 
@@ -43,6 +43,7 @@ _meetings = table(
 
 
 ROI_REVIEW = "roi_review"
+BUCKET_LABELS = {"this": "Closing {this}", "next": "Closing {next}", "later": "Closing later", "unscheduled": "No close date", "past": "Close date has passed"}
 
 
 def usd(settings: PlanSettings, row: Any) -> float:
@@ -94,8 +95,8 @@ async def won_deals(session: AsyncSession, settings: PlanSettings, year: Span) -
     return out
 
 
-async def pipeline_rows(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[list[tuple[uuid.UUID, uuid.UUID, float]], list[tuple[uuid.UUID, uuid.UUID, float]]]:
-    """(open qualified deals now, deals that first reached a qualified stage in [start, end) naive UTC), each as (AE, deal, USD)."""
+async def pipeline_rows(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[list[tuple[uuid.UUID, uuid.UUID, float, date | None]], list[tuple[uuid.UUID, uuid.UUID, float]]]:
+    """(open qualified deals now as (AE, deal, USD, close date), deals that first reached a qualified stage in [start, end) naive UTC as (AE, deal, USD))."""
     d, h = _deals, _history
     open_rows = (await session.execute(select(d).where(d.c.stage.in_(settings.qualified_stages), d.c.deleted_at.is_(None), d.c.assigned_to_id.is_not(None)))).all()
     entered = select(h.c.deal_id, func.min(h.c.changed_at).label("at")).where(h.c.to_stage.in_(settings.qualified_stages)).group_by(h.c.deal_id).subquery()
@@ -103,7 +104,7 @@ async def pipeline_rows(session: AsyncSession, settings: PlanSettings, start: da
         select(d, entered.c.at).select_from(d.join(entered, entered.c.deal_id == d.c.id))
         .where(d.c.deleted_at.is_(None), d.c.assigned_to_id.is_not(None), entered.c.at >= start, entered.c.at < end)
     )).all()  # fmt: skip
-    return [(r.assigned_to_id, r.id, usd(settings, r)) for r in open_rows], [(r.assigned_to_id, r.id, usd(settings, r)) for r in new_rows]
+    return [(r.assigned_to_id, r.id, usd(settings, r), r.close_date) for r in open_rows], [(r.assigned_to_id, r.id, usd(settings, r)) for r in new_rows]
 
 
 async def pipeline(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[dict[uuid.UUID, float], dict[uuid.UUID, float]]:
@@ -111,7 +112,7 @@ async def pipeline(session: AsyncSession, settings: PlanSettings, start: datetim
     open_rows, new_rows = await pipeline_rows(session, settings, start, end)
     open_by: dict[uuid.UUID, float] = defaultdict(float)
     new_by: dict[uuid.UUID, float] = defaultdict(float)
-    for ae, _, amount in open_rows:
+    for ae, _, amount, _ in open_rows:
         open_by[ae] += amount
     for ae, _, amount in new_rows:
         new_by[ae] += amount
@@ -189,7 +190,7 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
 
 
 def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, meetings: list[FirstMeeting], won: list[AeDeal],
-         open_pipeline: float, new_pipeline: float, held: Held, period: str = "quarter", roi_recorded: bool = True) -> AeCard:  # fmt: skip
+         buckets: dict[str, list[tuple[uuid.UUID, float]]], new_pipeline: float, held: Held, period: str = "quarter", roi_recorded: bool = True) -> AeCard:  # fmt: skip
     """The AE's quarter (default) or month. Activity targets are monthly numbers, so a quarter holds three months of them."""
     rules = ctx.settings
     year = fiscal_year_of(day, rules.fiscal_year_start_month)
@@ -219,15 +220,17 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
                 100 if held.held else None, unit="percent", tracked=bool(held.held)),
         measure("roi_reviews", "ROI reviews delivered", held.roi, targets.roi_reviews * scale, tracked=roi_recorded),
     ]  # fmt: skip
+    amounts = {key: round(sum(amount for _, amount in buckets.get(key, [])), 2) for key in lists.PIPELINE_BUCKETS}
+    open_pipeline = amounts["next"]  # the pipeline for next quarter is what closes next quarter
     next_quota = quarter_quota(rules, starts_on, next_index, upcoming, ctx.quotas, user_id)
     needed = round(next_quota * rules.ae.pipeline.coverage, 2)
     coverage = round(open_pipeline / next_quota, 2) if next_quota else None
     new_target = rules.ae.pipeline.new_qualified_monthly * scale
     pipe = [
-        measure("coverage", f"Qualified pipeline vs {upcoming.label}'s quota", coverage or 0, rules.ae.pipeline.coverage if next_quota else None, unit="ratio",
+        measure("coverage", f"Pipeline closing {upcoming.label} vs its quota", coverage or 0, rules.ae.pipeline.coverage if next_quota else None, unit="ratio",
                 tracked=bool(next_quota)),
         measure("new_qualified", f"New qualified pipeline this {period}", round(new_pipeline, 2), new_target, unit="usd"),
-        measure("open_qualified", "Open qualified pipeline", round(open_pipeline, 2), None, unit="usd"),
+        measure("open_qualified", f"Qualified pipeline closing {upcoming.label}", round(open_pipeline, 2), None, unit="usd"),
     ]  # fmt: skip
     pipeline_met = all(m.percent is not None and m.percent >= 100 for m in pipe[:2] if m.tracked)
     gates = rules.ae.gates
@@ -239,5 +242,6 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         gate_met=gate(activity, rules.ae.activity_gate, rules.gate_rule) and pipeline_met, ramp=ramp_label(rules, starts_on, day),
         won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), quarter_won=sorted(in_quarter, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=len(lists.won_without_amount(won, quarter)),
         next_quarter_label=upcoming.label, next_quarter_quota=next_quota, pipeline_needed=needed, open_pipeline=round(open_pipeline, 2), held=held.meetings,
+        still_to_close=max(round(q_quota - quarter_booked, 2), 0.0), pipeline_buckets=[PipelineBucket(key=key, label=BUCKET_LABELS[key].format(this=quarter.label, next=upcoming.label), amount=amounts[key], deals=len(buckets.get(key, []))) for key in lists.PIPELINE_BUCKETS],
         waiting=waiting,
     )  # fmt: skip

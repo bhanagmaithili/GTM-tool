@@ -34,7 +34,11 @@ function SdrPlan({ card, showCalls }: { card: SdrCard; showCalls: boolean }) {
         </span>
       </div>
       <Meter percent={card.attainment} quiet />
-      {card.pending_points > 0 ? <p className="text-xs text-fg-muted">{formatNumber(card.pending_points)} pending: waiting on the AE's call</p> : null}
+      {card.pending_meetings > 0 ? (
+        <p className="text-xs text-fg-muted">
+          {formatNumber(card.pending_meetings)} meeting{card.pending_meetings === 1 ? "" : "s"} waiting on the AE's call{card.pending_points ? ` (${formatNumber(card.pending_points)} points)` : ""}
+        </p>
+      ) : null}
       {behind > 0 ? <p className="text-xs text-fg-muted">{formatNumber(behind)} behind pace</p> : <p className="text-xs text-success">On pace</p>}
       <Tooltip
         content={

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from gtm.modules.deals import board, files, merge, name_check, options, record, stage_notes
 from gtm.modules.deals.filters import DealFilters
+from gtm.modules.analytics import drill_links
 from gtm.modules.plan import links as plan_links
 from gtm.modules.deals.merge_schemas import MergeIn, MergePreview, MergeView
 from gtm.modules.deals.models import DealRecord
@@ -69,8 +70,16 @@ async def deal_filters(
     plan_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
     plan_period: Annotated[Literal["month", "quarter"], Query()] = "quarter",
     plan_on: Annotated[date | None, Query(description="A day in the period the figure covers; today when empty.")] = None,
+    drill: Annotated[str | None, Query(description="A figure on My numbers: the deals behind it (see analytics/drill.py).")] = None,
+    drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
+    drill_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, unless drill_from is set.")] = 7,
+    drill_from: date | None = None,
+    drill_to: date | None = None,
 ) -> DealFilters:
     plan_ids = frozenset(await plan_links.deal_ids(session, actor, plan, plan_user, plan_period, plan_on)) if plan else None
+    behind = await drill_links.optional_ids(session, actor, "deals", drill, drill_user, drill_days, drill_from, drill_to)
+    if behind is not None:
+        plan_ids = behind if plan_ids is None else plan_ids & behind
     return DealFilters(
         q=q, mine_for=actor.user_id if mine else None, stages=tuple(stage), owners=tuple(owner), sdrs=tuple(sdr),
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),

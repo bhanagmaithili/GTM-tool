@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
+from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
@@ -56,6 +57,7 @@ from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
+_NOTHING = uuid.UUID(int=0)  # a drill link to an empty set lists nothing, not everything
 
 
 def _people(values: list[str], label: str) -> tuple[str, ...]:
@@ -68,8 +70,9 @@ def _people(values: list[str], label: str) -> tuple[str, ...]:
     return tuple(values)
 
 
-def account_filters(
+async def account_filters(
     actor: CurrentActor,
+    session: DbSession,
     q: str | None = None,
     exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.")] = False,
     mine: bool = False,
@@ -101,8 +104,15 @@ def account_filters(
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
+    drill: Annotated[str | None, Query(description="A figure on My numbers: the accounts behind it (see analytics/drill.py).")] = None,
+    drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
+    drill_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, unless drill_from is set.")] = 7,
+    drill_from: date | None = None,
+    drill_to: date | None = None,
 ) -> AccountFilters:
+    behind = await drill_links.optional_ids(session, actor, "accounts", drill, drill_user, drill_days, drill_from, drill_to)
     return AccountFilters(
+        ids=tuple(behind) or (_NOTHING,) if behind is not None else (),
         q=q,
         exact=exact,
         mine_for=actor.user_id if mine else None,

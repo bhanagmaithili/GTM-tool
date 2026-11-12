@@ -69,4 +69,20 @@ outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | n
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */
 set_aside?: 'do_not_target' | 'review_later' | null;
+/**
+ * A figure on My numbers: the accounts behind it (see analytics/drill.py).
+ */
+drill?: string | null;
+/**
+ * Whose figure; yours when empty. Someone else's needs the right to see every scorecard.
+ */
+drill_user?: string | null;
+/**
+ * The last N days, today included, unless drill_from is set.
+ * @minimum 1
+ * @maximum 36500
+ */
+drill_days?: number;
+drill_from?: string | null;
+drill_to?: string | null;
 };

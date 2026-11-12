@@ -91,6 +91,7 @@ class ProspectFilters:
     emails_opened: bool = False
     tz: str = "UTC"
     ids: tuple[uuid.UUID, ...] = ()
+    drilled: bool = False  # a My numbers link: exactly its people, whatever the browsing defaults would hide
     # Spec 51.4: who's looking. Waiting for review then means the prospects they decide (prospects/deciders.py).
     viewer: Actor | None = None
 
@@ -239,7 +240,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         if NO_ACCOUNT_STATUS in account_statuses:
             clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
-    if not f.account_id:
+    if not f.account_id and not f.drilled:
         # Marketing leads nobody's working live on their own list; "all" shows both. Partnerships owns its people on
         # the company, so its list has no marketing queue.
         if f.origin != "all" and workspace.current() == workspace.SALES:

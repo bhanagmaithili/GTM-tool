@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.window import midnight
 from gtm.modules.plan import ae, lists, service
-from gtm.modules.plan.calendar import fiscal_year_of, quarter_of
+from gtm.modules.plan.calendar import fiscal_year_of, next_quarter, quarter_of
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 
@@ -66,4 +66,10 @@ async def deal_ids(session: AsyncSession, actor: Actor, kind: str, user_id: uuid
         return {w.id for w in (lists.won_deals(won, quarter) if kind == "won" else lists.won_without_amount(won, quarter))}
     span = service.span_of(ctx, day, period)
     open_rows, new_rows = await ae.pipeline_rows(session, ctx.settings, midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz))
-    return {deal for owner, deal, _ in (open_rows if kind == "open_qualified" else new_rows) if owner == who}
+    if kind == "new_qualified":
+        return {deal for owner, deal, _ in new_rows if owner == who}
+    if kind == "open_qualified":
+        return {deal for owner, deal, _, _ in open_rows if owner == who}
+    this_quarter, upcoming = quarter_of(day, start_month)[1], next_quarter(day, start_month)[1]
+    bucket = kind.removeprefix("pipeline_")
+    return {deal for owner, deal, _, close in open_rows if owner == who and lists.pipeline_bucket(close, this_quarter, upcoming) == bucket}

@@ -35,7 +35,7 @@ export function SdrScorecard({ card, bands, gateLine }: Props) {
         <CardBody className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Points" value={`${formatNumber(card.points)} of ${formatNumber(card.quota)}`} hint={percentText(card.attainment)} />
-            <Stat label="Waiting on the AE" value={formatNumber(card.pending_points)} hint="If they're marked qualified" />
+            <Stat label="Meetings waiting on the AE" value={formatNumber(card.pending_meetings)} hint={card.pending_points ? `Worth ${formatNumber(card.pending_points)} points once marked qualified` : "Points are set when the AE picks the account's motion"} />
             <Stat label="On pace for today" value={formatNumber(Math.round(card.expected_by_now))} hint={behind ? "You're behind pace" : "You're on pace"} />
             <Stat label={`Quarter · ${card.quarter_label}`} value={`${formatNumber(card.quarter_points)} of ${formatNumber(card.quarter_quota)}`} hint={percentText(card.quarter_attainment)} />
           </div>

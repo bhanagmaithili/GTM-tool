@@ -56,7 +56,7 @@ async def get_plan(ctx: ToolContext, p: PlanParams) -> dict[str, Any]:
     if card.sdr:
         s = card.sdr
         out["sdr"] = {"month": s.month_label, "points": s.points, "quota": s.quota, "attainment_percent": s.attainment, "line_passed": s.band,
-                      "waiting_on_ae_points": s.pending_points, "points_on_pace_today": s.expected_by_now, "ramp_month": s.ramp,
+                      "waiting_on_ae_meetings": s.pending_meetings, "waiting_on_ae_points": s.pending_points, "points_on_pace_today": s.expected_by_now, "ramp_month": s.ramp,
                       "quarter": {"label": s.quarter_label, "points": s.quarter_points, "quota": s.quarter_quota, "attainment_percent": s.quarter_attainment},
                       "activity": _measures(s.activity), "activity_gate_met": s.gate_met, "first_meetings": _meetings(s.meetings)}  # fmt: skip
     if card.ae:

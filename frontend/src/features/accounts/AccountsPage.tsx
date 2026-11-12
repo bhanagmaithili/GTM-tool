@@ -1,3 +1,4 @@
+import { DrillFilterChip } from "@/features/analytics/journey/DrillFilterChip";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
 import { BarChart3, Building2, Download } from "lucide-react";
@@ -184,6 +185,11 @@ export function AccountsPage() {
         <AccountSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.view_only)} />
       </ViewTabs>
       <AccountsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} summary={summary.data} team={team} marketing={persona === "marketing"} />
+      {state.drill ? (
+        <div className="px-4 pt-3 md:px-6">
+          <DrillFilterChip filter={state.drill} total={accounts.data ? total : undefined} onClear={() => update({ drill: null })} />
+        </div>
+      ) : null}
       <AccountStats
         summary={summary.data}
         state={state}

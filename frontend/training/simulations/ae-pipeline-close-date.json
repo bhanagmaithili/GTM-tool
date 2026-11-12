@@ -1,0 +1,33 @@
+{
+  "id": "ae-pipeline-close-date",
+  "title": "Pipeline by close date and My numbers links",
+  "personas": [
+    "ae",
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.91-drills",
+  "version": "v4.91-drills",
+  "duration_min": 1,
+  "sandbox": "quota_ae_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Pipeline is counted by close date, and My numbers opens the list behind each figure.",
+  "learned": [
+    "That pipeline is counted by close date",
+    "What counts in neither quarter"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-pipeline",
+      "text": "Qualified pipeline is counted by close date: this quarter, next quarter, then later, no close date and a date that has passed. Only the two quarters count, so put a close date on a qualified deal to bring it in. Each row opens its deals.",
+      "action": "next"
+    }
+  ]
+}

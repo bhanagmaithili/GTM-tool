@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SORT, blankListState, filtersOf, noFilters, toQuery, type AccountListState } from "./useAccountListState";
 
 const empty: AccountListState = {
+  drill: null,
   status: [],
   tier: [],
   fit: [],

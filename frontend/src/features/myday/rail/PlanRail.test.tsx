@@ -12,7 +12,7 @@ vi.mock("@/shared/api/legacyAnalytics", () => ({ callsToday: () => Promise.resol
 const measure = (key: string, label: string, value: number, target: number | null, tracked = true) => ({ key, label, value, target, percent: 0, unit: "count", tracked });
 
 const sdr = (over = {}) =>
-  ({ sdr: { month_label: "November", points: 9, pending_points: 2, quota: 15, attainment: 60, band: "", expected_by_now: 11, activity: [measure("calls", "Calls", 100, 200)], gate_met: false, ...over } }) as unknown as Scorecard;
+  ({ sdr: { month_label: "November", points: 9, pending_points: 2, pending_meetings: 1, quota: 15, attainment: 60, band: "", expected_by_now: 11, activity: [measure("calls", "Calls", 100, 200)], gate_met: false, ...over } }) as unknown as Scorecard;
 
 const ae = (over = {}) =>
   ({
@@ -45,7 +45,7 @@ describe("your plan", () => {
     const { container } = show(sdr());
     expect(screen.getAllByText("Your plan").length).toBeGreaterThan(0);
     expect(screen.getByText("9 / 15")).toBeInTheDocument();
-    expect(screen.getByText("2 pending: waiting on the AE's call")).toBeInTheDocument();
+    expect(screen.getByText("1 meeting waiting on the AE's call (2 points)")).toBeInTheDocument();
     expect(screen.getByText("2 behind pace")).toBeInTheDocument();
     expect(screen.getByText("Activity gate: not yet")).toBeInTheDocument();
     expect(await screen.findByText("Calls today 12")).toBeInTheDocument();
@@ -53,10 +53,10 @@ describe("your plan", () => {
   });
 
   it("says when an SDR is on pace, and never in red", () => {
-    show(sdr({ points: 12, pending_points: 0, gate_met: true }));
+    show(sdr({ points: 12, pending_points: 0, pending_meetings: 0, gate_met: true }));
     expect(screen.getByText("On pace")).toBeInTheDocument();
     expect(screen.getByText("Activity gate met")).toBeInTheDocument();
-    expect(screen.queryByText(/pending/)).toBeNull();
+    expect(screen.queryByText(/waiting on the AE/)).toBeNull();
     expect(document.querySelector(".text-danger")).toBeNull();
   });
 

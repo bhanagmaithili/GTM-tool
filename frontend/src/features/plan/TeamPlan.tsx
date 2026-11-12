@@ -21,7 +21,7 @@ function Row({ card, settings }: { card: Scorecard; settings: PlanSettings | und
       </Link>
       <span className="text-fg-muted tabular-nums">
         {sdr ? `${formatNumber(sdr.points)} of ${formatNumber(sdr.quota)} pts` : ae ? `${money(ae.year_booked, "USD")} of ${money(ae.year_quota, "USD")}` : "–"}
-        {sdr && sdr.pending_points ? ` (+${formatNumber(sdr.pending_points)} waiting)` : ""}
+        {sdr && sdr.pending_meetings ? ` (+${formatNumber(sdr.pending_meetings)} waiting)` : ""}
       </span>
       <div className="flex items-center gap-2">
         <Meter percent={percent} marks={marks} className="flex-1" />

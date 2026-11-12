@@ -28,6 +28,11 @@ export const DEAL_LISTS: Record<string, string> = {
   won_no_amount: "Deals won with no amount",
   open_qualified: "Open qualified pipeline",
   new_qualified: "New qualified pipeline",
+  pipeline_this: "Qualified pipeline closing this quarter",
+  pipeline_next: "Qualified pipeline closing next quarter",
+  pipeline_later: "Qualified pipeline closing after next quarter",
+  pipeline_unscheduled: "Qualified deals with no close date",
+  pipeline_past: "Qualified deals whose close date has passed",
 };
 
 export function readPlanFilter(params: URLSearchParams): PlanFilter | null {
@@ -64,6 +69,6 @@ export function dealsLink(plan: string, user: string, period: PlanPeriod): strin
 
 export function describePlanFilter(filter: PlanFilter, labels: Record<string, string>, who?: string): string {
   const scope = filter.plan === "waiting_all" || filter.plan === "waiting_no_sdr" ? "" : who ? ` · ${who}` : "";
-  const when = filter.plan.startsWith("waiting") || filter.plan === "open_qualified" ? "" : ` · ${filter.on || (filter.period === "quarter" ? "this quarter" : "this month")}`;
+  const when = filter.plan.startsWith("waiting") || filter.plan.startsWith("pipeline_") || filter.plan === "open_qualified" ? "" : ` · ${filter.on || (filter.period === "quarter" ? "this quarter" : "this month")}`;
   return `${labels[filter.plan] ?? filter.plan}${scope}${when}`;
 }
