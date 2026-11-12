@@ -210,6 +210,24 @@
   --ui-border-subtle: #1b2c24;
 }
 
+/* The setting a search just opened: a green ring that fades. */
+@keyframes setting-found {
+  0%,
+  60% {
+    box-shadow:
+      0 0 0 3px var(--ui-ring),
+      0 0 0 9px var(--ui-ring-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+[data-setting].setting-found {
+  animation: setting-found 2.6s ease-out 1;
+  border-radius: 0.5rem;
+}
+
 @theme inline {
   --color-secondary: var(--ui-secondary);
   --color-secondary-fg: var(--ui-secondary-fg);

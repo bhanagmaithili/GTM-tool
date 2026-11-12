@@ -1,0 +1,33 @@
+{
+  "id": "rep-find-a-setting",
+  "title": "Find any setting with / in Ctrl+K",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.89-find",
+  "version": "v4.89-find",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Type / in Ctrl+K and a word to jump straight to any setting.",
+  "learned": [
+    "That / in Ctrl+K searches settings",
+    "That the page scrolls to and highlights the setting"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "You can now find any setting without knowing where it lives. Press Ctrl+K (Cmd+K on a Mac), type / and a word, for example /signature or /warm-up, and pick the result: the Settings page opens, scrolls to that exact setting and highlights it. The Search settings box on the Settings page finds single settings the same way. You only see settings you are allowed to open.",
+      "action": "next"
+    }
+  ]
+}

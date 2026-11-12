@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { Button, Card } from "@/shared/ui";
+import { slug } from "../anchors";
 
 interface Props {
   tour?: string;
@@ -25,7 +26,7 @@ interface Props {
 /** One group of related settings: a title that says what it's for, its controls, and one place to save them. */
 export function SettingsCard({ title, description, icon, status, actions, children, save, readOnlyNote, className, id, tour }: Props) {
   return (
-    <Card id={id} data-tour={tour} className={cn("min-w-0 scroll-mt-20", className)}>
+    <Card id={id} data-tour={tour} data-setting={slug(title)} className={cn("min-w-0 scroll-mt-20", className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line-subtle px-4 py-3">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 text-sm font-medium text-fg">
@@ -67,7 +68,7 @@ interface RowProps {
 /** A setting: what it is on the left, the control on the right. */
 export function SettingRow({ label, description, children, stacked, className }: RowProps) {
   return (
-    <div className={cn("flex flex-col gap-2 px-4 py-3", !stacked && "sm:flex-row sm:items-center sm:justify-between sm:gap-6", className)}>
+    <div data-setting={typeof label === "string" ? slug(label) : undefined} className={cn("flex flex-col gap-2 px-4 py-3", !stacked && "sm:flex-row sm:items-center sm:justify-between sm:gap-6", className)}>
       <div className={cn("min-w-0", !stacked && "sm:max-w-md")}>
         <div className="text-sm text-fg">{label}</div>
         {description ? <div className="mt-0.5 text-xs text-fg-muted">{description}</div> : null}

@@ -1,0 +1,196 @@
+// Builds the Settings search index from the code, so nobody keeps a list by hand.
+//
+// For every section on the Settings page (the PAGES map in SettingsPage.tsx) it follows the section's imports inside
+// src/features/settings and collects each <SettingsCard title=…> (a sub-section) and <SettingRow label=…> (one setting)
+// whose text is written out in the code, with the description beside it. Text built in code is skipped.
+//
+//   node scripts/settings-index.mjs          writes src/features/settings/settingsIndex.generated.ts
+//   node scripts/settings-index.mjs --check  fails if that file is not what the code says now (the test does this too)
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const settingsDir = path.join(root, "src/features/settings");
+const OUT = path.join(settingsDir, "settingsIndex.generated.ts");
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+
+/** The anchor name of a card title or setting label. The page uses the same function. */
+export function slug(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function parse(file) {
+  return ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+}
+
+function resolveModule(from, spec) {
+  let base;
+  if (spec.startsWith("@/features/settings/")) base = path.join(settingsDir, spec.slice("@/features/settings/".length));
+  else if (spec.startsWith(".")) base = path.resolve(path.dirname(from), spec);
+  else return null;
+  if (!base.startsWith(settingsDir)) return null;
+  for (const candidate of [`${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")]) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** section key -> the component file the page renders for it. */
+function sectionFiles() {
+  const pageFile = path.join(settingsDir, "SettingsPage.tsx");
+  const source = parse(pageFile);
+  const imported = new Map();
+  let pages = null;
+  source.forEachChild((node) => {
+    if (ts.isImportDeclaration(node) && node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
+      const file = resolveModule(pageFile, node.moduleSpecifier.text);
+      if (file) for (const item of node.importClause.namedBindings.elements) imported.set(item.name.text, file);
+    }
+    if (ts.isVariableStatement(node)) {
+      for (const declaration of node.declarationList.declarations) {
+        if (declaration.name.getText() === "PAGES" && declaration.initializer && ts.isObjectLiteralExpression(declaration.initializer)) pages = declaration.initializer;
+      }
+    }
+  });
+  if (!pages) throw new Error("settings-index: PAGES not found in SettingsPage.tsx");
+  const result = {};
+  for (const property of pages.properties) {
+    if (!ts.isPropertyAssignment(property)) continue;
+    const key = ts.isStringLiteral(property.name) ? property.name.text : property.name.getText();
+    const file = imported.get(property.initializer.getText());
+    if (!file) throw new Error(`settings-index: no file for section ${key}`);
+    result[key] = file;
+  }
+  return result;
+}
+
+/** The root file and every file in the settings folder it imports, directly or not. */
+function filesFor(rootFile) {
+  const seen = new Set();
+  const queue = [rootFile];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    parse(file).forEachChild((node) => {
+      if (ts.isImportDeclaration(node)) {
+        const next = resolveModule(file, node.moduleSpecifier.text);
+        if (next && !/\.test\.tsx?$/.test(next) && !next.endsWith("SettingsPage.tsx") && !next.endsWith("settingsIndex.generated.ts")) queue.push(next);
+      }
+    });
+  }
+  return [...seen].sort();
+}
+
+function textOf(node) {
+  if (!node) return null;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isJsxExpression(node) && node.expression) return textOf(node.expression);
+  if (ts.isJsxText(node)) return node.text.replace(/\s+/g, " ").trim() || null;
+  return null;
+}
+
+function attribute(element, name) {
+  for (const attr of element.attributes.properties) {
+    if (ts.isJsxAttribute(attr) && attr.name.getText() === name) return textOf(attr.initializer);
+  }
+  return null;
+}
+
+function collect(file, section, entries) {
+  const source = parse(file);
+  const visit = (node) => {
+    const element = ts.isJsxSelfClosingElement(node) ? node : ts.isJsxElement(node) ? node.openingElement : null;
+    if (element) {
+      const tag = element.tagName.getText();
+      if (tag === "SettingsCard" || tag === "SettingRow") {
+        const title = attribute(element, tag === "SettingsCard" ? "title" : "label");
+        if (title) {
+          let card = null;
+          if (tag === "SettingRow") {
+            for (let up = node.parent; up; up = up.parent) {
+              const outer = ts.isJsxElement(up) ? up.openingElement : null;
+              if (outer && outer.tagName.getText() === "SettingsCard") {
+                card = attribute(outer, "title");
+                if (card) break;
+              }
+            }
+          }
+          entries.push({ section, kind: tag === "SettingsCard" ? "card" : "row", title, card, help: attribute(element, "description") });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+
+export function buildIndex() {
+  const entries = [];
+  const scanned = {};
+  for (const [section, rootFile] of Object.entries(sectionFiles())) {
+    const files = filesFor(rootFile);
+    scanned[section] = files.length;
+    const found = [];
+    for (const file of files) collect(file, section, found);
+    // The same card or setting can sit in a file two sections share; list it once per section.
+    const seen = new Set();
+    for (const entry of found) {
+      const id = `${entry.kind}|${entry.card ?? ""}|${entry.title}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push(entry);
+    }
+  }
+  return { entries, scanned };
+}
+
+export function render(entries) {
+  const lines = entries.map((entry) => {
+    const fields = [`section: ${JSON.stringify(entry.section)}`, `kind: ${JSON.stringify(entry.kind)}`, `title: ${JSON.stringify(entry.title)}`, `anchor: ${JSON.stringify(slug(entry.title))}`];
+    if (entry.card) fields.push(`card: ${JSON.stringify(entry.card)}`);
+    if (entry.help) fields.push(`help: ${JSON.stringify(entry.help)}`);
+    return `  { ${fields.join(", ")} },`;
+  });
+  return `// Generated by scripts/settings-index.mjs from the Settings pages. Do not edit: run \`npm run settings:index\`.
+export interface SettingsIndexEntry {
+  section: string;
+  kind: "card" | "row";
+  title: string;
+  /** What the page scrolls to: the data-setting value on the card or row. */
+  anchor: string;
+  /** The sub-section a setting sits in. */
+  card?: string;
+  help?: string;
+}
+
+export const SETTINGS_INDEX: SettingsIndexEntry[] = [
+${lines.join("\n")}
+];
+`;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const built = buildIndex();
+  const text = render(built.entries);
+  if (process.argv.includes("--scanned")) {
+    // How many files each section's page reads: the test needs every section to read at least one.
+    console.log(JSON.stringify(built.scanned));
+  } else if (process.argv.includes("--check")) {
+    if (!fs.existsSync(OUT) || fs.readFileSync(OUT, "utf8") !== text) {
+      console.error("settingsIndex.generated.ts is out of date: run `npm run settings:index`.");
+      process.exit(1);
+    }
+    console.log("Settings index is current.");
+  } else {
+    fs.writeFileSync(OUT, text);
+    console.log(`Wrote ${OUT}`);
+  }
+}

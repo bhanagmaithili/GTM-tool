@@ -1,0 +1,114 @@
+import { execFileSync } from "node:child_process";
+import { describe, expect, it } from "vitest";
+
+// Reading every Settings page with the TypeScript parser takes a few seconds.
+const SLOW = 30_000;
+
+import { slug } from "./anchors";
+import { SECTIONS } from "./sections";
+import { canOpenSection } from "./settingsAccess";
+import { SETTINGS_INDEX } from "./settingsIndex.generated";
+import { searchSettings, settingsUrl } from "./settingsSearch";
+
+const script = (...args: string[]) =>
+  execFileSync(process.execPath, ["scripts/settings-index.mjs", ...args], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+  });
+
+describe("the settings index", () => {
+  it(
+    "is what the Settings pages say now (run `npm run settings:index` after adding a card or setting)",
+    () => {
+      expect(() => script("--check")).not.toThrow();
+    },
+    SLOW,
+  );
+
+  it(
+    "reads at least one file for every section, so a new section cannot be left out",
+    () => {
+      const scanned = JSON.parse(script("--scanned")) as Record<string, number>;
+      for (const section of SECTIONS)
+        expect(
+          scanned[section.key],
+          `${section.key} has a page`,
+        ).toBeGreaterThan(0);
+      expect(Object.keys(scanned).sort()).toEqual(
+        SECTIONS.map((section) => section.key).sort(),
+      );
+    },
+    SLOW,
+  );
+
+  it(
+    "names anchors the same way the page does",
+    () => {
+      const names = ["Why it's paused", "Warm-up", "A  b!"];
+      const fromScript = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import {slug} from "./scripts/settings-index.mjs"; console.log(JSON.stringify(${JSON.stringify(names)}.map(slug)))`,
+          ],
+          { cwd: process.cwd(), encoding: "utf8" },
+        ),
+      );
+      expect(fromScript).toEqual(names.map(slug));
+      for (const entry of SETTINGS_INDEX)
+        expect(entry.anchor).toBe(slug(entry.title));
+    },
+    SLOW,
+  );
+});
+
+describe("searching settings", () => {
+  const everything = SECTIONS;
+  it("finds a single setting by its name, inside its section and sub-section", () => {
+    const hits = searchSettings(everything, "warm-up");
+    const row = hits.find(
+      (hit) => hit.kind === "row" && hit.title === "Warm-up",
+    );
+    expect(row?.section.key).toBe("inboxes");
+    expect(row && settingsUrl(row)).toBe("/settings/inboxes?find=warm-up");
+  });
+
+  it("finds a whole section by a word in its name or keywords", () => {
+    expect(
+      searchSettings(everything, "signature").some(
+        (hit) => hit.kind === "section" && hit.section.key === "inboxes",
+      ),
+    ).toBe(true);
+  });
+
+  it("matches every word typed, and nothing for a word that is nowhere", () => {
+    expect(searchSettings(everything, "warm up")).not.toHaveLength(0);
+    expect(searchSettings(everything, "zzzqqq")).toEqual([]);
+  });
+
+  it("never shows a section or its settings to someone who cannot open it", () => {
+    const rep = SECTIONS.filter((section) =>
+      canOpenSection(section, false, []),
+    );
+    const adminOnly = SECTIONS.filter(
+      (section) => !canOpenSection(section, false, []),
+    );
+    expect(adminOnly.length).toBeGreaterThan(0);
+    const keys = new Set(adminOnly.map((section) => section.key as string));
+    for (const query of ["a", "e", "limit", "alias", "rules", "key"]) {
+      for (const hit of searchSettings(rep, query, 500))
+        expect(keys.has(hit.section.key)).toBe(false);
+    }
+    // an admin-only entry exists in the index, so the filter above is doing the work
+    expect(SETTINGS_INDEX.some((entry) => keys.has(entry.section))).toBe(true);
+  });
+
+  it("opens a section with no anchor, and a setting with one", () => {
+    const section = searchSettings(everything, "general").find(
+      (hit) => hit.kind === "section",
+    );
+    expect(section && settingsUrl(section)).toMatch(/^\/settings\/[a-z-]+$/);
+  });
+});
