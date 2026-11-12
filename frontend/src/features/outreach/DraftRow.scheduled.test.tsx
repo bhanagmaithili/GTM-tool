@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,12 +16,12 @@ const card = (fields: object = {}): DraftCard =>
     contact: { id: "c1", name: "Dana Lee", title: "VP", email: "dana@acme.com", email_sendable: true, email_check: null }, account: { id: "a1", name: "Acme", domain: "acme.com" }, ...fields,
   }) as unknown as DraftCard;
 
-const show = (found: DraftCard) =>
+const show = (found: DraftCard, onToggle = vi.fn()) =>
   render(
     <MemoryRouter>
       <TooltipProvider>
         <ul>
-          <DraftRow card={found} open={false} selected={false} readOnly={false} onToggle={vi.fn()} onTick={vi.fn()} onDone={vi.fn()} onChanged={vi.fn()} onCall={vi.fn()} />
+          <DraftRow card={found} open={false} selected={false} readOnly={false} onToggle={onToggle} onTick={vi.fn()} onDone={vi.fn()} onChanged={vi.fn()} onCall={vi.fn()} />
         </ul>
       </TooltipProvider>
     </MemoryRouter>,
@@ -49,5 +49,18 @@ describe("a LinkedIn step opened by hand and not yet confirmed", () => {
     show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", status: "sent", linkedin_state: "confirmed", linkedin_confirmed_at: new Date().toISOString() }));
     expect(screen.queryByText(/Opened, not sent yet|Waiting for Watchtower to confirm/)).toBeNull();
     expect(screen.getByText(/^Watchtower confirmed · /)).toBeInTheDocument();
+  });
+});
+
+describe("the person's name on a card row", () => {
+  it("is a link to their page, and clicking it does not also open the row; the rest of the row still does", () => {
+    const toggle = vi.fn();
+    show(card(), toggle);
+    const link = screen.getByRole("link", { name: "Dana Lee" });
+    expect(link).toHaveAttribute("href", "/prospects/c1");
+    fireEvent.click(link);
+    expect(toggle).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("· Acme"));
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 });

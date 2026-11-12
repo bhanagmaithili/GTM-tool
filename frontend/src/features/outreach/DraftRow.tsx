@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import type { DraftCard } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
+import { PersonLink } from "./PersonLink";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
@@ -67,9 +68,23 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
         ) : (
           <span className="size-3.5 shrink-0" />
         )}
-        <button type="button" data-tour={tour} onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left">
+        {/* A div, not a button, so the name can be a real link inside it: a click on the name goes to the person's page and does not open the row. */}
+        <div
+          role="button"
+          tabIndex={0}
+          data-tour={tour}
+          onClick={onToggle}
+          onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              onToggle();
+            }
+          }}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-left"
+        >
           <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-          <span className="font-medium break-words text-fg">{card.contact.name}</span>
+          <PersonLink id={card.contact.id} name={card.contact.name} className="font-medium break-words text-fg" />
           {card.contact.title ? <span className="min-w-0 text-sm break-words text-fg-muted">{card.contact.title}</span> : null}
           {card.account ? <span className="min-w-0 text-sm break-words text-fg-muted">· {card.account.name}</span> : null}
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
@@ -106,7 +121,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
               </Tooltip>
             ) : null}
           </span>
-        </button>
+        </div>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
       </div>
       {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} watchtowerSends={watchtowerSends} verifyMarkSent={verifyMarkSent} /> : null}

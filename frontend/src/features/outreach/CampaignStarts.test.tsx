@@ -23,12 +23,12 @@ function show(starts: CampaignStart[], waiting = 0) {
 }
 
 describe("Campaigns to start", () => {
-  it("links the name to their Activity tab only where it says why they can't start", () => {
+  it("links every name to their page, and to their Activity tab where it says why they can't start", () => {
     show([start([person({ id: "p1", name: "Pat Lee", ok: false, reason: "Already in “Beacon 19-day”." }), person({ id: "p2", name: "Sam Roe" })])]);
 
     const card = screen.getByText("Start campaign for LabVantage").closest("li") as HTMLElement;
     expect(within(card).getByRole("link", { name: "Pat Lee" })).toHaveAttribute("href", "/prospects/p1?tab=activity");
-    expect(within(card).queryByRole("link", { name: "Sam Roe" })).toBeNull();
+    expect(within(card).getByRole("link", { name: "Sam Roe" })).toHaveAttribute("href", "/prospects/p2");
   });
 
   it("shows no card when there are none, only how many accounts wait on prospecting", () => {

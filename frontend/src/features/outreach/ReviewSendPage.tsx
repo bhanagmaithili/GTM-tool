@@ -21,6 +21,7 @@ import { FitAccounts } from "./FitAccounts";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { FitmentReview, personalPauses, waitingForReview } from "./FitmentReview";
 import { Anchor } from "./ReviewAnchor";
+import { PersonLink } from "./PersonLink";
 import { reviewSections } from "./reviewSections";
 import { ReplyDecisions } from "./ReplyDecisions";
 import { clockLine, reviewPollInterval } from "./linkedinProgress";
@@ -249,7 +250,7 @@ export default function ReviewSendPage() {
               <section aria-label="Confirmed" className="flex flex-col gap-1 rounded-md bg-success-soft px-3 py-2 text-sm">
                 {justConfirmed.map((card) => (
                   <p key={card.id} className="text-fg">
-                    <span className="font-medium text-success">Confirmed ✓</span> {card.contact.name}: {clockLine(card)}
+                    <span className="font-medium text-success">Confirmed ✓</span> <PersonLink id={card.contact.id} name={card.contact.name} />: {clockLine(card)}
                   </p>
                 ))}
               </section>
