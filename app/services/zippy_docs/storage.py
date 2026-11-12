@@ -213,9 +213,17 @@ async def load_document(token: str) -> Optional[ZippyGeneratedDoc]:
 
 
 async def purge_expired(now: Optional[datetime] = None) -> int:
-    """Delete every document whose ``expires_at`` has passed. Returns the count."""
+    """Delete every document whose ``expires_at`` has passed. Returns the count.
+
+    Only the Celery cleanup task calls this. Each task run drives a fresh event
+    loop, so it must use ``task_session()`` (a one-shot engine); the shared
+    engine behind ``async_session`` is bound to the first loop that used it and
+    fails on later runs with "attached to a different loop".
+    """
+    from app.database import task_session
+
     cutoff = now or datetime.utcnow()
-    async with async_session() as session:
+    async with task_session() as session:
         result = await session.execute(
             sa_delete(ZippyGeneratedDoc).where(
                 ZippyGeneratedDoc.expires_at < cutoff

@@ -467,3 +467,53 @@ def test_importing_the_app_writes_nothing_to_disk(tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip().endswith("False")
     assert not fresh.exists()
+
+
+# ── Purge task: loop-safe session, and says why it failed ────────────────────
+
+
+def test_purge_uses_a_per_task_session_not_the_shared_engine(monkeypatch):
+    """Celery runs each task in a fresh loop; the shared engine fails there on later runs."""
+    import contextlib
+
+    from app import database
+
+    used = []
+
+    class _Result:
+        rowcount = 3
+
+    class _Session:
+        async def execute(self, _stmt):
+            return _Result()
+
+        async def commit(self):
+            pass
+
+    @contextlib.asynccontextmanager
+    async def fake_task_session():
+        used.append("task_session")
+        yield _Session()
+
+    def shared_engine_must_not_be_used():
+        raise AssertionError("purge used the shared engine")
+
+    monkeypatch.setattr(database, "task_session", fake_task_session)
+    monkeypatch.setattr(storage, "async_session", shared_engine_must_not_be_used)
+    assert asyncio.run(storage.purge_expired()) == 3
+    assert used == ["task_session"]
+
+
+def test_purge_task_reports_why_it_failed(monkeypatch):
+    from app.tasks import zippy_documents
+    from app.tasks.job_health_signals import _failure_reason
+
+    async def boom(now=None):
+        raise RuntimeError("Task got Future attached to a different loop")
+
+    monkeypatch.setattr(storage, "purge_expired", boom)
+    result = zippy_documents.purge_expired_zippy_documents()
+    assert result["status"] == "error" and result["deleted"] == 0
+    assert "different loop" in result["error"]
+    assert "different loop" in _failure_reason(result)
+    assert "no detail" not in _failure_reason(result)

@@ -28,7 +28,8 @@ def purge_expired_zippy_documents() -> dict:
 
     try:
         deleted = _run_async_task(purge_expired())
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to purge expired Zippy documents")
-        return {"status": "error", "deleted": 0}
+        # The health panel reads "error" from the result; without it the row said "no detail".
+        return {"status": "error", "deleted": 0, "error": f"{type(exc).__name__}: {exc}"[:500]}
     return {"status": "ok", "deleted": deleted}
