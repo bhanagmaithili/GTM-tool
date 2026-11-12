@@ -31,6 +31,9 @@ import {
   Kbd,
   Spinner,
 } from "@/shared/ui";
+import { SECTIONS } from "@/features/settings/sections";
+import { canOpenSection } from "@/features/settings/settingsAccess";
+import { searchSettings, settingsUrl } from "@/features/settings/settingsSearch";
 import { useZippy } from "@/features/zippy/context";
 import { MORE_PAGES, createActionsFor, navFor, preferRebuilt } from "./nav";
 
@@ -62,7 +65,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     // The results are the workspace's own, so switching workspace asks again.
     queryKey: ["shell", "search", workspace, term],
     queryFn: ({ signal }) => globalSearch(term, signal),
-    enabled: open && term.length >= 2,
+    enabled: open && term.length >= 2 && !term.startsWith("/"),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
@@ -77,27 +80,46 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
+  // "/alias": only settings, found by section, sub-section and setting name. Nothing is asked of the server.
+  const slash = q.startsWith("/");
+  const settingsQuery = q.slice(1).trim();
+  const settingHits = (() => {
+    if (!slash || !me) return [];
+    const open = SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities));
+    return searchSettings(open, settingsQuery, 30);
+  })();
   const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
-  const pages = [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
-  const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
+  const pages = slash ? [] : [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
+  const creates = slash ? [] : createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   // Searching until the answer for what's typed has arrived: while the pause after typing runs, while a request is out, and
   // after a failed one nothing is claimed either way. "Nothing matches" only follows an answer (P0, 5 Nov: it showed beside
   // "Searching…" for ten seconds).
-  const waiting = q.length >= 2 && (term !== q || search.isFetching);
-  const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
+  const waiting = !slash && q.length >= 2 && (term !== q || search.isFetching);
+  const sections = !slash && term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 
   return (
     <CommandDialog open={open} onOpenChange={close} label="Search and commands" shouldFilter={false}>
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="Search accounts, prospects, deals… or type a command"
+        placeholder="Search accounts, prospects, deals… or type / to find a setting"
         trailing={search.isFetching ? <Spinner className="size-3.5" /> : <Kbd>Esc</Kbd>}
       />
       <CommandList>
         {waiting ? <CommandLoading className="px-3 py-2 text-sm text-fg-muted">Searching…</CommandLoading> : null}
         {!waiting && search.isError ? <p className="px-3 py-2 text-sm text-fg-muted">The search didn’t answer. Type again to retry.</p> : null}
-        {waiting || search.isError ? null : <CommandEmpty>{q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>}
+        {waiting || search.isError ? null : <CommandEmpty>{slash ? `No setting matches “${settingsQuery}”` : q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>}
+        {slash && settingHits.length ? (
+          <CommandGroup heading="Settings">
+            {settingHits.map((hit) => (
+              <CommandItem key={hit.key} value={`setting:${hit.key}`} onSelect={() => go(settingsUrl(hit))}>
+                <hit.section.icon />
+                <span className="min-w-0 truncate">{hit.title}</span>
+                <span className="min-w-0 truncate text-xs text-fg-muted">{[hit.kind === "section" ? hit.help : hit.section.label, hit.kind === "row" ? hit.card : undefined].filter(Boolean).join(" › ")}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
         {sections.map((section) => (
           <CommandGroup key={section.key} heading={section.label}>
             {section.items.slice(0, 6).map((hit) => {
@@ -134,7 +156,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             ))}
           </CommandGroup>
         ) : null}
-        {matches("Ask Zippy dark light theme", q) ? (
+        {!slash && matches("Ask Zippy dark light theme", q) ? (
           <CommandGroup heading="Actions">
             {matches("Ask Zippy", q) ? (
               <CommandItem

@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-training.mjs && tsc && vite build",
+    "build": "node scripts/check-training.mjs && node scripts/settings-index.mjs --check && tsc && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
     "lint": "eslint .",
     "api:generate": "orval --config orval.config.ts",
-    "check:training": "node scripts/check-training.mjs"
+    "check:training": "node scripts/check-training.mjs",
+    "settings:index": "node scripts/settings-index.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

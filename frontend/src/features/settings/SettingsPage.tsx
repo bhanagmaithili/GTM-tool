@@ -25,6 +25,9 @@ import { PipelineSection } from "./pipeline/PipelineSection";
 import { ReportsSection } from "./reports/ReportsSection";
 import type { SectionProps } from "./sectionProps";
 import { GROUPS, SECTIONS, searchSections, type SectionInfo, type SectionKey } from "./sections";
+import { canOpenSection } from "./settingsAccess";
+import { searchSettings, settingsUrl } from "./settingsSearch";
+import { useFindSetting } from "./useFindSetting";
 import { TeamSection } from "./team/TeamSection";
 import { GeneralSection } from "./workspace/GeneralSection";
 import { PermissionsSection } from "./workspace/PermissionsSection";
@@ -91,11 +94,6 @@ function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string
   return isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
 }
 
-/** Admin tools open to admins, or to whoever holds the permission one names. */
-function shownTo(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
-  return section.access !== "admin" || isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
-}
-
 /** All settings in one place: yours, the workspace's, and the admin tools, findable by search. */
 export function SettingsPage() {
   const { section: raw = "email" } = useParams();
@@ -104,6 +102,7 @@ export function SettingsPage() {
   const [query, setQuery] = useState("");
   const [params] = useSearchParams();
   const handled = useRef(false);
+  useFindSetting(raw);
 
   // Back from connecting a Google account: say how it went and open the section it belongs to.
   useEffect(() => {
@@ -122,11 +121,12 @@ export function SettingsPage() {
   const isAdmin = me.is_admin && !me.view_only;
   // While viewing as someone, their permissions decide what you see, never what you can change.
   const canChange = me.view_only ? [] : me.capabilities;
-  const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities));
+  const visible = SECTIONS.filter((section) => canOpenSection(section, isAdmin, me.capabilities));
   if (MOVED[raw]) return <Navigate to={`/settings/${MOVED[raw]}`} replace />;
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;
   const found = searchSections(visible, query);
+  const settingHits = query.trim() ? searchSettings(visible, query).filter((hit) => hit.kind !== "section") : [];
   const Section = PAGES[current.key];
 
   return (
@@ -149,8 +149,8 @@ export function SettingsPage() {
               placeholder="Search settings"
               aria-label="Search settings"
               onKeyDown={(event) => {
-                if (event.key === "Enter" && found[0]) {
-                  navigate(`/settings/${found[0].key}`);
+                if (event.key === "Enter" && (found[0] || settingHits[0])) {
+                  navigate(found[0] ? `/settings/${found[0].key}` : settingsUrl(settingHits[0]));
                   setQuery("");
                 }
               }}
@@ -188,7 +188,23 @@ export function SettingsPage() {
                   </div>
                 );
               })}
-              {!found.length ? <p className="px-2 text-sm text-fg-muted">Nothing matches. Try another word.</p> : null}
+              {settingHits.length ? (
+                <div>
+                  <p className="px-2 pb-1 text-xs font-medium text-fg-muted">Settings</p>
+                  {settingHits.slice(0, 12).map((hit) => (
+                    <NavLink
+                      key={hit.key}
+                      to={settingsUrl(hit)}
+                      onClick={() => setQuery("")}
+                      className="flex flex-col rounded-md px-2 py-1.5 text-sm text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg"
+                    >
+                      <span className="truncate text-fg">{hit.title}</span>
+                      <span className="truncate text-xs">{[hit.section.label, hit.card].filter(Boolean).join(" › ")}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              ) : null}
+              {!found.length && !settingHits.length ? <p className="px-2 text-sm text-fg-muted">Nothing matches. Try another word.</p> : null}
             </nav>
           </div>
         </aside>

@@ -9,7 +9,8 @@ import { CommandPalette } from "./CommandPalette";
 
 const search = vi.hoisted(() => ({ globalSearch: vi.fn() }));
 vi.mock("@/shared/api/legacy", () => ({ globalSearch: search.globalSearch }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { is_admin: true, capabilities: [], home_workspace: "sales" } }) }));
+const me = vi.hoisted(() => ({ data: { is_admin: true, view_only: false, capabilities: [] as string[], home_workspace: "sales" } }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => me }));
 vi.mock("@/shared/session/workspace", () => ({ useWorkingIn: () => "sales" }));
 vi.mock("@/shared/session/theme", () => ({ useTheme: () => ["light", vi.fn()] }));
 vi.mock("@/features/zippy/context", () => ({ useZippy: () => ({ setOpen: vi.fn() }) }));
@@ -36,6 +37,23 @@ const nothing = () => screen.queryByText(/^Nothing matches/);
 describe("the ⌘K search", () => {
   beforeEach(() => {
     search.globalSearch.mockReset();
+    me.data = { is_admin: true, view_only: false, capabilities: [], home_workspace: "sales" };
+  });
+
+  it("finds settings after a slash, by setting name, and asks the server for no records", async () => {
+    show();
+    await userEvent.type(screen.getByRole("combobox"), "/warm-up");
+    const row = await screen.findByRole("option", { name: /Warm-up/ });
+    expect(row).toHaveTextContent("My outreach inboxes");
+    expect(search.globalSearch).not.toHaveBeenCalled();
+    expect(screen.queryByText("Go to")).toBeNull();
+  });
+
+  it("leaves admin-only settings out for a rep", async () => {
+    me.data = { is_admin: false, view_only: false, capabilities: [], home_workspace: "sales" };
+    show();
+    await userEvent.type(screen.getByRole("combobox"), "/danger");
+    expect(await screen.findByText("No setting matches “danger”")).toBeInTheDocument();
   });
 
   it("says Searching… alone until the answer arrives, then Nothing matches only if it is empty", async () => {
