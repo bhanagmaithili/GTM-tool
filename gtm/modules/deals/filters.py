@@ -83,6 +83,7 @@ class DealFilters:
     partner_types: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
     tiers: tuple[str, ...] = ()
+    plan_ids: frozenset[uuid.UUID] | None = None  # the deals behind a Quota figure (gtm.modules.plan.links)
 
 
 def _slot(values: tuple[str, ...], person: Any) -> bool:
@@ -118,6 +119,8 @@ def _close_ok(card: Any, wanted: tuple[str, ...], today: date) -> bool:
 
 def matches(card: Any, f: DealFilters, today: date) -> bool:
     """The filters that need only the deal row."""
+    if f.plan_ids is not None and card.id not in f.plan_ids:
+        return False
     if f.q and f.q.strip():
         needle = f.q.strip().lower()
         if needle not in card.name.lower() and needle not in (card.account_name or "").lower():

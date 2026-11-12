@@ -21,7 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, months_in, months_of, next_quarter, quarter_of, quarters_of
 from gtm.modules.meetings.work import hidden_ids
-from gtm.modules.plan.first_meetings import Context, in_month, local_day
+from gtm.modules.plan.first_meetings import Context, local_day
+from gtm.modules.plan import lists
 from gtm.modules.plan.quotas import AE_CLOSURE, Quotas
 from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, HeldMeeting, PlanSettings
 from gtm.modules.plan.sdr import gate, measure
@@ -93,21 +94,27 @@ async def won_deals(session: AsyncSession, settings: PlanSettings, year: Span) -
     return out
 
 
-async def pipeline(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[dict[uuid.UUID, float], dict[uuid.UUID, float]]:
-    """(open qualified pipeline now, new qualified pipeline in [start, end) naive UTC) in USD, by AE."""
+async def pipeline_rows(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[list[tuple[uuid.UUID, uuid.UUID, float]], list[tuple[uuid.UUID, uuid.UUID, float]]]:
+    """(open qualified deals now, deals that first reached a qualified stage in [start, end) naive UTC), each as (AE, deal, USD)."""
     d, h = _deals, _history
     open_rows = (await session.execute(select(d).where(d.c.stage.in_(settings.qualified_stages), d.c.deleted_at.is_(None), d.c.assigned_to_id.is_not(None)))).all()
-    open_by: dict[uuid.UUID, float] = defaultdict(float)
-    for r in open_rows:
-        open_by[r.assigned_to_id] += usd(settings, r)
     entered = select(h.c.deal_id, func.min(h.c.changed_at).label("at")).where(h.c.to_stage.in_(settings.qualified_stages)).group_by(h.c.deal_id).subquery()
     new_rows = (await session.execute(
         select(d, entered.c.at).select_from(d.join(entered, entered.c.deal_id == d.c.id))
         .where(d.c.deleted_at.is_(None), d.c.assigned_to_id.is_not(None), entered.c.at >= start, entered.c.at < end)
     )).all()  # fmt: skip
+    return [(r.assigned_to_id, r.id, usd(settings, r)) for r in open_rows], [(r.assigned_to_id, r.id, usd(settings, r)) for r in new_rows]
+
+
+async def pipeline(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> tuple[dict[uuid.UUID, float], dict[uuid.UUID, float]]:
+    """(open qualified pipeline now, new qualified pipeline in [start, end) naive UTC) in USD, by AE."""
+    open_rows, new_rows = await pipeline_rows(session, settings, start, end)
+    open_by: dict[uuid.UUID, float] = defaultdict(float)
     new_by: dict[uuid.UUID, float] = defaultdict(float)
-    for r in new_rows:
-        new_by[r.assigned_to_id] += usd(settings, r)
+    for ae, _, amount in open_rows:
+        open_by[ae] += amount
+    for ae, _, amount in new_rows:
+        new_by[ae] += amount
     return open_by, new_by
 
 
@@ -135,6 +142,8 @@ class Held:
     updated: int = 0
     roi: int = 0
     meetings: list[HeldMeeting] = field(default_factory=list)
+    ids: list[uuid.UUID] = field(default_factory=list)  # every held meeting, not just the ones shown
+    roi_ids: list[uuid.UUID] = field(default_factory=list)
 
 
 async def roi_ever_recorded(session: AsyncSession) -> bool:
@@ -165,6 +174,9 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
         stats = out[r.ae]
         stats.held += 1
         stats.roi += r.meeting_type == ROI_REVIEW
+        stats.ids.append(r.id)
+        if r.meeting_type == ROI_REVIEW:
+            stats.roi_ids.append(r.id)
         lo, hi = r.scheduled_at, r.scheduled_at + window
         if r.deal_id:
             done = bool(r.next_step_updated_at and lo <= r.next_step_updated_at <= hi) or any(lo <= at <= hi for at in moves[r.deal_id])
@@ -186,22 +198,21 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
     month = month_of(day)
     span, scale = (quarter, len(months_of(quarter))) if period == "quarter" else (month, 1)
     credited = [w for w in won if w.founder_role != "closed"]
-    in_quarter = [w for w in credited if w.won_on and quarter.contains(w.won_on)]
+    in_quarter = lists.won_deals(won, quarter)
     quarter_booked = sum(w.acv_usd for w in in_quarter)
     year_booked = sum(w.acv_usd for w in credited)
     q_quota = quarter_quota(rules, starts_on, index, quarter, ctx.quotas, user_id)
     year_quota = sum(quarter_quota(rules, starts_on, i, q, ctx.quotas, user_id) for i, q in enumerate(quarters_of(year)))
     year_attainment = round(100 * year_booked / year_quota, 1) if year_quota else None
 
-    mine = [f for f in meetings if f.ae and f.ae.id == user_id]
-    in_span = [f for f in mine if in_month(f, span.start, span.end, ctx.tz)]
-    qualified = [f for f in in_span if f.status in ("qualified", "converted")]
-    decided = [f for f in in_span if f.qualification is not None]
+    qualified = lists.ae_meetings("qualified", meetings, user_id, span, ctx)
+    decided = lists.ae_meetings("marked", meetings, user_id, span, ctx)
+    waiting = lists.ae_meetings("waiting", meetings, user_id, span, ctx)
     on_time = sum(1 for f in decided if f.qualification and local_day(f.qualification.decided_at, ctx.tz) <= f.due)
     targets = rules.ae.activity
     activity = [
         measure("qualified_first_meetings", "Qualified first meetings held", len(qualified), targets.qualified_first_meetings * scale),
-        measure("self_sourced", "…of them sourced by you (no SDR, not a marketing lead)", sum(1 for f in qualified if f.sdr is None and not f.inbound), targets.self_sourced_meetings * scale),
+        measure("self_sourced", "…of them sourced by you (no SDR, not a marketing lead)", len(lists.ae_meetings("self_sourced", meetings, user_id, span, ctx)), targets.self_sourced_meetings * scale),
         measure("marked_on_time", f"Marked qualified or not within {rules.qualify_within_days} business days", round(100 * on_time / len(decided), 1) if decided else 0,
                 100 if decided else None, unit="percent", tracked=bool(decided)),
         measure("updated_in_time", f"Deal updated within {rules.ae.follow_up_hours} hours of a meeting", round(100 * held.updated / held.held, 1) if held.held else 0,
@@ -226,7 +237,7 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         year_booked=round(year_booked, 2), year_quota=year_quota, year_attainment=year_attainment, gate=max((g for g in gates if (year_attainment or 0) >= g), default=None),
         next_gate=min((g for g in gates if (year_attainment or 0) < g), default=None), activity=activity, pipeline=pipe,
         gate_met=gate(activity, rules.ae.activity_gate, rules.gate_rule) and pipeline_met, ramp=ramp_label(rules, starts_on, day),
-        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), quarter_won=sorted(in_quarter, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=sum(1 for w in in_quarter if not w.acv_usd),
+        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), quarter_won=sorted(in_quarter, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=len(lists.won_without_amount(won, quarter)),
         next_quarter_label=upcoming.label, next_quarter_quota=next_quota, pipeline_needed=needed, open_pipeline=round(open_pipeline, 2), held=held.meetings,
-        waiting=[f for f in mine if f.status == "waiting"],
+        waiting=waiting,
     )  # fmt: skip

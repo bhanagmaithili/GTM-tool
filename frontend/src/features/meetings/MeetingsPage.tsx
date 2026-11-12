@@ -10,6 +10,8 @@ import { useNow } from "@/shared/lib/useNow";
 import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Pagination, Skeleton, Tabs, TabsList, TabsTrigger } from "@/shared/ui";
+import { PlanFilterChip } from "@/features/plan/PlanFilterChip";
+import { MEETING_LISTS } from "@/features/plan/planFilter";
 import { groupByDay } from "./meetingTime";
 import { MeetingRow } from "./MeetingRow";
 import { MeetingsToolbar } from "./MeetingsToolbar";
@@ -78,6 +80,7 @@ export function MeetingsPage() {
       </Tabs>
       <MeetingsToolbar state={state} update={update} reset={list.reset} hasFilters={list.hasFilters} options={options} team={team} />
       <div className="flex flex-col gap-4 px-4 py-4 md:px-6">
+        {state.plan ? <PlanFilterChip filter={state.plan} labels={MEETING_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={d?.total} onClear={() => update({ plan: null })} /> : null}
         {state.view === "upcoming" && d?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={d.next} now={now} /> : null}
         {d?.review_soon && state.prep !== "review" ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
