@@ -7,7 +7,8 @@ import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuSeparator, MenuTri
 import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { JoinButton, OutcomeTag, SeniorityTag } from "./MeetingBits";
 import { canIgnore } from "./meetingHidden";
-import { countdown, dayLabel, phaseOf, timeOf } from "./meetingTime";
+import { countdown, dayLabel, phaseOf, timeOf, zoneName } from "./meetingTime";
+import { useMeetingZone } from "./useMeetingZone";
 import { MeetingZippyMenu } from "./MeetingZippyMenu";
 import type { MeetingActions } from "./useMeetingActions";
 
@@ -37,6 +38,7 @@ const HELD_FROM: Record<string, string> = {
 };
 
 export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back, stageLabel, onOutcome, onLink, onDelete }: Props) {
+  const { zone } = useMeetingZone();
   const phase = phaseOf(m.scheduled_at, now);
   const started = phase === "live" || phase === "ended";
   return (
@@ -58,7 +60,7 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
             )}
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-fg-muted">
-            <span className="font-medium text-fg">{m.scheduled_at ? `${dayLabel(m.scheduled_at, now)}, ${timeOf(m.scheduled_at)}` : "No date set"}</span>
+            <span className="font-medium text-fg">{m.scheduled_at ? `${dayLabel(m.scheduled_at, now, zone)}, ${timeOf(m.scheduled_at, zone)} ${zoneName(m.scheduled_at, zone)}` : "No date set"}</span>
             {m.scheduled_at && m.status === "scheduled" ? <span className={phase === "live" ? "text-success" : undefined}>({countdown(m.scheduled_at, now)})</span> : null}
             <span aria-hidden>·</span>
             {m.account ? (

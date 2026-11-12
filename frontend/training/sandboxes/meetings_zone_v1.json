@@ -1,0 +1,75 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/meetings": {
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000e1",
+          "title": "Globex and Beacon: tech deep dive",
+          "status": "scheduled",
+          "type": "demo",
+          "scheduled_at": "2026-11-14T17:30:00Z",
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000061",
+            "name": "Globex"
+          },
+          "deal": {
+            "id": "00000000-0000-4000-8000-000000000071",
+            "name": "Globex - Beacon",
+            "stage": "demo_done"
+          },
+          "prep": {
+            "agent_brief": true,
+            "researched": true,
+            "brief_due": true
+          },
+          "needs_review": false,
+          "internal": false,
+          "join_url": "https://meet.example.test/globex",
+          "external_count": 2,
+          "attendees_preview": []
+        }
+      ],
+      "total": 1,
+      "counts": {
+        "upcoming": 1,
+        "needs_outcome": 0,
+        "past": 0
+      },
+      "next": {
+        "id": "00000000-0000-4000-8000-0000000000e1",
+        "title": "Globex and Beacon: tech deep dive",
+        "status": "scheduled",
+        "type": "demo",
+        "scheduled_at": "2026-11-14T17:30:00Z",
+        "account": {
+          "id": "00000000-0000-4000-8000-000000000061",
+          "name": "Globex"
+        },
+        "deal": {
+          "id": "00000000-0000-4000-8000-000000000071",
+          "name": "Globex - Beacon",
+          "stage": "demo_done"
+        },
+        "prep": {
+          "agent_brief": true,
+          "researched": true,
+          "brief_due": true
+        },
+        "needs_review": false,
+        "internal": false,
+        "join_url": "https://meet.example.test/globex",
+        "external_count": 2,
+        "attendees_preview": []
+      },
+      "review_soon": 0,
+      "needs_account_soon": 0
+    }
+  }
+}

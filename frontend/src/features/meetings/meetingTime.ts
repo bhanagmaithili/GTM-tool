@@ -27,21 +27,33 @@ export function countdown(at: string | null | undefined, now: Date): string {
   return -delta < LIVE_MS ? `started ${span} ago` : `${span} ago`;
 }
 
-export function timeOf(at: string): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+/**
+ * Every clock and day below takes the zone to read it in (an IANA name such as "America/Los_Angeles"). Left out, it is the
+ * browser's own, as before.
+ */
+export function timeOf(at: string, zone?: string): string {
+  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: zone });
 }
 
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+/** "PST", "GMT+5:30": the zone's short name at that moment, so a time can say which clock it is on. */
+export function zoneName(at: string | Date, zone?: string): string {
+  const part = new Intl.DateTimeFormat(undefined, { timeZoneName: "short", timeZone: zone }).formatToParts(new Date(at)).find((p) => p.type === "timeZoneName");
+  return part?.value ?? "";
+}
+
+/** The calendar day an instant falls on in the zone, as a number comparable across days. */
+function dayNumber(at: Date, zone?: string): number {
+  const parts = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone }).format(at).split("-").map(Number);
+  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
 }
 
 /** "Today", "Tomorrow", "Yesterday", else "Wed 29 Oct". */
-export function dayLabel(at: string, now: Date): string {
-  const days = Math.round((startOfDay(new Date(at)) - startOfDay(now)) / DAY);
+export function dayLabel(at: string, now: Date, zone?: string): string {
+  const days = Math.round((dayNumber(new Date(at), zone) - dayNumber(now, zone)) / DAY);
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
-  return new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: zone });
 }
 
 export interface DayGroup<T> {
@@ -50,14 +62,14 @@ export interface DayGroup<T> {
   items: T[];
 }
 
-/** Meetings under a heading per local day, in the order given; undated ones last. */
-export function groupByDay<T extends { scheduled_at: string | null }>(items: T[], now: Date): DayGroup<T>[] {
+/** Meetings under a heading per day in the zone, in the order given; undated ones last. */
+export function groupByDay<T extends { scheduled_at: string | null }>(items: T[], now: Date, zone?: string): DayGroup<T>[] {
   const groups: DayGroup<T>[] = [];
   for (const item of items) {
-    const key = item.scheduled_at ? String(startOfDay(new Date(item.scheduled_at))) : "undated";
+    const key = item.scheduled_at ? String(dayNumber(new Date(item.scheduled_at), zone)) : "undated";
     const last = groups[groups.length - 1];
     if (last?.key === key) last.items.push(item);
-    else groups.push({ key, label: item.scheduled_at ? dayLabel(item.scheduled_at, now) : "No date set", items: [item] });
+    else groups.push({ key, label: item.scheduled_at ? dayLabel(item.scheduled_at, now, zone) : "No date set", items: [item] });
   }
   return groups;
 }
