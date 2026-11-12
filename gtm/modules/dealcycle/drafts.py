@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, copies, files as deal_files, guards, intake, ladder, reading, repoint, scheduled_hold, shared_copies, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, copies, files as deal_files, guards, intake, ladder, reading, recipients, repoint, scheduled_hold, shared_copies, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -87,10 +87,8 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
         shown = (await reading.check_draft(session, row)).text
         row.edited = row.edited or body.body.strip() not in ((row.body or "").strip(), shown.strip())
         row.body = body.body
-    if body.to is not None:
-        row.to_emails = [email.strip().lower() for email in body.to if "@" in email]
-    if body.cc is not None:
-        row.cc_emails = await copies.without_sender(session, row.sender_id, body.cc)
+    if body.to is not None or body.cc is not None:
+        await recipients.set_for(session, row, body.to, body.cc)
     if body.attachments is not None:
         await deal_files.set_list(session, row, deal.id, body.attachments)
     pricing = guards.mentions_pricing(row.subject, row.body, *[item["name"] for item in row.attachments or []])
@@ -372,9 +370,9 @@ async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, toke
             # Never from the mailbox of someone who's no longer the deal's AE or SDR.
             await repoint.repoint(session, row, deal, now)
         everyone = [*(row.to_emails or []), *(row.cc_emails or [])]
-        blocked = await session.scalar(select(ProspectRecord.email).where(ProspectRecord.do_not_contact.is_(True), ProspectRecord.email.in_(row.to_emails or [""])).limit(1))
-        if blocked:
-            row.status, row.error = FAILED, f"Not sent: {blocked} has asked not to be contacted."
+        refused = await recipients.blocked(session, everyone)  # the copies as much as the To line
+        if refused:
+            row.status, row.error = FAILED, f"Not sent: {refused[0][0]} has asked not to be contacted."
             failed += 1
         elif not all(may_reach(email) for email in everyone):
             row.status, row.error = FAILED, BLOCKED_NOTE

@@ -11,6 +11,7 @@ import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { ClearedByEmail } from "./EmailProof";
 import { EditAttachments } from "./EditAttachments";
+import { EditRecipients } from "./EditRecipients";
 import { SetAsideDialog, type SetAside } from "./SetAsideDialog";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { goesOut } from "@/features/outreach/goesOut";
@@ -57,6 +58,12 @@ function sameFiles(now: CycleAttachment[], before: CycleAttachment[] | undefined
   return now.length === was.length && now.every((item, index) => attachmentKey(item) === attachmentKey(was[index]));
 }
 
+/** Whether To and Copy are what the card already has, so Save sends them only when the rep changed them. */
+function sameList(now: { to: string[]; cc: string[] }, card: CycleCard) {
+  const same = (a: string[], b: string[] | undefined) => a.length === (b ?? []).length && a.every((item, index) => item === (b ?? [])[index]);
+  return same(now.to, card.to) && same(now.cc, card.cc);
+}
+
 function Attachments({ card }: { card: CycleCard }) {
   if (!card.attachments?.length) return null;
   return (
@@ -82,6 +89,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
   const [files, setFiles] = useState<CycleAttachment[]>(card.attachments ?? []);
+  const [people, setPeople] = useState({ to: card.to ?? [], cc: card.cc ?? [] });
   const [busy, setBusy] = useState(false);
   const [notFit, setNotFit] = useState(false);
   const [aside, setAside] = useState<SetAside | null>(null);
@@ -208,6 +216,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
           }}
         />
       ) : null}
+      {editing && card.type === "email" ? <EditRecipients draftId={card.id} to={people.to} cc={people.cc} onChange={setPeople} disabled={busy} /> : null}
       {editing && !isDoc ? <EditAttachments dealId={card.deal_id} value={files} onChange={setFiles} disabled={busy} /> : <Attachments card={card} />}
       <Warnings card={card} />
       {card.can_approve_pricing ? (
@@ -222,10 +231,10 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
         <footer className="flex flex-wrap items-center justify-end gap-2" data-tour="cycle-actions">
           {editing ? (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setFiles(card.attachments ?? []); setEditing(false); }}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setFiles(card.attachments ?? []); setPeople({ to: card.to ?? [], cc: card.cc ?? [] }); setEditing(false); }}>
                 Cancel
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => editDealDraft(card.id, { subject, body, ...(sameFiles(files, card.attachments) ? {} : { attachments: files.map((item) => ({ ...item })) }) }), "Saved")}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => editDealDraft(card.id, { subject, body, ...(card.type === "email" && !sameList(people, card) ? people : {}), ...(sameFiles(files, card.attachments) ? {} : { attachments: files.map((item) => ({ ...item })) }) }), "Saved")}>
                 Save
               </Button>
             </>
@@ -247,7 +256,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
                 Regenerate
               </Button>
               {isDoc ? null : (
-                <Button size="sm" disabled={busy} data-tour="cycle-edit" onClick={() => { setFiles(card.attachments ?? []); setEditing(true); }}>
+                <Button size="sm" disabled={busy} data-tour="cycle-edit" onClick={() => { setFiles(card.attachments ?? []); setPeople({ to: card.to ?? [], cc: card.cc ?? [] }); setEditing(true); }}>
                   Edit
                 </Button>
               )}
