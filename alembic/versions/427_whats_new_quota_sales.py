@@ -20,9 +20,9 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v4.88-qsales"
-_SDR = "Your Quota counts first meetings in the Sales workspace only. A first meeting that belongs to the Partnerships workspace no longer adds points or shows as waiting on an AE's call, so a figure can be lower than before: the list it opens always matches it."
-_AE = "Your Quota counts the Sales workspace only: first-year ACV, pipeline, new qualified pipeline and first meetings in the Partnerships workspace are no longer included, so a figure can be lower than before. The list each figure opens always matches it."
-_ADMIN = "The Quota tab counts the Sales workspace only, for the team table, Needs attention (first meetings waiting on an AE's call, those with no SDR) and every figure's list. First meetings and deals in the Partnerships workspace no longer count, so some figures went down (for example, meetings waiting on an AE's call). The page a figure opens now matches the figure for you."
+_SDR = "Your Quota counts first meetings in the Sales workspace only. A first meeting that belongs to the Partnerships workspace no longer adds points or shows as waiting on an AE's call, so your points or pending points can be lower than before. The list each figure opens always matches it."
+_AE = "Your Quota now counts first meetings in the Sales workspace only: a first meeting in the Partnerships workspace no longer counts towards qualified, self-sourced, marked or held meetings, or the meetings waiting on your call, so those can be lower than before. First-year ACV, pipeline and next-quarter cover were already Sales-only and are unchanged. The list each figure opens always matches it."
+_ADMIN = "The Quota tab now counts first meetings in the Sales workspace only: first meetings in the Partnerships workspace no longer count in points, the meetings waiting on an AE's call, those with no SDR, or the qualified and held meeting figures, so some of these went down. Deals were and stay Sales-only, so first-year ACV, pipeline and cover did not change. The page a figure opens now matches the figure for you."
 _NOTES = {"sdr": _SDR, "ae": _AE, "admin": _ADMIN}
 
 
