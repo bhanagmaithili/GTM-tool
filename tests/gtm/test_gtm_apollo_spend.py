@@ -66,7 +66,7 @@ async def test_a_days_spend_past_the_alert_level_is_told_once_and_below_it_nobod
 async def test_the_settings_api_shows_the_alert_level_and_the_last_24_hours_and_keeps_the_level_when_a_save_leaves_it_out(db_session):
     from gtm.modules.enrichment import api
 
-    spent(db_session, 5)
+    spent(db_session, 5, when=datetime.utcnow() - timedelta(hours=1))  # the view counts the last 24 hours from the real clock
     await db_session.commit()
     view = await api._view(db_session)
     assert (view.apollo_daily_alert, view.apollo_credits_24h) == (600, 5)
