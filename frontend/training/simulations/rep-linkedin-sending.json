@@ -1,6 +1,6 @@
 {
   "id": "rep-linkedin-sending",
-  "title": "Send your LinkedIn steps with Watchtower",
+  "title": "Send your LinkedIn steps and let Watchtower check them",
   "personas": [
     "ae",
     "sdr"
@@ -16,10 +16,10 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "Approve a LinkedIn step here, and Watchtower sends those exact words from your own LinkedIn while your tab is open.",
+  "summary": "Approve a LinkedIn step here, send it yourself from LinkedIn with Open link, press Mark sent, and Watchtower checks from your own screen that it went.",
   "learned": [
-    "Installing Watchtower and turning sending on",
-    "Auto and assisted modes",
+    "Installing Watchtower and keeping Chrome open",
+    "Send by hand, then Mark sent",
     "What a pause means"
   ],
   "steps": [
@@ -32,7 +32,7 @@
     },
     {
       "id": "s2",
-      "text": "First, install Watchtower in Chrome and open LinkedIn in a normal window. Turn on \"Send approved LinkedIn steps\". It only works while that tab is open and that switch is on.",
+      "text": "First, install Watchtower in Chrome and keep LinkedIn open in a normal window. Watchtower no longer sends for you: it reads your own LinkedIn and confirms what you sent.",
       "action": "next"
     },
     {
@@ -52,29 +52,29 @@
     },
     {
       "id": "s4-auto",
-      "text": "Auto is the default. Watchtower presses Send for you, spread across the working day like manual work. You only approve here and keep the tab open.",
+      "text": "Whichever mode your account shows, the steps are the same now: Open link, send it yourself on LinkedIn, then press Mark sent. Watchtower checks it went.",
       "action": "next",
       "next": "s5"
     },
     {
       "id": "s4-assisted",
-      "text": "In assisted mode, Watchtower opens the profile or conversation and fills in your approved words, and you press Send yourself.",
+      "text": "Whichever mode your account shows, the steps are the same now: Open link, send it yourself on LinkedIn, then press Mark sent. Watchtower checks it went.",
       "action": "next",
       "next": "s5"
     },
     {
       "id": "s5",
-      "text": "Once approved, a step moves to Waiting for Watchtower, and its chip shows Waiting, Sent, Accepted or Failed with the reason. To change the words, cancel it, edit it and approve it again.",
+      "text": "Once approved, a step moves to To send on LinkedIn, and its chip shows Waiting until you send it and press Mark sent. To change the words, cancel it, edit it and approve it again.",
       "action": "next"
     },
     {
       "id": "s6",
-      "text": "Sending stays slow on purpose: up to 15 connection requests and 30 messages a day, on weekdays in working hours. Anything over waits for the next working day. Anything not sent in 3 working days comes back here to approve again or skip.",
+      "text": "Watchtower keeps its checks slow on purpose, on weekdays in working hours. Anything not marked sent in 3 working days comes back here to approve again or skip.",
       "action": "next"
     },
     {
       "id": "s7",
-      "text": "If LinkedIn shows a warning, a CAPTCHA or a limit page, Watchtower stops for you for 24 hours, and you and Annie get an email. Your steps wait, and nothing is lost. Check LinkedIn before it starts again.",
+      "text": "If LinkedIn shows a warning, a CAPTCHA or a limit page, Watchtower stops checking for you for 24 hours, and you and Annie get an email. Your steps wait, and nothing is lost. Check LinkedIn before it starts again.",
       "action": "next"
     },
     {

@@ -16,7 +16,7 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "Watchtower 0.3.9 doesn't send, so a LinkedIn step still waiting for it is yours. One button puts them all back as drafts, words kept.",
+  "summary": "Watchtower 0.3.9 doesn't send, so a LinkedIn step under To send on LinkedIn is yours. One button puts them all back as drafts, words kept.",
   "learned": [
     "Where Send all back to review is",
     "What it does and doesn't do"
@@ -26,7 +26,7 @@
       "id": "s1",
       "route": "/review-send",
       "target": "review-watchtower",
-      "text": "Steps listed under Waiting for Watchtower were approved or marked sent before 0.3.9. Watchtower no longer sends, so nothing here goes by itself.",
+      "text": "Steps listed under To send on LinkedIn were approved or marked sent before 0.3.9, or approved since. Watchtower no longer sends, so nothing here goes by itself.",
       "action": "next"
     },
     {

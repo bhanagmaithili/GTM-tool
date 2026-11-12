@@ -236,7 +236,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}
               </>
             ) : null}
-            {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && (card.watchtower === "Waiting" || !isLinkedIn(card.channel)) && card.send_via !== "personal" ? (
+            {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && !isLinkedIn(card.channel) && card.send_via !== "personal" ? (
               <Button size="sm" disabled={busy || sendNow.busy} onClick={() => sendNow.send(nowStep)}>
                 Send now
               </Button>
@@ -245,7 +245,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
               <>
                 {card.watchtower === "Waiting" ? (
                   <>
-                    <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
+                    <span className="text-xs text-fg-muted">{card.send_note ?? "Send this on LinkedIn yourself: Open link, send it, then press Mark sent. Watchtower checks that it went."}{card.linkedin_running === false ? " Watchtower hasn't been seen in 3 days: open Chrome with Watchtower so it can check." : ""}</span>
                     <OpenLink card={card} words={card.body ?? ""} onOpened={onChanged} />
                     {verifyMarkSent ? (
                       <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />

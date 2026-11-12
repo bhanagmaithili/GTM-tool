@@ -21,7 +21,7 @@ export function LinkedInSent({ prospectId, row }: { prospectId: string; row: (wo
       {view.steps.map((step) => (
         <div key={`${step.approved_at}-${step.kind}`} className="min-w-0">
           <p className="text-xs text-fg-muted">
-            {KIND[step.kind] ?? step.kind} · {step.sent_at ? `sent ${formatDateTime(step.sent_at)}` : step.status === "approved" || step.status === "picked" ? "waiting for Watchtower" : step.status.replace(/_/g, " ")}
+            {KIND[step.kind] ?? step.kind} · {step.sent_at ? `sent ${formatDateTime(step.sent_at)}` : step.status === "approved" || step.status === "picked" ? "to send on LinkedIn, then Mark sent" : step.status.replace(/_/g, " ")}
           </p>
           <p className="break-words whitespace-pre-wrap text-fg">{step.text || "No note"}</p>
         </div>

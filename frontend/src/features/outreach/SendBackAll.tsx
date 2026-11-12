@@ -50,7 +50,7 @@ export function SendBackAll({ count }: { count: number }) {
             </>
           }
         >
-          <p className="text-sm text-fg-muted">Only your own LinkedIn steps that are waiting for Watchtower. A step Watchtower has in hand right now is left where it is.</p>
+          <p className="text-sm text-fg-muted">Only your own LinkedIn steps listed under To send on LinkedIn. A step Watchtower has in hand right now is left where it is.</p>
         </Dialog>
       ) : null}
     </>
