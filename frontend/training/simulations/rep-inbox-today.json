@@ -1,0 +1,33 @@
+{
+  "id": "rep-inbox-today",
+  "title": "What an inbox can send today",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.88-inbox-day",
+  "version": "v4.88-inbox-day",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "The inbox card says since when a skipped inbox sends, and Today reads sent of what it can send.",
+  "learned": [
+    "What Warm-up skipped means for the ramp",
+    "That 0 of 0 means nothing goes from that inbox today"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "Each inbox card now says more. If its warm-up was skipped, the Warm-up line says the day it has been sending since, and the ramp to its daily cap counts from that day. The Today line always shows sent of what it can send today: an inbox that is warming up, paused or disconnected reads 0 of 0, so you can see at a glance that nothing goes from it today.",
+      "action": "next"
+    }
+  ]
+}

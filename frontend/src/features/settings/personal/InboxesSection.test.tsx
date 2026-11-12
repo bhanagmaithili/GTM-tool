@@ -106,10 +106,10 @@ describe("Settings: My outreach inboxes", () => {
     vi.unstubAllGlobals();
   });
 
-  it("doesn't read as a limit when an inbox can't send, and says the reason once", () => {
+  it("says an inbox that can't send today can send none, and says the reason once", () => {
     api.data = overview({ inboxes: [inbox({ status: "paused", cap_today: 0, paused_reason: "Over the line.", last_error: "Over the line." })] });
     page();
-    expect(screen.getByText("5 sent")).toBeTruthy();
+    expect(screen.getByText("5 of 0")).toBeTruthy();
     expect(screen.getAllByText(/Over the line/)).toHaveLength(1);
   });
 
@@ -124,6 +124,48 @@ describe("Settings: My outreach inboxes", () => {
     page();
     expect(screen.getByText("Warming up")).toBeTruthy();
     expect(screen.getByText(/Can send campaign email from .*2026/)).toBeTruthy();
+  });
+
+  it.each(["warming", "paused", "disconnected"])("shows 0 of 0 for a %s inbox that has sent nothing", (status) => {
+    api.data = overview({ inboxes: [inbox({ status, cap_today: 0, sent_today: 0, sent_today_manual: 0 })] });
+    page();
+    expect(screen.getByText("0 of 0")).toBeTruthy();
+  });
+
+  it("has no Today line for an alias only found in Gmail", () => {
+    api.data = overview({ inboxes: [inbox({ status: "found", kind: "alias", cap_today: 0, sent_today: 0, sent_today_manual: 0 })] });
+    page();
+    expect(screen.queryByText("0 of 0")).toBeNull();
+    expect(screen.queryByText("Today")).toBeNull();
+  });
+
+  it("tells a rep since when an inbox with its warm-up skipped has been sending, without the part about changing the date", () => {
+    api.data = overview({ inboxes: [inbox({ warmup_waived: true, warmup_started_at: "2026-11-05T00:00:00Z", can_send_from: "2026-11-05T12:00:00Z" })] });
+    page();
+    expect(screen.getByText(/^Warm-up skipped\. Sending since .*2026; the ramp counts from that day\.$/)).toBeTruthy();
+    expect(screen.queryByText(/only changes this/)).toBeNull();
+    expect(screen.queryByText(/An admin skipped/)).toBeNull();
+  });
+
+  it("tells an admin when a warm-up date would change what a skipped inbox sends", () => {
+    api.data = overview({ is_admin: true, inboxes: [inbox({ warmup_waived: true, warmup_started_at: "2026-11-05T00:00:00Z", can_send_from: "2026-11-05T12:00:00Z" })] });
+    page();
+    expect(screen.getByText(/^Warm-up skipped\. Sending since .*2026; the ramp counts from that day\. A warm-up date only changes this if its 21 days end before then\.$/)).toBeTruthy();
+  });
+
+  it("says the warm-up date decides when its 21 days ended before the skip, as that calendar day", () => {
+    api.data = overview({ is_admin: true, inboxes: [inbox({ warmup_waived: true, warmup_started_at: "2026-09-01T00:00:00Z", can_send_from: "2026-09-22T00:00:00Z" })] });
+    page();
+    expect(screen.getByText(/^Warm-up skipped\. Sending since .*22.*2026, 21 days after its warm-up date; the ramp counts from that day\.$/)).toBeTruthy();
+    expect(screen.queryByText(/only changes this/)).toBeNull();
+  });
+
+  it("offers an admin no warm-up date after their own today", () => {
+    api.data = overview({ is_admin: true });
+    page();
+    const today = new Date();
+    const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    expect((screen.getByLabelText("Warm-up start for ada@trybeacon.co") as HTMLInputElement).max).toBe(local);
   });
 
   it("an admin can resume, skip a warm-up, and sees everyone's", async () => {

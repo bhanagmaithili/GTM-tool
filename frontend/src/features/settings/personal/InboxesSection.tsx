@@ -7,7 +7,7 @@ import {
   changeOutreachInbox, changeOutreachInboxSignature, connectOutreachInbox, disconnectOutreachInbox, getGetOutreachInboxesQueryKey, refreshOutreachInboxSignature, resumeOutreachInbox, sendOutreachInboxTestMail, useGetOutreachInboxes, waiveOutreachInboxWarmup,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
-import { formatDate, formatRelative } from "@/shared/lib/format";
+import { formatDate, formatDay, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Badge, Button, Dialog, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
@@ -25,6 +25,21 @@ const STATUS: Record<string, { label: string; tone: "success" | "info" | "warnin
   paused: { label: "Paused", tone: "warning" },
   disconnected: { label: "Disconnected", tone: "neutral" },
 };
+
+const WARMUP_MS = 21 * 24 * 60 * 60 * 1000;
+
+/** The viewer's own calendar day, as a date field takes it. */
+function localDay(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** An inbox whose warm-up was skipped sends from the skip, or from 21 days after its warm-up date when that came first. The ramp counts from whichever it was. */
+function skippedLine(inbox: InboxView, isAdmin: boolean): string {
+  const byDate = new Date(inbox.can_send_from).getTime() === new Date(inbox.warmup_started_at).getTime() + WARMUP_MS;
+  // The warm-up date is a calendar day kept at midnight UTC, so it's shown as that day wherever the reader is.
+  if (byDate) return `Warm-up skipped. Sending since ${formatDay(inbox.can_send_from.slice(0, 10))}, 21 days after its warm-up date; the ramp counts from that day.`;
+  return `Warm-up skipped. Sending since ${formatDate(inbox.can_send_from)}; the ramp counts from that day.${isAdmin ? " A warm-up date only changes this if its 21 days end before then." : ""}`;
+}
 
 function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox: InboxView; isAdmin: boolean; showOwner: boolean; defaultCap: number; onChange: (next: InboxesOverview) => void }) {
   const now = useNow();
@@ -74,15 +89,14 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
     >
       {inbox.paused_reason ? <SettingRow label="Why it's paused" description={`${inbox.paused_reason} Only an admin can resume it.`} /> : null}
       {inbox.last_error && inbox.last_error !== inbox.paused_reason ? <SettingRow label="Last problem" description={inbox.last_error} /> : null}
-      <SettingRow label="Warm-up" description={warming ? `Can send campaign email from ${formatDate(inbox.can_send_from)}.` : inbox.warmup_waived ? "An admin skipped the rest of its warm-up." : `Warm-up started ${formatDate(inbox.warmup_started_at)}.`}>
+      <SettingRow label="Warm-up" description={warming ? `Can send campaign email from ${formatDate(inbox.can_send_from)}.` : inbox.warmup_waived ? skippedLine(inbox, isAdmin) : `Warm-up started ${formatDate(inbox.warmup_started_at)}.`}>
         {isAdmin ? (
-          <Input type="date" aria-label={`Warm-up start for ${inbox.email}`} className="w-40" disabled={busy} value={inbox.warmup_started_at.slice(0, 10)} onChange={(event) => event.target.value && void act(() => changeOutreachInbox(inbox.id, { warmup_started_on: event.target.value }), "Warm-up date changed")} />
+          <Input type="date" aria-label={`Warm-up start for ${inbox.email}`} className="w-40" disabled={busy} max={localDay(now)} value={inbox.warmup_started_at.slice(0, 10)} onChange={(event) => event.target.value && void act(() => changeOutreachInbox(inbox.id, { warmup_started_on: event.target.value }), "Warm-up date changed")} />
         ) : null}
       </SettingRow>
       <SettingRow label="Today" description={inbox.sent_today_manual ? `${inbox.sent_today_manual} of those by hand.` : "Sends by hand count too."}>
         <span className="text-sm whitespace-nowrap text-fg tabular-nums">
-          {inbox.sent_today + inbox.sent_today_manual}
-          {inbox.cap_today ? ` of ${inbox.cap_today}` : " sent"}
+          {inbox.sent_today + inbox.sent_today_manual} of {inbox.cap_today}
         </span>
       </SettingRow>
       {isAdmin ? (

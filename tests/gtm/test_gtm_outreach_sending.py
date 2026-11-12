@@ -979,7 +979,7 @@ async def test_only_an_admin_moves_the_warm_up_date_or_cap(db_session):
     with pytest.raises(Forbidden):
         await inboxes.change(db_session, rep, inbox.id, InboxChange(warmup_started_on=(moment() - timedelta(days=30)).date()), moment())
     with pytest.raises(Unprocessable, match="future"):
-        await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=(moment() + timedelta(days=1)).date()), moment())
+        await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=(moment() + timedelta(days=2)).date()), moment())  # A day that hasn't started anywhere on earth.
     await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=(moment() - timedelta(days=30)).date(), daily_cap=12), moment())
     assert inbox.status == "active" and inbox.daily_cap == 12
     await inboxes.change(db_session, admin, inbox.id, InboxChange(daily_cap=None), moment())

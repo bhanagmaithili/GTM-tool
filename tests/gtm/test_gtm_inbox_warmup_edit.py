@@ -5,7 +5,7 @@ the waiver or from 21 days after the warm-up date, whichever is earlier, and the
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 
@@ -122,8 +122,9 @@ async def test_a_date_in_the_future_is_refused_and_nothing_about_the_inbox_chang
     inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
     started = inbox.warmup_started_at
 
+    # Two days on hasn't started anywhere on earth. (Tomorrow by UTC has, east of here, so the server takes it and the screen's date field holds an admin to their own today.)
     with pytest.raises(Unprocessable, match="future"):
-        await move_date(db_session, admin, inbox, days_ago=-1)
+        await move_date(db_session, admin, inbox, days_ago=-2)
     await db_session.refresh(inbox)
     conf = outreach_settings(await engine.settings(db_session))
     assert inbox.warmup_started_at == started and inbox.status == "active" and inbox_limits.cap_today(inbox, conf, moment()) == full
@@ -137,3 +138,40 @@ async def test_a_new_date_never_lifts_a_pause(db_session):
 
     view = await move_date(db_session, admin, inbox, days_ago=60)
     assert view.status == "paused" and view.cap_today == 0 and view.paused_reason == "Too many bounces this week."
+
+
+def india_clock(hour: int, minute: int) -> tuple[datetime, datetime]:
+    """The UTC instant when it's that time in India (UTC+5:30) on a day soon, and that Indian day's midnight."""
+    india_day = datetime.combine(moment().date(), time(0))
+    return india_day + timedelta(hours=hour, minutes=minute) - timedelta(hours=5, minutes=30), india_day
+
+
+@pytest.mark.parametrize("hour,minute", [(0, 30), (2, 0), (5, 29)])
+async def test_an_admin_in_india_before_half_past_five_can_pick_their_own_today_and_not_their_tomorrow(db_session, hour, minute):
+    now, india_day = india_clock(hour, minute)
+    assert now.date() < india_day.date()  # It's still yesterday in UTC.
+    rep, admin = await rep_actor(db_session, inboxes=0), await admin_actor(db_session)
+    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co", status="warming", started=now, created=now)
+
+    with pytest.raises(Unprocessable, match="future"):
+        await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=(india_day + timedelta(days=1)).date()), now)
+    answer = await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=india_day.date()), now)
+    view = next(item for item in answer.inboxes if item.id == inbox.id)
+    # Nothing odd about a day UTC hasn't reached: it warms for 21 days from it.
+    assert inbox.warmup_started_at == india_day and view.status == "warming" and view.cap_today == 0 and naive(view.can_send_from) == india_day + timedelta(days=21)
+
+
+async def test_a_day_utc_hasnt_reached_stops_an_inbox_never_skipped_and_leaves_a_skipped_one_as_it_was(db_session):
+    week_1, _, _ = await limits_now(db_session)
+    now, india_day = india_clock(2, 0)
+    rep, admin = await rep_actor(db_session, inboxes=0), await admin_actor(db_session)
+    plain = await make_inbox(db_session, rep, "plain@trybeacon.co")
+    skipped = await make_inbox(db_session, rep, "skipped@trybeacon.co", started=now - timedelta(days=3), created=now - timedelta(days=3))
+    skipped.warmup_waived_at = now - timedelta(days=3)
+    await db_session.flush()
+
+    for inbox in (plain, skipped):
+        answer = await inboxes.change(db_session, admin, inbox.id, InboxChange(warmup_started_on=india_day.date()), now)
+    views = {view.id: view for view in answer.inboxes}
+    assert views[plain.id].status == "warming" and views[plain.id].cap_today == 0
+    assert views[skipped.id].status == "active" and views[skipped.id].cap_today == week_1 and naive(views[skipped.id].can_send_from) == skipped.warmup_waived_at

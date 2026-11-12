@@ -184,13 +184,18 @@ def _admin(actor: Actor, what: str) -> None:
         raise Forbidden(f"Only an admin can {what}.")
 
 
+# The furthest any time zone runs ahead of UTC.
+AHEAD_OF_UTC = timedelta(hours=14)
+
+
 async def change(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID, body: InboxChange, now: datetime) -> InboxesOverview:
     """The warm-up date and the cap hold the limits, so only an admin moves them."""
     _admin(actor, "change an inbox's warm-up date or cap")
     inbox = await _inbox(session, actor, inbox_id)
     fields = body.model_fields_set
     if "warmup_started_on" in fields and body.warmup_started_on is not None:
-        if body.warmup_started_on > now.date():
+        # The picked day is the admin's own, and theirs can be ahead of UTC (India is, by 5:30). Only a day that hasn't started anywhere yet is refused.
+        if body.warmup_started_on > (now + AHEAD_OF_UTC).date():
             raise Unprocessable("Warm-up can't start in the future.")
         inbox.warmup_started_at = datetime.combine(body.warmup_started_on, time(0))
         if inbox.status == INBOX_WARMING and now >= limits.ready_from(inbox):
