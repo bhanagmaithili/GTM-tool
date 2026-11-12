@@ -608,7 +608,9 @@ async def test_a_draft_a_rep_edited_isnt_overwritten_unless_they_asked(db_sessio
 
 async def test_when_studio_fails_the_card_says_so_and_a_rep_can_write_their_own(db_session, studio):
     rep, contact, draft = await drafter_scene(db_session)
-    # Mid-morning in the workspace's time zone (UTC 17:00), never past the nightly batch hour, whenever the test runs (it flaked near 5 PM PST).
+    # A fixed 17:00 UTC, whatever the real clock says. The nightly batch (drafter.NIGHTLY_HOUR, 01:00 in the workspace's zone) writes failed drafts again, so with the real
+    # clock a run starting at 00:58 or 00:59 UTC (just before 5 PM PST) had its "two minutes later" land past 01:00 and plan the draft again. Here the first plan is that day's
+    # nightly batch and the later one never is.
     at = datetime.combine(soon().date(), time(17))
     await drafter.plan(db_session, at, allowed=True)
     await runs.tick(db_session, studio, at)

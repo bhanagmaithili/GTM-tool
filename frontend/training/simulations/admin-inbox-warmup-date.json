@@ -1,0 +1,32 @@
+{
+  "id": "admin-inbox-warmup-date",
+  "title": "Changing an inbox warm-up date (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.88-inbox-day",
+  "version": "v4.88-inbox-day",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "When a new warm-up date changes what a skipped inbox sends, and which dates are accepted.",
+  "learned": [
+    "That a warm-up date only moves a skipped inbox when its 21 days end before the skip",
+    "That about five weeks back or older means the full cap",
+    "That your own today is accepted and a later day is refused"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "Each inbox card now says more. If its warm-up was skipped, the Warm-up line says the day it has been sending since, and the ramp to its daily cap counts from that day. The Today line always shows sent of what it can send today: an inbox that is warming up, paused or disconnected reads 0 of 0, so you can see at a glance that nothing goes from it today. As an admin you can change the warm-up date. For an inbox whose warm-up was skipped, a new date only changes what it sends when its 21 days end before the day it has been sending since: a date about five weeks back or older puts it on its full cap, and a recent date changes nothing. You can pick your own today wherever you are; a later day is refused.",
+      "action": "next"
+    }
+  ]
+}
