@@ -52,11 +52,13 @@ async def reconcile(session: AsyncSession, now: datetime) -> int:
     )).all()  # fmt: skip
     held = await fit_hold.notes_for(session, {draft.enrollment_id for draft, _ in rows})
     done = 0
-    for draft, rep_id in rows:
-        if draft.enrollment_id in held:
+    handled: set[tuple[uuid.UUID, uuid.UUID]] = set()  # one invitation is one connect: only the rep's earliest open connect step for a person is marked from it
+    for draft, rep_id in sorted(rows, key=lambda row: (row[0].step_index if row[0].step_index is not None else 10**6, row[0].created_at or datetime.min)):
+        if draft.enrollment_id in held or (rep_id, draft.contact_id) in handled:
             continue
         after, before = await proof(session, draft, rep_id)
         if after is not None:
+            handled.add((rep_id, draft.contact_id))
             at = datetime.combine(after.event_on, time(12)) if after.event_on < now.date() else after.last_seen_at
             if await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", SOURCE_OF[after.kind], at, now):
                 done += 1

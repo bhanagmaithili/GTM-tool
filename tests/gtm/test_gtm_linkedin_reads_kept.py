@@ -133,3 +133,19 @@ async def test_the_labels_as_the_extension_reads_them_give_a_day():
     read = datetime(2026, 11, 12, 10, 0)
     assert labels.day_of("Connected 2 weeks ago", read) == date(2026, 10, 29) and labels.day_of("Connected on Oct 3, 2026", read) == date(2026, 10, 3)
     assert labels.day_of("Sent 3 days ago", read) == date(2026, 11, 9) and labels.day_of("3 days ago", read) == date(2026, 11, 9)
+
+
+async def test_one_invitation_marks_only_the_earliest_connect_step_for_a_person_in_two_campaigns(db_session):
+    rep = await rep_actor(db_session)
+    first = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, first)
+    second = await _campaign_step(db_session, rep, "Dana2")
+    second.contact_id = contact.id  # the same person in another campaign of the same rep
+    now = _now()
+    first.status = second.status = "discarded"
+    await db_session.flush()
+    await _read(db_session, rep, contact, 0, now)
+    first.status = second.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1
+    assert sorted([await _status(db_session, first.id), await _status(db_session, second.id)]) == ["approved", "sent"]
