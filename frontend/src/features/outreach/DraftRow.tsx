@@ -57,6 +57,8 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   }, [focused]);
   // A step held for Not a fit or a rejected person can't be approved, alone or together (4 Nov 2026).
   const fitHeld = isHeld(card);
+  // A LinkedIn step for someone with no profile address can't be opened or matched: say so on the row, where the name link goes to their page to add it.
+  const noAddress = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && !card.contact.linkedin_url && !card.contact.thread_url;
   const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
   return (
     <li ref={row}>
@@ -95,6 +97,11 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {fitHeld ? <Badge tone="warning">Held</Badge> : null}
+            {noAddress ? (
+              <Tooltip content="There's no LinkedIn profile on file for them, so Open link and Watchtower have nothing to open. Open their page and add it.">
+                <Badge tone="warning">No LinkedIn address: add it</Badge>
+              </Tooltip>
+            ) : null}
             {card.send_after && !card.sent_at && (card.status === "approved" || card.status === "scheduled") ? <Badge tone="info">Scheduled</Badge> : null}
             {card.contact.email_check?.doubts?.length ? (
               <Tooltip content={card.contact.email_check.doubts.join(" ")}>

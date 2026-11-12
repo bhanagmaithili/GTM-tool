@@ -281,7 +281,8 @@ async def expire(session: AsyncSession, now: datetime) -> int:
             check.status, check.resolved_at = "gone", now
             continue
         # A rep whose Watchtower is running gets it confirmed from their screen: only a week of silence settles it on their word.
-        if rep is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
+        # Not when the rep never opened it from the CRM (13 Nov): Watchtower had no tab to watch, so waiting a week gains nothing, and the 48 hours stand.
+        if rep is not None and draft.linkedin_clicked_at is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
             continue
         words = f"Marked sent by {rep_name or 'the rep'}; not checked by Watchtower within 48 hours" + (f". {check.note}" if check.note else "")
         await settle_by_word(session, draft, check.rep_user_id, check.created_at, now, words, check=check)

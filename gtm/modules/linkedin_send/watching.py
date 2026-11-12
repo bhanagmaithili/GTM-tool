@@ -117,6 +117,9 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
         await reads.note(session, rep_id, found, reads.INVITE, when(event.observed_at, now).date(), "observed", now)
         if await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
             result.confirmed += 1
+        else:
+            # Pending on the page, and the CRM has no open step for it: the rep sent it by hand from the profile (13 Nov). A touch on the day it was seen, once, as the Sent invitations read does.
+            await backfill.touch(session, rep, found, "connect", when(event.observed_at, now).date(), backfill.key_of(rep_id, found, "invite", None), now)
     result.waiting_now = await waiting_now(session, rep_id)
     await intake_log.record(session, rep_id, client_of(rep), "observed", logged)
     await session.commit()
