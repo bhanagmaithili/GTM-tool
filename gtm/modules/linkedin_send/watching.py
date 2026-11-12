@@ -17,7 +17,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import intake_log, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
+from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
@@ -78,6 +78,7 @@ async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_i
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     draft.linkedin_confirmed_at = now
     confirmations.add(session, rep_id, contact_id, kind, source, now)
+    await loop_mark.confirmed(session, draft.id, now)
     return True
 
 

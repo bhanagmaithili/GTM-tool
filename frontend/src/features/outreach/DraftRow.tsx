@@ -10,6 +10,7 @@ import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 import { WatchtowerTagBadge } from "./WatchtowerTagBadge";
 import { isHeld } from "./held";
+import { useExpectClosed } from "./loop/useExpectClosed";
 import { clockTime, goesOut, plannedWhen } from "./goesOut";
 
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
@@ -47,6 +48,7 @@ interface Props {
 /** One step for one person, in a line, opening to everything you need to approve it. */
 export function DraftRow({ card, open, focused = false, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn, watchtowerSends, verifyMarkSent }: Props) {
   const now = useNow();
+  useExpectClosed(card.id, onChanged); // Watchtower dropped an expectation because the CRM confirmed it: read the card again
   const Icon = ICON[card.channel] ?? Mail;
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {

@@ -5,6 +5,7 @@ import { safeLinkedIn } from "@/features/prospects/links";
 import type { DraftCard } from "@/shared/api/generated/model";
 import { Button, Tooltip, toast } from "@/shared/ui";
 import { LinkedInAddress } from "./LinkedInAddress";
+import { expectInWatchtower } from "./loop/expectInWatchtower";
 import { outreachDraftLinkedinOpened } from "@/shared/api/generated/outreach/outreach";
 
 interface Props {
@@ -33,6 +34,7 @@ export function OpenLink({ card, words, before, onOpened }: Props) {
     if (tab) tab.opener = null;
     const copied = words.trim() && navigator.clipboard ? navigator.clipboard.writeText(words).then(() => true, () => false) : Promise.resolve(false);
     setBusy(true);
+    void expectInWatchtower(card); // best effort: never holds this up
     try {
       await before?.();
       // Tell the CRM at once, so the card says Waiting for Watchtower to confirm without a refresh; it can fail without hurting the tab that's open.

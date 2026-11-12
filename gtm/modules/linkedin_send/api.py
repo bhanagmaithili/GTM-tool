@@ -6,7 +6,8 @@ from datetime import date
 
 from fastapi import APIRouter, Response, status
 
-from gtm.modules.linkedin_send import card, catch_up, health, intake_export, settings as send_settings, suggestions, typed, views
+from gtm.modules.linkedin_send import card, catch_up, health, intake_export, loop, settings as send_settings, suggestions, typed, views
+from gtm.modules.linkedin_send.loop_schemas import Expectation, ExpectationAcked, ExpectationCreate, ExpectationState
 from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -136,3 +137,27 @@ async def export_intake_log(session: DbSession, actor: CurrentActor, date_from: 
     _require_set_up(actor)
     body = await intake_export.build(session, rep_id, date_from, date_to)
     return Response(body, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="watchtower-intake-{date_from}-{date_to}.csv"'})
+
+
+@router.post("/expectations", response_model=Expectation)
+async def make_linkedin_expectation(body: ExpectationCreate, session: DbSession, actor: CurrentActor) -> Expectation:
+    """The closed loop: the page is about to hand this LinkedIn step to the rep and tells Watchtower. The rep's own open step only; the live expectation if there is one."""
+    return await loop.create(session, actor.user_id, body.draft_id, utc_now_naive())
+
+
+@router.post("/expectations/{expectation_id}/sent", status_code=status.HTTP_204_NO_CONTENT)
+async def linkedin_expectation_sent(expectation_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """The page posted the message to the extension."""
+    await loop.posted(session, actor.user_id, expectation_id, utc_now_naive())
+
+
+@router.post("/expectations/{expectation_id}/acked", response_model=ExpectationState)
+async def linkedin_expectation_acked(expectation_id: uuid.UUID, body: ExpectationAcked, session: DbSession, actor: CurrentActor) -> ExpectationState:
+    """The extension answered the page within 2 seconds."""
+    return await loop.acked(session, actor.user_id, expectation_id, body, utc_now_naive())
+
+
+@router.post("/expectations/{expectation_id}/unreachable", response_model=ExpectationState)
+async def linkedin_expectation_unreachable(expectation_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ExpectationState:
+    """No answer from the extension in 2 seconds: the step still settles by Watchtower's other reads."""
+    return await loop.unreachable(session, actor.user_id, expectation_id, utc_now_naive())

@@ -13667,6 +13667,17 @@
             ],
             "title": "Linkedin Url"
           },
+          "loop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoopState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation."
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -14571,6 +14582,17 @@
             ],
             "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise.",
             "title": "Linkedin State"
+          },
+          "loop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoopState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation."
           },
           "meeting_note": {
             "anyOf": [
@@ -17968,6 +17990,140 @@
           "deals"
         ],
         "title": "Exit",
+        "type": "object"
+      },
+      "Expectation": {
+        "properties": {
+          "address": {
+            "description": "The canonical address the CRM holds: lower-case /in/<slug> or /sales/lead/<id>.",
+            "title": "Address",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "connect",
+              "message"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "acked",
+              "observed",
+              "confirmed",
+              "closed",
+              "expired",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "draft_id",
+          "kind",
+          "address",
+          "created_at",
+          "expires_at",
+          "status"
+        ],
+        "title": "Expectation",
+        "type": "object"
+      },
+      "ExpectationAcked": {
+        "properties": {
+          "queued": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "ExpectationAcked",
+        "type": "object"
+      },
+      "ExpectationCreate": {
+        "properties": {
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id"
+        ],
+        "title": "ExpectationCreate",
+        "type": "object"
+      },
+      "ExpectationState": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "acked",
+              "observed",
+              "confirmed",
+              "closed",
+              "expired",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "ExpectationState",
         "type": "object"
       },
       "ExportNote": {
@@ -26819,6 +26975,101 @@
           "stage_group"
         ],
         "title": "LiveDeal",
+        "type": "object"
+      },
+      "LoopState": {
+        "description": "A LinkedIn step's ledger, for the three-hop line on its card. None when the step has no expectation.",
+        "properties": {
+          "acked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acked At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "acked",
+              "observed",
+              "confirmed",
+              "closed",
+              "expired",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "LoopState",
         "type": "object"
       },
       "LossReview": {
@@ -52731,6 +52982,17 @@
             "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.",
             "title": "Linkedin State"
           },
+          "loop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoopState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation."
+          },
           "next_attempt_at": {
             "anyOf": [
               {
@@ -71771,6 +72033,183 @@
           }
         },
         "summary": "Report Watchtower Download Trouble",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/expectations": {
+      "post": {
+        "description": "The closed loop: the page is about to hand this LinkedIn step to the rep and tells Watchtower. The rep's own open step only; the live expectation if there is one.",
+        "operationId": "make_linkedin_expectation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expectation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Linkedin Expectation",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/expectations/{expectation_id}/acked": {
+      "post": {
+        "description": "The extension answered the page within 2 seconds.",
+        "operationId": "linkedin_expectation_acked",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expectation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Expectation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectationAcked"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpectationState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Linkedin Expectation Acked",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/expectations/{expectation_id}/sent": {
+      "post": {
+        "description": "The page posted the message to the extension.",
+        "operationId": "linkedin_expectation_sent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expectation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Expectation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Linkedin Expectation Sent",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/expectations/{expectation_id}/unreachable": {
+      "post": {
+        "description": "No answer from the extension in 2 seconds: the step still settles by Watchtower's other reads.",
+        "operationId": "linkedin_expectation_unreachable",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expectation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Expectation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpectationState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Linkedin Expectation Unreachable",
         "tags": [
           "linkedin-send"
         ]

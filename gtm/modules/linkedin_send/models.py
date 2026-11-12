@@ -186,3 +186,4 @@ class LinkedInSeenRecord(Base):
 
 from gtm.modules.linkedin_send.models_match import LinkedInLearnedAddressRecord, LinkedInSuggestionRecord  # noqa: E402,F401  (registered with the rest)
 from gtm.modules.linkedin_send.models_log import LinkedInIntakeArchiveRecord, LinkedInIntakeLogRecord  # noqa: E402,F401  (registered with the rest)
+from gtm.modules.linkedin_send.models_loop import LinkedInExpectationRecord  # noqa: E402,F401  (registered with the rest)

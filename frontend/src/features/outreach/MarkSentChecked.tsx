@@ -4,6 +4,7 @@ import { useState } from "react";
 import { markOutreachDraftSent } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, Input, toast } from "@/shared/ui";
+import { expectInWatchtower } from "./loop/expectInWatchtower";
 
 /** Mark sent on LinkedIn, checked by Watchtower before the campaign moves on (when LinkedIn sending's check is on). */
 export function MarkSentChecked({ draftId, disabled, onDone }: { draftId: string; disabled?: boolean; onDone: () => void }) {
@@ -15,6 +16,7 @@ export function MarkSentChecked({ draftId, disabled, onDone }: { draftId: string
     try {
       await markOutreachDraftSent(draftId, { note: note.trim() || null });
       toast.success("Watchtower is checking LinkedIn");
+      void expectInWatchtower({ id: draftId });
       setAsking(false);
       onDone();
     } catch (error) {

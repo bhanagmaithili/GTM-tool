@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Expectation,
+  ExpectationAcked,
+  ExpectationCreate,
+  ExpectationState,
   HTTPValidationError,
   LinkedinCatchUp,
   OpenSteps,
@@ -732,6 +736,293 @@ export const useReportWatchtowerDownloadTrouble = <TError = unknown,
       > => {
 
       const mutationOptions = getReportWatchtowerDownloadTroubleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The closed loop: the page is about to hand this LinkedIn step to the rep and tells Watchtower. The rep's own open step only; the live expectation if there is one.
+ * @summary Make Linkedin Expectation
+ */
+export const getMakeLinkedinExpectationUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/expectations`
+}
+
+export const makeLinkedinExpectation = async (expectationCreate: ExpectationCreate, options?: RequestInit): Promise<Expectation> => {
+  
+  return apiFetch<Expectation>(getMakeLinkedinExpectationUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      expectationCreate,)
+  }
+);}
+
+
+
+
+export const getMakeLinkedinExpectationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeLinkedinExpectation>>, TError,{data: ExpectationCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeLinkedinExpectation>>, TError,{data: ExpectationCreate}, TContext> => {
+
+const mutationKey = ['makeLinkedinExpectation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeLinkedinExpectation>>, {data: ExpectationCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  makeLinkedinExpectation(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeLinkedinExpectationMutationResult = NonNullable<Awaited<ReturnType<typeof makeLinkedinExpectation>>>
+    export type MakeLinkedinExpectationMutationBody = ExpectationCreate
+    export type MakeLinkedinExpectationMutationError = HTTPValidationError
+
+    /**
+ * @summary Make Linkedin Expectation
+ */
+export const useMakeLinkedinExpectation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeLinkedinExpectation>>, TError,{data: ExpectationCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeLinkedinExpectation>>,
+        TError,
+        {data: ExpectationCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getMakeLinkedinExpectationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The extension answered the page within 2 seconds.
+ * @summary Linkedin Expectation Acked
+ */
+export const getLinkedinExpectationAckedUrl = (expectationId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/expectations/${expectationId}/acked`
+}
+
+export const linkedinExpectationAcked = async (expectationId: string,
+    expectationAcked: ExpectationAcked, options?: RequestInit): Promise<ExpectationState> => {
+  
+  return apiFetch<ExpectationState>(getLinkedinExpectationAckedUrl(expectationId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      expectationAcked,)
+  }
+);}
+
+
+
+
+export const getLinkedinExpectationAckedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationAcked>>, TError,{expectationId: string;data: ExpectationAcked}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationAcked>>, TError,{expectationId: string;data: ExpectationAcked}, TContext> => {
+
+const mutationKey = ['linkedinExpectationAcked'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkedinExpectationAcked>>, {expectationId: string;data: ExpectationAcked}> = (props) => {
+          const {expectationId,data} = props ?? {};
+
+          return  linkedinExpectationAcked(expectationId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkedinExpectationAckedMutationResult = NonNullable<Awaited<ReturnType<typeof linkedinExpectationAcked>>>
+    export type LinkedinExpectationAckedMutationBody = ExpectationAcked
+    export type LinkedinExpectationAckedMutationError = HTTPValidationError
+
+    /**
+ * @summary Linkedin Expectation Acked
+ */
+export const useLinkedinExpectationAcked = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationAcked>>, TError,{expectationId: string;data: ExpectationAcked}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkedinExpectationAcked>>,
+        TError,
+        {expectationId: string;data: ExpectationAcked},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkedinExpectationAckedMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The page posted the message to the extension.
+ * @summary Linkedin Expectation Sent
+ */
+export const getLinkedinExpectationSentUrl = (expectationId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/expectations/${expectationId}/sent`
+}
+
+export const linkedinExpectationSent = async (expectationId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getLinkedinExpectationSentUrl(expectationId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getLinkedinExpectationSentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationSent>>, TError,{expectationId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationSent>>, TError,{expectationId: string}, TContext> => {
+
+const mutationKey = ['linkedinExpectationSent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkedinExpectationSent>>, {expectationId: string}> = (props) => {
+          const {expectationId} = props ?? {};
+
+          return  linkedinExpectationSent(expectationId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkedinExpectationSentMutationResult = NonNullable<Awaited<ReturnType<typeof linkedinExpectationSent>>>
+    
+    export type LinkedinExpectationSentMutationError = HTTPValidationError
+
+    /**
+ * @summary Linkedin Expectation Sent
+ */
+export const useLinkedinExpectationSent = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationSent>>, TError,{expectationId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkedinExpectationSent>>,
+        TError,
+        {expectationId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkedinExpectationSentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * No answer from the extension in 2 seconds: the step still settles by Watchtower's other reads.
+ * @summary Linkedin Expectation Unreachable
+ */
+export const getLinkedinExpectationUnreachableUrl = (expectationId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/expectations/${expectationId}/unreachable`
+}
+
+export const linkedinExpectationUnreachable = async (expectationId: string, options?: RequestInit): Promise<ExpectationState> => {
+  
+  return apiFetch<ExpectationState>(getLinkedinExpectationUnreachableUrl(expectationId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getLinkedinExpectationUnreachableMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationUnreachable>>, TError,{expectationId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationUnreachable>>, TError,{expectationId: string}, TContext> => {
+
+const mutationKey = ['linkedinExpectationUnreachable'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkedinExpectationUnreachable>>, {expectationId: string}> = (props) => {
+          const {expectationId} = props ?? {};
+
+          return  linkedinExpectationUnreachable(expectationId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkedinExpectationUnreachableMutationResult = NonNullable<Awaited<ReturnType<typeof linkedinExpectationUnreachable>>>
+    
+    export type LinkedinExpectationUnreachableMutationError = HTTPValidationError
+
+    /**
+ * @summary Linkedin Expectation Unreachable
+ */
+export const useLinkedinExpectationUnreachable = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkedinExpectationUnreachable>>, TError,{expectationId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkedinExpectationUnreachable>>,
+        TError,
+        {expectationId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkedinExpectationUnreachableMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
