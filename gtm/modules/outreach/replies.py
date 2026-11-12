@@ -383,7 +383,7 @@ async def decide(session: AsyncSession, actor: Actor, task_id: uuid.UUID, body: 
 
 
 async def for_rep(session: AsyncSession, rep_id: uuid.UUID) -> list[ReplyDecision]:
-    rows = (await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == rep_id, tasks.c.system_key.like(f"{REPLY_KEY}%")).order_by(tasks.c.created_at.desc()))).all()
+    rows = (await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == rep_id, workspace.mine(tasks.c.workspace), tasks.c.system_key.like(f"{REPLY_KEY}%")).order_by(tasks.c.created_at.desc()))).all()
     found = []
     for task in rows:
         contact = await session.get(ProspectRecord, task.entity_id)
