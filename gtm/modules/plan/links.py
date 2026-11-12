@@ -6,6 +6,7 @@ A link carries the kind of figure, whose it is and the period; this resolves it 
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,13 @@ def _allowed(actor: Actor, user_id: uuid.UUID | None, team: bool = False) -> uui
     return user_id or actor.user_id
 
 
-async def meeting_ids(session: AsyncSession, actor: Actor, kind: str, user_id: uuid.UUID | None, period: str, on: date | None) -> set[uuid.UUID]:
+@dataclass(frozen=True)
+class MeetingList:
+    ids: set[uuid.UUID]
+    points: int | None = None  # for an SDR's points lists: what the meetings add up to
+
+
+async def meeting_list(session: AsyncSession, actor: Actor, kind: str, user_id: uuid.UUID | None, period: str, on: date | None) -> MeetingList:
     if kind not in lists.MEETING_KINDS:
         raise Unprocessable(f"Unknown plan list: {kind}.")
     team = kind in lists.TEAM_MEETINGS
@@ -34,12 +41,16 @@ async def meeting_ids(session: AsyncSession, actor: Actor, kind: str, user_id: u
     span = service.span_of(ctx, day, period)
     if kind in lists.HELD_MEETINGS:
         held = (await ae.follow_ups(session, ctx.settings, midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz))).get(who, ae.Held())
-        return set(held.roi_ids if kind == "roi_review" else held.ids)
+        return MeetingList(set(held.roi_ids if kind == "roi_review" else held.ids))
     meetings = await service.first_meetings(session, ctx, since)
     if team:
-        return {m.meeting_id for m in lists.team_meetings(kind, meetings)}
+        return MeetingList({m.meeting_id for m in lists.team_meetings(kind, meetings)})
     picked = lists.sdr_meetings(kind, meetings, who, span, ctx) if kind in lists.SDR_MEETINGS else lists.ae_meetings(kind, meetings, who, span, ctx)
-    return {m.meeting_id for m in picked}
+    return MeetingList({m.meeting_id for m in picked}, lists.points_of(kind, picked, ctx.settings))
+
+
+async def meeting_ids(session: AsyncSession, actor: Actor, kind: str, user_id: uuid.UUID | None, period: str, on: date | None) -> set[uuid.UUID]:
+    return (await meeting_list(session, actor, kind, user_id, period, on)).ids
 
 
 async def deal_ids(session: AsyncSession, actor: Actor, kind: str, user_id: uuid.UUID | None, period: str, on: date | None) -> set[uuid.UUID]:

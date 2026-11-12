@@ -45,7 +45,8 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
     month = month_of(day)
     _, quarter = quarter_of(day, rules.fiscal_year_start_month)
     points = sum(m.points or 0 for m in lists.sdr_meetings("counted", meetings, user_id, month, ctx))
-    pending = sum(rules.points_for(m.motion) or 0 for m in lists.sdr_meetings("pending", meetings, user_id, month, ctx))
+    pending = lists.points_of("pending", lists.sdr_meetings("pending", meetings, user_id, month, ctx), rules) or 0
+    quarter_pending = lists.points_of("pending", lists.sdr_meetings("pending", meetings, user_id, quarter, ctx), rules) or 0
     quota = quota_for(rules, starts_on, month, ctx.quotas, user_id)
     attainment = round(100 * points / quota, 1) if quota else 0.0
     elapsed = business_days(month.start, min(ctx.today, month.end)) if ctx.today >= month.start else 0
@@ -63,7 +64,7 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         measure("qualified_meetings", "Qualified meetings held", len(lists.sdr_meetings("counted", meetings, user_id, span, ctx)), targets.qualified_meetings * scale),
     ]
     return SdrCard(
-        period="quarter" if period == "quarter" else "month", month_label=month.label, points=points, pending_points=pending, quota=quota, attainment=attainment,
+        period="quarter" if period == "quarter" else "month", month_label=month.label, points=points, pending_points=pending, quarter_pending_points=quarter_pending, quota=quota, attainment=attainment,
         band=max((b for b in rules.sdr.bands if attainment >= b), default=None), expected_by_now=round(quota * elapsed / total_days, 1),
         quarter_label=quarter.label, quarter_points=quarter_points, quarter_quota=quarter_quota,
         quarter_attainment=round(100 * quarter_points / quarter_quota, 1) if quarter_quota else 0.0,

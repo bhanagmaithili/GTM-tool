@@ -117,8 +117,11 @@ async def list_meetings(
         filters.append(repo.needs_review())
     if source:
         filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
+    plan_points = None
     if plan:
-        filters.append(m.c.id.in_(await plan_links.meeting_ids(session, actor, plan, plan_user, plan_period, plan_on)))
+        behind = await plan_links.meeting_list(session, actor, plan, plan_user, plan_period, plan_on)
+        plan_points = behind.points
+        filters.append(m.c.id.in_(behind.ids))
 
     counts = MeetingCounts(upcoming=0, needs_outcome=0, past=0)
     rows: list[Any] = []
@@ -152,7 +155,7 @@ async def list_meetings(
     items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
     return MeetingList(
         items=items[: len(rows)], total=total, counts=counts,
-        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0,
+        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0, plan_points=plan_points,
     )  # fmt: skip
 
 

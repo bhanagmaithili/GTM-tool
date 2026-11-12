@@ -239,7 +239,8 @@ class SdrCard(BaseModel):
     period: Period
     month_label: str
     points: int
-    pending_points: int = Field(description="Meetings waiting on the AE's call, at the account's motion.")
+    pending_points: int = Field(description="Points waiting on the AE's call this month, at the account's motion.")
+    quarter_pending_points: int = Field(description="The same for the quarter.")
     quota: int
     attainment: float
     band: int | None = Field(description="The highest attainment line reached this month.")

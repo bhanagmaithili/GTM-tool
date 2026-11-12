@@ -35,6 +35,8 @@ async def _world(api, db):
     await db.execute(text("UPDATE deals SET is_marketing_lead = true WHERE id = :d"), {"d": md})
     ids["marketing"] = await _meeting(db, marketing, md, title="Lead Co first call")
     await db.commit()
+    await db.execute(text("UPDATE companies SET motion = 'M1' WHERE id = (SELECT company_id FROM meetings WHERE id = :m)"), {"m": ids["waiting"]})  # a waiting meeting at an M1 account: two points pending
+    await db.commit()
     ae_token = bearer(token_for(ae, "ae"))
     for key, outcome in (("qualified", "qualified"), ("own", "qualified"), ("declined", "not_qualified")):
         body = {"outcome": outcome, "motion": "M1" if outcome == "qualified" else None, "checks": ALL_CHECKS}
@@ -67,6 +69,12 @@ async def test_the_meetings_behind_every_sdr_and_ae_figure_are_the_meetings_the_
         assert next(m for m in sdr_card["activity"] if m["key"] == "qualified_meetings")["value"] == total
         pending, pending_ids = await _meetings(api, admin, "pending", sdr, period)
         assert pending_ids == {m["meeting_id"] for m in sdr_card["meetings"] if m["status"] == "waiting" and not m["inbound"]} and pending == 1
+        # The points figure for the period is the sum the opened page reports, so "N meetings, P points" reads as the same thing.
+        body = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="pending", plan_user=str(sdr), plan_period=period, limit=100)
+        assert body["plan_points"] == (sdr_card["pending_points"] if period == "month" else sdr_card["quarter_pending_points"]) == 2
+        counted_body = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="counted", plan_user=str(sdr), plan_period=period, limit=100)
+        assert counted_body["plan_points"] == (sdr_card["points"] if period == "month" else sdr_card["quarter_points"]) == 2
+        assert (await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="qualified", plan_user=str(ae), plan_period=period))["plan_points"] is None
 
         ae_card = (await _page(api, f"/api/v2/plan/people/{ae}", admin, period=period))["ae"]
         measure = {m["key"]: m for m in ae_card["activity"]}
