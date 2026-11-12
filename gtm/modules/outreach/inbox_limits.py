@@ -109,28 +109,31 @@ async def access_token(session: AsyncSession, gmail: Gmail, inbox: OutreachInbox
 
 
 def mailbox_of(inbox: OutreachInboxRecord) -> Any:
-    """The mailbox whose daily limit it shares: for an alias the parent it sends through, for a mailbox of its own itself (its aliases, if it has any, share with it)."""
-    return (inbox.send_via_inbox_id or inbox.send_via_mailbox_id) if is_alias(inbox) else inbox.id
+    """The mailbox an alias sends through, whose aliases share one daily limit. None for a mailbox of its own, which shares with nobody: an outreach
+    inbox keeps its own limit, and its aliases together have theirs (Rakesh, 12 Nov)."""
+    return (inbox.send_via_inbox_id or inbox.send_via_mailbox_id) if is_alias(inbox) else None
 
 
 def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today: date) -> int:
-    """Outreach today, by the CRM and by hand, from everything that shares one mailbox's limit: its aliases, and the mailbox itself when it's an outreach inbox.
-    A rep's own mail from a main address in Connections isn't outreach, so never counts."""
+    """Outreach from all of one mailbox's aliases today, by the CRM and by hand. The mailbox's own mail never counts here: a rep's from a main address
+    isn't outreach, and an outreach inbox's counts against its own limit."""
     return sum(sum(sent_on(inbox, today)) for inbox in inboxes if mailbox_id is not None and mailbox_of(inbox) == mailbox_id)
 
 
 def shared_cap(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], when: datetime) -> int:
-    """The most that goes in a day through the mailbox ``inbox`` shares. Aliases of a mailbox from Connections: the per-main-mailbox limit in
-    Settings > Outreach (spec 49.4). An outreach inbox and its aliases: that inbox's own limit for the day, which stays the ceiling."""
-    if not is_alias(inbox):
-        return cap_today(inbox, outreach, when)
+    """The most the aliases of ``inbox``'s mailbox send in a day together: the per-main-mailbox limit in Settings > Outreach (spec 49.4), whether the
+    mailbox is one from Connections or an outreach inbox with its own login. That inbox's own limit is separate, on top (Rakesh, 12 Nov).
+    The aliases follow the inbox's state: while it's warming up, paused or disconnected they send nothing."""
     if inbox.send_via_inbox_id is None:
         return int(outreach["alias_mailbox_cap"])
     parent = next((other for other in inboxes if other.id == inbox.send_via_inbox_id and not is_alias(other)), None)
-    return cap_today(parent, outreach, when) if parent is not None else 0
+    return int(outreach["alias_mailbox_cap"]) if parent is not None and parent.status == INBOX_ACTIVE and when >= ready_from(parent) else 0
 
 
 def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: date) -> int:
-    """What it can still send today: its own room, and no more than the mailbox it shares has left (spec 49.4). ``inboxes`` are all of the rep's, not only the aliases."""
+    """What it can still send today: its own room, and for an alias no more than its mailbox's aliases have left together (spec 49.4). ``inboxes`` are all of the rep's, not only the aliases."""
+    left = room(inbox, outreach, now, today)
+    if (mailbox := mailbox_of(inbox)) is None:
+        return left
     inboxes = list(inboxes)
-    return min(room(inbox, outreach, now, today), shared_cap(inbox, inboxes, outreach, now) - mailbox_used(inboxes, mailbox_of(inbox), today))
+    return min(left, shared_cap(inbox, inboxes, outreach, now) - mailbox_used(inboxes, mailbox, today))

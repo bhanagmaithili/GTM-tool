@@ -206,20 +206,43 @@ async def test_an_outreach_inbox_with_its_own_login_carries_aliases_sent_with_it
         await inbox_limits.access_token(db_session, gmail, sales, moment())
 
 
-async def test_an_inbox_and_its_aliases_never_send_more_together_than_the_inboxs_own_limit(db_session, gmail):
+async def test_an_inboxs_aliases_have_their_own_daily_limit_apart_from_the_inboxs(db_session, gmail):
+    """Rakesh, 12 Nov: an outreach inbox's aliases get their own separate daily limit, not the inbox's: the per-main-mailbox one in Settings > Outreach."""
     rep, inbox = await own_login(db_session, gmail)
-    await aliases.add(db_session, rep, gmail, "ada.sales@beaconli.com", moment() - timedelta(days=30))
-    await outreach_domains(db_session, rep, alias_mailbox_cap=500)  # the per-main-mailbox limit is for mailboxes in Connections, not this
-    conf = outreach_settings(await engine.settings(db_session))
-    sales = await alias_of(db_session, rep, "ada.sales@beaconli.com")
-    both, today, cap = [inbox, sales], inbox_limits.today_of(conf, moment()), inbox_limits.cap_today(inbox, conf, moment())
-    assert cap > 0 and await capacity.daily_capacity(db_session, rep.user_id, await engine.settings(db_session), moment()) == cap  # no more a day than the inbox alone had
+    gmail.lists["access-token"] = [*SECOND, {"sendAsEmail": "ada.team@beaconli.com", "verificationStatus": "accepted"}]
+    for address in ("ada.sales@beaconli.com", "ada.team@beaconli.com"):
+        await aliases.add(db_session, rep, gmail, address, moment() - timedelta(days=60))
+    await outreach_domains(db_session, rep, alias_mailbox_cap=7)
+    settings = await engine.settings(db_session)
+    conf = outreach_settings(settings)
+    sales, team = await alias_of(db_session, rep, "ada.sales@beaconli.com"), await alias_of(db_session, rep, "ada.team@beaconli.com")
+    everything, today, cap = [inbox, sales, team], inbox_limits.today_of(conf, moment()), inbox_limits.cap_today(inbox, conf, moment())
+    # The inbox keeps all of its own limit, and its aliases together add the aliases limit on top.
+    assert cap > 7 and await capacity.daily_capacity(db_session, rep.user_id, settings, moment()) == cap + 7
     sales.sent_today, sales.counted_on = 4, today
-    assert inbox_limits.room_with_mailbox(inbox, both, conf, moment(), today) == cap - 4
-    inbox.sent_today, inbox.counted_on = cap - 4, today
-    assert inbox_limits.room_with_mailbox(inbox, both, conf, moment(), today) == 0 and inbox_limits.room_with_mailbox(sales, both, conf, moment(), today) == 0
-    inbox.daily_cap = 3  # an admin's own limit on the inbox is the ceiling for its aliases too
-    assert inbox_limits.shared_cap(sales, both, conf, moment()) == 3
+    assert inbox_limits.room_with_mailbox(inbox, everything, conf, moment(), today) == cap  # what an alias sends takes nothing from the inbox
+    assert inbox_limits.room_with_mailbox(team, everything, conf, moment(), today) == 3  # and its sibling has what's left of the aliases' day
+    inbox.sent_today, inbox.counted_on = cap, today
+    assert inbox_limits.room_with_mailbox(inbox, everything, conf, moment(), today) == 0 and inbox_limits.room_with_mailbox(team, everything, conf, moment(), today) == 3
+    inbox.daily_cap = 3  # an admin's limit on the inbox is the inbox's alone
+    assert inbox_limits.shared_cap(sales, everything, conf, moment()) == 7
+
+
+@pytest.mark.parametrize("state", ["paused", "warming", "disconnected"])
+async def test_an_inboxs_aliases_send_nothing_while_the_inbox_cannot(db_session, gmail, state):
+    rep, inbox = await own_login(db_session, gmail)
+    await aliases.add(db_session, rep, gmail, "ada.sales@beaconli.com", moment() - timedelta(days=60))
+    settings = await engine.settings(db_session)
+    conf = outreach_settings(settings)
+    sales = await alias_of(db_session, rep, "ada.sales@beaconli.com")
+    today = inbox_limits.today_of(conf, moment())
+    assert inbox_limits.room_with_mailbox(sales, [inbox, sales], conf, moment(), today) > 0
+    inbox.status = state
+    if state == "warming":
+        inbox.warmup_started_at = moment() - timedelta(days=2)
+    await db_session.flush()
+    assert inbox_limits.room_with_mailbox(sales, [inbox, sales], conf, moment(), today) == 0
+    assert await capacity.daily_capacity(db_session, rep.user_id, settings, moment()) == 0
 
 
 async def test_mail_about_an_alias_read_by_its_inboxs_sync_is_the_aliass(db_session, gmail):

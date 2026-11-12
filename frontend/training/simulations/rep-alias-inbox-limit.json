@@ -1,0 +1,34 @@
+{
+  "id": "rep-alias-inbox-limit",
+  "title": "Aliases of an outreach inbox have their own daily limit",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.93-alias-cap",
+  "version": "v4.93-alias-cap",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "What an outreach inbox and its aliases can send in a day.",
+  "learned": [
+    "That an inbox keeps its own daily limit when it has aliases",
+    "That its aliases share a separate daily limit",
+    "That aliases wait while their inbox is warming up or paused"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "If you have an outreach inbox with its own Google sign-in and you turn on aliases of it, the inbox keeps its own daily limit. Its aliases together have a separate daily limit on top, so aliases add to what you can send in a day. Each alias still has its own cap and ramp. While the inbox is warming up, paused or disconnected, its aliases send nothing either.",
+      "action": "next"
+    }
+  ]
+}
