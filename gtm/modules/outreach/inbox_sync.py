@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, HistoryTooOld, MailMessage
 from gtm.modules.outreach import inbox_health, inbox_limits as limits, replies_elsewhere
-from gtm.modules.outreach import replies, touches
+from gtm.modules.outreach import one_off, replies, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, EMAIL_CHANNELS, INBOX_DISCONNECTED
 from gtm.modules.prospect_runs import queueing
@@ -117,6 +117,9 @@ async def _on_sent(session: AsyncSession, inbox: OutreachInboxRecord, message: M
     """Something left this inbox. Ours is already recorded. Anything else to a contact was sent by hand, and counts against the cap."""
     if await session.scalar(select(_d.id).where(_d.outreach_inbox_id == inbox.id, _d.gmail_message_id == message.id).limit(1)):
         return
+    # A one-off the rep sent from the CRM is already counted and on the timeline (one_off.send).
+    if await one_off.sent_here(session, message.id):
+        return
     to = [address.lower() for _, address in getaddresses([message.header("to")]) if address]
     contact = None
     for address in to:
@@ -151,7 +154,8 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
     contact = await session.get(ProspectRecord, draft.contact_id) if draft is not None else None
     if contact is None:
         contact = await _contact_by_email(session, sender) or await _test_prospect_written_to(session, inbox, sender)
-        if contact is None or not await session.scalar(select(_d.id).where(_d.contact_id == contact.id, _d.sent_at.is_not(None)).limit(1)):
+        # Someone we wrote to: in a campaign, or with a one-off from this inbox (one_off).
+        if contact is None or not (await session.scalar(select(_d.id).where(_d.contact_id == contact.id, _d.sent_at.is_not(None)).limit(1)) or await one_off.heard_one(session, inbox, contact.id)):
             return
     sender = reply_sender(sender, contact.email)
     rfc = message.header("message-id") or None
