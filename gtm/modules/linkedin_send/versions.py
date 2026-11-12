@@ -36,3 +36,8 @@ def older_than(client: str | None, floor: str) -> bool:
 def may_send(client: str | None, minimum: str) -> bool:
     """A client that can't say what it is gets nothing, as it could be one of the old ones."""
     return number_of(client) is not None and not older_than(client, minimum)
+
+
+def reads_only(client: str | None) -> bool:
+    """It said what it is, and it is 0.3.9 or later: it reads the rep's screen and never sends."""
+    return number_of(client) is not None and not older_than(client, READ_ONLY_MIN)

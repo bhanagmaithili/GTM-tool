@@ -305,3 +305,32 @@ async def test_an_ack_the_crm_refuses_is_logged_for_annie(db_session):
         (rep.user_id, "verify_ack", "refused", "unknown_check confirmed"), (other.user_id, "verify_ack", "refused", "not_yours not_found"), (rep.user_id, "verify_ack", "refused", "already_resolved confirmed"),
     ])  # fmt: skip
     assert {row.version for row in rows if row.detail.startswith("unknown")} == {"0.3.8"}
+
+
+async def test_a_watchtower_that_only_reads_is_served_every_poll_and_up_to_fifty_so_its_quick_answer_finds_them(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    await _marked(db_session, rep, 12)
+    read_only = "watchtower/0.4.0"
+    first = {item.id for item in (await verify.checks_for(db_session, rep.user_id, read_only, WORKING)).items}
+    again = {item.id for item in (await verify.checks_for(db_session, rep.user_id, read_only, WORKING + timedelta(minutes=1))).items}
+    assert len(first) == 12 and again == first  # all of them, and again a minute later
+    assert (await verify.checks_for(db_session, rep.user_id, read_only, WORKING + timedelta(minutes=1, seconds=5))).items == []  # not twice in 30 seconds
+
+
+async def test_a_check_whose_draft_is_gone_is_closed_at_once_and_one_already_confirmed_another_way_is_settled_from_it(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    dead, seen, waiting = await _campaign_step(db_session, rep, "Dead"), await _campaign_step(db_session, rep, "Seen"), await _campaign_step(db_session, rep, "Waiting")
+    for draft in (dead, seen, waiting):
+        await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    (await _fresh(db_session, dead.id)).status = "discarded"
+    await db_session.flush()
+    check = await _check(db_session, seen.id)
+    await db_session.execute(text("INSERT INTO linkedin_confirmation (id, rep_user_id, contact_id, kind, source, at) VALUES (gen_random_uuid(), :r, :c, 'connect', 'sweep', :at)"), {"r": rep.user_id, "c": seen.contact_id, "at": check.since_at + timedelta(hours=1)})
+    await db_session.execute(text("INSERT INTO linkedin_confirmation (id, rep_user_id, contact_id, kind, source, at) VALUES (gen_random_uuid(), :r, :c, 'connect', 'sweep', :at)"), {"r": rep.user_id, "c": waiting.contact_id, "at": check.since_at - timedelta(days=2)})  # before the step: not its
+    assert await verify.reconcile(db_session, WORKING + timedelta(hours=2)) == 2
+    assert (await _check(db_session, dead.id)).status == "gone" and (await _check(db_session, seen.id)).status == "confirmed" and (await _check(db_session, waiting.id)).status == verify.CHECKING
+    assert (await _fresh(db_session, seen.id)).status == "sent"
+    assert (await db_session.execute(text("SELECT count(*) FROM linkedin_confirmation WHERE contact_id = :c"), {"c": seen.contact_id})).scalar() == 1  # not counted twice
+    assert await verify.reconcile(db_session, WORKING + timedelta(hours=2)) == 0
