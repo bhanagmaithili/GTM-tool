@@ -1,0 +1,33 @@
+{
+  "id": "partner-aliases",
+  "title": "Aliases for Partnerships",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.96-partnerali",
+  "version": "v4.96-partnerali",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Send-as aliases now work in Partnerships as they do in Sales.",
+  "learned": [
+    "That your Gmail aliases on an outreach domain are found for you",
+    "How to turn one on",
+    "That it sends through the mailbox it belongs to"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "Send-as aliases now work in Partnerships exactly as they do in Sales. Under My outreach inboxes, the aliases Gmail has for the mailboxes you connected are found once a day and listed for you. Press Use this alias to turn one on, or Use an alias of a mailbox I've connected to pick one yourself. Only a verified alias on an outreach domain can be used, never one on beacon.li. The alias sends through the mailbox it belongs to and shares that mailbox's daily limit for aliases.",
+      "action": "next"
+    }
+  ]
+}

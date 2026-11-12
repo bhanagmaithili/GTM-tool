@@ -1,0 +1,35 @@
+{
+  "id": "rep-step-no-words",
+  "title": "A step with no words says so",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.96-partnerali",
+  "version": "v4.96-partnerali",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Why a card can be empty, and what to do with it.",
+  "learned": [
+    "That a step with no words of its own and no AI writing shows a note",
+    "That an empty email cannot be approved",
+    "What to do: write it or Regenerate it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "Some campaign steps are not written by AI and have no words of their own. Their card used to be empty with nothing said. Now the card says: This step has no words. Write the message on the card, or press Regenerate. An empty message cannot be approved: Approve answers There's nothing to send yet.",
+      "action": "next"
+    }
+  ]
+}

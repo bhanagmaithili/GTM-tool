@@ -18,13 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, text_of_signature
 from gtm.modules.outreach import inbox_limits as limits, main_mailbox
-from gtm.modules.outreach.aliases import ALIAS, _why_not, parent_token, parents, partnerships_off
+from gtm.modules.outreach.aliases import ALIAS, _why_not, parent_token, parents
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import INBOX_DISCONNECTED, INBOX_FOUND
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.vocabulary import outreach_settings
-from gtm.platform.auth import Actor
-from gtm.platform.identity import UserRecord, capabilities_for
+from gtm.platform.identity import UserRecord
 
 _i = OutreachInboxRecord
 GONE = "No longer an alias in your Gmail."
@@ -40,8 +39,7 @@ async def find(session: AsyncSession, user_id: uuid.UUID, gmail: Gmail, now: dat
         counts["no_mailbox"] += 1
         return counts
     outreach = outreach_settings(await engine.settings(session))
-    actor = Actor(user_id=user.id, email=user.email, name=user.name, role=user.role, capabilities=await capabilities_for(session, user.role, user.id))
-    if not outreach["domains"] or partnerships_off(session, actor, outreach):
+    if not outreach["domains"]:
         counts["off"] += 1
         return counts
     lists, unread = [], set()
