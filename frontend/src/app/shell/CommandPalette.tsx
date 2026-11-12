@@ -87,7 +87,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const settingsQuery = q.slice(1).trim();
   const openSections = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
   const dataSettings = useDataSettings(openSections, slash);
-  const settingHits = slash && me ? searchSettings(openSections, settingsQuery, 30, dataSettings) : [];
+  const settingHits = slash && me ? searchSettings(openSections, settingsQuery, 30, dataSettings, Boolean(me.is_admin && !me.view_only)) : [];
   const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
   const pages = slash ? [] : [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = slash ? [] : createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));

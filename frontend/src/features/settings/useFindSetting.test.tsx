@@ -9,7 +9,7 @@ const toasts = vi.hoisted(() => ({ info: vi.fn() }));
 vi.mock("@/shared/ui", () => ({ toast: toasts }));
 
 function Page({ withSetting }: { withSetting: boolean }) {
-  useFindSetting("inboxes");
+  useFindSetting();
   const location = useLocation();
   return (
     <div>
@@ -20,13 +20,13 @@ function Page({ withSetting }: { withSetting: boolean }) {
 }
 
 function FindOnly({ children }: { children: ReactNode }) {
-  useFindSetting("alerts");
+  useFindSetting();
   return <div>{children}</div>;
 }
 
-function show(withSetting: boolean) {
+function show(withSetting: boolean, at = "/settings/inboxes?find=warm-up") {
   return render(
-    <MemoryRouter initialEntries={["/settings/inboxes?find=warm-up"]}>
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
         <Route
           path="/settings/:section"
@@ -45,14 +45,27 @@ describe("opening a setting from a search", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("scrolls to it, highlights it for a moment, and takes ?find out of the address", () => {
-    show(true);
+  it("scrolls to it, rings it until the person acts, and takes only ?find out of the address", () => {
+    show(true, "/settings/fields?field=account.status&find=warm-up");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
     const found = screen.getByText("Warm-up");
     expect(found).toHaveClass("setting-found");
-    expect(screen.getByTestId("where")).toHaveTextContent("/settings/inboxes");
-    expect(screen.getByTestId("where").textContent).not.toContain("find=");
-    act(() => vi.advanceTimersByTime(3000));
+    const where = screen.getByTestId("where").textContent;
+    expect(where).toContain("field=account.status");
+    expect(where).not.toContain("find=");
+    // still ringed well after the old two seconds, and a keypress right away (the page settling) does not end it
+    act(() => vi.advanceTimersByTime(8000));
+    expect(found).toHaveClass("setting-found");
+    act(() => {
+      window.dispatchEvent(new Event("keydown"));
+    });
+    expect(found).not.toHaveClass("setting-found");
+  });
+
+  it("ends the ring after a while even if the person does nothing", () => {
+    show(true);
+    const found = screen.getByText("Warm-up");
+    act(() => vi.advanceTimersByTime(15_100));
     expect(found).not.toHaveClass("setting-found");
   });
 
@@ -78,7 +91,7 @@ describe("opening a setting from a search", () => {
 
   it("says so when the exact setting never appears, and still leaves the section open", () => {
     show(false);
-    act(() => vi.advanceTimersByTime(4100));
+    act(() => vi.advanceTimersByTime(8100));
     expect(toasts.info).toHaveBeenCalledWith(
       expect.stringContaining("couldn't find that exact setting"),
     );

@@ -1,4 +1,5 @@
 import { Plus, X } from "lucide-react";
+import { slug } from "../anchors";
 import { useState } from "react";
 
 import { Button, Input, Tooltip } from "@/shared/ui";
@@ -40,7 +41,7 @@ export function OptionItems({ label, title, items, saved, renamed, disabled, onC
       </li>
       {!items.length && disabled ? <li className="text-xs text-fg-subtle">None</li> : null}
       {items.map((item, index) => (
-        <li key={index} className="flex items-center rounded-md border border-line-subtle bg-surface-raised">
+        <li key={index} data-setting={item ? slug(item) : undefined} className="flex items-center rounded-md border border-line-subtle bg-surface-raised">
           <Input
             aria-label={`${label} option ${index + 1}`}
             value={item}

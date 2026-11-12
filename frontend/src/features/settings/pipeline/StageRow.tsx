@@ -1,4 +1,5 @@
 import { ChevronDown, Lock, X } from "lucide-react";
+import { slug } from "../anchors";
 import { useState } from "react";
 
 import type { FlagGroupRead, StageRead, StageReadFunnel } from "@/shared/api/generated/model";
@@ -41,7 +42,7 @@ export function StageRow({ stage, groups, disabled, onChange, onRemove, onExclus
   const locked = whyLocked(stage);
   const percent = Math.round((stage.probability ?? 0) * 100);
   return (
-    <div className="flex flex-col gap-2 border-b border-line-subtle py-2.5">
+    <div data-setting={stage.label ? slug(stage.label) : undefined} className="flex flex-col gap-2 border-b border-line-subtle py-2.5">
       <div className="flex items-start gap-2">
         <ColorPicker value={stage.color} onChange={(color) => onChange({ ...stage, color })} disabled={disabled} />
         <Input

@@ -99,7 +99,7 @@ export function AliasPicker({ blocked, hasInbox = false, onAdded }: { blocked: s
   };
   return (
     <>
-      <Button data-tour="alias-connect" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => setOpen(true)}>
+      <Button data-tour="alias-connect" data-setting="send-outreach-from-an-alias" disabled={Boolean(blocked)} title={blocked ?? undefined} onClick={() => setOpen(true)}>
         <AtSign aria-hidden className="size-4" /> Use an alias of a mailbox I've connected
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title="Send outreach from an alias" description={`Aliases Gmail has for ${found.data?.mailboxes?.length ? found.data.mailboxes.join(" and ") : (status.data?.email_address ?? "your mailbox")}. Only a verified one on an outreach domain can be used.`}>

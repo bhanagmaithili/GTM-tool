@@ -71,22 +71,66 @@ function sectionFiles() {
   return result;
 }
 
-/** The root file and every file in the settings folder it imports, directly or not. */
-function filesFor(rootFile) {
-  const seen = new Set();
-  const queue = [rootFile];
-  while (queue.length) {
-    const file = queue.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
-    parse(file).forEachChild((node) => {
-      if (ts.isImportDeclaration(node)) {
-        const next = resolveModule(file, node.moduleSpecifier.text);
-        if (next && !/\.test\.tsx?$/.test(next) && !next.endsWith("SettingsPage.tsx") && !next.endsWith("settingsIndex.generated.ts")) queue.push(next);
-      }
-    });
+const ADMIN_TEST = /(^|[^\w!])(me\.is_admin|isAdmin)\b/;
+
+/** Is this JSX element only drawn when the person is an admin (`{me.is_admin ? <X /> : null}`, `{isAdmin && <X />}`)? */
+function adminGated(node) {
+  for (let up = node.parent, child = node; up; child = up, up = up.parent) {
+    if (ts.isConditionalExpression(up) && up.whenTrue === child && ADMIN_TEST.test(up.condition.getText())) return true;
+    if (ts.isBinaryExpression(up) && up.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && up.right === child && ADMIN_TEST.test(up.left.getText())) return true;
+    if (ts.isFunctionLike(up) || ts.isSourceFile(up)) return false;
   }
-  return [...seen].sort();
+  return false;
+}
+
+/** The files a file imports from the settings folder, each with whether it is drawn only for admins. */
+function importsOf(file) {
+  const source = parse(file);
+  const local = new Map();
+  source.forEachChild((node) => {
+    if (!ts.isImportDeclaration(node) || !node.importClause) return;
+    const target = resolveModule(file, node.moduleSpecifier.text);
+    if (!target || /\.test\.tsx?$/.test(target) || target.endsWith("SettingsPage.tsx") || target.endsWith("settingsIndex.generated.ts")) return;
+    const names = [];
+    if (node.importClause.name) names.push(node.importClause.name.text);
+    const bindings = node.importClause.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) for (const item of bindings.elements) names.push(item.name.text);
+    for (const name of names) local.set(name, { target, uses: 0, gated: 0 });
+  });
+  const visit = (node) => {
+    const element = ts.isJsxSelfClosingElement(node) ? node : ts.isJsxOpeningElement(node) ? node : null;
+    const entry = element && local.get(element.tagName.getText());
+    if (entry) {
+      entry.uses += 1;
+      if (adminGated(element.parent && ts.isJsxElement(element.parent) ? element.parent : element)) entry.gated += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const edges = new Map();
+  for (const { target, uses, gated } of local.values()) {
+    const only = uses > 0 && gated === uses;
+    edges.set(target, (edges.get(target) ?? true) && only);
+  }
+  return edges;
+}
+
+/** The root file and every file in the settings folder it imports, directly or not; and which of them only admins see. */
+function filesFor(rootFile) {
+  const reach = (ungatedOnly) => {
+    const seen = new Set();
+    const queue = [rootFile];
+    while (queue.length) {
+      const file = queue.pop();
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const [target, gated] of importsOf(file)) if (!(ungatedOnly && gated)) queue.push(target);
+    }
+    return seen;
+  };
+  const everyone = reach(true);
+  const all = reach(false);
+  return { files: [...all].sort(), adminOnly: new Set([...all].filter((file) => !everyone.has(file))) };
 }
 
 function textOf(node) {
@@ -104,9 +148,13 @@ function attribute(element, name) {
   return null;
 }
 
-function collect(file, section, entries) {
+function collect(file, section, entries, anchors, adminOnly) {
   const source = parse(file);
   const visit = (node) => {
+    if (ts.isJsxAttribute(node) && node.name.getText() === "data-setting") {
+      const value = textOf(node.initializer);
+      if (value) anchors.add(value);
+    }
     const element = ts.isJsxSelfClosingElement(node) ? node : ts.isJsxElement(node) ? node.openingElement : null;
     if (element) {
       const tag = element.tagName.getText();
@@ -120,7 +168,7 @@ function collect(file, section, entries) {
             const name = outer?.tagName.getText();
             if (outer && (name === "Dialog" || name === "SettingsCard")) card = attribute(outer, name === "Dialog" ? "title" : "title");
           }
-          entries.push({ section, kind: tag === "Field" ? "row" : "card", title: label, card: tag === "Field" ? card : null, help: tag === "Field" ? attribute(element, "hint") : null, inside: true });
+          entries.push({ section, kind: tag === "Field" ? "row" : "card", title: label, card: tag === "Field" ? card : null, help: tag === "Field" ? attribute(element, "hint") : null, inside: true, adminOnly });
         }
       }
       if (tag === "SettingsCard" || tag === "SettingRow") {
@@ -136,7 +184,7 @@ function collect(file, section, entries) {
               }
             }
           }
-          entries.push({ section, kind: tag === "SettingsCard" ? "card" : "row", title, card, cardAnchored: Boolean(card), help: attribute(element, "description") });
+          entries.push({ section, kind: tag === "SettingsCard" ? "card" : "row", title, card, cardAnchored: Boolean(card), help: attribute(element, "description"), adminOnly });
         }
       }
     }
@@ -149,10 +197,13 @@ export function buildIndex() {
   const entries = [];
   const scanned = {};
   for (const [section, rootFile] of Object.entries(sectionFiles())) {
-    const files = filesFor(rootFile);
+    const { files, adminOnly } = filesFor(rootFile);
     scanned[section] = files.length;
     const found = [];
-    for (const file of files) collect(file, section, found);
+    const anchors = new Set();
+    for (const file of files) collect(file, section, found, anchors, adminOnly.has(file));
+    // A dialog whose opening button carries data-setting="<slug of its title>" is found at that button, not just by section.
+    for (const entry of found) if (entry.inside && entry.kind === "card" && anchors.has(slug(entry.title))) entry.inside = false;
     // The same card or setting can sit in a file two sections share; list it once per section.
     const seen = new Set();
     for (const entry of found) {
@@ -171,6 +222,7 @@ export function render(entries) {
     if (entry.card) fields.push(`card: ${JSON.stringify(entry.card)}`);
     if (entry.cardAnchored) fields.push(`cardAnchor: ${JSON.stringify(slug(entry.card))}`);
     if (entry.inside) fields.push("inside: true");
+    if (entry.adminOnly) fields.push("adminOnly: true");
     if (entry.help) fields.push(`help: ${JSON.stringify(entry.help)}`);
     return `  { ${fields.join(", ")} },`;
   });
@@ -188,6 +240,8 @@ export interface SettingsIndexEntry {
   cardAnchor?: string;
   /** Inside a dialog or an editor: a search opens the section, with nothing on the page to scroll to. */
   inside?: boolean;
+  /** Drawn only for admins (inside an admin-only part of a section everyone can open): hidden from everyone else. */
+  adminOnly?: boolean;
   /** Where a search opens, when it is not /settings/<section> plus the anchor (the Fields page picks its field in the address). */
   url?: string;
   help?: string;

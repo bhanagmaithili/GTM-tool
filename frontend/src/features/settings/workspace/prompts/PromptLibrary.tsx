@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { slug } from "@/features/settings/anchors";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
@@ -185,7 +186,7 @@ export function PromptLibrary({ canEdit }: { canEdit: boolean }) {
         <SettingsCard key={group} tour={`prompts-${group}`} title={label}>
           <ul className="divide-y divide-line-subtle text-sm">
             {query.data.prompts.filter((item) => item.group === group).map((item, index) => (
-              <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <li key={item.key} data-setting={slug(item.title)} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                 <span className="min-w-0 flex-1 basis-56">
                   <span className="block break-words font-medium text-fg">{item.title}</span>
                   <span className="block break-words text-xs text-fg-muted">
