@@ -28,7 +28,7 @@
       "id": "s1",
       "route": "/review-send",
       "target": "cycle-edit",
-      "text": "Watchtower can now tell the CRM page it is running, and the page can tell Watchtower which LinkedIn step you are about to do. When you press Open link, Approve and open link or Mark sent, the card shows a short line with three ticks. CRM to Watchtower: Watchtower in your browser received the step. Watchtower saw it: Watchtower saw you send it on LinkedIn. CRM confirmed: the CRM confirmed that exact step. The first tick that is not done is shown in the warning colour with the plain reason, for example Watchtower did not answer, Watchtower has not seen it yet, or expired: not seen in 24 h (72 h for a message). Nothing changes for you until Watchtower 0.4.9 or later is installed: the page only expects when Watchtower reports 0.4.9 or later, and everything else works exactly as before, including Mark sent.",
+      "text": "Watchtower can now tell the CRM page it is running, and the page can tell Watchtower which LinkedIn step you are about to do. When you press Open link, Approve and open link or Mark sent, the card shows a short line with three numbered steps. 1 Sent to Watchtower: Watchtower in your browser received the step. 2 Seen on LinkedIn: Watchtower saw you send it on LinkedIn. 3 Confirmed in CRM: the CRM confirmed that exact step. A done step has a green tick; the first step not done is amber with a short word, for example no answer, not yet, or not seen in 24 h (72 h for a message); later steps are grey. Nothing changes for you until Watchtower 0.4.9 or later is installed: the page only expects when Watchtower reports 0.4.9 or later, and everything else works exactly as before, including Mark sent.",
       "action": "next"
     }
   ]
