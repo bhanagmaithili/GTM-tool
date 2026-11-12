@@ -74,9 +74,9 @@ async def find_records(ctx: ToolContext, p: FindParams) -> dict[str, Any]:
         found["deals"] = [_deal_row(ctx, d, await deal_stages.load(ctx.session)) for d in deals.items[:5]]
     if "meeting" in want:
         result = await meetings.list_meetings(ctx.session, ctx.actor, view="past", scope="team", rep=None, q=p.query, meeting_type=[], level=[],
-                                              prep=None, source=[], internal="include", hidden="exclude", limit=5, offset=0)  # fmt: skip
+                                              prep=None, source=[], internal="include", hidden="exclude", plan=None, plan_user=None, plan_period="month", plan_on=None, limit=5, offset=0)  # fmt: skip
         upcoming = await meetings.list_meetings(ctx.session, ctx.actor, view="upcoming", scope="team", rep=None, q=p.query, meeting_type=[], level=[],
-                                                prep=None, source=[], internal="include", hidden="exclude", limit=3, offset=0)  # fmt: skip
+                                                prep=None, source=[], internal="include", hidden="exclude", plan=None, plan_user=None, plan_period="month", plan_on=None, limit=3, offset=0)  # fmt: skip
         found["meetings"] = [_meeting_row(ctx, m) for m in [*upcoming.items, *result.items]]
     return found or {"note": "Nothing matched."}
 
@@ -288,7 +288,7 @@ class MeetingListParams(BaseModel):
 
 async def list_meetings(ctx: ToolContext, p: MeetingListParams) -> dict[str, Any]:
     result = await meetings.list_meetings(ctx.session, ctx.actor, view=p.view, scope=p.scope, rep=None, q=p.query, meeting_type=[], level=[],
-                                          prep=None, source=[], internal="exclude", hidden="exclude", limit=p.limit, offset=0)  # fmt: skip
+                                          prep=None, source=[], internal="exclude", hidden="exclude", plan=None, plan_user=None, plan_period="month", plan_on=None, limit=p.limit, offset=0)  # fmt: skip
     return {"count": result.total, "meetings": [_meeting_row(ctx, m) for m in result.items]}
 
 
