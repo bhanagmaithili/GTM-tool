@@ -252,7 +252,7 @@ def _apply_campaign(touches: list[Touch], enrollment: Any, steps: list[Any], run
                 touches.append(Touch(channel=channel, at=task.completed_at, step_name=name))
         elif side and (task is None or task.status == "open"):
             coming.append(Touch(channel=channel, at=run.due_at, state=PLANNED, step_name=name))
-        elif run and run.outcome == WAITING_ACCEPT and open_ and not (link and link.status in ACCEPTED_LINK):
+        elif run and run.outcome == WAITING_ACCEPT and open_:
             coming.append(Touch(channel=channel, at=None, state=PLANNED, step_name=name))
         elif run and run.status == "bounced":
             touches.append(Touch(channel=channel, at=run.done_at, state=NEGATIVE, step_name=name, reply_label=BOUNCED_LABEL))
