@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import emails, set_aside, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, ReminderRecord
+from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.vocabulary import CLOSED, DOC_READY, EMAIL, ITEM_DRAFT, OPEN_DRAFTS
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
 from gtm.modules.engagement.rules import email_side
@@ -168,7 +169,7 @@ def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, 
     for move in facts["moves"]:
         if move.changed_at > made:
             consider("stage", move.changed_at, move.id, f"{_first(facts['names'].get(move.changed_by_id), 'Someone')} moved the deal to {closed_label(move.to_stage)} on {_day(move.changed_at)}")
-    if deal.stage in CLOSED and deal.stage_entered_at and deal.stage_entered_at > made:
+    if deal.stage in facts.get("shut", CLOSED) and deal.stage_entered_at and deal.stage_entered_at > made:
         consider("closed", deal.stage_entered_at, None, f"The deal moved to {closed_label(deal.stage)} on {_day(deal.stage_entered_at)}")
     return best or other
 
@@ -178,6 +179,7 @@ async def find(session: AsyncSession, now: datetime, *, deal_id: uuid.UUID | Non
     from gtm.modules.deals import stages as pipeline_settings
 
     label = (await pipeline_settings.load(session)).label
+    shut = await closed_stages(session)
     drafts = select(DealDraftRecord).where(DealDraftRecord.status.in_(OPEN_DRAFTS), DealDraftRecord.channel == EMAIL, set_aside.awake(DealDraftRecord, now))
     docs = select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY, set_aside.awake(DealDocumentRecord, now))
     if deal_id is not None:
@@ -194,6 +196,7 @@ async def find(session: AsyncSession, now: datetime, *, deal_id: uuid.UUID | Non
             continue
         extra = {row.sender_id for row, is_draft in items if is_draft and row.sender_id} | {row.owner_id for row, is_draft in items if not is_draft and row.owner_id}
         facts = await _facts(session, deal, min(row.created_at for row, _ in items), extra)
+        facts["shut"] = shut
         for row, is_draft in items:
             hit = _decide(deal, row, facts, is_draft, label)
             if hit is not None:
