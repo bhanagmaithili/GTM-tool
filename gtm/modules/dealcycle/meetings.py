@@ -12,9 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, which_deal, zones
+from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.origin import source_of
@@ -94,15 +95,16 @@ async def _brief_ask_went_nowhere(session: AsyncSession, state: MeetingStateReco
 
 
 async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.UUID, str, str]], now: datetime) -> DealRecord | None:
+    shut = await closed_stages(session)
     if row.deal_id:
         linked = await session.get(DealRecord, row.deal_id)
         # A meeting on a closed deal isn't for that deal: it's a new conversation, or a customer's.
-        if linked is None or linked.stage not in CLOSED:
+        if linked is None or linked.stage not in shut:
             return linked
     account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "", accounts)
     if account is None:
         return None
-    existing = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.updated_at.desc()))).all()
+    existing = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(shut)).order_by(DealRecord.updated_at.desc()))).all()
     # More than one open deal: the most recently worked, or by the invite when the account really has several threads, else the Sales owner is asked.
     deal = (await which_deal.choose(session, row, account, list(existing), now)) if len(existing) > 1 else existing[0] if existing else None
     if len(existing) > 1 and deal is None:
@@ -227,9 +229,10 @@ async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int
     rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING, _s.meeting_id.not_in(hidden_ids())))).all()
     ours = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     done = {"briefs": 0, "refreshes": 0, "followups": 0}
+    shut = await closed_stages(session)
     for state in rows:
         deal = await session.get(DealRecord, state.deal_id)
-        if deal is None or deal.deleted_at is not None or deal.stage in CLOSED:
+        if deal is None or deal.deleted_at is not None or deal.stage in shut:
             continue
         if state.brief_requested_at is None:
             if await _series_already_asked(session, state.meeting_id):
@@ -280,12 +283,13 @@ async def scan_inbound(session: AsyncSession, started_at: datetime | None, now: 
         if is_test_prospect(sender) or not (is_ours(sender) or str(sender).rsplit("@", 1)[-1].strip(" >").lower() in domains):
             newest[deal_id] = max(newest.get(deal_id, at), at)
     queued = 0
+    shut = await closed_stages(session)
     for deal_id, at in newest.items():
         state = await store.state_of(session, deal_id)
         if state.emails_seen_until is not None and at <= state.emails_seen_until:
             continue
         deal = await session.get(DealRecord, deal_id)
-        if deal is None or deal.deleted_at is not None or deal.stage in CLOSED:
+        if deal is None or deal.deleted_at is not None or deal.stage in shut:
             state.emails_seen_until = at
             continue
         next_meeting = await session.scalar(select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_s.deal_id == deal_id, _s.scheduled_at > now, _m.c.status != "cancelled").order_by(_s.scheduled_at).limit(1))

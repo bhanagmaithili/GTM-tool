@@ -9,7 +9,7 @@ from sqlalchemy import Boolean, Integer, String, Text, and_, column, false, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle.meetings import CLOSED
+from gtm.modules.dealcycle.closed import BUILT_IN_CLOSED
 from gtm.modules.meetings.levels import seniority
 from gtm.modules.meetings import work
 from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingHidden, MeetingListItem, MeetingPrep
@@ -120,7 +120,7 @@ def researched():
 
 def brief_due():
     """The deal cycle follows this meeting on an open deal, so a brief should come. It leaves customers' meetings, repeats of a series and meetings added by hand alone."""
-    return func.coalesce(and_(_followed.c.notes_state != "skipped", deals.c.stage.not_in(CLOSED)), false())
+    return func.coalesce(and_(_followed.c.notes_state != "skipped", deals.c.stage.not_in(BUILT_IN_CLOSED)), false())
 
 
 def has_prep():
