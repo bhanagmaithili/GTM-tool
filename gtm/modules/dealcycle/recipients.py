@@ -19,6 +19,7 @@ from gtm.modules.dealcycle.models import DealDraftRecord
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.meetings import repo as meeting_repo
+from gtm.modules.sequences.rules import contact_stop
 from gtm.platform.domains import is_internal_address
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
@@ -34,6 +35,7 @@ class RecipientOption(BaseModel):
     attended: bool = Field(description="On the meeting's invite: the people a minutes email usually goes to.")
     selectable: bool
     reason: str | None = Field(None, description="Why they can't be picked.")
+    unsubscribed: bool = Field(False, description="Opted out of outreach. Marked, not blocked: a one-to-one email about their deal may still go (Rakesh, 12 Nov 2026).")
 
 
 class RecipientOptions(BaseModel):
@@ -82,7 +84,7 @@ async def options(session: AsyncSession, row: DealDraftRecord, deal: DealRecord)
         if email:
             seen.add(email)
         out.append(RecipientOption(name=_name(person.first_name, person.last_name, person.email), email=email, role=role or person.buying_role or person.title, source="deal",
-                                   attended=bool(email and email in invited_emails), selectable=reason is None, reason=reason))  # fmt: skip
+                                   attended=bool(email and email in invited_emails), selectable=reason is None, reason=reason, unsubscribed=contact_stop(person) == "unsubscribed"))  # fmt: skip
     for item in invited:
         email = str(item["email"]).strip().lower()
         if email in seen or email in sender_own or "@" not in email or is_internal_address(email, internal):
@@ -90,7 +92,7 @@ async def options(session: AsyncSession, row: DealDraftRecord, deal: DealRecord)
         seen.add(email)
         known = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == email).limit(1))
         reason = _refusal(known) if known is not None else None
-        out.append(RecipientOption(name=str(item.get("name") or email), email=email, role=None, source="invite", attended=True, selectable=reason is None, reason=reason))
+        out.append(RecipientOption(name=str(item.get("name") or email), email=email, role=None, source="invite", attended=True, selectable=reason is None, reason=reason, unsubscribed=known is not None and contact_stop(known) == "unsubscribed"))
     team = (await session.execute(select(UserRecord.name, UserRecord.email).where(UserRecord.id.in_([i for i in (deal.assigned_to_id, deal.sdr_id) if i])))).all() if (deal.assigned_to_id or deal.sdr_id) else []
     for name, email in team:
         address = (email or "").strip().lower()

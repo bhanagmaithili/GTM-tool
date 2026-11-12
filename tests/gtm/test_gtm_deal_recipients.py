@@ -79,3 +79,16 @@ async def test_the_send_refuses_a_person_who_asked_not_to_be_contacted_even_when
     gmail = FakeGmail()
     assert (await drafts.run_sends(db_session, gmail, FakeWorkspace(), FakeTokens(), NOW + timedelta(minutes=1)))["failed"] == 1
     assert gmail.sent == [] and "dnc@acme.example has asked not to be contacted" in draft.error
+
+
+async def test_an_unsubscribed_person_is_marked_but_can_still_be_picked_and_sent_to(db_session):
+    ae, _, _, deal = await scene(db_session)
+    await _people(db_session, deal)
+    await db_session.execute(text("UPDATE contacts SET sequence_status = 'unsubscribed' WHERE email = 'dana@acme.example'"))
+    await db_session.commit()
+    draft = await _mom(db_session, deal)
+    found = {o.email: o for o in (await recipients.options(db_session, draft, deal)).options if o.email}
+    assert found["dana@acme.example"].unsubscribed and found["dana@acme.example"].selectable
+    assert not found["bounce@acme.example"].unsubscribed
+    await drafts.edit(db_session, ae, draft.id, drafts.CycleDraftEdit(cc=["dana@acme.example"]), NOW)
+    assert draft.cc_emails == ["dana@acme.example"]

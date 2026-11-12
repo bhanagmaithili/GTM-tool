@@ -21,7 +21,7 @@ depends_on = None
 VERSION = "v4.93-recipients"
 _NOTE = (
     "Edit on a nudge email now lets you change who it goes to. To and Copy show as chips you can take off; 'People on this deal' lists the people on the deal, the people on the meeting's invite "
-    "and the deal's team to tick, or you can type any address. Someone with no email address or who has asked not to be contacted is shown greyed out with the reason. After a meeting, "
+    "and the deal's team to tick, or you can type any address. Someone with no email address or who has asked not to be contacted is shown greyed out with the reason. Someone who has unsubscribed from outreach is marked 'Unsubscribed from outreach' but can still be picked, since this is a one-to-one email about their deal. After a meeting, "
     "'Copy everyone who was in the meeting' adds them all in one click, so the minutes reach everyone. A person who has asked not to be contacted is never sent to, even when only copied."
 )
 _NOTES = {"ae": _NOTE, "sdr": _NOTE, "partner": _NOTE, "admin": _NOTE}

@@ -20,4 +20,6 @@ export interface RecipientOption {
   selectable: boolean;
   /** On the deal, only on the meeting's invite, or the deal's own team. */
   source: RecipientOptionSource;
+  /** Opted out of outreach. Marked, not blocked: a one-to-one email about their deal may still go (Rakesh, 12 Nov 2026). */
+  unsubscribed?: boolean;
 }

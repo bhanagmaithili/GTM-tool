@@ -42478,6 +42478,12 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "unsubscribed": {
+            "default": false,
+            "description": "Opted out of outreach. Marked, not blocked: a one-to-one email about their deal may still go (Rakesh, 12 Nov 2026).",
+            "title": "Unsubscribed",
+            "type": "boolean"
           }
         },
         "required": [
