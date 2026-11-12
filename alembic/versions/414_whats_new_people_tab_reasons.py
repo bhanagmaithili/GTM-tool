@@ -1,7 +1,7 @@
 """What's new: a campaign's People tab says why someone hasn't started, and Waiting for room only means room there too (12 Nov).
 
 Revision ID: 414
-Revises: 409
+Revises: 410
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. The number is provisional; Build fixes the chain at merge.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "414"
-down_revision = "409"
+down_revision = "410"
 branch_labels = None
 depends_on = None
 
