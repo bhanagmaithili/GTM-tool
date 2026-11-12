@@ -1,7 +1,7 @@
 """What's new: an unapproved follow-up holds room for 3 days after it's due, then a My day task reminds the rep (12 Nov).
 
 Revision ID: 417
-Revises: 409
+Revises: 418
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from CRM Agent.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "417"
-down_revision = "409"
+down_revision = "418"
 branch_labels = None
 depends_on = None
 
