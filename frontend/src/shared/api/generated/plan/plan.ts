@@ -874,7 +874,7 @@ export function usePersonScorecard<TData = Awaited<ReturnType<typeof personScore
 
 
 /**
- * What one figure on a person's Quota card counts, newest first (the first 200; ``total`` is the true count). Same access as their scorecard.
+ * What one figure on a person's Quota card counts, newest first (a page of 200 at most; ``all_total`` is the figure's own number, ``total`` what matches the search and channel). Same access as their scorecard.
  * @summary Activity Rows
  */
 export const getActivityRowsUrl = (userId: string,

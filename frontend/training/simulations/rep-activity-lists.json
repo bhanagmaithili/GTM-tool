@@ -1,0 +1,34 @@
+{
+  "id": "rep-activity-lists",
+  "title": "Find a touch: search and page your activity lists",
+  "personas": [
+    "sdr",
+    "ae",
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.92-lists",
+  "version": "v4.92-lists",
+  "duration_min": 1,
+  "sandbox": "analytics_mine_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "The lines under the tiles open their lists, and the lists of calls, emails and touches can be searched, filtered and paged.",
+  "learned": [
+    "That connected calls and replies open their lists",
+    "How to search and page an activity list"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics",
+      "target": "analytics-mine",
+      "text": "Click a number, or the small line under it (connected calls, positive and negative replies), to open exactly what it counts. A list of calls, emails or touches has a search for a person or company, a channel filter and pages of 200, showing for example 200 of 800, so you can find a touch or show that one is missing.",
+      "action": "next"
+    }
+  ]
+}

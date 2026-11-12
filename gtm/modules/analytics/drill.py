@@ -31,7 +31,7 @@ DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 KINDS: dict[str, Kind] = {
     "assigned": "accounts", "prospected": "accounts", "reached": "accounts", "responded": "accounts",
     **dict.fromkeys(DEAL_STEPS, "deals"),
-    "new_meetings": "deals", "people_reached": "people", "people_responded": "people",
+    "new_meetings": "deals", "people_reached": "people", "people_responded": "people", "people_positive": "people", "people_negative": "people",
 }  # fmt: skip
 
 
@@ -79,6 +79,12 @@ def people_ids(reach: Reach, me: uuid.UUID, which: Literal["reached", "responded
     return {contact for contact in getattr(work, which) if (account := reach.people[contact].account) is None or account in live}
 
 
+def outcome_of(reach: Reach, found: set[uuid.UUID], key: str) -> set[uuid.UUID]:
+    """Of the people who answered, those whose reply was positive, or negative (a no or an opt-out): the lines under the Responded tile."""
+    wanted = ("replied_positive",) if key == "people_positive" else ("replied_negative", "opted_out")
+    return {contact for contact in found if reach.people[contact].outcome in wanted}
+
+
 async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stages, *, me: uuid.UUID, role: str) -> set[uuid.UUID]:
     """The ids behind one measure on this person's page: accounts, people or deals, by ``KINDS[key]``."""
     one = [(me, role)]
@@ -86,9 +92,10 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
         return (await account_sets(session, window, [me], set()))[key]
     if key in ("reached", "responded"):
         return reach_accounts(await reach_rules.load(session, window.start, window.end, stages), [me], key, await live_accounts(session))  # type: ignore[arg-type]
-    if key in ("people_reached", "people_responded"):
+    if key in ("people_reached", "people_responded", "people_positive", "people_negative"):
         reach = await reach_rules.load(session, window.start, window.end, stages)
-        return people_ids(reach, me, "reached" if key == "people_reached" else "responded", await live_accounts(session))
+        found = people_ids(reach, me, "reached" if key == "people_reached" else "responded", await live_accounts(session))
+        return outcome_of(reach, found, key) if key in ("people_positive", "people_negative") else found
     items = await steps.milestones(session, await deal_facts(session, stages, reps=[], geographies=set()))
     if key == "new_meetings":
         return steps.new_ids(items, "meeting", window, me, role)
@@ -97,8 +104,8 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
     raise KeyError(key)
 
 
-async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID) -> list[reach_rules.Event]:
+async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False) -> list[reach_rules.Event]:
     """Every call or email counted for this person in the period, newest first: the Calls and Emails tiles are this list's length."""
     work = (await reach_rules.load(session, window.start, window.end, stages, keep=me)).by_rep.get(me) or reach_rules.Work()
     wanted = "call" if kind == "calls" else "email"
-    return sorted((event for event in work.events if event.channel == wanted), key=lambda event: event.at, reverse=True)
+    return sorted((event for event in work.events if event.channel == wanted and (event.connected or not connected)), key=lambda event: event.at, reverse=True)

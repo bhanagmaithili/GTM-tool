@@ -36,6 +36,7 @@ class Event:
     person: str | None = None
     subject: str | None = None
     outcome: str | None = None
+    connected: bool = False
 
 
 @dataclass
@@ -114,7 +115,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
         work.calls += 1
         work.connected += call.connected
         if call.rep_id is not None and call.rep_id == keep:
-            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome))
+            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected)))
         if call.contact_id in known:
             work.reached.add(call.contact_id)
             if call.connected:

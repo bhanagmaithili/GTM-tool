@@ -1,0 +1,78 @@
+import { useEffect, useState } from "react";
+
+import type { QuotaActivityRows } from "@/shared/api/generated/model";
+import { formatNumber, formatStoredTime } from "@/shared/lib/format";
+import { useDebounced } from "@/shared/lib/useDebounced";
+import { EmptyState, ErrorState, Pagination, SearchInput, Select, Skeleton, Tag } from "@/shared/ui";
+
+export type ActivityChannel = "" | "email" | "linkedin" | "call" | "other";
+export const PAGE = 200;
+
+const CHANNEL_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp" };
+const CHANNEL_COLOR: Record<string, "blue" | "green" | "gray"> = { email: "blue", call: "green" };
+
+export interface ActivityQuery {
+  q: string;
+  channel: ActivityChannel;
+  offset: number;
+}
+
+/** The search, channel and page of an activity list. The search waits for typing to pause; any change goes back to the first page. */
+export function useActivityQuery(): { typed: string; setTyped: (value: string) => void; channel: ActivityChannel; setChannel: (value: ActivityChannel) => void; offset: number; setOffset: (value: number) => void; query: ActivityQuery } {
+  const [typed, setTyped] = useState("");
+  const q = useDebounced(typed.trim(), 300);
+  const [channel, setChannel] = useState<ActivityChannel>("");
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(0), [q, channel]);
+  return { typed, setTyped, channel, setChannel, offset, setOffset, query: { q, channel, offset } };
+}
+
+type Controls = ReturnType<typeof useActivityQuery>;
+
+/**
+ * What an activity figure counts, with a search (a person's name or company), a channel filter and paging: "showing 200 of 800", so a rep
+ * can find a touch, or show that one is missing. The figure's own number is ``all_total``; ``total`` is what matches the search.
+ */
+export function ActivityRowsList({ data, isLoading, isError, controls, channels = ["email", "linkedin", "call", "other"] }: { data: QuotaActivityRows | undefined; isLoading: boolean; isError: boolean; controls: Controls; channels?: ActivityChannel[] }) {
+  const filtered = Boolean(controls.query.q || controls.query.channel);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput value={controls.typed} onChange={controls.setTyped} placeholder="Search a person or company" aria-label="Search a person or company" className="w-64" />
+        {channels.length > 1 ? (
+          <Select aria-label="Channel" value={controls.channel} onChange={(e) => controls.setChannel(e.target.value as ActivityChannel)} className="h-8 w-40">
+            <option value="">All channels</option>
+            {channels.map((channel) => (
+              <option key={channel} value={channel}>
+                {channel === "other" ? "Other" : CHANNEL_LABEL[channel]}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        {data ? <span className="text-xs text-fg-muted tabular-nums">{filtered ? `${formatNumber(data.total)} of ${formatNumber(data.all_total)} match` : `Showing ${formatNumber(data.items.length)} of ${formatNumber(data.all_total)}`}</span> : null}
+      </div>
+      {isLoading ? <Skeleton className="h-24 w-full" /> : null}
+      {isError ? <ErrorState title="Couldn't load this list" description="Try again in a moment." /> : null}
+      {data && data.all_total === 0 ? <EmptyState title="Nothing counted" description="No activity is counted here for this period." /> : null}
+      {data && data.all_total > 0 && data.total === 0 ? <EmptyState title="Nothing matches" description="Try another name or channel." /> : null}
+      {data && data.total > 0 ? (
+        <>
+          <ul className="divide-y divide-line">
+            {data.items.map((item, i) => (
+              <li key={`${item.at}-${controls.offset}-${i}`} className="grid grid-cols-[7.5rem_5.5rem_1fr] items-start gap-x-3 gap-y-0.5 py-2 text-sm">
+                <span className="text-xs text-fg-muted tabular-nums">{formatStoredTime(item.at) ?? item.at}</span>
+                <Tag color={CHANNEL_COLOR[item.channel] ?? "gray"}>{CHANNEL_LABEL[item.channel] ?? item.channel}</Tag>
+                <div className="min-w-0">
+                  <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
+                  {item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
+                  {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {data.total > PAGE ? <Pagination total={data.total} limit={PAGE} offset={controls.offset} onOffsetChange={controls.setOffset} /> : null}
+        </>
+      ) : null}
+    </div>
+  );
+}

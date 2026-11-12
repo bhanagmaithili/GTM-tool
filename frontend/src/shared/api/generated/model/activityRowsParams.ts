@@ -14,4 +14,18 @@ period?: ActivityRowsPeriod;
  * A day in the period.
  */
 on?: string | null;
+/**
+ * Search a person's name or company.
+ */
+q?: string | null;
+channel?: 'email' | 'linkedin' | 'call' | 'other' | null;
+/**
+ * @minimum 0
+ */
+offset?: number;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
 };

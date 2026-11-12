@@ -9,6 +9,21 @@ import type { GetAnalyticsMineActivityKind } from './getAnalyticsMineActivityKin
 export type GetAnalyticsMineActivityParams = {
 kind: GetAnalyticsMineActivityKind;
 user_id?: string | null;
+connected?: boolean;
+/**
+ * Search a person's name or company.
+ */
+q?: string | null;
+channel?: 'email' | 'linkedin' | 'call' | 'other' | null;
+/**
+ * @minimum 0
+ */
+offset?: number;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
 /**
  * The last N days, today included, in the workspace's time zone.
  * @minimum 1

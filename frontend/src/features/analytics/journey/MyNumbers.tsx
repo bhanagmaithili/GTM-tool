@@ -33,16 +33,20 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
   // Targets are weekly, so they only sit beside a week's numbers.
   // Calls and emails open their list under the tiles, from the link's ?list=, so it can be shared.
   const list = params.get("list") === "calls" || params.get("list") === "emails" ? (params.get("list") as "calls" | "emails") : null;
-  const openList = (kind: "calls" | "emails" | null) =>
+  const connected = params.get("connected") === "1";
+  const openList = (kind: "calls" | "emails" | null, onlyConnected = false) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
+        next.delete("connected");
         if (kind) next.set("list", kind);
         else next.delete("list");
+        if (kind && onlyConnected) next.set("connected", "1");
         return next;
       },
       { replace: true },
     );
+  const linkClass = "underline decoration-line underline-offset-2 hover:decoration-fg";
   const steps = d.steps.map((step) => ({ ...step, to: drillLink(step.key, scope, step.count) }));
   const weekly = scope.windowDays === WEEK && !scope.from ? d.targets : null;
   return (
@@ -58,9 +62,9 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
       {bar ? <div className="-mx-4 md:-mx-6">{bar}</div> : null}
       <div className={cn("grid grid-cols-2 gap-3", ae ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5")}>
         <StatTile label="People reached" to={drillLink("people_reached", scope, me.reached)} value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} hint="People on your accounts that you called, emailed or messaged on LinkedIn in the period." />
-        <StatTile label="Calls" onOpen={me.calls > 0 ? () => openList(list === "calls" ? null : "calls") : undefined} value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} hint="Calls you made in the period; connected ones are the calls someone answered." />
+        <StatTile label="Calls" splitLinks onOpen={me.calls > 0 ? () => openList(list === "calls" && !connected ? null : "calls") : undefined} value={formatNumber(me.calls)} detail={me.connected > 0 ? <button type="button" className={linkClass} onClick={(event) => { event.stopPropagation(); openList(list === "calls" && connected ? null : "calls", true); }}>{formatNumber(me.connected)} connected</button> : "0 connected"} hint="Calls you made in the period; connected ones are the calls someone answered." />
         <StatTile label="Emails" onOpen={me.emails > 0 ? () => openList(list === "emails" ? null : "emails") : undefined} value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
-        <StatTile label="Responded" to={drillLink("people_responded", scope, me.responded)} value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
+        <StatTile label="Responded" splitLinks to={drillLink("people_responded", scope, me.responded)} value={formatNumber(me.responded)} detail={<>{drillLink("people_positive", scope, me.positive) ? <Link to={drillLink("people_positive", scope, me.positive) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.positive} positive</Link> : `${me.positive} positive`}{" · "}{drillLink("people_negative", scope, me.negative) ? <Link to={drillLink("people_negative", scope, me.negative) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.negative} negative</Link> : `${me.negative} negative`}</>} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
         {ae ? (
           <>
             <StatTile label="New meetings" to={drillLink("new_meetings", scope, me.new_meetings)} value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
@@ -70,7 +74,7 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
           <StatTile label="Meetings booked" to={drillLink("meeting", scope, me.booked)} value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
         )}
       </div>
-      {list ? <MineActivityList kind={list} scope={scope} onClose={() => openList(null)} /> : null}
+      {list ? <MineActivityList kind={list} scope={scope} connected={connected && list === "calls"} onClose={() => openList(null)} /> : null}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="min-w-0">
           <CardHeader title={<CardTitle icon={<Route aria-hidden className="size-4 text-fg-muted" />}>Your accounts · {scopeLabel(scope)}</CardTitle>} />
