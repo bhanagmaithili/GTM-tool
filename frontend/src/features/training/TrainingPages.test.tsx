@@ -19,6 +19,23 @@ vi.mock("@/shared/api/generated/training/training", () => ({
   laterForRelease: api.later,
 }));
 
+// A small fixed library, so these tests don't render every simulation (it grows each release and made the file slow under load).
+vi.mock("./catalog", async (load) => {
+  const sim = (id: string, title: string, personas: string[], routes: string[]) => ({
+    id, title, personas, feature: "f", spec_sections: [], release: "v2.4", version: "v2.4", duration_min: 2, sandbox: "s", routes, summary: `${title} summary`, learned: ["One thing"],
+    steps: [1, 2, 3, 4].map((n) => ({ id: `s${n}`, text: `Step ${n}`, action: "next" })),
+  });  // prettier-ignore
+  return {
+    ...(await load<object>()),
+    SIMULATIONS: [
+      sim("rep-campaign-pause", "Pause a campaign by hand", ["ae", "sdr"], ["/campaigns"]),
+      sim("rep-review-send", "Review and send today's drafts", ["ae", "sdr"], ["/review-send"]),
+      sim("annie-sourcing-review", "Review today's sourced accounts", ["annie"], ["/sourcing"]),
+    ],
+    EARLIER_VERSIONS: [],
+  };
+});
+
 const RELEASE = { id: "r1", version: "v2.4", title: "Go-live", released_at: "2026-11-01T00:00:00Z", required: true, required_by: "2026-11-02", notes: { ae: "Your drafts are on Review & send." }, mine: ["rep-campaign-pause", "rep-review-send"] };
 const HOME = { personas: ["ae"], statuses: [{ simulation_id: "rep-campaign-pause", status: "completed", completed_at: "2026-11-01T00:00:00Z" }], releases: [RELEASE], whats_new: [RELEASE], required: ["rep-review-send"] };
 
