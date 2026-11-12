@@ -178,6 +178,7 @@ export default function ReviewSendPage() {
       onDone={() => next(card.id)}
       onChanged={refresh}
       watchtowerOn={data?.watchtower_on}
+      watchtowerSends={data?.watchtower_sends}
       verifyMarkSent={data?.verify_mark_sent}
       onCall={() => call(card, true)}
     />

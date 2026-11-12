@@ -119,6 +119,14 @@ async def sending_on(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
     return is_on(await load(session), rep) and has_watchtower(rep)
 
 
+async def sends_for(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
+    """Whether Watchtower will itself send this rep's LinkedIn steps: sending is on for them and their Watchtower is one that sends (0.3.9 and later only read their screen)."""
+    if not await sending_on(session, user_id):
+        return False
+    rep = await session.get(LinkedInSendRepRecord, user_id)
+    return not versions.reads_only((rep.watchtower_version or rep.last_client) if rep else None)
+
+
 def zone_of(rep: LinkedInSendRepRecord | None) -> Any:
     return timing.zone((rep.timezone_set or rep.timezone) if rep else None, "America/Los_Angeles")
 

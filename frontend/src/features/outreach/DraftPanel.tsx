@@ -28,6 +28,7 @@ import { PauseCampaignButton } from "./PauseCampaignButton";
 import { isHeld } from "./held";
 import { LinkedInProgressLine } from "./LinkedInProgressLine";
 import { OpenLink } from "./OpenLink";
+import { openTheirLinkedIn } from "./openLinkedIn";
 import { SendLater } from "./SendLater";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
@@ -43,11 +44,13 @@ interface Props {
   onChanged: () => void;
   onCall: () => void;
   watchtowerOn?: boolean;
+  /** Watchtower will itself send this rep's LinkedIn steps. False: it only reads, so the rep sends by hand (Approve and open link). */
+  watchtowerSends?: boolean;
   verifyMarkSent?: boolean;
 }
 
 /** A step opened: what it's for and who it's to on one side, the words on the other, and everything a rep can do with them. */
-export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtowerOn, verifyMarkSent }: Props) {
+export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtowerOn, watchtowerSends, verifyMarkSent }: Props) {
   const [detail, setDetail] = useState<DraftDetail | null>(null);
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
@@ -112,6 +115,8 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       "It wasn't approved",
       onDone,
     );
+  // Watchtower reads the rep's screen but will not send: approving then also copies the words and opens their LinkedIn for the rep to send; the step settles from what Watchtower reads.
+  const sendYourself = isLinkedIn(card.channel) && watchtowerSends === false;
   const approve = () =>
     act(
       async () => {
@@ -120,6 +125,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         // A rep's own words are read when they press, and it holds once to show what it found.
         if ((dirty || card.edited) && !(await gate.pass(body)).go) return false;
         await approveOutreachDraft(card.id);
+        if (sendYourself) void openTheirLinkedIn(card, body, onChanged);
         return true;
       },
       "It wasn't approved",
@@ -222,7 +228,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {editable ? (
               <>
                 <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
-                  {gate.anyway(body) ? "Approve anyway" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
+                  {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
                 </Button>
                 {card.channel === "email" || card.channel === "reply_email" ? (
                   <>

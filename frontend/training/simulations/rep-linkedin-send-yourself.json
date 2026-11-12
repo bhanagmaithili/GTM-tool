@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-send-yourself",
+  "title": "Approve and open link on LinkedIn steps",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.90-sendself",
+  "version": "v4.90-sendself",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A LinkedIn step now says Approve and open link: it approves, copies the words and opens their LinkedIn, and Watchtower confirms it from your screen.",
+  "learned": [
+    "What Approve and open link does on a LinkedIn step",
+    "That Watchtower confirms it from your screen while you are on the page"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Watchtower reads your LinkedIn screen but does not send, so the button on a LinkedIn step now says Approve and open link. It approves the step and does what Open link does: copies the note or message and opens their conversation, or their profile. Click Connect or send the message there; Watchtower confirms it from your screen, and the card says Waiting for LinkedIn until it does. It never holds the steps after it. Steps you approved earlier keep Open link, Mark sent and Send all back.",
+      "action": "next"
+    }
+  ]
+}
