@@ -41,9 +41,13 @@ async def last_sent(session: AsyncSession, enrollment_id: uuid.UUID) -> Outreach
     return await session.scalar(select(_d).where(_d.enrollment_id == enrollment_id, _d.channel == "email", _d.sent_at.is_not(None), _d.gmail_thread_id.is_not(None)).order_by(_d.sent_at.desc()).limit(1))
 
 
-async def sticky_inbox(session: AsyncSession, contact_id: uuid.UUID) -> uuid.UUID | None:
-    """The inbox this person has already heard from. All their later emails go from it (spec 22.3)."""
-    return await session.scalar(select(_d.outreach_inbox_id).where(_d.contact_id == contact_id, _d.channel == "email", _d.outreach_inbox_id.is_not(None), _d.sent_at.is_not(None)).order_by(_d.sent_at.desc()).limit(1))
+async def sticky_inbox(session: AsyncSession, contact_id: uuid.UUID, sender_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The inbox of the campaign's sender this person has already heard from. All their later emails in that rep's campaigns go from it (spec 22.3).
+    Never another rep's inbox: a campaign's email goes from the person running it, whoever wrote to them before (Rakesh, 12 Nov)."""
+    return await session.scalar(
+        select(_d.outreach_inbox_id).join(_i, _i.id == _d.outreach_inbox_id)
+        .where(_d.contact_id == contact_id, _d.channel == "email", _d.sent_at.is_not(None), _i.user_id == sender_id).order_by(_d.sent_at.desc()).limit(1)
+    )  # fmt: skip
 
 
 def _inbox_it_answers(draft: OutreachDraftRecord) -> uuid.UUID | None:
@@ -185,7 +189,7 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     await _fill_zones(session, [row[1] for row in rows])
     # Follow-ups go first: someone who's already heard from us ahead of someone new (spec 21.4).
     # An answer to a reply goes from the inbox they wrote to, as that's where the thread is.
-    found = [(row, _inbox_it_answers(row[0]) or await sticky_inbox(session, row[0].contact_id)) for row in rows]
+    found = [(row, _inbox_it_answers(row[0]) or await sticky_inbox(session, row[0].contact_id, row[1].sender_id)) for row in rows]
     live = await own_mailbox.on_live_deals(session, [row[0].contact_id for row in rows])
     mains = await own_mailbox.main_addresses(session, [row[1].sender_id for row in rows])
     placed_count = 0

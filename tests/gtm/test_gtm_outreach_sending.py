@@ -849,7 +849,7 @@ async def test_a_manual_send_counts_and_links_back_to_its_draft(db_session, gmai
     assert draft.status == "sent" and draft.gmail_thread_id == "tm" and draft.rfc_message_id == "<m1@x>" and not draft.capacity_wait and inbox.sent_today_manual == 1
     assert (await fresh(db_session, enrollment)).current_step == 2
     # Later emails stay on that inbox.
-    assert await sender.sticky_inbox(db_session, contact) == inbox.id
+    assert await sender.sticky_inbox(db_session, contact, inbox.user_id) == inbox.id
 
 
 async def test_a_manual_send_nobody_asked_for_still_counts(db_session, gmail):

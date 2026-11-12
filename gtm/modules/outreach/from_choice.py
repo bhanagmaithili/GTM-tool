@@ -25,7 +25,7 @@ STAYS = "They've already heard from {email}, so their emails stay on it and its 
 async def choose(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, inbox_id: uuid.UUID, now: datetime) -> DraftCard:
     """The rep's override: this card, and the later emails to this person while they've no thread yet. What's placed is placed again."""
     draft, enrollment = await actions._draft(session, actor, draft_id)
-    heard = await sticky_inbox(session, draft.contact_id)
+    heard = await sticky_inbox(session, draft.contact_id, enrollment.sender_id)
     if fixed(draft, heard):
         heard_from = await session.get(_i, heard) if heard else None
         raise Unprocessable(STAYS.format(email=heard_from.email) if heard_from else "Its From can't change now.")
