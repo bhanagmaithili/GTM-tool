@@ -24,9 +24,9 @@ def fixed(draft: OutreachDraftRecord, heard_from: uuid.UUID | None) -> bool:
     return draft.channel not in EMAIL_CHANNELS or draft.status not in OPEN or draft.claimed_at is not None or draft.channel == REPLY_EMAIL or draft.thread == "reply" or heard_from is not None
 
 
-async def choices(session: AsyncSession, drafts: list[tuple[OutreachDraftRecord, EnrollmentRecord]], heard: dict[uuid.UUID, uuid.UUID], now: datetime) -> dict[uuid.UUID, list[FromChoice]]:
+async def choices(session: AsyncSession, drafts: list[tuple[OutreachDraftRecord, EnrollmentRecord]], heard: dict[tuple[uuid.UUID, uuid.UUID], uuid.UUID], now: datetime) -> dict[uuid.UUID, list[FromChoice]]:
     """The drop-down for each card that has one: the sender's identities that can send, each with what's left today."""
-    open_ones = [(draft, enrollment) for draft, enrollment in drafts if not fixed(draft, heard.get(draft.contact_id))]
+    open_ones = [(draft, enrollment) for draft, enrollment in drafts if not fixed(draft, heard.get((draft.contact_id, enrollment.sender_id)))]
     if not open_ones:
         return {}
     senders = {enrollment.sender_id for _, enrollment in open_ones}

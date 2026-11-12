@@ -108,9 +108,10 @@ def _inbox_answered(draft: OutreachDraftRecord) -> uuid.UUID | None:
     return uuid.UUID(found) if found else None
 
 
-async def _last_inboxes(session: AsyncSession, contact_ids: list[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
-    rows = await session.execute(select(_d.contact_id, _d.outreach_inbox_id).where(_d.contact_id.in_(contact_ids), _d.channel == "email", _d.outreach_inbox_id.is_not(None), _d.sent_at.is_not(None)).order_by(_d.sent_at))
-    return dict(rows.tuples().all())
+async def _last_inboxes(session: AsyncSession, contact_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID], uuid.UUID]:
+    """By person and rep: the rep's own inbox that person last heard from (placing.sticky_inbox, for many at once)."""
+    rows = await session.execute(select(_d.contact_id, _i.user_id, _d.outreach_inbox_id).join(_i, _i.id == _d.outreach_inbox_id).where(_d.contact_id.in_(contact_ids), _d.channel == "email", _d.sent_at.is_not(None)).order_by(_d.sent_at))
+    return {(contact, owner): inbox for contact, owner, inbox in rows.tuples().all()}
 
 
 async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecord, EnrollmentRecord]], now: datetime) -> dict[uuid.UUID, Route]:
@@ -137,7 +138,7 @@ async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecor
             routes[draft.id] = own
             continue
         placed = draft.outreach_inbox_id if draft.sent_at or draft.status == "scheduled" else None
-        chosen = inboxes.get(placed or _inbox_answered(draft) or sticky.get(draft.contact_id))
+        chosen = inboxes.get(placed or _inbox_answered(draft) or sticky.get((draft.contact_id, enrollment.sender_id)))
         picked = inboxes.get(draft.chosen_inbox_id)
         if chosen is None and picked is not None and picked.user_id == enrollment.sender_id and limits.cap_today(picked, outreach, now) > 0:
             chosen = picked

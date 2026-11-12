@@ -157,7 +157,10 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         references = " ".join(item for item in (*earlier, in_reply_to) if item) or None
     elif draft.thread == "reply":
         last = await last_sent(session, enrollment.id)
-        if last is None or (not own and last.outreach_inbox_id != inbox.id):
+        # What it follows went from another rep's inbox (the campaign changed hands, or someone else wrote first): it goes from this rep's own,
+        # as a new message whose Re: subject and headers still read as the follow-up. A Gmail thread belongs to one mailbox.
+        handed_over = last is not None and last.outreach_inbox_id is not None and last.outreach_inbox_id != inbox.id and getattr(await session.get(_i, last.outreach_inbox_id), "user_id", inbox.user_id) != inbox.user_id
+        if last is None or (not own and last.outreach_inbox_id != inbox.id and not handed_over):
             _hold(draft, "There's no earlier email from this inbox for it to follow.", now)
             return None
         original = (last.subject or "").strip()
