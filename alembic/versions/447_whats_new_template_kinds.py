@@ -1,7 +1,7 @@
 """What's new: My templates lists every deal-cycle email and document by stage, with a search (12 Nov).
 
-Revision ID: 445
-Revises: 444
+Revision ID: 447
+Revises: 446
 Create Date: 2026-11-12
 
 Rakesh's feedback on My templates: the deal-cycle kinds were hard to find, and it should say that campaign steps live in Sequences.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "445"
-down_revision = "444"
+revision = "447"
+down_revision = "446"
 branch_labels = None
 depends_on = None
 
