@@ -1,0 +1,35 @@
+{
+  "id": "rep-partner-gaps",
+  "title": "Partnerships gets its own alerts, Engage items and Start campaign cards",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v4.96-partner-gaps",
+  "version": "v4.96-partner-gaps",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Replies, Not found alerts, Engage items and Start campaign cards now reach Partnerships' own bell, My day and Review & send.",
+  "learned": [
+    "Where a reply to a Partnerships campaign alerts you",
+    "Where partner Engage items and Start campaign cards appear",
+    "What Review & send shows if you work in both workspaces"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Partnerships now has its own alerts and starting points, the same as Sales. When a prospect replies to a Partnerships campaign, the alert shows in the Partnerships bell and Inbox for the partnerships team (before, it showed in Sales). A Not found on LinkedIn alert from a Partnerships step also shows in the Partnerships bell. A post, comment or job change on an account only Partnerships works now gives its partner AE an item in Engage on LinkedIn on the Partnerships My day. A partner account that did not come through Assign AE, for example a partner import, now gets its own Start campaign card on Review & send once it has people ready, so you can start the campaign. If you work in both Sales and Partnerships, Review & send now shows only the reply decisions, paused campaigns and holds of the workspace you are in. Nothing is sent or changed for you.",
+      "action": "next"
+    }
+  ]
+}
