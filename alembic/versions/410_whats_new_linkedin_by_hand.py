@@ -1,7 +1,7 @@
 """What's new: LinkedIn steps say you send them yourself and press Mark sent, and Watchtower checks (12 Nov).
 
 Revision ID: 410
-Revises: 409
+Revises: 416
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from CRM Agent/Deploy.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "410"
-down_revision = "409"
+down_revision = "416"
 branch_labels = None
 depends_on = None
 
