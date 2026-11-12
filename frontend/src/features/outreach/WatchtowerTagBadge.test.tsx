@@ -18,6 +18,8 @@ describe("the Watchtower tag", () => {
   it("says each of the four states in the owner's words", () => {
     expect(tagWords({ watchtower_tag: { state: "confirmed", at: "2026-11-12T17:30:00Z" } }, NOW)).toMatch(/^Watchtower confirmed · \d{1,2}:\d{2}/);
     expect(tagWords({ watchtower_tag: { state: "waiting" } })).toBe("Waiting for Watchtower to confirm");
+    expect(tagWords({ status: "checking", watchtower_tag: { state: "waiting" } })).toBe("Waiting for Watchtower to confirm");
+    expect(tagWords({ status: "approved", watchtower_tag: { state: "waiting" } })).toBe("Opened, not sent yet: finish it on LinkedIn");
     expect(tagWords({ watchtower_tag: { state: "rep_word", why: "x" } })).toBe("Done on the rep's word");
     expect(tagWords({ watchtower_tag: { state: "rep_marked" } })).toBe("Marked sent by the rep");
   });

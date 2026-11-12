@@ -196,8 +196,9 @@ async def test_a_click_makes_the_step_waiting_for_linkedin_at_once_and_a_report_
     assert (done.linkedin_state, done.status, done.linkedin_confirmed_at.replace(tzinfo=None)) == ("confirmed", "sent", WORKING + timedelta(seconds=3))
 
 
-async def test_an_approved_step_opened_by_hand_stays_on_the_approved_list_until_it_is_confirmed(db_session):
-    """Approve and open link: no queue item, so the step is approved and clicked. It stays in Approved, saying it waits for Watchtower, and leaves for Sent today once confirmed."""
+async def test_an_approved_step_opened_by_hand_keeps_asking_until_it_is_confirmed(db_session):
+    """Approve and open link: opening is not sending. No queue item, so the step is approved and clicked; it stays in the rep's due or overdue list (not Approved) so the
+    nudge goes on, saying it waits for Watchtower, and leaves for Sent today once confirmed (Rakesh, 12 Nov)."""
     rep = await rep_actor(db_session)
     draft = await _campaign_step(db_session, rep)
     contact = await _contact(db_session, draft)
@@ -205,11 +206,10 @@ async def test_an_approved_step_opened_by_hand_stays_on_the_approved_list_until_
     await db_session.flush()
     await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
 
-    # Days later and still unconfirmed: still on the approved list (nothing returns a step that has no queue item), with the waiting state.
     later = WORKING + timedelta(days=5)
     before = await page.build(db_session, rep, None, None, later)
-    shown = {card.id: card for card in before.approved}
-    assert draft.id in shown and draft.id not in _on_the_page_except_approved(before)
+    shown = {card.id: card for card in [*before.due_today, *before.overdue]}
+    assert draft.id in shown and draft.id not in {card.id for card in before.approved}
     assert (shown[draft.id].status, shown[draft.id].linkedin_state, shown[draft.id].watchtower) == ("approved", "waiting_for_linkedin", None)
 
     await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), later)

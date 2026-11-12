@@ -44,10 +44,10 @@ describe("an email scheduled for later in the queue", () => {
 describe("a LinkedIn step opened by hand and not yet confirmed", () => {
   it("says Waiting for Watchtower to confirm on the row, and says it no more once confirmed", () => {
     const { unmount } = show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", linkedin_state: "waiting_for_linkedin" }));
-    expect(screen.getByText("Waiting for Watchtower to confirm")).toBeInTheDocument();
+    expect(screen.getByText("Opened, not sent yet: finish it on LinkedIn")).toBeInTheDocument();
     unmount();
     show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", status: "sent", linkedin_state: "confirmed", linkedin_confirmed_at: new Date().toISOString() }));
-    expect(screen.queryByText("Waiting for Watchtower to confirm")).toBeNull();
+    expect(screen.queryByText(/Opened, not sent yet|Waiting for Watchtower to confirm/)).toBeNull();
     expect(screen.getByText(/^Watchtower confirmed · /)).toBeInTheDocument();
   });
 });
