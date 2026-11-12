@@ -26,6 +26,8 @@ _BACKFILL_MIN_INTERVAL = timedelta(hours=6)
 _last_backfill_at: datetime | None = None
 
 MILESTONE_STAGE_MAP: dict[str, str] = {
+    "discovery_scheduled": "demo_scheduled",  # a booked first meeting, discovery or demo
+    "discovery_done": "demo_done",  # Demo held includes Discovery done (Rakesh, 12 Nov 2026)
     "demo_scheduled": "demo_scheduled",
     "qualified_lead": "qualified_lead",
     "demo_done": "demo_done",

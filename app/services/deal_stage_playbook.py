@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 INACTIVE_STAGE_MOVE_BLOCKS = frozenset(
     {
@@ -279,6 +279,12 @@ PLAYBOOKS: dict[str, StagePlaybook] = {
         blocked_stage_moves=INACTIVE_STAGE_MOVE_BLOCKS,
     ),
 }
+
+
+# Discovery scheduled and Discovery done behave as Demo scheduled and Demo done do: the same stage moves and system tasks are blocked
+# (Rakesh, 12 Nov 2026).
+PLAYBOOKS["discovery_scheduled"] = replace(PLAYBOOKS["demo_scheduled"], stage="discovery_scheduled", objective="Protect the discovery call and make sure the right people show up prepared.")
+PLAYBOOKS["discovery_done"] = replace(PLAYBOOKS["demo_done"], stage="discovery_done", objective="Turn the discovery call into clear qualification and a crisp next step.")
 
 
 def get_stage_playbook(stage: str | None) -> StagePlaybook | None:

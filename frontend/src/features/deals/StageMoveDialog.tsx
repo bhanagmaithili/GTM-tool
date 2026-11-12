@@ -49,8 +49,8 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const valueRule = hasFlag(options?.stage_rules, to, "requires_value") && !needsAcv;
   const readiness = useReadiness(move?.deal.id ?? "", to || undefined, Boolean(move));
   const gated = Boolean(readiness.data && !readiness.data.exempt && readiness.data.items.length);
-  // Demo done is the first time there's a fair number to give: asked, not insisted on.
-  const offersValue = to === "demo_done" && !valueRule && !needsAcv;
+  // Discovery done and Demo done are the first time there's a fair number to give: asked, not insisted on.
+  const offersValue = (to === "demo_done" || to === "discovery_done") && !valueRule && !needsAcv;
   const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move) } });
   const noValueYet = Boolean(detail.data) && !(Number(detail.data?.value) > 0);
   const needsValue = valueRule && noValueYet;

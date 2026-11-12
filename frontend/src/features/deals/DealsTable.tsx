@@ -37,7 +37,7 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
   const columns = useMemo<ColumnDef<Deal, unknown>[]>(() => {
     const stage = (id: string) => options?.stages.find((s) => s.id === id);
     // A past meeting date only needs a look while the deal still says the demo's ahead.
-    const late = (d: Deal) => d.stage === "demo_scheduled" && isPast(d.close_date_est, now);
+    const late = (d: Deal) => (d.stage === "demo_scheduled" || d.stage === "discovery_scheduled") && isPast(d.close_date_est, now);
     return [
       {
         id: "name",

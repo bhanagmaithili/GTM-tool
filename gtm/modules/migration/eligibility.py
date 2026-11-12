@@ -35,7 +35,7 @@ AGENCY_REVIEW = "agency_review"
 NO_OWNER_REVIEW = "no_owner_review"  # sent to Annie's queue with no AE or SDR, to be qualified first (gtm/tools/send_to_older_review.py)
 RECENT_FROM = date(2026, 9, 1)
 REP_ROLES = frozenset({"ae", "sdr"})
-ELIGIBLE_STAGES = frozenset({"demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
+ELIGIBLE_STAGES = frozenset({"discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
 LATE_STAGES = frozenset({"poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "workshop", "msa_review", "closed_won"})
 PAST_STATUSES = frozenset({"not_a_fit", "cold", "dnd", "reach_out_later"})
 # Once it's been to Studio, or failed and is waiting for a retry, a new pass leaves it alone: nothing runs twice (spec 31.17).

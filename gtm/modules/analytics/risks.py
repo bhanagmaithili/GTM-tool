@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.changes import field_changes
 from gtm.modules.analytics.schemas import RiskCount, RiskDeal, RiskReason, Risks
-from gtm.modules.analytics.vocabulary import DEMO_SCHEDULED, QUALIFIED, Stages, geography_of, is_test_deal
+from gtm.modules.analytics.vocabulary import QUALIFIED, Stages, geography_of, is_test_deal
 from gtm.modules.deals.board import board
 from gtm.modules.deals.filters import DealFilters
 from gtm.platform.types import utc_now_naive
@@ -60,7 +60,7 @@ async def risks(session: AsyncSession, stages: Stages, *, reps: list[str], geogr
                 reasons.append(RiskReason(code="no_close_date", label="No close date"))
             elif card.close_date < today:
                 reasons.append(RiskReason(code="overdue", label=f"Close date passed on {card.close_date:%d %b}"))
-        elif stages.rank(card.stage) >= stages.rank(DEMO_SCHEDULED) and not booked and (card.close_date_est is None or card.close_date_est < today):
+        elif stages.rank(card.stage) >= stages.rank(stages.first_meeting) and not booked and (card.close_date_est is None or card.close_date_est < today):
             reasons.append(RiskReason(code="no_next_meeting", label="No next meeting booked"))
         if not booked and (last is None or now - last > timedelta(days=QUIET_DAYS)):
             reasons.append(RiskReason(code="quiet", label="Nobody on our side has touched it" if last is None else f"No touch since {last:%d %b}"))

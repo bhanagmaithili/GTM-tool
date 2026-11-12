@@ -15,7 +15,7 @@ NOISE_SUB = {"email", "emails", "mail", "mailer", "mailing", "e", "em", "send", 
 WAITING_MAX_DAYS = 14        # an ask older than this is not shown as "waiting" without a reply check
 CLOSED = ("closed_won", "closed_lost", "closed", "churned", "not_a_fit", "nurture", "cold", "on_hold", "backlog")
 NEEDS_OWNER_WHY = ("owned only by a Partnerships person", "the deal has no owner", "the only Sales owner is an SDR and the deal is past the SDR's stages")
-EARLY = ("new_stage_18", "reprospect", "prospect", "demo_scheduled")   # the SDR's stages: only here can the SDR own a step
+EARLY = ("new_stage_18", "reprospect", "prospect", "discovery_scheduled", "demo_scheduled")   # the SDR's stages: only here can the SDR own a step
 
 
 def day(when, now=None):
@@ -83,9 +83,9 @@ NO_QUIET_STAGES = ("reprospect", "new_stage_18")      # the CRM's own list of st
 HYGIENE_OFF = ("reprospect", "new_stage_18")
 REPROSPECT_IDLE_DAYS = 30   # a Reprospect deal with no touch from either side for this long, or whose re-engage date has arrived
 MQL_UNWORKED_DAYS = 3       # a Marketing Lead (MQL) with no owner, or no touch within this many days of becoming a lead
-ORDER = ["new_stage_18", "reprospect", "prospect", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop", "closed_won"]
+ORDER = ["new_stage_18", "reprospect", "prospect", "discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop", "closed_won"]
 BACKFILL = ("activity_backfill", "current_state_backfill")
-QUIET_DAYS = {"demo_scheduled": 5, "demo_done": 5, "qualified_lead": 7}   # all other open stages: 10
+QUIET_DAYS = {"discovery_scheduled": 5, "discovery_done": 5, "demo_scheduled": 5, "demo_done": 5, "qualified_lead": 7}   # all other open stages: 10
 QUIET_DEFAULT = 10
 LAST_TOUCH_TYPES = ("email", "call", "meeting", "transcript", "linkedin", "whatsapp", "note", "comment")   # every touch for "last touch": emails in and out, calls, notes and comments, meetings, a task done
 TOUCH_TYPES = ("email", "call", "meeting", "transcript", "linkedin", "whatsapp")   # the engagement module's touches (not notes or comments)
@@ -105,7 +105,7 @@ LABEL = {"waiting": "Client waiting on you", "overdue_step": "Overdue next step"
 ALSO = {"waiting": "client waiting", "overdue_step": "next step overdue", "quiet": "no activity", "close_slip": "close date", "no_next": "no next step or meeting",
         "behind": "behind for its stage", "reprospect_idle": "reprospect idle", "mql_unworked": "MQL not worked", "stage_back": "moved back", "meeting": "meeting booked", "stage": "stage changed", "fyi": "FYI"}
 # The daily post's tiers (Rakesh, 9 Nov): 1 a client waiting on us, 2 deals really stalled in the active stages (state lines), 3 events told once.
-ACTIVE_STATE_STAGES = ("demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop")
+ACTIVE_STATE_STAGES = ("discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop")
 STATE_KINDS = ("overdue_step", "quiet", "close_slip", "no_next", "behind")
 # John is tagged only for a client waiting (8 business hours) and for an active-stage state past a HARD limit (a proposal; settings in the build):
 QUIET_HARD_DAYS = 14        # no activity for this many days
@@ -113,10 +113,10 @@ OVERDUE_HARD_DAYS = 7       # a next step overdue this many calendar days (about
 CLOSE_HARD_DAYS = 14        # a close date passed this many days ago
 BEHIND_HARD_FACTOR = 2      # in the stage for this many times its usual time
 WEEKLY = ("reprospect_idle", "mql_unworked")   # told in the weekly clean-up, not in the daily post
-POST_DEMO = ("demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop")
+POST_DEMO = ("discovery_done", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop")
 # How long a deal usually stays in a stage, in calendar days, before it is "behind". ASSUMPTION: Data replaces these with the sales plan's own
 # stall days (Settings > Plan) by passing --stall-json '{"demo_done": 14, ...}'; the Day review's "stage stuck" uses that setting.
-STALL_DAYS = {"demo_scheduled": 14, "demo_done": 14, "qualified_lead": 21, "poc_agreed": 21, "poc_wip": 30, "poc_done": 21, "commercial_negotiation": 30, "msa_review": 30, "workshop": 30}
+STALL_DAYS = {"discovery_scheduled": 14, "discovery_done": 14, "demo_scheduled": 14, "demo_done": 14, "qualified_lead": 21, "poc_agreed": 21, "poc_wip": 30, "poc_done": 21, "commercial_negotiation": 30, "msa_review": 30, "workshop": 30}
 # The same reading as gtm/modules/engagement/asks.py: what makes a client's email wait on an answer.
 NOTICES = ("new time proposed", "invitation:", "updated invitation", "accepted:", "declined:", "tentatively accepted", "canceled event", "cancelled event", "invitation from google calendar")
 SHORT = 30

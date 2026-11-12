@@ -240,7 +240,15 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     )).all() if account_ids else []  # fmt: skip
     deals_by_account: dict[uuid.UUID, list[Any]] = {}
     for row in open_deals:
-        deals_by_account.setdefault(row.company_id, []).append(row)
+        if row.stage not in stops.DISCOVERY_STAGES:  # those hold only the people on their call, below
+            deals_by_account.setdefault(row.company_id, []).append(row)
+    # The people on a deal still at Discovery scheduled or done: held as a deal's people are, while the account's other prospects carry on.
+    on_discovery: dict[uuid.UUID, list[Any]] = {}
+    for row in (await session.execute(
+        select(_deal_contacts.c.contact_id, _deals.c.name, _deals.c.workspace, _deals.c.assigned_to_id).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
+        .where(_deal_contacts.c.contact_id.in_(prospect_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.in_(stops.DISCOVERY_STAGES))
+    )).all() if prospect_ids else []:  # fmt: skip
+        on_discovery.setdefault(row.contact_id, []).append(row)
     customers = await customers_among(session, account_ids)
     on_open_deal = {row.contact_id: row for row in (await session.execute(
         select(_deal_contacts.c.contact_id, _deals.c.name, _deals.c.workspace).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
@@ -325,6 +333,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
                 stops.on_the_account(actor_id, who[1]) and all(d.workspace == here for d in deals) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)
             ):
                 judged.append(("open_deal", f"Their account has an open deal ({deal_label(deals[0], here)})."))
+            if prospect_id in on_discovery and not any(d.assigned_to_id == actor_id for d in on_discovery[prospect_id]) and not stops.on_the_account(actor_id, who[1]):
+                judged.append(("open_deal", f"They were on the call for a deal at discovery ({deal_label(on_discovery[prospect_id][0], here)})."))
             # The account's own AE and SDR aren't held back by what a teammate did, unless a deal there is at demo done or later (5 Nov 2026).
             if touched and not (stops.on_the_account(actor_id, who[1]) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)):
                 judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} {touches.VERBS[touched[0].kind]} on {touched[0].at:%d %b}."))

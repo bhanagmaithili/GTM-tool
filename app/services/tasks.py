@@ -2247,8 +2247,10 @@ async def _apply_stage_playbook_tasks(
             )
         return
 
-    if deal.stage not in {"demo_scheduled", "demo_done"}:
+    if deal.stage not in {"discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done"}:
         return
+    # A deal at Discovery scheduled or done is about its discovery call; at Demo scheduled or done, its demo.
+    call_type = "discovery" if deal.stage.startswith("discovery_") else "demo"
 
     meetings = (
         await session.execute(
@@ -2261,7 +2263,7 @@ async def _apply_stage_playbook_tasks(
         (
             meeting
             for meeting in meetings
-            if meeting.meeting_type == "demo"
+            if meeting.meeting_type == call_type
             and meeting.status == "scheduled"
             and meeting.scheduled_at is not None
             and meeting.scheduled_at >= now
@@ -2273,14 +2275,14 @@ async def _apply_stage_playbook_tasks(
         (
             meeting
             for meeting in meetings
-            if meeting.meeting_type == "demo"
+            if meeting.meeting_type == call_type
             and meeting.status == "completed"
             and meeting.scheduled_at is not None
         ),
         None,
     )
 
-    if deal.stage == "demo_scheduled":
+    if deal.stage in {"discovery_scheduled", "demo_scheduled"}:
         if upcoming_demo and not (upcoming_demo.pre_brief or upcoming_demo.research_data):
             created_keys.add("deal_demo_prep")
             await _upsert_system_task(

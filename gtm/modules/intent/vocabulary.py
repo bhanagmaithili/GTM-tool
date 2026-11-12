@@ -7,7 +7,7 @@ SLOT = "intent.tracking"
 JUNK_TAG = "junk_marketing_lead"
 MQL_STAGE = "new_stage_18"
 
-ACTIVE_STAGES = frozenset({MQL_STAGE, "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"})
+ACTIVE_STAGES = frozenset({MQL_STAGE, "discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"})
 HOT_STAGES = frozenset({"reprospect", "nurture", "backlog"})
 # A deal in one of these sits in the watchlist through its company; these are what deals and backlog rows can become.
 SEGMENT_ORDER = ("active", "hot", "warm", "longtail", "client")

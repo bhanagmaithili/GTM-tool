@@ -320,7 +320,9 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
     # preference list; if none match, fall back to the workspace default
     # so we never fail on an unfamiliar pipeline.
     enabled_stages = await get_configured_deal_stage_ids(session)
-    preferred_stage_order = ("demo_scheduled", "meeting_scheduled", "demo_done", "qualified_lead")
+    # A discovery meeting starts the deal at Discovery scheduled, any other at Demo scheduled (Rakesh, 12 Nov 2026).
+    first = "discovery_scheduled" if str(payload.get("meeting_type") or "").lower() == "discovery" else "demo_scheduled"
+    preferred_stage_order = (first, "demo_scheduled", "meeting_scheduled", "demo_done", "qualified_lead")
     stage = next((s for s in preferred_stage_order if s in enabled_stages), None)
     if stage is None:
         stage = await get_configured_default_deal_stage(session)

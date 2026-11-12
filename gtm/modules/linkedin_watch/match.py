@@ -22,7 +22,7 @@ from gtm.platform.identity import UserRecord
 
 # A deal past qualification is "qualified", an earlier one "open_deal" (spec 47.2). Everything else closed leaves the account as "in research".
 QUALIFIED_STAGES = frozenset({"qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop"})
-OPEN_STAGES = frozenset({"reprospect", "demo_scheduled", "demo_done"})
+OPEN_STAGES = frozenset({"reprospect", "discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done"})
 _RANK = {"client": 0, "qualified": 1, "open_deal": 2, "backlog": 3, "not_a_fit": 4, "in_research": 5}
 # Matched again after this long if the post is still waiting, since the account may have moved on.
 STALE_AFTER = timedelta(days=1)

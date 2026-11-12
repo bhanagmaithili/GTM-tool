@@ -737,7 +737,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "stage": {
                     "type": "string",
                     "description": (
-                        "New deal stage. Must be one of: reprospect, demo_scheduled, "
+                        "New deal stage. Must be one of: reprospect, discovery_scheduled, discovery_done, demo_scheduled, "
                         "demo_done, qualified_lead, poc_agreed, poc_wip, poc_done, "
                         "commercial_negotiation, msa_review, workshop, closed_won, "
                         "closed_lost, not_a_fit, cold, on_hold, nurture, churned."

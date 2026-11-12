@@ -392,7 +392,7 @@ async def _finish_stage_transition(session, deal: Deal, *, source: str, at: date
     # Automation 2026-09-10: Mahesh's call logged demo_scheduled_booked, then
     # he moved the deal's stage directly instead of accepting the notification,
     # leaving the call deal_id=NULL and the report showing "Pending".
-    if deal.stage == "demo_scheduled" and deal.company_id:
+    if deal.stage in ("discovery_scheduled", "demo_scheduled") and deal.company_id:
         try:
             from app.services.disposition_effects import backfill_orphaned_meeting_booked_calls
 
@@ -1003,7 +1003,7 @@ async def update_deal(
         and update_data["close_date_est"] is not None
         and deal.close_date_est is not None         # had a date before → reschedule
         and str(update_data["close_date_est"]) != str(deal.close_date_est)  # actually changed
-        and deal.stage == "demo_scheduled"
+        and deal.stage in ("discovery_scheduled", "demo_scheduled")
     )
 
     # Any close date edit (set, change, clear) is a visible event in the deal

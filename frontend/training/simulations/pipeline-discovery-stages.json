@@ -1,0 +1,34 @@
+{
+  "id": "pipeline-discovery-stages",
+  "title": "Discovery scheduled and Discovery done",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.89-discovery",
+  "version": "v4.89-discovery",
+  "duration_min": 1,
+  "sandbox": "deals_discovery_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "Two new stages come before Demo scheduled: Discovery scheduled and Discovery done.",
+  "learned": [
+    "Where the two new stages sit",
+    "That a discovery meeting starts a deal at Discovery scheduled and a deal can go straight to Demo done"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals",
+      "target": "pipeline-page",
+      "text": "The pipeline now starts Reprospect, Discovery scheduled, Discovery done, then Demo scheduled and Demo done. A new first meeting starts a deal at Discovery scheduled when it is a discovery meeting and at Demo scheduled when it is a demo. Discovery done asks for what Demo done asks, and a deal can move from Discovery scheduled straight to Demo done. Existing deals stay where they are.",
+      "action": "next"
+    }
+  ]
+}

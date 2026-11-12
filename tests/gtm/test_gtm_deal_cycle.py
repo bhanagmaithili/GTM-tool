@@ -218,7 +218,7 @@ async def test_an_ae_owned_account_with_no_deal_gets_one_in_demo_scheduled_and_t
     ae = await person(db_session)
     company = await make_account(db_session, name="Globex Payroll", domain="globexpay.example", assigned_to_id=ae.user_id)
     await wired(db_session)
-    meeting_id = await _meeting_row(db_session, title="Intro", company_id=company, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:1", attendees="[]", created_at=NOW)
+    meeting_id = await _meeting_row(db_session, title="Intro", company_id=company, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:1", attendees="[]", created_at=NOW, meeting_type="demo")
     await meetings.scan_booked(db_session, NOW)
     deal = await db_session.scalar(select(DealRecord).where(DealRecord.company_id == company))
     assert deal.stage == "demo_scheduled" and deal.assigned_to_id == ae.user_id
@@ -335,7 +335,7 @@ async def test_a_meeting_after_a_lost_deal_is_a_new_conversation(db_session):
     meeting_id = await _meeting_row(db_session, title="Back in touch", company_id=company, deal_id=lost, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:back1")
     assert await meetings.scan_booked(db_session, NOW) == 1
     state = await db_session.get(MeetingStateRecord, meeting_id)
-    assert state.deal_id != lost and (await db_session.get(DealRecord, state.deal_id)).stage == "demo_scheduled"
+    assert state.deal_id != lost and (await db_session.get(DealRecord, state.deal_id)).stage == "discovery_scheduled"  # these test meetings are discovery meetings
 
 
 async def test_nothing_more_is_asked_for_a_meeting_on_a_deal_thats_closed_since(db_session):

@@ -26,6 +26,9 @@ REASONS = {
     "not_interested": "Marked not interested.", "replied": "They've already replied.", ACCOUNT_DND: "Their account is marked do not contact.",
 }  # fmt: skip
 # Demo done and every open stage after it, to closed: an account with a deal here keeps its teammates' outreach as a blocker.
+# A deal at one of these stages (the first meeting booked or held, before a demo) holds the people on the call, not the whole account
+# (Rakesh, 12 Nov 2026). From Demo scheduled on, an open deal holds as it always has.
+DISCOVERY_STAGES = ("discovery_scheduled", "discovery_done")
 DEAL_STAGES_HOLDING = ("demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "workshop", "msa_review")
 
 

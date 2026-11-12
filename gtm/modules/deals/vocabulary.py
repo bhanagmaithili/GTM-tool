@@ -202,6 +202,7 @@ _LEVEL_GROUPS = tuple(
     for dimension in MEDDPICC_DIMENSIONS
 )  # fmt: skip
 STAGE_RULES = register(ENTITY, "stage_rules", [
+    O(value="discovery_done", label="Discovery Done", flags=_gate(identify_pain=1)),  # whatever moving a deal to Demo done asks, Discovery done asks too
     O(value="demo_done", label="Demo Done", flags=_gate(identify_pain=1)),
     O(value="qualified_lead", label="Qualified Lead",
       flags={"shows_close_date": True, "requires_value": True, "requires_use_case": True, "starts_converted_prospects": True, **_gate(identify_pain=2, competition=1)}),

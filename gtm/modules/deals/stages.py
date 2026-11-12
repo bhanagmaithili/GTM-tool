@@ -21,6 +21,8 @@ from gtm.platform import workspace
 
 DEFAULT_STAGES: list[dict[str, str]] = [
     {"id": "reprospect", "label": "REPROSPECT", "group": "active", "color": "#8b5cf6"},
+    {"id": "discovery_scheduled", "label": "DISCOVERY SCHEDULED", "group": "active", "color": "#7c8cf0"},
+    {"id": "discovery_done", "label": "DISCOVERY DONE", "group": "active", "color": "#4f7ae0"},
     {"id": "demo_scheduled", "label": "DEMO SCHEDULED", "group": "active", "color": "#4f6ddf"},
     {"id": "demo_done", "label": "DEMO DONE", "group": "active", "color": "#1d4ed8"},
     {"id": "qualified_lead", "label": "QUALIFIED LEAD", "group": "active", "color": "#6d5efc"},
@@ -43,21 +45,21 @@ DEFAULT_STAGES: list[dict[str, str]] = [
 FUNNEL_KEYS = ("active", "inactive", "tofu", "mofu", "bofu")
 SUMMARY_CARDS = (*FUNNEL_KEYS, "total")
 DEFAULT_FUNNEL: dict[str, list[str]] = {
-    "active": ["reprospect", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done",
+    "active": ["reprospect", "discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done",
                "commercial_negotiation", "msa_review"],
     "inactive": ["closed_won", "churned", "not_a_fit", "cold", "closed_lost", "on_hold", "nurture", "closed"],
-    "tofu": ["demo_scheduled", "demo_done", "qualified_lead", "poc_agreed"],
+    "tofu": ["discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed"],
     "mofu": ["poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop"],
     "bofu": ["closed_won"],
 }  # fmt: skip
 
 # Business days a deal may sit in a stage before it's over the stage limit.
 DEFAULT_STALL_DAYS: dict[str, int] = {
-    "demo_done": 7, "qualified_lead": 21, "poc_agreed": 10, "poc_wip": 14, "poc_done": 14,
+    "discovery_done": 7, "demo_done": 7, "qualified_lead": 21, "poc_agreed": 10, "poc_wip": 14, "poc_done": 14,
     "commercial_negotiation": 21, "workshop": 21, "msa_review": 21,
 }  # fmt: skip
 DEFAULT_PROBABILITIES: dict[str, float] = {
-    "reprospect": 0.0, "demo_scheduled": 0.0, "demo_done": 0.15, "qualified_lead": 0.20, "poc_agreed": 0.25,
+    "reprospect": 0.0, "discovery_scheduled": 0.0, "discovery_done": 0.0, "demo_scheduled": 0.0, "demo_done": 0.15, "qualified_lead": 0.20, "poc_agreed": 0.25,
     "poc_wip": 0.30, "poc_done": 0.33, "commercial_negotiation": 0.60, "workshop": 0.80, "msa_review": 0.80,
     "closed_won": 1.0,
 }  # fmt: skip

@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle.vocabulary import FIRST_DEAL_STAGE, NO_MOMENTUM_STAGES
+from gtm.modules.dealcycle.vocabulary import FIRST_DEAL_STAGE, HELD_STAGES, NO_MOMENTUM_STAGES
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.deals.vocabulary import ENTITY, GATED_FIELDS, LEVEL_SUFFIX, MEDDPICC_DIMENSIONS, gate_flag
@@ -45,7 +45,7 @@ class Gates:
     def watched(self, stage: str) -> bool:
         """After Demo scheduled and before Closed Won: the deals whose AEs are reminded."""
         return stage in self.order and stage not in {*NO_MOMENTUM_STAGES, FIRST_DEAL_STAGE} and (
-            FIRST_DEAL_STAGE not in self.order or self.order.index(stage) > self.order.index(FIRST_DEAL_STAGE)
+            stage in HELD_STAGES or FIRST_DEAL_STAGE not in self.order or self.order.index(stage) > self.order.index(FIRST_DEAL_STAGE)
         )
 
 

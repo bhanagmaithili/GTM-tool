@@ -3,8 +3,8 @@ import { formatNumber } from "@/shared/lib/format";
 
 /** The stage milestones, as Sales Analytics has always named them, with what each one counts. */
 export const MILESTONE_INFO: Record<Milestone, { label: string; hint: string }> = {
-  demo_scheduled: { label: "Demo scheduled", hint: "Companies whose demo was first scheduled in the period. Each company counts once." },
-  demo_done: { label: "Demo done", hint: "Companies whose demo first happened in the period." },
+  demo_scheduled: { label: "Demo scheduled", hint: "Companies whose first meeting (discovery or demo) was first scheduled in the period. Each company counts once." },
+  demo_done: { label: "Demo done", hint: "Companies whose first meeting (discovery or demo) first happened in the period." },
   qualified_lead: { label: "Qualified", hint: "Companies that first became a qualified lead in the period." },
   poc_agreed: { label: "POC agreed", hint: "Companies that first agreed to a POC in the period." },
   poc_wip: { label: "POC WIP", hint: "Companies whose POC first got under way in the period." },

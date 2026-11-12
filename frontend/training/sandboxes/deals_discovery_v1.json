@@ -1,0 +1,257 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/deals": {
+      "items": [
+        {
+          "id": "52000000-0000-4000-8000-000000000001",
+          "name": "Northwind Consulting \u2013 SAP practice",
+          "stage": "p_first_meeting_done",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000001",
+            "name": "Northwind Consulting"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 0,
+          "currency": "USD",
+          "next_step": "Agree the pilot scope with their SAP practice head",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        },
+        {
+          "id": "52000000-0000-4000-8000-000000000002",
+          "name": "Fabrikam Partners \u2013 Salesforce pilot",
+          "stage": "p_pilot_live",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000002",
+            "name": "Fabrikam Partners"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 40000,
+          "currency": "USD",
+          "next_step": "Review the first implementation with their delivery lead",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        },
+        {
+          "id": "52000000-0000-4000-8000-000000000003",
+          "name": "Contoso Digital \u2013 ServiceNow",
+          "stage": "p_identified",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000003",
+            "name": "Contoso Digital"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 0,
+          "currency": "USD",
+          "next_step": "Book the first meeting",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        }
+      ],
+      "summary": {}
+    },
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "reprospect",
+          "label": "Reprospect",
+          "group": "active",
+          "color": "purple"
+        },
+        {
+          "id": "discovery_scheduled",
+          "label": "Discovery scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "discovery_done",
+          "label": "Discovery done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified lead",
+          "group": "active",
+          "color": "purple"
+        },
+        {
+          "id": "poc_agreed",
+          "label": "POC agreed",
+          "group": "active",
+          "color": "teal"
+        },
+        {
+          "id": "closed_won",
+          "label": "Closed won",
+          "group": "closed",
+          "color": "green"
+        }
+      ],
+      "stage_rules": [
+        {
+          "value": "p_not_a_fit",
+          "label": "Not a fit",
+          "flags": {
+            "needs_note": true
+          }
+        },
+        {
+          "value": "p_lost",
+          "label": "Lost",
+          "flags": {
+            "needs_note": true
+          }
+        }
+      ],
+      "visible_cards": [
+        "active",
+        "inactive",
+        "tofu",
+        "mofu",
+        "bofu",
+        "total"
+      ],
+      "funnel": {
+        "active": [
+          "reprospect",
+          "discovery_scheduled",
+          "discovery_done",
+          "demo_scheduled",
+          "demo_done",
+          "qualified_lead",
+          "poc_agreed"
+        ],
+        "inactive": [
+          "closed_won"
+        ],
+        "tofu": [
+          "discovery_scheduled",
+          "discovery_done",
+          "demo_scheduled",
+          "demo_done"
+        ],
+        "mofu": [],
+        "bofu": [
+          "closed_won"
+        ]
+      }
+    }
+  }
+}
