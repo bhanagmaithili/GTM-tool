@@ -1,7 +1,7 @@
 """What's new: Partnerships alerts, Engage items, Start campaign cards and per-workspace Review & send (13 Nov).
 
-Revision ID: 439
-Revises: 438
+Revision ID: 445
+Revises: 444
 Create Date: 2026-11-13
 
 No schema change: a What's new row only. Number and parent from CRM Agent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "439"
-down_revision = "438"
+revision = "445"
+down_revision = "444"
 branch_labels = None
 depends_on = None
 
