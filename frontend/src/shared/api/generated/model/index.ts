@@ -306,6 +306,7 @@ export * from './aliasAdd';
 export * from './aliasOption';
 export * from './aliasOptionDisplayName';
 export * from './aliasOptionReason';
+export * from './aliasOptionThrough';
 export * from './aliasOptions';
 export * from './aliasOptionsMainEmail';
 export * from './aliasOptionsNote';

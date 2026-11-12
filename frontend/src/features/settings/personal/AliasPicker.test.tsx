@@ -17,7 +17,7 @@ const wrap = (children: ReactNode) => (
   </QueryClientProvider>
 );
 
-describe("Use an alias of my beacon.li mailbox", () => {
+describe("Use an alias of a mailbox I've connected", () => {
   beforeEach(() => {
     api.status = { connected: true, email_address: "ada@beacon.li" };
     api.add.mockReset();
@@ -42,6 +42,29 @@ describe("Use an alias of my beacon.li mailbox", () => {
     render(wrap(<AliasPicker blocked={null} onAdded={vi.fn()} />));
     fireEvent.click(await screen.findByRole("button", { name: /use an alias/i }));
     expect(await screen.findByRole("button", { name: "Allow sending" })).toBeTruthy();
+  });
+
+  it("names the mailbox each alias belongs to when more than one mailbox was read", async () => {
+    api.options = {
+      state: "ready",
+      main_email: "ada@beacon.li",
+      mailboxes: ["ada@beacon.li", "ada@beaconli.com"],
+      options: [{ address: "ada@beaconli.co", usable: true, through: "ada@beacon.li" }, { address: "ada.sales@beaconli.com", usable: true, through: "ada@beaconli.com" }],
+    };
+    render(wrap(<AliasPicker blocked={null} onAdded={vi.fn()} />));
+    fireEvent.click(await screen.findByRole("button", { name: "Use an alias of a mailbox I've connected" }));
+    expect(await screen.findByText("Alias of ada@beaconli.com")).toBeTruthy();
+    expect(screen.getByText("Alias of ada@beacon.li")).toBeTruthy();
+    expect(screen.getByText(/Aliases Gmail has for ada@beacon.li and ada@beaconli.com/)).toBeTruthy();
+  });
+
+  it("is offered to someone with an outreach inbox of their own and no mailbox in Connections", async () => {
+    api.status = { connected: false };
+    api.options = { state: "ready", main_email: "ada@beaconli.com", mailboxes: ["ada@beaconli.com"], options: [{ address: "ada.sales@beaconli.com", usable: true, through: "ada@beaconli.com" }] };
+    render(wrap(<AliasPicker blocked={null} hasInbox onAdded={vi.fn()} />));
+    fireEvent.click(await screen.findByRole("button", { name: /use an alias/i }));
+    expect(await screen.findByText("ada.sales@beaconli.com")).toBeTruthy();
+    expect(screen.queryByText(/^Alias of/)).toBeNull();
   });
 
   it("says to reconnect the main mailbox first when there's none", async () => {

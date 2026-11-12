@@ -1,0 +1,46 @@
+{
+  "id": "rep-alias-any-mailbox",
+  "title": "Aliases of every mailbox you have connected",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.92-alias-any",
+  "version": "v4.92-alias-any",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Aliases are found for every mailbox you connected, not only your beacon.li one.",
+  "learned": [
+    "Which of your mailboxes can carry aliases",
+    "How to tell which mailbox an alias sends through",
+    "That aliases of one mailbox share its daily limit"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "alias-connect",
+      "text": "Use an alias of a mailbox I've connected now reads every mailbox of yours: your beacon.li one, a second one you connected in Settings, Connections (one on beaconli.com, say), and an outreach inbox that has its own Google sign-in.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "alias-options",
+      "text": "These are the aliases Gmail has for those mailboxes. A verified one on an outreach domain can be used. When more than one mailbox was read, each alias says which mailbox it is an alias of. The rest are greyed, with the reason.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Press Use this alias to turn one on. Its card says the mailbox it sends through. Aliases of one mailbox share that mailbox's daily limit, on top of each alias's own cap, so adding more aliases to one mailbox does not raise what that mailbox sends in a day. Aliases Gmail has for your mailboxes are also found once a day and listed here for you to turn on.",
+      "action": "next"
+    }
+  ]
+}

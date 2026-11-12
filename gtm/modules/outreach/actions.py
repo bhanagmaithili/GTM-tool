@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
 from gtm.modules.linkedin_send import verify
-from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, making, own_mailbox, page, rep_learning, send_later, sender, system_tasks, tone_read, touches
+from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, main_mailbox, making, own_mailbox, page, rep_learning, send_later, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -320,7 +320,7 @@ async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.
 
 
 def _compose_url(account: str, to: str | None, subject: str | None, body: str, send_as: str | None = None) -> str:
-    """An alias is written from its main mailbox's Gmail, with the alias already chosen in From (spec 49.6)."""
+    """An alias is written from the Gmail of the mailbox it sends through, with the alias already chosen in From (spec 49.6)."""
     query = urlencode({"view": "cm", "fs": "1", "to": to or "", "su": subject or "", "body": body, **({"from": send_as} if send_as else {})})
     return f"https://mail.google.com/mail/u/{quote(account)}/?{query}"
 
@@ -361,7 +361,9 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     draft.manual_opened_at, draft.outreach_inbox_id, draft.updated_at = now, inbox.id, now
     await session.commit()
     if inbox_limits.is_alias(inbox):
-        main = (await own_mailbox.main_addresses(session, [inbox.user_id])).get(inbox.user_id) or "0"
+        through = await inbox_limits.parent_inbox(session, inbox)
+        parent = through or await main_mailbox.of(session, inbox.user_id, inbox.send_via_mailbox_id)
+        main = (parent.email if parent else None) or (await own_mailbox.main_addresses(session, [inbox.user_id])).get(inbox.user_id) or "0"
         return ManualSend(url=_compose_url(main, contact.email, subject, words, send_as=inbox.send_as_address or inbox.email), inbox_email=inbox.email)
     return ManualSend(url=_compose_url(inbox.email, contact.email, subject, words), inbox_email=inbox.email)
 

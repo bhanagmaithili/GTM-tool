@@ -1,0 +1,44 @@
+{
+  "id": "admin-alias-any-mailbox",
+  "title": "Aliases of every connected mailbox (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.92-alias-any",
+  "version": "v4.92-alias-any",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Which mailboxes carry aliases now, and which daily limit their aliases share.",
+  "learned": [
+    "That any mailbox a rep connected can carry aliases",
+    "That each alias row names the mailbox it sends through",
+    "Which daily limit applies to aliases of each kind of mailbox"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "alias-connect",
+      "text": "Aliases used to be read only from a rep's first mailbox in Connections, their beacon.li one. Now every mailbox a rep connected can carry them: a second one in Connections (one on beaconli.com, say), and an outreach inbox with its own Google sign-in.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "alias-options",
+      "text": "The rep sees the aliases of all their mailboxes here, each with the mailbox it belongs to. Only a verified alias on an outreach domain can be used, and never one on beacon.li.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "In Settings, Inboxes, each alias row says Alias, sent through, and the mailbox. The daily limit across aliases stays per mailbox. For a mailbox from Connections it is Outreach a day, per main mailbox in Settings, Outreach, and each connected mailbox has its own. For an outreach inbox, the inbox and its aliases together send no more than the inbox's own limit for the day. If that mailbox needs reconnecting, only its own aliases wait.",
+      "action": "next"
+    }
+  ]
+}

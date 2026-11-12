@@ -64,7 +64,7 @@ class _Book:
         self.inboxes = list(inboxes)
         self.taken: dict[uuid.UUID, list[datetime]] = {}
         self.on_day: Counter[tuple[uuid.UUID, date]] = Counter()
-        # Aliases of one main mailbox share its daily limit (spec 49.4).
+        # Aliases share the daily limit of the mailbox they send through (spec 49.4).
         self.on_mailbox: Counter[tuple[Any, date]] = Counter()
 
     def _day(self, moment: datetime) -> date:
@@ -76,7 +76,7 @@ class _Book:
         left = cap - self.on_day[(inbox.id, day)]
         if (mailbox := limits.mailbox_of(inbox)) is None:
             return left
-        shared = int(self.outreach["alias_mailbox_cap"]) - (limits.mailbox_used(self.inboxes, mailbox, self.today) if day == self.today else 0)
+        shared = limits.shared_cap(inbox, self.inboxes, self.outreach, self.now if day == self.today else moment) - (limits.mailbox_used(self.inboxes, mailbox, self.today) if day == self.today else 0)
         return min(left, shared - self.on_mailbox[(mailbox, day)])
 
     def hold(self, inbox: OutreachInboxRecord, moment: datetime) -> None:
@@ -163,8 +163,8 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
 
 
 def places_to_take(firsts: dict[uuid.UUID, list[tuple]], inbox: OutreachInboxRecord, inboxes: dict[uuid.UUID, OutreachInboxRecord]) -> list[tuple]:
-    """The first emails to new people a follow-up due on ``inbox`` may take the place of, latest first: those placed today on it and, for an alias, on the
-    same rep's other aliases of its main mailbox, as they share one daily limit (spec 49.4). Never a mailbox of its own. The order never rests on the database's."""
+    """The first emails to new people a follow-up due on ``inbox`` may take the place of, latest first: those placed today on it and on whatever of the
+    same rep's shares its mailbox's daily limit (spec 49.4): an alias's sibling aliases, and an outreach inbox together with its own aliases. The order never rests on the database's."""
     mailbox = limits.mailbox_of(inbox)
     shares = [other.id for other in inboxes.values() if other.id != inbox.id and mailbox is not None and limits.mailbox_of(other) == mailbox and other.user_id == inbox.user_id]
     found = [item for inbox_id in (inbox.id, *shares) for item in firsts.get(inbox_id, [])]

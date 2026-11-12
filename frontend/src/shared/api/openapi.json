@@ -5108,6 +5108,18 @@
             "description": "Why it can't be chosen, shown in grey.",
             "title": "Reason"
           },
+          "through": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mailbox Gmail lists it under, which sends it.",
+            "title": "Through"
+          },
           "usable": {
             "title": "Usable",
             "type": "boolean"
@@ -5122,6 +5134,14 @@
       },
       "AliasOptions": {
         "properties": {
+          "mailboxes": {
+            "description": "Every mailbox of theirs whose aliases were read: the ones connected in Settings > Connections, and their outreach inboxes with a Google login of their own.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
           "main_email": {
             "anyOf": [
               {

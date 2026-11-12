@@ -31,13 +31,12 @@ async def daily_capacity(session: AsyncSession, rep_id: uuid.UUID, conf: dict[st
     """What their inboxes can send today: nothing while they're warming up or paused, so campaigns wait rather than half-start."""
     outreach = outreach_settings(conf)
     inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.user_id == rep_id))).all()
-    alone = sum(inbox_limits.cap_today(inbox, outreach, now) for inbox in inboxes if inbox_limits.mailbox_of(inbox) is None)
-    # Aliases of one main mailbox carry no more together than its daily limit (spec 49.4).
-    shared: dict[Any, int] = {}
+    # Whatever shares one mailbox carries no more together than that mailbox's limit (spec 49.4): aliases of a mailbox from Connections the
+    # per-main-mailbox limit, an outreach inbox with its aliases that inbox's own.
+    shared: dict[Any, list[OutreachInboxRecord]] = {}
     for inbox in inboxes:
-        if (mailbox := inbox_limits.mailbox_of(inbox)) is not None:
-            shared[mailbox] = shared.get(mailbox, 0) + inbox_limits.cap_today(inbox, outreach, now)
-    return alone + sum(min(total, int(outreach["alias_mailbox_cap"])) for total in shared.values())
+        shared.setdefault(inbox_limits.mailbox_of(inbox), []).append(inbox)
+    return sum(min(sum(inbox_limits.cap_today(inbox, outreach, now) for inbox in group), inbox_limits.shared_cap(group[0], inboxes, outreach, now)) for group in shared.values())
 
 
 async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:

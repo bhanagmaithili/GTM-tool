@@ -101,6 +101,8 @@ class OutreachInboxRecord(Base):
     kind: Mapped[str] = mapped_column(String(8), default="mailbox", server_default="mailbox")
     # For an alias: the main mailbox (user_email_connections) whose token sends it.
     send_via_mailbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # For an alias of an outreach inbox with its own Google login: that inbox (outreach_inbox), whose token sends it. One of the two is set.
+    send_via_inbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     # The From address. The same as email.
     send_as_address: Mapped[str | None] = mapped_column(String(320))
     # For an alias: the display name Gmail's sendAs has for it.

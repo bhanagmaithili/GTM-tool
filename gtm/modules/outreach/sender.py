@@ -22,7 +22,7 @@ from gtm.modules.outreach import alias_send, delivery, draft_check, fit_hold, in
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, GRADE_HOLD, INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, sending, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
@@ -188,18 +188,24 @@ async def claim(session: AsyncSession, now: datetime) -> list[SendJob]:
     # Send now doesn't wait for the gap since the inbox's last email, but it's still one a minute, never past the limit (spec 43.1).
     pressed = select(_d.id).where(_d.outreach_inbox_id == _i.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.send_now_at.is_not(None)).exists()
     inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now, pressed)).with_for_update(skip_locked=True))).all()
-    # An alias shares its main mailbox's daily limit with its other aliases (spec 49.4), and waits while that mailbox needs reconnecting.
-    aliases = (await session.scalars(select(_i).where(_i.kind == "alias"))).all()
-    mains: dict[uuid.UUID, Any] = {}
+    # An alias shares the daily limit of the mailbox it sends through (spec 49.4), and waits while that mailbox needs reconnecting.
+    aliases = (await session.scalars(select(_i))).all()
+    mains: dict[tuple[uuid.UUID, uuid.UUID | None], bool] = {}
     jobs = []
     for inbox in inboxes:
         limits.roll(inbox, today)
         if limits.room_with_mailbox(inbox, aliases, outreach, now, today) <= 0:
             continue
         if limits.is_alias(inbox):
-            if inbox.user_id not in mains:
-                mains[inbox.user_id] = await main_mailbox.of(session, inbox.user_id)
-            if mains[inbox.user_id] is None or not mains[inbox.user_id].healthy:
+            parent = (inbox.user_id, limits.mailbox_of(inbox))
+            if parent not in mains:
+                through = await limits.parent_inbox(session, inbox)
+                if inbox.send_via_inbox_id is not None:
+                    mains[parent] = through is not None and through.status != INBOX_DISCONNECTED
+                else:
+                    main = await main_mailbox.of(session, inbox.user_id, inbox.send_via_mailbox_id)
+                    mains[parent] = main is not None and main.healthy
+            if not mains[parent]:
                 continue
         gap_over = inbox.next_send_at is None or inbox.next_send_at <= now
         due = (await session.scalars(

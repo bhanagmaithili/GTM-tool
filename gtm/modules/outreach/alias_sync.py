@@ -49,9 +49,9 @@ async def _by_sender(session: AsyncSession, aliases: dict[uuid.UUID, _i], sender
     return aliases.get(last) if last else None
 
 
-async def route(session: AsyncSession, user_id: uuid.UUID, message: MailMessage) -> _i | None:
-    """Which of this person's aliases the message belongs to, if any."""
-    rows = (await session.scalars(select(_i).where(_i.user_id == user_id, _i.kind == "alias", _i.status.not_in(NOT_IN_USE)))).all()
+async def route(session: AsyncSession, user_id: uuid.UUID, message: MailMessage, through: uuid.UUID | None = None) -> _i | None:
+    """Which of this person's aliases the message belongs to, if any. With ``through``, only the aliases of that one mailbox."""
+    rows = (await session.scalars(select(_i).where(_i.user_id == user_id, _i.kind == "alias", _i.status.not_in(NOT_IN_USE), *((_i.send_via_inbox_id == through,) if through else ())))).all()
     if not rows:
         return None
     aliases = {row.id: row for row in rows}
@@ -86,3 +86,10 @@ async def from_main_mailbox(session: AsyncSession, user_id: uuid.UUID, message: 
     await inbox_sync.handle(session, alias, message, await engine.settings(session), now)
     alias.last_synced_at = now
     return True
+
+
+async def of_inbox(session: AsyncSession, inbox: _i, message: MailMessage) -> _i | None:
+    """An outreach inbox with its own Google login can carry aliases too. A message its sync reads that belongs to one of them is that
+    alias's (its counts, its bounce pause), found the same way and locked. None when it's the inbox's own."""
+    alias = await route(session, inbox.user_id, message, through=inbox.id)
+    return await session.get(_i, alias.id, with_for_update=True, populate_existing=True) if alias is not None else None
