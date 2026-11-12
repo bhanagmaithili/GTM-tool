@@ -58765,6 +58765,91 @@
             }
           },
           {
+            "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -59314,6 +59399,91 @@
               ],
               "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
               "title": "Set Aside"
+            }
+          },
+          {
+            "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
             }
           }
         ],
@@ -60048,6 +60218,91 @@
               "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
               "title": "Set Aside"
             }
+          },
+          {
+            "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
+            }
           }
         ],
         "responses": {
@@ -60556,6 +60811,91 @@
               ],
               "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
               "title": "Set Aside"
+            }
+          },
+          {
+            "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the accounts behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
             }
           }
         ],
@@ -62328,6 +62668,149 @@
           }
         },
         "summary": "Get Analytics Mine",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/mine/activity-rows": {
+      "get": {
+        "description": "The calls or emails behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number).",
+        "operationId": "get_analytics_mine_activity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "calls",
+                "emails"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaActivityRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Mine Activity",
         "tags": [
           "analytics"
         ]
@@ -66455,6 +66938,91 @@
               ],
               "description": "A day in the period the figure covers; today when empty.",
               "title": "Plan On"
+            }
+          },
+          {
+            "description": "A figure on My numbers: the deals behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the deals behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
             }
           }
         ],
@@ -81763,6 +82331,91 @@
             }
           },
           {
+            "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -82677,6 +83330,91 @@
               "title": "Working Now",
               "type": "boolean"
             }
+          },
+          {
+            "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
+            }
           }
         ],
         "responses": {
@@ -83178,6 +83916,91 @@
               "description": "A weekday, 08:00 to 17:30 where they are.",
               "title": "Working Now",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
             }
           }
         ],
@@ -83728,6 +84551,91 @@
               "description": "A weekday, 08:00 to 17:30 where they are.",
               "title": "Working Now",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+            "in": "query",
+            "name": "drill",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A figure on My numbers: the people behind it (see analytics/drill.py).",
+              "title": "Drill"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "drill_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Drill User"
+            }
+          },
+          {
+            "description": "The last N days, today included, unless drill_from is set.",
+            "in": "query",
+            "name": "drill_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, unless drill_from is set.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Drill Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "drill_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drill To"
             }
           }
         ],

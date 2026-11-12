@@ -25,6 +25,19 @@ from gtm.platform.domains import is_test_prospect
 ACCEPTED_WORDS = ("meeting booked via linkedin", "follow-up", "follow_up", "accepted")
 
 
+@dataclass(frozen=True)
+class Event:
+    """One call or email behind a count, kept for the person ``load(keep=...)`` names, so a count and the list behind it are one pass."""
+
+    at: datetime
+    channel: str  # "call" or "email"
+    contact_id: uuid.UUID | None
+    deal_id: uuid.UUID | None
+    person: str | None = None
+    subject: str | None = None
+    outcome: str | None = None
+
+
 @dataclass
 class Work:
     calls: int = 0
@@ -34,6 +47,7 @@ class Work:
     accepted: int = 0
     reached: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
+    events: list[Event] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -71,7 +85,8 @@ class Reach:
         return total
 
 
-async def load(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None) -> Reach:
+async def load(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None) -> Reach:
+    """``keep``: also hold each call and email counted for this person (``Work.events``)."""
     rows = (await session.execute(select(people.c.id, people.c.company_id, people.c.sdr_id, people.c.assigned_to_id, people.c.history_outcome, people.c.email))).all()
     known = {row.id: Person(row.company_id, row.sdr_id, row.assigned_to_id, row.history_outcome) for row in rows if not is_test_prospect(row.email)}
     tested = {row.id for row in rows if row.id not in known}
@@ -98,12 +113,14 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
         work = by_rep[call.rep_id]
         work.calls += 1
         work.connected += call.connected
+        if call.rep_id is not None and call.rep_id == keep:
+            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome))
         if call.contact_id in known:
             work.reached.add(call.contact_id)
             if call.connected:
                 work.responded.add(call.contact_id)
 
-    await _emails(session, start, end, known, by_rep, counts)
+    await _emails(session, start, end, known, by_rep, counts, keep)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
@@ -123,7 +140,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
     return Reach(dict(by_rep), known)
 
 
-async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts) -> None:
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None = None) -> None:
     rows = await mail.load_rows(session, start, end)
     if not rows:
         return
@@ -138,6 +155,8 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
             rep = mail.send_rep(row, index)
             if mail.first_time(row, rep, seen_ids, seen_manual):
                 by_rep[rep].emails += 1
+                if rep is not None and rep == keep:
+                    by_rep[rep].events.append(Event(row.created_at, "email", row.contact_id, row.deal_id, person=row.email_to, subject=row.email_subject))
                 if row.contact_id in known:
                     by_rep[rep].reached.add(row.contact_id)
         elif row.contact_id in known and (kind == "reply" or mail.received(row)):

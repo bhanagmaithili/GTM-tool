@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { cn } from "@/shared/lib/cn";
 import { Tooltip } from "@/shared/ui";
@@ -19,6 +20,8 @@ interface Props {
   /** Grey the value: too few cases to lean on. */
   muted?: boolean;
   onOpen?: () => void;
+  /** The page listing exactly what this number counts. */
+  to?: string;
   className?: string;
 }
 
@@ -37,7 +40,7 @@ export function DeltaBadge({ delta, previous }: { delta: Delta; previous?: strin
 }
 
 /** One number that matters: what it is, how it moved against the previous period, and the records behind it. */
-export function StatTile({ label, value, hint, delta, previous, detail, tone = "default", muted, onOpen, className }: Props) {
+export function StatTile({ label, value, hint, delta, previous, detail, tone = "default", muted, onOpen, to, className }: Props) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
@@ -45,17 +48,22 @@ export function StatTile({ label, value, hint, delta, previous, detail, tone = "
         {delta ? <DeltaBadge delta={delta} previous={previous} /> : null}
       </span>
       <span className={cn("mt-1 block text-2xl font-semibold tracking-tight", muted ? "text-fg-muted" : "text-fg")}>{value}</span>
-      {detail || onOpen ? (
+      {detail || onOpen || to ? (
         <span className="mt-1 flex items-center justify-between gap-2 text-xs text-fg-muted">
           <span className="min-w-0 truncate">{detail}</span>
-          {onOpen ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle group-hover:text-fg" /> : null}
+          {onOpen || to ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle group-hover:text-fg" /> : null}
         </span>
       ) : null}
     </>
   );
   const box = cn("group rounded-lg border bg-surface px-3.5 py-3 text-left", TONES[tone], className);
-  const tile = onOpen ? (
-    <button type="button" onClick={onOpen} className={cn(box, "transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+  const hover = cn(box, "transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring");
+  const tile = to ? (
+    <Link to={to} className={cn(hover, "block")}>
+      {body}
+    </Link>
+  ) : onOpen ? (
+    <button type="button" onClick={onOpen} className={hover}>
       {body}
     </button>
   ) : (

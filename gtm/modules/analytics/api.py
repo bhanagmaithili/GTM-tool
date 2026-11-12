@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
@@ -14,10 +14,12 @@ from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.activity_view import activity_view
 from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
+from gtm.modules.analytics import drill_links
 from gtm.modules.analytics.forecast import forecast
 from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
 from gtm.modules.analytics.mine import mine
+from gtm.modules.plan.activity_rows import QuotaActivityRows
 from gtm.modules.analytics.partners_view import PartnersAnswer, partners_view
 from gtm.modules.analytics.movement import movement
 from gtm.modules.analytics.outcomes import outcomes
@@ -156,6 +158,12 @@ async def get_analytics_partners(
     if not actor.can("partner_workspace"):
         raise Forbidden("Partnerships isn't part of your role.")
     return await partners_view(session, window_days, utc_now_naive())
+
+
+@router.get("/mine/activity-rows", response_model=QuotaActivityRows)
+async def get_analytics_mine_activity(session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails"], user_id: uuid.UUID | None = None) -> QuotaActivityRows:
+    """The calls or emails behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number)."""
+    return await drill_links.activity_rows(session, actor, kind, user_id, s.window)
 
 
 @router.get("/mine", response_model=MineAnswer)

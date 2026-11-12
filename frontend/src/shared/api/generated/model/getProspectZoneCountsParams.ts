@@ -84,4 +84,20 @@ zone?: string[];
  * A weekday, 08:00 to 17:30 where they are.
  */
 working_now?: boolean;
+/**
+ * A figure on My numbers: the people behind it (see analytics/drill.py).
+ */
+drill?: string | null;
+/**
+ * Whose figure; yours when empty. Someone else's needs the right to see every scorecard.
+ */
+drill_user?: string | null;
+/**
+ * The last N days, today included, unless drill_from is set.
+ * @minimum 1
+ * @maximum 36500
+ */
+drill_days?: number;
+drill_from?: string | null;
+drill_to?: string | null;
 };

@@ -57,15 +57,26 @@ def first_times(items: Iterable[Milestone], step: str) -> list[Milestone]:
     return list(first.values())
 
 
+def deal_ids(items: Iterable[Milestone], step: str, window: Window, reps: Iterable[tuple[uuid.UUID, str]]) -> set[uuid.UUID]:
+    """The deals credited to these (rep, role) pairs that moved into a step in the period. A rep's number and the list behind it are this set."""
+    pairs = list(reps)
+    return {item.deal for item in items if item.step == step and item.at in window and any(item.credits(rep, role) for rep, role in pairs)}
+
+
 def count(items: Iterable[Milestone], step: str, window: Window, reps: Iterable[tuple[uuid.UUID, str]] = ()) -> int:
     """The team's number: accounts reaching a step for the first time in the period, each once. With (rep, role) pairs, the
     deals credited to them that moved into it in the period, each once, which is what the lists behind a rep's numbers hold."""
     pairs = list(reps)
     if pairs:
-        return len({item.deal for item in items if item.step == step and item.at in window and any(item.credits(rep, role) for rep, role in pairs)})
+        return len(deal_ids(items, step, window, pairs))
     return sum(item.at in window for item in first_times(items, step))
+
+
+def new_ids(items: Iterable[Milestone], step: str, window: Window, rep: uuid.UUID, role: str) -> set[uuid.UUID]:
+    """The deals, one per account, whose account reached a step for the first time in the period on a deal credited to this person."""
+    return {item.deal for item in first_times(items, step) if item.at in window and item.credits(rep, role)}
 
 
 def new_for(items: Iterable[Milestone], step: str, window: Window, rep: uuid.UUID, role: str) -> int:
     """The team's number, for one person: the accounts reaching a step for the first time in the period on a deal credited to them."""
-    return sum(item.at in window and item.credits(rep, role) for item in first_times(items, step))
+    return len(new_ids(items, step, window, rep, role))

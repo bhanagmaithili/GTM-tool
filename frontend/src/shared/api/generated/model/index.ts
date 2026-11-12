@@ -1295,6 +1295,8 @@ export * from './getAnalyticsDealsParams';
 export * from './getAnalyticsForecastParams';
 export * from './getAnalyticsForecastPeriod';
 export * from './getAnalyticsFunnelParams';
+export * from './getAnalyticsMineActivityKind';
+export * from './getAnalyticsMineActivityParams';
 export * from './getAnalyticsMineParams';
 export * from './getAnalyticsMovementParams';
 export * from './getAnalyticsOutcomesParams';
