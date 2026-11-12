@@ -38,7 +38,7 @@ _history = table("deal_stage_history", column("deal_id", UUID), column("to_stage
 _meetings = table(
     "meetings", column("id", UUID), column("scheduled_at", DateTime), column("status", String), column("meeting_type", String),
     column("is_internal", Boolean), column("deal_id", UUID), column("company_id", UUID), column("owner_user_id", UUID),
-    column("raw_notes", Text), column("next_steps", Text), column("updated_at", DateTime), column("title", String),
+    column("raw_notes", Text), column("next_steps", Text), column("updated_at", DateTime), column("title", String), column("workspace", String),
 )  # fmt: skip
 
 
@@ -158,7 +158,7 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
         select(m.c.id, m.c.scheduled_at, m.c.meeting_type, m.c.deal_id, m.c.raw_notes, m.c.next_steps, m.c.updated_at, d.c.next_step_updated_at, m.c.title,
                c.c.name.label("account_name"), func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id, m.c.owner_user_id).label("ae"))
         .select_from(m.outerjoin(d, d.c.id == m.c.deal_id).outerjoin(c, c.c.id == m.c.company_id))
-        .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), m.c.scheduled_at >= start, m.c.scheduled_at < end)
+        .where(workspace.mine(m.c.workspace), m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), m.c.scheduled_at >= start, m.c.scheduled_at < end)
         .order_by(m.c.scheduled_at.desc())
     )).all()  # fmt: skip
     window = timedelta(hours=settings.ae.follow_up_hours)
