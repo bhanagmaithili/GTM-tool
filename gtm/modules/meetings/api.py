@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query
-from sqlalchemy import Text, and_, cast, func, or_, select
+from sqlalchemy import Text, and_, cast, false, func, or_, select
 
 from gtm.modules.context import service as context_service
 from gtm.modules.mailboxes import privacy
@@ -80,7 +80,8 @@ async def list_meetings(
     m = meetings
     # Each workspace lists its own meetings (46.8).
     # Only the meetings you're in, whoever you are (gtm.modules.mailboxes.privacy).
-    scoped = [workspace.mine(m.c.workspace), privacy.meetings_seen(m, await privacy.viewer(session, actor.user_id)), *([repo.mine(actor.user_id)] if scope == "mine" else [])]
+    viewer = await privacy.viewer(session, actor.user_id)
+    scoped = [workspace.mine(m.c.workspace), privacy.meetings_seen(m, viewer), *([repo.mine(actor.user_id)] if scope == "mine" else [])]
     if internal == "exclude":
         scoped.append(m.c.is_internal.is_not(True))
     elif internal == "only":
@@ -117,11 +118,13 @@ async def list_meetings(
         filters.append(repo.needs_review())
     if source:
         filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
-    plan_points = None
+    plan_points = plan_total = plan_private = None
     if plan:
         behind = await plan_links.meeting_list(session, actor, plan, plan_user, plan_period, plan_on)
-        plan_points = behind.points
+        plan_points, plan_total = behind.points, len(behind.ids)
         filters.append(m.c.id.in_(behind.ids))
+        # What the figure counts that this viewer's privacy hides, so the page can say so instead of coming up short without a word.
+        plan_private = await session.scalar(repo.base_query().with_only_columns(func.count()).where(m.c.id.in_(behind.ids), func.coalesce(privacy.meetings_seen(m, viewer), false()).is_(False))) or 0
 
     counts = MeetingCounts(upcoming=0, needs_outcome=0, past=0)
     rows: list[Any] = []
@@ -155,7 +158,7 @@ async def list_meetings(
     items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
     return MeetingList(
         items=items[: len(rows)], total=total, counts=counts,
-        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0, plan_points=plan_points,
+        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0, plan_points=plan_points, plan_total=plan_total, plan_private=plan_private,
     )  # fmt: skip
 
 

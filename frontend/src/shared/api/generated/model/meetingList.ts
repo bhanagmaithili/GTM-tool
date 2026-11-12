@@ -8,6 +8,8 @@ import type { MeetingCounts } from './meetingCounts';
 import type { MeetingListItem } from './meetingListItem';
 import type { MeetingListNext } from './meetingListNext';
 import type { MeetingListPlanPoints } from './meetingListPlanPoints';
+import type { MeetingListPlanPrivate } from './meetingListPlanPrivate';
+import type { MeetingListPlanTotal } from './meetingListPlanTotal';
 
 export interface MeetingList {
   counts: MeetingCounts;
@@ -18,6 +20,10 @@ export interface MeetingList {
   next: MeetingListNext;
   /** For a Quota list of an SDR's points (counted or pending): the points those meetings add up to. */
   plan_points?: MeetingListPlanPoints;
+  /** For a Quota list: how many of those the viewer may not see (calls they were not on that are not clearly an account's). */
+  plan_private?: MeetingListPlanPrivate;
+  /** For a Quota list: how many meetings the figure counts, before the viewer's privacy. */
+  plan_total?: MeetingListPlanTotal;
   /** Client meetings in the next 24 hours missing an account or deal. */
   review_soon: number;
   total: number;

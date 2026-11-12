@@ -104,6 +104,8 @@ class MeetingList(BaseModel):
     counts: MeetingCounts
     next: MeetingListItem | None = Field(description="Your next meeting (or the one happening now).")
     review_soon: int = Field(description="Client meetings in the next 24 hours missing an account or deal.")
+    plan_total: int | None = Field(None, description="For a Quota list: how many meetings the figure counts, before the viewer's privacy.")
+    plan_private: int | None = Field(None, description="For a Quota list: how many of those the viewer may not see (calls they were not on that are not clearly an account's).")
     plan_points: int | None = Field(None, description="For a Quota list of an SDR's points (counted or pending): the points those meetings add up to.")
 
 

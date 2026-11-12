@@ -141,3 +141,28 @@ async def test_someone_elses_figures_and_the_teams_queue_are_only_for_those_who_
     assert (await api.get("/api/v2/deals", params={"plan": "won", "plan_user": str(other_ae)}, headers=mine)).status_code == 403
     assert (await api.get("/api/v2/deals", params={"plan": "won"}, headers=mine)).status_code == 200  # no plan_user: their own
     assert (await api.get("/api/v2/meetings", params={"plan": "nonsense"}, headers=bearer(admin))).status_code == 422
+
+
+async def test_a_list_says_how_many_of_its_figure_a_viewer_cannot_see_instead_of_coming_up_short(api, db_session):
+    admin, ae, _, sdr, ids = await _world(api, db_session)
+    # A held first meeting from someone else's calendar whose attendees are nobody the account's people or domain: the viewer is not in it
+    # and it is not clearly the account's, so the Meetings list leaves it out (mailbox privacy) while the figure counts it.
+    account = await make_account(db_session, name="Private Co", domain="privateco.example", assigned_to_id=ae, sdr_id=sdr)
+    deal = await make_deal(db_session, account, name="Private Co - Beacon", assigned_to_id=ae, sdr_id=sdr)
+    private = await _meeting(db_session, account, deal, title="Private Co first call", external_source="google_calendar", owner_user_id=ae,
+                             attendees=[{"email": "stranger@elsewhere.example"}])  # fmt: skip
+    await db_session.execute(text("UPDATE meetings SET attendees = CAST(:a AS jsonb) WHERE id = :m"), {"a": '[{"email": "stranger@elsewhere.example"}]', "m": private})
+    await db_session.commit()
+    card = (await _page(api, "/api/v2/plan/team", admin, period="month"))
+    figure = len(card["waiting"])
+    body = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="waiting_all", plan_period="month", limit=100)
+    assert body["plan_total"] == figure and body["total"] == figure - 1 and body["plan_private"] == 1  # "N of M shown, K private"
+    assert private not in {item["id"] for item in body["items"]}
+    mine = await _page(api, "/api/v2/meetings", token_for(ae, "ae"), view="past", scope="team", plan="waiting", plan_user=str(ae), limit=100)
+    assert private in {item["id"] for item in mine["items"]} and mine["plan_private"] == 0  # the AE is the calendar's owner: they see it
+    # A held meeting dated later today is not "not yet past": the Past view holds anything with an outcome.
+    later = await _meeting(db_session, (await db_session.execute(text("SELECT company_id FROM meetings WHERE id = :m"), {"m": ids["waiting"]})).scalar(), None, title="Held, dated ahead")
+    await db_session.execute(text("UPDATE meetings SET scheduled_at = now() AT TIME ZONE 'utc' + interval '1 hour' WHERE id = :m"), {"m": later})
+    await db_session.commit()
+    after = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="waiting_all", plan_period="month", limit=100)
+    assert after["plan_total"] == after["total"] + after["plan_private"]
