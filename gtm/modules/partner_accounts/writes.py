@@ -1,6 +1,6 @@
 """What a partner user changes on a partner account (spec 46.4, 46.4a), and the sales deals it links to its partner.
 
-Owners come from the partnerships team, never anyone without Partnerships, and an SDR can't be the AE (45.5). As in
+Owners come from the partnerships team, never anyone without Partnerships. Unlike Sales, one person may be both AE and SDR here (Rakesh, 12 Nov). As in
 Sales, the account's live partner deals take its new owners with it. The tags must be on their lists, which anyone in
 Partnerships may extend in Settings. The sales account's own AE and SDR are never touched here.
 """
@@ -52,8 +52,6 @@ async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAcco
     for picked in {body.ae_id, body.sdr_id} - {None}:
         if picked not in on_team:
             raise Unprocessable("Partner accounts are owned by the partnerships team. Pick someone who works in Partnerships.")
-    if ae and sdr and ae == sdr:
-        raise Unprocessable("The SDR can't also be the AE. Pick someone else for one of them.")
     if body.partner_types is not None:
         row.partner_types = await _allowed(session, "partner_type", body.partner_types)
     if body.platforms is not None:
@@ -75,7 +73,10 @@ async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAcco
         row.status_reason = body.status_reason.strip() or None
     moved = (ae, sdr) != (row.ae_id, row.sdr_id)
     # Spec 53.4: the open tasks the last partner owners had on the account go to the new ones.
+    # Someone who still holds the other seat (AE and SDR may be one person) keeps their tasks.
     for previous, new in ((row.ae_id, ae), (row.sdr_id, sdr)):
+        if previous in (ae, sdr):
+            continue
         await handover.follow_account_owner(session, company_id, previous, new, now, by_prospect=False)
     row.ae_id, row.sdr_id, row.updated_at = ae, sdr, now
     if moved:

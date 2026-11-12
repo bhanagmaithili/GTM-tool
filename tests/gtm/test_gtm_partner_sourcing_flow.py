@@ -7,6 +7,7 @@ import uuid
 import pytest
 from sqlalchemy import select, text
 
+from gtm.modules.partner_accounts import sourcing as partner_accounts_sourcing
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.sourcing import backlog, ingest, rework
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
@@ -127,9 +128,33 @@ async def test_a_partner_account_with_no_sdr_gets_the_default_one_and_a_chosen_s
     await backlog.assign(db_session, actor, {"partner"}, [chosen.id], anand, NOW)
     owners = {r.domain: r.sdr_id for r in (await db_session.execute(text("SELECT c.domain, w.sdr_id FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE w.workspace = 'partner'"))).all()}
     assert owners == {"plain.com": sdr, "chosen.com": other}
-    # The SDR can't be the AE: skipped, and cleared default leaves nobody.
-    await sourcing_settings.save_partner_sdr(db_session, admin, None)
-    assert (await backlog.assign_sdr(db_session, {"partner"}, [chosen.id], anand, NOW)).changed == 0
+    # Partnerships lets one person be both AE and SDR (12 Nov): picked on the row, or the default itself.
+    assert (await backlog.assign_sdr(db_session, {"partner"}, [chosen.id], anand, NOW)).changed == 1
+    await sourcing_settings.save_partner_sdr(db_session, admin, shahruk)
+    own_default = await make_account(db_session, name="Own", domain="own.com")
+    await partner_accounts_sourcing.own(db_session, own_default, shahruk, None, None, None, admin, NOW)
+    await db_session.flush()
+    got = (await db_session.execute(text("SELECT ae_id, sdr_id FROM company_workspace WHERE company_id = :id AND workspace = 'partner'"), {"id": own_default})).one()
+    assert got.ae_id == got.sdr_id == shahruk
+
+
+async def test_a_partner_account_may_have_the_same_person_as_ae_and_sdr(db_session):
+    from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
+    from gtm.modules.partner_accounts import writes
+    from gtm.modules.partner_accounts.schemas import PartnerAccountChange
+
+    ana, bo = await make_user(db_session, role="ae", name="Ana"), await make_user(db_session, role="ae", name="Bo")
+    await _grant(db_session, ana, "partner_workspace")
+    await _grant(db_session, bo, "partner_workspace")
+    company = await make_account(db_session, name="Pair", domain="pair.com")
+    await partner_accounts_sourcing.own(db_session, company, bo, None, None, None, ana, NOW)
+    await writes.change(db_session, company, PartnerAccountChange(ae_id=ana, sdr_id=ana), NOW)
+    row = await db_session.scalar(select(W).where(W.company_id == company, W.workspace == "partner"))
+    assert (row.ae_id, row.sdr_id) == (ana, ana)
+    # Moving only the AE leaves the same person as SDR.
+    await writes.change(db_session, company, PartnerAccountChange(ae_id=bo), NOW)
+    await db_session.refresh(row)
+    assert (row.ae_id, row.sdr_id) == (bo, ana)
 
 
 async def test_a_partner_account_finds_its_people_with_partner_prospecting_once_it_is_on(db_session, monkeypatch):

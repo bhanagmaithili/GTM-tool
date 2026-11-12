@@ -35,7 +35,7 @@ def tags_from(research: dict[str, Any] | None, motion: str | None, tier: str | N
 
 async def own(session: AsyncSession, company_id: uuid.UUID, ae_id: uuid.UUID, research: dict[str, Any] | None, motion: str | None, tier: str | None, actor_id: uuid.UUID | None, now: datetime, sdr_id: uuid.UUID | None = None) -> W:
     """The company's partner row, now owned by ``ae_id``. A new row takes research's tags; an existing one keeps its own.
-    With no SDR yet it takes the one chosen on the row, else Settings' default SDR for partner accounts (never the AE)."""
+    With no SDR yet it takes the one chosen on the row, else Settings' default SDR for partner accounts (it may be the AE: Partnerships allows one person in both seats)."""
     row = await session.scalar(select(W).where(W.company_id == company_id, W.workspace == workspace.PARTNER).with_for_update())
     found = tags_from(research, motion, tier)
     if row is None:
@@ -46,10 +46,8 @@ async def own(session: AsyncSession, company_id: uuid.UUID, ae_id: uuid.UUID, re
             if value and not getattr(row, name):
                 setattr(row, name, value)
     row.ae_id, row.updated_at = ae_id, now
-    if row.sdr_id == ae_id:
-        row.sdr_id = None  # 45.5: the SDR can't also be the AE.
     if row.sdr_id is None:
         settings = await session.get(SourcingSettingsRecord, 1)
         chosen = sdr_id or (settings.partner_default_sdr_id if settings else None)
-        row.sdr_id = chosen if chosen != ae_id else None
+        row.sdr_id = chosen
     return row
