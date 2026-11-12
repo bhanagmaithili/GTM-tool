@@ -1,7 +1,7 @@
 """What's new: To and Copy of a nudge email can be chosen on the card (12 Nov).
 
-Revision ID: 447
-Revises: 446
+Revision ID: 452
+Revises: 451
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from Build (the next free one on the train).
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "447"
-down_revision = "446"
+revision = "452"
+down_revision = "451"
 branch_labels = None
 depends_on = None
 
