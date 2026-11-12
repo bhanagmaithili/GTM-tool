@@ -183,18 +183,18 @@
 
 /* The sidebar is deep Beacon green in both themes: its own palette for everything inside it. */
 .theme-sidebar {
-  --ui-sidebar: #063d2d;
-  --ui-fg: #eaf6f0;
-  --ui-fg-muted: #bddacd;
-  --ui-fg-subtle: #94bfae;
-  --ui-surface: #0b4a37;
-  --ui-surface-overlay: #10593f;
-  --ui-surface-hover: #0d513b;
-  --ui-border: #1c6f53;
-  --ui-border-subtle: #14604a;
+  --ui-sidebar: #032a1f;
+  --ui-fg: #ffffff;
+  --ui-fg-muted: #d6ebe2;
+  --ui-fg-subtle: #a9d0bf;
+  --ui-surface: #063a2b;
+  --ui-surface-overlay: #0a4a37;
+  --ui-surface-hover: #083f30;
+  --ui-border: #14573f;
+  --ui-border-subtle: #0f4a36;
   --ui-accent: #0ac590;
   --ui-accent-hover: #3bd6a9;
-  --ui-accent-soft: #10593f;
+  --ui-accent-soft: #0a4a37;
   --ui-accent-fg: #03231a;
   --ui-ring: rgb(10 197 144 / 0.85);
 }
