@@ -11,8 +11,8 @@
   "spec_sections": [
     "12 Nov"
   ],
-  "release": "v4.85-stale-meetings",
-  "version": "v4.85-stale-meetings",
+  "release": "v4.85-stale",
+  "version": "v4.85-stale",
   "duration_min": 1,
   "sandbox": "my_day_stale_v1",
   "routes": [

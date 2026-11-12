@@ -19,7 +19,7 @@ down_revision = "409"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.85-stale-meetings"
+VERSION = "v4.85-stale"
 _REP = "A meeting that ended with nothing logged now stays on My day as \"How did it go?\" until you answer, for up to six weeks (before, it disappeared after three days and never counted as held). Answer Held, No-show or Rescheduled from the row: your answer is final, nothing changes without it, and the meeting is never asked about again."
 _ADMIN = _REP + " Open someone's day to see which of their meetings are waiting on that answer. Meetings the CRM already marks held from a recording, notes, a stage move or an email are not asked about."
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _ADMIN}
