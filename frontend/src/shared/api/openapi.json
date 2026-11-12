@@ -41196,6 +41196,95 @@
         "title": "QueuedTest",
         "type": "object"
       },
+      "QuotaActivityLine": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "at",
+          "channel",
+          "kind"
+        ],
+        "title": "QuotaActivityLine",
+        "type": "object"
+      },
+      "QuotaActivityRows": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuotaActivityLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "QuotaActivityRows",
+        "type": "object"
+      },
       "Rate": {
         "description": "A share with its counts, so a reader sees \"3 of 7\" and not only \"43%\".",
         "properties": {
@@ -65541,6 +65630,76 @@
               "title": "Tier",
               "type": "array"
             }
+          },
+          {
+            "description": "The deals behind a Quota figure: won, won_no_amount, open_qualified or new_qualified.",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The deals behind a Quota figure: won, won_no_amount, open_qualified or new_qualified.",
+              "title": "Plan"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "plan_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Plan User"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_period",
+            "required": false,
+            "schema": {
+              "default": "quarter",
+              "enum": [
+                "month",
+                "quarter"
+              ],
+              "title": "Plan Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A day in the period the figure covers; today when empty.",
+            "in": "query",
+            "name": "plan_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in the period the figure covers; today when empty.",
+              "title": "Plan On"
+            }
           }
         ],
         "responses": {
@@ -72393,6 +72552,76 @@
             }
           },
           {
+            "description": "The first meetings behind a Quota figure (counted, pending, qualified, self_sourced, marked, waiting, waiting_all, waiting_no_sdr), or held / roi_review for an AE's held meetings.",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The first meetings behind a Quota figure (counted, pending, qualified, self_sourced, marked, waiting, waiting_all, waiting_no_sdr), or held / roi_review for an AE's held meetings.",
+              "title": "Plan"
+            }
+          },
+          {
+            "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+            "in": "query",
+            "name": "plan_user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose figure; yours when empty. Someone else's needs the right to see every scorecard.",
+              "title": "Plan User"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_period",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "month",
+                "quarter"
+              ],
+              "title": "Plan Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A day in the period the figure covers; today when empty.",
+            "in": "query",
+            "name": "plan_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in the period the figure covers; today when empty.",
+              "title": "Plan On"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -79140,6 +79369,99 @@
         },
         "summary": "Person Scorecard",
         "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/people/{user_id}/activity-rows": {
+      "get": {
+        "description": "What one figure on a person's Quota card counts, newest first (the first 200; ``total`` is the true count). Same access as their scorecard.",
+        "operationId": "activity_rows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "dials",
+                "touches",
+                "emails",
+                "linkedin"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A day in the period.",
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in the period.",
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaActivityRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Rows",
+        "tags": [
+          "plan",
           "plan"
         ]
       }

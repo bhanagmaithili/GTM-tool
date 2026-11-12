@@ -6,7 +6,7 @@ Reads, and the fallback prep. Creating, editing, linking, outcomes and call leve
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query
@@ -17,6 +17,7 @@ from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import attendance, notetaker, recordings, repo, vocabulary, work
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
+from gtm.modules.plan import links as plan_links
 from gtm.modules.meetings.schemas import (
     AgentResearch, IgnoreMeetingIn, MeetingHidden, MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
 )  # fmt: skip
@@ -63,6 +64,10 @@ async def list_meetings(
     hidden: Literal["exclude", "only", "needs_account"] = Query(
         "exclude", description="only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out."
     ),
+    plan: str | None = Query(None, description="The first meetings behind a Quota figure (counted, pending, qualified, self_sourced, marked, waiting, waiting_all, waiting_no_sdr), or held / roi_review for an AE's held meetings."),
+    plan_user: uuid.UUID | None = Query(None, description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard."),
+    plan_period: Literal["month", "quarter"] = "month",
+    plan_on: date | None = Query(None, description="A day in the period the figure covers; today when empty."),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
     part: Literal["all", "list", "summary"] = Query(
@@ -112,6 +117,8 @@ async def list_meetings(
         filters.append(repo.needs_review())
     if source:
         filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
+    if plan:
+        filters.append(m.c.id.in_(await plan_links.meeting_ids(session, actor, plan, plan_user, plan_period, plan_on)))
 
     counts = MeetingCounts(upcoming=0, needs_outcome=0, past=0)
     rows: list[Any] = []

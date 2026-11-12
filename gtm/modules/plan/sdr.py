@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
+from gtm.modules.plan import lists
 from gtm.modules.plan.activity import Activity
 from gtm.modules.plan.calendar import Span, business_days, month_of, months_in, months_of, quarter_of
 from gtm.modules.plan.first_meetings import Context, in_month
@@ -39,32 +40,27 @@ def quota_for(settings: PlanSettings, starts_on: date | None, month: Span, quota
     return settings.sdr.monthly_points
 
 
-def _mine(meetings: list[FirstMeeting], user_id: uuid.UUID, span: Span, ctx: Context) -> list[FirstMeeting]:
-    return [m for m in meetings if m.sdr and m.sdr.id == user_id and in_month(m, span.start, span.end, ctx.tz)]
-
-
 def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, meetings: list[FirstMeeting], activity: Activity, period: str = "month") -> SdrCard:
     rules = ctx.settings
     month = month_of(day)
     _, quarter = quarter_of(day, rules.fiscal_year_start_month)
-    mine = _mine(meetings, user_id, month, ctx)
-    points = sum(m.points or 0 for m in mine if m.counted)
-    pending = sum(rules.points_for(m.motion) or 0 for m in mine if m.status == "waiting" and not m.inbound)
+    points = sum(m.points or 0 for m in lists.sdr_meetings("counted", meetings, user_id, month, ctx))
+    pending = sum(rules.points_for(m.motion) or 0 for m in lists.sdr_meetings("pending", meetings, user_id, month, ctx))
     quota = quota_for(rules, starts_on, month, ctx.quotas, user_id)
     attainment = round(100 * points / quota, 1) if quota else 0.0
     elapsed = business_days(month.start, min(ctx.today, month.end)) if ctx.today >= month.start else 0
     total_days = business_days(month.start, month.end) or 1
 
-    quarter_points = sum(m.points or 0 for m in _mine(meetings, user_id, quarter, ctx) if m.counted)
+    quarter_points = sum(m.points or 0 for m in lists.sdr_meetings("counted", meetings, user_id, quarter, ctx))
     quarter_quota = sum(quota_for(rules, starts_on, m, ctx.quotas, user_id) for m in months_of(quarter))
 
     targets = rules.sdr.activity
     scale = len(months_of(quarter)) if period == "quarter" else 1
-    in_span = mine if period != "quarter" else _mine(meetings, user_id, quarter, ctx)
+    span = quarter if period == "quarter" else month
     activity_measures = [
         measure("touches", "Touches (email, calls, LinkedIn, WhatsApp)", activity.touches(user_id), targets.touches * scale),
         measure("dials", "Call dials", activity.calls[user_id], targets.dials * scale),
-        measure("qualified_meetings", "Qualified meetings held", sum(1 for m in in_span if m.counted), targets.qualified_meetings * scale),
+        measure("qualified_meetings", "Qualified meetings held", len(lists.sdr_meetings("counted", meetings, user_id, span, ctx)), targets.qualified_meetings * scale),
     ]
     return SdrCard(
         period="quarter" if period == "quarter" else "month", month_label=month.label, points=points, pending_points=pending, quota=quota, attainment=attainment,
@@ -72,5 +68,5 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         quarter_label=quarter.label, quarter_points=quarter_points, quarter_quota=quarter_quota,
         quarter_attainment=round(100 * quarter_points / quarter_quota, 1) if quarter_quota else 0.0,
         activity=activity_measures, gate_met=gate(activity_measures, rules.sdr.activity_gate, rules.gate_rule),
-        ramp=quota != rules.sdr.monthly_points, meetings=mine,
+        ramp=quota != rules.sdr.monthly_points, meetings=[m for m in meetings if m.sdr and m.sdr.id == user_id and in_month(m, span.start, span.end, ctx.tz)],
     )  # fmt: skip

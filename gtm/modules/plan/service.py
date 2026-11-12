@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics.window import analytics_settings, midnight, zone
 from gtm.modules.plan import activity as activity_counts
 from gtm.modules.plan import ae, quotas, rules, sdr
-from gtm.modules.plan.calendar import fiscal_year_of, month_of, quarter_of
+from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, quarter_of
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.models import PlanPersonRecord
@@ -31,16 +31,30 @@ async def context(session: AsyncSession, day: date | None = None) -> tuple[Conte
     return Context(settings=settings, tz=tz, today=today, quotas=await quotas.load(session)), since
 
 
+def span_of(ctx: Context, day: date, period: str) -> Span:
+    """The month or the quarter holding ``day``: what a scorecard's figures cover, and what the pages its figures open are filtered to."""
+    return quarter_of(day, ctx.settings.fiscal_year_start_month)[1] if period == "quarter" else month_of(day)
+
+
+async def first_meetings(session: AsyncSession, ctx: Context, since: datetime) -> list[FirstMeeting]:
+    """Every first meeting the plan counts, from the day the plan began."""
+    floor = await rules.first_effective(session)
+    return [m for m in await load_first_meetings(session, ctx, since) if floor is None or m.at.date() >= floor]
+
+
+def bounds(ctx: Context, on: date, period: str) -> tuple[datetime, datetime]:
+    """[start, end) of the month or fiscal quarter holding ``on``, midnight to midnight in the workspace's zone, as naive UTC: what a card's activity counts."""
+    _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
+    span = quarter if period == "quarter" else month_of(on)
+    return midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz)
+
+
 async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day: date | None = None,
                      period: str = "month") -> tuple[list[Scorecard], list[FirstMeeting], Context]:  # fmt: skip
     ctx, since = await context(session, day)
     on = day or ctx.today
-    floor = await rules.first_effective(session)
-    meetings = [m for m in await load_first_meetings(session, ctx, since) if floor is None or m.at.date() >= floor]
-    month = month_of(on)
-    _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
-    span = quarter if period == "quarter" else month
-    month_lo, month_hi = midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz)
+    meetings = await first_meetings(session, ctx, since)
+    month_lo, month_hi = bounds(ctx, on, period)
     users = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([p.user_id for p in people])))).all()}
     cards: list[Scorecard] = []
     sdrs = [p for p in people if p.plan_role == "sdr"]

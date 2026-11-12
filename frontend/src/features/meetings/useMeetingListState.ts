@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 
+import { planQuery, readPlanFilter, writePlanFilter, type PlanFilter } from "@/features/plan/planFilter";
 import type { ListMeetingsParams } from "@/shared/api/generated/model";
 
 export type View = "upcoming" | "needs_outcome" | "past";
@@ -20,6 +21,7 @@ export interface MeetingListState {
   internal: InternalFilter;
   hidden: HiddenFilter;
   page: number;
+  plan: PlanFilter | null;
 }
 
 export const PAGE_SIZE = 25;
@@ -41,12 +43,15 @@ export function useMeetingListState() {
     internal: oneOf(params.get("internal"), ["exclude", "only", "include"] as const, "exclude"),
     hidden: oneOf(params.get("hidden"), ["exclude", "only", "needs_account"] as const, "exclude"),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
+    plan: readPlanFilter(params),
   };
   const update = (patch: Partial<MeetingListState>) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        if ("plan" in patch) writePlanFilter(next, patch.plan ?? null);
         for (const [key, value] of Object.entries(patch)) {
+          if (key === "plan") continue;
           next.delete(key);
           if (Array.isArray(value)) value.forEach((item) => next.append(key, item));
           else if (value && !((key === "internal" || key === "hidden") && value === "exclude") && !(key === "page" && value === 0)) next.set(key, String(value));
@@ -58,8 +63,8 @@ export function useMeetingListState() {
       },
       { replace: true },
     );
-  const hasFilters = Boolean(state.rep || state.q || state.prep || state.internal !== "exclude" || state.hidden !== "exclude" || LISTS.some((key) => state[key].length));
-  const reset = () => update({ rep: "", q: "", type: [], level: [], prep: "", source: [], internal: "exclude", hidden: "exclude" });
+  const hasFilters = Boolean(state.plan || state.rep || state.q || state.prep || state.internal !== "exclude" || state.hidden !== "exclude" || LISTS.some((key) => state[key].length));
+  const reset = () => update({ plan: null, rep: "", q: "", type: [], level: [], prep: "", source: [], internal: "exclude", hidden: "exclude" });
   const query: ListMeetingsParams = {
     view: state.view,
     scope: state.scope,
@@ -67,6 +72,7 @@ export function useMeetingListState() {
     offset: state.page * PAGE_SIZE,
     internal: state.internal,
     hidden: state.hidden,
+    ...planQuery(state.plan),
     ...(state.rep && state.scope === "team" ? { rep: state.rep } : {}),
     ...(state.q.trim() ? { q: state.q.trim() } : {}),
     ...(state.type.length ? { type: state.type } : {}),

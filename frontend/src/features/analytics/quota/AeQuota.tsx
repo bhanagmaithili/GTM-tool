@@ -6,19 +6,26 @@ import { useMarkRoiReview } from "@/shared/api/generated/plan/plan";
 import { isApiError } from "@/shared/api/http";
 import { formatDate, formatDay } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
+import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
+import { dealsLink, meetingsLink, type PlanPeriod } from "@/features/plan/planFilter";
 import { percentText } from "@/features/plan/planFormat";
 import { Button, Card, CardBody, CardHeader, Tag, Tooltip, toast } from "@/shared/ui";
 
-function Line({ label, value, of, percent }: { label: string; value: number; of: number; percent: number | null }) {
+function Line({ label, value, of, percent, to }: { label: string; value: number; of: number; percent: number | null; to?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-fg-muted">{label}</span>
         <span className="text-fg-muted tabular-nums">
-          <span className="text-lg font-semibold text-fg">{money(value, "USD")}</span> of {of ? money(of, "USD") : "no quota yet"} · {percentText(percent)}
+          <span className="text-lg font-semibold text-fg">
+            <FigureLink to={to} count={value}>
+              {money(value, "USD")}
+            </FigureLink>
+          </span>{" "}
+          of {of ? money(of, "USD") : "no quota yet"} · {percentText(percent)}
         </span>
       </div>
       <Meter percent={percent} />
@@ -66,17 +73,25 @@ function HeldMeetings({ card }: { card: AeCard }) {
 }
 
 /** An AE's closures against the quarter's quota, the pipeline needed for next quarter, activity, and the meetings waiting on their call. */
-export function AeQuota({ card, gateLine }: { card: AeCard; gateLine: number }) {
+export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: number; userId: string }) {
   const inQuarter = card.quarter_won;
   const pipelineCover = card.pipeline_needed ? Math.round((100 * card.open_pipeline) / card.pipeline_needed) : null;
   const newQualified = card.pipeline.filter((m) => m.key === "new_qualified");
-  const period = card.period === "quarter" ? "quarter" : "month";
+  const period: PlanPeriod = card.period === "quarter" ? "quarter" : "month";
+  const links = {
+    qualified_first_meetings: meetingsLink("qualified", userId, period),
+    self_sourced: meetingsLink("self_sourced", userId, period),
+    marked_on_time: meetingsLink("marked", userId, period),
+    updated_in_time: meetingsLink("held", userId, period),
+    roi_reviews: meetingsLink("roi_review", userId, period),
+    new_qualified: dealsLink("new_qualified", userId, period),
+  };
   return (
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader title={`Closures · ${card.quarter_label}`} actions={card.ramp ? <Tag color="blue">{card.ramp}</Tag> : null} />
         <CardBody className="flex flex-col gap-3" data-tour="quota-closures">
-          <Line label="First-year ACV won this quarter" value={card.quarter_booked} of={card.quarter_quota} percent={card.quarter_attainment ?? null} />
+          <Line label="First-year ACV won this quarter" value={card.quarter_booked} of={card.quarter_quota} percent={card.quarter_attainment ?? null} to={dealsLink("won", userId, "quarter")} />
           {inQuarter.length ? (
             <ul className="flex flex-col divide-y divide-line-subtle text-sm">
               {inQuarter.map((deal) => (
@@ -94,7 +109,10 @@ export function AeQuota({ card, gateLine }: { card: AeCard; gateLine: number }) 
           )}
           {card.won_without_amount ? (
             <p className="text-xs text-warning">
-              {card.won_without_amount} deal{card.won_without_amount === 1 ? "" : "s"} won this quarter ha{card.won_without_amount === 1 ? "s" : "ve"} no amount, so count as nothing. Add the first-year ACV on the deal.
+              <FigureLink to={dealsLink("won_no_amount", userId, "quarter")} count={card.won_without_amount}>
+                {card.won_without_amount} deal{card.won_without_amount === 1 ? "" : "s"}
+              </FigureLink>{" "}
+              won this quarter ha{card.won_without_amount === 1 ? "s" : "ve"} no amount, so count as nothing. Add the first-year ACV on the deal.
             </p>
           ) : null}
         </CardBody>
@@ -103,14 +121,21 @@ export function AeQuota({ card, gateLine }: { card: AeCard; gateLine: number }) 
       <Card>
         <CardHeader title={`Pipeline for ${card.next_quarter_label}`} />
         <CardBody className="flex flex-col gap-3" data-tour="quota-pipeline">
-          <Line label={`Qualified pipeline now, against 3× next quarter's quota (${money(card.next_quarter_quota, "USD")})`} value={card.open_pipeline} of={card.pipeline_needed} percent={pipelineCover} />
-          <MeasureList measures={newQualified} line={100} />
+          <Line label={`Qualified pipeline now, against 3× next quarter's quota (${money(card.next_quarter_quota, "USD")})`} value={card.open_pipeline} of={card.pipeline_needed} percent={pipelineCover} to={dealsLink("open_qualified", userId, "quarter")} />
+          <MeasureList measures={newQualified} line={100} links={links} />
         </CardBody>
       </Card>
 
       {card.waiting.length ? (
         <Card>
-          <CardHeader title="First meetings waiting on your call" actions={<Tag color="amber">{card.waiting.length}</Tag>} />
+          <CardHeader
+            title="First meetings waiting on your call"
+            actions={
+              <Link to={meetingsLink("waiting", userId, period)}>
+                <Tag color="amber">{card.waiting.length}</Tag>
+              </Link>
+            }
+          />
           <CardBody>
             <FirstMeetingRows meetings={card.waiting} who="sdr" empty="" />
           </CardBody>
@@ -131,7 +156,7 @@ export function AeQuota({ card, gateLine }: { card: AeCard; gateLine: number }) 
           }
         />
         <CardBody data-tour="quota-activity">
-          <MeasureList measures={card.activity} line={gateLine} />
+          <MeasureList measures={card.activity} line={gateLine} links={links} />
         </CardBody>
       </Card>
 

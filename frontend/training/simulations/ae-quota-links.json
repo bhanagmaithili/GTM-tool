@@ -1,0 +1,32 @@
+{
+  "id": "ae-quota-links",
+  "title": "Quota figures open their lists",
+  "personas": [
+    "ae"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.86-qlinks",
+  "version": "v4.86-qlinks",
+  "duration_min": 1,
+  "sandbox": "quota_ae_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Every figure on the Quota tab opens the list it counts.",
+  "learned": [
+    "That each figure links to what it counts",
+    "Where the deals with no amount are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-closures",
+      "text": "Closures open the deals won that count, and the line about deals with no amount opens the ones to fix. Pipeline and new pipeline open their deals; activity figures and the meetings waiting on your call open the Meetings page for the same period.",
+      "action": "next"
+    }
+  ]
+}

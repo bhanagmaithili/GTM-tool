@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ActivityRowsParams,
   Attainment,
   DealCredit,
   FirstMeeting,
@@ -38,6 +39,7 @@ import type {
   PlanUpdate,
   PlanView,
   QualificationIn,
+  QuotaActivityRows,
   RoiReviewIn,
   Scorecard,
   TeamPlan,
@@ -860,6 +862,122 @@ export function usePersonScorecard<TData = Awaited<ReturnType<typeof personScore
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPersonScorecardQueryOptions(userId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * What one figure on a person's Quota card counts, newest first (the first 200; ``total`` is the true count). Same access as their scorecard.
+ * @summary Activity Rows
+ */
+export const getActivityRowsUrl = (userId: string,
+    params: ActivityRowsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/plan/people/${userId}/activity-rows?${stringifiedParams}` : `/api/v2/plan/people/${userId}/activity-rows`
+}
+
+export const activityRows = async (userId: string,
+    params: ActivityRowsParams, options?: RequestInit): Promise<QuotaActivityRows> => {
+  
+  return apiFetch<QuotaActivityRows>(getActivityRowsUrl(userId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getActivityRowsQueryKey = (userId?: string,
+    params?: ActivityRowsParams,) => {
+    return [
+    `/api/v2/plan/people/${userId}/activity-rows`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getActivityRowsQueryOptions = <TData = Awaited<ReturnType<typeof activityRows>>, TError = HTTPValidationError>(userId: string,
+    params: ActivityRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getActivityRowsQueryKey(userId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof activityRows>>> = ({ signal }) => activityRows(userId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(userId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ActivityRowsQueryResult = NonNullable<Awaited<ReturnType<typeof activityRows>>>
+export type ActivityRowsQueryError = HTTPValidationError
+
+
+export function useActivityRows<TData = Awaited<ReturnType<typeof activityRows>>, TError = HTTPValidationError>(
+ userId: string,
+    params: ActivityRowsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof activityRows>>,
+          TError,
+          Awaited<ReturnType<typeof activityRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useActivityRows<TData = Awaited<ReturnType<typeof activityRows>>, TError = HTTPValidationError>(
+ userId: string,
+    params: ActivityRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof activityRows>>,
+          TError,
+          Awaited<ReturnType<typeof activityRows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useActivityRows<TData = Awaited<ReturnType<typeof activityRows>>, TError = HTTPValidationError>(
+ userId: string,
+    params: ActivityRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Activity Rows
+ */
+
+export function useActivityRows<TData = Awaited<ReturnType<typeof activityRows>>, TError = HTTPValidationError>(
+ userId: string,
+    params: ActivityRowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof activityRows>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getActivityRowsQueryOptions(userId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

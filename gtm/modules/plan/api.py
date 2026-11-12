@@ -10,7 +10,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.plan import attainment, credit, partner_plan, qualify, quotas, roi, rules, service
+from gtm.modules.plan import activity_rows, attainment, credit, partner_plan, qualify, quotas, roi, rules, service
 from gtm.modules.plan.schemas import (Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, Period, PlanPersonUpdate, PlanQuotaIn, PlanUpdate, PlanView,
                                       QualificationIn, RoiReviewIn, Scorecard, TeamPlan)  # fmt: skip
 from gtm.platform.auth import CurrentActor
@@ -19,6 +19,7 @@ from gtm.platform.errors import Forbidden
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/plan", tags=["plan"])
+router.include_router(activity_rows.router)
 
 
 async def _view(session: DbSession, can_edit: bool) -> PlanView:

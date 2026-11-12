@@ -5,7 +5,9 @@ import { useGetPlan, useMyScorecard, usePersonScorecard, useTeamPlan } from "@/s
 import type { Scorecard } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Segmented, Skeleton, Tag } from "@/shared/ui";
+import type { ActivityRowsKind } from "@/shared/api/generated/model";
 import { AeQuota } from "./AeQuota";
+import { QuotaActivityList } from "./QuotaActivityList";
 import { SdrQuota } from "./SdrQuota";
 import { TeamQuota } from "./TeamQuota";
 
@@ -14,8 +16,8 @@ type Period = "month" | "quarter";
 function CardView({ card, self, canEdit }: { card: Scorecard; self: boolean; canEdit: boolean }) {
   const plan = useGetPlan({ query: { staleTime: 5 * 60_000 } });
   const settings = plan.data?.settings;
-  if (card.sdr) return <SdrQuota card={card.sdr} bands={settings?.sdr?.bands ?? [20, 70, 100]} gateLine={settings?.sdr?.activity_gate ?? 80} />;
-  if (card.ae) return <AeQuota card={card.ae} gateLine={settings?.ae?.activity_gate ?? 80} />;
+  if (card.sdr) return <SdrQuota card={card.sdr} bands={settings?.sdr?.bands ?? [20, 70, 100]} gateLine={settings?.sdr?.activity_gate ?? 80} userId={card.person.id} />;
+  if (card.ae) return <AeQuota card={card.ae} gateLine={settings?.ae?.activity_gate ?? 80} userId={card.person.id} />;
   return (
     <EmptyState
       icon={Target}
@@ -58,6 +60,25 @@ export function QuotaView() {
   const search = new URLSearchParams(params);
   search.delete("person");
   const teamView = manager && !personId;
+  const listKind = (["dials", "touches", "emails", "linkedin"] as const).find((kind) => kind === params.get("list")) as ActivityRowsKind | undefined;
+  const listUser = params.get("person") || me?.id;
+  if (listKind && listUser) {
+    const back = new URLSearchParams(params);
+    back.delete("list");
+    const whose = (personId ? person.data : own)?.person.name;
+    const card = (personId ? person.data : own);
+    const label = current === "quarter" ? (card?.sdr?.quarter_label ?? card?.ae?.quarter_label) : (card?.sdr?.month_label ?? card?.ae?.month_label);
+    return (
+      <section aria-label="Quota list" className="flex flex-col gap-4">
+        <div>
+          <Button asChild size="sm" variant="ghost">
+            <Link to={`/sales-analytics/quota${back.toString() ? `?${back.toString()}` : ""}`}>Back to the quota</Link>
+          </Button>
+        </div>
+        <QuotaActivityList userId={listUser} kind={listKind} period={current} name={whose} periodLabel={label} />
+      </section>
+    );
+  }
 
   const loading = teamView ? team.isLoading : personId ? person.isLoading : mine.isLoading;
   const failed = teamView ? team.error || !team.data : personId ? person.error || !person.data : mine.error || !mine.data;

@@ -1,0 +1,32 @@
+{
+  "id": "admin-quota-links",
+  "title": "Quota figures open their lists",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.86-qlinks",
+  "version": "v4.86-qlinks",
+  "duration_min": 1,
+  "sandbox": "quota_admin_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Every figure on the Quota tab opens the list it counts.",
+  "learned": [
+    "That each figure links to what it counts",
+    "How to see who is waiting on whom"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-closures",
+      "text": "On the team table each person's points, closures and cover open the same lists for them. In Needs attention, the meetings waiting on an AE, those with no SDR and the people needing a start date are links too.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from gtm.modules.deals import board, files, merge, name_check, options, record, stage_notes
 from gtm.modules.deals.filters import DealFilters
+from gtm.modules.plan import links as plan_links
 from gtm.modules.deals.merge_schemas import MergeIn, MergePreview, MergeView
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions, StageNoteView, WatchingChange
@@ -30,8 +32,9 @@ HasOrMissing = Literal["has", "missing"]
 Activity = Literal["7d", "14d", "30d", "none", "engaged", "gone_quiet", "chasing", "cooling"]
 
 
-def deal_filters(
+async def deal_filters(
     actor: CurrentActor,
+    session: DbSession,
     q: str | None = None,
     mine: Annotated[bool, Query(description="Deals where you're the AE or the SDR.")] = False,
     stage: Many = [],
@@ -62,7 +65,12 @@ def deal_filters(
     partner_type: Annotated[list[str], Query(description="Partnerships only: deals whose partner has any of these partner types.")] = [],
     platform: Annotated[list[str], Query(description="Partnerships only: deals whose partner works with any of these platforms.")] = [],
     tier: Annotated[list[str], Query(description="Partnerships only: deals whose partner is in any of these tiers.")] = [],
+    plan: Annotated[str | None, Query(description="The deals behind a Quota figure: won, won_no_amount, open_qualified or new_qualified.")] = None,
+    plan_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
+    plan_period: Annotated[Literal["month", "quarter"], Query()] = "quarter",
+    plan_on: Annotated[date | None, Query(description="A day in the period the figure covers; today when empty.")] = None,
 ) -> DealFilters:
+    plan_ids = frozenset(await plan_links.deal_ids(session, actor, plan, plan_user, plan_period, plan_on)) if plan else None
     return DealFilters(
         q=q, mine_for=actor.user_id if mine else None, stages=tuple(stage), owners=tuple(owner), sdrs=tuple(sdr),
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
@@ -70,7 +78,7 @@ def deal_filters(
         close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
         committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, name_mismatch=name_mismatch,
         meddpicc_pending=meddpicc_pending, waiting_on_head_of_sales=waiting_on_head_of_sales, account_id=account_id,
-        partner_types=tuple(partner_type), platforms=tuple(platform), tiers=tuple(tier),
+        partner_types=tuple(partner_type), platforms=tuple(platform), tiers=tuple(tier), plan_ids=plan_ids,
     )  # fmt: skip
 
 

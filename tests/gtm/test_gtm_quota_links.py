@@ -1,0 +1,135 @@
+"""Every figure on the Quota tab opens a list of exactly what it counts (Rakesh, 12 Nov).
+
+For each link the card's number, the Meetings or Deals page it opens and the ids behind them must agree.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import text
+
+from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
+from tests.gtm.test_gtm_sales_plan import ALL_CHECKS, _earlier_this_month, _meeting, _on_plan
+
+PERIODS = ("month", "quarter")
+
+
+async def _world(api, db):
+    admin = token_for(await make_user(db, role="admin"), "admin")
+    ae, other_ae = await make_user(db, role="ae", name="Ada"), await make_user(db, role="ae", name="Other AE")
+    sdr = await make_user(db, role="sdr", name="Sam")
+    await _on_plan(api, admin, (ae, "ae", "2025-01-01"), (other_ae, "ae", "2025-01-01"), (sdr, "sdr", "2025-01-01"))
+
+    async def account(name, domain, ae_id=ae, sdr_id=sdr, **deal):
+        a = await make_account(db, name=name, domain=domain, assigned_to_id=ae_id, sdr_id=sdr_id)
+        return a, await make_deal(db, a, name=f"{name} - Beacon", assigned_to_id=ae_id, sdr_id=sdr_id, **deal)
+
+    ids = {}
+    for key, (name, domain, ae_id, sdr_id) in {
+        "qualified": ("Qualified Co", "qualified.example", ae, sdr), "own": ("Own Co", "own.example", ae, None), "waiting": ("Waiting Co", "waiting.example", ae, sdr),
+        "declined": ("Declined Co", "declined.example", ae, sdr), "other": ("Other Co", "other.example", other_ae, None),
+    }.items():
+        a, d = await account(name, domain, ae_id, sdr_id)
+        ids[key] = await _meeting(db, a, d, title=f"{name} first call")
+    marketing, md = await account("Lead Co", "lead.example")
+    await db.execute(text("UPDATE deals SET is_marketing_lead = true WHERE id = :d"), {"d": md})
+    ids["marketing"] = await _meeting(db, marketing, md, title="Lead Co first call")
+    await db.commit()
+    ae_token = bearer(token_for(ae, "ae"))
+    for key, outcome in (("qualified", "qualified"), ("own", "qualified"), ("declined", "not_qualified")):
+        body = {"outcome": outcome, "motion": "M1" if outcome == "qualified" else None, "checks": ALL_CHECKS}
+        assert (await api.put(f"/api/v2/plan/meetings/{ids[key]}", json=body, headers=ae_token)).status_code == 200
+    return admin, ae, other_ae, sdr, ids
+
+
+async def _page(api, path, who, **params):
+    response = await api.get(path, params=params, headers=bearer(who))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def _meetings(api, who, kind, user, period):
+    body = await _page(api, "/api/v2/meetings", who, view="past", scope="team", plan=kind, plan_user=str(user), plan_period=period, limit=100)
+    return body["total"], {item["id"] for item in body["items"]}
+
+
+async def test_the_meetings_behind_every_sdr_and_ae_figure_are_the_meetings_the_figure_counts(api, db_session):
+    admin, ae, _, sdr, ids = await _world(api, db_session)
+    held_roi = await _meeting(db_session, (await db_session.execute(text("SELECT company_id FROM meetings WHERE id = :m"), {"m": ids["qualified"]})).scalar(), None,
+                              at=_earlier_this_month(), title="Numbers review", meeting_type="roi_review")
+    await db_session.commit()
+    for period in PERIODS:
+        sdr_card = (await _page(api, f"/api/v2/plan/people/{sdr}", admin, period=period))["sdr"]
+        counted = [m for m in sdr_card["meetings"] if m["counted"]]
+        total, listed = await _meetings(api, admin, "counted", sdr, period)
+        assert (total, listed) == (len(counted), {m["meeting_id"] for m in counted}) and total == 1
+        assert sum(m["points"] for m in counted) == (sdr_card["points"] if period == "month" else sdr_card["quarter_points"])
+        assert next(m for m in sdr_card["activity"] if m["key"] == "qualified_meetings")["value"] == total
+        pending, pending_ids = await _meetings(api, admin, "pending", sdr, period)
+        assert pending_ids == {m["meeting_id"] for m in sdr_card["meetings"] if m["status"] == "waiting" and not m["inbound"]} and pending == 1
+
+        ae_card = (await _page(api, f"/api/v2/plan/people/{ae}", admin, period=period))["ae"]
+        measure = {m["key"]: m for m in ae_card["activity"]}
+        qualified, qualified_ids = await _meetings(api, admin, "qualified", ae, period)
+        assert qualified == measure["qualified_first_meetings"]["value"] == 2 and qualified_ids == {ids["qualified"], ids["own"]}
+        own, own_ids = await _meetings(api, admin, "self_sourced", ae, period)
+        assert own == measure["self_sourced"]["value"] == 1 and own_ids == {ids["own"]}
+        marked, marked_ids = await _meetings(api, admin, "marked", ae, period)
+        assert marked_ids == {ids["qualified"], ids["own"], ids["declined"]} and marked == 3
+        waiting, waiting_ids = await _meetings(api, admin, "waiting", ae, period)
+        assert waiting_ids == {m["meeting_id"] for m in ae_card["waiting"]} == {ids["waiting"], ids["marketing"]} and waiting == 2
+        roi, roi_ids = await _meetings(api, admin, "roi_review", ae, period)
+        assert roi == measure["roi_reviews"]["value"] == 1 and roi_ids == {held_roi}
+        held, held_ids = await _meetings(api, admin, "held", ae, period)
+        assert held == len(held_ids) >= 5 and held_roi in held_ids and {m["id"] for m in ae_card["held"]} <= held_ids
+
+    everyone, everyone_ids = await _meetings(api, admin, "waiting_all", ae, "month")
+    team = await _page(api, "/api/v2/plan/team", admin)
+    assert everyone_ids == {m["meeting_id"] for m in team["waiting"]} and everyone == 3
+    no_sdr, no_sdr_ids = await _meetings(api, admin, "waiting_no_sdr", ae, "month")
+    assert no_sdr_ids == {m["meeting_id"] for m in team["waiting"] if m["sdr"] is None and not m["inbound"]} and no_sdr == 1
+
+
+async def test_the_deals_behind_every_ae_figure_are_the_deals_the_figure_counts(api, db_session):
+    admin, ae, other_ae, _, _ = await _world(api, db_session)
+    today = date.today()
+    account = await make_account(db_session, name="Deals Co", domain="deals.example", assigned_to_id=ae)
+
+    async def deal(name, owner=ae, **columns):
+        return str(await make_deal(db_session, account, name=name, assigned_to_id=owner, currency_code="USD", **columns))
+
+    won = await deal("Won with money", stage="closed_won", value=90000, close_date=today)
+    bare = await deal("Won with nothing", stage="closed_won", close_date=today)
+    await deal("CEO closed", stage="closed_won", value=50000, close_date=today, founder_role="closed")
+    await deal("Someone else's win", owner=other_ae, stage="closed_won", value=10000, close_date=today)
+    open_qualified = await deal("Open qualified", stage="poc_wip", value=200000)
+    entered = await deal("Entered this month", stage="qualified_lead", value=60000)
+    await insert_row(db_session, "deal_stage_history", deal_id=entered, to_stage="qualified_lead", changed_at=_earlier_this_month())
+    await db_session.commit()
+
+    async def deals(kind, period):
+        body = await _page(api, "/api/v2/deals", admin, plan=kind, plan_user=str(ae), plan_period=period)
+        return {card["id"] for column in body["columns"] for card in column["deals"]} if "columns" in body else {card["id"] for card in body["items"]}
+
+    for period in PERIODS:
+        card = (await _page(api, f"/api/v2/plan/people/{ae}", admin, period=period))["ae"]
+        assert await deals("won", period) == {d["id"] for d in card["quarter_won"]} == {won, bare}
+        assert round(sum(d["acv_usd"] for d in card["quarter_won"])) == card["quarter_booked"] == 90000
+        assert await deals("won_no_amount", period) == {bare} and card["won_without_amount"] == 1
+        assert await deals("open_qualified", period) == {open_qualified, entered}
+        assert card["open_pipeline"] == 260000
+        assert await deals("new_qualified", period) == {entered}
+        assert next(m for m in card["pipeline"] if m["key"] == "new_qualified")["value"] == 60000
+
+
+async def test_someone_elses_figures_and_the_teams_queue_are_only_for_those_who_see_every_scorecard(api, db_session):
+    admin, ae, other_ae, sdr, _ = await _world(api, db_session)
+    mine = bearer(token_for(ae, "ae"))
+    own = await api.get("/api/v2/meetings", params={"view": "past", "scope": "team", "plan": "waiting", "plan_user": str(ae)}, headers=mine)
+    assert own.status_code == 200 and own.json()["total"] == 2
+    for kind, user in (("waiting", other_ae), ("counted", sdr), ("waiting_all", ae), ("waiting_no_sdr", ae)):
+        denied = await api.get("/api/v2/meetings", params={"view": "past", "scope": "team", "plan": kind, "plan_user": str(user)}, headers=mine)
+        assert denied.status_code == 403, kind
+    assert (await api.get("/api/v2/deals", params={"plan": "won", "plan_user": str(other_ae)}, headers=mine)).status_code == 403
+    assert (await api.get("/api/v2/deals", params={"plan": "won"}, headers=mine)).status_code == 200  # no plan_user: their own
+    assert (await api.get("/api/v2/meetings", params={"plan": "nonsense"}, headers=bearer(admin))).status_code == 422
