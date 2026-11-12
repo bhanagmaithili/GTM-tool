@@ -100,7 +100,7 @@ async def _linkedin(session: AsyncSession, actor: Actor, draft: OutreachDraftRec
     if item is None:
         raise Unprocessable("This isn't waiting for Watchtower. Approve it first.")
     rep = await linkedin_settings.rep_of(session, item.rep_user_id)
-    if rep.paused_until and rep.paused_until > now:
+    if linkedin_settings.active_pause(rep, now):
         raise Unprocessable(f"LinkedIn sending is paused until {rep.paused_until:%d %b %H:%M} UTC after a LinkedIn warning, so nothing goes before then.")
     if rep.last_poll_at is None or now - rep.last_poll_at > linkedin_settings.NOT_RUNNING_AFTER:
         raise Unprocessable(WATCHTOWER_DOWN)

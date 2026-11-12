@@ -40,7 +40,7 @@ async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | No
     rep.last_poll_at, rep.updated_at = now, now
     stats24.note(rep, stats, now)
     await session.commit()
-    paused = rep.paused_until if rep.paused_until and rep.paused_until > now else None
+    paused = send_settings.active_pause(rep, now)
     return SendConfig(
         enabled=send_settings.is_on(limits, rep), mode=rep.mode, daily_connect_cap=limits["daily_connect_cap"], weekly_connect_cap=limits["weekly_connect_cap"], daily_message_cap=limits["daily_message_cap"], min_delay_s=limits["min_delay_s"], max_delay_s=limits["max_delay_s"],
         break_after=[limits["break_after_min"], limits["break_after_max"]], break_s=[limits["break_min_s"], limits["break_max_s"]], hours=SendHours(start=limits["hours_start"], end=limits["hours_end"], timezone=str(send_settings.zone_of(rep)), any_time=rep.any_hours),
@@ -76,7 +76,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         seen = await queue.counts(session, rep, user.id, now)
         people.append(SendRepView(
             user=PersonRef(id=user.id, name=user.name), enabled=rep.enabled if rep else False, mode=rep.mode if rep else "auto", connects_today=seen["connects_today"], connects_week=seen["connects_week"], messages_today=seen["messages_today"], accepted_week=accepted.get(user.id, 0),
-            waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
+            waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=send_settings.active_pause(rep, now), pause_reason=rep.pause_reason if send_settings.active_pause(rep, now) else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
             version=(rep.watchtower_version or versions.number_of(rep.last_client)) if rep else None, diag=saw.get(user.id, []), monitor_last_at=rep.monitor_last_at if rep else None, watchtower_seen_at=rep.watchtower_seen_at if rep else None,
             running_read_only=versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) if rep else False,
             confirmed_today=confirmed.get(user.id, (0, 0))[0], confirmed_week=confirmed.get(user.id, (0, 0))[1], update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0), last24=last24.get(user.id),
@@ -94,7 +94,7 @@ async def for_me(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Sen
     rep = await session.get(LinkedInSendRepRecord, rep_id)
     on = send_settings.is_on(limits, rep)
     approved = await session.scalar(select(func.count()).select_from(_q).where(_q.rep_user_id == rep_id, _q.status == APPROVED)) or 0
-    paused = rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None
+    paused = send_settings.active_pause(rep, now)
     quiet = rep is None or rep.last_poll_at is None or now - rep.last_poll_at > NO_POLL_NUDGE
     update = send_settings.needs_update(limits, rep)
     latest = limits.get("download_version")
@@ -144,7 +144,7 @@ class Sending(NamedTuple):
 def planned(limits: dict, rep: LinkedInSendRepRecord | None, not_before: datetime | None, now: datetime) -> datetime:
     """When Watchtower is next due to send it: not before its own time or the rep's pause, inside the rep's working hours.
     An estimate: it also needs their browser open, and room under the day's limits."""
-    paused = rep.paused_until if rep is not None else None
+    paused = send_settings.active_pause(rep, now)
     return send_settings.first_in_hours(rep, limits, max(at for at in (now, not_before, paused) if at is not None))
 
 

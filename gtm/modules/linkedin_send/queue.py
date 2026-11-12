@@ -117,7 +117,7 @@ async def _room(session: AsyncSession, limits: dict[str, Any], rep: LinkedInSend
 def may_send_now(limits: dict[str, Any], rep: LinkedInSendRepRecord, now: datetime) -> bool:
     if not send_settings.is_on(limits, rep):
         return False
-    if rep.paused_until is not None and rep.paused_until > now:
+    if send_settings.active_pause(rep, now) is not None:
         return False
     return send_settings.in_hours(limits, rep, now)
 
@@ -129,7 +129,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
     rep = await send_settings.rep_of(session, rep_id)
     rep.last_poll_at, rep.updated_at = now, now
     send_settings.note_client(rep, client)
-    paused = rep.paused_until is not None and rep.paused_until > now
+    paused = send_settings.active_pause(rep, now) is not None
     if not versions.may_send(rep.last_client, limits["min_version"]) or not send_settings.is_on(limits, rep) or paused:
         await session.commit()
         return []
