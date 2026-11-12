@@ -15,6 +15,7 @@ import { PHONES_KEY, connectors, nextStep, type ConnectorKey } from "./connectio
 import { ConnectorRow } from "./ConnectorRow";
 import { GoogleDetails } from "./GoogleDetails";
 import { MyCallingCard } from "./MyCallingCard";
+import { MyTimeZoneCard } from "./MyTimeZoneCard";
 import { PhoneDetails } from "./PhoneDetails";
 import { connectGoogle, useGmailSync } from "./useGmailSync";
 import { useExtensionVersion } from "./useExtensionVersion";
@@ -80,6 +81,7 @@ export function ConnectionsSection({ me }: SectionProps) {
       </SettingsCard>
       <CatchUpCard />
       <MyCallingCard />
+      <MyTimeZoneCard />
       <LinkedInHistoryCard mineOnly={me.id} />
       <NeverLogCard everyone={false} canEdit />
     </div>

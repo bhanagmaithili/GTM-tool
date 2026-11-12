@@ -1,0 +1,41 @@
+{
+  "id": "meetings-zone",
+  "title": "Meetings: your time zone and the brief",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "partner"
+  ],
+  "feature": "meetings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-mtz",
+  "version": "v4.87-mtz",
+  "duration_min": 1,
+  "sandbox": "meetings_zone_v1",
+  "routes": [
+    "/meetings"
+  ],
+  "summary": "Choose the time zone Meetings reads in, and open a ready brief from its tag.",
+  "learned": [
+    "Where to choose your time zone and that it follows you",
+    "That Brief ready opens the brief"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/meetings",
+      "target": "meetings-zone",
+      "text": "Choose the time zone Meetings uses. The times, the day headings (Today, Tomorrow, dates) and the zone's name beside each time all follow it. Until you choose, it follows this device. It is saved to you, so it is the same on every device; the same choice is in Settings under Connections.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "meeting-brief-tag",
+      "text": "On an upcoming meeting, Brief ready is a link: it opens the brief on the meeting's Prep tab. When there is no brief it stays plain.",
+      "action": "next"
+    }
+  ]
+}

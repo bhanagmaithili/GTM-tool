@@ -1,4 +1,5 @@
 import { CircleAlert, FileCheck2, Video } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import type { MeetingAttendee, MeetingListItem, PicklistOption } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -39,7 +40,8 @@ export function SeniorityTag({ seniority }: { seniority: MeetingListItem["top_se
   );
 }
 
-export function PrepTag({ meeting }: { meeting: Pick<MeetingListItem, "prep" | "needs_review" | "internal" | "account" | "deal"> }) {
+/** The prep tag. With a brief or prep ready and somewhere to open it (`id`), it is the way in: the meeting's Prep tab. */
+export function PrepTag({ meeting, id, from }: { meeting: Pick<MeetingListItem, "prep" | "needs_review" | "internal" | "account" | "deal">; id?: string; from?: string }) {
   if (meeting.internal) return null;
   if (meeting.needs_review) {
     return (
@@ -52,10 +54,20 @@ export function PrepTag({ meeting }: { meeting: Pick<MeetingListItem, "prep" | "
       </Tooltip>
     );
   }
-  return meeting.prep.agent_brief || meeting.prep.researched ? (
+  const ready = meeting.prep.agent_brief || meeting.prep.researched;
+  const tag = (
     <Tag color="green">
       <FileCheck2 className="size-3" /> {meeting.prep.agent_brief ? "Brief ready" : "Prep ready"}
     </Tag>
+  );
+  return ready ? (
+    id ? (
+      <Link to={`/meetings/${id}?tab=prep`} state={{ from }} data-tour="meeting-brief-tag" aria-label={`Open the ${meeting.prep.agent_brief ? "brief" : "prep"}`} className="rounded-md hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        {tag}
+      </Link>
+    ) : (
+      tag
+    )
   ) : meeting.prep.brief_due ? (
     <Tag>No brief yet</Tag>
   ) : null;

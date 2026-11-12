@@ -8,7 +8,7 @@ import { Button, Tag, Tooltip } from "@/shared/ui";
 import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { AttendeeAvatars, JoinButton, OutcomeTag, PrepTag, SeniorityTag } from "./MeetingBits";
 import { canIgnore, needsAccount } from "./meetingHidden";
-import { countdown, phaseOf, timeOf } from "./meetingTime";
+import { countdown, phaseOf, timeOf, zoneName } from "./meetingTime";
 import { OutcomeQuick } from "./OutcomeQuick";
 import type { MeetingActions } from "./useMeetingActions";
 import type { View } from "./useMeetingListState";
@@ -22,17 +22,20 @@ interface Props {
   actions: MeetingActions;
   canAct: boolean;
   from: string;
+  /** The time zone the times are read in. */
+  zone?: string;
 }
 
 /** When, what, with whom, and the one action that matters right now: join, log what happened, or nothing. */
-export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions, canAct, from }: Props) {
+export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions, canAct, from, zone }: Props) {
   const phase = phaseOf(m.scheduled_at, now);
   const open = m.status === "scheduled";
   const late = open && phase === "ended";
   return (
     <li className="group/row flex items-start gap-3 px-3 py-2.5 hover:bg-surface-raised">
-      <div className="w-[4.5rem] shrink-0 pt-0.5 text-right">
-        <div className="text-sm font-semibold text-fg tabular-nums">{m.scheduled_at ? timeOf(m.scheduled_at) : "—"}</div>
+      <div className="w-[5.5rem] shrink-0 pt-0.5 text-right">
+        <div className="text-sm font-semibold text-fg tabular-nums">{m.scheduled_at ? timeOf(m.scheduled_at, zone) : "—"}</div>
+        {m.scheduled_at ? <div className="text-xs text-fg-subtle">{zoneName(m.scheduled_at, zone)}</div> : null}
         <div className={cn("text-xs tabular-nums", phase === "live" ? "font-medium text-success" : phase === "soon" ? "font-medium text-warning" : "text-fg-subtle")}>
           {view === "past" ? null : countdown(m.scheduled_at, now)}
         </div>
@@ -113,7 +116,7 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
           <OutcomeQuick meetingId={m.id} status={m.status} outcomes={options?.outcomes} actions={actions} disabled={!canAct} />
         ) : (
           <>
-            <PrepTag meeting={m} />
+            <PrepTag meeting={m} id={m.id} from={from} />
             <JoinButton meeting={m} now={now} />
           </>
         )}

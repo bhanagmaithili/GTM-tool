@@ -5,10 +5,10 @@ import type { MeetingListItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui";
 import { AttendeeAvatars, JoinButton, PrepTag, SeniorityTag } from "./MeetingBits";
-import { countdown, dayLabel, phaseOf, timeOf } from "./meetingTime";
+import { countdown, dayLabel, phaseOf, timeOf, zoneName } from "./meetingTime";
 
 /** Your next meeting, with the way in: the prep, and the join link once it's close. */
-export function NextUpCard({ meeting: m, now }: { meeting: MeetingListItem; now: Date }) {
+export function NextUpCard({ meeting: m, now, zone, from }: { meeting: MeetingListItem; now: Date; zone?: string; from?: string }) {
   const phase = phaseOf(m.scheduled_at, now);
   return (
     <section
@@ -18,7 +18,7 @@ export function NextUpCard({ meeting: m, now }: { meeting: MeetingListItem; now:
       <CalendarClock aria-hidden className="size-5 shrink-0 text-accent" />
       <div className="min-w-0 flex-1 basis-60">
         <div className="text-xs font-medium text-fg-muted">
-          {phase === "live" ? "Happening now" : "Next up"} · {m.scheduled_at ? `${dayLabel(m.scheduled_at, now)} ${timeOf(m.scheduled_at)}, ${countdown(m.scheduled_at, now)}` : "No date set"}
+          {phase === "live" ? "Happening now" : "Next up"} · {m.scheduled_at ? `${dayLabel(m.scheduled_at, now, zone)} ${timeOf(m.scheduled_at, zone)} ${zoneName(m.scheduled_at, zone)}, ${countdown(m.scheduled_at, now)}` : "No date set"}
         </div>
         <Link to={`/meetings/${m.id}`} className="block truncate font-semibold text-fg hover:underline">
           {m.title}
@@ -27,7 +27,7 @@ export function NextUpCard({ meeting: m, now }: { meeting: MeetingListItem; now:
           {m.account ? <span>{m.account.name}</span> : null}
           <AttendeeAvatars people={m.attendees_preview} total={m.external_count} />
           <SeniorityTag seniority={m.top_seniority} />
-          <PrepTag meeting={m} />
+          <PrepTag meeting={m} id={m.id} from={from} />
         </div>
       </div>
       <div className="flex items-center gap-2">

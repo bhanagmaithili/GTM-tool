@@ -12,10 +12,12 @@ import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Pagination, Skeleton, Tabs, TabsList, TabsTrigger } from "@/shared/ui";
 import { groupByDay } from "./meetingTime";
 import { MeetingRow } from "./MeetingRow";
+import { MeetingZonePicker } from "./MeetingZonePicker";
 import { MeetingsToolbar } from "./MeetingsToolbar";
 import { NewMeetingDialog } from "./NewMeetingDialog";
 import { NextUpCard } from "./NextUpCard";
 import { useMeetingActions } from "./useMeetingActions";
+import { useMeetingZone } from "./useMeetingZone";
 import { PAGE_SIZE, useMeetingListState, type View } from "./useMeetingListState";
 
 const FIVE_MINUTES = 5 * 60_000;
@@ -30,6 +32,7 @@ export function MeetingsPage() {
   const now = useNow();
   const location = useLocation();
   const { data: me } = useMe();
+  const { zone, chosen, browser, setZone } = useMeetingZone();
   const list = useMeetingListState();
   const { state, update } = list;
   // The rows come first; the three chips, the next-meeting card and the 24-hour notices are a second, parallel call (they take longer to work out).
@@ -45,7 +48,7 @@ export function MeetingsPage() {
   const x = extras.data;
   // Below one page the pagination hides, so a page past the end would be stuck empty.
   usePageInRange(meetings.isPlaceholderData ? undefined : d?.total, state.page, PAGE_SIZE, (page) => update({ page }));
-  const groups = groupByDay(d?.items ?? [], now);
+  const groups = groupByDay(d?.items ?? [], now, zone);
   const empty = list.hasFilters ? { title: "No meetings match these filters", description: "Clear a filter or two to see more." } : EMPTY[state.view];
 
   return (
@@ -59,11 +62,14 @@ export function MeetingsPage() {
         title="Meetings"
         description="Prep before, join on time, and log what happened after."
         actions={
-          canAct ? (
-            <Button size="sm" variant="primary" onClick={() => list.setCreating(true)}>
-              <Plus /> New meeting
-            </Button>
-          ) : null
+          <>
+            <MeetingZonePicker zone={zone} chosen={chosen} browser={browser} onChange={setZone} />
+            {canAct ? (
+              <Button size="sm" variant="primary" onClick={() => list.setCreating(true)}>
+                <Plus /> New meeting
+              </Button>
+            ) : null}
+          </>
         }
       />
       <Tabs value={state.view} onValueChange={(view) => update({ view: view as View })}>
@@ -81,7 +87,7 @@ export function MeetingsPage() {
       </Tabs>
       <MeetingsToolbar state={state} update={update} reset={list.reset} hasFilters={list.hasFilters} options={options} team={team} />
       <div className="flex flex-col gap-4 px-4 py-4 md:px-6">
-        {state.view === "upcoming" && x?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={x.next} now={now} /> : null}
+        {state.view === "upcoming" && x?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={x.next} now={now} zone={zone} from={location.search} /> : null}
         {x?.review_soon && state.prep !== "review" ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
             <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
@@ -143,6 +149,7 @@ export function MeetingsPage() {
                     actions={actions}
                     canAct={canAct}
                     from={location.search}
+                    zone={zone}
                   />
                 ))}
               </ul>
