@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR
 from gtm.platform.schemas import PersonRef
@@ -110,7 +110,12 @@ class DiagBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     version: str | None = Field(None, max_length=40)
-    events: list[DiagEvent] = Field(default_factory=list, max_length=50)
+    events: list[DiagEvent] = Field(default_factory=list, description="Up to 200 a call; any more are ignored, never a reason to refuse the batch (12 Nov: shipped Watchtowers send up to 100, and a 422 kept every later batch from ever arriving).")
+
+    @field_validator("events", mode="before")
+    @classmethod
+    def _most(cls, value: object) -> object:
+        return value[:200] if isinstance(value, list) else value
 
 
 class DiagResult(BaseModel):

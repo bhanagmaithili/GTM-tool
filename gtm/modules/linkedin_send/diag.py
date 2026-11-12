@@ -2,7 +2,7 @@
 
 Only words are kept: the page type, a result and a short detail, each a plain token (letters, digits, - _ . /), and the detail with
 addresses and anything past 120 characters cut. Message and post content never reaches the table. Thirty days, at most 200 events a
-rep an hour, and 50 a call.
+rep an hour, and 200 a call (more are ignored, never a refusal: the batch is trimmed).
 """
 from __future__ import annotations
 
