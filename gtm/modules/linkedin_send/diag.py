@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import intake_log, settings as send_settings
+from gtm.modules.linkedin_send import intake_log, settings as send_settings, stats24
 from gtm.modules.linkedin_send.models import LinkedInWatchtowerDiagRecord
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagEvent, DiagLine, DiagResult
 from gtm.modules.linkedin_send.versions import number_of
@@ -43,11 +43,12 @@ def clean(event: DiagEvent, at: datetime) -> dict[str, object]:
     return {"kind": word(event.kind) or "other", "page": word(event.page), "result": word(event.result), "detail": short(event.detail), "v": word(event.v, 16), "at": at}
 
 
-async def take_in(session: AsyncSession, rep_id: uuid.UUID, body: DiagBody, when_of, now: datetime) -> DiagResult:
+async def take_in(session: AsyncSession, rep_id: uuid.UUID, body: DiagBody, when_of, now: datetime, *, stats: str | None = None) -> DiagResult:
     """Keeps this rep's events up to the hourly cap, and the version Watchtower says it is."""
     rep = await send_settings.rep_of(session, rep_id)
     version = number_of(body.version) if body.version else None
     rep.watchtower_seen_at = now
+    stats24.note(rep, stats, now)
     if version:
         rep.watchtower_version = version[:16]
     used = int(await session.scalar(select(func.count()).select_from(_d).where(_d.rep_user_id == rep_id, _d.created_at >= now - timedelta(hours=1))) or 0)

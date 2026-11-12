@@ -82,6 +82,9 @@ class LinkedInSendRepRecord(Base):
     connections_dropped: Mapped[int | None] = mapped_column(Integer)
     monitor_matched: Mapped[int] = mapped_column(Integer, default=0)
     backfilled: Mapped[int] = mapped_column(Integer, default=0)
+    # Its own last-24-hour numbers, from the X-Beacon-Stats header (0.4.8 and later): see stats24.py.
+    stats24: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    stats24_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

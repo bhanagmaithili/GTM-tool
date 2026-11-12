@@ -49,9 +49,9 @@ async def issue_linkedin_token(session: DBSession, user: DirectUser) -> SendToke
 
 
 @router.get("/linkedin/config", response_model=SendConfig)
-async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Query(default=None, max_length=64), x_beacon_client: str | None = Header(default=None), x_beacon_hours: str | None = Header(default=None)) -> SendConfig:
+async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Query(default=None, max_length=64), x_beacon_client: str | None = Header(default=None), x_beacon_hours: str | None = Header(default=None), x_beacon_stats: str | None = Header(default=None)) -> SendConfig:
     """What this rep's Watchtower may do. It checks every 5 minutes, so the kill switch reaches it within that. X-Beacon-Hours: any means they chose any time."""
-    return await views.config_for(session, rep_id, tz, x_beacon_client, utc_now_naive(), hours=x_beacon_hours)
+    return await views.config_for(session, rep_id, tz, x_beacon_client, utc_now_naive(), hours=x_beacon_hours, stats=x_beacon_stats)
 
 
 @router.get("/linkedin/send-queue", response_model=SendQueue)
@@ -145,9 +145,9 @@ async def linkedin_monitor(body: MonitorBody, session: DBSession, rep_id: RepId)
 
 
 @router.post("/linkedin/diag", response_model=DiagResult)
-async def linkedin_diag(body: DiagBody, session: DBSession, rep_id: RepId) -> DiagResult:
+async def linkedin_diag(body: DiagBody, session: DBSession, rep_id: RepId, x_beacon_stats: str | None = Header(default=None)) -> DiagResult:
     """What Watchtower saw: the page type and a result word per event, never message or post content. Kept 30 days, 200 an hour per rep."""
-    return await diag.take_in(session, rep_id, body, when, utc_now_naive())
+    return await diag.take_in(session, rep_id, body, when, utc_now_naive(), stats=x_beacon_stats)
 
 
 # LinkedIn history import (spec 48.3, the contract Claude confirmed for Watchtower 0.3.7). Refusals carry a code Watchtower acts on.

@@ -10,6 +10,7 @@ import { Badge, Button, ErrorState, Input, Select, Skeleton, Switch, toast } fro
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { LinkedInRepStats } from "./LinkedInRepStats";
 import { WatchtowerDownloadRows } from "./WatchtowerDownloadRows";
 import { WatchtowerEvents } from "./WatchtowerEvents";
 
@@ -28,7 +29,7 @@ const ZONES = [
   { value: "Europe/London", label: "UK" },
   { value: "Asia/Kolkata", label: "India" },
 ];
-const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Watchtower", "Monitor", "Confirmed (today / 7 days)", "Status"];
+const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Watchtower", "Monitor", "Confirmed (today / 7 days)", "Last 24 h", "Status"];
 const VERSION = /^\d+\.\d+\.\d+$/;
 
 function RepStatus({ person, off, onResume }: { person: SendRepView; off: boolean; onResume: () => void }) {
@@ -116,6 +117,9 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
                 <td className="px-4 py-2 whitespace-nowrap text-fg-muted">{person.monitor_last_at ? `On, ${formatRelative(person.monitor_last_at)}` : person.running_read_only ? "Off in their popup" : "Not seen"}</td>
                 <td className="px-4 py-2 tabular-nums">
                   {person.confirmed_today ?? 0} / {person.confirmed_week ?? 0}
+                </td>
+                <td className="px-4 py-2 align-top">
+                  <LinkedInRepStats person={person} />
                 </td>
                 <td className="px-4 py-2 whitespace-nowrap">
                   <RepStatus person={person} off={off} onResume={() => void change(person, () => resumeLinkedinSendPerson(person.user.id))} />
