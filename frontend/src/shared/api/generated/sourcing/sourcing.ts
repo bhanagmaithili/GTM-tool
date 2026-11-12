@@ -57,6 +57,7 @@ import type {
   ListSourcingRunsParams,
   MotionChange,
   NewServiceToken,
+  PartnerSdrChange,
   QueueFacets,
   QueuePage,
   ReviewResult,
@@ -3472,6 +3473,78 @@ export const useSaveSourcingMotion = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveSourcingMotionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Default SDR for partner accounts: given to a partner account that has none when its AE is picked. Nothing existing changes.
+ * @summary Save Partner Default Sdr
+ */
+export const getSavePartnerDefaultSdrUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/settings/partner-sdr`
+}
+
+export const savePartnerDefaultSdr = async (partnerSdrChange: PartnerSdrChange, options?: RequestInit): Promise<SourcingSettingsView> => {
+  
+  return apiFetch<SourcingSettingsView>(getSavePartnerDefaultSdrUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerSdrChange,)
+  }
+);}
+
+
+
+
+export const getSavePartnerDefaultSdrMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePartnerDefaultSdr>>, TError,{data: PartnerSdrChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePartnerDefaultSdr>>, TError,{data: PartnerSdrChange}, TContext> => {
+
+const mutationKey = ['savePartnerDefaultSdr'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePartnerDefaultSdr>>, {data: PartnerSdrChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  savePartnerDefaultSdr(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePartnerDefaultSdrMutationResult = NonNullable<Awaited<ReturnType<typeof savePartnerDefaultSdr>>>
+    export type SavePartnerDefaultSdrMutationBody = PartnerSdrChange
+    export type SavePartnerDefaultSdrMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Partner Default Sdr
+ */
+export const useSavePartnerDefaultSdr = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePartnerDefaultSdr>>, TError,{data: PartnerSdrChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePartnerDefaultSdr>>,
+        TError,
+        {data: PartnerSdrChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSavePartnerDefaultSdrMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

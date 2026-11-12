@@ -105,6 +105,33 @@ async def test_a_partner_row_whose_domain_is_already_in_the_sales_backlog_is_lef
     assert outcome.changed == 0 and outcome.skipped[0]["reason"] == "Already in the sales backlog" and row.section == "partner" and row.assigned_ae_id is None
 
 
+async def test_a_partner_account_with_no_sdr_gets_the_default_one_and_a_chosen_sdr_wins(db_session, monkeypatch):
+    from gtm.modules.sourcing import settings as sourcing_settings
+
+    monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
+    admin = await make_user(db_session, role="admin", name="Annie")
+    actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
+    shahruk = await make_user(db_session, role="ae", name="Shahruk")
+    anand = await make_user(db_session, role="ae", name="Anandraj")
+    sdr = await make_user(db_session, role="sdr", name="Dee")
+    other = await make_user(db_session, role="sdr", name="Eve")
+    for person in (shahruk, anand):
+        await _grant(db_session, person, "partner_workspace")
+    with pytest.raises(Exception, match="SDR"):
+        await sourcing_settings.save_partner_sdr(db_session, admin, await make_user(db_session, role="marketing", name="Raghav"))
+    await sourcing_settings.save_partner_sdr(db_session, admin, sdr)
+    plain = await _row(db_session, "plain.com", company_id=await make_account(db_session, name="Plain", domain="plain.com"))
+    chosen = await _row(db_session, "chosen.com", company_id=await make_account(db_session, name="Chosen", domain="chosen.com"))
+    assert (await backlog.assign_sdr(db_session, {"partner"}, [chosen.id], other, NOW)).changed == 1
+    await backlog.assign(db_session, actor, {"partner"}, [plain.id], shahruk, NOW)
+    await backlog.assign(db_session, actor, {"partner"}, [chosen.id], anand, NOW)
+    owners = {r.domain: r.sdr_id for r in (await db_session.execute(text("SELECT c.domain, w.sdr_id FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE w.workspace = 'partner'"))).all()}
+    assert owners == {"plain.com": sdr, "chosen.com": other}
+    # The SDR can't be the AE: skipped, and cleared default leaves nobody.
+    await sourcing_settings.save_partner_sdr(db_session, admin, None)
+    assert (await backlog.assign_sdr(db_session, {"partner"}, [chosen.id], anand, NOW)).changed == 0
+
+
 async def test_a_partner_account_finds_its_people_with_partner_prospecting_once_it_is_on(db_session, monkeypatch):
     monkeypatch.setattr(queueing, "automatic_allowed", lambda: True)
     slot = await db_session.get(StudioJobSlotRecord, "partner.prospecting")

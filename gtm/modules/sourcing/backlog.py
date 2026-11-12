@@ -16,6 +16,7 @@ from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.deals import owners as deal_owners
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.outreach import campaign as outreach_campaign
@@ -258,7 +259,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = _after_ae(row), ae_id, now, None, None, now
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
-            await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now)
+            await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now, row.assigned_sdr_id)
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
@@ -277,8 +278,19 @@ async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UU
         raise Unprocessable("That person isn't an active teammate who can be an SDR.")
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
-        if row.section == "partner" or row.status == "dismissed":
-            outcome.skipped.append({"company": row.company_name, "reason": "Partner accounts have their own owners" if row.section == "partner" else "Dismissed"})
+        if row.status == "dismissed":
+            outcome.skipped.append({"company": row.company_name, "reason": "Dismissed"})
+            continue
+        if row.section == "partner":
+            # Partnerships' own SDR: kept on the row until its AE is picked, and on the partner row at once if it has one.
+            partner_row = await session.scalar(select(W).where(W.company_id == row.company_id, W.workspace == workspace.PARTNER).with_for_update()) if row.company_id else None
+            if row.assigned_ae_id == sdr_id:
+                outcome.skipped.append({"company": row.company_name, "reason": "The SDR can't also be the AE"})
+                continue
+            row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, now, now
+            if partner_row is not None:
+                partner_row.sdr_id, partner_row.updated_at = sdr_id, now
+            outcome.changed += 1
             continue
         row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, None, now
         if row.assigned_ae_id and row.status in UNASSIGNED_STATUSES:

@@ -174,7 +174,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
         <div role="toolbar" aria-label="Bulk actions" className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface-floating p-1.5 pl-3 text-sm shadow-modal">
           <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{ids.length} selected</span>
           <AssignButton ids={ids} label="Assign to AE" variant="primary" partnerFirst={section === "partner"} onDone={clear} />
-          <AssignSdrButton ids={ids} onDone={clear} />
+          <AssignSdrButton ids={ids} partnerFirst={section === "partner"} onDone={clear} />
           <Button size="sm" onClick={() => setAside({ ids, kind: "snooze" })}>
             Snooze
           </Button>

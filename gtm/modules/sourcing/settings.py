@@ -98,6 +98,20 @@ async def save_rates(session: AsyncSession, actor_id: uuid.UUID, rates: dict[str
     await session.commit()
 
 
+async def save_partner_sdr(session: AsyncSession, actor_id: uuid.UUID, sdr_id: uuid.UUID | None) -> None:
+    """The SDR a partner account gets when it has none. Empty clears it. Applies from the next assignment; nothing existing changes."""
+    from gtm.modules.deals import owners as deal_owners
+    from gtm.platform.identity import UserRecord
+
+    if sdr_id is not None:
+        person = await session.get(UserRecord, sdr_id)
+        if person is None or not person.is_active or person.role not in deal_owners.CAN_OWN:
+            raise Unprocessable("That person isn't an active teammate who can be an SDR.")
+    row = await _row(session)
+    row.partner_default_sdr_id, row.updated_by_id, row.updated_at = sdr_id, actor_id, utc_now_naive()
+    await session.commit()
+
+
 async def _slot(session: AsyncSession, key: str) -> StudioJobSlotRecord:
     found = await session.get(StudioJobSlotRecord, key)
     if found is None:

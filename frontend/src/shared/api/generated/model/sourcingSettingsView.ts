@@ -6,6 +6,7 @@
  */
 import type { FxRates } from './fxRates';
 import type { MotionSettings } from './motionSettings';
+import type { SourcingSettingsViewPartnerDefaultSdr } from './sourcingSettingsViewPartnerDefaultSdr';
 import type { SlotRead } from './slotRead';
 import type { SourcingSettingsViewTestDefaults } from './sourcingSettingsViewTestDefaults';
 import type { ExclusionWindows } from './exclusionWindows';
@@ -15,6 +16,8 @@ export interface SourcingSettingsView {
   connected: boolean;
   fx_rates: FxRates;
   motions: MotionSettings[];
+  /** Who a partner account gets as SDR when it has none; empty is nobody. */
+  partner_default_sdr?: SourcingSettingsViewPartnerDefaultSdr;
   /** Scheduled runs can fire here: production, or a non-production environment that opted in. */
   schedule_allowed: boolean;
   slots: SlotRead[];

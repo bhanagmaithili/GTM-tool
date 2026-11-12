@@ -72,7 +72,7 @@ export function AssignButton({ ids, dealId, label, variant, partnerFirst, onDone
 }
 
 /** Annie's Assign SDR, next to Assign AE. It changes only the SDR: the account takes them within a minute of there being one, with its prospects. */
-export function AssignSdrButton({ ids, suggested, variant, tour, onDone }: { ids: string[]; suggested?: PersonRef | null; variant?: "primary"; tour?: string; onDone: () => void }) {
+export function AssignSdrButton({ ids, suggested, variant, tour, partnerFirst, onDone }: { ids: string[]; suggested?: PersonRef | null; variant?: "primary"; tour?: string; partnerFirst?: boolean; onDone: () => void }) {
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const refresh = useRefreshSourcing();
   const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ export function AssignSdrButton({ ids, suggested, variant, tour, onDone }: { ids
             Suggested: {suggested.name}
           </Button>
         ) : null}
-        <PersonPicker people={team} preferRole="sdr" allowUnassigned={false} onPick={(sdrId) => void assign(sdrId)} />
+        <PersonPicker people={team} preferRole="sdr" partnerFirst={partnerFirst} allowUnassigned={false} onPick={(sdrId) => void assign(sdrId)} />
       </PopoverContent>
     </Popover>
   );
@@ -140,7 +140,7 @@ export function BacklogRowActions({ id, suggestedSdr, tour, partnerFirst, onSetA
   return (
     <span className="flex items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
       <AssignButton ids={[id]} label="Assign to AE" partnerFirst={partnerFirst} onDone={onDone} />
-      <AssignSdrButton ids={[id]} suggested={suggestedSdr} tour={tour} onDone={onDone} />
+      <AssignSdrButton ids={[id]} suggested={suggestedSdr} tour={tour} partnerFirst={partnerFirst} onDone={onDone} />
       <Button size="sm" variant="ghost" onClick={() => onSetAside("snooze")}>
         Snooze
       </Button>

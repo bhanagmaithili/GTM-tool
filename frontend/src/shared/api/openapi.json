@@ -34058,6 +34058,25 @@
         "title": "PartnerPlan",
         "type": "object"
       },
+      "PartnerSdrChange": {
+        "properties": {
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty clears it.",
+            "title": "Sdr Id"
+          }
+        },
+        "title": "PartnerSdrChange",
+        "type": "object"
+      },
       "PartnersAnswer": {
         "properties": {
           "approved": {
@@ -50823,6 +50842,17 @@
             },
             "title": "Motions",
             "type": "array"
+          },
+          "partner_default_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a partner account gets as SDR when it has none; empty is nobody."
           },
           "schedule_allowed": {
             "description": "Scheduled runs can fire here: production, or a non-production environment that opted in.",
@@ -89106,6 +89136,48 @@
           }
         },
         "summary": "Save Sourcing Motion",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/settings/partner-sdr": {
+      "put": {
+        "description": "Default SDR for partner accounts: given to a partner account that has none when its AE is picked. Nothing existing changes.",
+        "operationId": "save_partner_default_sdr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerSdrChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Partner Default Sdr",
         "tags": [
           "sourcing"
         ]
