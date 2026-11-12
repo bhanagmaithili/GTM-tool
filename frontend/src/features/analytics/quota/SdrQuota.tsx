@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
+
 import type { SdrCard } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
+import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
 import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
+import { meetingsLink } from "@/features/plan/planFilter";
 import { percentText } from "@/features/plan/planFormat";
 import { Card, CardBody, CardHeader, Tag, Tooltip } from "@/shared/ui";
 
@@ -11,7 +15,7 @@ const NOTES: Record<string, string> = {
   dials: "Counted from the calls logged in the CRM.",
 };
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs text-fg-muted">{label}</span>
@@ -22,23 +26,46 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /** An SDR's closures (points from qualified meetings) and activity for the month or the quarter, side by side. */
-export function SdrQuota({ card, bands, gateLine }: { card: SdrCard; bands: number[]; gateLine: number }) {
+export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; bands: number[]; gateLine: number; userId: string }) {
   const quarter = card.period === "quarter";
   const points = quarter ? card.quarter_points : card.points;
   const quota = quarter ? card.quarter_quota : card.quota;
   const attainment = quarter ? card.quarter_attainment : card.attainment;
   const label = quarter ? card.quarter_label : card.month_label;
   const behind = !quarter && card.points < card.expected_by_now;
+  const period = quarter ? "quarter" : "month";
+  const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
+  const links = { touches: activityLink("touches"), dials: activityLink("dials"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader title={`Closures: points · ${label}`} actions={card.ramp ? <Tag color="blue">Ramp month</Tag> : null} />
         <CardBody className="flex flex-col gap-4" data-tour="quota-closures">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Stat label="Points" value={`${formatNumber(points)} of ${formatNumber(quota)}`} hint={percentText(attainment)} />
-            <Stat label="Waiting on the AE's call" value={formatNumber(card.pending_points)} hint="Points if they're marked qualified" />
+            <Stat
+              label="Points"
+              value={
+                <FigureLink to={meetingsLink("counted", userId, period)} count={points}>
+                  {formatNumber(points)} of {formatNumber(quota)}
+                </FigureLink>
+              }
+              hint={percentText(attainment)}
+            />
+            <Stat
+              label="Waiting on the AE's call"
+              value={
+                <FigureLink to={meetingsLink("pending", userId, period)} count={card.pending_points}>
+                  {formatNumber(card.pending_points)}
+                </FigureLink>
+              }
+              hint="Points if they're marked qualified"
+            />
             {quarter ? null : <Stat label="On pace for today" value={formatNumber(Math.round(card.expected_by_now))} hint={behind ? "Behind pace" : "On pace"} />}
-            <Stat label={quarter ? `Month · ${card.month_label}` : `Quarter · ${card.quarter_label}`} value={quarter ? `${formatNumber(card.points)} of ${formatNumber(card.quota)}` : `${formatNumber(card.quarter_points)} of ${formatNumber(card.quarter_quota)}`} hint={percentText(quarter ? card.attainment : card.quarter_attainment)} />
+            <Stat label={quarter ? `Month · ${card.month_label}` : `Quarter · ${card.quarter_label}`} value={
+                <FigureLink to={meetingsLink("counted", userId, quarter ? "month" : "quarter")} count={quarter ? card.points : card.quarter_points}>
+                  {quarter ? `${formatNumber(card.points)} of ${formatNumber(card.quota)}` : `${formatNumber(card.quarter_points)} of ${formatNumber(card.quarter_quota)}`}
+                </FigureLink>
+              } hint={percentText(quarter ? card.attainment : card.quarter_attainment)} />
           </div>
           <div className="flex flex-col gap-1">
             <Meter percent={attainment} marks={quarter ? undefined : bands} />
@@ -67,7 +94,7 @@ export function SdrQuota({ card, bands, gateLine }: { card: SdrCard; bands: numb
           }
         />
         <CardBody data-tour="quota-activity">
-          <MeasureList measures={card.activity} line={gateLine} notes={NOTES} />
+          <MeasureList measures={card.activity} line={gateLine} notes={NOTES} links={links} />
         </CardBody>
       </Card>
 

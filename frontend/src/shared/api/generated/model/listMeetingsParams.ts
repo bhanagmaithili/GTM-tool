@@ -8,6 +8,7 @@ import type { ListMeetingsView } from './listMeetingsView';
 import type { ListMeetingsScope } from './listMeetingsScope';
 import type { ListMeetingsInternal } from './listMeetingsInternal';
 import type { ListMeetingsHidden } from './listMeetingsHidden';
+import type { ListMeetingsPlanPeriod } from './listMeetingsPlanPeriod';
 
 export type ListMeetingsParams = {
 view?: ListMeetingsView;
@@ -38,6 +39,19 @@ internal?: ListMeetingsInternal;
  * only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out.
  */
 hidden?: ListMeetingsHidden;
+/**
+ * The first meetings behind a Quota figure (counted, pending, qualified, self_sourced, marked, waiting, waiting_all, waiting_no_sdr), or held / roi_review for an AE's held meetings.
+ */
+plan?: string | null;
+/**
+ * Whose figure; yours when empty. Someone else's needs the right to see every scorecard.
+ */
+plan_user?: string | null;
+plan_period?: ListMeetingsPlanPeriod;
+/**
+ * A day in the period the figure covers; today when empty.
+ */
+plan_on?: string | null;
 /**
  * @minimum 1
  * @maximum 100

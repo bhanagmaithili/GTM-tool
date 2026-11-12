@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import type { PlanSettings, Scorecard, TeamPlan } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
+import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
 import { Meter } from "@/features/plan/Meter";
+import { dealsLink, meetingsLink, type PlanPeriod } from "@/features/plan/planFilter";
 import { percentText } from "@/features/plan/planFormat";
 import { Button, Card, CardBody, CardHeader, EmptyState, Tag } from "@/shared/ui";
 
-function Row({ card, settings, search }: { card: Scorecard; settings: PlanSettings | undefined; search: string }) {
+function Row({ card, settings, search, period }: { card: Scorecard; settings: PlanSettings | undefined; search: string; period: PlanPeriod }) {
   const sdr = card.sdr;
   const ae = card.ae;
   const quarter = sdr?.period === "quarter";
@@ -21,17 +23,41 @@ function Row({ card, settings, search }: { card: Scorecard; settings: PlanSettin
         {card.person.name}
       </Link>
       <span className="text-fg-muted tabular-nums">
-        {sdr
-          ? `${formatNumber(quarter ? sdr.quarter_points : sdr.points)} of ${formatNumber(quarter ? sdr.quarter_quota : sdr.quota)} pts${sdr.pending_points ? ` (+${formatNumber(sdr.pending_points)} waiting)` : ""}`
-          : ae
-            ? `${money(ae.quarter_booked, "USD")} of ${money(ae.quarter_quota, "USD")}`
-            : "–"}
+        {sdr ? (
+          <>
+            <FigureLink to={meetingsLink("counted", card.person.id, period)} count={quarter ? sdr.quarter_points : sdr.points}>
+              {formatNumber(quarter ? sdr.quarter_points : sdr.points)} of {formatNumber(quarter ? sdr.quarter_quota : sdr.quota)} pts
+            </FigureLink>
+            {sdr.pending_points ? (
+              <>
+                {" "}
+                (+
+                <FigureLink to={meetingsLink("pending", card.person.id, period)} count={sdr.pending_points}>
+                  {formatNumber(sdr.pending_points)} waiting
+                </FigureLink>
+                )
+              </>
+            ) : null}
+          </>
+        ) : ae ? (
+          <FigureLink to={dealsLink("won", card.person.id, "quarter")} count={ae.quarter_booked}>
+            {money(ae.quarter_booked, "USD")} of {money(ae.quarter_quota, "USD")}
+          </FigureLink>
+        ) : (
+          "–"
+        )}
       </span>
       <div className="flex items-center gap-2">
         <Meter percent={percent} marks={marks} className="flex-1" />
         <span className="w-12 text-right text-fg-muted tabular-nums">{percentText(percent)}</span>
       </div>
-      <span className="text-fg-muted tabular-nums">{ae ? `Next quarter cover ${percentText(pipeline)}` : ""}</span>
+      <span className="text-fg-muted tabular-nums">
+        {ae ? (
+          <FigureLink to={dealsLink("open_qualified", card.person.id, "quarter")} count={ae.open_pipeline}>
+            Next quarter cover {percentText(pipeline)}
+          </FigureLink>
+        ) : null}
+      </span>
       <div className="flex flex-wrap justify-end gap-1">
         {card.start_date_needed ? <Tag color="amber">Start date needed</Tag> : null}
         {(sdr ?? ae)?.ramp ? <Tag color="blue">Ramp</Tag> : null}
@@ -72,11 +98,28 @@ export function TeamQuota({ team, settings, search, canEdit }: { team: TeamPlan;
           <CardBody className="flex flex-col gap-1 text-sm text-fg">
             {waiting.length ? (
               <p>
-                {waiting.length} first meeting{waiting.length === 1 ? "" : "s"} waiting on an AE&apos;s call{oldest ? `, the oldest from ${new Date(oldest.at).toLocaleDateString()}` : ""}.
-                {noSdr.length ? ` ${noSdr.length} of them have no SDR, so they earn nobody points.` : ""}
+                <FigureLink to={meetingsLink("waiting_all", "", "month")} count={waiting.length}>
+                  {waiting.length} first meeting{waiting.length === 1 ? "" : "s"}
+                </FigureLink>{" "}
+                waiting on an AE&apos;s call{oldest ? `, the oldest from ${new Date(oldest.at).toLocaleDateString()}` : ""}.
+                {noSdr.length ? (
+                  <>
+                    {" "}
+                    <FigureLink to={meetingsLink("waiting_no_sdr", "", "month")} count={noSdr.length}>
+                      {noSdr.length} of them
+                    </FigureLink>{" "}
+                    have no SDR, so they earn nobody points.
+                  </>
+                ) : null}
               </p>
             ) : null}
-            {noStart.length ? <p>Start date needed for {noStart.map((c) => c.person.name).join(", ")}: ramp can&apos;t be told without it.</p> : null}
+            {noStart.length ? <p>
+                Start date needed for{" "}
+                <Link to="/settings/plan" className="underline decoration-line underline-offset-2 hover:decoration-fg">
+                  {noStart.map((c) => c.person.name).join(", ")}
+                </Link>
+                : ramp can&apos;t be told without it.
+              </p> : null}
             {canEdit ? (
               <Link to="/settings/plan" className="text-accent hover:underline">
                 Edit quotas and start dates
@@ -91,7 +134,7 @@ export function TeamQuota({ team, settings, search, canEdit }: { team: TeamPlan;
           <CardBody>
             <ul className="flex flex-col divide-y divide-line-subtle">
               {sdrs.map((card) => (
-                <Row key={card.person.id} card={card} settings={settings} search={search} />
+                <Row key={card.person.id} card={card} settings={settings} search={search} period={team.showing === "quarter" ? "quarter" : "month"} />
               ))}
             </ul>
           </CardBody>
@@ -103,7 +146,7 @@ export function TeamQuota({ team, settings, search, canEdit }: { team: TeamPlan;
           <CardBody>
             <ul className="flex flex-col divide-y divide-line-subtle">
               {aes.map((card) => (
-                <Row key={card.person.id} card={card} settings={settings} search={search} />
+                <Row key={card.person.id} card={card} settings={settings} search={search} period={team.showing === "quarter" ? "quarter" : "month"} />
               ))}
             </ul>
           </CardBody>

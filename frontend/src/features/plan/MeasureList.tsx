@@ -1,10 +1,11 @@
 import type { Measure } from "@/shared/api/generated/model";
 import { Tooltip } from "@/shared/ui";
+import { FigureLink } from "./FigureLink";
 import { Meter } from "./Meter";
 import { percentText, show } from "./planFormat";
 
 /** Each number against its target, with how far along it is; one the CRM can't measure yet says so. */
-export function MeasureList({ measures, line, notes }: { measures: Measure[]; line: number; notes?: Record<string, string> }) {
+export function MeasureList({ measures, line, notes, links }: { measures: Measure[]; line: number; notes?: Record<string, string>; links?: Record<string, string> }) {
   return (
     <ul className="flex flex-col divide-y divide-line-subtle">
       {measures.map((m) => (
@@ -13,7 +14,11 @@ export function MeasureList({ measures, line, notes }: { measures: Measure[]; li
             <span className="text-fg">{m.label}</span>
             {m.tracked ? (
               <span className="shrink-0 text-fg-muted tabular-nums">
-                <span className="font-medium text-fg">{show(m.value, m.unit)}</span>
+                <span className="font-medium text-fg">
+                  <FigureLink to={links?.[m.key]} count={m.value}>
+                    {show(m.value, m.unit)}
+                  </FigureLink>
+                </span>
                 {m.target !== null && m.target !== undefined ? ` of ${show(m.target, m.unit)}` : ""}
                 {m.percent !== null && m.percent !== undefined ? ` · ${percentText(m.percent)}` : ""}
               </span>

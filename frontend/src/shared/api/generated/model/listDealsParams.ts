@@ -9,6 +9,7 @@ import type { ListDealsNextStepItem } from './listDealsNextStepItem';
 import type { ListDealsActivityItem } from './listDealsActivityItem';
 import type { ListDealsEngagementItem } from './listDealsEngagementItem';
 import type { ListDealsContactsItem } from './listDealsContactsItem';
+import type { ListDealsPlanPeriod } from './listDealsPlanPeriod';
 
 export type ListDealsParams = {
 /**
@@ -91,4 +92,17 @@ platform?: string[];
  * Partnerships only: deals whose partner is in any of these tiers.
  */
 tier?: string[];
+/**
+ * The deals behind a Quota figure: won, won_no_amount, open_qualified or new_qualified.
+ */
+plan?: string | null;
+/**
+ * Whose figure; yours when empty. Someone else's needs the right to see every scorecard.
+ */
+plan_user?: string | null;
+plan_period?: ListDealsPlanPeriod;
+/**
+ * A day in the period the figure covers; today when empty.
+ */
+plan_on?: string | null;
 };
