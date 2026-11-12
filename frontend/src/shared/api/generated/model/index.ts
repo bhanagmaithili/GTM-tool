@@ -2923,6 +2923,7 @@ export * from './sectionOverview';
 export * from './sectionOverviewIgnoreDefaults';
 export * from './sectionOverviewSection';
 export * from './sectionOverviewTestDefaults';
+export * from './sectionOverviewWaitingNote';
 export * from './seenPost';
 export * from './seenPostCommentAge';
 export * from './seenPostCompetitorCommentSnippet';

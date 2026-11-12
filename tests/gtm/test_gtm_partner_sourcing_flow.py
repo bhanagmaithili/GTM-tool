@@ -172,15 +172,43 @@ async def test_a_partner_row_is_reworked_by_the_partner_agent_once_it_is_on(db_s
     shared.enabled, shared.kind, shared.studio_id = True, "agent", "agent-shared"
     sales_row = await _row(db_session, "sales-co.com", section="sales", status="rework_requested")
     partner_row = await _row(db_session, "partner-co.com", status="rework_requested")
-    assert await rework.plan(db_session, NOW) == 2
+    assert await rework.plan(db_session, NOW) == 1
     used = {run.request["sourcing_account_id"]: run.job_slot for run in (await db_session.scalars(select(StudioRunRecord))).all()}
-    assert used == {str(sales_row.id): rework.SLOT, str(partner_row.id): rework.SLOT}  # The partner agent is off: the shared one.
+    assert used == {str(sales_row.id): rework.SLOT}  # The partner agent is off: the partner row waits, and never goes to the shared one.
+    from gtm.modules.sourcing import runs as sourcing_runs
+
+    assert "1 account is waiting for the Partnerships re-work workflow" in (await sourcing_runs.partner_waiting(db_session) or "")
+    await db_session.execute(text("DELETE FROM studio_run_log"))
     await db_session.execute(text("DELETE FROM studio_run_log"))
     partner = await db_session.get(StudioJobSlotRecord, rework.PARTNER_SLOT)
     partner.enabled = True
     assert await rework.plan(db_session, NOW) == 2
     used = {run.request["sourcing_account_id"]: run.job_slot for run in (await db_session.scalars(select(StudioRunRecord))).all()}
     assert used[str(partner_row.id)] == rework.PARTNER_SLOT and used[str(sales_row.id)] == rework.SLOT
+
+
+async def test_m3_research_waits_for_its_own_slot_and_never_uses_the_shared_one(db_session):
+    from gtm.modules.sourcing import runs as sourcing_runs
+    from gtm.modules.sourcing import settings as sourcing_settings
+    from gtm.platform.errors import Conflict
+
+    shared = await db_session.get(StudioJobSlotRecord, "sourcing.research")
+    shared.enabled, shared.kind, shared.studio_id = True, "agent", "agent-shared"
+    assert (await sourcing_settings.slot_for_motion(db_session, "M3")).key == "partner.research"
+    assert not (await sourcing_settings.slot_for_motion(db_session, "M3")).ready
+    assert (await sourcing_runs.partner_waiting(db_session) or "").startswith("Waiting for the Partnerships research workflow to be set up.")
+    with pytest.raises(Conflict):
+        await sourcing_runs.queue_run(db_session, "M3")
+    assert (await sourcing_settings.slot_for_motion(db_session, "M1")).key == "sourcing.research"
+
+
+async def test_a_partner_account_is_never_queued_for_sales_prospecting(db_session):
+    admin = await make_user(db_session, role="admin", name="Annie")
+    company = await make_account(db_session, name="Northwind", domain="northwind.com")
+    sales_slot = await db_session.get(StudioJobSlotRecord, queueing.SLOT)
+    sales_slot.enabled, sales_slot.kind, sales_slot.studio_id = True, "agent", "agent-sales"
+    assert await queueing.queue_run(db_session, sales_slot, company, "new", NOW, section="partner", started_by=admin) is None
+    assert await queueing.queue_run(db_session, sales_slot, company, "new", NOW, section="sales", started_by=admin) is not None
 
 
 async def test_partner_sourcing_takes_working_in_partnerships_too(api, db_session):

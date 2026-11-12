@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
+from gtm.platform.errors import Conflict
 from sqlalchemy import select
 
 from gtm.integrations.studio import StudioError, StudioNotConnected
@@ -257,16 +258,14 @@ async def test_a_slot_with_no_id_or_switched_off_refuses_a_run(db_session):
         await runs.queue_run(db_session, "M1")
 
 
-async def test_m3_uses_its_own_workflow_once_it_has_one(db_session, studio):
-    first = await run_through(db_session, studio, "M3")
-    assert studio.started[-1][0] == "6ae4de1829c58bb191244238"
+async def test_m3_waits_for_its_own_workflow_and_uses_it_once_it_has_one(db_session, studio):
+    with pytest.raises(Conflict, match="partner.research"):
+        await run_through(db_session, studio, "M3")  # No webhook on the partner slot: it waits, never borrowing the shared one.
+    assert studio.started == []
 
     partner = await db_session.get(StudioJobSlotRecord, "partner.research")
     partner.webhook_sealed = f"https://external.beacon.li/api/v1/webhook/{'a' * 24}/runWorkflow?apiKey=test"
     await db_session.flush()
-    studio.finish(first.execution_id, {}, status="failed")
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=1))
-
     await run_through(db_session, studio, "M3")
     assert studio.started[-1][0] == "a" * 24
 
