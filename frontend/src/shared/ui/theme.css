@@ -21,16 +21,16 @@
   --ui-series-4: #eda100;
   --ui-series-5: #e87ba4;
   --ui-series-6: #008300;
-  --ui-surface-raised: #fafaf9;
-  --ui-surface-overlay: #f3f3f1;
+  --ui-surface-raised: #f7faf8;
+  --ui-surface-overlay: #edf3f0;
   /* Menus, popovers, dialogs and toasts: white here, a step lighter than the page in dark mode. */
   --ui-surface-floating: #ffffff;
   /* A row or list item under the pointer: visible, but quieter than a selection. */
-  --ui-surface-hover: #f6f6f4;
-  --ui-sidebar: #f7f7f5;
-  --ui-selected: #e8f3ef;
-  --ui-border: #e7e6e3;
-  --ui-border-subtle: #efeeeb;
+  --ui-surface-hover: #f1f7f4;
+  --ui-sidebar: #eaf3ef;
+  --ui-selected: #dcefe7;
+  --ui-border: #dce7e1;
+  --ui-border-subtle: #e6efea;
   --ui-fg: #1b1b18;
   --ui-fg-muted: #66655f;
   /* The quietest text still reads at 4.5:1 (WCAG AA) on the page, the sidebar and menus. */
@@ -41,7 +41,7 @@
   /* Beacon green, from beacon.li (#00694c): primary actions, links, focus and selection. 7:1 on white. */
   --ui-accent: #00694c;
   --ui-accent-hover: #00553e;
-  --ui-accent-soft: #e6f2ee;
+  --ui-accent-soft: #d9eee5;
   --ui-accent-fg: #ffffff;
   --ui-success: #1d7f4e;
   --ui-success-soft: #e8f5ee;
@@ -121,10 +121,10 @@
   --ui-surface-overlay: #232321;
   --ui-surface-floating: #1c1c1b;
   --ui-surface-hover: #1b1b1a;
-  --ui-sidebar: #0f0f0e;
-  --ui-selected: #10291f;
-  --ui-border: #2c2c29;
-  --ui-border-subtle: #232321;
+  --ui-sidebar: #0c1713;
+  --ui-selected: #123227;
+  --ui-border: #25332d;
+  --ui-border-subtle: #1d2a24;
   --ui-fg: #ededea;
   --ui-fg-muted: #a3a29b;
   --ui-fg-subtle: #87867f;

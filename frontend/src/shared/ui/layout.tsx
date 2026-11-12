@@ -49,7 +49,7 @@ export function Toolbar({ className, ...props }: HTMLAttributes<HTMLDivElement>)
 /** A square icon chip for page headers and record marks. */
 export function IconMark({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-tag-blue-bg text-tag-blue-fg [&_svg]:size-4", className)}>
+    <span className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-accent text-accent-fg [&_svg]:size-4", className)}>
       {children}
     </span>
   );

@@ -42,14 +42,14 @@ function Row({ icon: Icon, label, collapsed, active = false, count, dot = false,
   const className = cn(
     "group/nav flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "bg-accent-soft font-medium text-accent" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
+    active ? "bg-accent font-medium text-accent-fg shadow-card" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
     collapsed && "justify-center px-0",
   );
   const body: ReactNode = (
     <>
-      <Icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-fg-subtle group-hover/nav:text-fg-muted")} />
+      <Icon className={cn("size-4 shrink-0", active ? "text-accent-fg" : "text-fg-subtle group-hover/nav:text-fg-muted")} />
       {collapsed ? null : <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
-      {count && !collapsed ? <span className="text-xs text-fg-subtle tabular-nums">{count > 99 ? "99+" : count}</span> : null}
+      {count && !collapsed ? <span className={cn("text-xs tabular-nums", active ? "text-accent-fg" : "text-fg-subtle")}>{count > 99 ? "99+" : count}</span> : null}
       {dot ? <span aria-label="Something new" className="size-2 shrink-0 rounded-full bg-accent" /> : null}
     </>
   );
