@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
-from gtm.modules.linkedin_send import card, catch_up, health, settings as send_settings, suggestions, typed, views
+from gtm.modules.linkedin_send import card, catch_up, health, intake_export, settings as send_settings, suggestions, typed, views
 from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -127,3 +128,11 @@ async def send_typed_linkedin(contact_id: uuid.UUID, body: SendTyped, session: D
     item = await typed.send(session, actor.user_id, contact_id, body.kind, body.text, utc_now_naive())
     await session.commit()
     return SentTyped(id=item.id, note=typed.WAITING)
+
+
+@router.get("/intake-log/export", include_in_schema=False)
+async def export_intake_log(session: DbSession, actor: CurrentActor, date_from: date, date_to: date, rep_id: uuid.UUID | None = None) -> Response:
+    """Admins only: what Watchtower posted and what the CRM made of each row, live and archived, as a CSV. At most 62 days, one rep or all."""
+    _require_set_up(actor)
+    body = await intake_export.build(session, rep_id, date_from, date_to)
+    return Response(body, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="watchtower-intake-{date_from}-{date_to}.csv"'})
