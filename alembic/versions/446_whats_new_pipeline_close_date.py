@@ -1,7 +1,7 @@
 """What's new: qualified pipeline by close date, and every My numbers figure opens the list it counts (12 Nov).
 
-Revision ID: 443
-Revises: 442
+Revision ID: 446
+Revises: 445
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from Build (the next free one on the train).
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "443"
-down_revision = "442"
+revision = "446"
+down_revision = "445"
 branch_labels = None
 depends_on = None
 
