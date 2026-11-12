@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from gtm.modules.dealcycle import payload
 from gtm.modules.outreach import drafter
+from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS
 from gtm.modules.prompts.vocabulary import EMAIL_REPLY
 from gtm.modules.sales_library import my_templates
 from gtm.modules.sales_library.models import RepTemplateRecord
@@ -29,7 +30,31 @@ async def test_the_page_lists_each_kind_with_the_default_and_nothing_personalize
     assert "deal.brief" not in kinds and "deal.roi_model" not in kinds  # documents and internal notes aren't a person's emails
     # The reply to their email has no written default of its own: the assistant answers from the conversation.
     assert all((row.default_text or row.kind == "deal.reply") and not row.text and not row.personalized for row in page.templates)
-    assert kinds[EMAIL_REPLY].title == "Reply in a campaign" and kinds["deal.reply"].title == "Reply to their email"
+    assert kinds[EMAIL_REPLY].title == "Reply in a campaign (email or LinkedIn)" and kinds["deal.reply"].title == "Reply to their email"
+
+
+async def test_every_deal_kind_a_person_sends_is_listed_under_its_stage_in_the_order_of_a_deal(db_session):
+    ae, _, _, _ = await scene(db_session)
+    page = await my_templates.page(db_session, ae)
+    by_group: dict[str, list[str]] = {}
+    for row in page.templates:
+        by_group.setdefault(row.group, []).append(row.kind)
+    assert list(by_group) == list(my_templates.GROUPS)
+    assert by_group[my_templates.AFTER] == ["deal.mom", "deal.reminder_prospect"] and "MOM" in next(row.title for row in page.templates if row.kind == "deal.mom")
+    assert by_group[my_templates.DOCUMENTS] == ["deal.custom_onepager", "deal.tech_answers", "deal.roi_prefill", "deal.before_after", "deal.pilot_proposal"]
+    assert by_group[my_templates.REPLIES] == ["deal.reply"] and by_group[my_templates.CAMPAIGN] == [EMAIL_REPLY]
+    # Nothing a person emails is left off: a new email prompt in the catalog has to be given its place here.
+    assert {key for key, info in DEAL_PROMPTS.items() if info.channel == "email" and key.startswith("deal.")} <= set(my_templates.kinds())
+    # And nothing is listed that no writer is behind.
+    assert all(kind in DEAL_PROMPTS or kind in ("deal.reply", EMAIL_REPLY) for kind in my_templates.kinds())
+
+
+async def test_a_document_the_ae_sends_follows_their_wording_too(db_session):
+    ae, _, _, deal = await scene(db_session, stage="demo_done")
+    run = await fake_run(db_session, deal, needed=["deal.pilot_proposal"])
+    await my_templates.save(db_session, ae, "deal.pilot_proposal", my_templates.TemplateChange(text="Scope, success measures, timeline, price. One page.", personalized=True), NOW)
+    text = json.loads((await payload.build(db_session, run, NOW))["data"])["prompts"]["deal.pilot_proposal"]["text"]
+    assert text.endswith(f"{my_templates.LEAD}\nScope, success measures, timeline, price. One page.")
 
 
 async def test_a_rep_saves_their_own_wording_and_only_their_own(db_session):

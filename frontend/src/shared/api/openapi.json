@@ -54964,6 +54964,11 @@
             "title": "Default Text",
             "type": "string"
           },
+          "group": {
+            "description": "The stage of a deal it's listed under.",
+            "title": "Group",
+            "type": "string"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -54989,6 +54994,7 @@
         },
         "required": [
           "kind",
+          "group",
           "title",
           "purpose",
           "default_text",

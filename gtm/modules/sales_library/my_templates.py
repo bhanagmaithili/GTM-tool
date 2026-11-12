@@ -28,16 +28,45 @@ MAX_TEXT = 4000
 LEAD = "This rep has their own wording for this kind of message. Write it in their wording, order and length, filled in for this person and this deal. Everything above still applies."
 
 
-def kinds() -> dict[str, tuple[str, str]]:
-    """Kind → (title, what it's for): the deal-cycle emails a person sends, the reply to their email, and a reply in a campaign."""
-    found = {key: (info.title, info.purpose) for key, info in DEAL_PROMPTS.items() if info.channel == "email"}
-    found.update(UNLISTED_PROMPTS)
-    found[EMAIL_REPLY] = ("Reply in a campaign", "Someone in your campaign wrote back, and this answers them.")
+# The stages of a deal, in the order a rep meets them. Each kind sits in one.
+BEFORE, AFTER, DOCUMENTS, REPLIES, CAMPAIGN = "Booking and before the meeting", "After a meeting", "Documents you send after a meeting", "Replies on a deal", "Campaign replies"
+GROUPS = (BEFORE, AFTER, DOCUMENTS, REPLIES, CAMPAIGN)
+# Every kind of message a person sends that has a writer behind it, with the name a rep would look for. Internal notes (the brief, the deal
+# note, next-meeting prep, the handoff), the ROI sheet and the Mandate Questionnaire aren't a rep's wording to set.
+_SHOWN: dict[str, tuple[str, str]] = {
+    "deal.intro_email": (BEFORE, "Intro email once the meeting is booked"),
+    "deal.thanks_answers": (BEFORE, "Thanks for answering the pre-call questions"),
+    "deal.followup_not_accepted": (BEFORE, "Day before: invite not accepted"),
+    "deal.followup_accepted": (BEFORE, "Day before: invite accepted"),
+    "deal.reschedule_confirm": (BEFORE, "Reschedule: confirming their time"),
+    "deal.reschedule_options": (BEFORE, "Reschedule: offering other times"),
+    "deal.cancelled": (BEFORE, "They cancelled"),
+    "deal.no_show": (BEFORE, "No-show"),
+    "deal.mom": (AFTER, "Follow-up and minutes of the meeting (MOM)"),
+    "deal.reminder_prospect": (AFTER, "Reminder they asked for"),
+    "deal.custom_onepager": (DOCUMENTS, "Tailored one-pager"),
+    "deal.tech_answers": (DOCUMENTS, "Technical and security answers"),
+    "deal.roi_prefill": (DOCUMENTS, "ROI: the numbers they gave"),
+    "deal.before_after": (DOCUMENTS, "Before and after process"),
+    "deal.pilot_proposal": (DOCUMENTS, "Pilot proposal"),
+    "deal.reply": (REPLIES, "Reply to their email"),
+    EMAIL_REPLY: (CAMPAIGN, "Reply in a campaign (email or LinkedIn)"),
+}
+
+
+def kinds() -> dict[str, tuple[str, str, str]]:
+    """Kind → (title, what it's for, the stage it's listed under), in the order of a deal: the emails and documents a person sends on a deal,
+    the reply to their email, and a reply in a campaign."""
+    found = {}
+    for kind, (group, title) in _SHOWN.items():
+        purpose = DEAL_PROMPTS[kind].purpose if kind in DEAL_PROMPTS else UNLISTED_PROMPTS[kind][1] if kind in UNLISTED_PROMPTS else "Someone in your campaign wrote back, and this answers them."
+        found[kind] = (title, purpose, group)
     return found
 
 
 class TemplateView(BaseModel):
     kind: str
+    group: str = Field(description="The stage of a deal it's listed under.")
     title: str
     purpose: str
     default_text: str = Field(description="The team's default for this kind, from Settings > Prompts. Read-only here.")
@@ -60,10 +89,10 @@ async def page(session: AsyncSession, actor: Actor) -> TemplatesPage:
     active = await versions.active_map(session, [key for key in listed if key != EMAIL_REPLY])
     campaign = (await prompts.load_all(session)).get(EMAIL_REPLY)
     out = []
-    for kind, (title, purpose) in listed.items():
+    for kind, (title, purpose, group) in listed.items():
         default = campaign.instructions if kind == EMAIL_REPLY and campaign is not None else active[kind].text if kind in active else ""
         row = mine.get(kind)
-        out.append(TemplateView(kind=kind, title=title, purpose=purpose, default_text=default, text=row.text if row else "", personalized=bool(row and row.personalized)))
+        out.append(TemplateView(kind=kind, group=group, title=title, purpose=purpose, default_text=default, text=row.text if row else "", personalized=bool(row and row.personalized)))
     return TemplatesPage(templates=out)
 
 

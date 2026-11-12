@@ -1,0 +1,48 @@
+{
+  "id": "rep-my-templates-deal-kinds",
+  "title": "My templates: every deal email, by stage",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v5.01-deal-kinds",
+  "version": "v5.01-deal-kinds",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/sales-library"
+  ],
+  "summary": "My templates now lists every deal-cycle email and document you send, by the stage of a deal, with a search.",
+  "learned": [
+    "Which deal-cycle kinds have a template of yours",
+    "How they are grouped",
+    "How to search",
+    "Where campaign step templates are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/sales-library",
+      "target": "my-templates-tab",
+      "text": "Open My templates in Settings, Sales Library. It is for what you send through a deal's life, not for campaign steps.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "my-templates-list",
+      "text": "The kinds are now listed by the stage of a deal. Booking and before the meeting: the intro email, thanks for answering, the day-before follow-ups, reschedules, a cancellation and a no-show. After a meeting: the follow-up and minutes of the meeting (MOM), and a reminder they asked for. Documents you send after a meeting: a tailored one-pager, technical and security answers, the ROI numbers they gave, the before and after process, and a pilot proposal. Then your reply to their email on a deal, and a reply in a campaign. Use the search box to find a kind by its name, by what it is for, or by words in your own wording. Default and Personalized work as before.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "my-templates-sequences",
+      "text": "Campaign step templates are not here. They are your own campaign: the link opens Sequences, where you press New sequence or Duplicate a shared one and write each step.",
+      "action": "next"
+    }
+  ]
+}
