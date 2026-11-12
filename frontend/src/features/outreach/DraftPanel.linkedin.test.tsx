@@ -8,11 +8,11 @@ import { DraftPanel } from "./DraftPanel";
 import { DraftRow } from "./DraftRow";
 import { plannedWhen } from "./goesOut";
 
-const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), markSent: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn() }));
+const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), markSent: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn(), approve: vi.fn(), opened: vi.fn() }));
 
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
-  approveOutreachDraft: vi.fn(), discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: api.markSent, openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: api.regenerate, sendOutreachDraftManually: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: api.unapprove,
+  approveOutreachDraft: api.approve, outreachDraftLinkedinOpened: api.opened, discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: api.markSent, openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: api.regenerate, sendOutreachDraftManually: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: api.unapprove,
 })); // prettier-ignore
 vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
 
@@ -24,12 +24,12 @@ const card = (fields: Partial<DraftCard> = {}): DraftCard => ({
 
 const waiting = (fields: Partial<DraftCard> = {}) => card({ status: "approved", watchtower: "Waiting", delivery_state: "queued", approved_at: "2026-11-03T15:00:00Z", ...fields });
 
-function show(found: DraftCard, onChanged = vi.fn()) {
+function show(found: DraftCard, onChanged = vi.fn(), sends?: boolean, onDone = vi.fn()) {
   api.open.mockResolvedValue({ card: found, signals: [], touches: [], inputs: null });
   render(
     <MemoryRouter>
       <TooltipProvider>
-        <DraftPanel card={found} readOnly={false} onDone={vi.fn()} onChanged={onChanged} onCall={vi.fn()} watchtowerOn />
+        <DraftPanel card={found} readOnly={false} onDone={onDone} onChanged={onChanged} onCall={vi.fn()} watchtowerOn watchtowerSends={sends} />
       </TooltipProvider>
     </MemoryRouter>,
   );
@@ -154,5 +154,49 @@ describe("Watchtower's planned time", () => {
     expect(plannedWhen(new Date(2026, 10, 5, 12, 19).toISOString(), now)).toMatch(/^Watchtower sends it tomorrow, about 12:19 pm \(your time\)$/);
     expect(plannedWhen(new Date(2026, 10, 9, 9, 0).toISOString(), now)).not.toMatch(/today|tomorrow/);
     expect(plannedWhen(new Date(2026, 10, 4, 12, 19).toISOString(), now)).toBe("Watchtower sends it as soon as your LinkedIn tab is open");
+  });
+});
+
+describe("Approve and open link", () => {
+  const tab = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+  const copy = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: copy }, configurable: true });
+    copy.mockResolvedValue(undefined);
+    api.edit.mockResolvedValue(undefined);
+  });
+
+  it("when Watchtower only reads, the button says Approve and open link: it approves, copies the words, opens their LinkedIn and marks it opened (12 Nov 2026)", async () => {
+    api.approve.mockResolvedValue(undefined);
+    api.opened.mockResolvedValue(undefined);
+    const done = vi.fn();
+    const changed = show(card(), vi.fn(), false, done);
+    expect(screen.queryByRole("button", { name: /Watchtower sends it/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Approve and open link/ }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
+    await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/dana", "_blank"));
+    await waitFor(() => expect(copy).toHaveBeenCalledWith("Hi Dana, let's connect."));
+    await waitFor(() => expect(api.opened).toHaveBeenCalledWith("d1"));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(changed).toBeDefined();
+  });
+
+  it("when Watchtower sends for the rep (or the CRM does not say) the button is as before (12 Nov 2026)", async () => {
+    show(card(), vi.fn(), true);
+    expect(screen.getByRole("button", { name: /Approve: Watchtower sends it from your LinkedIn/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve and open link/ })).toBeNull();
+    cleanup();
+    show(card());
+    expect(screen.getByRole("button", { name: /Approve: Watchtower sends it from your LinkedIn/ })).toBeTruthy();
+  });
+
+  it("a message step opens the conversation, not the profile, when the CRM has seen it (12 Nov 2026)", async () => {
+    api.approve.mockResolvedValue(undefined);
+    api.opened.mockResolvedValue(undefined);
+    show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", contact: { ...card().contact, thread_url: "https://www.linkedin.com/messaging/thread/2-ABC/" } }), vi.fn(), false);
+    fireEvent.click(screen.getByRole("button", { name: /Approve and open link/ }));
+    await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/messaging/thread/2-ABC/", "_blank"));
   });
 });

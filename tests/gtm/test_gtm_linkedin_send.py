@@ -571,3 +571,19 @@ async def test_settings_show_each_reps_counts_and_warnings(db_session):
     assert (mine.connects_today, mine.connects_week, mine.enabled, mine.mode) == (2, 2, True, "auto")
     assert mine.pause_reason == "LinkedIn showed a warning. Watchtower: Unusual activity." and [warning.type for warning in mine.warnings] == ["warning"]
     assert view.hard_max["daily_connect_cap"] == 25
+
+
+async def test_a_rep_on_a_watchtower_that_only_reads_gets_nothing_queued_at_approval_and_one_that_sends_keeps_the_queue(db_session):
+    from gtm.modules.linkedin_send import settings as _settings
+
+    reads, sends = await rep_actor(db_session), await rep_actor(db_session)
+    for rep, client in ((reads, "watchtower/0.4.6"), (sends, "watchtower/0.3.8")):
+        who = await _settings.rep_of(db_session, rep.user_id)
+        who.last_client, who.last_poll_at = client, WORKING
+    await db_session.flush()
+    assert (await _settings.sends_for(db_session, reads.user_id), await _settings.sends_for(db_session, sends.user_id)) == (False, True)
+    assert await _settings.sending_on(db_session, reads.user_id)  # the switch itself is unchanged: it still decides how the sequence treats the step
+    quiet, queued = await _approved(db_session, reads), await _approved(db_session, sends, "Omar")
+    assert await _item(db_session, quiet.id) is None and (await _item(db_session, queued.id)).status == "approved"
+    # steps approved and queued before stay as they are: nothing here rewrites an existing item
+    assert quiet.status == "approved" and queued.status == "approved"

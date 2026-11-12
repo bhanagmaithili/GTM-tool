@@ -276,6 +276,7 @@ class ReviewPage(BaseModel):
     needs_you: list[DraftCard] = Field(default_factory=list, description="Approved steps that can't go without the rep: Retry, Do it by hand or Skip.")
     waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps Watchtower hasn't sent yet.")
     watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
+    watchtower_sends: bool = Field(False, description="Watchtower will itself send this rep's LinkedIn steps (sending is on and their Watchtower is 0.3.8 or older). False with watchtower_on true: it only reads, so the rep sends by hand.")
     verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).")
     waiting_for_room: int = Field(description="People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it.")
     waiting_summary: WaitingSummary | None = Field(None, description="What the room comes to and about how long the line takes to clear.")

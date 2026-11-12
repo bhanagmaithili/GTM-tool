@@ -65,8 +65,8 @@ async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approve
         return
     enrollment = await session.get(EnrollmentRecord, draft.enrollment_id)
     rep_id = enrollment.sender_id if enrollment is not None else None
-    if not await send_settings.sending_on(session, rep_id):
-        return
+    if not await send_settings.sends_for(session, rep_id):
+        return  # not on, or a Watchtower that only reads (0.3.9 and later never sends): nothing to queue, the step stays the rep's to send by hand
     contact = await session.get(ProspectRecord, draft.contact_id)
     if contact is None or not (contact.linkedin_url or "").strip():
         draft.send_note = NO_PROFILE_NOTE

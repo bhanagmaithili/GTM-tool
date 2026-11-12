@@ -51,4 +51,6 @@ export interface ReviewPage {
   waiting_summary?: ReviewPageWaitingSummary;
   /** Watchtower sends this rep's LinkedIn steps once they're approved. */
   watchtower_on?: boolean;
+  /** Watchtower will itself send this rep's LinkedIn steps (sending is on and their Watchtower is 0.3.8 or older). False with watchtower_on true: it only reads, so the rep sends by hand. */
+  watchtower_sends?: boolean;
 }
