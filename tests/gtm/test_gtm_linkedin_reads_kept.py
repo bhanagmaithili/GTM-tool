@@ -214,3 +214,20 @@ async def test_the_minute_pass_never_raises_so_the_rest_of_the_tick_goes_on(db_s
 
     monkeypatch.setattr(seen, "reconcile", boom)
     assert await seen.sweep(db_session, _now()) == 0
+
+
+async def test_every_read_answers_with_how_many_of_the_reps_steps_still_wait_and_a_connections_read_through_sweep_sent_keeps_its_labels(db_session):
+    rep = await rep_actor(db_session)
+    waiting = await _campaign_step(db_session, rep, "Dana")
+    waiting.status = "approved"
+    other = await _campaign_step(db_session, rep, "Omar")
+    contact = await _contact(db_session, other)
+    now = _now()
+    await db_session.flush()
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=now.isoformat(), total=1, read_count=1, source="connections", invites=[SweepInvite(linkedin_url=contact.linkedin_url, connected_label="Connected 3 days ago")]), now)
+    assert (done.received, done.matched, done.confirmed) == (1, 1, 1)
+    assert done.waiting_now is not None and (done.waiting_now.connect, done.waiting_now.message) == (1, 0)  # Dana's approved connect step still waits; Omar's was settled
+    [row] = (await db_session.scalars(select(LinkedInSeenRecord))).all()
+    assert (row.kind, row.event_on) == ("connected", (now - timedelta(days=3)).date())  # the label made it through /sweep-sent
+    monitor = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[]), now)
+    assert monitor.waiting_now is not None and monitor.waiting_now.connect == 1
