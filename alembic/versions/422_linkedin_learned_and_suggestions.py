@@ -1,7 +1,7 @@
 """LinkedIn matching: addresses learned from reads, and name matches for a rep to confirm (12 Nov 2026).
 
 Revision ID: 422
-Revises: 420
+Revises: 424
 Create Date: 2026-11-12
 
 New tables only, empty on creation. Addresses and ids only, never names or text from LinkedIn. Number provisional (CRM Agent / Build assigns).
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "422"
-down_revision = "420"
+down_revision = "424"
 branch_labels = None
 depends_on = None
 
