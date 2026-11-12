@@ -1,0 +1,39 @@
+{
+  "id": "rep-followup-room",
+  "title": "Old follow-ups stop holding back new people",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-room-3d",
+  "version": "v4.87-room-3d",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A follow-up you have not approved holds a place in your day for 3 days after it is due, then a My day task reminds you.",
+  "learned": [
+    "How long an unapproved follow-up holds room",
+    "Where the reminder is and what closes it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "A follow-up draft you have not approved holds a place in your day on the day it is due and for the next 3 days. After that it stops holding back new people, so they start again. The Waiting for room line says how many overdue follow-ups no longer hold room.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/review-send",
+      "text": "Nothing is skipped or ended for you. The draft stays here in Overdue and still goes out when you approve it, ahead of first emails. One task in My day says how many are overdue and waiting for your approval and opens this section. It closes by itself once they are dealt with.",
+      "action": "next"
+    }
+  ]
+}

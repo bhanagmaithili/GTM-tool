@@ -55,7 +55,7 @@ DONE = ("completed", "dismissed")
 PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
 # What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
 # to follow up personally, an agency account to revisit, a new number to find. A campaign's own decisions stay on Review & send.
-FOR_A_PERSON = ("missing_data", "deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", REVIEW_STATUS_ACTION, NEW_NUMBER_ACTION, PARTNER_SIGNAL_ACTION)
+FOR_A_PERSON = ("missing_data", "deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", "overdue_followups", REVIEW_STATUS_ACTION, NEW_NUMBER_ACTION, PARTNER_SIGNAL_ACTION)
 POST_SALE_KEY = "deal_closed_won"
 
 

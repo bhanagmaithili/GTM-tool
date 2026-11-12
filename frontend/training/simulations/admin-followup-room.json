@@ -1,0 +1,37 @@
+{
+  "id": "admin-followup-room",
+  "title": "Old follow-ups stop holding back new people (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-room-3d",
+  "version": "v4.87-room-3d",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "An unapproved follow-up holds a place in a rep's day for 3 days after it is due, then a My day task reminds the rep.",
+  "learned": [
+    "How long an unapproved follow-up holds room",
+    "What the rep is told, and what you see for a rep"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "A follow-up draft a rep has not approved holds a place in their day on the day it is due and for the next 3 days. After that it stops holding back new people. Follow-ups already approved and on their way keep their place as before. Choose a rep at the top of this page: the Waiting for room line shows how many of that rep's overdue follow-ups no longer hold room.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/review-send",
+      "text": "Nothing is skipped or ended. The drafts stay in the rep's Overdue section and still go out when the rep approves them, ahead of first emails. The rep gets one task in My day with the number waiting, and it closes by itself once they are dealt with.",
+      "action": "next"
+    }
+  ]
+}

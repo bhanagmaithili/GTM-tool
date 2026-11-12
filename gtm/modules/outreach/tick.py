@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.faq import suggest as faq_suggest
 from gtm.modules.linkedin_send import queue as linkedin_queue
 from gtm.modules.linkedin_send import verify as linkedin_verify
-from gtm.modules.outreach import campaign, drafter, rep_learning, scheduled_held, signals
+from gtm.modules.outreach import campaign, drafter, overdue_reminder, rep_learning, scheduled_held, signals
 
 
 async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[str, int]:
@@ -21,6 +21,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     returned += await linkedin_verify.expire(session, now)
     held = await scheduled_held.sweep(session, now)
     # Last, and each handles its own errors, so nothing above can be held up by it.
+    reminded = await overdue_reminder.sweep(session, now)
     learned = await rep_learning.derive_all(session, now)
     suggested = await faq_suggest.run(session, now)
-    return {"scheduled_held": held, "campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned, "rep_rules_proposed": learned, "faq_suggestions": suggested}
+    return {"scheduled_held": held, "campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned, "rep_rules_proposed": learned, "faq_suggestions": suggested, "overdue_reminders_changed": reminded}

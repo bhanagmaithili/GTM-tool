@@ -27,6 +27,7 @@ import { clockLine, reviewPollInterval } from "./linkedinProgress";
 import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
+import { useScrollToHash } from "./useScrollToHash";
 import { WaitingHeldList, WaitingSummaryLine } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -67,6 +68,7 @@ export default function ReviewSendPage() {
   // Every few seconds while a LinkedIn step waits for Watchtower to confirm it, otherwise as before.
   const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: (state) => reviewPollInterval(state.state.data) } });
   const data = query.data;
+  useScrollToHash(Boolean(data));
   const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
   const work = useTaskWork();
   const watchtower = useWatchtowerGate();

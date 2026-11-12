@@ -55804,6 +55804,12 @@
             "title": "New A Day",
             "type": "integer"
           },
+          "no_longer_holding": {
+            "default": 0,
+            "description": "Overdue follow-ups still waiting for the rep's approval that no longer hold room: more than 3 workspace days past due.",
+            "title": "No Longer Holding",
+            "type": "integer"
+          },
           "note": {
             "description": "The whole sentence, in the rep's words: how many wait, what the inboxes send, and about how long at this pace.",
             "title": "Note",

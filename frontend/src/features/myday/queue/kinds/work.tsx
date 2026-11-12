@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ReEnrichOne } from "@/features/calls/NoNumber";
 import { LocalTime } from "@/features/prospects/ProspectCells";
 import { linkedinOutcome } from "@/features/sequences/stepOutcome";
-import { CAMPAIGN_ACTIONS, dueLabel, recordHref } from "@/features/tasks/taskDue";
+import { actionHref, CAMPAIGN_ACTIONS, dueLabel, recordHref } from "@/features/tasks/taskDue";
 import type { TaskItem } from "@/shared/api/generated/model";
 import { Button, MenuItem, Tooltip } from "@/shared/ui";
 import type { ItemOf } from "../types";
@@ -175,9 +175,10 @@ function commitmentParts(item: ItemOf<"commitment">, ctx: RowContext): RowParts 
 
 function taskPrimary(task: TaskItem, ink: Ink, ctx: RowContext): ReactNode {
   if (task.recommended_action === "follow_up_personally" && task.prospect) return reach(task.prospect, ink, ctx);
-  if (task.kind === "suggested" && task.recommended_action && CAMPAIGN_ACTIONS.has(task.recommended_action)) {
+  const place = actionHref(task.recommended_action);
+  if (place || (task.kind === "suggested" && task.recommended_action && CAMPAIGN_ACTIONS.has(task.recommended_action))) {
     return (
-      <PrimaryLink to="/review-send" ink={ink}>
+      <PrimaryLink to={place ?? "/review-send"} ink={ink}>
         Review
       </PrimaryLink>
     );
@@ -203,7 +204,7 @@ function taskParts(item: ItemOf<"task">, ctx: RowContext): RowParts {
     kind: "task",
     mark: <CircleCheck />,
     title: task.title,
-    href: task.record ? recordHref(task.record) : undefined,
+    href: task.record ? recordHref(task.record) : actionHref(task.recommended_action),
     subtitle: [task.record?.name, task.record?.subtitle].filter(Boolean).join(" · ") || undefined,
     due: dueOf(task.due_at, item.overdue, ctx.now),
     primary: (ink) => taskPrimary(task, ink, ctx),
