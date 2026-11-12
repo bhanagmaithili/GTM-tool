@@ -15,6 +15,7 @@ from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, M
 from gtm.modules.outreach.linkedin_touch import _activities
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord
 from gtm.modules.sequences import timing
+from gtm.platform import workspace
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -33,6 +34,10 @@ def chip(status: str) -> str:
 async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | None, client: str | None, now: datetime, *, hours: str | None = None, stats: str | None = None) -> SendConfig:
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
+    if rep.last_poll_at is None and not rep.enabled and await workspace.on_partnerships_team(session, rep_id):
+        # First connection of someone on the partnerships team (Rakesh, 13 Nov): switched on, Auto, at once. Only the first poll does this, so an admin who turns them off afterwards stays obeyed.
+        # A Watchtower of 0.3.9 or later only reads, so this starts no sending. The workspace's own switch and hours still apply.
+        rep.enabled, rep.mode = True, "auto"
     if tz_name:
         rep.timezone = tz_name[:64]
     send_settings.note_client(rep, client)

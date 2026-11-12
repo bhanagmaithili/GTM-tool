@@ -1,0 +1,31 @@
+{
+  "id": "admin-partner-auto-on",
+  "title": "Partnerships reps are switched on at first connection",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v4.98-pautoon",
+  "version": "v4.98-pautoon",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "A partnerships rep's Watchtower is switched on automatically the first time it connects.",
+  "learned": [
+    "That partner reps are on at first connection",
+    "That turning one off afterwards sticks"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "text": "A partnerships rep's Watchtower is now switched on automatically the first time it connects to the CRM: LinkedIn sending shows them as on, in Auto, with their time zone from the Watchtower popup, so nobody has to switch them on in Settings > Agents & Workflows first. Watchtower 0.3.9 and later only reads their LinkedIn and never sends, so nothing is sent for them. It happens once: if you turn a partner rep off in the LinkedIn sending card afterwards, they stay off. Sales reps are not switched on this way, and the workspace's own LinkedIn sending switch still applies.",
+      "action": "next"
+    }
+  ]
+}
