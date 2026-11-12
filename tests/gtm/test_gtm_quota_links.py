@@ -183,3 +183,34 @@ async def test_a_partnerships_meeting_is_neither_in_the_sales_figure_nor_missing
     for kind in ("waiting", "qualified"):
         mine = await _page(api, "/api/v2/meetings", token_for(ae, "ae"), view="past", scope="team", plan=kind, plan_user=str(ae), limit=100)
         assert partner not in {item["id"] for item in mine["items"]} and mine["total"] == mine["plan_total"]
+
+
+async def test_a_partnerships_deal_changes_no_sales_quota_figure_and_is_in_no_quota_list(api, db_session):
+    """Rakesh, 12 Nov: sales quota counts the Sales workspace only."""
+    admin, ae, _, sdr, ids = await _world(api, db_session)
+    today = date.today()
+    account = await make_account(db_session, name="Partner Deals Co", domain="partnerdeals.example", assigned_to_id=ae)
+
+    async def deal(name, **columns):
+        return str(await make_deal(db_session, account, name=name, assigned_to_id=ae, currency_code="USD", **columns))
+
+    sales_win = await deal("Sales win", stage="closed_won", value=40000, close_date=today)
+    partner_win = await deal("Partner win", stage="closed_won", value=70000, close_date=today)
+    partner_open = await deal("Partner open", stage="poc_wip", value=90000)
+    partner_new = await deal("Partner new", stage="qualified_lead", value=30000)
+    await insert_row(db_session, "deal_stage_history", deal_id=partner_new, to_stage="qualified_lead", changed_at=_earlier_this_month())
+    for deal_id in (partner_win, partner_open, partner_new):
+        await db_session.execute(text("UPDATE deals SET workspace = 'partner' WHERE id = :d"), {"d": deal_id})
+    await db_session.commit()
+
+    for period in PERIODS:
+        card = (await _page(api, f"/api/v2/plan/people/{ae}", admin, period=period))["ae"]
+        assert card["quarter_booked"] == 40000 and {d["id"] for d in card["quarter_won"]} == {sales_win}
+        assert card["open_pipeline"] == 0
+        assert next(m for m in card["pipeline"] if m["key"] == "new_qualified")["value"] == 0
+        for kind in ("won", "open_qualified", "new_qualified"):
+            listed = await _page(api, "/api/v2/deals", admin, plan=kind, plan_user=str(ae), plan_period=period)
+            found = {c["id"] for column in listed.get("columns", []) for c in column["deals"]} if "columns" in listed else {c["id"] for c in listed["items"]}
+            assert not found & {partner_win, partner_open, partner_new}, kind
+        won = await _page(api, "/api/v2/deals", admin, plan="won", plan_user=str(ae), plan_period=period)
+        assert {c["id"] for column in won.get("columns", []) for c in column["deals"]} == {sales_win} if "columns" in won else {c["id"] for c in won["items"]} == {sales_win}
