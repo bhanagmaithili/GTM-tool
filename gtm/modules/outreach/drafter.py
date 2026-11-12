@@ -27,7 +27,7 @@ from gtm.modules.prompts import versions as prompt_versions
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sales_library import service as library
+from gtm.modules.sales_library import my_templates, service as library
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences import holds as account_holds
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
@@ -154,6 +154,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     # Which version wrote each one, whatever's active by the time it comes back.
     active = await prompt_versions.active_map(session, [prompt_key(draft) for draft in drafts])
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
+    # A rep who switched Personalized on for campaign replies (Sales Library > My templates) has their own wording added.
+    own_words = (await my_templates.for_writers(session, [rep_id])).get(rep_id, {}) if rep_id else {}
     items = []
     learned: dict[str, dict[str, list]] = {}
     for draft in drafts:
@@ -167,7 +169,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             learned[kind] = await rep_learning.for_item(session, rep_id, kind)
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
-            "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
+            "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": my_templates.with_own(prompts.compose(written[VOICE], written[key], template=template), own_words.get(key) if draft.channel in REPLY_CHANNELS else None),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel), draft.workspace),
             **learned[kind], "faq_rule": faq_service.FAQ_RULE, "faqs": await faq_service.for_generation(session, draft.workspace, f"{step.goal or ''} {step.ai_instructions or ''}" if step is not None else None),
         })  # fmt: skip

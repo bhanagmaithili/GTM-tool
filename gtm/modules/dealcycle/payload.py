@@ -25,7 +25,7 @@ from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.outreach.message_check import real_first_name
 from gtm.modules.prompts import versions
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sales_library import service as library
+from gtm.modules.sales_library import my_templates, service as library
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform import account_check, workspace
 from gtm.platform.account_check import Account
@@ -183,6 +183,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     # Which version each draft came from is recorded from this, whatever's active when the answer comes back (spec 33.9).
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
     facts, fx = await library.facts_for_run(session)
+    own_words = await my_templates.for_writers(session, [deal.assigned_to_id, deal.sdr_id])
     since = utc_now_naive() - HISTORY_WINDOW
     data = {
         "event": event,
@@ -202,7 +203,12 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "previous_assessment": state.assessment if state is not None else None,
         "previous_note": state.deal_note if state is not None else None,
         # Who writes each draft, so it's written and signed as them: the SDR for the drafts they send, the AE for the rest.
-        "prompts": {key: {"version": value.version, "text": value.text, "sender": _sender(deal, key, owner, sdr)} for key, value in active.items()},
+        # Someone who switched Personalized on for a kind (Sales Library > My templates) has their own wording added for the drafts they send.
+        "prompts": {
+            key: {"version": value.version, "text": my_templates.with_own(value.text, own_words.get(uuid.UUID(sender["id"]), {}).get(key) if sender else None), "sender": sender}
+            for key, value in active.items()
+            for sender in (_sender(deal, key, owner, sdr),)
+        },
         "sales_library": await library.for_run(session, motion),
         "beacon_facts": facts,
         "fx": fx,

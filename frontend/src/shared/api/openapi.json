@@ -54867,6 +54867,25 @@
         "title": "Template",
         "type": "object"
       },
+      "TemplateChange": {
+        "properties": {
+          "personalized": {
+            "title": "Personalized",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "personalized"
+        ],
+        "title": "TemplateChange",
+        "type": "object"
+      },
       "TemplateOption": {
         "properties": {
           "id": {
@@ -54884,6 +54903,63 @@
           "name"
         ],
         "title": "TemplateOption",
+        "type": "object"
+      },
+      "TemplateView": {
+        "properties": {
+          "default_text": {
+            "description": "The team's default for this kind, from Settings > Prompts. Read-only here.",
+            "title": "Default Text",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "personalized": {
+            "description": "On: the writer follows this rep's wording. Off: the default.",
+            "title": "Personalized",
+            "type": "boolean"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "text": {
+            "description": "This rep's own wording. Empty until they write one.",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "purpose",
+          "default_text",
+          "text",
+          "personalized"
+        ],
+        "title": "TemplateView",
+        "type": "object"
+      },
+      "TemplatesPage": {
+        "properties": {
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateView"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "title": "TemplatesPage",
         "type": "object"
       },
       "TermFound": {
@@ -84853,6 +84929,81 @@
           }
         },
         "summary": "Change Sales Library",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-library/my-templates": {
+      "get": {
+        "description": "Your own wording for each kind of deal-cycle email and campaign reply, beside the team's default.",
+        "operationId": "get_my_templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Templates",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-library/my-templates/{kind}": {
+      "put": {
+        "description": "Save your wording for one kind, and whether the writer follows it (Personalized) or the default.",
+        "operationId": "save_my_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save My Template",
         "tags": [
           "sales-library"
         ]
