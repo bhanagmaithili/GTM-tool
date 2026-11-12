@@ -2290,6 +2290,8 @@ export * from './picklistOptionFlags';
 export * from './picklistOptionHint';
 export * from './picklistOptionItems';
 export * from './pickupCounts';
+export * from './pipelineBucket';
+export * from './pipelineBucketKey';
 export * from './pipelineRead';
 export * from './pipelineSummary';
 export * from './pipelineWrite';

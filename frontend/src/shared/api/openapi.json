@@ -3365,6 +3365,7 @@
             "type": "number"
           },
           "open_pipeline": {
+            "description": "Qualified pipeline whose close date is next quarter.",
             "title": "Open Pipeline",
             "type": "number"
           },
@@ -3381,6 +3382,14 @@
               "$ref": "#/components/schemas/Measure"
             },
             "title": "Pipeline",
+            "type": "array"
+          },
+          "pipeline_buckets": {
+            "description": "Open qualified pipeline by close date: this quarter, next quarter, later, no close date, already past.",
+            "items": {
+              "$ref": "#/components/schemas/PipelineBucket"
+            },
+            "title": "Pipeline Buckets",
             "type": "array"
           },
           "pipeline_needed": {
@@ -3430,6 +3439,11 @@
             ],
             "description": "Where a new AE is in ramp, if they are.",
             "title": "Ramp"
+          },
+          "still_to_close": {
+            "description": "This quarter's quota less what has closed so far.",
+            "title": "Still To Close",
+            "type": "number"
           },
           "waiting": {
             "description": "First meetings waiting on this AE's call.",
@@ -3499,6 +3513,8 @@
           "next_quarter_quota",
           "pipeline_needed",
           "open_pipeline",
+          "still_to_close",
+          "pipeline_buckets",
           "held",
           "waiting"
         ],
@@ -36461,6 +36477,42 @@
           "overdue"
         ],
         "title": "PickupCounts",
+        "type": "object"
+      },
+      "PipelineBucket": {
+        "description": "Open qualified pipeline closing in one window: this quarter, next quarter, later, with no close date, or already past.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "this",
+              "next",
+              "later",
+              "unscheduled",
+              "past"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "amount",
+          "deals"
+        ],
+        "title": "PipelineBucket",
         "type": "object"
       },
       "PipelineRead": {

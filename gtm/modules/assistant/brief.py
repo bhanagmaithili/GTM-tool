@@ -64,7 +64,7 @@ async def _plan(session: AsyncSession, actor: Actor) -> list[str]:
     lines = []
     if card.sdr:
         s = card.sdr
-        lines.append(f"Sales plan ({s.month_label}): {s.points} of {s.quota} points ({pct(s.attainment)}), {s.pending_points} more waiting on AEs' calls; "
+        lines.append(f"Sales plan ({s.month_label}): {s.points} of {s.quota} points ({pct(s.attainment)}), {s.pending_meetings} meetings ({s.pending_points} points) waiting on AEs' calls; "
                      f"activity gate {'met' if s.gate_met else 'not met yet'}.")  # fmt: skip
     if card.ae:
         a = card.ae

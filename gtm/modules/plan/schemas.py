@@ -277,6 +277,15 @@ class HeldMeeting(BaseModel):
     roi_review: bool
 
 
+class PipelineBucket(BaseModel):
+    """Open qualified pipeline closing in one window: this quarter, next quarter, later, with no close date, or already past."""
+
+    key: Literal["this", "next", "later", "unscheduled", "past"]
+    label: str
+    amount: float
+    deals: int
+
+
 class AeCard(BaseModel):
     period: Period
     quarter_label: str
@@ -300,7 +309,9 @@ class AeCard(BaseModel):
     next_quarter_label: str
     next_quarter_quota: float
     pipeline_needed: float = Field(description="The coverage multiple times next quarter's quota.")
-    open_pipeline: float
+    open_pipeline: float = Field(description="Qualified pipeline whose close date is next quarter.")
+    still_to_close: float = Field(description="This quarter's quota less what has closed so far.")
+    pipeline_buckets: list[PipelineBucket] = Field(description="Open qualified pipeline by close date: this quarter, next quarter, later, no close date, already past.")
     held: list[HeldMeeting] = Field(description="Held client meetings in the period, newest first, so an ROI review can be marked.")
     waiting: list[FirstMeeting] = Field(description="First meetings waiting on this AE's call.")
 

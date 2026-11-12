@@ -10,7 +10,7 @@ DEFINITIONS: dict[str, str] = {
     "marked_on_time": "Of the first meetings you decided on in the period, the share you marked qualified or not within the plan's business days. Click to see them.",
     "updated_in_time": "Of your held client meetings in the period, the share where the deal's next step or stage was updated (or notes written) within 24 hours. Click to see the meetings.",
     "roi_reviews": "Held client meetings in the period you marked as an ROI review. Not recorded until you mark one.",
-    "coverage": "Qualified pipeline now divided by next quarter's quota. The plan wants 3x (300%): the more it is above 1x, the safer next quarter's number is. Click to see the deals it is made of.",
+    "coverage": "Qualified pipeline whose close date is next quarter, divided by next quarter's quota. The plan wants 3x (300%): the further above 1x, the safer next quarter's number. Deals with no close date, or closing later, are not in it. Click to see the deals.",
     "new_qualified": "Value of deals that first reached a qualified stage in the period. Click to see the deals.",
-    "open_qualified": "Value of your open deals in qualified stages right now.",
+    "open_qualified": "Value of your open qualified deals whose close date is next quarter. Deals with no close date, a date beyond next quarter or one that has passed are shown separately and count in neither quarter.",
 }
