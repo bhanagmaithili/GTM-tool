@@ -7,6 +7,7 @@ A step is marked sent, seen by Watchtower, only when it is unambiguous: an invit
 and the same person. Anything earlier (the rep had already invited or connected before the step) is not marked: the step says so, and the rep decides."""
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date, datetime, time
 
@@ -19,8 +20,10 @@ from gtm.modules.outreach import fit_hold
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.sequences.models import EnrollmentRecord
 
+log = logging.getLogger(__name__)
 INVITE, CONNECTED = "invite", "connected"
 SOURCE_OF = {INVITE: "sweep", CONNECTED: "connections"}
+COUNT_CONNECT_FOR_INBOUND = False  # Rakesh's call (12 Nov): False = a connection or conversation with no invitation from the rep ever seen marks the step done and counts no connect
 _s, _d = LinkedInSeenRecord, OutreachDraftRecord
 
 
@@ -33,10 +36,24 @@ async def note(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, 
 async def proof(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID) -> tuple[LinkedInSeenRecord | None, LinkedInSeenRecord | None]:
     """(the read that proves this connect step sent, the earlier one that only shows they were already invited or connected). Either may be None."""
     made = (draft.created_at or datetime.min).date()
-    rows = (await session.scalars(select(_s).where(_s.rep_user_id == rep_id, _s.contact_id == draft.contact_id, _s.event_on.is_not(None)).order_by(_s.event_on))).all()
+    rows = list((await session.scalars(select(_s).where(_s.rep_user_id == rep_id, _s.contact_id == draft.contact_id))).all())
+    for row in rows:
+        if row.event_on is None:
+            row.event_on = row.first_seen_at.date()  # a label that could not be read: the day it was first seen (Rakesh: a pending invitation is the connect done)
+    rows.sort(key=lambda row: row.event_on)
     after = next((row for row in rows if row.event_on >= made), None)
     before = next((row for row in reversed(rows) if row.event_on < made), None)
     return after, before
+
+
+async def sweep(session: AsyncSession, now: datetime) -> int:
+    """The minute's pass, isolated: an error in one row is logged and rolled back to its savepoint, and the minute's later work (verify, scheduled held, reminders) goes on."""
+    try:
+        async with session.begin_nested():
+            return await reconcile(session, now)
+    except Exception:  # noqa: BLE001
+        log.exception("couldn't settle LinkedIn steps from kept reads")
+        return 0
 
 
 async def reconcile(session: AsyncSession, now: datetime) -> int:
@@ -61,8 +78,10 @@ async def reconcile(session: AsyncSession, now: datetime) -> int:
             continue
         handled.add((rep_id, draft.contact_id))
         counted = await _counted(session, rep_id, draft.contact_id)  # a connect on file for them (often the read's own backfilled touch): the step is done from it, nothing is counted twice
+        invited = hit.kind == INVITE or await session.scalar(select(_s.id).where(_s.rep_user_id == rep_id, _s.contact_id == draft.contact_id, _s.kind == INVITE).limit(1)) is not None
+        counts = COUNT_CONNECT_FOR_INBOUND or invited or counted is not None  # a connection the rep never asked for (they invited, or only a conversation shows it) is not a connect by the rep
         at = datetime.combine(hit.event_on, time(12)) if hit.event_on < now.date() else hit.last_seen_at
-        if await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", SOURCE_OF[hit.kind], at, now, counted_as=counted):
+        if await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", SOURCE_OF[hit.kind], at, now, counted_as=counted, count=counts):
             done += 1
     await session.flush()
     return done

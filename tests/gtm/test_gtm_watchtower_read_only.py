@@ -584,8 +584,9 @@ async def test_a_member_id_is_never_a_public_address_it_is_matched_by_name_and_c
     assert (done.matched, done.cleared) == (1, 1) and await _status(db_session, step.id) == "sent"  # found by name and company
     saved = await db_session.get(ProspectRecord, contact.id, populate_existing=True)
     assert saved.linkedin_url is None and saved.linkedin_thread_url == THREAD  # the member id was not saved as their address
-    later = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), invites=[SweepInvite(linkedin_url="https://www.linkedin.com/in/dana-lee-123", person_name="Dana Lee", headline="Acme Payroll")]), WORKING)
-    assert later.matched == 0 and (await db_session.get(ProspectRecord, contact.id, populate_existing=True)).linkedin_url is None  # no open step left to match by name
+    assert (await db_session.execute(text("SELECT address_key, kind, contact_id FROM linkedin_learned_address"))).all() == [("/in/acoaab1234567890abcdef", "member_id", contact.id)]  # learned for the rep instead
+    again = MonitorConversation.model_validate({"person_url": member, "person_url_kind": "member_id", "name": "Someone Else", "headline": "x", "thread_url": THREAD})
+    assert (await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[again]), WORKING)).matched == 1  # from then on it matches by that address, whatever the name
 
 
 async def test_a_public_address_wins_over_a_member_id_and_replaces_a_stored_member_id_only_with_a_public_slug(db_session):

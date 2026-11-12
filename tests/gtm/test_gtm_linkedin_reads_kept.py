@@ -110,16 +110,24 @@ async def test_only_prospects_are_kept_never_someone_elses_connection(db_session
     assert (await db_session.scalars(select(LinkedInSeenRecord))).all() == []
 
 
-async def test_a_member_id_conversation_matches_by_exact_unique_name_when_the_rep_sent_something_since_the_step(db_session):
+async def test_a_member_id_conversation_with_an_own_persons_exact_name_becomes_a_suggestion_and_the_reps_yes_settles_it(db_session):
+    from sqlalchemy import select as _select
+
+    from gtm.modules.linkedin_send import suggestions
+    from gtm.modules.linkedin_send.models_match import LinkedInSuggestionRecord
+
     rep = await rep_actor(db_session)
     draft = await _message_step(db_session, rep, "Dana")
     contact = await _contact(db_session, draft)
     name = f"{contact.first_name} {contact.last_name}"
     now = _now()
     member = dict(person_url="https://www.linkedin.com/in/ACoAABcdefghijklmnop", person_url_kind="member_id", person_name=name, observed_at=now.isoformat())
-    nothing = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member)]), now)  # opened, nothing sent
-    assert (nothing.matched, nothing.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
-    done = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member, new_sent=["Thanks Dana"])]), now)
+    first = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member, new_sent=["Thanks Dana"])]), now)
+    assert (first.matched, first.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"  # a name with no company confirmation never settles a step by itself
+    [suggestion] = (await db_session.scalars(_select(LinkedInSuggestionRecord))).all()
+    assert (suggestion.contact_id, suggestion.status) == (contact.id, "pending")
+    await suggestions.answer(db_session, rep.user_id, suggestion.id, "yes", now)  # the rep's answer teaches the CRM the address
+    done = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member, new_sent=["Thanks again"])]), now)
     assert (done.matched, done.cleared) == (1, 1) and await _status(db_session, draft.id) == "sent"
 
 
@@ -164,3 +172,101 @@ async def test_one_invitation_marks_only_the_earliest_connect_step_for_a_person_
     await db_session.flush()
     assert await seen.reconcile(db_session, now) == 1
     assert sorted([await _status(db_session, first.id), await _status(db_session, second.id)]) == ["approved", "sent"]
+
+
+async def test_a_pending_invitation_with_no_readable_label_settles_the_step_from_the_day_it_was_first_seen(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.sweep(db_session, rep.user_id, SweepBody(read_at=now.isoformat(), total=1, read_count=1, source="rep_page", invites=[SweepInvite(linkedin_url=contact.linkedin_url, sent_days_ago=None)]), now)
+    [row] = (await db_session.scalars(select(LinkedInSeenRecord))).all()
+    assert row.event_on is None
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+
+
+async def test_a_connection_the_rep_never_asked_for_marks_the_step_done_and_counts_no_connect(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=now.isoformat(), total=1, read_count=1, source="rep_page", connections=[ConnectionRow(linkedin_url=contact.linkedin_url, connected_label="Connected 3 days ago")]), now)
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+    assert (await db_session.execute(text("SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"), {"c": contact.id})).scalar() == 0  # done, nothing counted for the rep
+
+
+async def test_a_conversation_with_a_prospect_means_connected_and_settles_the_connect_step_without_a_count(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(person_url=contact.linkedin_url, person_url_kind="public", person_name="Dana", new_sent=["hi"], observed_at=now.isoformat())]), now)
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1 and await _status(db_session, draft.id) == "sent"
+
+
+async def test_the_minute_pass_never_raises_so_the_rest_of_the_tick_goes_on(db_session, monkeypatch):
+    async def boom(session, now):
+        raise RuntimeError("one bad row")
+
+    monkeypatch.setattr(seen, "reconcile", boom)
+    assert await seen.sweep(db_session, _now()) == 0
+
+
+async def test_every_read_answers_with_how_many_of_the_reps_steps_still_wait_and_a_connections_read_through_sweep_sent_keeps_its_labels(db_session):
+    rep = await rep_actor(db_session)
+    waiting = await _campaign_step(db_session, rep, "Dana")
+    waiting.status = "approved"
+    other = await _campaign_step(db_session, rep, "Omar")
+    contact = await _contact(db_session, other)
+    now = _now()
+    await db_session.flush()
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=now.isoformat(), total=1, read_count=1, source="connections", invites=[SweepInvite(linkedin_url=contact.linkedin_url, connected_label="Connected 3 days ago")]), now)
+    assert (done.received, done.matched, done.confirmed) == (1, 1, 1)
+    assert done.waiting_now is not None and (done.waiting_now.connect, done.waiting_now.message) == (1, 0)  # Dana's approved connect step still waits; Omar's was settled
+    [row] = (await db_session.scalars(select(LinkedInSeenRecord))).all()
+    assert (row.kind, row.event_on) == ("connected", (now - timedelta(days=3)).date())  # the label made it through /sweep-sent
+    monitor = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[]), now)
+    assert monitor.waiting_now is not None and monitor.waiting_now.connect == 1
+
+
+async def test_a_name_alone_never_matches_a_row_the_rep_has_a_suggestion_for_or_said_no_to_and_never_marks_connected(db_session):
+    from gtm.modules.linkedin_send import suggestions
+    from gtm.modules.watchtower.matching import person_key
+
+    rep = await rep_actor(db_session)
+    draft = await _message_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    name = f"{contact.first_name} {contact.last_name}"
+    now = _now()
+    url = "https://www.linkedin.com/in/ACoAABcdefghijklmnop"
+    key = person_key(url)
+    row = dict(person_url=url, person_url_kind="member_id", person_name=name, new_sent=["hi"], observed_at=now.isoformat())
+
+    # (a) a suggestion is open for that row: the name fallback does not run
+    await suggestions.suggest(db_session, rep.user_id, contact.id, key, "message", now.date(), now)
+    open_one = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**row)]), now)
+    assert (open_one.matched, open_one.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
+    # (a) answered No: still not, on every later read
+    await db_session.execute(text("UPDATE linkedin_suggestion SET status = 'no' WHERE rep_user_id = :r"), {"r": rep.user_id})
+    dismissed = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**row)]), now)
+    assert (dismissed.matched, dismissed.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
+
+    # (b) a different person, no suggestion yet: the name alone still does not settle anything or say they are connected
+    other = await _message_step(db_session, rep, "Omar")
+    contact2 = await _contact(db_session, other)
+    fresh = dict(person_url="https://www.linkedin.com/in/ACoAAzzzzzzzzzzzzzzz", person_url_kind="member_id", person_name=f"{contact2.first_name} {contact2.last_name}", new_sent=["hi"], observed_at=now.isoformat())
+    nothing = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**fresh)]), now)
+    assert (nothing.matched, nothing.cleared) == (0, 0) and await _status(db_session, other.id) == "draft"
+    assert [row.contact_id for row in (await db_session.scalars(select(LinkedInSeenRecord))).all() if row.kind == "connected"] == []

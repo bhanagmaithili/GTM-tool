@@ -20,6 +20,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import linkedin_rules
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
+from gtm.modules.outreach.models import ContactLinkedInLinkRecord as _link
 from gtm.modules.outreach.vocabulary import FINISHED_ACTION
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, stops, timing
@@ -263,12 +264,41 @@ async def advance(session: AsyncSession, run: RunRecord, *, status: str, outcome
         return
     # A step brought back on the side, like a LinkedIn message after an acceptance, ends by itself: the campaign has already moved past it.
     if run.step_number < (enrollment.current_step or 0):
+        # The next message that waited on the same acceptance comes back, one at a time as each earlier one ends.
+        await bring_back_waiting(session, enrollment, after=run, now=at)
         return
     conf = await settings(session)
     if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
         await end(session, enrollment, reason, now=at)
         return
     await schedule_next(session, enrollment, after=run.step_number, base=at, conf=conf)
+
+
+async def bring_back_waiting(session: AsyncSession, enrollment: EnrollmentRecord, *, now: datetime, after: RunRecord | None = None) -> bool:
+    """The earliest LinkedIn message of this campaign still waiting on an acceptance comes back as a waiting step with a draft on Review & send.
+
+    ``after`` is None when they have just accepted: it is due now. Otherwise it's the message that has just ended, and the next one falls due its own wait after that, as any follow-up does.
+    Only for someone who has accepted. The rep still approves it."""
+    query = select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status == "skipped", RunRecord.outcome == linkedin_rules.WAITING_ACCEPT)
+    run = await session.scalar(query.order_by(RunRecord.step_number).limit(1))
+    step = await session.get(StepRecord, run.step_id) if run is not None and run.step_id else None
+    contact, account, sender = await person(session, enrollment)
+    if run is None or step is None or contact is None:
+        return False
+    if after is not None:
+        accepted = await session.scalar(select(_link.id).where(
+            _link.contact_id == contact.id, _link.user_id == enrollment.sender_id,
+            _link.status.in_(linkedin_rules.CONNECTED_OR_LATER)).limit(1))  # fmt: skip
+        if accepted is None:
+            return False
+    conf = await settings(session)
+    due = now
+    if after is not None:
+        sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+        due = timing.due_after(now, step.wait_amount, step.wait_unit, timing.zone(enrollment.timezone, conf["workspace_timezone"]), window_of(conf, sequence, enrollment.timezone))
+    run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, due, now
+    session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
+    return True
 
 
 async def complete_task(session: AsyncSession, task_id: uuid.UUID, *, contact_id: uuid.UUID | None = None, outcome: str | None = None) -> bool:

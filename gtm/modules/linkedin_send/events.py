@@ -9,16 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, REPLY, WITHDRAWN
-from gtm.modules.outreach import linkedin_rules, linkedin_touch, making, replies
+from gtm.modules.outreach import linkedin_touch, replies
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, inbound
-from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.watchtower.matching import contacts_by_person, person_key, when
-from gtm.platform.identity import UserRecord
 
 _e = EnrollmentRecord
 _ACCEPTED_FROM = ("none", "sent", "inmail")
@@ -32,19 +30,13 @@ async def _is_new(session: AsyncSession, rep_id: uuid.UUID, external_id: str, ki
 
 
 async def _next_message_due(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, now: datetime) -> bool:
-    """The earliest message step that was waiting on this acceptance comes back, due now, on Review & send. The rep still approves it."""
+    """Of each campaign's messages that waited on this acceptance, the earliest comes back due now, on Review & send, and the rest follow one by one as each earlier one ends (engine.advance).
+    The rep still approves it."""
     enrollments = (await session.scalars(select(_e).where(_e.contact_id == contact.id, _e.sender_id == rep_id, _e.status == "active"))).all()
+    brought = False
     for enrollment in enrollments:
-        run = await session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status == "skipped", RunRecord.outcome == linkedin_rules.WAITING_ACCEPT).order_by(RunRecord.step_number).limit(1))
-        step = await session.get(StepRecord, run.step_id) if run is not None and run.step_id else None
-        if run is None or step is None:
-            continue
-        run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, now, now
-        account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
-        sender = await session.get(UserRecord, rep_id)
-        session.add(making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=engine.merge_values(contact, account, sender), conf=await engine.settings(session), now=now))
-        return True
-    return False
+        brought = await engine.bring_back_waiting(session, enrollment, now=now) or brought
+    return brought
 
 
 async def _accepted(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, at: datetime, now: datetime) -> None:

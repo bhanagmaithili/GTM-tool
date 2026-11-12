@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import fit_hold, waiting
-from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, WAITING_ACCEPT
+from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, NOT_ACCEPTED, WAITING_ACCEPT
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.pause_models import CampaignPauseRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
@@ -39,6 +39,8 @@ _ai_steps = table("outreach_steps", column("sequence_id", UUID), column("step_nu
                   column("status", String))  # fmt: skip
 
 WAITING_ACCEPT_LABEL = "Waiting for acceptance"
+QUEUED_BEHIND_LABEL = "After the earlier message"
+NOT_ACCEPTED_LABEL = "Not accepted after 30 days"
 
 
 async def _side_tasks(session: AsyncSession, enrollment_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID | None], Any]:
@@ -50,18 +52,18 @@ async def _side_tasks(session: AsyncSession, enrollment_ids: list[uuid.UUID]) ->
     return {(row.enrollment_id, row.step_id): row for row in rows}
 
 
-async def _waiting_on_them(session: AsyncSession, enrollments: list[EnrollmentRecord]) -> set[uuid.UUID]:
-    """The open campaigns whose person hasn't accepted their sender yet. A message stored as waiting on an acceptance only still is in these: once they accept, the first comes back and any others stay skipped."""
+async def _waiting_on_them(session: AsyncSession, enrollments: list[EnrollmentRecord]) -> dict[uuid.UUID, bool]:
+    """The open campaigns, and whether their person has accepted their sender. A message stored as waiting on an acceptance still is in any of them: until they accept, it waits for that; after, it waits behind the earlier message that came back."""
     running = [e for e in enrollments if e.status in OPEN_ENROLLMENT]
     if not running:
-        return set()
+        return {}
     _l = ContactLinkedInLinkRecord
     links = await session.execute(select(_l.contact_id, _l.user_id).where(_l.contact_id.in_([e.contact_id for e in running]), _l.status.in_(CONNECTED_OR_LATER)))
     accepted = {(link.contact_id, link.user_id) for link in links}
-    return {e.id for e in running if (e.contact_id, e.sender_id) not in accepted}
+    return {e.id: (e.contact_id, e.sender_id) in accepted for e in running}
 
 
-def _as_seen(run: RunRecord, task: Any | None, waiting_on_them: set[uuid.UUID]) -> str:
+def _as_seen(run: RunRecord, task: Any | None, waiting_on_them: dict[uuid.UUID, bool]) -> str:
     """Two kinds of step are stored as skipped so they don't hold up the emails after them, yet aren't finished. A manual LinkedIn step follows its task, and a message waits for the acceptance."""
     if run.outcome == WAITING_ACCEPT and run.enrollment_id in waiting_on_them:
         return "waiting"
@@ -70,12 +72,14 @@ def _as_seen(run: RunRecord, task: Any | None, waiting_on_them: set[uuid.UUID]) 
     return {"completed": "done", "dismissed": "skipped"}.get(task.status, "waiting")
 
 
-def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], waiting_on_them: set[uuid.UUID], reviewed: bool = False, task: Any | None = None, written: dict[uuid.UUID, str] | None = None) -> RunView:
+def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], waiting_on_them: dict[uuid.UUID, bool], reviewed: bool = False, task: Any | None = None, written: dict[uuid.UUID, str] | None = None) -> RunView:
     kind = run.kind if run else step.kind if step else "task"
     status = _as_seen(run, task, waiting_on_them) if run else "planned"
     beside = bool(run and run.outcome == MANUAL_TASK and task is not None)
     # It has no date of its own: it comes back on the day they accept.
     on_them = bool(run and run.outcome == WAITING_ACCEPT and status == "waiting")
+    queued = on_them and waiting_on_them.get(run.enrollment_id, False)
+    ended_unanswered = bool(run and run.outcome == NOT_ACCEPTED)
     subject = body = None
     if kind == "email":
         if run and (run.body or run.subject):
@@ -91,7 +95,7 @@ def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, value
     open_email = kind == "email" and status in ("scheduled", "waiting", "attention", "planned")
     return RunView(
         id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
-        status_label=WAITING_ACCEPT_LABEL if on_them else RUN_STATUSES.get(status, "Coming up"), summary=render(summarize(step, number == 1), values)[0] if step else KINDS.get(kind, kind),
+        status_label=NOT_ACCEPTED_LABEL if ended_unanswered else QUEUED_BEHIND_LABEL if queued else WAITING_ACCEPT_LABEL if on_them else RUN_STATUSES.get(status, "Coming up"), summary=render(summarize(step, number == 1), values)[0] if step else KINDS.get(kind, kind),
         due_at=run.due_at if run and not on_them else None, done_at=(task.completed_at if beside else run.done_at) if run and not on_them else None, subject=subject, body=body, attention=run.attention if run else None,
         outcome=run.outcome if run else None, task_id=(task.id if beside else run.task_id) if run else None, can_edit=not reviewed and bool(run) and open_email,
         can_send=not reviewed and bool(run) and kind == "email" and status in ("waiting", "attention"),
