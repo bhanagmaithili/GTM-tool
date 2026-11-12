@@ -1,3 +1,4 @@
+import { DrillFilterChip } from "@/features/analytics/journey/DrillFilterChip";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { UsersRound } from "lucide-react";
@@ -216,6 +217,11 @@ export function ProspectsPage() {
         <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.view_only)} />
       </ViewTabs>
       <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} zones={zoneCounts.data} />
+      {state.drill ? (
+        <div className="px-4 pt-3 md:px-6">
+          <DrillFilterChip filter={state.drill} total={prospects.data ? total : undefined} onClear={() => update({ drill: null })} />
+        </div>
+      ) : null}
       {rep && calls ? (
         <div className="px-4 pt-3 md:px-6">
           <NoNumber people={noNumber} onFound={() => void prospects.refetch()} />

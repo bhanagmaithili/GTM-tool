@@ -1,7 +1,9 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ArrowRight, Layers, Route, Sparkles } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+
+import { dealsLink } from "@/features/plan/planFilter";
 
 import { useGetAnalyticsMine } from "@/shared/api/generated/analytics/analytics";
 import { cn } from "@/shared/lib/cn";
@@ -11,6 +13,8 @@ import { compactMoney } from "../charts/delta";
 import { StatTile } from "../charts/StatTile";
 import { stageLabel } from "../labels";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
+import { drillLink } from "./drillFilter";
+import { MineActivityList } from "./MineActivityList";
 import { CardTitle } from "./CardTitle";
 import { FunnelRows } from "./FunnelRows";
 import { MomentumBar } from "./MomentumBar";
@@ -19,6 +23,7 @@ const WEEK = 7;
 
 /** One rep's own page: what they did, what came back, what's waiting on them, and where their deals stand. Nobody else's numbers. */
 export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNode }) {
+  const [params, setParams] = useSearchParams();
   const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   if (mine.isLoading) return <Skeleton className="h-96" />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
@@ -26,6 +31,19 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
   const me = d.activity;
   const ae = d.role === "ae";
   // Targets are weekly, so they only sit beside a week's numbers.
+  // Calls and emails open their list under the tiles, from the link's ?list=, so it can be shared.
+  const list = params.get("list") === "calls" || params.get("list") === "emails" ? (params.get("list") as "calls" | "emails") : null;
+  const openList = (kind: "calls" | "emails" | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (kind) next.set("list", kind);
+        else next.delete("list");
+        return next;
+      },
+      { replace: true },
+    );
+  const steps = d.steps.map((step) => ({ ...step, to: drillLink(step.key, scope, step.count) }));
   const weekly = scope.windowDays === WEEK && !scope.from ? d.targets : null;
   return (
     <div data-tour="analytics-mine" className={cn("flex flex-col gap-5 transition-opacity", mine.isPlaceholderData && "opacity-60")}>
@@ -33,30 +51,31 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Quota this quarter" value={compactMoney(d.attainment.quota)} detail={`${compactMoney(d.attainment.closed)} closed`} hint="Your first-year ACV quota for the current fiscal quarter, from the sales plan." />
           <StatTile label="Attainment" value={`${Math.round(d.attainment.attainment ?? 0)}%`} hint="First-year ACV you closed this quarter as a percent of your quota." />
-          <StatTile label="Qualified pipeline" value={compactMoney(d.attainment.pipeline)} detail={`of ${compactMoney(d.attainment.pipeline_goal)} goal`} hint="Your open deals in qualified stages today, whatever their close date, against the goal: 3 times this quarter's quota." />
-          <StatTile label="Coverage" value={`${Math.round(d.attainment.coverage ?? 0)}%`} hint="Qualified pipeline as a percent of the goal (3 times this quarter's quota). 100% means you hold the pipeline the plan asks for." />
+          <StatTile label="Qualified pipeline" to={d.attainment.pipeline > 0 ? dealsLink("pipeline_this", "", "quarter") : undefined} value={compactMoney(d.attainment.pipeline)} detail={`of ${compactMoney(d.attainment.pipeline_goal)} goal`} hint="Your open deals in qualified stages today, whatever their close date, against the goal: 3 times this quarter's quota." />
+          <StatTile label="Coverage" to={(d.attainment.coverage ?? 0) > 0 ? dealsLink("pipeline_next", "", "quarter") : undefined} value={`${Math.round(d.attainment.coverage ?? 0)}%`} hint="Qualified pipeline as a percent of the goal (3 times this quarter's quota). 100% means you hold the pipeline the plan asks for." />
         </div>
       ) : null}
       {bar ? <div className="-mx-4 md:-mx-6">{bar}</div> : null}
       <div className={cn("grid grid-cols-2 gap-3", ae ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5")}>
-        <StatTile label="People reached" value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} hint="People on your accounts that you called, emailed or messaged on LinkedIn in the period." />
-        <StatTile label="Calls" value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} hint="Calls you made in the period; connected ones are the calls someone answered." />
-        <StatTile label="Emails" value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
-        <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
+        <StatTile label="People reached" to={drillLink("people_reached", scope, me.reached)} value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} hint="People on your accounts that you called, emailed or messaged on LinkedIn in the period." />
+        <StatTile label="Calls" onOpen={me.calls > 0 ? () => openList(list === "calls" ? null : "calls") : undefined} value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} hint="Calls you made in the period; connected ones are the calls someone answered." />
+        <StatTile label="Emails" onOpen={me.emails > 0 ? () => openList(list === "emails" ? null : "emails") : undefined} value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
+        <StatTile label="Responded" to={drillLink("people_responded", scope, me.responded)} value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
         {ae ? (
           <>
-            <StatTile label="New meetings" value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
-            <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} hint="Accounts whose first meeting (discovery or demo) first happened in the period, on deals you own." />
+            <StatTile label="New meetings" to={drillLink("new_meetings", scope, me.new_meetings)} value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
+            <StatTile label="Demos held" to={drillLink("demo_done", scope, me.demos)} value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} hint="Accounts whose first meeting (discovery or demo) first happened in the period, on deals you own." />
           </>
         ) : (
-          <StatTile label="Meetings booked" value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
+          <StatTile label="Meetings booked" to={drillLink("meeting", scope, me.booked)} value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
         )}
       </div>
+      {list ? <MineActivityList kind={list} scope={scope} onClose={() => openList(null)} /> : null}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="min-w-0">
           <CardHeader title={<CardTitle icon={<Route aria-hidden className="size-4 text-fg-muted" />}>Your accounts · {scopeLabel(scope)}</CardTitle>} />
           <div className="pb-2">
-            <FunnelRows steps={d.steps} showNow={false} />
+            <FunnelRows steps={steps} showNow={false} />
           </div>
         </Card>
         <div className="flex min-w-0 flex-col gap-5">

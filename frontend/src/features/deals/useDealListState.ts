@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { drillQuery, readDrillFilter, writeDrillFilter, type DrillFilter } from "@/features/analytics/journey/drillFilter";
 import { planQuery, readPlanFilter, writePlanFilter, type PlanFilter } from "@/features/plan/planFilter";
 import type { ListDealsParams } from "@/shared/api/generated/model";
 
@@ -34,6 +35,8 @@ export interface DealListState extends Record<ListField, string[]>, Record<Toggl
   sort: DealSort;
   /** The deals behind a Quota figure, from its link. */
   plan: PlanFilter | null;
+  /** The deals behind a figure on My numbers, from its link. */
+  drill: DrillFilter | null;
 }
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -68,6 +71,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): DealListState {
     close_month: params.get("close_month") ?? "",
     sort: sort && SORTS.has(sort) ? sort : "stage",
     plan: readPlanFilter(params),
+    drill: readDrillFilter(params),
   };
 }
 
@@ -80,7 +84,7 @@ function serialize(state: DealListState, defaultMine: boolean): URLSearchParams 
   for (const toggle of TOGGLES) if (state[toggle]) params.set(toggle, "1");
   if (state.close_month) params.set("close_month", state.close_month);
   if (state.sort !== "stage") params.set("sort", state.sort);
-  return writePlanFilter(params, state.plan);
+  return writeDrillFilter(writePlanFilter(params, state.plan), state.drill);
 }
 
 export function toQuery(state: DealListState): ListDealsParams {
@@ -91,16 +95,17 @@ export function toQuery(state: DealListState): ListDealsParams {
     ...(state.mine ? { mine: true } : {}),
     ...(state.close_month ? { close_month: state.close_month } : {}),
     ...planQuery(state.plan),
+    ...drillQuery(state.drill),
     ...Object.fromEntries(TOGGLES.filter((toggle) => state[toggle]).map((toggle) => [toggle, true])),
     tz: TIME_ZONE,
   };
 }
 
 /** The parts of the state a saved view keeps: the filters, My/All and the sort, not the search or board/table. */
-export type DealFilters = Omit<DealListState, "view" | "q" | "plan">;
+export type DealFilters = Omit<DealListState, "view" | "q" | "plan" | "drill">;
 
 export function filtersOf(state: DealListState): DealFilters {
-  const { view: _view, q: _q, plan: _plan, ...filters } = state;
+  const { view: _view, q: _q, plan: _plan, drill: _drill, ...filters } = state;
   return filters;
 }
 
@@ -111,6 +116,7 @@ export function noFilters(): Partial<DealListState> {
     ...(Object.fromEntries(TOGGLES.map((toggle) => [toggle, false])) as Record<Toggle, boolean>),
     close_month: "",
     plan: null,
+    drill: null,
   };
 }
 
@@ -149,7 +155,7 @@ export function useDealListState({ defaultMine }: { defaultMine: boolean }) {
   }, [defaultMine, keepOpenDeal, setParams, state.mine, state.sort, state.view]);
 
   const hasFilters =
-    Boolean(state.q || state.close_month || state.plan) || LIST_FIELDS.some((field) => state[field].length > 0) || TOGGLES.some((toggle) => state[toggle]);
+    Boolean(state.q || state.close_month || state.plan || state.drill) || LIST_FIELDS.some((field) => state[field].length > 0) || TOGGLES.some((toggle) => state[toggle]);
   const query = useMemo(() => toQuery(state), [state]);
 
   return { state, update, reset, query, hasFilters };

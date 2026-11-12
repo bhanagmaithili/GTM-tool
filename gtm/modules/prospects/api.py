@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.analytics import drill_links
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail
@@ -75,8 +77,14 @@ async def prospect_filters(
     campaign: Annotated[Literal["in"] | None, Query(description="In a sequence right now.")] = None,
     zone: Annotated[list[str], Query(description="Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.")] = [],
     working_now: Annotated[bool, Query(description="A weekday, 08:00 to 17:30 where they are.")] = False,
+    drill: Annotated[str | None, Query(description="A figure on My numbers: the people behind it (see analytics/drill.py).")] = None,
+    drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
+    drill_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, unless drill_from is set.")] = 7,
+    drill_from: date | None = None,
+    drill_to: date | None = None,
 ) -> ProspectFilters:
     """Search ignores "mine": a rep can find any prospect before claiming it."""
+    behind = await drill_links.optional_ids(session, actor, "people", drill, drill_user, drill_days, drill_from, drill_to)
     matched = await zones.matching(session, tuple(zone), working_now, utc_now_naive())
     return ProspectFilters(
         q=q,
@@ -112,6 +120,8 @@ async def prospect_filters(
         zone_names=matched[0] if matched else None,
         zone_unknown=bool(matched and matched[1]),
         viewer=actor,
+        ids=(tuple(behind) or (uuid.UUID(int=0),)) if behind is not None else (),
+        drilled=behind is not None,
     )
 
 

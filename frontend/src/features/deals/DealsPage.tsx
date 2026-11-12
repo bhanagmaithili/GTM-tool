@@ -1,3 +1,4 @@
+import { DrillFilterChip } from "@/features/analytics/journey/DrillFilterChip";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Download, KanbanSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -142,6 +143,11 @@ export function DealsPage() {
       {state.plan ? (
         <div className="px-4 pt-3 md:px-6">
           <PlanFilterChip filter={state.plan} labels={DEAL_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={items ? total : undefined} noun="deal" onClear={() => update({ plan: null })} />
+        </div>
+      ) : null}
+      {state.drill ? (
+        <div className="px-4 pt-3 md:px-6">
+          <DrillFilterChip filter={state.drill} total={items ? total : undefined} onClear={() => update({ drill: null })} />
         </div>
       ) : null}
       <PipelineSummary

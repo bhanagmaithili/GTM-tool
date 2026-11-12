@@ -1,0 +1,73 @@
+import type { AnalyticsScope } from "../useAnalyticsScope";
+import { scopeLabel } from "../useAnalyticsScope";
+
+/** A figure on My numbers as a list on the Accounts, Prospects or Deals page: which figure, whose, and the period, all in the URL so it can be shared. */
+export interface DrillFilter {
+  key: string;
+  user: string;
+  days: number;
+  from: string;
+  to: string;
+}
+
+export type DrillPage = "accounts" | "prospects" | "deals";
+
+const KEYS = ["drill", "drill_user", "drill_days", "drill_from", "drill_to"] as const;
+
+/** Every figure that opens a list, the page it opens and what the chip calls it. The server holds the same keys (gtm/modules/analytics/drill.py). */
+export const DRILLS: Record<string, { page: DrillPage; label: string; noun: string }> = {
+  assigned: { page: "accounts", label: "Given to an SDR", noun: "account" },
+  prospected: { page: "accounts", label: "Prospected", noun: "account" },
+  reached: { page: "accounts", label: "Accounts reached", noun: "account" },
+  responded: { page: "accounts", label: "Accounts that responded", noun: "account" },
+  meeting: { page: "deals", label: "Meetings booked", noun: "deal" },
+  demo_done: { page: "deals", label: "Demos held", noun: "deal" },
+  qualified: { page: "deals", label: "Qualified", noun: "deal" },
+  poc: { page: "deals", label: "POC", noun: "deal" },
+  commercial: { page: "deals", label: "Commercial", noun: "deal" },
+  won: { page: "deals", label: "Won", noun: "deal" },
+  new_meetings: { page: "deals", label: "New meetings", noun: "deal" },
+  people_reached: { page: "prospects", label: "People reached", noun: "person" },
+  people_responded: { page: "prospects", label: "People who responded", noun: "person" },
+};
+
+export function readDrillFilter(params: URLSearchParams): DrillFilter | null {
+  const key = params.get("drill");
+  if (!key || !DRILLS[key]) return null;
+  const days = Number(params.get("drill_days"));
+  return { key, user: params.get("drill_user") ?? "", days: Number.isFinite(days) && days > 0 ? Math.floor(days) : 7, from: params.get("drill_from") ?? "", to: params.get("drill_to") ?? "" };
+}
+
+export function writeDrillFilter(params: URLSearchParams, filter: DrillFilter | null): URLSearchParams {
+  for (const key of KEYS) params.delete(key);
+  if (filter) {
+    params.set("drill", filter.key);
+    if (filter.user) params.set("drill_user", filter.user);
+    if (filter.from && filter.to) {
+      params.set("drill_from", filter.from);
+      params.set("drill_to", filter.to);
+    } else params.set("drill_days", String(filter.days));
+  }
+  return params;
+}
+
+/** The same filter as query parameters for the list endpoints. */
+export function drillQuery(filter: DrillFilter | null): { drill?: string; drill_user?: string; drill_days?: number; drill_from?: string; drill_to?: string } {
+  if (!filter) return {};
+  const custom = filter.from && filter.to;
+  return { drill: filter.key, ...(filter.user ? { drill_user: filter.user } : {}), ...(custom ? { drill_from: filter.from, drill_to: filter.to } : { drill_days: filter.days }) };
+}
+
+/** The link a figure on My numbers opens: its page, everyone's rows (the list is the figure's own, not the viewer's), and the figure's period. Nothing for a figure with no list or a zero. */
+export function drillLink(key: string, scope: Pick<AnalyticsScope, "windowDays" | "from" | "to">, count: number): string | undefined {
+  const drill = DRILLS[key];
+  if (!drill || !(count > 0)) return undefined;
+  const filter: DrillFilter = { key, user: "", days: scope.windowDays, from: scope.from, to: scope.to };
+  const base = new URLSearchParams({ mine: "0", ...(drill.page === "deals" ? { view: "table" } : {}) });
+  return `/${drill.page}?${writeDrillFilter(base, filter).toString()}`;
+}
+
+export function describeDrill(filter: DrillFilter): string {
+  const when = scopeLabel({ windowDays: filter.days, from: filter.from, to: filter.to, reps: [], geo: [] });
+  return `${DRILLS[filter.key]?.label ?? filter.key} · ${when}`;
+}

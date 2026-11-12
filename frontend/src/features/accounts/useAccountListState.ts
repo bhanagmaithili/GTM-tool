@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { drillQuery, readDrillFilter, writeDrillFilter, type DrillFilter } from "@/features/analytics/journey/drillFilter";
 import { termsOf } from "@/features/prospects/searchTerms";
 import type {
   ListAccountsParams,
@@ -57,6 +58,8 @@ export interface AccountListState extends Record<ListField, string[]> {
   batch: string;
   sort: ListAccountsSort;
   page: number;
+  /** The accounts behind a figure on My numbers, from its link. */
+  drill: DrillFilter | null;
 }
 
 export const DEFAULT_SORT: ListAccountsSort = "recent";
@@ -120,6 +123,7 @@ function parse(
     batch: params.get("batch") ?? "",
     sort: sortFrom(params.get("sort")),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
+    drill: readDrillFilter(params),
   };
 }
 
@@ -145,7 +149,7 @@ function serialize(
     state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
-  return params;
+  return writeDrillFilter(params, state.drill);
 }
 
 /** No filters at all: what a view is applied to when working out its count. */
@@ -154,10 +158,10 @@ export function blankListState(): AccountListState {
 }
 
 /** What a saved view keeps: everything but the search, which view it's on, and the page. */
-export type AccountFilters = Omit<AccountListState, "q" | "view" | "page">;
+export type AccountFilters = Omit<AccountListState, "q" | "view" | "page" | "drill">;
 
 export function filtersOf(state: AccountListState): AccountFilters {
-  const { q: _q, view: _view, page: _page, ...filters } = state;
+  const { q: _q, view: _view, page: _page, drill: _drill, ...filters } = state;
   return filters;
 }
 
@@ -193,6 +197,7 @@ export function toQuery(
     ...(state.pmin ? { prospects_min: Number(state.pmin) } : {}),
     ...(state.pmax ? { prospects_max: Number(state.pmax) } : {}),
     ...(state.batch ? { batch_id: state.batch } : {}),
+    ...drillQuery(state.drill),
     ...(withPaging
       ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE }
       : {}),
@@ -252,6 +257,6 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
     query,
     filters,
     filterCount,
-    hasFilters: filterCount > 0 || Boolean(state.q),
+    hasFilters: filterCount > 0 || Boolean(state.q || state.drill),
   };
 }

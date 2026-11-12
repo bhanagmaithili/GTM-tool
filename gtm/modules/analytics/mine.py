@@ -4,10 +4,9 @@ from __future__ import annotations
 import uuid
 from collections import Counter
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.analytics import accounts_view, funnel as funnel_view, meeting_counts, prospecting_view, reach as reach_rules
+from gtm.modules.analytics import accounts_view, drill, funnel as funnel_view, meeting_counts, prospecting_view, reach as reach_rules
 from gtm.modules.analytics import milestones as steps
 from gtm.modules.analytics import roster as team
 from gtm.modules.analytics.activity_view import activity_row, overdue_tasks, waiting_drafts, weekly_targets
@@ -15,27 +14,28 @@ from gtm.modules.analytics.deals_view import momentum_of, stage_rows
 from gtm.modules.analytics.facts import DealFact
 from gtm.modules.analytics.funnel import many
 from gtm.modules.analytics.journey_schemas import MineAnswer, MyAttainment, Waiting
-from gtm.modules.analytics.journey_tables import plan_people, users
 from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.plan import attainment
 
 
 async def mine(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, me: uuid.UUID) -> MineAnswer:
-    plan_role = await session.scalar(select(plan_people.c.plan_role).where(plan_people.c.user_id == me, plan_people.c.active.is_(True)))
-    person = (await session.execute(select(users.c.name, users.c.role).where(users.c.id == me))).one()
-    role = plan_role or person.role or ""
+    person = await drill.who(session, me)
+    role = person.role
     ae = role == "ae"
-    member = team.Member(me, person.name or "", role)
+    member = team.Member(me, person.name, role)
     reach = await reach_rules.load(session, window.start, window.end, stages)
     items = await steps.milestones(session, facts)
     meetings = await meeting_counts.counts(session, window, facts, stages)
     overdue, drafts = await overdue_tasks(session), await waiting_drafts(session)
     activity = activity_row(member, reach, items, window, meetings, overdue, drafts)
+    live = await drill.live_accounts(session)
+    # The people tiles count the people the Prospects page can list: those at accounts that still exist.
+    activity.reached, activity.responded = len(drill.people_ids(reach, me, "reached", live)), len(drill.people_ids(reach, me, "responded", live))
 
     credit = [(me, role)]
     counted = await funnel_view._account_counts(session, window, [me], set())
-    rows = funnel_view.build_steps(counted=counted, sourced=None, reach=reach, reps=[me], items=items, window=window, credit=credit, now={})
+    rows = funnel_view.build_steps(counted=counted, sourced=None, reach=reach, reps=[me], items=items, window=window, credit=credit, now={}, live=live)
     # An AE's page starts where their work starts; being given to an SDR isn't it.
     rows = [row for row in rows if row.key != "new_accounts" and not (ae and row.key == "assigned")]
 
