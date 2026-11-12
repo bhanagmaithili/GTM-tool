@@ -3,6 +3,11 @@ import type { TagColor } from "@/shared/ui";
 /** Tag colours for the statuses the API labels (gtm.modules.sequences.vocabulary). */
 export const SEQUENCE_COLOR: Record<string, TagColor> = { draft: "gray", active: "green", paused: "amber", archived: "gray" };
 export const ENROLLMENT_COLOR: Record<string, TagColor> = { active: "blue", paused: "amber", completed: "green", stopped: "gray", removed: "gray" };
+/** Someone who hasn't started for a reason other than room (the row's waiting_note says which): "Waiting for room" only ever means room. */
+export const NOT_STARTED = "Not started";
+/** What a person's status reads as, and its colour: the API's label, except for someone held back from starting by something other than room. */
+export const enrollmentTag = (row: { status: string; status_label: string; waiting_note?: string | null }): { label: string; color: TagColor } =>
+  row.status === "queued" && row.waiting_note ? { label: NOT_STARTED, color: "amber" } : { label: row.status_label, color: ENROLLMENT_COLOR[row.status] ?? "gray" };
 export const RUN_COLOR: Record<string, TagColor> = {
   planned: "gray",
   scheduled: "gray",

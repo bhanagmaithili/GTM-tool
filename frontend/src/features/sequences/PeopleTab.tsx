@@ -19,7 +19,7 @@ import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/forma
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Pagination, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
-import { ENROLLMENT_COLOR, toneOf } from "./labels";
+import { enrollmentTag, toneOf } from "./labels";
 import { MissingData, type Missing } from "./MissingData";
 import { ValidateFlagged } from "./ValidateFlagged";
 
@@ -39,7 +39,7 @@ function RowActions({ row, reviewed, onDone }: { row: PersonRow; reviewed: boole
   const pause = usePauseEnrollment(options);
   const resume = useResumeEnrollment(options);
   const remove = useRemoveEnrollment(options);
-  // Waiting for room is still in the campaign: it can be taken out, so they can go into another one. Pausing is for those already running.
+  // Someone who hasn't started (waiting for room, or held back by something else) is still in the campaign: they can be taken out, so they can go into another one. Pausing is for those already running.
   if (row.status !== "active" && row.status !== "paused" && row.status !== "queued") return null;
   const name = row.prospect.name;
   return (
@@ -119,9 +119,10 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
         header: "Status",
         cell: ({ row: { original: r } }) => (
           <span className="flex flex-col items-start gap-0.5">
-            <Tag color={ENROLLMENT_COLOR[r.status] ?? "gray"} dot>
-              {r.status_label}
+            <Tag color={enrollmentTag(r).color} dot>
+              {enrollmentTag(r).label}
             </Tag>
+            {r.status === "queued" && r.waiting_note ? <span className="max-w-72 whitespace-normal text-xs text-fg-subtle">{r.waiting_note}</span> : null}
             {r.stop_label ? <span className="text-xs text-fg-subtle">{r.stop_label}</span> : null}
           </span>
         ),

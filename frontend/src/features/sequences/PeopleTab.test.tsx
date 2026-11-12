@@ -73,4 +73,16 @@ describe("a campaign's people", () => {
     expect(await screen.findByRole("menuitem", { name: /Take out of the sequence/ })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Pause/ })).toBeNull();
   });
+
+  it("someone who hasn't started for another reason reads Not started with the reason, and only room reads Waiting for room", async () => {
+    const row = (id: string, waiting_note: string | null) => ({ enrollment_id: id, status: "queued", status_label: "Waiting for room", waiting_note, prospect: { id: `p-${id}`, name: `Person ${id}` }, step: 0, total: 3, enrolled_at: "2026-11-10T10:00:00", sender: null });
+    api.people.mockReturnValue({ data: { items: [row("a", "Acme is marked Not a fit."), row("b", null)], counts: detail.people }, isLoading: false });
+    show();
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    expect(screen.getByText("Acme is marked Not a fit.")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for room")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Person a" }));
+    expect(await screen.findByRole("menuitem", { name: /Take out of the sequence/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Pause/ })).toBeNull();
+  });
 });

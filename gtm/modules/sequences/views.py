@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.outreach import fit_hold
+from gtm.modules.outreach import fit_hold, waiting
 from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, WAITING_ACCEPT
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.pause_models import CampaignPauseRecord
@@ -31,6 +31,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _ai = table("outreach_sequences", column("id", UUID), column("contact_id", UUID), column("created_at"), column("subject_1", Text),
             column("email_1", Text), column("subject_2", Text), column("email_2", Text), column("subject_3", Text), column("email_3", Text))  # fmt: skip
@@ -197,6 +198,8 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
     totals = dict((await session.execute(select(StepRecord.version_id, func.count()).where(
         StepRecord.version_id.in_({e.version_id for e, _c, _a in rows if e.version_id})).group_by(StepRecord.version_id))).all()) if rows else {}  # fmt: skip
     senders = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({e.sender_id for e, _c, _a in rows if e.sender_id})))).all()) if rows else {}
+    # Why each person on this page who hasn't started hasn't, when it isn't room: the same rule as Review & send, for the page's queued rows only.
+    why = await waiting.reasons(session, utc_now_naive(), [(e.id, a.name if a else None, c.company_id, sequence.status, sequence.name, e.start_after) for e, c, a in rows if e.status == "queued"], actor.user_id)
     counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id, who)).items() if k in PeopleCounts.model_fields})
     items = []
     for enrollment, contact, account in rows:
@@ -204,7 +207,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
         items.append(PersonRow(
             enrollment_id=enrollment.id, prospect=PersonRef(id=contact.id, name=" ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"),
             title=contact.title, account=account.name if account else None, status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status),
-            step=enrollment.current_step, total=totals.get(enrollment.version_id, 0), next_label=f"{KINDS.get(nxt.kind, nxt.kind)} · {RUN_STATUSES.get(nxt.status, '')}" if nxt else None,
+            waiting_note=why.get(enrollment.id), step=enrollment.current_step, total=totals.get(enrollment.version_id, 0), next_label=f"{KINDS.get(nxt.kind, nxt.kind)} · {RUN_STATUSES.get(nxt.status, '')}" if nxt else None,
             next_at=nxt.due_at if nxt else None, sender=PersonRef(id=enrollment.sender_id, name=senders.get(enrollment.sender_id, "Former teammate")) if enrollment.sender_id else None,
             stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in OPEN_ENROLLMENT else None,
             replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, enrolled_at=enrollment.enrolled_at,
