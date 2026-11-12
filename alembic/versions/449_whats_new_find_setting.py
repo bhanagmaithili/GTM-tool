@@ -1,7 +1,7 @@
 """What's new: find any setting with / in Ctrl+K (12 Nov).
 
-Revision ID: 447
-Revises: 446
+Revision ID: 449
+Revises: 448
 Create Date: 2026-11-12
 
 Rakesh, 12 Nov: Settings has grown; a / search in the command palette finds a section, sub-section or setting and opens it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "447"
-down_revision = "446"
+revision = "449"
+down_revision = "448"
 branch_labels = None
 depends_on = None
 
