@@ -22,7 +22,7 @@ from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
-from gtm.platform.errors import Conflict, Unprocessable
+from gtm.platform.errors import Unprocessable
 from tests.gtm.test_gtm_outreach import make_inbox, rep_actor
 from tests.gtm.test_gtm_outreach_sending import FakeGmail, approved, fresh, moment, new_step, reachable, reply_step, scene, sessions_of, tick, workspace_in_utc  # noqa: F401
 
