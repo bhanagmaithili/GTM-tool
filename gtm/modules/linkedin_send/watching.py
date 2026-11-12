@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.linkedin_send import backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, verify
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.linkedin_send.read_schemas import WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
@@ -32,6 +32,15 @@ OPEN_STATES = ("checking", "draft", "held", "approved")
 CHANNELS = {"connect": ("linkedin_connect",), "message": ("linkedin_message", "reply_linkedin")}
 _THREAD = re.compile(r"^https://www\.linkedin\.com/messaging/thread/[A-Za-z0-9_=%+-]{3,200}/?$")
 SEEN_PENDING = "Sent on LinkedIn, seen pending by Watchtower"
+
+
+async def waiting_now(session: AsyncSession, rep_id: uuid.UUID) -> WaitingNow:
+    """How many of the rep's LinkedIn steps are still waiting on Watchtower, by kind, as the catch-up card counts them."""
+    from gtm.modules.linkedin_send import catch_up
+
+    await session.flush()
+    items = (await catch_up.open_steps(session, rep_id)).items
+    return WaitingNow(connect=sum(1 for item in items if item.channel == "connect"), message=sum(1 for item in items if item.channel == "message"))
 
 
 async def heard(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> LinkedInSendRepRecord:
@@ -53,14 +62,14 @@ async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uui
     return await confirm_draft(session, draft, rep_id, contact_id, kind, source, seen, now)
 
 
-async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, source: str, seen: datetime, now: datetime, *, counted_as: uuid.UUID | None = None) -> bool:
+async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, source: str, seen: datetime, now: datetime, *, counted_as: uuid.UUID | None = None, count: bool = True) -> bool:
     """This step is done from what Watchtower saw: through its Mark-sent check when it has one, else as if the rep had pressed Mark sent and it had found it."""
     check = await session.scalar(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id, verify.VerifyCheckRecord.status == verify.CHECKING).limit(1))
     if check is not None:
         await verify.confirm(session, check, draft, rep_id, seen, now, source)
         return True
     await queue.cancel_for_draft(session, draft.id, now)
-    await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=SEEN_PENDING if kind == "connect" else verify.SEEN_TEXT, extra={"marked": source}, counted_as=counted_as)
+    await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=SEEN_PENDING if kind == "connect" else verify.SEEN_TEXT, extra={"marked": source}, counted_as=counted_as, count=count)
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     draft.linkedin_confirmed_at = now
     confirmations.add(session, rep_id, contact_id, kind, source, now)
@@ -80,6 +89,7 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
         await reads.note(session, rep_id, found, reads.INVITE, when(event.observed_at, now).date(), "observed", now)
         if await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
             result.confirmed += 1
+    result.waiting_now = await waiting_now(session, rep_id)
     await session.commit()
     return result
 
@@ -88,8 +98,8 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
     """Only the time and the counts are kept of the list itself."""
     if (body.source or "") == "connections" or (body.which or "") == "connections":  # a Connections read sent here: the same as the route made for it
         done = await connections(session, rep_id, ConnectionsBody(read_at=body.read_at, total=body.total, read_count=body.read_count, source=body.source, connections=[
-            ConnectionRow(linkedin_url=invite.linkedin_url, person_name=invite.person_name, headline=invite.headline) for invite in body.invites]), now)  # fmt: skip
-        return SweepResult(received=done.received, confirmed=done.confirmed, matched=done.matched, dropped=done.dropped, ignored=done.dropped)
+            ConnectionRow(linkedin_url=invite.linkedin_url, person_name=invite.person_name, headline=invite.headline, connected_label=invite.connected_label) for invite in body.invites]), now)  # fmt: skip
+        return SweepResult(received=done.received, confirmed=done.confirmed, matched=done.matched, dropped=done.dropped, ignored=done.dropped, waiting_now=done.waiting_now)
     rep = await heard(session, rep_id, now)
     read_at = when(body.read_at, now)
     rep.sweep_last_at, rep.sweep_total, rep.sweep_read_count, rep.sweep_received = read_at, body.total, body.read_count, len(body.invites)
@@ -112,6 +122,7 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
             await backfill.touch(session, rep, found, "connect", day, backfill.key_of(rep_id, found, "invite", None), now)
             result.ignored += 1
     rep.sweep_matched, rep.sweep_dropped = result.matched, result.dropped
+    result.waiting_now = await waiting_now(session, rep_id)
     await session.commit()
     return result
 
@@ -139,6 +150,7 @@ async def connections(session: AsyncSession, rep_id: uuid.UUID, body: Connection
         if contact is not None:
             await events._accepted(session, contact, rep_id, at, now)
     rep.connections_last_at, rep.connections_received, rep.connections_matched, rep.connections_dropped = read_at, result.received, result.matched, result.dropped
+    result.waiting_now = await waiting_now(session, rep_id)
     await session.commit()
     return result
 
@@ -164,6 +176,8 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             continue
         result.matched += 1
         rep.monitor_matched = (rep.monitor_matched or 0) + 1
+        if conversation.messages or conversation.new_sent:
+            await reads.note(session, rep_id, found, reads.CONNECTED, when(conversation.observed_at, now).date(), "monitor", now)  # a conversation means they are connected
         contact = await session.get(ProspectRecord, found)
         if contact is not None and by_name is None and conversation.thread_url and _THREAD.match(conversation.thread_url.strip()):
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
@@ -171,5 +185,6 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             result.cleared += 1
         # What the rep sent and what they replied, once each however often it is read; a reply is handled like any other (conversation.py).
         await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now)
+    result.waiting_now = await waiting_now(session, rep_id)
     await session.commit()
     return result

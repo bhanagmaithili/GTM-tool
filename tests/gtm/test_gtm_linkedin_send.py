@@ -405,10 +405,10 @@ async def test_a_message_waiting_on_an_acceptance_reads_as_waiting_until_they_ac
     contact, enrollment = await _waiting_on_acceptance(db_session, rep)
     assert await _first_step(db_session, rep, enrollment) == ("waiting", "Waiting for acceptance", None, None, 1, 0)
 
-    # A later message still marked this way is skipped once they've accepted: only the first comes back.
+    # A message still marked this way once they've accepted is queued behind the earlier one that came back.
     await linkedin_touch.set_link(db_session, contact, rep.user_id, "connected", WORKING)
     seen = await _first_step(db_session, rep, enrollment)
-    assert (seen[0], seen[1], seen[4], seen[5]) == ("skipped", "Skipped", 0, 1)
+    assert (seen[0], seen[1], seen[4], seen[5]) == ("waiting", "After the earlier message", 1, 0)
 
 
 async def test_a_message_waiting_on_an_acceptance_stops_waiting_when_the_campaign_ends(db_session):

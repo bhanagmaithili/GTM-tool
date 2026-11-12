@@ -27,10 +27,18 @@ class ObservedBody(_Lenient):
     events: list[ObservedEvent] = Field(default_factory=list, max_length=100)
 
 
+class WaitingNow(BaseModel):
+    """The rep's own LinkedIn steps still waiting on Watchtower (marked sent or opened and not seen, or approved and not sent), after this post."""
+
+    connect: int = 0
+    message: int = 0
+
+
 class ObservedResult(BaseModel):
     received: int
     confirmed: int = Field(0, description="Open connect steps cleared.")
     ignored: int = Field(0, description="Another kind, or nobody in the CRM: dropped, only counted.")
+    waiting_now: WaitingNow | None = Field(None, description="The rep's open LinkedIn steps still waiting on Watchtower after this post, by kind. New 12 Nov; older clients ignore it.")
 
 
 class SweepInvite(_Lenient):
@@ -38,6 +46,7 @@ class SweepInvite(_Lenient):
     person_name: str | None = Field(None, validation_alias=AliasChoices("person_name", "name"), description="Matching only, never stored. Sent as name or person_name.")
     headline: str | None = Field(None, description="Matching only, never stored.")
     sent_days_ago: int | None = None
+    connected_label: str | None = Field(None, description="On a Connections read (list 'connections'): LinkedIn's own 'Connected 2 weeks ago' label, to date the connection.")
 
 
 class SweepBody(_Lenient):
@@ -55,6 +64,7 @@ class SweepResult(BaseModel):
     ignored: int = Field(0, description="Nobody in the CRM, or no open connect step: dropped, only counted.")
     matched: int = Field(0, description="Rows that were a prospect, by address or by name and company.")
     dropped: int = Field(0, description="Rows that were nobody in the CRM: dropped before anything was written.")
+    waiting_now: WaitingNow | None = Field(None, description="The rep's open LinkedIn steps still waiting on Watchtower after this post, by kind. New 12 Nov; older clients ignore it.")
 
 
 class ConnectionRow(_Lenient):
@@ -77,6 +87,7 @@ class ConnectionsResult(BaseModel):
     matched: int = Field(0, description="Connections that are prospects: each is marked connected.")
     confirmed: int = Field(0, description="Open connect steps cleared by it: a connection is proof the request was sent.")
     dropped: int = Field(0, description="Everyone else: dropped before anything was written.")
+    waiting_now: WaitingNow | None = Field(None, description="The rep's open LinkedIn steps still waiting on Watchtower after this post, by kind. New 12 Nov; older clients ignore it.")
 
 
 class MonitorMessage(_Lenient):
@@ -107,3 +118,4 @@ class MonitorResult(BaseModel):
     matched: int = Field(0, description="Conversations with someone in the CRM: their thread address is kept.")
     dropped: int = Field(0, description="Everyone else: dropped before anything is written, only counted.")
     cleared: int = Field(0, description="Open message steps cleared by a message the rep sent.")
+    waiting_now: WaitingNow | None = Field(None, description="The rep's open LinkedIn steps still waiting on Watchtower after this post, by kind. New 12 Nov; older clients ignore it.")
