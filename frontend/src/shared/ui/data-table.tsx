@@ -143,7 +143,7 @@ export function DataTable<Row>({
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {selection ? (
-                <th scope="col" className="sticky left-0 z-20 w-9 min-w-9 border-b border-line bg-accent-soft py-0 pr-1 pl-4 text-left motion-scroll-lift">
+                <th scope="col" className="sticky left-0 z-20 w-9 min-w-9 border-b-2 border-accent/20 bg-surface-raised py-0 pr-1 pl-4 text-left motion-scroll-lift">
                   <Checkbox
                     label="Select all rows on this page"
                     checked={ids.length > 0 && selectedHere === ids.length}
@@ -161,7 +161,7 @@ export function DataTable<Row>({
                     scope="col"
                     aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                     className={cn(
-                      "h-8 border-b border-line bg-accent-soft px-3 text-left text-xs font-semibold whitespace-nowrap text-accent motion-scroll-lift",
+                      "h-8 border-b-2 border-accent/20 bg-surface-raised px-3 text-left text-xs font-semibold whitespace-nowrap text-fg-muted motion-scroll-lift",
                       header.column.columnDef.meta?.sticky && cn("sticky z-20", selection ? "left-9" : "left-0"),
                       header.column.columnDef.meta?.stickyEnd && "lg:sticky lg:right-0 lg:z-20 lg:border-l",
                       header.column.columnDef.meta?.className,

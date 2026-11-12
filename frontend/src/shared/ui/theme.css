@@ -43,6 +43,8 @@
   --ui-accent-hover: #00553e;
   --ui-accent-soft: #d9eee5;
   --ui-accent-fg: #ffffff;
+  /* The darker bottom edge of a green button: it sits on the page and presses down. */
+  --ui-accent-edge: #004d37;
   --ui-success: #1d7f4e;
   --ui-success-soft: #e8f5ee;
   --ui-warning: #a85b0a;
@@ -138,6 +140,7 @@
   --ui-accent-hover: #3bd6a9;
   --ui-accent-soft: #0f2a22;
   --ui-accent-fg: #04140e;
+  --ui-accent-edge: #078a66;
   --ui-success: #4cc387;
   --ui-success-soft: #12291d;
   --ui-warning: #e7a743;
@@ -181,22 +184,30 @@
   --ui-tag-orange-fg: #f4ad7c;
 }
 
-/* The sidebar is deep Beacon green in both themes: its own palette for everything inside it. */
+/* The sidebar: a calm light green-grey, with green only on the page you are on. Own palette for everything inside it. */
 .theme-sidebar {
-  --ui-sidebar: #032a1f;
-  --ui-fg: #ffffff;
-  --ui-fg-muted: #d6ebe2;
-  --ui-fg-subtle: #a9d0bf;
-  --ui-surface: #063a2b;
-  --ui-surface-overlay: #0a4a37;
-  --ui-surface-hover: #083f30;
-  --ui-border: #14573f;
-  --ui-border-subtle: #0f4a36;
-  --ui-accent: #0ac590;
-  --ui-accent-hover: #3bd6a9;
-  --ui-accent-soft: #0a4a37;
-  --ui-accent-fg: #03231a;
-  --ui-ring: rgb(10 197 144 / 0.85);
+  --ui-sidebar: #f4f7f5;
+  --ui-fg: #13251d;
+  --ui-fg-muted: #3d5a4d;
+  --ui-fg-subtle: #6a8479;
+  --ui-surface: #ffffff;
+  --ui-surface-overlay: #e6efea;
+  --ui-surface-hover: #ebf2ee;
+  --ui-border: #dde7e2;
+  --ui-border-subtle: #e6eeea;
+  border-right: 1px solid var(--ui-border);
+}
+
+:root[data-theme="dark"] .theme-sidebar {
+  --ui-sidebar: #0e1914;
+  --ui-fg: #e8f3ed;
+  --ui-fg-muted: #b3cbc0;
+  --ui-fg-subtle: #86a498;
+  --ui-surface: #15241d;
+  --ui-surface-overlay: #1b2e25;
+  --ui-surface-hover: #172920;
+  --ui-border: #22362d;
+  --ui-border-subtle: #1b2c24;
 }
 
 @theme inline {
@@ -235,6 +246,7 @@
   --color-accent-hover: var(--ui-accent-hover);
   --color-accent-soft: var(--ui-accent-soft);
   --color-accent-fg: var(--ui-accent-fg);
+  --color-accent-edge: var(--ui-accent-edge);
   --color-success: var(--ui-success);
   --color-success-soft: var(--ui-success-soft);
   --color-warning: var(--ui-warning);
