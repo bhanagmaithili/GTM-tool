@@ -1,7 +1,7 @@
 """LinkedIn sending: each rep's Watchtower's own last-24-hour numbers.
 
 Revision ID: 434
-Revises: 432
+Revises: 433
 Create Date: 2026-11-12
 
 Two nullable columns on linkedin_send_rep, empty on deploy: stats24 (what the X-Beacon-Stats header said) and when it was said.
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "434"
-down_revision = "432"
+down_revision = "433"
 branch_labels = None
 depends_on = None
 
