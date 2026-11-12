@@ -21,6 +21,7 @@ from gtm.modules.sequences import engine
 from gtm.modules.sequences.actions import enrollment_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -194,5 +195,5 @@ async def list_for(session: AsyncSession, *, contact_id: uuid.UUID | None = None
 
 
 async def open_for_rep(session: AsyncSession, rep_id: uuid.UUID) -> list[PauseView]:
-    rows = (await session.scalars(select(_p).join(_e, _e.id == _p.enrollment_id).where(_p.resumed_at.is_(None), _e.sender_id == rep_id, _e.status == "paused").order_by(_p.created_at.desc()))).all()
+    rows = (await session.scalars(select(_p).join(_e, _e.id == _p.enrollment_id).where(_p.resumed_at.is_(None), _e.sender_id == rep_id, workspace.mine(_e.workspace), _e.status == "paused").order_by(_p.created_at.desc()))).all()
     return await _views(session, list(rows))

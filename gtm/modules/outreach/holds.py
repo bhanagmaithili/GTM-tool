@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.outreach.pause_models import AccountHoldRecord
 from gtm.modules.outreach.schemas import PauseBody
 from gtm.modules.sequences.holds import active, in_force, words  # noqa: F401  (words is read through here too)
@@ -32,8 +33,8 @@ async def place(session: AsyncSession, actor: Actor, company_id: uuid.UUID, body
 
 
 async def open_for(session: AsyncSession, rep_id: uuid.UUID, today: date) -> list[tuple[AccountHoldRecord, str]]:
-    """A rep's holds in force, with the account's name."""
-    rows = (await session.execute(select(_h, AccountRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).where(_h.rep_user_id == rep_id, *in_force(today)).order_by(_h.created_at.desc()))).all()
+    """A rep's holds in force, with the account's name. A hold has no workspace of its own, so it shows where its account is worked: an account both workspaces work shows in both."""
+    rows = (await session.execute(select(_h, AccountRecord.name).join(AccountRecord, AccountRecord.id == _h.company_id).where(_h.rep_user_id == rep_id, in_this_workspace(_h.company_id), *in_force(today)).order_by(_h.created_at.desc()))).all()
     return [(hold, name) for hold, name in rows]
 
 
