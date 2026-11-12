@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -236,6 +237,21 @@ async def index_of(session: AsyncSession) -> dict[str, uuid.UUID]:
     return sender_index((await session.execute(select(_users))).all(), (await session.execute(select(_aliases))).all())
 
 
+def counted_sends(rows: list, index: dict[str, uuid.UUID]) -> Iterator[tuple[uuid.UUID | None, object, Literal["manual", "instantly"]]]:
+    """(rep, row, bucket) for every send ``counts`` counts, oldest first: a rep's sent total is how many of these are theirs.
+    Key None is a send from our domains that no user is mapped to."""
+    seen_ids: dict[str, set[str]] = defaultdict(set)
+    seen_manual: set[tuple] = set()
+    for row in rows:
+        if kind(row) == "send" and is_send(row, index):
+            rep = send_rep(row, index)
+            if not first_time(row, rep, seen_ids, seen_manual):
+                continue
+            which = bucket(row)
+            if which:
+                yield rep, row, which
+
+
 async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[uuid.UUID | None, EmailCounts]:
     """Sends (manual and Instantly) and replies per rep in [start, end), naive UTC. Key None holds
     sends from our domains that no user is mapped to."""
@@ -250,18 +266,10 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     contact_owner = dict((await session.execute(select(_contacts).where(_contacts.c.id.in_(contact_ids)))).all()) if contact_ids else {}
 
     out: dict[uuid.UUID | None, EmailCounts] = defaultdict(EmailCounts)
-    seen_ids: dict[str, set[str]] = defaultdict(set)
-    seen_manual: set[tuple] = set()
+    for rep, row, which in counted_sends(rows, index):
+        setattr(out[rep], which, getattr(out[rep], which) + 1)
     for row in rows:
-        what = kind(row)
-        if what == "send" and is_send(row, index):
-            rep = send_rep(row, index)
-            if not first_time(row, rep, seen_ids, seen_manual):
-                continue
-            which = bucket(row)
-            if which:
-                setattr(out[rep], which, getattr(out[rep], which) + 1)
-        elif what == "reply":
+        if kind(row) == "reply":
             rep = reply_rep(row, index) or deal_owner.get(row.deal_id) or contact_owner.get(row.contact_id) or row.created_by_id
             out[rep].replied += 1
     return dict(out)

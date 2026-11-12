@@ -42,13 +42,19 @@ async def first_meetings(session: AsyncSession, ctx: Context, since: datetime) -
     return [m for m in await load_first_meetings(session, ctx, since) if floor is None or m.at.date() >= floor]
 
 
+def bounds(ctx: Context, on: date, period: str) -> tuple[datetime, datetime]:
+    """[start, end) of the month or fiscal quarter holding ``on``, midnight to midnight in the workspace's zone, as naive UTC: what a card's activity counts."""
+    _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
+    span = quarter if period == "quarter" else month_of(on)
+    return midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz)
+
+
 async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day: date | None = None,
                      period: str = "month") -> tuple[list[Scorecard], list[FirstMeeting], Context]:  # fmt: skip
     ctx, since = await context(session, day)
     on = day or ctx.today
     meetings = await first_meetings(session, ctx, since)
-    span = span_of(ctx, on, period)
-    month_lo, month_hi = midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz)
+    month_lo, month_hi = bounds(ctx, on, period)
     users = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([p.user_id for p in people])))).all()}
     cards: list[Scorecard] = []
     sdrs = [p for p in people if p.plan_role == "sdr"]

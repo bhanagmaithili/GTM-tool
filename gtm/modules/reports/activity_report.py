@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import String, column, func, or_, select, table
+from sqlalchemy import String, Text, and_, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
@@ -34,7 +34,10 @@ DEFAULT_ZONE = "Asia/Kolkata"
 BLOCK = "team_activity_report"
 
 _workspace = table("workspace_settings", column("id"), column("sync_schedule_settings", JSONB))
-_activities = table("activities", column("type", String), column("medium", String), column("created_by_id", UUID), column("created_at", DateTime))
+_activities = table(
+    "activities", column("id", UUID), column("type", String), column("medium", String), column("created_by_id", UUID), column("created_at", DateTime),
+    column("contact_id", UUID), column("deal_id", UUID), column("content", Text), column("call_outcome", String),
+)  # fmt: skip
 
 
 async def zone(session: AsyncSession) -> ZoneInfo:
@@ -71,15 +74,28 @@ async def people(session: AsyncSession) -> list[UserRecord]:
     return sorted(users, key=lambda u: (order.get(u.role, len(order)), (u.name or u.email or "").lower()))
 
 
-async def touches(session: AsyncSession, start: datetime, end: datetime) -> Counter[tuple[uuid.UUID, str]]:
+def social_filter(start: datetime, end: datetime):
+    """(channel, where) for the LinkedIn and WhatsApp touches a rep logged in [start, end): the one rule ``touches`` counts and ``touch_rows`` lists."""
     a = _activities
     channel = func.coalesce(func.nullif(func.lower(a.c.medium), ""), func.lower(a.c.type))
-    rows = (await session.execute(
-        select(a.c.created_by_id, channel.label("channel"), func.count())
-        .where(channel.in_(("linkedin", "whatsapp")), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
-        .group_by(a.c.created_by_id, channel)
-    )).all()  # fmt: skip
+    return channel, and_(channel.in_(("linkedin", "whatsapp")), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
+
+
+async def touches(session: AsyncSession, start: datetime, end: datetime) -> Counter[tuple[uuid.UUID, str]]:
+    a = _activities
+    channel, where = social_filter(start, end)
+    rows = (await session.execute(select(a.c.created_by_id, channel.label("channel"), func.count()).where(where).group_by(a.c.created_by_id, channel))).all()
     return Counter({(rep, kind): n for rep, kind, n in rows})
+
+
+async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID) -> list:
+    """The touches ``touches`` counts for one rep, newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome)."""
+    a = _activities
+    channel, where = social_filter(start, end)
+    return list((await session.execute(
+        select(a.c.id, channel.label("channel"), a.c.created_at, a.c.contact_id, a.c.deal_id, a.c.content, a.c.call_outcome)
+        .where(where, a.c.created_by_id == rep).order_by(a.c.created_at.desc())
+    )).all())  # fmt: skip
 
 
 def first_bookings(calls: list[Call]) -> dict[str, Call]:
