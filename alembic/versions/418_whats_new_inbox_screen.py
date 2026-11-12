@@ -1,7 +1,7 @@
 """What's new: the outreach inbox card says what a skipped warm-up means, shows "N of 0" when nothing can go today, and takes the admin's own today as a warm-up date (12 Nov).
 
 Revision ID: 418
-Revises: 409
+Revises: 414
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from the coordinator.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "418"
-down_revision = "409"
+down_revision = "414"
 branch_labels = None
 depends_on = None
 
