@@ -73,7 +73,7 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
     await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
     result = ObservedResult(received=len(body.events))
     for event in body.events:
-        found = await matcher.find(event.linkedin_url, event.person_name, event.headline) if event.kind == "connect_pending" else None
+        found = await matcher.find(event.linkedin_url, event.person_name, event.headline, seen=reads.INVITE, seen_on=when(event.observed_at, now).date()) if event.kind == "connect_pending" else None
         if found is None:
             result.ignored += 1
             continue
@@ -97,7 +97,7 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
     await matcher.prime([invite.linkedin_url for invite in body.invites])
     result = SweepResult(received=len(body.invites))
     for invite in body.invites:
-        found = await matcher.find(invite.linkedin_url, invite.person_name, invite.headline)
+        found = await matcher.find(invite.linkedin_url, invite.person_name, invite.headline, seen=reads.INVITE, seen_on=(read_at - timedelta(days=invite.sent_days_ago)).date() if invite.sent_days_ago is not None else read_at.date())
         if found is None:
             result.ignored += 1
             result.dropped += 1
@@ -125,7 +125,7 @@ async def connections(session: AsyncSession, rep_id: uuid.UUID, body: Connection
     await matcher.prime([row.linkedin_url for row in body.connections])
     result = ConnectionsResult(received=len(body.connections))
     for row in body.connections:
-        found = await matcher.find(row.linkedin_url, row.person_name, row.headline)
+        found = await matcher.find(row.linkedin_url, row.person_name, row.headline, seen=reads.CONNECTED, seen_on=labels.day_of(row.connected_label, read_at) or read_at.date())
         if found is None:
             result.dropped += 1
             continue
@@ -151,7 +151,7 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     await matcher.prime([conversation.person_url for conversation in body.conversations], [conversation.person_url_kind for conversation in body.conversations])
     result = MonitorResult(received=len(body.conversations))
     for conversation in body.conversations:
-        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind)
+        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
         by_name = None
         if found is None and reads.public_not_available(conversation.person_url, conversation.person_url_kind):
             # A member-id conversation: the one person with an open message step for this rep who has this exact name, and only if the rep has sent something since the step was made.

@@ -179,3 +179,6 @@ class LinkedInSeenRecord(Base):
     source: Mapped[str] = mapped_column(String(12))
     first_seen_at: Mapped[datetime] = mapped_column(DateTime)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+from gtm.modules.linkedin_send.models_match import LinkedInLearnedAddressRecord, LinkedInSuggestionRecord  # noqa: E402,F401  (registered with the rest)

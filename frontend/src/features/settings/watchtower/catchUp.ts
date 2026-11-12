@@ -58,3 +58,34 @@ export function useStepAction() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: catchUpKey }),
   });
 }
+
+/** What a read showed: a pending invitation, a connection, or a conversation. */
+export type SuggestionKind = "invite" | "connected" | "message";
+
+/** A LinkedIn row that may be this CRM person, for the rep to confirm. Only the CRM's name and company, never what LinkedIn showed. */
+export interface Suggestion {
+  id: string;
+  contact_id: string;
+  name: string;
+  company: string | null;
+  kind: SuggestionKind;
+  seen_on: string | null;
+  first_seen_at: string;
+}
+
+const SUGGESTIONS = "/api/v2/linkedin-send/suggestions";
+export const suggestionsKey = ["linkedin-send", "suggestions"] as const;
+
+/** The rep's own "Is this them?" list. */
+export function useSuggestions() {
+  return useQuery({ queryKey: suggestionsKey, queryFn: () => apiFetch<{ items: Suggestion[] }>(SUGGESTIONS), refetchInterval: 30_000 });
+}
+
+/** Yes saves the address and settles the step the read proves; No is final for that pair. The open steps and the status are read again either way. */
+export function useAnswerSuggestion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, answer }: { id: string; answer: "yes" | "no" }) => apiFetch<unknown>(`${SUGGESTIONS}/${id}/answer`, { method: "POST", body: JSON.stringify({ answer }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["linkedin-send"] }),
+  });
+}
