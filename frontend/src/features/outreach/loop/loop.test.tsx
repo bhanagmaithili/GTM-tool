@@ -150,24 +150,24 @@ describe("the three-hop line", () => {
 
   it("all three done: no warning", () => {
     line({ status: "closed", acked_at: AT, observed_at: AT, confirmed_at: AT, closed_at: AT });
-    expect(screen.getByLabelText("Watchtower loop")).toHaveTextContent("CRM to Watchtower: received ✓ / Watchtower saw it ✓ / CRM confirmed ✓");
+    expect(screen.getByLabelText("Watchtower loop")).toHaveTextContent("1 Sent to Watchtower: received ✓2 Seen on LinkedIn: seen ✓3 Confirmed in CRM: confirmed ✓");
   });
 
   it("says Watchtower did not answer when the ack never came", () => {
     line({ status: "unreachable" });
-    expect(screen.getByText(/CRM to Watchtower: Watchtower did not answer/)).toHaveClass("text-warning");
-    expect(screen.getByLabelText("Watchtower loop")).toHaveTextContent("Watchtower saw it / CRM confirmed");
+    expect(screen.getByText(/1 Sent to Watchtower: no answer/)).toHaveClass("text-warning");
+    expect(screen.getByLabelText("Watchtower loop")).toHaveTextContent("2 Seen on LinkedIn: not yet3 Confirmed in CRM: waiting");
   });
 
   it("highlights the first hop not done: Watchtower has not seen it yet, then waiting for the CRM", () => {
     expect(hopsOf({ status: "acked", acked_at: AT }, 24).map((hop) => hop.state)).toEqual(["ok", "warn", "later"]);
     line({ status: "acked", acked_at: AT });
-    expect(screen.getByText(/Watchtower saw it: Watchtower has not seen it yet/)).toHaveClass("text-warning");
-    expect(hopsOf({ status: "observed", acked_at: AT, observed_at: AT }, 24).map((hop) => hop.reason)[2]).toBe("waiting for the CRM to confirm");
+    expect(screen.getByText(/2 Seen on LinkedIn: not yet/)).toHaveClass("text-warning");
+    expect(hopsOf({ status: "observed", acked_at: AT, observed_at: AT }, 24).map((hop) => hop.text)[2]).toBe("waiting");
   });
 
   it("an expired one says how long it waited, by kind of step", () => {
     line({ status: "expired", acked_at: AT }, "linkedin_message");
-    expect(screen.getByText(/expired: not seen in 72 h/)).toBeInTheDocument();
+    expect(screen.getByText(/not seen in 72 h/)).toBeInTheDocument();
   });
 });

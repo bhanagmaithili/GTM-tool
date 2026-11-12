@@ -1,24 +1,25 @@
 import type { LoopState } from "@/shared/api/generated/model";
 
-export type Hop = { label: string; done: string | null; reason: string };
+export type Hop = { label: string; done: string; pending: string };
 
 /** The ledger on a card. Absent when the step was never expected. */
 export const loopOf = (item: object): LoopState | null => (item as { loop?: LoopState | null }).loop ?? null;
 
-export function hopsOf(loop: LoopState, hours: number): Array<Hop & { state: "ok" | "warn" | "later" }> {
+/** Three numbered steps, each with a clear state: done (green tick), the first not done (amber), later ones (muted). */
+export function hopsOf(loop: LoopState, hours: number): Array<{ label: string; text: string; state: "ok" | "warn" | "later" }> {
   const answered = Boolean(loop.acked_at) || Boolean(loop.observed_at) || Boolean(loop.confirmed_at);
   const saw = Boolean(loop.observed_at) || Boolean(loop.confirmed_at);
   const over = loop.status === "unreachable" || loop.status === "expired" || loop.status === "closed";
-  const hops: Hop[] = [
-    { label: "CRM to Watchtower", done: answered ? "received" : null, reason: over ? "Watchtower did not answer" : "waiting for Watchtower to answer" },
-    { label: "Watchtower saw it", done: saw ? "" : null, reason: loop.status === "expired" ? `expired: not seen in ${hours} h` : "Watchtower has not seen it yet" },
-    { label: "CRM confirmed", done: loop.confirmed_at ? "" : null, reason: "waiting for the CRM to confirm" },
+  const steps = [
+    { label: "1 Sent to Watchtower", ok: answered, done: "received", pending: over ? "no answer" : "waiting" },
+    { label: "2 Seen on LinkedIn", ok: saw, done: "seen", pending: loop.status === "expired" ? `not seen in ${hours} h` : "not yet" },
+    { label: "3 Confirmed in CRM", ok: Boolean(loop.confirmed_at), done: "confirmed", pending: "waiting" },
   ];
   let first = true;
-  return hops.map((hop) => {
-    if (hop.done !== null) return { ...hop, state: "ok" as const };
+  return steps.map((step) => {
+    if (step.ok) return { label: step.label, text: step.done, state: "ok" as const };
     const state = first ? ("warn" as const) : ("later" as const);
     first = false;
-    return { ...hop, state };
+    return { label: step.label, text: step.pending, state };
   });
 }
