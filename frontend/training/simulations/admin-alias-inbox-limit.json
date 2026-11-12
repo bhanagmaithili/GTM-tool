@@ -1,0 +1,32 @@
+{
+  "id": "admin-alias-inbox-limit",
+  "title": "The daily limit for aliases of an outreach inbox (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.93-alias-cap",
+  "version": "v4.93-alias-cap",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Which limits apply to an outreach inbox and to its aliases.",
+  "learned": [
+    "That the inbox's own limit covers only the inbox",
+    "That its aliases together use Outreach a day, per main mailbox",
+    "What a rep can send in a day with both"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "An outreach inbox with its own Google sign-in can carry aliases. The inbox's own limit covers only the inbox. Its aliases together use the limit in Settings, Outreach called Outreach a day, per main mailbox, the same one aliases of a mailbox from Connections use. So an inbox with aliases can send up to its own limit plus that aliases limit in a day, each alias still within its own cap and ramp. While the inbox is warming up, paused or disconnected, its aliases send nothing.",
+      "action": "next"
+    }
+  ]
+}

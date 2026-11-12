@@ -37,7 +37,7 @@
     },
     {
       "id": "s3",
-      "text": "In Settings, Inboxes, each alias row says Alias, sent through, and the mailbox. The daily limit across aliases stays per mailbox. For a mailbox from Connections it is Outreach a day, per main mailbox in Settings, Outreach, and each connected mailbox has its own. For an outreach inbox, the inbox and its aliases together send no more than the inbox's own limit for the day. If that mailbox needs reconnecting, only its own aliases wait.",
+      "text": "In Settings, Inboxes, each alias row says Alias, sent through, and the mailbox. The daily limit across aliases stays per mailbox: Outreach a day, per main mailbox in Settings, Outreach. Each connected mailbox has its own, and so do the aliases of an outreach inbox, on top of what that inbox sends itself. If a mailbox needs reconnecting, only its own aliases wait, and while an outreach inbox is warming up or paused its aliases wait too.",
       "action": "next"
     }
   ]
