@@ -162,6 +162,15 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
     return firsts
 
 
+def places_to_take(firsts: dict[uuid.UUID, list[tuple]], inbox: OutreachInboxRecord, inboxes: dict[uuid.UUID, OutreachInboxRecord]) -> list[tuple]:
+    """The first emails to new people a follow-up due on ``inbox`` may take the place of, latest first: those placed today on it and, for an alias, on the
+    same rep's other aliases of its main mailbox, as they share one daily limit (spec 49.4). Never a mailbox of its own. The order never rests on the database's."""
+    mailbox = limits.mailbox_of(inbox)
+    shares = [other.id for other in inboxes.values() if other.id != inbox.id and mailbox is not None and limits.mailbox_of(other) == mailbox and other.user_id == inbox.user_id]
+    found = [item for inbox_id in (inbox.id, *shares) for item in firsts.get(inbox_id, [])]
+    return sorted(found, key=lambda item: (item[0], item[1].scheduled_for or item[0], item[1].approved_at or item[1].created_at, str(item[1].id)), reverse=True)
+
+
 async def plan(session: AsyncSession, now: datetime) -> int:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
@@ -215,7 +224,8 @@ async def plan(session: AsyncSession, now: datetime) -> int:
         if full_today and sticky is not None:
             # A follow-up that's due goes before a first email to someone new: it takes the place of the latest of those placed today on this inbox, which is placed again
             # behind it. Only when it can really go today; otherwise nobody's place is taken for nothing.
-            for slot_taken, other, other_enrollment, other_sequence, other_inbox in sorted(firsts.get(best.id, []), key=lambda item: item[0], reverse=True):
+            # When what's full is the limit its main mailbox shares across aliases, the place can be on any alias of that mailbox.
+            for slot_taken, other, other_enrollment, other_sequence, other_inbox in places_to_take(firsts, best, inboxes):
                 book.release(other_inbox, slot_taken)
                 if book.room(best, now) > 0 and book._day(book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))) == book.today:
                     firsts[other_inbox.id].remove((slot_taken, other, other_enrollment, other_sequence, other_inbox))
