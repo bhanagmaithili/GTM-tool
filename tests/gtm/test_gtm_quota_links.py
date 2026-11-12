@@ -166,3 +166,20 @@ async def test_a_list_says_how_many_of_its_figure_a_viewer_cannot_see_instead_of
     await db_session.commit()
     after = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="waiting_all", plan_period="month", limit=100)
     assert after["plan_total"] == after["total"] + after["plan_private"]
+
+
+async def test_a_partnerships_meeting_is_neither_in_the_sales_figure_nor_missing_from_its_list(api, db_session):
+    """Production (12 Nov): two held first meetings were in the 'waiting on an AE's call' figure but never on the Meetings page, because
+    they belong to the Partnerships workspace and the page lists one workspace. The sales plan counts the workspace it is read in."""
+    admin, ae, _, sdr, ids = await _world(api, db_session)
+    account = await make_account(db_session, name="Partner Co", domain="partnerco.example", assigned_to_id=ae)
+    partner = await _meeting(db_session, account, None, title="Partner Co first call")
+    await db_session.execute(text("UPDATE meetings SET workspace = 'partner' WHERE id = :m"), {"m": partner})
+    await db_session.commit()
+    team = await _page(api, "/api/v2/plan/team", admin, period="month")
+    body = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="waiting_all", plan_period="month", limit=100)
+    assert partner not in {m["meeting_id"] for m in team["waiting"]}
+    assert body["total"] == body["plan_total"] == len(team["waiting"])
+    for kind in ("waiting", "qualified"):
+        mine = await _page(api, "/api/v2/meetings", token_for(ae, "ae"), view="past", scope="team", plan=kind, plan_user=str(ae), limit=100)
+        assert partner not in {item["id"] for item in mine["items"]} and mine["total"] == mine["plan_total"]
