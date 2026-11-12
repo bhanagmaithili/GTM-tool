@@ -22,7 +22,6 @@ from gtm.modules.sequences.models import EnrollmentRecord
 INVITE, CONNECTED = "invite", "connected"
 SOURCE_OF = {INVITE: "sweep", CONNECTED: "connections"}
 _s, _d = LinkedInSeenRecord, OutreachDraftRecord
-EARLIER_NOTE = "You already had a {what} with them from {day}, before this step was made. If that is the one, press Mark sent; otherwise send this one."
 
 
 async def note(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, event_on: date | None, source: str, at: datetime) -> None:
@@ -57,13 +56,14 @@ async def reconcile(session: AsyncSession, now: datetime) -> int:
         if draft.enrollment_id in held or (rep_id, draft.contact_id) in handled:
             continue
         after, before = await proof(session, draft, rep_id)
-        if after is not None:
-            handled.add((rep_id, draft.contact_id))
-            at = datetime.combine(after.event_on, time(12)) if after.event_on < now.date() else after.last_seen_at
-            if await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", SOURCE_OF[after.kind], at, now):
-                done += 1
-        elif before is not None and not (draft.send_note or "").startswith("You already had"):
-            draft.send_note = EARLIER_NOTE.format(what="pending invitation" if before.kind == INVITE else "connection", day=f"{before.event_on:%d %b}")
+        hit = after or before  # on or after the step was made, or earlier: a pending invitation (or a connection) from the rep is the connect either way (Rakesh, 12 Nov)
+        if hit is None:
+            continue
+        handled.add((rep_id, draft.contact_id))
+        counted = await _counted(session, rep_id, draft.contact_id)  # a connect on file for them (often the read's own backfilled touch): the step is done from it, nothing is counted twice
+        at = datetime.combine(hit.event_on, time(12)) if hit.event_on < now.date() else hit.last_seen_at
+        if await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", SOURCE_OF[hit.kind], at, now, counted_as=counted):
+            done += 1
     await session.flush()
     return done
 
@@ -73,3 +73,11 @@ def public_not_available(url: str | None, kind: str | None) -> bool:
     from gtm.modules.linkedin_send.matcher import public_address
 
     return public_address(url, kind) is None
+
+
+async def _counted(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID) -> uuid.UUID | None:
+    """The rep's connect touch on this person that is already on file, if any (the latest)."""
+    from gtm.modules.outreach import linkedin_touch
+
+    _a = linkedin_touch._activities
+    return await session.scalar(select(_a.c.id).where(_a.c.contact_id == contact_id, _a.c.created_by_id == rep_id, _a.c.type == "linkedin", _a.c.metadata["event"].astext == "linkedin_connect").order_by(_a.c.created_at.desc()).limit(1))

@@ -57,21 +57,36 @@ async def test_a_step_created_after_the_read_is_matched_by_the_reconcile_when_th
     assert await seen.reconcile(db_session, now) == 0
 
 
-async def test_an_invitation_from_before_the_step_was_made_is_not_marked_and_the_step_says_so_once(db_session):
+async def test_an_invitation_from_before_the_step_was_made_marks_it_dated_the_invitations_day_and_is_counted_once(db_session):
     rep = await rep_actor(db_session)
     draft = await _campaign_step(db_session, rep, "Dana")
     contact = await _contact(db_session, draft)
     now = _now()
     draft.status = "discarded"
     await db_session.flush()
-    await _read(db_session, rep, contact, 20, now)  # sent 20 days ago: the rep invited them by hand before the step existed
+    await _read(db_session, rep, contact, 5, now)  # sent 5 days ago by hand: the read itself logs that touch (no step open to confirm)
     draft.status = "approved"
     await db_session.flush()
-    assert await seen.reconcile(db_session, now) == 0
+    before = (await db_session.execute(text("SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"), {"c": contact.id})).scalar()
+    assert before == 1 and await seen.reconcile(db_session, now) == 1
     fresh = await db_session.get(type(draft), draft.id, populate_existing=True)
-    assert fresh.status == "approved" and fresh.send_note.startswith("You already had a pending invitation")
-    note = fresh.send_note
-    assert await seen.reconcile(db_session, now) == 0 and (await db_session.get(type(draft), draft.id, populate_existing=True)).send_note == note
+    assert fresh.status == "sent" and fresh.linkedin_confirmed_at is not None
+    assert (await db_session.execute(text("SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"), {"c": contact.id})).scalar() == 1  # the step is done from the touch on file, nothing counted twice
+
+
+async def test_an_older_invitation_with_no_touch_on_file_is_marked_and_counted_on_its_day(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    draft.status = "discarded"
+    await db_session.flush()
+    await _read(db_session, rep, contact, 20, now)  # older than the 14 days a read back-dates a touch for: nothing on file
+    draft.status = "approved"
+    await db_session.flush()
+    assert await seen.reconcile(db_session, now) == 1
+    fresh = await db_session.get(type(draft), draft.id, populate_existing=True)
+    assert fresh.status == "sent" and fresh.sent_at.date() == (now - timedelta(days=20)).date()
 
 
 async def test_a_connection_read_is_kept_too_and_a_step_held_for_not_a_fit_is_never_marked(db_session):

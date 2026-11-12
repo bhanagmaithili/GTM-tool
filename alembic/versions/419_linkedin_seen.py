@@ -1,7 +1,7 @@
 """LinkedIn reads kept per matched prospect: a pending invitation or a connection, with its day (12 Nov 2026).
 
 Revision ID: 419
-Revises: 416
+Revises: 417
 Create Date: 2026-11-12
 
 A new table only, empty on creation. Number and parent from CRM Agent / Build.
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "419"
-down_revision = "416"
+down_revision = "417"
 branch_labels = None
 depends_on = None
 

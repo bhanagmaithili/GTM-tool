@@ -43,12 +43,13 @@ async def log(session: AsyncSession, contact_id: uuid.UUID, by: uuid.UUID | None
     return activity_id
 
 
-async def record_sent(session: AsyncSession, draft: OutreachDraftRecord, by: uuid.UUID | None, now: datetime, *, via: str | None = None, content: str | None = None, extra: dict | None = None) -> None:
-    """``content``: what's logged in place of the drafted words, when those may not be what went. ``extra``: more for the activity's metadata."""
+async def record_sent(session: AsyncSession, draft: OutreachDraftRecord, by: uuid.UUID | None, now: datetime, *, via: str | None = None, content: str | None = None, extra: dict | None = None, counted_as: uuid.UUID | None = None) -> None:
+    """``content``: what's logged in place of the drafted words, when those may not be what went. ``extra``: more for the activity's metadata. ``counted_as``: the activity that already counts
+    this touch (a read made one before the step could be matched): the step is done from it and nothing is logged twice."""
     draft.status, draft.sent_at, draft.updated_at = "sent", now, now
     draft.send_note = None
     contact = await session.get(ProspectRecord, draft.contact_id)
-    activity_id = await log(session, draft.contact_id, by, content or draft.body, {"event": draft.channel, "step_index": draft.step_index, "draft_id": str(draft.id), **({"via": via} if via else {}), **(extra or {})}, now)
+    activity_id = counted_as or await log(session, draft.contact_id, by, content or draft.body, {"event": draft.channel, "step_index": draft.step_index, "draft_id": str(draft.id), **({"via": via} if via else {}), **(extra or {})}, now)
     if contact is not None:
         contact.linkedin_last_at = now
         if draft.channel == "linkedin_connect" and (contact.linkedin_status or "none") == "none":
