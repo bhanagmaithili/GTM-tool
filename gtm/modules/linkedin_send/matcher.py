@@ -10,6 +10,7 @@ import re
 import unicodedata
 import uuid
 from collections import defaultdict
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -93,3 +94,17 @@ class Matcher:
             self._by_address[person_key(address) or ""] = contact_id
         self.by_name += 1
         return contact_id
+
+    async def message_step_by_name(self, name: str | None) -> tuple[uuid.UUID, datetime] | None:
+        """For a conversation whose address is a member id: the one prospect with an open LinkedIn message step for this rep whose exact name it is, and when that step was made.
+        Not exactly one such person, or no name: no match. Nothing is saved on the prospect (a member id is never kept)."""
+        who = person_name(name)
+        if not who:
+            return None
+        rows = (await self.session.execute(
+            select(ProspectRecord.id, ProspectRecord.first_name, ProspectRecord.last_name, OutreachDraftRecord.created_at)
+            .join(OutreachDraftRecord, OutreachDraftRecord.contact_id == ProspectRecord.id).join(EnrollmentRecord, EnrollmentRecord.id == OutreachDraftRecord.enrollment_id)
+            .where(EnrollmentRecord.sender_id == self.rep_id, OutreachDraftRecord.channel.in_(("linkedin_message", "reply_linkedin")), OutreachDraftRecord.status.in_(OPEN_STATES))
+        )).all()  # fmt: skip
+        mine = {contact_id: made for contact_id, first, last, made in rows if person_name(f"{first or ''} {last or ''}") == who}
+        return next(iter(mine.items())) if len(mine) == 1 else None

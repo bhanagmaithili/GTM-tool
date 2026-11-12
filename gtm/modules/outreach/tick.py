@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.faq import suggest as faq_suggest
 from gtm.modules.linkedin_send import queue as linkedin_queue
+from gtm.modules.linkedin_send import seen as linkedin_seen
 from gtm.modules.linkedin_send import verify as linkedin_verify
 from gtm.modules.outreach import campaign, drafter, overdue_reminder, rep_learning, scheduled_held, signals
 
@@ -17,6 +18,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     handled = await signals.scan(session, now) if allowed else 0
     planned = await drafter.plan(session, now, allowed=allowed)
     returned = await linkedin_queue.sweep(session, now)
+    returned += await linkedin_seen.reconcile(session, now)
     returned += await linkedin_verify.reconcile(session, now)
     returned += await linkedin_verify.expire(session, now)
     held = await scheduled_held.sweep(session, now)
