@@ -13,7 +13,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,7 +42,7 @@ from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pa
 from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
 from gtm.platform import workspace
@@ -63,6 +63,21 @@ _STALE_QUEUED = timedelta(days=1)
 async def studio_connected(session: AsyncSession) -> bool:
     """Whether research could start: its webhook is in Settings."""
     return (await sourcing_settings.slot_for_motion(session, "M1")).ready
+
+
+async def partner_waiting(session: AsyncSession) -> str | None:
+    """What Partnerships' sourcing is waiting on: its own research and re-work workflows (they never borrow Sales'). None when both are set up."""
+    from gtm.modules.sourcing import rework
+
+    notes = []
+    if not (await sourcing_settings.slot_for_motion(session, "M3")).ready:
+        notes.append("Waiting for the Partnerships research workflow to be set up.")
+    rework_slot = await session.get(StudioJobSlotRecord, rework.PARTNER_SLOT)
+    if rework_slot is None or not rework_slot.ready:
+        waiting = await session.scalar(select(func.count()).select_from(SourcingAccountRecord).where(SourcingAccountRecord.section == "partner", SourcingAccountRecord.status == "rework_requested", SourcingAccountRecord.is_test.is_(False)))
+        if waiting:
+            notes.append(f"{waiting} {'account is' if waiting == 1 else 'accounts are'} waiting for the Partnerships re-work workflow to be set up.")
+    return " ".join(notes) or None
 
 
 def schedule_allowed() -> bool:

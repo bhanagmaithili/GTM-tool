@@ -114,6 +114,7 @@ class SectionOverview(BaseModel):
     label: str
     ignore_defaults: dict[str, date] = Field(description="When an ignored account comes back, per reason that has a window.")
     connected: bool = Field(description="The CRM has credentials for Studio.")
+    waiting_note: str | None = Field(default=None, description="Partnerships only: which of its own workflows still need a webhook. Its runs wait for them and never use Sales'.")
     can_run: bool
     can_set_up: bool
     test_defaults: dict[str, int]

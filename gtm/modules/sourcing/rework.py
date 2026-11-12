@@ -15,7 +15,7 @@ from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountReco
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RETURNS_TO
 
 SLOT = "sourcing.rework"
-# A partner row is re-researched by Partnerships' own agent once it's on (spec 46.12); until then, by the shared one.
+# A partner row is re-researched by Partnerships' own agent (spec 46.12) and by no other: until it is on, the row waits.
 PARTNER_SLOT = "partner.rework"
 SLOTS = (SLOT, PARTNER_SLOT)
 MODE = "REWORK"
@@ -41,10 +41,11 @@ def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], cha
 
 
 async def plan(session: AsyncSession, now: datetime) -> int:
-    """Every account waiting on a re-research gets one, once its comments have words. It waits if the agent isn't set up yet."""
+    """Every account waiting on a re-research gets one, once its comments have words. It waits if its agent isn't set up yet: a partner row
+    needs the partner re-work agent, never the shared one."""
     shared, partner = await session.get(StudioJobSlotRecord, SLOT), await session.get(StudioJobSlotRecord, PARTNER_SLOT)
     shared = shared if shared is not None and shared.ready else None
-    partner = partner if partner is not None and partner.ready else shared
+    partner = partner if partner is not None and partner.ready else None  # Never the shared slot: a partner row waits for its own (12 Nov).
     if shared is None and partner is None:
         await session.commit()
         return 0

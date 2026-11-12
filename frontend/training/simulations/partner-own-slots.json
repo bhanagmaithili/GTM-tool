@@ -1,0 +1,31 @@
+{
+  "id": "partner-own-slots",
+  "title": "Partner workflows wait for their own set-up",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.96-p-slots",
+  "version": "v4.96-p-slots",
+  "duration_min": 1,
+  "sandbox": "partner_sourcing_v1",
+  "routes": [
+    "/partner-sourcing"
+  ],
+  "summary": "Partner research and re-work wait for their own workflows, never Sales'.",
+  "learned": [
+    "What the Waiting note means",
+    "Where an admin adds the webhooks"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing",
+      "text": "Partner sourcing now uses only Partnerships' own research and re-work workflows. If one isn't set up yet, the page says Waiting for the Partnerships research workflow to be set up, and your accounts wait there instead of being researched by Sales' workflow. An admin sets it up in Settings.",
+      "action": "next"
+    }
+  ]
+}

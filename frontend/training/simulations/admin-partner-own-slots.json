@@ -1,0 +1,31 @@
+{
+  "id": "admin-partner-own-slots",
+  "title": "Partner workflows wait for their own set-up",
+  "personas": [
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.96-p-slots",
+  "version": "v4.96-p-slots",
+  "duration_min": 1,
+  "sandbox": "partner_sourcing_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Partner research and re-work wait for their own workflows, never Sales'.",
+  "learned": [
+    "What the Waiting note means",
+    "Where an admin adds the webhooks"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Partner research and partner re-work now wait for their own workflows instead of borrowing Sales'. Until an admin adds the partner.research and partner.rework webhooks in Settings > Agents & Workflows, Partnerships' research runs and re-work requests wait, and the Partner sourcing page says so. Nothing is sent to Sales' workflows meanwhile, and nothing is lost: the accounts wait and start once the webhook is added.",
+      "action": "next"
+    }
+  ]
+}

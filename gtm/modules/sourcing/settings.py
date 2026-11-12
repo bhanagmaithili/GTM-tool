@@ -53,11 +53,13 @@ async def slots(session: AsyncSession) -> list[StudioJobSlotRecord]:
 
 
 async def slot_for_motion(session: AsyncSession, motion: str) -> StudioJobSlotRecord:
-    """The slot a motion's research runs from: M3's own once it has an ID, otherwise the research workflow."""
+    """The slot a motion's research runs from. M3 (partner research) runs from its own slot only: until that has a webhook it
+    waits, and never falls back to the shared sourcing slot, so no partner account is researched by Sales' workflow (12 Nov)."""
     if motion == "M3":
         partner = await session.get(StudioJobSlotRecord, PARTNER_SLOT)
-        if partner is not None and partner.ready:
-            return partner
+        if partner is None:
+            raise Conflict(f"The {PARTNER_SLOT} slot is missing from Settings → Agents & Workflows.")
+        return partner
     found = await session.get(StudioJobSlotRecord, RESEARCH_SLOT)
     if found is None:
         raise Conflict(f"The {RESEARCH_SLOT} slot is missing from Settings → Agents & Workflows.")
