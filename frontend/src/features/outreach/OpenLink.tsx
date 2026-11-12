@@ -13,13 +13,13 @@ interface Props {
   words: string;
   /** Saves what's typed first. */
   before?: () => Promise<void>;
-  /** The CRM knows it was opened: the card should be read again, so it says Waiting for LinkedIn. */
+  /** The CRM knows it was opened: the card should be read again, so it says Waiting for Watchtower to confirm. */
   onOpened?: () => void;
 }
 
 /**
  * Open link on a LinkedIn step (Rakesh, 5 Nov 2026): copies the message and opens the conversation we know, else their profile. The card then says
- * "Waiting for LinkedIn" until Watchtower confirms it was sent; it isn't approved or moved by this. Mark sent is still there when Watchtower can't see it.
+ * "Waiting for Watchtower to confirm" until Watchtower confirms it was sent; it isn't approved or moved by this. Mark sent is still there when Watchtower can't see it.
  */
 export function OpenLink({ card, words, before, onOpened }: Props) {
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function OpenLink({ card, words, before, onOpened }: Props) {
     setBusy(true);
     try {
       await before?.();
-      // Tell the CRM at once, so the card says Waiting for LinkedIn without a refresh; it can fail without hurting the tab that's open.
+      // Tell the CRM at once, so the card says Waiting for Watchtower to confirm without a refresh; it can fail without hurting the tab that's open.
       await outreachDraftLinkedinOpened(card.id).then(() => onOpened?.(), () => undefined);
       const note = words.trim() ? "Paste it into LinkedIn and send it. Watchtower confirms it from your screen; if it isn't running, press Mark sent here." : "There's no note, so send the request without one, then press Mark sent here.";
       toast.success(!words.trim() || (await copied) ? "Their LinkedIn is open" : "Their LinkedIn is open. Copy the message by hand", { description: tab ? note : `${note} If no tab opened, allow pop-ups for the CRM.` });
@@ -46,7 +46,7 @@ export function OpenLink({ card, words, before, onOpened }: Props) {
     }
   };
   return (
-    <Tooltip content="Copies the message and opens their LinkedIn. The card says Waiting for LinkedIn until Watchtower confirms it was sent.">
+    <Tooltip content="Copies the message and opens their LinkedIn. The card says Waiting for Watchtower to confirm until Watchtower confirms it was sent.">
       <Button size="sm" data-tour="draft-open-link" disabled={busy} onClick={() => void go()}>
         Open link <ExternalLink aria-hidden className="size-3" />
       </Button>

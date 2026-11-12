@@ -22,9 +22,9 @@ describe("LinkedIn progress", () => {
     vi.clearAllMocks();
   });
 
-  it("says Waiting for LinkedIn from the click, and Confirmed with the time once Watchtower sees it", () => {
+  it("says Waiting for Watchtower to confirm from the click, and Confirmed with the time once Watchtower sees it", () => {
     const { rerender } = render(<LinkedInProgressLine item={card({ linkedin_state: "waiting_for_linkedin", linkedin_clicked_at: "2026-11-05T17:59:00Z" })} now={NOW} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Waiting for LinkedIn · opened/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Waiting for Watchtower to confirm · opened/);
     rerender(<LinkedInProgressLine item={card({ linkedin_state: "confirmed", linkedin_confirmed_at: "2026-11-05T18:00:00Z" })} now={NOW} />);
     expect(screen.getByRole("status")).toHaveTextContent(/Confirmed ✓ at/);
   });
@@ -88,7 +88,7 @@ describe("Open link", () => {
     return { opener, onOpened };
   }
 
-  it("opens the conversation when it's known, and tells the CRM so the card says Waiting for LinkedIn", async () => {
+  it("opens the conversation when it's known, and tells the CRM so the card says Waiting for Watchtower to confirm", async () => {
     const { opener, onOpened } = open(card({ contact: { id: "c1", name: "Dana Lee", linkedin_url: "https://www.linkedin.com/in/dana", thread_url: "https://www.linkedin.com/messaging/thread/2-abc/" } }));
     expect(opener).toHaveBeenCalledWith("https://www.linkedin.com/messaging/thread/2-abc/", "_blank");
     await waitFor(() => expect(api.opened).toHaveBeenCalledWith("d1"));

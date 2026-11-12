@@ -1165,7 +1165,7 @@ export const useOutreachDraftLinkedinAddress = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing.
+ * The rep pressed Open link on a LinkedIn step: the card says it is waiting for Watchtower to confirm it. Repeating it changes nothing.
  * @summary Outreach Draft Linkedin Opened
  */
 export const getOutreachDraftLinkedinOpenedUrl = (draftId: string,) => {

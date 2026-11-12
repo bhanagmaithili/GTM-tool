@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-card-confirm",
+  "title": "LinkedIn cards wait for Watchtower to confirm",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.91-cardwait",
+  "version": "v4.91-cardwait",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "After Open link the card says Waiting for Watchtower to confirm, stays until Watchtower records it, then leaves your list.",
+  "learned": [
+    "What Waiting for Watchtower to confirm means",
+    "That a card still showing it after you sent it is a sync problem to report"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "After you press Open link or Approve and open link, the card says Waiting for Watchtower to confirm. When Watchtower records that you sent it, the card shows it done and leaves your list. It stays on Review & send, with those words, for as long as Watchtower has not confirmed it. If you come back and it is still there after you sent it, tell us: that is a sync problem. You can also press Mark sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -283,7 +283,7 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
 
 
 async def linkedin_opened(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
-    """The rep opened LinkedIn from the step (Open link): it is waiting for LinkedIn at once, until Watchtower's report confirms it (Rakesh, 5 Nov:
+    """The rep opened LinkedIn from the step (Open link): it says Waiting for Watchtower to confirm at once, until Watchtower's report confirms it (Rakesh, 5 Nov:
     no waiting). The first click time is kept, so this is safe to repeat. The step's status doesn't change."""
     draft, _ = await _draft(session, actor, draft_id)
     if draft.channel not in LINKEDIN_CHANNELS:

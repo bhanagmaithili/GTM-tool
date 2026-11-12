@@ -3,7 +3,7 @@ import { clockTime } from "./goesOut";
 
 /**
  * Where a LinkedIn step stands now that Watchtower 0.3.9 confirms what a rep sends by hand (Rakesh, 5 Nov 2026): the rep clicks Open link,
- * the card says it's waiting for LinkedIn, and the moment Watchtower sees it sent the card says Confirmed. The fields are the server's;
+ * the card says Waiting for Watchtower to confirm, and the moment Watchtower sees it sent the card says Confirmed. The fields are the server's;
  * they're read through this one place so the screens agree on them.
  */
 export interface LinkedInProgress {
