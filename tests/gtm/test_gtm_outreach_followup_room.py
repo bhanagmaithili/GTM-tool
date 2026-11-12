@@ -1,4 +1,4 @@
-"""A follow-up waiting on the rep holds room on its due day and for 3 workspace days after (Rakesh, 12 Nov 2026). Past that it stops holding back
+"""A follow-up draft the rep hasn't approved holds room on its due day and for 3 workspace days after (Rakesh, 12 Nov 2026). Past that it stops holding back
 new people, the Waiting for room line says so, and one My day task reminds the rep. Nothing is rewritten, skipped or ended."""
 from __future__ import annotations
 
@@ -56,8 +56,6 @@ async def test_a_follow_up_waiting_on_the_rep_holds_room_for_three_days_after_it
     assert await capacity.day_numbers(db_session, rep.user_id, conf, now()) == (5, 3, 0, None, 1)
     assert await capacity.room_today(db_session, rep.user_id, conf, now()) == 2
 
-    await step(db_session, people["Four"], "attention", start - timedelta(days=4))  # one that needs the rep is theirs to act on too
-    assert (await capacity.day_numbers(db_session, rep.user_id, conf, now()))[1::3] == (3, 1)
     await step(db_session, people["Four"], "waiting", start - timedelta(days=3))  # still inside its three days: it holds room again
     assert await capacity.room_today(db_session, rep.user_id, conf, now()) == 1
     await step(db_session, people["Three"], "waiting", start - timedelta(days=30))
@@ -67,6 +65,20 @@ async def test_a_follow_up_waiting_on_the_rep_holds_room_for_three_days_after_it
     # Nothing was changed by counting: both drafts are still waiting, on the day they were due.
     left = (await db_session.execute(text("SELECT status, due_at FROM sequence_step_runs WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :c)"), {"c": people["Four"]})).one()
     assert tuple(left) == ("waiting", start - timedelta(days=30))
+
+
+async def test_a_send_that_failed_and_needs_the_rep_keeps_holding_room_and_is_not_in_the_reminder(db_session):
+    rep, people, conf, start = await scene(db_session, ("Failed", "Unapproved"))
+    await step(db_session, people["Failed"], "attention", start - timedelta(days=6))  # under Needs you, not Overdue
+    await step(db_session, people["Unapproved"], "waiting", start + timedelta(days=5))
+    assert (await capacity.day_numbers(db_session, rep.user_id, conf, now()))[1::3] == (1, 0)
+    assert await capacity.room_today(db_session, rep.user_id, conf, now()) == 4
+    assert await overdue_reminder.sweep(db_session, now()) == 0 and await reminders(db_session, rep) == []
+
+    await step(db_session, people["Unapproved"], "waiting", start - timedelta(days=6))
+    assert (await capacity.day_numbers(db_session, rep.user_id, conf, now()))[1::3] == (1, 1)
+    assert await overdue_reminder.sweep(db_session, now()) == 1
+    assert await open_titles(db_session, rep) == ["1 follow-up is overdue and waiting for your approval"]
 
 
 async def test_a_paused_campaign_counts_for_nothing_as_before(db_session):

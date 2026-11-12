@@ -16,10 +16,10 @@ from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRe
 from gtm.modules.sequences.vocabulary import OPEN_RUN, outreach_settings
 
 _e = EnrollmentRecord
-# A follow-up that's the rep's to act on holds room on the day it's due and for this many workspace days after. Past that
-# it stops holding back new people: it stays on Review & send, and still goes out when the rep approves it.
+# A follow-up draft the rep hasn't approved holds room on the day it's due and for this many workspace days after. Past that
+# it stops holding back new people: it stays in Overdue on Review & send, and still goes out when the rep approves it.
 ROOM_DAYS = 3
-REPS_TO_ACT = ("waiting", "attention")
+UNAPPROVED = "waiting"  # a send that failed ("attention", under Needs you) keeps holding room, like one approved and on its way
 
 
 def timezone_for(contact: Any, account: Any) -> str | None:
@@ -58,8 +58,8 @@ def followups_due(start: datetime) -> tuple[Any, ...]:
 
 
 def lapsed(start: datetime) -> Any:
-    """Of those, the ones waiting on the rep for more than ROOM_DAYS workspace days: they no longer hold room. One already approved and on its way always does."""
-    return and_(RunRecord.status.in_(REPS_TO_ACT), RunRecord.due_at < start - timedelta(days=ROOM_DAYS))
+    """Of those, the drafts left unapproved for more than ROOM_DAYS workspace days: they no longer hold room. One approved and on its way, or one whose send failed, always does."""
+    return and_(RunRecord.status == UNAPPROVED, RunRecord.due_at < start - timedelta(days=ROOM_DAYS))
 
 
 async def day_numbers(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> tuple[int, int, int, Any, int]:
