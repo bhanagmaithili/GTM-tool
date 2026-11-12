@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import SCOPES, Gmail, GmailError, build_raw, with_signature
-from gtm.modules.outreach import inbox_limits as limits, own_mailbox
+from gtm.modules.outreach import inbox_limits as limits, main_mailbox, own_mailbox
 from gtm.modules.outreach.models import InboxConnectRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxSignature, InboxView, TestMailSent
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
@@ -73,13 +73,13 @@ def blocked_reason(actor: Actor, outreach: dict) -> str | None:
     return None
 
 
-def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: date, mains: dict[uuid.UUID, str]) -> InboxView:
+def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: date, mains: dict[uuid.UUID, str | None]) -> InboxView:
     sent, manual = limits.sent_on(inbox, today)
     alias = limits.is_alias(inbox)
     return InboxView(
         id=inbox.id, email=inbox.email, owner=PersonRef(id=inbox.user_id, name=owner), status=inbox.status, warmup_started_at=inbox.warmup_started_at, can_send_from=limits.ready_from(inbox), warmup_waived=inbox.warmup_waived_at is not None, daily_cap=inbox.daily_cap, cap_today=limits.cap_today(inbox, outreach, now),
         sent_today=sent, sent_today_manual=manual, sent_7d=inbox.sent_7d, bounces_7d=inbox.bounces_7d, paused_reason=inbox.paused_reason, last_error=inbox.last_error, signature=inbox.signature, last_synced_at=inbox.last_synced_at, can_change=actor.user_id == inbox.user_id or actor.is_admin,
-        kind="alias" if alias else "mailbox", sends_through=mains.get(inbox.user_id) if alias else None,
+        kind="alias" if alias else "mailbox", sends_through=mains.get(inbox.id) if alias else None,
     )  # fmt: skip
 
 
@@ -91,7 +91,11 @@ async def overview(session: AsyncSession, actor: Actor, now: datetime) -> Inboxe
     if not actor.is_admin:
         query = query.where(_i.user_id == actor.user_id)
     rows = (await session.execute(query)).all()
-    mains = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
+    # An alias sends through the mailbox it was found in; one from before that was kept, through the first they connected.
+    firsts = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
+    parents = await main_mailbox.addresses(session, [inbox.send_via_mailbox_id for inbox, _ in rows if limits.is_alias(inbox)])
+    own = {inbox.id: inbox.email for inbox, _ in rows}
+    mains = {inbox.id: own.get(inbox.send_via_inbox_id) if inbox.send_via_inbox_id else parents.get(inbox.send_via_mailbox_id) or firsts.get(inbox.user_id) for inbox, _ in rows if limits.is_alias(inbox)}
     return InboxesOverview(
         connect_blocked=blocked_reason(actor, outreach), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), warmed_domains=list(outreach.get("domains") or []), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
     )  # fmt: skip

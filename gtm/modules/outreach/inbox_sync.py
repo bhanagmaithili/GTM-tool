@@ -189,6 +189,8 @@ async def handle(session: AsyncSession, inbox: OutreachInboxRecord, message: Mai
 
 
 async def sync_one(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxRecord, conf: dict[str, Any], now: datetime) -> int:
+    from gtm.modules.outreach import alias_sync  # it hands messages to handle() here, so it can't be imported at the top
+
     token = await limits.access_token(session, gmail, inbox, now)
     if not inbox.history_id:
         inbox.history_id, inbox.last_synced_at = str((await gmail.profile(token)).get("historyId") or "") or None, now
@@ -200,7 +202,11 @@ async def sync_one(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxReco
     for gmail_id in ids:
         message = await gmail.message(token, gmail_id)
         if message is not None:
-            await handle(session, inbox, message, conf, now)
+            # Mail about one of its aliases is the alias's (alias_sync), as it is when a mailbox from Connections carries them.
+            alias = await alias_sync.of_inbox(session, inbox, message)
+            await handle(session, alias or inbox, message, conf, now)
+            if alias is not None:
+                alias.last_synced_at = now
     inbox.history_id, inbox.last_synced_at, inbox.last_error, inbox.updated_at = latest or inbox.history_id, now, None, now
     return len(ids)
 
@@ -208,7 +214,7 @@ async def sync_one(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxReco
 async def run_sync(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int]:
     """Each inbox on its own, so one with a problem doesn't hold up the rest."""
     async with sessions() as session:
-        # An alias is read through its main mailbox's own sync (alias_sync), so it has no reading of its own here.
+        # An alias is read through the sync of the mailbox it sends through (alias_sync), so it has no reading of its own here.
         ids: list[uuid.UUID] = list((await session.scalars(select(_i.id).where(_i.status != INBOX_DISCONNECTED, _i.kind != "alias"))).all())
     read = failed = 0
     for inbox_id in ids:

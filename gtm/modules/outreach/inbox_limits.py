@@ -73,17 +73,30 @@ def is_alias(inbox: OutreachInboxRecord) -> bool:
 
 
 def lost_grant(inbox: OutreachInboxRecord, error: str, now: datetime) -> None:
-    """Google won't take the grant behind it. An alias has none of its own: its main mailbox needs reconnecting, and the alias waits for that."""
+    """Google won't take the grant behind it. An alias has none of its own: the mailbox it sends through needs reconnecting, and the alias waits for that."""
     if is_alias(inbox):
-        inbox.last_error, inbox.updated_at = f"{error} Your main mailbox needs reconnecting in Settings > Connections.", now
+        inbox.last_error, inbox.updated_at = f"{error} The mailbox it sends through needs reconnecting.", now
         return
     mark_disconnected(inbox, error, now)
 
 
+async def parent_inbox(session: AsyncSession, inbox: OutreachInboxRecord) -> OutreachInboxRecord | None:
+    """The outreach inbox an alias sends through, when its parent is one with its own Google login rather than a mailbox from Connections."""
+    if not is_alias(inbox) or inbox.send_via_inbox_id is None:
+        return None
+    parent = await session.get(_i, inbox.send_via_inbox_id)
+    return parent if parent is not None and not is_alias(parent) and parent.user_id == inbox.user_id else None
+
+
 async def access_token(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxRecord, now: datetime) -> str:
-    """A token good for the next couple of minutes, kept so each minute's work doesn't ask Google for a new one. An alias uses its main mailbox's (spec 49.4)."""
+    """A token good for the next couple of minutes, kept so each minute's work doesn't ask Google for a new one. An alias uses the token of the mailbox it was found in (spec 49.4)."""
     if is_alias(inbox):
-        return await main_mailbox.access_token(session, gmail, inbox.user_id, now)
+        if inbox.send_via_inbox_id is not None:
+            parent = await parent_inbox(session, inbox)
+            if parent is None or parent.status == INBOX_DISCONNECTED:
+                raise GmailError("The inbox it sends through needs connecting again.", reconnect=True)
+            return await access_token(session, gmail, parent, now)
+        return await main_mailbox.access_token(session, gmail, inbox.user_id, now, inbox.send_via_mailbox_id)
     cached = unseal(inbox.oauth_access_token)
     if cached and inbox.oauth_access_expires_at and inbox.oauth_access_expires_at > now + _TOKEN_MARGIN:
         return cached
@@ -96,19 +109,28 @@ async def access_token(session: AsyncSession, gmail: Gmail, inbox: OutreachInbox
 
 
 def mailbox_of(inbox: OutreachInboxRecord) -> Any:
-    """The main mailbox an alias sends through, whose daily limit it shares with its other aliases. None for a mailbox of its own."""
-    return inbox.send_via_mailbox_id if is_alias(inbox) else None
+    """The mailbox whose daily limit it shares: for an alias the parent it sends through, for a mailbox of its own itself (its aliases, if it has any, share with it)."""
+    return (inbox.send_via_inbox_id or inbox.send_via_mailbox_id) if is_alias(inbox) else inbox.id
 
 
 def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today: date) -> int:
-    """Outreach from all of a main mailbox's aliases today, by the CRM and by hand. The rep's own mail from the main address isn't outreach, so never counts."""
+    """Outreach today, by the CRM and by hand, from everything that shares one mailbox's limit: its aliases, and the mailbox itself when it's an outreach inbox.
+    A rep's own mail from a main address in Connections isn't outreach, so never counts."""
     return sum(sum(sent_on(inbox, today)) for inbox in inboxes if mailbox_id is not None and mailbox_of(inbox) == mailbox_id)
 
 
+def shared_cap(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], when: datetime) -> int:
+    """The most that goes in a day through the mailbox ``inbox`` shares. Aliases of a mailbox from Connections: the per-main-mailbox limit in
+    Settings > Outreach (spec 49.4). An outreach inbox and its aliases: that inbox's own limit for the day, which stays the ceiling."""
+    if not is_alias(inbox):
+        return cap_today(inbox, outreach, when)
+    if inbox.send_via_inbox_id is None:
+        return int(outreach["alias_mailbox_cap"])
+    parent = next((other for other in inboxes if other.id == inbox.send_via_inbox_id and not is_alias(other)), None)
+    return cap_today(parent, outreach, when) if parent is not None else 0
+
+
 def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: date) -> int:
-    """What it can still send today: its own room, and for an alias no more than its main mailbox has left across its aliases (spec 49.4)."""
-    left = room(inbox, outreach, now, today)
-    mailbox = mailbox_of(inbox)
-    if mailbox is None:
-        return left
-    return min(left, int(outreach["alias_mailbox_cap"]) - mailbox_used(inboxes, mailbox, today))
+    """What it can still send today: its own room, and no more than the mailbox it shares has left (spec 49.4). ``inboxes`` are all of the rep's, not only the aliases."""
+    inboxes = list(inboxes)
+    return min(room(inbox, outreach, now, today), shared_cap(inbox, inboxes, outreach, now) - mailbox_used(inboxes, mailbox_of(inbox), today))

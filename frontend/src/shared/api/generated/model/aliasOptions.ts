@@ -10,6 +10,8 @@ import type { AliasOption } from './aliasOption';
 import type { AliasOptionsState } from './aliasOptionsState';
 
 export interface AliasOptions {
+  /** Every mailbox of theirs whose aliases were read: the ones connected in Settings > Connections, and their outreach inboxes with a Google login of their own. */
+  mailboxes?: string[];
   main_email: AliasOptionsMainEmail;
   note?: AliasOptionsNote;
   options?: AliasOption[];

@@ -1,4 +1,8 @@
-"""A rep's main beacon.li mailbox, as an alias needs it (spec 49): whether it's connected and healthy, what Google let it do, and a working token.
+"""The mailboxes a rep has connected, as an alias needs them (spec 49): whether each is connected and healthy, what Google let it do, and a working token.
+
+An alias hangs off a parent mailbox: any mailbox the rep connected in Settings > Connections, on beacon.li or an outreach domain such as
+beaconli.com (Rakesh, 12 Nov: "add aliases support for beaconli.com as well"). Each alias keeps the parent it was found in
+(``send_via_mailbox_id``), is sent with that parent's token, and shares that parent's daily limit with its sibling aliases.
 
 The classic app connects it and keeps its tokens in user_email_connections.token_data, sealed with the same key as ours (as
 ``{"_enc": "fernet", "data": ...}``). Only this module reads that column, and a token never leaves it except to call Gmail.
@@ -9,7 +13,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Iterable
 
 from sqlalchemy import Boolean, DateTime, String, Text, column, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -66,23 +70,48 @@ def _healthy(row: Any, tokens: dict[str, Any]) -> bool:
     return bool(row.is_active and tokens.get("refresh_token") and not any(word in error for word in ("invalid_grant", "revoked", "reconnect")))
 
 
-async def _row(session: AsyncSession, user_id: uuid.UUID) -> Any:
-    return (await session.execute(select(_m).where(_m.c.user_id == user_id, _m.c.is_active.is_(True)).order_by(_m.c.connected_at.asc().nullslast(), _m.c.id).limit(1))).first()
+async def _rows(session: AsyncSession, user_id: uuid.UUID) -> list[Any]:
+    """Their connected mailboxes, the first connected first."""
+    return list((await session.execute(select(_m).where(_m.c.user_id == user_id, _m.c.is_active.is_(True)).order_by(_m.c.connected_at.asc().nullslast(), _m.c.id))).all())
 
 
-async def of(session: AsyncSession, user_id: uuid.UUID) -> MainMailbox | None:
-    """Their main mailbox, or None when they've none connected."""
-    row = await _row(session, user_id)
-    if row is None:
-        return None
+async def _row(session: AsyncSession, user_id: uuid.UUID, mailbox_id: uuid.UUID | None = None) -> Any:
+    """The connection an alias goes through: the one it was found in, and never another (a mailbox connected again keeps its record,
+    as there's one per person and address). With no parent named, the first they connected."""
+    rows = await _rows(session, user_id)
+    if mailbox_id is None:
+        return rows[0] if rows else None
+    return next((row for row in rows if row.id == mailbox_id), None)
+
+
+def _mailbox(row: Any, user_id: uuid.UUID) -> MainMailbox:
     tokens = _open(row.token_data)
     scopes = tokens.get("scopes") or str(tokens.get("scope") or "").split()
     return MainMailbox(id=row.id, user_id=user_id, email=str(row.email_address or "").lower(), healthy=_healthy(row, tokens), scopes=frozenset(scopes))
 
 
-async def access_token(session: AsyncSession, gmail: Gmail, user_id: uuid.UUID, now: datetime) -> str:
-    """A token for their main mailbox, refreshed and saved back as the classic app's sync does. GmailError(reconnect) when Google won't give one."""
-    row = await _row(session, user_id)
+async def of(session: AsyncSession, user_id: uuid.UUID, mailbox_id: uuid.UUID | None = None) -> MainMailbox | None:
+    """The mailbox an alias goes through (see ``_row``), or their first with none named. None when it isn't connected."""
+    row = await _row(session, user_id, mailbox_id)
+    return _mailbox(row, user_id) if row is not None else None
+
+
+async def all_of(session: AsyncSession, user_id: uuid.UUID) -> list[MainMailbox]:
+    """Every mailbox they've connected, the first connected first: each can carry aliases."""
+    return [_mailbox(row, user_id) for row in await _rows(session, user_id)]
+
+
+async def addresses(session: AsyncSession, mailbox_ids: Iterable[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    """Connection → its address, for saying which mailbox an alias sends through."""
+    wanted = list({mailbox_id for mailbox_id in mailbox_ids if mailbox_id})
+    if not wanted:
+        return {}
+    return {row.id: str(row.email_address or "").lower() for row in (await session.execute(select(_m.c.id, _m.c.email_address).where(_m.c.id.in_(wanted)))).all()}
+
+
+async def access_token(session: AsyncSession, gmail: Gmail, user_id: uuid.UUID, now: datetime, mailbox_id: uuid.UUID | None = None) -> str:
+    """A token for the mailbox an alias goes through (their first, with none named), refreshed and saved back as the classic app's sync does. GmailError(reconnect) when Google won't give one."""
+    row = await _row(session, user_id, mailbox_id)
     tokens = _open(row.token_data) if row is not None else {}
     if row is None or not tokens.get("refresh_token"):
         raise GmailError(RECONNECT_FIRST, reconnect=True)

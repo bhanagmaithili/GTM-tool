@@ -6,11 +6,14 @@
  */
 import type { AliasOptionDisplayName } from './aliasOptionDisplayName';
 import type { AliasOptionReason } from './aliasOptionReason';
+import type { AliasOptionThrough } from './aliasOptionThrough';
 
 export interface AliasOption {
   address: string;
   display_name?: AliasOptionDisplayName;
   /** Why it can't be chosen, shown in grey. */
   reason?: AliasOptionReason;
+  /** The mailbox Gmail lists it under, which sends it. */
+  through?: AliasOptionThrough;
   usable: boolean;
 }

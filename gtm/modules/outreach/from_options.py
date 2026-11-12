@@ -31,12 +31,11 @@ async def choices(session: AsyncSession, drafts: list[tuple[OutreachDraftRecord,
         return {}
     senders = {enrollment.sender_id for _, enrollment in open_ones}
     rows = (await session.scalars(select(_i).where(_i.user_id.in_(senders), _i.status.not_in(NOT_IN_USE)).order_by(_i.email))).all()
-    aliases = [inbox for inbox in rows if limits.is_alias(inbox)]
     conf = await engine.settings(session)
     outreach, today = outreach_settings(conf), limits.today_of(conf, now)
     able: dict[uuid.UUID, list[FromChoice]] = {}
     for inbox in rows:
         if inbox.status == INBOX_ACTIVE and limits.cap_today(inbox, outreach, now) > 0:
-            left = max(limits.room_with_mailbox(inbox, aliases, outreach, now, today), 0)
+            left = max(limits.room_with_mailbox(inbox, [other for other in rows if other.user_id == inbox.user_id], outreach, now, today), 0)
             able.setdefault(inbox.user_id, []).append(FromChoice(inbox_id=inbox.id, email=inbox.send_as_address or inbox.email, kind="alias" if limits.is_alias(inbox) else "mailbox", left_today=left))
     return {draft.id: able[enrollment.sender_id] for draft, enrollment in open_ones if len(able.get(enrollment.sender_id, [])) > 1}

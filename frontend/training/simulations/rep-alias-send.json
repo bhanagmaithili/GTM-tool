@@ -29,7 +29,7 @@
       "id": "s1",
       "route": "/settings/inboxes",
       "target": "alias-connect",
-      "text": "Use an alias of my beacon.li mailbox adds an outreach identity with no second Google login. It shows once your main mailbox is connected.",
+      "text": "Use an alias of a mailbox I've connected adds an outreach identity with no second Google login. It shows once a mailbox of yours is connected.",
       "action": "click"
     },
     {

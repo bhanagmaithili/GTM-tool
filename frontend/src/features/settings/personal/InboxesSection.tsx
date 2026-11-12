@@ -71,7 +71,7 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
       title={inbox.email}
       icon={<Inbox aria-hidden className="size-4 text-fg-muted" />}
       status={<Badge tone={status.tone}>{status.label}</Badge>}
-      description={[showOwner ? inbox.owner.name : null, inbox.kind === "alias" ? `Alias, sent through ${inbox.sends_through ?? "the main mailbox"}` : null].filter(Boolean).join(" · ") || undefined}
+      description={[showOwner ? inbox.owner.name : null, inbox.kind === "alias" ? `Alias, sent through ${inbox.sends_through ?? "your mailbox"}` : null].filter(Boolean).join(" · ") || undefined}
       actions={
         <>
           {isAdmin && inbox.status === "paused" ? (
@@ -187,10 +187,10 @@ export function InboxesSection({ me }: SectionProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
-          Campaign email goes from inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. {warmUpLine(warmed)} Your main mailbox stays connected as it is.
+          Campaign email goes from inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of a mailbox you've connected (your beacon.li one, a second one in Connections, or an outreach inbox with its own login). {warmUpLine(warmed)} Your main mailbox stays connected as it is.
         </p>
         <div className="flex flex-wrap gap-2">
-          <AliasPicker blocked={blocked} onAdded={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />
+          <AliasPicker blocked={blocked} hasInbox={mine.some((inbox) => inbox.kind !== "alias" && inbox.status !== "disconnected")} onAdded={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />
           <Button variant="primary" data-tour="inbox-connect" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
             <Plus aria-hidden className="size-4" /> {connecting ? "Opening Google…" : "Connect an inbox"}
           </Button>
