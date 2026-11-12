@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from gtm.integrations.gmail import MailMessage
 from gtm.modules.outreach import inbox_health, inbox_limits
-from gtm.modules.outreach import actions, alias_send, alias_sync, aliases, capacity, from_choice, inbox_sync, inboxes, main_mailbox, page
+from gtm.modules.outreach import actions, alias_find, alias_send, alias_sync, aliases, capacity, from_choice, inbox_sync, inboxes, main_mailbox, page
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
@@ -143,13 +143,20 @@ async def test_no_main_mailbox_or_an_older_consent_says_why_and_never_fails_sile
     assert (await aliases.options(db_session, other, gmail, moment())).state == "no_mailbox"
 
 
-async def test_partnerships_is_built_in_but_switched_off(db_session, gmail):
+async def test_partnerships_reps_find_and_add_aliases_as_sales_reps_do(db_session, gmail):
+    """Rakesh, 12 Nov: aliases must work in Partnerships. No switch, no hidden flag: whoever can have an outreach inbox can have aliases."""
     rep = await alias_rep(db_session, gmail, add=())
     partner = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, capabilities=frozenset({workspace.CAPABILITY}))
-    found = await aliases.options(db_session, partner, gmail, moment())
-    assert found.state == "blocked" and found.note == aliases.NOT_IN_PARTNERSHIPS
-    await outreach_domains(db_session, rep, aliases_in_partnerships=True)
-    assert (await aliases.options(db_session, partner, gmail, moment())).state == "ready"
+    assert outreach_settings(await engine.settings(db_session))["aliases_in_partnerships"] is False  # the old switch, off, no longer read
+    workspace.scope(db_session, workspace.PARTNER)
+    try:
+        assert (await alias_find.find(db_session, rep.user_id, gmail, moment()))["found"] == 2
+        found = await aliases.options(db_session, partner, gmail, moment())
+        assert found.state == "ready" and {option.address for option in found.options if option.usable} == {"ada@beaconli.com", "ada@beaconli.co"}
+        await aliases.add(db_session, partner, gmail, "ada@beaconli.com", moment())
+    finally:
+        workspace.scope(db_session, workspace.SALES)
+    assert (await alias_of(db_session, rep)).status == "active"
 
 
 # 49.4 Sending

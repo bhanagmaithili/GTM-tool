@@ -26,26 +26,17 @@ from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, IN
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.names import root_domain
-from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.secrets import unseal
 
 _i = OutreachInboxRecord
 ALIAS, MAILBOX = "alias", "mailbox"
-NOT_IN_PARTNERSHIPS = "Aliases aren't switched on for Partnerships yet."
 _UNVERIFIED = "Gmail hasn't verified it yet. Finish verifying it in Gmail, under Settings > Accounts > Send mail as."
 _PROTECTED = "It's on beacon.li, and outreach never goes from beacon.li."
 _OTHER_DOMAIN = "It isn't on an outreach domain in Settings > Outreach."
 _MAIN = "That's the main address of the mailbox. Outreach goes from an alias of it."
 _TAKEN = "It's already an outreach identity."
-
-
-def partnerships_off(session: AsyncSession, actor: Actor, outreach: dict[str, Any]) -> bool:
-    """Built for both workspaces, and off in Partnerships until Rakesh switches it on (spec 49, Applies to)."""
-    if outreach.get("aliases_in_partnerships"):
-        return False
-    return workspace.current(session) == workspace.PARTNER or (workspace.CAPABILITY in actor.capabilities and not actor.is_admin)
 
 
 def _why_not(address: str, verified: bool, primary: bool, main: str, listed: set[str], taken: set[str]) -> str | None:
@@ -106,8 +97,6 @@ async def _read(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime
     outreach = outreach_settings(conf)
     mine = await parents(session, actor.user_id)
     first = mine[0].email if mine else None
-    if partnerships_off(session, actor, outreach):
-        return AliasOptions(state="blocked", main_email=first, note=NOT_IN_PARTNERSHIPS), {}
     readable = [parent for parent in mine if parent.readable]
     if not readable:
         if waiting := next((parent for parent in mine if parent.healthy), None):
