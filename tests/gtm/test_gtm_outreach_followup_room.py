@@ -150,6 +150,19 @@ async def test_one_reminder_for_each_rep_follows_the_count_and_closes_by_itself_
     assert (await db_session.execute(text("SELECT status FROM sequence_step_runs WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :c)"), {"c": people["Three"]})).scalar_one() == "waiting"
 
 
+async def test_the_reminder_counts_what_the_overdue_section_lists_not_a_draft_that_cant_go(db_session):
+    rep, people, conf, start = await scene(db_session, ("Stays", "Rejected"))
+    for contact in people.values():
+        await step(db_session, contact, "waiting", start - timedelta(days=6))
+    # A rejected person's draft sits under Needs you on Review & send, not in Overdue: the task never says more than the rep finds there.
+    await db_session.execute(text("UPDATE contacts SET prospect_status = 'rejected' WHERE id = :contact"), {"contact": people["Rejected"]})
+
+    await overdue_reminder.sweep(db_session, now())
+    assert await open_titles(db_session, rep) == ["1 follow-up is overdue and waiting for your approval"]
+    # The room rule itself is unchanged: neither holds room, and the waiting line counts both.
+    assert (await capacity.day_numbers(db_session, rep.user_id, conf, now()))[4] == 2
+
+
 async def test_a_reminder_the_rep_closed_is_not_raised_again_that_day_and_comes_back_a_later_day_if_some_remain(db_session):
     rep, people, _conf, start = await scene(db_session, ("One", "Two"))
     for contact in people.values():

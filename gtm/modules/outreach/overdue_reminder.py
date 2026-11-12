@@ -10,10 +10,10 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.outreach import capacity, system_tasks
+from gtm.modules.outreach import capacity, fit_hold, system_tasks
 from gtm.modules.outreach.system_tasks import tasks
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.sequences import engine
@@ -40,12 +40,18 @@ def _key(workspace: str, rep: uuid.UUID) -> str:
 
 
 async def counts(session: AsyncSession, start: datetime) -> dict[tuple[uuid.UUID, str], int]:
-    """Every rep's overdue follow-ups that no longer hold room, by workspace, in one read."""
-    rows = await session.execute(
-        select(_e.sender_id, _e.workspace, func.count()).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
-        .where(_e.sender_id.is_not(None), *capacity.followups_due(start), capacity.lapsed(start)).group_by(_e.sender_id, _e.workspace)
-    )  # fmt: skip
-    return {(rep, workspace): count for rep, workspace, count in rows.all()}
+    """Every rep's overdue follow-ups that no longer hold room, by workspace: the ones the Overdue section of Review & send lists. A draft that can't go
+    (a Not a fit account, a rejected person: fit_hold) sits under Needs you there, so it isn't counted here. Two reads, however many reps."""
+    rows = (await session.execute(
+        select(_e.sender_id, _e.workspace, _e.id).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+        .where(_e.sender_id.is_not(None), *capacity.followups_due(start), capacity.lapsed(start))
+    )).all()  # fmt: skip
+    held = await fit_hold.notes_for(session, {enrollment for _rep, _workspace, enrollment in rows})
+    found: dict[tuple[uuid.UUID, str], int] = {}
+    for rep, workspace, enrollment in rows:
+        if enrollment not in held:
+            found[(rep, workspace)] = found.get((rep, workspace), 0) + 1
+    return found
 
 
 async def sweep(session: AsyncSession, now: datetime) -> int:
