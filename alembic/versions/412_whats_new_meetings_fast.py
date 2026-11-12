@@ -1,7 +1,7 @@
 """What's new: Meetings shows the meetings first and the counts a moment later (12 Nov).
 
-Revision ID: 402
-Revises: 401
+Revision ID: 412
+Revises: 411
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "402"
-down_revision = "401"
+revision = "412"
+down_revision = "411"
 branch_labels = None
 depends_on = None
 
