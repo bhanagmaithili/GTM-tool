@@ -11,14 +11,16 @@ from gtm.modules.sourcing import known, queue, queue_export, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.schemas import (
     SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
-    SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange, FxRates,
+    SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange, FxRates, PartnerSdrChange,
 )  # fmt: skip
 from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS, Motion, Section, may_review
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Paging
+from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/sourcing", tags=["sourcing"])
@@ -142,6 +144,11 @@ async def get_known_domains(section: Section, session: DbSession, actor: Current
     return [KnownDomain(**entry) for entry in known.entries_for_api(await known.build(session, utc_now_naive().date()))]
 
 
+async def _person(session: DbSession, user_id: uuid.UUID | None) -> PersonRef | None:
+    person = await session.get(UserRecord, user_id) if user_id else None
+    return PersonRef(id=person.id, name=person.name) if person else None
+
+
 async def _settings_view(session: DbSession, actor: Actor) -> SourcingSettingsView:
     row = await sourcing_settings.load(session)
     last = await queue.last_runs_by_slot(session)
@@ -156,6 +163,7 @@ async def _settings_view(session: DbSession, actor: Actor) -> SourcingSettingsVi
     return SourcingSettingsView(
         can_edit=actor.can("manage_sourcing"), fx_rates=FxRates(**sourcing_settings.rates_of(row)), connected=await runs.studio_connected(session), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
         slots=slots, motions=motions, windows=ExclusionWindows(**sourcing_settings.windows_of(row)),
+        partner_default_sdr=await _person(session, row.partner_default_sdr_id),
     )  # fmt: skip
 
 
@@ -184,6 +192,14 @@ async def save_sourcing_rates(body: FxRates, session: DbSession, actor: CurrentA
     """Dollars for one of each currency, for comparing revenue and funding. Used for accounts researched from now on."""
     _require_set_up(actor)
     await sourcing_settings.save_rates(session, actor.user_id, body.model_dump())
+    return await _settings_view(session, actor)
+
+
+@router.put("/settings/partner-sdr", response_model=SourcingSettingsView)
+async def save_partner_default_sdr(body: PartnerSdrChange, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    """Default SDR for partner accounts: given to a partner account that has none when its AE is picked. Nothing existing changes."""
+    _require_set_up(actor)
+    await sourcing_settings.save_partner_sdr(session, actor.user_id, body.sdr_id)
     return await _settings_view(session, actor)
 
 

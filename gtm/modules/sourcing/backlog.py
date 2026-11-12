@@ -16,6 +16,7 @@ from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.deals import owners as deal_owners
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.outreach import campaign as outreach_campaign
@@ -212,6 +213,18 @@ def _after_ae(row: SourcingAccountRecord) -> str:
     return row.status if row.status in UNASSIGNED_STATUSES else "backlog"
 
 
+async def _move_to_sales(session: AsyncSession, row: SourcingAccountRecord, allowed: set[str]) -> str | None:
+    """A partner row given to a sales AE leaves the partner backlog and joins the sales one. Why it can't, or None once it has.
+    Any partner workspace row the company already has stays as history."""
+    if "sales" not in allowed:
+        return "Partner accounts go to someone who works in Partnerships, unless you review Sales sourcing too"
+    clash = await session.scalar(select(_a.id).where(_a.section == "sales", func.lower(_a.domain) == row.domain.lower(), _a.is_test.is_(False), _a.id != row.id).limit(1))
+    if clash:
+        return "Already in the sales backlog"
+    row.section, row.motion = "sales", "M1"
+    return None
+
+
 async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime, *, anyway: bool = False) -> Outcome:
     ae = await session.get(UserRecord, ae_id)
     if ae is None or not ae.is_active:
@@ -221,8 +234,9 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     waiting = await still_waiting(session, [row.company_id for row in candidates if row.company_id and row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     if waiting and not anyway:
         raise Conflict(f"{waiting} {'prospect is' if waiting == 1 else 'prospects are'} still waiting. Assign anyway?")
-    if any(row.section == "partner" for row in candidates) and workspace.CAPABILITY not in await capabilities_for(session, ae.role, ae.id):
-        raise Unprocessable("Partner accounts are owned by the partnerships team. Pick someone who works in Partnerships.")
+    # The workspace follows the person picked (12 Nov): a Partnerships AE keeps a partner row in Partnerships; anyone else takes it into Sales.
+    # Only this explicit assign moves a row, and nothing else sets its section, so an event never flips it back.
+    partner_ae = workspace.CAPABILITY in await capabilities_for(session, ae.role, ae.id)
     companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     outcome = Outcome()
     # Creating companies committed, so the rows are locked again before they change.
@@ -237,10 +251,15 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             outcome.skipped.append({"company": row.company_name, "reason": "Prospecting is underway: pick its AE and SDR on the row, and it goes to them when it finishes."})
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
+        if row.section == "partner" and not partner_ae:
+            reason = await _move_to_sales(session, row, allowed)
+            if reason:
+                outcome.skipped.append({"company": row.company_name, "reason": reason})
+                continue
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = _after_ae(row), ae_id, now, None, None, now
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
-            await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now)
+            await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now, row.assigned_sdr_id)
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
@@ -259,8 +278,19 @@ async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UU
         raise Unprocessable("That person isn't an active teammate who can be an SDR.")
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
-        if row.section == "partner" or row.status == "dismissed":
-            outcome.skipped.append({"company": row.company_name, "reason": "Partner accounts have their own owners" if row.section == "partner" else "Dismissed"})
+        if row.status == "dismissed":
+            outcome.skipped.append({"company": row.company_name, "reason": "Dismissed"})
+            continue
+        if row.section == "partner":
+            # Partnerships' own SDR: kept on the row until its AE is picked, and on the partner row at once if it has one.
+            partner_row = await session.scalar(select(W).where(W.company_id == row.company_id, W.workspace == workspace.PARTNER).with_for_update()) if row.company_id else None
+            if row.assigned_ae_id == sdr_id:
+                outcome.skipped.append({"company": row.company_name, "reason": "The SDR can't also be the AE"})
+                continue
+            row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, now, now
+            if partner_row is not None:
+                partner_row.sdr_id, partner_row.updated_at = sdr_id, now
+            outcome.changed += 1
             continue
         row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, None, now
         if row.assigned_ae_id and row.status in UNASSIGNED_STATUSES:

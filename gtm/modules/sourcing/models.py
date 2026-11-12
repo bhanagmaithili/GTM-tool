@@ -264,5 +264,7 @@ class SourcingSettingsRecord(Base):
     event_sweeps: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     # Whether a research run is sent the sources' state and its source_results move it (sourcing/source_state.py). Off until an admin turns it on.
     source_state_on: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Settings: who a partner account gets as SDR when it has none (empty = nobody). Applied when its AE is picked.
+    partner_default_sdr_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

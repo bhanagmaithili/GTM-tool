@@ -180,6 +180,11 @@ class SourcingSettingsView(BaseModel):
     slots: list[SlotRead]
     motions: list[MotionSettings]
     windows: ExclusionWindows
+    partner_default_sdr: PersonRef | None = Field(default=None, description="Who a partner account gets as SDR when it has none; empty is nobody.")
+
+
+class PartnerSdrChange(BaseModel):
+    sdr_id: uuid.UUID | None = Field(default=None, description="Empty clears it.")
 
 
 class MotionChange(BaseModel):

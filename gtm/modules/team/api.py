@@ -10,7 +10,8 @@ from gtm.modules.team import presence
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
-from gtm.platform.identity import UserRecord
+from gtm.platform import workspace
+from gtm.platform.identity import ADMIN_ROLES, UserRecord, capabilities_for
 from gtm.platform.types import UtcDatetime
 
 router = APIRouter(prefix="/team", tags=["team"])
@@ -21,6 +22,7 @@ class TeamMember(BaseModel):
     name: str
     email: str
     role: str
+    partner: bool = Field(default=False, description="Works in Partnerships (the partner_workspace capability). Admins hold every capability, so they are not marked. Pickers list these people first in the partner backlog.")
 
 
 @router.get("/members", response_model=list[TeamMember])
@@ -28,7 +30,7 @@ async def list_team_members(session: DbSession, _actor: CurrentActor) -> list[Te
     users = await session.scalars(
         select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(func.lower(UserRecord.name))
     )
-    return [TeamMember(id=u.id, name=u.name, email=u.email, role=u.role) for u in users]
+    return [TeamMember(id=u.id, name=u.name, email=u.email, role=u.role, partner=u.role not in ADMIN_ROLES and workspace.CAPABILITY in await capabilities_for(session, u.role, u.id)) for u in users]
 
 
 class MemberPresence(BaseModel):

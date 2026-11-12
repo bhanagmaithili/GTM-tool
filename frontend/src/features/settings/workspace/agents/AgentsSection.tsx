@@ -15,6 +15,7 @@ import { useDraft } from "@/features/settings/useDraft";
 import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { RatesCard } from "./RatesCard";
+import { PartnerSdrCard } from "./PartnerSdrCard";
 import { ProspectingCard } from "./ProspectingCard";
 import { LinkedInHistoryCard } from "@/features/settings/watchtower/LinkedInHistoryCard";
 import { LinkedInSendCard } from "./LinkedInSendCard";
@@ -99,6 +100,7 @@ export function AgentsSection({ me }: SectionProps) {
       {me.is_admin ? <SourcingSourcesCard /> : null}
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />
+      <PartnerSdrCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">
         <SettingsCard title="Run log" icon={<History aria-hidden className="size-4 text-fg-muted" />} description="Every Studio run, with what it found and what went wrong.">
           <div>

@@ -9,5 +9,7 @@ export interface TeamMember {
   email: string;
   id: string;
   name: string;
+  /** Works in Partnerships (the partner_workspace capability). Admins hold every capability, so they are not marked. Pickers list these people first in the partner backlog. */
+  partner?: boolean;
   role: string;
 }

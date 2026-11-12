@@ -1,0 +1,32 @@
+{
+  "id": "annie-partner-backlog-assign",
+  "title": "Assigning a partner account",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.89-p-assign",
+  "version": "v4.89-p-assign",
+  "duration_min": 1,
+  "sandbox": "backlog_v1",
+  "routes": [
+    "/partner-sourcing?tab=backlog"
+  ],
+  "summary": "Assign to AE and SDR list Partnerships first; a sales AE takes the account into Sales.",
+  "learned": [
+    "Who is listed first",
+    "What a sales AE pick does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing?tab=backlog",
+      "text": "The SDR list is ordered the same way, and a partner account with no SDR gets the default SDR for partner accounts that an admin sets in Settings. In the partner backlog, Assign to AE now lists the Partnerships team first, then everyone else. Pick someone from Partnerships and the account stays in Partnerships. Pick a sales AE and the account leaves the partner backlog and goes into the sales backlog, where it waits in Unassigned until an SDR is picked; if that company is already in the sales backlog it is left where it is and the list says so.",
+      "action": "next"
+    }
+  ]
+}
