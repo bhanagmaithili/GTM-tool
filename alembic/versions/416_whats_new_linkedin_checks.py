@@ -1,7 +1,7 @@
 """What's new: marked-sent LinkedIn steps are confirmed faster (12 Nov).
 
 Revision ID: 416
-Revises: 407
+Revises: 409
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from CRM Agent.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "416"
-down_revision = "407"
+down_revision = "409"
 branch_labels = None
 depends_on = None
 
