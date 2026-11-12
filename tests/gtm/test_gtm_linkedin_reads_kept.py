@@ -270,3 +270,18 @@ async def test_a_name_alone_never_matches_a_row_the_rep_has_a_suggestion_for_or_
     nothing = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**fresh)]), now)
     assert (nothing.matched, nothing.cleared) == (0, 0) and await _status(db_session, other.id) == "draft"
     assert [row.contact_id for row in (await db_session.scalars(select(LinkedInSeenRecord))).all() if row.kind == "connected"] == []
+
+
+async def test_a_read_of_the_address_of_one_of_the_reps_own_people_matches_even_when_their_account_is_gone(db_session):
+    from gtm.modules.accounts.models import AccountRecord
+
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    account = await db_session.get(AccountRecord, contact.company_id)
+    account.deleted_at = utc_now_naive()  # the live-company lookup no longer sees them
+    await db_session.flush()
+    now = _now()
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=now.isoformat(), total=1, read_count=1, source="rep_page", invites=[SweepInvite(linkedin_url=contact.linkedin_url + "/?miniProfileUrn=x", sent_days_ago=0)]), now)
+    assert done.matched == 1  # recognised (nothing is sent to people of a gone account, so the step itself is not marked)
+    assert [(row.contact_id, row.kind) for row in (await db_session.scalars(select(LinkedInSeenRecord))).all()] == [(contact.id, "invite")]

@@ -151,6 +151,11 @@ class Matcher:
         if key and key in self._learned:
             return self._learned[key]
         own = await self._own_people()
+        if key and len(hits) == 0:
+            # The same address as one of the rep's own people, whose account is gone or who has none (the live-company lookup above cannot see them): the same address is certain.
+            same = [person for people in own.values() for person in people if person.linkedin_url and person_key(person.linkedin_url) == key]
+            if len(same) == 1:
+                return same[0].id
         if len(hits) > 1:  # two prospects have this address: never guessed
             mine = {person.id for people in own.values() for person in people}
             await self._suggest([hit for hit in hits if hit in mine], key, seen, seen_on, now)
