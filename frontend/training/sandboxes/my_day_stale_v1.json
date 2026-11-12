@@ -1,0 +1,382 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/my-day": {
+      "person": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Alex Rep"
+      },
+      "date": "2026-11-03",
+      "meetings": [
+        {
+          "id": "00000000-0000-4000-8000-000000000031",
+          "title": "Globex and Beacon: tech deep dive",
+          "status": "scheduled",
+          "meeting_type": "demo",
+          "call_level": "L2",
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000061",
+            "name": "Globex"
+          },
+          "deal": {
+            "id": "00000000-0000-4000-8000-000000000071",
+            "name": "Globex - Beacon"
+          },
+          "url": "https://meet.example.test/globex",
+          "has_brief": true
+        }
+      ],
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000059",
+          "title": "Send the ROI model to Acme",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": {
+            "type": "deal",
+            "id": "00000000-0000-4000-8000-000000000072",
+            "name": "Acme - Beacon",
+            "subtitle": null
+          },
+          "prospect": null,
+          "step": null,
+          "recommended_action": "deal_commitment",
+          "can_manage": true,
+          "can_delete": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000050",
+          "title": "Follow up personally: Priya Reed",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": null,
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000080",
+            "name": "Priya Reed",
+            "title": "Director PS",
+            "phone": "+15550100",
+            "email": "priya@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "step": null,
+          "recommended_action": "follow_up_personally",
+          "can_manage": true,
+          "can_delete": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000051",
+          "title": "Follow up personally: Sam Mensah",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": null,
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000081",
+            "name": "Sam Mensah",
+            "title": "Director PS",
+            "phone": "+15550100",
+            "email": "sam@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "step": null,
+          "recommended_action": "follow_up_personally",
+          "can_manage": true,
+          "can_delete": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000052",
+          "title": "Follow up personally: Marco Lee",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": null,
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000082",
+            "name": "Marco Lee",
+            "title": "Director PS",
+            "phone": "+15550100",
+            "email": "marco@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "step": null,
+          "recommended_action": "follow_up_personally",
+          "can_manage": true,
+          "can_delete": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000053",
+          "title": "Follow up personally: Ines Costa",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": null,
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000083",
+            "name": "Ines Costa",
+            "title": "Director PS",
+            "phone": null,
+            "email": "ines@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "step": null,
+          "recommended_action": "follow_up_personally",
+          "can_manage": true,
+          "can_delete": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000054",
+          "title": "Follow up personally: Theo Grant",
+          "description": null,
+          "status": "open",
+          "priority": "normal",
+          "kind": "person",
+          "due_at": "2026-11-03T18:00:00Z",
+          "record": null,
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000084",
+            "name": "Theo Grant",
+            "title": "Director PS",
+            "phone": null,
+            "email": "theo@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "step": null,
+          "recommended_action": "follow_up_personally",
+          "can_manage": true,
+          "can_delete": false
+        }
+      ],
+      "deals": [
+        {
+          "id": "00000000-0000-4000-8000-000000000072",
+          "name": "Acme - Beacon",
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000062",
+            "name": "Acme"
+          },
+          "stage": "demo_done",
+          "value": 120000,
+          "currency": "USD",
+          "days_in_stage": 6,
+          "reasons": [
+            "waiting_on_us"
+          ],
+          "next_step": "Send pricing",
+          "next_step_due_at": null
+        }
+      ],
+      "replies": [
+        {
+          "activity_id": "00000000-0000-4000-8000-000000000041",
+          "prospect": {
+            "id": "00000000-0000-4000-8000-000000000089",
+            "name": "Jane Doe",
+            "title": "VP Global PS",
+            "phone": "+15550100",
+            "email": "jane@example.test",
+            "linkedin_url": null,
+            "timezone": "America/New_York",
+            "account": {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "name": "Globex"
+            },
+            "status": null,
+            "last_disposition": null
+          },
+          "subject": "Re: Beacon",
+          "snippet": "",
+          "at": "2026-11-03T14:00:00Z",
+          "category": "question",
+          "summary": "Asks about data residency before going further",
+          "on_review_send": true
+        }
+      ],
+      "counts": {
+        "overdue": 0,
+        "due_today": 7,
+        "meetings": 1,
+        "upcoming_week": 3
+      },
+      "catch_up": {
+        "tasks": 0,
+        "followups": 0,
+        "oldest": null
+      },
+      "to_close": [
+        {
+          "id": "00000000-0000-4000-8000-000000000041",
+          "title": "Initech and Beacon: discovery",
+          "status": "scheduled",
+          "meeting_type": "discovery",
+          "call_level": null,
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000062",
+            "name": "Initech"
+          },
+          "deal": null,
+          "url": null,
+          "has_brief": false,
+          "at": "2026-10-27T15:00:00Z"
+        }
+      ]
+    },
+    "/api/v2/my-day/count": {
+      "due_now": 6
+    },
+    "/api/v2/deal-cycle/mine": {
+      "briefs": [
+        {
+          "meeting_id": "00000000-0000-4000-8000-000000000031",
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Globex - Beacon",
+          "title": "Globex and Beacon: tech deep dive",
+          "highlights": "VP joining: lead with business outcomes.",
+          "brief_ready": true
+        }
+      ],
+      "missing_notes": [],
+      "decisions": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000073",
+          "deal_name": "Umbrella - Beacon",
+          "due_at": "2030-01-08T17:00:00Z",
+          "overdue": false
+        }
+      ],
+      "deals": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000072",
+          "deal_name": "Acme - Beacon",
+          "engagement": {
+            "state": "waiting_on_us",
+            "label": "Waiting on us",
+            "reason": "They asked for pricing on Tuesday",
+            "last_rep": null,
+            "last_client": null,
+            "since_reply": 2,
+            "last_touch_at": null,
+            "next_meeting": null
+          },
+          "next_action": "Send the pricing breakdown they asked for"
+        }
+      ]
+    },
+    "/api/v2/intent/alerts/mine": [],
+    "/api/v2/deal-cycle/review/count": {
+      "count": 3
+    },
+    "/api/v2/outreach/review/count": {
+      "count": 2
+    },
+    "/api/v2/plan/me": {
+      "plan_role": "ae",
+      "ae": {
+        "quarter_label": "Q4 2026",
+        "quarter_booked": 210000,
+        "quarter_quota": 350000,
+        "quarter_attainment": 60,
+        "next_gate": 70,
+        "gate_met": false,
+        "activity": [
+          {
+            "key": "first_meetings",
+            "label": "Qualified first meetings",
+            "value": 9,
+            "target": 16,
+            "percent": 56,
+            "unit": "count",
+            "tracked": true
+          },
+          {
+            "key": "roi",
+            "label": "ROI reviews",
+            "value": 2,
+            "target": 4,
+            "percent": 50,
+            "unit": "count",
+            "tracked": true
+          }
+        ],
+        "pipeline": [
+          {
+            "key": "pipeline",
+            "label": "New qualified pipeline",
+            "value": 120000,
+            "target": 400000,
+            "percent": 30,
+            "unit": "usd",
+            "tracked": true
+          }
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{id}": {
+      "deal_id": "00000000-0000-4000-8000-000000000071",
+      "brief": "**Where they are**\nThey saw the demo last week and asked for a deeper look at templating.\n\n**What to get out of this call**\n- Agree the pilot's scope\n- Find out who signs off on security",
+      "highlights": "Jane leads PS and worries about the timeline.",
+      "attendees": [
+        {
+          "name": "Jane Doe",
+          "title": "VP Global PS"
+        },
+        {
+          "name": "Sam Lee",
+          "title": "Director Implementation"
+        }
+      ]
+    }
+  }
+}
