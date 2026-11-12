@@ -49,7 +49,7 @@ function Row({ icon: Icon, label, collapsed, active = false, count, dot = false,
     <>
       <Icon className={cn("size-4 shrink-0", active ? "text-accent-fg" : "text-fg-subtle group-hover/nav:text-fg-muted")} />
       {collapsed ? null : <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
-      {count && !collapsed ? <span className={cn("text-xs tabular-nums", active ? "text-accent-fg" : "text-fg-subtle")}>{count > 99 ? "99+" : count}</span> : null}
+      {count && !collapsed ? <span className="rounded-full bg-secondary px-1.5 text-2xs font-semibold text-secondary-fg tabular-nums">{count > 99 ? "99+" : count}</span> : null}
       {dot ? <span aria-label="Something new" className="size-2 shrink-0 rounded-full bg-accent" /> : null}
     </>
   );
@@ -126,10 +126,10 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
   return (
-    <div className={cn("flex h-full flex-col bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
+    <div className={cn("theme-sidebar flex h-full flex-col bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
       <div className={cn("flex h-12 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
         {/* Collapsed, only the square mark fits. */}
-        {collapsed ? <img src="/beacon-logo.jpg" alt="beacon.li" className="size-6 shrink-0 rounded-md" /> : <BeaconWordmark className="flex-1 px-1" />}
+        {collapsed ? <img src="/beacon-logo.jpg" alt="beacon.li" className="size-6 shrink-0 rounded-md" /> : <BeaconWordmark onDark className="flex-1 px-1" />}
         {/* In the phone drawer (onNavigate set) the top bar already has "?". */}
         {collapsed || onNavigate ? null : <PageHelp />}
         {collapsed ? null : <Notifications />}

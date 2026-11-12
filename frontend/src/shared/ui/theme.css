@@ -52,6 +52,9 @@
   --ui-danger-hover: #b02c2c;
   --ui-info: #2f5fe0;
   --ui-info-soft: #edf2fe;
+  /* Secondary: the beacon.li orange (#f37a1f), for counts and highlights next to the green. */
+  --ui-secondary: #f37a1f;
+  --ui-secondary-fg: #231000;
   /* The focus ring: at least 3:1 against the page (WCAG 1.4.11). The soft halo sits under a focused field's accent border. */
   --ui-ring: rgb(0 105 76 / 0.75);
   --ui-ring-soft: rgb(0 105 76 / 0.16);
@@ -72,8 +75,8 @@
 
   --ui-tag-gray-bg: #f0efec;
   --ui-tag-gray-fg: #55544e;
-  --ui-tag-blue-bg: #e8effd;
-  --ui-tag-blue-fg: #2a55c9;
+  --ui-tag-blue-bg: #d9eee5;
+  --ui-tag-blue-fg: #00553e;
   --ui-tag-green-bg: #e5f4ea;
   --ui-tag-green-fg: #1f7a47;
   --ui-tag-amber-bg: #fbf1dc;
@@ -160,8 +163,8 @@
 
   --ui-tag-gray-bg: #2a2a27;
   --ui-tag-gray-fg: #c9c8c2;
-  --ui-tag-blue-bg: #1b2747;
-  --ui-tag-blue-fg: #9bb6f7;
+  --ui-tag-blue-bg: #0f2a22;
+  --ui-tag-blue-fg: #5fe0b8;
   --ui-tag-green-bg: #142c20;
   --ui-tag-green-fg: #7fd3a5;
   --ui-tag-amber-bg: #33270f;
@@ -178,7 +181,27 @@
   --ui-tag-orange-fg: #f4ad7c;
 }
 
+/* The sidebar is deep Beacon green in both themes: its own palette for everything inside it. */
+.theme-sidebar {
+  --ui-sidebar: #063d2d;
+  --ui-fg: #eaf6f0;
+  --ui-fg-muted: #bddacd;
+  --ui-fg-subtle: #94bfae;
+  --ui-surface: #0b4a37;
+  --ui-surface-overlay: #10593f;
+  --ui-surface-hover: #0d513b;
+  --ui-border: #1c6f53;
+  --ui-border-subtle: #14604a;
+  --ui-accent: #0ac590;
+  --ui-accent-hover: #3bd6a9;
+  --ui-accent-soft: #10593f;
+  --ui-accent-fg: #03231a;
+  --ui-ring: rgb(10 197 144 / 0.85);
+}
+
 @theme inline {
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-fg: var(--ui-secondary-fg);
   --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* A compact scale: 13px body text, like the CRMs reps compare us with. */
