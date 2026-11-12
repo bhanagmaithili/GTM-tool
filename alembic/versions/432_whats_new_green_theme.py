@@ -1,7 +1,7 @@
 """What's new: the CRM's new green look (12 Nov).
 
-Revision ID: 430
-Revises: 429
+Revision ID: 432
+Revises: 431
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from CRM Agent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "430"
-down_revision = "429"
+revision = "432"
+down_revision = "431"
 branch_labels = None
 depends_on = None
 
