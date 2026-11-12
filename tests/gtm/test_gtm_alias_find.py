@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from gtm.modules.outreach import alias_find, alias_sync, aliases, from_options, inboxes
+from gtm.modules.outreach import alias_find, alias_sync, aliases, from_options, inbox_limits, inboxes
 from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_FOUND
 import pytest
 
@@ -17,7 +17,7 @@ def gmail() -> AliasGmail:
     return AliasGmail()
 
 
-async def test_the_reps_usable_aliases_are_listed_as_found_once_and_dont_count_towards_their_limit(db_session, gmail):
+async def test_the_reps_usable_aliases_are_listed_as_found_once_and_send_nothing_until_turned_on(db_session, gmail):
     rep = await alias_rep(db_session, gmail, add=(), inboxes_per_rep=1)
     counts = await alias_find.find(db_session, rep.user_id, gmail, moment())
     await db_session.commit()
@@ -27,9 +27,9 @@ async def test_the_reps_usable_aliases_are_listed_as_found_once_and_dont_count_t
     # Unverified, off an outreach domain, the main address and beacon.li aren't found.
     for address in ("ada.pending@beaconli.com", "ada@elsewhere.example", "ada@beacon.li", "sales@beacon.li"):
         assert await alias_of(db_session, rep, address) is None
-    # Again finds nothing new, and found ones leave the rep free to connect up to their limit.
+    # Again finds nothing new, and a found one isn't in use: it can't send until the rep turns it on.
     assert (await alias_find.find(db_session, rep.user_id, gmail, moment()))["found"] == 0
-    assert await aliases._mine(db_session, rep.user_id) == 0
+    assert all(inbox_limits.cap_today(inbox, {"inbox_cap": 30, "alias_mailbox_cap": 40}, moment()) == 0 for inbox in found.values())
     assert {inbox.status for inbox in (await inboxes.overview(db_session, rep, moment())).inboxes} == {INBOX_FOUND}
 
 
