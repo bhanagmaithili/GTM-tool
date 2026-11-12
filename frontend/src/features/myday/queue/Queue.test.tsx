@@ -81,10 +81,10 @@ describe("the queue", () => {
   it("gives the page's one ink button to the top row, unless the Now card holds it", () => {
     const items = buildQueue({ day: day({ tasks: tasks(4) }) }, "ae", NOW);
     const first = show(items);
-    expect(first.container.querySelectorAll("button.bg-ink")).toHaveLength(1);
-    expect(rows()[0].querySelector("button.bg-ink")).not.toBeNull();
+    expect(first.container.querySelectorAll('button[data-variant="primary"]')).toHaveLength(1);
+    expect(rows()[0].querySelector('button[data-variant="primary"]')).not.toBeNull();
     first.unmount();
-    expect(show(items, ctx(), true).container.querySelectorAll("button.bg-ink")).toHaveLength(0);
+    expect(show(items, ctx(), true).container.querySelectorAll('button[data-variant="primary"]')).toHaveLength(0);
   });
 
   it("shows a teammate's day with the buttons greyed and doing nothing, and links to the record", () => {
@@ -95,7 +95,7 @@ describe("the queue", () => {
     // It's on the page to be seen, and out of reach of a click, the keyboard or a screen reader.
     expect(within(rows()[0]).getByText("Done").closest("[inert]")).not.toBeNull();
     expect(within(rows()[0]).queryByRole("button")).toBeNull();
-    expect(container.querySelectorAll("button.bg-ink")).toHaveLength(0);
+    expect(container.querySelectorAll('button[data-variant="primary"]')).toHaveLength(0);
   });
 
   it("doesn't grey anything on your own day", () => {
