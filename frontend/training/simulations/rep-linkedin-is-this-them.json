@@ -1,0 +1,33 @@
+{
+  "id": "rep-linkedin-is-this-them",
+  "title": "Is this them? and the acceptance wait",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "watchtower",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.89-limatch",
+  "version": "v4.89-limatch",
+  "duration_min": 1,
+  "sandbox": "catchup_rep_v1",
+  "routes": [
+    "/settings/email"
+  ],
+  "summary": "When Watchtower cannot be sure who a LinkedIn row is, it asks you in one click; a LinkedIn message waits for an acceptance without holding the campaign.",
+  "learned": [
+    "Where the Is this them? suggestions are and what Yes does",
+    "That a message waiting for an acceptance ends after 30 days"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/email",
+      "target": "catchup-status",
+      "text": "In Settings, Connections, the LinkedIn catch-up card now shows Is this them? when Watchtower read a LinkedIn row that could be a person in the CRM but it is not certain: Yes settles the step and teaches the CRM the address, No stops asking. A LinkedIn message step waits for the acceptance of your pending invitation without holding the emails after it; when they accept, the waiting messages come back one after another, and one still waiting 30 days after the invitation ends as Not accepted after 30 days.",
+      "action": "next"
+    }
+  ]
+}
