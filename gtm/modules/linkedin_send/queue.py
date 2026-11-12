@@ -128,8 +128,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     rep.last_poll_at, rep.updated_at = now, now
-    if client:
-        rep.last_client = client[:100]
+    send_settings.note_client(rep, client)
     paused = rep.paused_until is not None and rep.paused_until > now
     if not versions.may_send(rep.last_client, limits["min_version"]) or not send_settings.is_on(limits, rep) or paused:
         await session.commit()
