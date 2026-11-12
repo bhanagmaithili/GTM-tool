@@ -7,7 +7,20 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.platform import workspace
+
 logger = logging.getLogger(__name__)
+
+
+async def _campaign_side(session: AsyncSession, contact_id: UUID) -> str | None:
+    """The workspace of the person's latest campaign, read across both workspaces; None when they never had one."""
+    from sqlalchemy import select
+
+    from gtm.modules.sequences.models import EnrollmentRecord
+
+    return await session.scalar(
+        select(EnrollmentRecord.workspace).where(EnrollmentRecord.contact_id == contact_id).order_by(EnrollmentRecord.enrolled_at.desc()).limit(1).execution_options(**workspace.ALL_WORKSPACES)
+    )
 
 
 def people_on(msg) -> tuple[str, ...]:
@@ -31,9 +44,13 @@ async def tell_about_reply(session: AsyncSession, *, contact_id: UUID, received_
     try:
         async with session.begin_nested():
             alerts = await reply_alerts(session, contact_id=contact_id, received_by=received_by, key=key, subject=subject, text=text, skip=skip, on_email=on_email)
+            side = await _campaign_side(session, contact_id) if alerts else None
+            partners = await workspace.partnerships_team(session) if side == workspace.PARTNER else set()
             for alert in alerts:
+                # A reply to a partner campaign is Partnerships' to read, for the partnerships team; anyone else (a sales lead on the rule's list) keeps it in Sales, where they can see it.
                 await create_notification(session, user_id=alert.user_id, type=alert.kind, title=alert.title, body=alert.body,
-                                          action_payload=alert.payload, dedup_key=alert.dedup_key, commit=False)  # fmt: skip
+                                          action_payload=alert.payload, dedup_key=alert.dedup_key, commit=False,
+                                          workspace=workspace.PARTNER if alert.user_id in partners else None)  # fmt: skip
         return len(alerts)
     except Exception:
         logger.exception("Couldn't send the reply alert for %s", contact_id)

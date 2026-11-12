@@ -9,11 +9,15 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import column, select, table
+from sqlalchemy.dialects.postgresql import UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_watch.models import EngageItemRecord
+from gtm.platform.identity import UserRecord
+
+_partner = table("company_workspace", column("company_id", UUID(as_uuid=True)), column("workspace"), column("ae_id", UUID(as_uuid=True)))
 
 ROUTE = "salesnav"
 # What there is to engage on, and how: comment on what they wrote, or congratulate them.
@@ -43,6 +47,12 @@ async def make(
         return 0
     account = await session.get(AccountRecord, company_id)
     owners = list(dict.fromkeys(owner for owner in (account.assigned_to_id, account.sdr_id) if owner)) if account is not None else []
+    if account is not None and not owners:
+        # An account only Partnerships works: its active partner AE gets the item (13 Nov), on their Partnerships My day.
+        partner = await session.scalar(
+            select(_partner.c.ae_id).join(UserRecord, UserRecord.id == _partner.c.ae_id).where(_partner.c.company_id == company_id, _partner.c.workspace == "partner", UserRecord.is_active.is_(True))
+        )
+        owners = [partner] if partner else []
     did, angle = ACCOUNT_NEWS if account_alert else ENGAGEABLE[signal_type]
     if account_alert:
         why = f"{account.name} {did}." if account is not None else f"The company {did}."

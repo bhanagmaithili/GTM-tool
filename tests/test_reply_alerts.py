@@ -32,12 +32,16 @@ async def test_each_alert_becomes_a_notification_without_committing(monkeypatch)
         sent.append(kwargs)
 
     monkeypatch.setattr("gtm.modules.alerts.replies.reply_alerts", fake_alerts)
+    async def no_campaign(session, contact_id):
+        return None
+
     monkeypatch.setattr("app.services.notifications.create_notification", fake_notify)
+    monkeypatch.setattr(reply_alerts, "_campaign_side", no_campaign)
     session = FakeSession()
     told = await reply_alerts.tell_about_reply(session, contact_id=prospect, received_by=None, key="m1", subject="Re: hi", text="Tuesday works.")
     assert told == 1 and session.savepoints == 1
     assert sent == [{"user_id": sdr, "type": "reply_received", "title": "Ada replied", "body": "Tuesday works.", "action_payload": {"x": 1},
-                     "dedup_key": "alert:reply:m1", "commit": False}]  # fmt: skip
+                     "dedup_key": "alert:reply:m1", "commit": False, "workspace": None}]  # fmt: skip
 
 
 async def test_a_failing_alert_never_breaks_the_capture(monkeypatch):
