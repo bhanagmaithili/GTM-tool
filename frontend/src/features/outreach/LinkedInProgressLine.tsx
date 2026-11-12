@@ -24,7 +24,7 @@ export function LinkedInProgressLine({ item, now }: Props) {
       <LoopLine item={item} />
       {/* Watchtower isn't running, so nothing will report it: Mark sent is the way. Running, and a few minutes on: it probably isn't sent yet. */}
       {waiting && running === false ? <p className="text-xs text-fg-muted">Watchtower isn&apos;t running: press Mark sent.</p> : null}
-      {waiting && running && hintDue(item, now) ? <p className="text-xs text-fg-muted">Watchtower hasn&apos;t seen it yet: finish it on LinkedIn, or press Mark sent.</p> : null}
+      {waiting && running && hintDue(item, now) ? <p className="text-xs text-fg-muted">Open the profile on LinkedIn (Watchtower watches the page), or press Mark sent.</p> : null}
     </div>
   );
 }

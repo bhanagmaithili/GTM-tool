@@ -43,7 +43,7 @@
     },
     {
       "id": "s4",
-      "text": "If it stays Waiting for LinkedIn for a few minutes, Watchtower hasn't seen it: finish it on LinkedIn, or press Mark sent. If Watchtower isn't running, the card says so and Mark sent is how you finish it.",
+      "text": "If it stays Waiting for LinkedIn for a few minutes, open the profile on LinkedIn (Watchtower watches the page), or press Mark sent. If Watchtower isn't running, the card says so and Mark sent is how you finish it.",
       "action": "next"
     }
   ]

@@ -38,14 +38,14 @@ describe("LinkedIn progress", () => {
   it("hints after a few minutes when Watchtower is running, and says to press Mark sent at once when it isn't", () => {
     const waiting = (fields: object) => card({ linkedin_state: "waiting_for_linkedin", linkedin_clicked_at: "2026-11-05T17:55:00Z", ...fields });
     const { unmount } = render(<LinkedInProgressLine item={waiting({ linkedin_running: true })} now={NOW} />);
-    expect(screen.getByText("Watchtower hasn't seen it yet: finish it on LinkedIn, or press Mark sent.")).toBeInTheDocument();
+    expect(screen.getByText("Open the profile on LinkedIn (Watchtower watches the page), or press Mark sent.")).toBeInTheDocument();
     unmount();
     const { unmount: second } = render(<LinkedInProgressLine item={waiting({ linkedin_running: false, linkedin_clicked_at: "2026-11-05T17:59:50Z" })} now={NOW} />);
     expect(screen.getByText("Watchtower isn't running: press Mark sent.")).toBeInTheDocument();
-    expect(screen.queryByText(/hasn't seen it yet/)).toBeNull();
+    expect(screen.queryByText(/Watchtower watches the page/)).toBeNull();
     second();
     render(<LinkedInProgressLine item={waiting({ linkedin_running: true, linkedin_clicked_at: "2026-11-05T17:59:00Z" })} now={NOW} />);
-    expect(screen.queryByText(/hasn't seen it yet/)).toBeNull();
+    expect(screen.queryByText(/Watchtower watches the page/)).toBeNull();
   });
 
   it("only hints once three minutes have passed, and only for a waiting step", () => {
