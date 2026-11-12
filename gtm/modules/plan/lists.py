@@ -10,7 +10,7 @@ from datetime import date
 
 from gtm.modules.plan.calendar import Span
 from gtm.modules.plan.first_meetings import Context, in_month
-from gtm.modules.plan.schemas import AeDeal, FirstMeeting
+from gtm.modules.plan.schemas import AeDeal, FirstMeeting, PlanSettings
 
 # Meetings: an SDR's points, what waits on the AE, an AE's activity, and the team's queue.
 SDR_MEETINGS = ("counted", "pending")
@@ -48,6 +48,15 @@ def ae_meetings(kind: str, meetings: list[FirstMeeting], user_id: uuid.UUID, spa
     if kind == "marked":
         return [m for m in in_span if m.qualification is not None]
     return []
+
+
+def points_of(kind: str, picked: list[FirstMeeting], settings: PlanSettings) -> int | None:
+    """What an SDR's list adds up to in points: earned (``counted``) or waiting on the AE (``pending``, at the account's motion). None for other lists."""
+    if kind == "counted":
+        return sum(m.points or 0 for m in picked)
+    if kind == "pending":
+        return sum(settings.points_for(m.motion) or 0 for m in picked)
+    return None
 
 
 def team_meetings(kind: str, meetings: list[FirstMeeting]) -> list[FirstMeeting]:

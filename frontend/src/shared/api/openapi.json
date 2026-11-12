@@ -28486,6 +28486,18 @@
             ],
             "description": "Your next meeting (or the one happening now)."
           },
+          "plan_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a Quota list of an SDR's points (counted or pending): the points those meetings add up to.",
+            "title": "Plan Points"
+          },
           "review_soon": {
             "description": "Client meetings in the next 24 hours missing an account or deal.",
             "title": "Review Soon",
@@ -46809,7 +46821,7 @@
             "type": "string"
           },
           "pending_points": {
-            "description": "Meetings waiting on the AE's call, at the account's motion.",
+            "description": "Points waiting on the AE's call this month, at the account's motion.",
             "title": "Pending Points",
             "type": "integer"
           },
@@ -46833,6 +46845,11 @@
             "title": "Quarter Label",
             "type": "string"
           },
+          "quarter_pending_points": {
+            "description": "The same for the quarter.",
+            "title": "Quarter Pending Points",
+            "type": "integer"
+          },
           "quarter_points": {
             "title": "Quarter Points",
             "type": "integer"
@@ -46855,6 +46872,7 @@
           "month_label",
           "points",
           "pending_points",
+          "quarter_pending_points",
           "quota",
           "attainment",
           "band",

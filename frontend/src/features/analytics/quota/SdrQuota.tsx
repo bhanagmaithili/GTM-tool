@@ -34,6 +34,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const label = quarter ? card.quarter_label : card.month_label;
   const behind = !quarter && card.points < card.expected_by_now;
   const period = quarter ? "quarter" : "month";
+  const pending = quarter ? card.quarter_pending_points : card.pending_points;
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
   const links = { touches: activityLink("touches"), dials: activityLink("dials"), qualified_meetings: meetingsLink("counted", userId, period) };
   return (
@@ -54,8 +55,8 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
             <Stat
               label="Waiting on the AE's call"
               value={
-                <FigureLink to={meetingsLink("pending", userId, period)} count={card.pending_points}>
-                  {formatNumber(card.pending_points)}
+                <FigureLink to={meetingsLink("pending", userId, period)} count={pending}>
+                  {formatNumber(pending)}
                 </FigureLink>
               }
               hint="Points if they're marked qualified"

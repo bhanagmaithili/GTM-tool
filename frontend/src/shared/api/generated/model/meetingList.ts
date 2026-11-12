@@ -7,6 +7,7 @@
 import type { MeetingCounts } from './meetingCounts';
 import type { MeetingListItem } from './meetingListItem';
 import type { MeetingListNext } from './meetingListNext';
+import type { MeetingListPlanPoints } from './meetingListPlanPoints';
 
 export interface MeetingList {
   counts: MeetingCounts;
@@ -15,6 +16,8 @@ export interface MeetingList {
   needs_account_soon?: number;
   /** Your next meeting (or the one happening now). */
   next: MeetingListNext;
+  /** For a Quota list of an SDR's points (counted or pending): the points those meetings add up to. */
+  plan_points?: MeetingListPlanPoints;
   /** Client meetings in the next 24 hours missing an account or deal. */
   review_soon: number;
   total: number;

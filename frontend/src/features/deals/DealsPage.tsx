@@ -141,7 +141,7 @@ export function DealsPage() {
       <DealsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} onOpenSearch={openSearch} />
       {state.plan ? (
         <div className="px-4 pt-3 md:px-6">
-          <PlanFilterChip filter={state.plan} labels={DEAL_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={items ? total : undefined} onClear={() => update({ plan: null })} />
+          <PlanFilterChip filter={state.plan} labels={DEAL_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={items ? total : undefined} noun="deal" onClear={() => update({ plan: null })} />
         </div>
       ) : null}
       <PipelineSummary

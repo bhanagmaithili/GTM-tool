@@ -26,10 +26,12 @@ describe("the quota view", () => {
         userId="u1"
         bands={[20, 70, 100]}
         gateLine={80}
-        card={{ period: "quarter", month_label: "November 2026", points: 9, pending_points: 3, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400)], gate_met: false, ramp: false, meetings: [] }}
+        card={{ period: "quarter", month_label: "November 2026", points: 9, pending_points: 3, quarter_pending_points: 7, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("dials", 470, 2400)], gate_met: false, ramp: false, meetings: [] }}
       />,
     );
     expect(screen.getByText("24 of 45")).toBeInTheDocument();
+    // The quarter's own waiting points (7), not the month's (3), and the link lists the quarter.
+    expect(screen.getByRole("link", { name: "7" }).getAttribute("href")).toBe("/meetings?view=past&scope=team&plan=pending&plan_user=u1&plan_period=quarter");
     expect(screen.getByText(/Closures: points · Q3 FY26/)).toBeInTheDocument();
     expect(screen.queryByText("On pace for today")).not.toBeInTheDocument();
     expect(screen.getByText("Below the 80% gate")).toBeInTheDocument();
@@ -57,7 +59,7 @@ describe("the quota view", () => {
         userId="u1"
         bands={[20, 70, 100]}
         gateLine={80}
-        card={{ period: "month", month_label: "November 2026", points: 9, pending_points: 0, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("touches", 1010, 1200), measure("dials", 0, 800), measure("qualified_meetings", 6, 10)], gate_met: false, ramp: false, meetings: [] }}
+        card={{ period: "month", month_label: "November 2026", points: 9, pending_points: 0, quarter_pending_points: 0, quota: 15, attainment: 60, band: null, expected_by_now: 8, quarter_label: "Q3 FY26", quarter_points: 24, quarter_quota: 45, quarter_attainment: 53.3, activity: [measure("touches", 1010, 1200), measure("dials", 0, 800), measure("qualified_meetings", 6, 10)], gate_met: false, ramp: false, meetings: [] }}
       />,
     );
     const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
