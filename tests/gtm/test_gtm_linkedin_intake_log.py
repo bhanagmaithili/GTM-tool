@@ -215,3 +215,20 @@ async def test_the_export_refuses_more_than_the_row_cap(db_session, api, monkeyp
     now = WORKING.replace(tzinfo=None)
     asked = await api.get(f"{URL}?date_from={(now - timedelta(days=3)).date()}&date_to={now.date()}", headers=bearer(token_for(admin, "admin")))
     assert asked.status_code == 422
+
+
+async def test_an_export_for_one_rep_never_includes_another_reps_archived_rows(db_session, api):
+    now = WORKING.replace(tzinfo=None)
+    admin = await make_user(db_session, role="admin", name="Annie")
+    ada, bob = await make_user(db_session, role="sdr", name="Ada"), await make_user(db_session, role="sdr", name="Bob")
+    await _old(db_session, ada, 20, 1, name="AdaRow")
+    await _old(db_session, bob, 20, 1, name="BobRow")
+    await intake_archive.archive_old(db_session, now)
+    await intake_archive.archive_old(db_session, now)  # one rep per call: both reps are archived now
+    await db_session.commit()
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 2
+    day = lambda n: (now - timedelta(days=n)).date().isoformat()  # noqa: E731
+    one = await api.get(f"{URL}?date_from={day(25)}&date_to={day(0)}&rep_id={ada}", headers=bearer(token_for(admin, "admin")))
+    assert [row["name"] for row in csv.DictReader(io.StringIO(one.text))] == ["AdaRow 0"]
+    both = await api.get(f"{URL}?date_from={day(25)}&date_to={day(0)}", headers=bearer(token_for(admin, "admin")))
+    assert sorted(row["name"] for row in csv.DictReader(io.StringIO(both.text))) == ["AdaRow 0", "BobRow 0"]
