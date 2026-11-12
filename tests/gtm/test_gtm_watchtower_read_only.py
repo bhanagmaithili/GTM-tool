@@ -147,6 +147,7 @@ async def test_the_48_hours_are_only_for_a_rep_with_no_watchtower_and_a_week_for
         draft = await _campaign_step(db_session, rep)
         await actions.mark_sent(db_session, rep, draft.id, WORKING)
         marked[rep.user_id] = draft.id
+    (await db_session.get(OutreachDraftRecord, marked[live.user_id])).linkedin_clicked_at = WORKING  # opened from the CRM, so Watchtower had a tab to watch: it gets the week
     assert (await db_session.get(OutreachDraftRecord, marked[quiet.user_id])).send_note == verify.NO_WATCHTOWER_NOTE  # the card says why
     watchtower = await send_settings.rep_of(db_session, live.user_id)
     watchtower.watchtower_seen_at, watchtower.watchtower_version = WORKING + timedelta(hours=47), "0.3.9"
@@ -661,3 +662,17 @@ async def test_an_accepted_event_and_the_connections_list_for_the_same_step_coun
         link = (await db_session.execute(text("SELECT status FROM contact_linkedin_link WHERE contact_id = :id"), {"id": contact.id})).scalar_one()
         assert link == "connected"  # it only moves forward: never back to pending
         assert len(await _activities(db_session, contact.id)) == 1  # the one touch for the confirmed step
+
+
+async def test_a_mark_sent_that_was_never_opened_from_the_crm_settles_on_the_reps_word_after_48_hours_even_with_a_running_watchtower(db_session):
+    """13 Nov: Watchtower had no tab to watch, so a week of waiting gains nothing."""
+    row = await send_settings.row_of(db_session)
+    row.settings = {**(row.settings or {}), "verify_mark_sent": True}
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    watchtower = await send_settings.rep_of(db_session, rep.user_id)
+    watchtower.watchtower_seen_at, watchtower.watchtower_version = WORKING + timedelta(hours=47), "0.4.10"
+    assert await verify.expire(db_session, WORKING + timedelta(hours=47)) == 0
+    assert await verify.expire(db_session, WORKING + timedelta(hours=49)) == 1
+    assert await _status(db_session, draft.id) == "sent"

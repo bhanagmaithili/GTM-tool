@@ -64,3 +64,14 @@ describe("the person's name on a card row", () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a LinkedIn step for someone with no LinkedIn address", () => {
+  it("says so on the row; one with an address does not", () => {
+    const person = { id: "c1", name: "Dana Lee", title: "VP", email: null, email_sendable: false, email_check: null };
+    const { unmount } = show(card({ channel: "linkedin_connect", channel_label: "LinkedIn connect", contact: { ...person, linkedin_url: null } }));
+    expect(screen.getByText("No LinkedIn address: add it")).toBeInTheDocument();
+    unmount();
+    show(card({ channel: "linkedin_connect", channel_label: "LinkedIn connect", contact: { ...person, linkedin_url: "https://www.linkedin.com/in/dana" } }));
+    expect(screen.queryByText("No LinkedIn address: add it")).toBeNull();
+  });
+});
