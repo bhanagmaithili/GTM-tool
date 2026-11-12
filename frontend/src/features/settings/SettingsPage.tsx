@@ -1,5 +1,5 @@
 import { Settings as SettingsIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { cn } from "@/shared/lib/cn";
@@ -27,6 +27,7 @@ import type { SectionProps } from "./sectionProps";
 import { GROUPS, SECTIONS, searchSections, type SectionInfo, type SectionKey } from "./sections";
 import { canOpenSection } from "./settingsAccess";
 import { searchSettings, settingsUrl } from "./settingsSearch";
+import { useDataSettings } from "./useDataSettings";
 import { useFindSetting } from "./useFindSetting";
 import { TeamSection } from "./team/TeamSection";
 import { GeneralSection } from "./workspace/GeneralSection";
@@ -103,6 +104,8 @@ export function SettingsPage() {
   const [params] = useSearchParams();
   const handled = useRef(false);
   useFindSetting(raw);
+  const open = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
+  const dataSettings = useDataSettings(open, query.trim().length > 0);
 
   // Back from connecting a Google account: say how it went and open the section it belongs to.
   useEffect(() => {
@@ -126,7 +129,7 @@ export function SettingsPage() {
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;
   const found = searchSections(visible, query);
-  const settingHits = query.trim() ? searchSettings(visible, query).filter((hit) => hit.kind !== "section") : [];
+  const settingHits = query.trim() ? searchSettings(visible, query, 40, dataSettings).filter((hit) => hit.kind !== "section") : [];
   const Section = PAGES[current.key];
 
   return (
