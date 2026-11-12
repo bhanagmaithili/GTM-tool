@@ -71,7 +71,7 @@ async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_i
     """This step is done from what Watchtower saw: through its Mark-sent check when it has one, else as if the rep had pressed Mark sent and it had found it."""
     check = await session.scalar(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id, verify.VerifyCheckRecord.status == verify.CHECKING).limit(1))
     if check is not None:
-        await verify.confirm(session, check, draft, rep_id, seen, now, source)
+        await verify.confirm(session, check, draft, rep_id, seen, now, source, counted_as=counted_as, count=count)
         return True
     await queue.cancel_for_draft(session, draft.id, now)
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=SEEN_PENDING if kind == "connect" else verify.SEEN_TEXT, extra={"marked": source}, counted_as=counted_as, count=count)

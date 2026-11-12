@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import watching
+from gtm.modules.linkedin_send import events, seen as reads, tags, watching
 from gtm.modules.linkedin_send.loop_schemas import Expectation, ExpectationAck, ExpectationAcked, ExpectationSeen, ExpectationState, OpenExpectation, OpenExpectations
 from gtm.modules.linkedin_send.models_loop import LIVE, LinkedInExpectationRecord as _E
 from gtm.modules.outreach import fit_hold
@@ -29,6 +29,7 @@ from gtm.platform.errors import NotFound, Unprocessable
 log = logging.getLogger(__name__)
 _d = OutreachDraftRecord
 EXPIRES = {"connect": timedelta(hours=24), "message": timedelta(hours=72)}
+ALREADY = "already_connected"
 OVER = ("sent", "skipped", "discarded")
 # What Watchtower saw, as the confirmation counts name it (the same words the existing read paths use).
 CONFIRMED_AS = {"profile_flip": "observed", "pending_on_page": "observed", "sent_list": "sweep", "connections": "connections", "conversation": "monitor"}  # anything else (sales_nav_flip, sales_nav_pending, a newer word) counts as observed
@@ -153,15 +154,34 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, expectation_id: uui
             row.status = "expired"
             await session.commit()
         raise Refused(410, "expired", "That expectation has expired.")
+    already = source_word(body.source).startswith(ALREADY)  # they were connected before: the connect step is done, but the rep sent no invitation
+    if already and row.kind != "connect":
+        raise Refused(422, "not_connect", "Being connected only settles a connect step.")
     if await fit_hold.note_of(session, draft.enrollment_id):
         raise Refused(409, "held", "That step is held, so nothing is confirmed for it.")
     seen = min(when(body.observed_at, now), now)
-    row.status, row.observed_at, row.observed_source, row.attempts = "observed", seen, source_word(body.source), (row.attempts or 0) + 1
+    word = ALREADY if already else source_word(body.source)
+    row.status, row.observed_at, row.observed_source, row.attempts = "observed", seen, word, (row.attempts or 0) + 1
     await session.flush()
-    await watching.confirm_draft(session, draft, rep_id, draft.contact_id, row.kind, CONFIRMED_AS.get(source_word(body.source), "observed"), seen, now)
+    if already:
+        await _already_connected(session, rep_id, draft, seen, now)
+    else:
+        await watching.confirm_draft(session, draft, rep_id, draft.contact_id, row.kind, CONFIRMED_AS.get(word, "observed"), seen, now)
     row.status, row.confirmed_at = "confirmed", now  # the hook did it in the database; this keeps the loaded row in step
     await session.commit()
     return ExpectationAck(confirmed=True, status="confirmed", draft_id=row.draft_id)
+
+
+async def _already_connected(session: AsyncSession, rep_id: uuid.UUID, draft: OutreachDraftRecord, seen: datetime, now: datetime) -> None:
+    """Any evidence of a connection means the connect step is done (12 Nov). Done as a connection the rep never asked for: no connect is counted (a connect touch already on file is
+    reused), the person is marked connected for this rep, the read is kept for later steps, and the waiting message comes back as an accepted invitation brings it."""
+    counted = await reads._counted(session, rep_id, draft.contact_id)
+    await watching.confirm_draft(session, draft, rep_id, draft.contact_id, "connect", "observed", seen, now, counted_as=counted, count=False)
+    draft.reason_code = tags.ALREADY_CODE  # the card's tag reads it: no invitation was sent from the CRM
+    await reads.note(session, rep_id, draft.contact_id, reads.CONNECTED, seen.date(), "observed", now)
+    contact = await session.get(ProspectRecord, draft.contact_id)
+    if contact is not None:
+        await events._accepted(session, contact, rep_id, seen, now)
 
 
 async def closed(session: AsyncSession, rep_id: uuid.UUID, expectation_id: uuid.UUID, now: datetime) -> ExpectationState:
