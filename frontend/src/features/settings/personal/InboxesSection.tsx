@@ -33,6 +33,11 @@ function localDay(now: Date): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+/** A warm-up date an admin picked is a calendar day kept at midnight UTC: shown as that day wherever the reader is. One stamped at connect is a real time, shown in the reader's zone. */
+function warmupDay(stored: string): string {
+  return /T00:00:00(\.0+)?(Z|\+00:?00)?$/.test(stored) ? formatDay(stored.slice(0, 10)) : formatDate(stored);
+}
+
 /** An inbox whose warm-up was skipped sends from the skip, or from 21 days after its warm-up date when that came first. The ramp counts from whichever it was. */
 function skippedLine(inbox: InboxView, isAdmin: boolean): string {
   const byDate = new Date(inbox.can_send_from).getTime() === new Date(inbox.warmup_started_at).getTime() + WARMUP_MS;
@@ -89,7 +94,7 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
     >
       {inbox.paused_reason ? <SettingRow label="Why it's paused" description={`${inbox.paused_reason} Only an admin can resume it.`} /> : null}
       {inbox.last_error && inbox.last_error !== inbox.paused_reason ? <SettingRow label="Last problem" description={inbox.last_error} /> : null}
-      <SettingRow label="Warm-up" description={warming ? `Can send campaign email from ${formatDate(inbox.can_send_from)}.` : inbox.warmup_waived ? skippedLine(inbox, isAdmin) : `Warm-up started ${formatDate(inbox.warmup_started_at)}.`}>
+      <SettingRow label="Warm-up" description={warming ? `Can send campaign email from ${formatDate(inbox.can_send_from)}.` : inbox.warmup_waived ? skippedLine(inbox, isAdmin) : `Warm-up started ${warmupDay(inbox.warmup_started_at)}.`}>
         {isAdmin ? (
           <Input type="date" aria-label={`Warm-up start for ${inbox.email}`} className="w-40" disabled={busy} max={localDay(now)} value={inbox.warmup_started_at.slice(0, 10)} onChange={(event) => event.target.value && void act(() => changeOutreachInbox(inbox.id, { warmup_started_on: event.target.value }), "Warm-up date changed")} />
         ) : null}

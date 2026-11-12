@@ -160,6 +160,16 @@ describe("Settings: My outreach inboxes", () => {
     expect(screen.queryByText(/only changes this/)).toBeNull();
   });
 
+  it("shows a warm-up date an admin picked as that calendar day, and one stamped at connect as its real time", () => {
+    api.data = overview({ inboxes: [inbox({ warmup_started_at: "2026-09-01T00:00:00Z", can_send_from: "2026-09-22T00:00:00Z" })] });
+    const { unmount } = page();
+    expect(screen.getByText(/^Warm-up started .*\b0?1\b.*2026\.$/)).toBeTruthy();
+    unmount();
+    api.data = overview({ inboxes: [inbox({ warmup_started_at: "2026-09-01T12:00:00Z", can_send_from: "2026-09-22T12:00:00Z" })] });
+    page();
+    expect(screen.getByText(/^Warm-up started .*\b0?1\b.*2026\.$/)).toBeTruthy();
+  });
+
   it("offers an admin no warm-up date after their own today", () => {
     api.data = overview({ is_admin: true });
     page();
