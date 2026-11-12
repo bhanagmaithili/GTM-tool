@@ -13,7 +13,7 @@ from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.notifications import service
-from gtm.modules.notifications.vocabulary import CALIBRATION, CONTACTS_THIN, HIGH_INTENT, INBOX_PAUSED, LINKEDIN_PAUSED, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
+from gtm.modules.notifications.vocabulary import CALIBRATION, CONTACTS_THIN, HIGH_INTENT, INBOX_PAUSED, INBOX_RESUMED, LINKEDIN_PAUSED, LINKEDIN_RESUMED, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, RESEARCH_SLOT, PARTNER_SLOT, SECTION_LABELS, SECTION_OF
 from gtm.platform.config import get_settings
@@ -200,6 +200,20 @@ async def inbox_paused(session: AsyncSession, inbox_id: uuid.UUID, email: str, r
     return await service.emit(session, INBOX_PAUSED, {
         "owner": await _person(session, rep_id, "ae"), "dedupe": f"inbox-paused:{inbox_id}:{now:%Y-%m-%d-%H}",
         "tokens": {"inbox": email, "reason": reason, "rep": rep, "url": crm_url("/settings/inboxes")},
+    }, now)  # fmt: skip
+
+
+async def inbox_resumed(session: AsyncSession, inbox_id: uuid.UUID, email: str, by: str, rep_id: uuid.UUID, rep: str, now: datetime) -> int:
+    return await service.emit(session, INBOX_RESUMED, {
+        "owner": await _person(session, rep_id, "ae"), "dedupe": f"inbox-resumed:{inbox_id}:{now:%Y-%m-%d-%H-%M}",
+        "tokens": {"inbox": email, "by": by, "rep": rep, "url": crm_url("/settings/inboxes")},
+    }, now)  # fmt: skip
+
+
+async def linkedin_resumed(session: AsyncSession, rep_id: uuid.UUID, rep: str, by: str, now: datetime) -> int:
+    return await service.emit(session, LINKEDIN_RESUMED, {
+        "owner": await _person(session, rep_id, "ae"), "dedupe": f"linkedin-resumed:{rep_id}:{now:%Y-%m-%d-%H-%M}",
+        "tokens": {"rep": rep, "by": by, "url": crm_url("/settings/agents")},
     }, now)  # fmt: skip
 
 

@@ -96,7 +96,7 @@ async def save_linkedin_send_person(user_id: uuid.UUID, body: SendRepChange, ses
 async def resume_linkedin_send_person(user_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendOverview:
     """End a pause early, once someone has looked at what LinkedIn said."""
     _require_set_up(actor)
-    await health.resume(session, user_id, utc_now_naive())
+    await health.resume(session, user_id, utc_now_naive(), by=actor.name or "an admin")
     await session.commit()
     return await _overview(session, actor)
 

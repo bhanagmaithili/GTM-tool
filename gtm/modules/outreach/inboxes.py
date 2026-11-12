@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import SCOPES, Gmail, GmailError, build_raw, with_signature
-from gtm.modules.outreach import inbox_limits as limits, main_mailbox, own_mailbox
+from gtm.modules.outreach import inbox_health, inbox_limits as limits, main_mailbox, own_mailbox
 from gtm.modules.outreach.models import InboxConnectRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxSignature, InboxView, TestMailSent
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
@@ -231,6 +231,7 @@ async def resume(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID, now: 
         raise Unprocessable("It isn't paused.")
     inbox.status = INBOX_ACTIVE if now >= limits.ready_from(inbox) else INBOX_WARMING
     inbox.paused_reason, inbox.last_error, inbox.health_from, inbox.sent_7d, inbox.bounces_7d, inbox.updated_at = None, None, now, 0, 0, now
+    await inbox_health.resumed(session, inbox, actor.name or "an admin", now)
     await session.commit()
     return await overview(session, actor, now)
 

@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle import tell
 from gtm.modules.linkedin_send import settings as send_settings
 from gtm.modules.linkedin_send.models import LinkedInSendHealthRecord, LinkedInSendItemRecord
 from gtm.modules.linkedin_send import versions
@@ -16,6 +17,7 @@ from gtm.modules.notifications import events as notification_events
 from gtm.platform.identity import UserRecord
 
 _q = LinkedInSendItemRecord
+RESUMED_BELL = "linkedin_send_resumed"
 SAME_REPORT = timedelta(seconds=10)
 _REASONS = {
     "warning": "LinkedIn showed a warning.", "captcha": "LinkedIn asked for a CAPTCHA.", "restricted": "LinkedIn says the account is restricted.", "limit_page": "LinkedIn showed its weekly invitation limit.", "failures": "Too many sends failed in a row.",
@@ -51,6 +53,12 @@ async def report(session: AsyncSession, rep_id: uuid.UUID, kind: str, detail: st
     await session.flush()
 
 
-async def resume(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> None:
+async def resume(session: AsyncSession, rep_id: uuid.UUID, now: datetime, by: str | None = None) -> None:
+    """End a pause early. With who ended it (``by``), the rep hears: a bell, and whatever the pause alert's own rule sends (Rakesh, 12 Nov)."""
     rep = await send_settings.rep_of(session, rep_id)
+    was_paused = rep.paused_until is not None and rep.paused_until > now
     rep.paused_until, rep.pause_reason, rep.failures_in_row, rep.updated_at = None, None, 0, now
+    if by and was_paused:
+        person = await session.get(UserRecord, rep_id)
+        await tell.bell(session, rep_id, RESUMED_BELL, f"Your LinkedIn sending is resumed, by {by}", "Watchtower sends your approved LinkedIn steps again.", None, now, dedupe=f"linkedin-resumed:{rep_id}:{now.isoformat()}")
+        await notification_events.linkedin_resumed(session, rep_id, person.name if person else "A rep", by, now)
