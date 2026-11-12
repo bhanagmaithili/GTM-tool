@@ -13,6 +13,7 @@ import type { StepDeliveryNextAttemptAt } from './stepDeliveryNextAttemptAt';
 import type { StepDeliveryReason } from './stepDeliveryReason';
 import type { StepDeliveryReasonCode } from './stepDeliveryReasonCode';
 import type { StepDeliveryStepIndex } from './stepDeliveryStepIndex';
+import type { StepDeliveryWatchtowerTag } from './stepDeliveryWatchtowerTag';
 
 export interface StepDelivery {
   at: StepDeliveryAt;
@@ -31,4 +32,6 @@ export interface StepDelivery {
   reason_code?: StepDeliveryReasonCode;
   state: string;
   step_index: StepDeliveryStepIndex;
+  /** A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened. */
+  watchtower_tag?: StepDeliveryWatchtowerTag;
 }

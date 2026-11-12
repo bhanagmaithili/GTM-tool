@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-tags",
+  "title": "LinkedIn steps carry an honest Watchtower tag",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.93-litags",
+  "version": "v4.93-litags",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Each LinkedIn step says whether Watchtower confirmed it, is still waiting, or it was done on the rep's word.",
+  "learned": [
+    "What the four Watchtower tags mean",
+    "That Done on the rep's word means Watchtower never confirmed it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Every LinkedIn step now carries one honest tag about Watchtower. Watchtower confirmed with a time: Watchtower saw it sent on LinkedIn. Waiting for Watchtower to confirm: you opened it (or pressed Mark sent) and Watchtower has not confirmed it yet; it stays on Review & send until it does. Done on the rep's word: Watchtower never confirmed it, and it counts as done because the rep said so (for example after 48 hours, or when you pressed I did this on LinkedIn); hover the tag to see why. Marked sent by the rep: you marked it sent by hand and Watchtower did not confirm it. You see the tag on Review & send, Sent today, My day and the person's timeline.",
+      "action": "next"
+    }
+  ]
+}

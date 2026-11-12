@@ -22,6 +22,7 @@ import type { DeliveryItemReason } from './deliveryItemReason';
 import type { DeliveryItemReasonCode } from './deliveryItemReasonCode';
 import type { DeliveryItemSubject } from './deliveryItemSubject';
 import type { DeliveryItemTimezone } from './deliveryItemTimezone';
+import type { DeliveryItemWatchtowerTag } from './deliveryItemWatchtowerTag';
 
 export interface DeliveryItem {
   account: DeliveryItemAccount;
@@ -63,4 +64,6 @@ export interface DeliveryItem {
   state: string;
   subject?: DeliveryItemSubject;
   timezone?: DeliveryItemTimezone;
+  /** A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened. */
+  watchtower_tag?: DeliveryItemWatchtowerTag;
 }
