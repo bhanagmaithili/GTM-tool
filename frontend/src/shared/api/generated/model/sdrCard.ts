@@ -20,12 +20,16 @@ export interface SdrCard {
   gate_met: boolean;
   meetings: FirstMeeting[];
   month_label: string;
+  /** First meetings waiting on the AE's call this month: the figure the list behind it shows. */
+  pending_meetings: number;
   /** Points waiting on the AE's call this month, at the account's motion. */
   pending_points: number;
   period: SdrCardPeriod;
   points: number;
   quarter_attainment: number;
   quarter_label: string;
+  /** The same for the quarter. */
+  quarter_pending_meetings: number;
   /** The same for the quarter. */
   quarter_pending_points: number;
   quarter_points: number;

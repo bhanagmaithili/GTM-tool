@@ -5,7 +5,7 @@ same rules (``mail.counted_sends``, ``calls.load``, ``activity_report.social_fil
 
 - dials: every call the rep made (the card's "dials").
 - emails: the sends counted for the rep, manual and Instantly.
-- linkedin: the LinkedIn and WhatsApp touches the rep logged (the channel says which).
+- linkedin: the LinkedIn touches the rep logged (WhatsApp is not captured anywhere, so it is not counted).
 - touches: emails, calls and those touches together (the card's "touches").
 """
 from __future__ import annotations
@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.plan import service
+from gtm.modules.plan.activity import PLAN_CHANNELS
 from gtm.modules.reports import activity_report, calls, mail
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
@@ -82,7 +83,7 @@ async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start:
             if call.rep_id == user_id:
                 rows.append(_Raw(at=call.at, channel="call", kind="call", contact_id=call.contact_id, deal_id=call.deal_id, outcome=call.disposition or call.outcome))
     if kind in ("touches", "linkedin"):
-        for row in await activity_report.touch_rows(session, start, end, user_id):
+        for row in await activity_report.touch_rows(session, start, end, user_id, PLAN_CHANNELS):
             rows.append(_Raw(at=row.created_at, channel=row.channel, kind="touch", contact_id=row.contact_id, deal_id=row.deal_id,
                              subject=_line(row.content), outcome=_line(row.call_outcome, 60)))  # fmt: skip
     return sorted(rows, key=lambda r: r.at, reverse=True)

@@ -61,8 +61,8 @@ async def test_each_figure_equals_its_lists_total_and_length(api, db_session, pe
     assert out["touches"]["total"] == figures["touches"]
     assert out["touches"]["total"] == out["dials"]["total"] + out["emails"]["total"] + out["linkedin"]["total"]
     assert out["emails"]["total"] == (2 if period == "month" else 4)
-    assert out["linkedin"]["total"] == (4 if period == "month" else 8)
-    assert {i["channel"] for i in out["linkedin"]["items"]} == {"linkedin", "whatsapp"}
+    assert out["linkedin"]["total"] == (2 if period == "month" else 4)  # WhatsApp is seeded too, and is not counted: nothing captures it
+    assert {i["channel"] for i in out["linkedin"]["items"]} == {"linkedin"}
     assert {i["channel"] for i in out["dials"]["items"]} == {"call"}
     assert {i["subject"] for i in out["emails"]["items"]} <= {f"Hello {n}" for n in range(4)} | {None}
     stamps = [i["at"] for i in out["touches"]["items"]]

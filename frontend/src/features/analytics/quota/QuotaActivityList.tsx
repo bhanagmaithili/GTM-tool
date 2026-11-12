@@ -3,7 +3,7 @@ import type { ActivityRowsKind } from "@/shared/api/generated/model";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { Card, CardBody, CardHeader, EmptyState, ErrorState, Skeleton, Tag } from "@/shared/ui";
 
-const KIND_LABEL: Record<ActivityRowsKind, string> = { dials: "Dials", touches: "Touches", emails: "Emails sent", linkedin: "LinkedIn and WhatsApp touches" };
+const KIND_LABEL: Record<ActivityRowsKind, string> = { dials: "Dials", touches: "Touches", emails: "Emails sent", linkedin: "LinkedIn touches" };
 const CHANNEL_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp" };
 const CHANNEL_COLOR: Record<string, "blue" | "green" | "gray"> = { email: "blue", call: "green" };
 

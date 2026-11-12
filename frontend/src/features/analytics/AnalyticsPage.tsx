@@ -69,6 +69,9 @@ export function AnalyticsPage() {
     }
   };
 
+  // A rep's period choice only changes the activity numbers, so their page puts it just above those; everyone else keeps it at the top.
+  const scopeBar = <ScopeBar scope={scope} update={update} periodOnly={repOnly} refreshing={refreshing} onRefresh={() => void refresh()} />;
+
   return (
     <Page>
       <PageHeader
@@ -81,7 +84,7 @@ export function AnalyticsPage() {
         description={scopeLabel(scope)}
         actions={<HowWeCount />}
       />
-      {!repOnly && tab === "quota" ? null : <ScopeBar scope={scope} update={update} periodOnly={repOnly} refreshing={refreshing} onRefresh={() => void refresh()} />}
+      {repOnly || tab === "quota" ? null : scopeBar}
       {repOnly ? null : (
         <nav aria-label="Analytics views" className="flex gap-1 overflow-x-auto border-b border-line px-4 md:px-6">
           {TABS.map((t) => (
@@ -104,7 +107,7 @@ export function AnalyticsPage() {
       )}
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
         {repOnly || tab === "quota" ? <QuotaView /> : null}
-        {repOnly ? <MyNumbers scope={scope} /> : null}
+        {repOnly ? <MyNumbers scope={scope} bar={scopeBar} /> : null}
         {!repOnly && me && tab === "overview" ? <FunnelView scope={scope} /> : null}
         {!repOnly && me && tab === "sourcing" ? <SourcingView scope={scope} /> : null}
         {!repOnly && me && tab === "accounts" ? <AccountsView scope={scope} /> : null}

@@ -17,7 +17,7 @@ export interface PlanSdrActivity {
    */
   qualified_meetings?: number;
   /**
-   * Emails, calls, LinkedIn and WhatsApp touches a month.
+   * Emails, calls and LinkedIn touches a month.
    * @minimum 0
    */
   touches?: number;

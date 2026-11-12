@@ -1,0 +1,33 @@
+{
+  "id": "sdr-analytics-help",
+  "title": "Sales analytics explains each figure",
+  "personas": [
+    "sdr",
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.90-anhelp",
+  "version": "v4.90-anhelp",
+  "duration_min": 1,
+  "sandbox": "analytics_mine_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "Hover a figure to see exactly what it counts.",
+  "learned": [
+    "That each figure explains what it counts",
+    "Where the period choice is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics",
+      "target": "analytics-mine",
+      "text": "Hover a card or a step in Your accounts to read exactly what it counts. The Today / 1 week / 1 month choice now sits just above the activity cards it changes, and touches are emails, calls and LinkedIn.",
+      "action": "next"
+    }
+  ]
+}

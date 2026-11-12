@@ -23,7 +23,7 @@ class PlanMotion(BaseModel):
 
 
 class PlanSdrActivity(BaseModel):
-    touches: int = Field(1200, ge=0, description="Emails, calls, LinkedIn and WhatsApp touches a month.")
+    touches: int = Field(1200, ge=0, description="Emails, calls and LinkedIn touches a month.")
     dials: int = Field(800, ge=0, description="Call dials a month.")
     qualified_meetings: int = Field(10, ge=0, description="Qualified meetings held a month.")
 
@@ -230,6 +230,7 @@ class Measure(BaseModel):
     percent: float | None
     unit: Literal["count", "usd", "percent", "ratio"] = "count"
     tracked: bool = Field(True, description="False when the CRM can't measure it yet.")
+    help: str = Field("", description="What the figure counts, for its hover text.")
 
 
 Period = Literal["month", "quarter"]
@@ -241,6 +242,8 @@ class SdrCard(BaseModel):
     points: int
     pending_points: int = Field(description="Points waiting on the AE's call this month, at the account's motion.")
     quarter_pending_points: int = Field(description="The same for the quarter.")
+    pending_meetings: int = Field(description="First meetings waiting on the AE's call this month: the figure the list behind it shows.")
+    quarter_pending_meetings: int = Field(description="The same for the quarter.")
     quota: int
     attainment: float
     band: int | None = Field(description="The highest attainment line reached this month.")
