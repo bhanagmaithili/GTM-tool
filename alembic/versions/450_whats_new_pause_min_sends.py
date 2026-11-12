@@ -1,7 +1,7 @@
 """What's new: the sends an inbox needs before bounces can pause it is a setting, default 50 (12 Nov).
 
-Revision ID: 446
-Revises: 445
+Revision ID: 450
+Revises: 449
 Create Date: 2026-11-12
 
 Rakesh, 12 Nov: "I want to increase it to 50". It was a fixed 20 in code. No schema change and no settings row written: the new default
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "446"
-down_revision = "445"
+revision = "450"
+down_revision = "449"
 branch_labels = None
 depends_on = None
 

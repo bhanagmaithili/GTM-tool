@@ -1,7 +1,7 @@
 """The owner is told when their paused inbox, or their LinkedIn sending, is resumed, and by whom (12 Nov).
 
-Revision ID: 447
-Revises: 446
+Revision ID: 451
+Revises: 450
 Create Date: 2026-11-12
 
 Rakesh, 12 Nov: people hear when an outreach inbox pauses; when an admin resumes it the inbox's owner must hear too, with who resumed it,
@@ -18,8 +18,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "447"
-down_revision = "446"
+revision = "451"
+down_revision = "450"
 branch_labels = None
 depends_on = None
 
