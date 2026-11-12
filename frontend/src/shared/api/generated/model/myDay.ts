@@ -40,7 +40,7 @@ export interface MyDay {
   suggestions: Suggestion[];
   /** Tasks and sequence steps due today or overdue by up to a week. */
   tasks: TaskItem[];
-  /** Your meetings from the last three days with no outcome logged. */
+  /** Your meetings from the last six weeks with no outcome logged, until you say what happened. */
   to_close: Meeting[];
   /** Your meetings with no account whose title sounds like a sale, from the last two weeks and the next seven days: link them to count them. */
   to_link?: Meeting[];

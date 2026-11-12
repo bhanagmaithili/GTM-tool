@@ -30761,7 +30761,7 @@
             "type": "array"
           },
           "to_close": {
-            "description": "Your meetings from the last three days with no outcome logged.",
+            "description": "Your meetings from the last six weeks with no outcome logged, until you say what happened.",
             "items": {
               "$ref": "#/components/schemas/Meeting"
             },
