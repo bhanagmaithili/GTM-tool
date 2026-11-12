@@ -151,6 +151,43 @@ class SendWarning(BaseModel):
     at: UtcDatetime
 
 
+class ExtStats24(BaseModel):
+    """What the rep's own Watchtower says it did in its last 24 hours (X-Beacon-Stats header). Clamped numbers only."""
+
+    window_h: int = 24
+    profile_visits: int = 0
+    connect_clicks: int = 0
+    pending_flips: int = 0
+    rows_read: int = 0
+    messages: int = 0
+    posted_ok: int = Field(0, description="Rows and events the CRM accepted from it, all endpoints.")
+    ok_observed: int = 0
+    ok_sweep: int = 0
+    ok_connections: int = 0
+    ok_monitor: int = 0
+    ok_diag: int = 0
+    failed_requests: int = 0
+    failed_rows: int = 0
+    dropped: int = 0
+    last_ok: UtcDatetime | None = None
+    reported_at: UtcDatetime = Field(description="When the CRM last got these numbers: their age.")
+
+
+class RepLast24(BaseModel):
+    """A rep's last 24 hours: what the CRM took in from the intake log, and what their Watchtower says it did. Admin view only."""
+
+    received: int = Field(0, description="Rows posted by sweep, connections, monitor and observed (diag, health and events left out).")
+    matched: int = 0
+    dropped: int = 0
+    top_drop: str | None = Field(None, description="The most common reason for dropping.")
+    suggested: int = 0
+    duplicate: int = 0
+    last_post_at: UtcDatetime | None = None
+    settled_watchtower: int = Field(0, description="LinkedIn steps logged through Watchtower in 24 hours.")
+    settled_unchecked: int = Field(0, description="Steps settled on the rep's word in 24 hours.")
+    ext: ExtStats24 | None = Field(None, description="Empty for a Watchtower older than 0.4.8.")
+
+
 class SendRepView(BaseModel):
     user: PersonRef
     enabled: bool
@@ -176,6 +213,7 @@ class SendRepView(BaseModel):
     running_read_only: bool = Field(False, description="Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself.")
     confirmed_today: int = Field(0, description="LinkedIn steps Watchtower confirmed for them today (UTC).")
     confirmed_week: int = Field(0, description="And in the last 7 days.")
+    last24: RepLast24 | None = Field(None, description="Their last 24 hours: for whoever can edit this card.")
 
 
 class SendOverview(BaseModel):

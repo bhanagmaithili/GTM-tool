@@ -17970,6 +17970,110 @@
         "title": "ExportNote",
         "type": "object"
       },
+      "ExtStats24": {
+        "description": "What the rep's own Watchtower says it did in its last 24 hours (X-Beacon-Stats header). Clamped numbers only.",
+        "properties": {
+          "connect_clicks": {
+            "default": 0,
+            "title": "Connect Clicks",
+            "type": "integer"
+          },
+          "dropped": {
+            "default": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "failed_requests": {
+            "default": 0,
+            "title": "Failed Requests",
+            "type": "integer"
+          },
+          "failed_rows": {
+            "default": 0,
+            "title": "Failed Rows",
+            "type": "integer"
+          },
+          "last_ok": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok"
+          },
+          "messages": {
+            "default": 0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "ok_connections": {
+            "default": 0,
+            "title": "Ok Connections",
+            "type": "integer"
+          },
+          "ok_diag": {
+            "default": 0,
+            "title": "Ok Diag",
+            "type": "integer"
+          },
+          "ok_monitor": {
+            "default": 0,
+            "title": "Ok Monitor",
+            "type": "integer"
+          },
+          "ok_observed": {
+            "default": 0,
+            "title": "Ok Observed",
+            "type": "integer"
+          },
+          "ok_sweep": {
+            "default": 0,
+            "title": "Ok Sweep",
+            "type": "integer"
+          },
+          "pending_flips": {
+            "default": 0,
+            "title": "Pending Flips",
+            "type": "integer"
+          },
+          "posted_ok": {
+            "default": 0,
+            "description": "Rows and events the CRM accepted from it, all endpoints.",
+            "title": "Posted Ok",
+            "type": "integer"
+          },
+          "profile_visits": {
+            "default": 0,
+            "title": "Profile Visits",
+            "type": "integer"
+          },
+          "reported_at": {
+            "description": "When the CRM last got these numbers: their age.",
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "rows_read": {
+            "default": 0,
+            "title": "Rows Read",
+            "type": "integer"
+          },
+          "window_h": {
+            "default": 24,
+            "title": "Window H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reported_at"
+        ],
+        "title": "ExtStats24",
+        "type": "object"
+      },
       "FacetOption": {
         "properties": {
           "label": {
@@ -42731,6 +42835,86 @@
         "title": "RepFunnel",
         "type": "object"
       },
+      "RepLast24": {
+        "description": "A rep's last 24 hours: what the CRM took in from the intake log, and what their Watchtower says it did. Admin view only.",
+        "properties": {
+          "dropped": {
+            "default": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "duplicate": {
+            "default": 0,
+            "title": "Duplicate",
+            "type": "integer"
+          },
+          "ext": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtStats24"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for a Watchtower older than 0.4.8."
+          },
+          "last_post_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Post At"
+          },
+          "matched": {
+            "default": 0,
+            "title": "Matched",
+            "type": "integer"
+          },
+          "received": {
+            "default": 0,
+            "description": "Rows posted by sweep, connections, monitor and observed (diag, health and events left out).",
+            "title": "Received",
+            "type": "integer"
+          },
+          "settled_unchecked": {
+            "default": 0,
+            "description": "Steps settled on the rep's word in 24 hours.",
+            "title": "Settled Unchecked",
+            "type": "integer"
+          },
+          "settled_watchtower": {
+            "default": 0,
+            "description": "LinkedIn steps logged through Watchtower in 24 hours.",
+            "title": "Settled Watchtower",
+            "type": "integer"
+          },
+          "suggested": {
+            "default": 0,
+            "title": "Suggested",
+            "type": "integer"
+          },
+          "top_drop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most common reason for dropping.",
+            "title": "Top Drop"
+          }
+        },
+        "title": "RepLast24",
+        "type": "object"
+      },
       "RepLearningView": {
         "properties": {
           "can_switch": {
@@ -47719,6 +47903,17 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "last24": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepLast24"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their last 24 hours: for whoever can edit this card."
           },
           "last_poll_at": {
             "anyOf": [

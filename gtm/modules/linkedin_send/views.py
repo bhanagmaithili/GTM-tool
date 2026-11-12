@@ -8,7 +8,7 @@ from typing import NamedTuple
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, verify, versions
+from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, stats24, verify, versions
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord, LinkedInSendHealthRecord, LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.schemas import SendConfig, SendForContact, SendForMe, SendHours, SendLimits, SendOverview, SendRepView, SendWarning, SentStep
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, MIN_DELAY_FLOOR, NO_POLL_NUDGE, NOT_FOUND_VIA, OPEN, SENT
@@ -30,7 +30,7 @@ def chip(status: str) -> str:
     return _CHIPS.get(status, "Failed")
 
 
-async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | None, client: str | None, now: datetime, *, hours: str | None = None) -> SendConfig:
+async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | None, client: str | None, now: datetime, *, hours: str | None = None, stats: str | None = None) -> SendConfig:
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     if tz_name:
@@ -38,6 +38,7 @@ async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | No
     send_settings.note_client(rep, client)
     rep.any_hours = (hours or "").strip().lower() == "any"
     rep.last_poll_at, rep.updated_at = now, now
+    stats24.note(rep, stats, now)
     await session.commit()
     paused = rep.paused_until if rep.paused_until and rep.paused_until > now else None
     return SendConfig(
@@ -68,6 +69,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
             shown.append(SendWarning(type=row.type, detail=row.detail, at=row.at))
     saw = await diag.recent(session, {user.id for user in users}) if can_edit else {}
     confirmed = await confirmations.counts(session, now)
+    last24 = await stats24.for_reps(session, rows, [user.id for user in users], now) if can_edit else {}
     people = []
     for user in users:
         rep = rows.get(user.id)
@@ -77,7 +79,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
             waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
             version=(rep.watchtower_version or versions.number_of(rep.last_client)) if rep else None, diag=saw.get(user.id, []), monitor_last_at=rep.monitor_last_at if rep else None, watchtower_seen_at=rep.watchtower_seen_at if rep else None,
             running_read_only=versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) if rep else False,
-            confirmed_today=confirmed.get(user.id, (0, 0))[0], confirmed_week=confirmed.get(user.id, (0, 0))[1], update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0),
+            confirmed_today=confirmed.get(user.id, (0, 0))[0], confirmed_week=confirmed.get(user.id, (0, 0))[1], update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0), last24=last24.get(user.id),
         ))  # fmt: skip
     saver = await session.get(UserRecord, uuid.UUID(limits["download_saved_by"])) if limits.get("download_saved_by") else None
     return SendOverview(

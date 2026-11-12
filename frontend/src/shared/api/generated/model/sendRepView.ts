@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { DiagLine } from './diagLine';
+import type { SendRepViewLast24 } from './sendRepViewLast24';
 import type { SendRepViewLastPollAt } from './sendRepViewLastPollAt';
 import type { SendRepViewMode } from './sendRepViewMode';
 import type { SendRepViewMonitorLastAt } from './sendRepViewMonitorLastAt';
@@ -30,6 +31,8 @@ export interface SendRepView {
   /** Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause. */
   diag?: DiagLine[];
   enabled: boolean;
+  /** Their last 24 hours: for whoever can edit this card. */
+  last24?: SendRepViewLast24;
   last_poll_at: SendRepViewLastPollAt;
   /** Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days. */
   marked_not_found_week?: number;
