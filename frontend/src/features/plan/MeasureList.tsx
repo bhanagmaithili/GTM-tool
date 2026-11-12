@@ -11,7 +11,13 @@ export function MeasureList({ measures, line, notes, links }: { measures: Measur
       {measures.map((m) => (
         <li key={m.key} className="flex flex-col gap-1.5 py-2.5">
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-fg">{m.label}</span>
+            {m.help ? (
+              <Tooltip content={m.help}>
+                <span className="cursor-help text-fg">{m.label}</span>
+              </Tooltip>
+            ) : (
+              <span className="text-fg">{m.label}</span>
+            )}
             {m.tracked ? (
               <span className="shrink-0 text-fg-muted tabular-nums">
                 <span className="font-medium text-fg">

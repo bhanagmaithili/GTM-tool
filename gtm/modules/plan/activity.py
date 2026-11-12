@@ -1,6 +1,6 @@
 """Activity the plan's gate counts, per person, counted the same way as the rebuilt reports.
 
-- Touches: emails sent (manual and Instantly), calls, and LinkedIn and WhatsApp touches.
+- Touches: emails sent (manual and Instantly), calls, and LinkedIn touches (WhatsApp is not captured anywhere, so it is not counted).
 - Dials: every call, one per call, as the call reports count them.
 """
 from __future__ import annotations
@@ -13,6 +13,10 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.reports import activity_report, calls, mail
+
+
+# The social channels the plan counts; the activity report keeps its own WhatsApp column.
+PLAN_CHANNELS = ("linkedin",)
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,6 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> Activit
     emails = Counter({rep: counts.sent for rep, counts in (await mail.counts(session, start, end)).items() if rep})
     dials = Counter(call.rep_id for call in await calls.load(session, start, end) if call.rep_id)
     social: Counter[uuid.UUID] = Counter()
-    for (rep, _channel), n in (await activity_report.touches(session, start, end)).items():
+    for (rep, _channel), n in (await activity_report.touches(session, start, end, PLAN_CHANNELS)).items():
         social[rep] += n
     return Activity(emails=emails, calls=dials, social=social)

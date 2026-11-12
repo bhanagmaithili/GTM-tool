@@ -11,7 +11,7 @@ import { percentText } from "@/features/plan/planFormat";
 import { Card, CardBody, CardHeader, Tag, Tooltip } from "@/shared/ui";
 
 const NOTES: Record<string, string> = {
-  touches: "Counted from what is logged in the CRM: emails sent, calls, LinkedIn and WhatsApp touches.",
+  touches: "Counted from what is logged in the CRM: emails sent, calls and LinkedIn touches.",
   dials: "Counted from the calls logged in the CRM.",
 };
 
@@ -34,6 +34,7 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
   const label = quarter ? card.quarter_label : card.month_label;
   const behind = !quarter && card.points < card.expected_by_now;
   const period = quarter ? "quarter" : "month";
+  const waiting = quarter ? card.quarter_pending_meetings : card.pending_meetings;
   const pending = quarter ? card.quarter_pending_points : card.pending_points;
   const activityLink = (kind: string) => `/sales-analytics/quota?list=${kind}&person=${userId}&period=${period}`;
   const links = { touches: activityLink("touches"), dials: activityLink("dials"), qualified_meetings: meetingsLink("counted", userId, period) };
@@ -53,13 +54,13 @@ export function SdrQuota({ card, bands, gateLine, userId }: { card: SdrCard; ban
               hint={percentText(attainment)}
             />
             <Stat
-              label="Waiting on the AE's call"
+              label="First meetings waiting on the AE's call"
               value={
-                <FigureLink to={meetingsLink("pending", userId, period)} count={pending}>
-                  {formatNumber(pending)}
+                <FigureLink to={meetingsLink("pending", userId, period)} count={waiting}>
+                  {formatNumber(waiting)}
                 </FigureLink>
               }
-              hint="Points if they're marked qualified"
+              hint={pending ? `Worth ${formatNumber(pending)} point${pending === 1 ? "" : "s"} once marked qualified` : "Points are set when the AE picks the account's motion"}
             />
             {quarter ? null : <Stat label="On pace for today" value={formatNumber(Math.round(card.expected_by_now))} hint={behind ? "Behind pace" : "On pace"} />}
             <Stat label={quarter ? `Month · ${card.month_label}` : `Quarter · ${card.quarter_label}`} value={

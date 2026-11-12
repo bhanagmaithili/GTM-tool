@@ -12,6 +12,8 @@ import type { MeasureUnit } from './measureUnit';
  * One number against its target.
  */
 export interface Measure {
+  /** What the figure counts, for its hover text. */
+  help?: string;
   key: string;
   label: string;
   percent: MeasurePercent;

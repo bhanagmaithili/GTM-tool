@@ -27722,6 +27722,12 @@
       "Measure": {
         "description": "One number against its target.",
         "properties": {
+          "help": {
+            "default": "",
+            "description": "What the figure counts, for its hover text.",
+            "title": "Help",
+            "type": "string"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -36978,7 +36984,7 @@
           },
           "touches": {
             "default": 1200,
-            "description": "Emails, calls, LinkedIn and WhatsApp touches a month.",
+            "description": "Emails, calls and LinkedIn touches a month.",
             "minimum": 0.0,
             "title": "Touches",
             "type": "integer"
@@ -47346,6 +47352,11 @@
             "title": "Month Label",
             "type": "string"
           },
+          "pending_meetings": {
+            "description": "First meetings waiting on the AE's call this month: the figure the list behind it shows.",
+            "title": "Pending Meetings",
+            "type": "integer"
+          },
           "pending_points": {
             "description": "Points waiting on the AE's call this month, at the account's motion.",
             "title": "Pending Points",
@@ -47370,6 +47381,11 @@
           "quarter_label": {
             "title": "Quarter Label",
             "type": "string"
+          },
+          "quarter_pending_meetings": {
+            "description": "The same for the quarter.",
+            "title": "Quarter Pending Meetings",
+            "type": "integer"
           },
           "quarter_pending_points": {
             "description": "The same for the quarter.",
@@ -47399,6 +47415,8 @@
           "points",
           "pending_points",
           "quarter_pending_points",
+          "pending_meetings",
+          "quarter_pending_meetings",
           "quota",
           "attainment",
           "band",

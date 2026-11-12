@@ -69,6 +69,7 @@ async def test_the_meetings_behind_every_sdr_and_ae_figure_are_the_meetings_the_
         assert next(m for m in sdr_card["activity"] if m["key"] == "qualified_meetings")["value"] == total
         pending, pending_ids = await _meetings(api, admin, "pending", sdr, period)
         assert pending_ids == {m["meeting_id"] for m in sdr_card["meetings"] if m["status"] == "waiting" and not m["inbound"]} and pending == 1
+        assert pending == (sdr_card["pending_meetings"] if period == "month" else sdr_card["quarter_pending_meetings"])  # the top figure is the list's count
         # The points figure for the period is the sum the opened page reports, so "N meetings, P points" reads as the same thing.
         body = await _page(api, "/api/v2/meetings", admin, view="past", scope="team", plan="pending", plan_user=str(sdr), plan_period=period, limit=100)
         assert body["plan_points"] == (sdr_card["pending_points"] if period == "month" else sdr_card["quarter_pending_points"]) == 2
@@ -214,3 +215,17 @@ async def test_a_partnerships_deal_changes_no_sales_quota_figure_and_is_in_no_qu
             assert not found & {partner_win, partner_open, partner_new}, kind
         won = await _page(api, "/api/v2/deals", admin, plan="won", plan_user=str(ae), plan_period=period)
         assert {c["id"] for column in won.get("columns", []) for c in column["deals"]} == {sales_win} if "columns" in won else {c["id"] for c in won["items"]} == {sales_win}
+
+
+async def test_a_waiting_meeting_at_an_account_with_no_motion_still_counts_as_one_waiting_and_zero_points(api, db_session):
+    """CloudPay (12 Nov): the card said 0 waiting because the account had no motion yet, while the list under it showed the meeting."""
+    admin, _, _, sdr, ids = await _world(api, db_session)
+    await db_session.execute(text("UPDATE companies SET motion = NULL WHERE id = (SELECT company_id FROM meetings WHERE id = :m)"), {"m": ids["waiting"]})
+    await db_session.commit()
+    for period in PERIODS:
+        card = (await _page(api, f"/api/v2/plan/people/{sdr}", admin, period=period))["sdr"]
+        total, _ = await _meetings(api, admin, "pending", sdr, period)
+        assert total == 1 and card["pending_meetings" if period == "month" else "quarter_pending_meetings"] == 1
+        assert card["pending_points" if period == "month" else "quarter_pending_points"] == 0  # points follow once the AE picks the motion
+        touches = next(m for m in card["activity"] if m["key"] == "touches")
+        assert "WhatsApp" in touches["help"] and "WhatsApp" not in touches["label"]

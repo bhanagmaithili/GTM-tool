@@ -1,0 +1,31 @@
+{
+  "id": "ae-analytics-help",
+  "title": "Sales analytics explains each figure",
+  "personas": [
+    "ae"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.90-anhelp",
+  "version": "v4.90-anhelp",
+  "duration_min": 1,
+  "sandbox": "quota_ae_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Hover a figure to see exactly what it counts.",
+  "learned": [
+    "That each figure explains what it counts"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-activity",
+      "text": "Hover a label to read what it counts. Quota and pipeline are for the quarter; the period choice on your numbers page only changes the activity cards.",
+      "action": "next"
+    }
+  ]
+}

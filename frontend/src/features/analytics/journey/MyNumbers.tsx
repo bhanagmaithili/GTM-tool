@@ -1,4 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { ArrowRight, Layers, Route, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -17,7 +18,7 @@ import { MomentumBar } from "./MomentumBar";
 const WEEK = 7;
 
 /** One rep's own page: what they did, what came back, what's waiting on them, and where their deals stand. Nobody else's numbers. */
-export function MyNumbers({ scope }: { scope: AnalyticsScope }) {
+export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNode }) {
   const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   if (mine.isLoading) return <Skeleton className="h-96" />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
@@ -30,24 +31,25 @@ export function MyNumbers({ scope }: { scope: AnalyticsScope }) {
     <div data-tour="analytics-mine" className={cn("flex flex-col gap-5 transition-opacity", mine.isPlaceholderData && "opacity-60")}>
       {d.attainment ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Quota this quarter" value={compactMoney(d.attainment.quota)} detail={`${compactMoney(d.attainment.closed)} closed`} />
-          <StatTile label="Attainment" value={`${Math.round(d.attainment.attainment ?? 0)}%`} />
-          <StatTile label="Qualified pipeline" value={compactMoney(d.attainment.pipeline)} detail={`of ${compactMoney(d.attainment.pipeline_goal)} goal`} />
-          <StatTile label="Coverage" value={`${Math.round(d.attainment.coverage ?? 0)}%`} />
+          <StatTile label="Quota this quarter" value={compactMoney(d.attainment.quota)} detail={`${compactMoney(d.attainment.closed)} closed`} hint="Your first-year ACV quota for the current fiscal quarter, from the sales plan." />
+          <StatTile label="Attainment" value={`${Math.round(d.attainment.attainment ?? 0)}%`} hint="First-year ACV you closed this quarter as a percent of your quota." />
+          <StatTile label="Qualified pipeline" value={compactMoney(d.attainment.pipeline)} detail={`of ${compactMoney(d.attainment.pipeline_goal)} goal`} hint="Your open deals in qualified stages today, whatever their close date, against the goal: 3 times this quarter's quota." />
+          <StatTile label="Coverage" value={`${Math.round(d.attainment.coverage ?? 0)}%`} hint="Qualified pipeline as a percent of the goal (3 times this quarter's quota). 100% means you hold the pipeline the plan asks for." />
         </div>
       ) : null}
+      {bar ? <div className="-mx-4 md:-mx-6">{bar}</div> : null}
       <div className={cn("grid grid-cols-2 gap-3", ae ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5")}>
-        <StatTile label="People reached" value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} />
-        <StatTile label="Calls" value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} />
-        <StatTile label="Emails" value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} />
-        <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} />
+        <StatTile label="People reached" value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} hint="People on your accounts that you called, emailed or messaged on LinkedIn in the period." />
+        <StatTile label="Calls" value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} hint="Calls you made in the period; connected ones are the calls someone answered." />
+        <StatTile label="Emails" value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
+        <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
         {ae ? (
           <>
             <StatTile label="New meetings" value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
-            <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} />
+            <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} hint="Accounts whose first meeting (discovery or demo) first happened in the period, on deals you own." />
           </>
         ) : (
-          <StatTile label="Meetings booked" value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
+          <StatTile label="Meetings booked" value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} hint="Accounts where you booked a first meeting in the period." />
         )}
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

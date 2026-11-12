@@ -48,11 +48,15 @@ export function FunnelRows({ steps, showNow = true }: { steps: JourneyStep[]; sh
             <div role="row" className={cn("grid grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-x-3 gap-y-1 px-4 py-1.5 text-sm", showNow ? COLUMNS : COLUMNS_NO_NOW)}>
               <span className="min-w-0 truncate">
                 {step.to ? (
-                  <Link to={step.to} className="text-fg hover:underline">
-                    {step.label}
-                  </Link>
+                  <Tooltip content={step.trust_note}>
+                    <Link to={step.to} className="text-fg hover:underline">
+                      {step.label}
+                    </Link>
+                  </Tooltip>
                 ) : (
-                  <span className="text-fg">{step.label}</span>
+                  <Tooltip content={step.trust_note}>
+                    <span className="cursor-help text-fg">{step.label}</span>
+                  </Tooltip>
                 )}
               </span>
               <svg aria-hidden viewBox="0 0 100 8" preserveAspectRatio="none" className="order-last col-span-3 h-2 w-full lg:order-none lg:col-span-1">

@@ -16,7 +16,7 @@ function Row({ card, settings, search, period }: { card: Scorecard; settings: Pl
   const quarter = sdr?.period === "quarter";
   const percent = sdr ? (quarter ? sdr.quarter_attainment : sdr.attainment) : (ae?.quarter_attainment ?? null);
   const marks = sdr && !quarter ? (settings?.sdr?.bands ?? []) : [];
-  const pending = sdr ? (quarter ? sdr.quarter_pending_points : sdr.pending_points) : 0;
+  const pending = sdr ? (quarter ? sdr.quarter_pending_meetings : sdr.pending_meetings) : 0;
   const pipeline = ae?.pipeline_needed ? Math.round((100 * ae.open_pipeline) / ae.pipeline_needed) : null;
   return (
     <li className="grid grid-cols-1 items-center gap-x-4 gap-y-1 py-3 text-sm sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto]">

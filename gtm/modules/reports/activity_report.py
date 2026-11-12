@@ -74,24 +74,24 @@ async def people(session: AsyncSession) -> list[UserRecord]:
     return sorted(users, key=lambda u: (order.get(u.role, len(order)), (u.name or u.email or "").lower()))
 
 
-def social_filter(start: datetime, end: datetime):
+def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")):
     """(channel, where) for the LinkedIn and WhatsApp touches a rep logged in [start, end): the one rule ``touches`` counts and ``touch_rows`` lists."""
     a = _activities
     channel = func.coalesce(func.nullif(func.lower(a.c.medium), ""), func.lower(a.c.type))
-    return channel, and_(channel.in_(("linkedin", "whatsapp")), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
+    return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
 
 
-async def touches(session: AsyncSession, start: datetime, end: datetime) -> Counter[tuple[uuid.UUID, str]]:
+async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")) -> Counter[tuple[uuid.UUID, str]]:
     a = _activities
-    channel, where = social_filter(start, end)
+    channel, where = social_filter(start, end, channels)
     rows = (await session.execute(select(a.c.created_by_id, channel.label("channel"), func.count()).where(where).group_by(a.c.created_by_id, channel))).all()
     return Counter({(rep, kind): n for rep, kind, n in rows})
 
 
-async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID) -> list:
+async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID, channels: tuple[str, ...] = ("linkedin", "whatsapp")) -> list:
     """The touches ``touches`` counts for one rep, newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome)."""
     a = _activities
-    channel, where = social_filter(start, end)
+    channel, where = social_filter(start, end, channels)
     return list((await session.execute(
         select(a.c.id, channel.label("channel"), a.c.created_at, a.c.contact_id, a.c.deal_id, a.c.content, a.c.call_outcome)
         .where(where, a.c.created_by_id == rep).order_by(a.c.created_at.desc())
