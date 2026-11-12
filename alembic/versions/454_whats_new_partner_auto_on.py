@@ -1,7 +1,7 @@
 """What's new: a partnerships rep's Watchtower is switched on at first connection (13 Nov).
 
-Revision ID: 448
-Revises: 447
+Revision ID: 454
+Revises: 453
 Create Date: 2026-11-13
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "448"
-down_revision = "447"
+revision = "454"
+down_revision = "453"
 branch_labels = None
 depends_on = None
 
