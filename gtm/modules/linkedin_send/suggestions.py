@@ -1,0 +1,108 @@
+"""Addresses learned from reads, and "Is this them?" suggestions (Rakesh, 12 Nov 2026).
+
+Learned: a member id, a Sales Navigator lead or a changed slug that a read paired with a prospect, for one rep. Suggested: a read row that may be a prospect but isn't certain
+(a name that fits at a company the headline doesn't confirm, two prospects that could fit, a prospect outside the rep's own people). The rep answers once on their catch-up card:
+yes saves the address and settles the step the read proves; no is final for that pair. Only address keys are stored, never a name or text from LinkedIn."""
+from __future__ import annotations
+
+import re
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.linkedin_send.models_match import LinkedInLearnedAddressRecord as _L, LinkedInSuggestionRecord as _S
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.types import UtcDatetime
+
+MEMBER_ID = re.compile(r"^/in/ac[owa][a-z0-9_-]{12,}$")
+KINDS = ("invite", "connected", "message")
+
+
+def address_kind(key: str, kind: str | None = None) -> str:
+    """What sort of address this key is: a member id, a Sales Navigator lead, or (any other /in/ slug) a changed slug."""
+    if (kind or "").lower() == "member_id" or MEMBER_ID.match(key):
+        return "member_id"
+    return "sales_nav" if key.startswith("/sales/lead/") else "slug_change"
+
+
+async def learn(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, kind: str, now: datetime, *, replace: bool = False) -> None:
+    stmt = insert(_L).values(id=uuid.uuid4(), rep_user_id=rep_id, address_key=key[:500], contact_id=contact_id, kind=kind, created_at=now)
+    if replace:
+        stmt = stmt.on_conflict_do_update(index_elements=["rep_user_id", "address_key"], set_={"contact_id": contact_id, "kind": kind})
+    else:
+        stmt = stmt.on_conflict_do_nothing(index_elements=["rep_user_id", "address_key"])
+    await session.execute(stmt)
+
+
+async def learned_for(session: AsyncSession, rep_id: uuid.UUID, keys: set[str]) -> dict[str, uuid.UUID]:
+    if not keys:
+        return {}
+    rows = (await session.execute(select(_L.address_key, _L.contact_id).where(_L.rep_user_id == rep_id, _L.address_key.in_(keys)))).all()
+    return {key: contact_id for key, contact_id in rows}
+
+
+async def dismissed_pairs(session: AsyncSession, rep_id: uuid.UUID) -> set[tuple[uuid.UUID, str]]:
+    """The (prospect, address) pairs the rep has said are not the same person."""
+    return {(contact_id, key) for contact_id, key in (await session.execute(select(_S.contact_id, _S.address_key).where(_S.rep_user_id == rep_id, _S.status == "no"))).all()}
+
+
+async def suggest(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, kind: str, seen_on: date | None, now: datetime) -> None:
+    """One pending suggestion per rep, prospect and address. A pair already answered stays answered."""
+    stmt = insert(_S).values(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=contact_id, address_key=key[:500], kind=kind, seen_on=seen_on, first_seen_at=now, status="pending")
+    await session.execute(stmt.on_conflict_do_update(index_elements=["rep_user_id", "contact_id", "address_key"], set_={"seen_on": stmt.excluded.seen_on}, where=(_S.status == "pending") & stmt.excluded.seen_on.is_not(None)))
+
+
+class SuggestionItem(BaseModel):
+    id: uuid.UUID
+    contact_id: uuid.UUID
+    name: str = Field(description="The CRM person's name, never what LinkedIn showed.")
+    company: str | None = None
+    kind: Literal["invite", "connected", "message"] = Field(description="What the read showed: a pending invitation, a connection, or a conversation.")
+    seen_on: date | None = Field(None, description="The day it happened as far as LinkedIn said, else the day it was first read.")
+    first_seen_at: UtcDatetime
+
+
+class Suggestions(BaseModel):
+    items: list[SuggestionItem]
+
+
+class SuggestionAnswer(BaseModel):
+    answer: Literal["yes", "no"]
+
+
+async def pending(session: AsyncSession, rep_id: uuid.UUID) -> Suggestions:
+    rows = (await session.execute(
+        select(_S, ProspectRecord.first_name, ProspectRecord.last_name, AccountRecord.name)
+        .join(ProspectRecord, ProspectRecord.id == _S.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
+        .where(_S.rep_user_id == rep_id, _S.status == "pending").order_by(_S.first_seen_at, _S.id).limit(200)
+    )).all()  # fmt: skip
+    return Suggestions(items=[
+        SuggestionItem(id=row.id, contact_id=row.contact_id, name=f"{first or ''} {last or ''}".strip() or "Someone", company=company, kind=row.kind, seen_on=row.seen_on or row.first_seen_at.date(), first_seen_at=row.first_seen_at)
+        for row, first, last, company in rows
+    ])  # fmt: skip
+
+
+async def answer(session: AsyncSession, rep_id: uuid.UUID, suggestion_id: uuid.UUID, said: str, now: datetime) -> None:
+    """Yes: the address is theirs from now on, and the connect step the read proves is settled. No: never suggested again for this pair."""
+    row = await session.get(_S, suggestion_id, with_for_update=True)
+    if row is None or row.rep_user_id != rep_id:
+        raise NotFound("That isn't one of your suggestions.")
+    if row.status != "pending":
+        raise Unprocessable("You've already answered that one.")
+    row.status, row.answered_at = said, now
+    if said == "yes":
+        from gtm.modules.linkedin_send import seen as reads  # seen imports models only; imported when used
+
+        await learn(session, rep_id, row.contact_id, row.address_key, address_kind(row.address_key), now, replace=True)
+        if row.kind in reads.SOURCE_OF:
+            await reads.note(session, rep_id, row.contact_id, row.kind, row.seen_on or row.first_seen_at.date(), reads.SOURCE_OF[row.kind], now)
+        await session.flush()
+        await reads.reconcile(session, now)  # the same pass that runs every minute: this person's connect step is now proven
+    await session.commit()

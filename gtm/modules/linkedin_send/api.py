@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.linkedin_send import card, catch_up, health, settings as send_settings, typed, views
+from gtm.modules.linkedin_send import card, catch_up, health, settings as send_settings, suggestions, typed, views
 from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -46,6 +46,18 @@ async def mark_linkedin_catch_up_sent(step_id: uuid.UUID, session: DbSession, ac
 async def redo_linkedin_catch_up(step_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     """Put the step back as it was before Mark sent or Open link."""
     await catch_up.redo(session, actor.user_id, step_id, utc_now_naive())
+
+
+@router.get("/suggestions", response_model=suggestions.Suggestions)
+async def get_linkedin_suggestions(session: DbSession, actor: CurrentActor) -> suggestions.Suggestions:
+    """"Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. No name or text from LinkedIn."""
+    return await suggestions.pending(session, actor.user_id)
+
+
+@router.post("/suggestions/{suggestion_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
+async def answer_linkedin_suggestion(suggestion_id: uuid.UUID, body: suggestions.SuggestionAnswer, session: DbSession, actor: CurrentActor) -> None:
+    """Yes saves the address and settles the step the read proves; No is final for that pair. A rep can answer only their own."""
+    await suggestions.answer(session, actor.user_id, suggestion_id, body.answer, utc_now_naive())
 
 
 @router.get("/settings", response_model=SendOverview)

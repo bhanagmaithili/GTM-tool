@@ -34,6 +34,8 @@ import type {
   SendRepChange,
   SendTyped,
   SentTyped,
+  SuggestionAnswer,
+  Suggestions,
   WatchtowerCard
 } from '.././model';
 
@@ -1145,6 +1147,180 @@ export const useSaveLinkedinSendSettings = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveLinkedinSendSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * "Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. No name or text from LinkedIn.
+ * @summary Get Linkedin Suggestions
+ */
+export const getGetLinkedinSuggestionsUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/suggestions`
+}
+
+export const getLinkedinSuggestions = async ( options?: RequestInit): Promise<Suggestions> => {
+  
+  return apiFetch<Suggestions>(getGetLinkedinSuggestionsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLinkedinSuggestionsQueryKey = () => {
+    return [
+    `/api/v2/linkedin-send/suggestions`
+    ] as const;
+    }
+
+    
+export const getGetLinkedinSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLinkedinSuggestionsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLinkedinSuggestions>>> = ({ signal }) => getLinkedinSuggestions({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLinkedinSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof getLinkedinSuggestions>>>
+export type GetLinkedinSuggestionsQueryError = unknown
+
+
+export function useGetLinkedinSuggestions<TData = Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinSuggestions<TData = Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinSuggestions<TData = Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Linkedin Suggestions
+ */
+
+export function useGetLinkedinSuggestions<TData = Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLinkedinSuggestionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Yes saves the address and settles the step the read proves; No is final for that pair. A rep can answer only their own.
+ * @summary Answer Linkedin Suggestion
+ */
+export const getAnswerLinkedinSuggestionUrl = (suggestionId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/suggestions/${suggestionId}/answer`
+}
+
+export const answerLinkedinSuggestion = async (suggestionId: string,
+    suggestionAnswer: SuggestionAnswer, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getAnswerLinkedinSuggestionUrl(suggestionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      suggestionAnswer,)
+  }
+);}
+
+
+
+
+export const getAnswerLinkedinSuggestionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerLinkedinSuggestion>>, TError,{suggestionId: string;data: SuggestionAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerLinkedinSuggestion>>, TError,{suggestionId: string;data: SuggestionAnswer}, TContext> => {
+
+const mutationKey = ['answerLinkedinSuggestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerLinkedinSuggestion>>, {suggestionId: string;data: SuggestionAnswer}> = (props) => {
+          const {suggestionId,data} = props ?? {};
+
+          return  answerLinkedinSuggestion(suggestionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerLinkedinSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof answerLinkedinSuggestion>>>
+    export type AnswerLinkedinSuggestionMutationBody = SuggestionAnswer
+    export type AnswerLinkedinSuggestionMutationError = HTTPValidationError
+
+    /**
+ * @summary Answer Linkedin Suggestion
+ */
+export const useAnswerLinkedinSuggestion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerLinkedinSuggestion>>, TError,{suggestionId: string;data: SuggestionAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerLinkedinSuggestion>>,
+        TError,
+        {suggestionId: string;data: SuggestionAnswer},
+        TContext
+      > => {
+
+      const mutationOptions = getAnswerLinkedinSuggestionMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
