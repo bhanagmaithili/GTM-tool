@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-opened",
+  "title": "An opened LinkedIn step stays in Due today until it is sent",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.95-liopened",
+  "version": "v4.95-liopened",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A LinkedIn step you opened but did not send stays in Due today with the tag Opened, not sent yet, until it is really sent.",
+  "learned": [
+    "Opening a profile is not sending",
+    "What the Opened, not sent yet tag means",
+    "How it differs from Mark sent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "A LinkedIn step you opened but have not sent no longer disappears into Approved. When you press Approve and open link or Open link, the step stays in Due today (or Overdue once its day has passed) on Review & send, and its tag reads Opened, not sent yet: finish it on LinkedIn. It leaves that list when Watchtower sees it sent on LinkedIn, when you press Mark sent, or when it is held. Mark sent is different: it moves to the Watchtower section and says Waiting for Watchtower to confirm. Opening a profile is not sending, so the step keeps asking until it is really done.",
+      "action": "next"
+    }
+  ]
+}

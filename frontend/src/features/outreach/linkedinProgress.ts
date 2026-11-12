@@ -59,5 +59,7 @@ export function tagWords(item: object, now?: Date): string | null {
   const tag = tagOf(item);
   if (!tag) return null;
   if (tag.state === "confirmed") return tag.at ? `Watchtower confirmed · ${clockTime(tag.at, now)}` : "Watchtower confirmed";
+  // Opened but not marked sent (still approved, not checking): the rep has not finished it on LinkedIn as far as anyone knows.
+  if (tag.state === "waiting" && (item as { status?: string }).status === "approved") return "Opened, not sent yet: finish it on LinkedIn";
   return { waiting: "Waiting for Watchtower to confirm", rep_word: "Done on the rep's word", rep_marked: "Marked sent by the rep" }[tag.state];
 }

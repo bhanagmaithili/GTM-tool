@@ -173,6 +173,9 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
             groups["needs_you"].append(card)
         elif card.status == "checking" or (card.status == "approved" and card.watchtower == "Waiting"):
             groups["watchtower"].append(card)
+        elif card.status == "approved" and card.linkedin_state == linkedin_states.WAITING:
+            # Opened on LinkedIn but not confirmed and not marked sent: still the rep's to finish, so it keeps asking (Rakesh, 12 Nov) until Watchtower confirms, Mark sent, or it's held.
+            groups["overdue" if due is not None and due < start else "due_today"].append(card)
         elif card.status in ("approved", "scheduled"):
             groups["approved"].append(card)
         elif card.channel in REPLY_CHANNELS:
