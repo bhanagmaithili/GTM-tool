@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-reads-matched",
+  "title": "LinkedIn steps you sent by hand are matched from Watchtower's reads",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.88-lireads",
+  "version": "v4.88-lireads",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Watchtower's reads of your Sent invitations and Connections are kept, so a LinkedIn step you sent by hand is marked sent when they show it, and an earlier invitation is pointed out instead.",
+  "learned": [
+    "That a step is marked sent when a read shows the invitation or connection from after the step was made",
+    "What the note on a step means when you had already invited them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Watchtower reads your Sent invitations and Connections lists and the CRM keeps what they show for people in the CRM. A connect step you sent by hand is marked sent, seen by Watchtower, when a read shows an invitation sent or a connection made on or after the day the step was made. If you had already invited or connected before the step, the step shows a note saying so, and you decide: Mark sent, or send it.",
+      "action": "next"
+    }
+  ]
+}

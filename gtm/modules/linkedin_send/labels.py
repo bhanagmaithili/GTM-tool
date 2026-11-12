@@ -12,7 +12,7 @@ _DATE = re.compile(r"^([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$")
 
 def day_of(label: str | None, seen: datetime) -> date | None:
     """The day the label points to, counted back from when it was read; None if it says nothing a day can come from."""
-    text = " ".join((label or "").lower().split())
+    text = re.sub(r"^(connected|sent)\s+(on\s+)?", "", " ".join((label or "").lower().split()))  # the extension sends "Connected 2 weeks ago" or "Connected on Oct 3, 2026" as read
     today = seen.date()
     if not text:
         return None

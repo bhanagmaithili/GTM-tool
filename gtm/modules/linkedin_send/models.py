@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -161,3 +161,21 @@ class LinkedInObservedKeyRecord(Base):
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     key: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInSeenRecord(Base):
+    """What a rep's Watchtower reads showed about one matched prospect, kept so a step made or approved later can still be matched (Rakesh, 12 Nov 2026).
+
+    A pending invitation (with the day it was sent) or a connection (with the day it was made), for the rep and a prospect in the CRM only: nobody else's connections are kept.
+    Never any text."""
+
+    __tablename__ = "linkedin_seen"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(10))  # invite (pending) or connected
+    event_on: Mapped[date | None] = mapped_column(Date)  # the day it was sent or made, as far as LinkedIn's label says
+    source: Mapped[str] = mapped_column(String(12))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime)
