@@ -1,7 +1,7 @@
 """What's new: meetings that ended with nothing logged stay on My day until you say what happened (12 Nov).
 
 Revision ID: 413
-Revises: 409
+Revises: 411
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number from CRM Agent; the parent is the branch's base head and Build sets it to
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "413"
-down_revision = "409"
+down_revision = "411"
 branch_labels = None
 depends_on = None
 

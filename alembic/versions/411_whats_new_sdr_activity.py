@@ -1,7 +1,7 @@
 """What's new: SDR activity is touches, dials and qualified meetings; accounts researched is no longer a target (12 Nov).
 
 Revision ID: 411
-Revises: 410
+Revises: 409
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. A removal, said plainly. Number and parent from CRM Agent.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "411"
-down_revision = "410"
+down_revision = "409"
 branch_labels = None
 depends_on = None
 
