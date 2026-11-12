@@ -928,6 +928,8 @@ async def get_close_date_deals(
 
 # Hardcoded per-stage red-alert thresholds (days)
 _RED_ALERT_THRESHOLDS: dict[str, int] = {
+    "discovery_scheduled": 14,  # Discovery Scheduled > 2 weeks (counted in the Demo Scheduled tile)
+    "discovery_done": 14,       # Discovery Done > 2 weeks (counted in the Demo Done tile)
     "demo_scheduled": 21,   # Demo Scheduled > 3 weeks
     "demo_done": 21,        # Demo Done > 3 weeks
     "qualified_lead": 21,   # Converted > 3 weeks
@@ -1006,7 +1008,7 @@ async def get_deal_health(
         bucket_key: Optional[str] = None
         if row.stage in _RED_ALERT_THRESHOLDS:
             if dwell > _RED_ALERT_THRESHOLDS[row.stage]:
-                bucket_key = row.stage
+                bucket_key = {"discovery_scheduled": "demo_scheduled", "discovery_done": "demo_done"}.get(row.stage, row.stage)
         elif row.stage in _POC_DONE_AND_LATER_STAGES:
             if dwell > _POC_DONE_AND_LATER_THRESHOLD:
                 bucket_key = "poc_done_and_later"
@@ -1100,10 +1102,12 @@ async def get_pipeline_stage_deals(
 # Stages 7-11: late-stage active pipeline
 _LATE_STAGE_STAGES = ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop"]
 # Stages 4-11: all active pipeline (demo onwards)
-_ALL_ACTIVE_STAGES = ["demo_scheduled", "demo_done", "qualified_lead"] + _LATE_STAGE_STAGES
+_ALL_ACTIVE_STAGES = ["discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead"] + _LATE_STAGE_STAGES
 
 # Stage label map for display
 _STAGE_LABELS: dict[str, str] = {
+    "discovery_scheduled": "Discovery Scheduled",
+    "discovery_done": "Discovery Done",
     "demo_scheduled": "Demo Scheduled",
     "demo_done": "Demo Done",
     "qualified_lead": "Qualified",

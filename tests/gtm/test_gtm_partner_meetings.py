@@ -19,7 +19,7 @@ async def _booked(session, *, space):
     company = await make_account(session, name="Beeline", domain=f"beeline{uuid.uuid4().hex[:5]}.example", assigned_to_id=ae.user_id)
     await wired(session)
     meeting_id = await _meeting_row(session, title="Beeline intro", company_id=company, scheduled_at=NOW + timedelta(days=2), status="scheduled", external_source="google_calendar",
-                                    external_source_id=f"gcal:{uuid.uuid4().hex[:8]}", attendees=json.dumps([{"email": "dana@beeline.example", "name": "Dana"}]), workspace=space)  # fmt: skip
+                                    external_source_id=f"gcal:{uuid.uuid4().hex[:8]}", attendees=json.dumps([{"email": "dana@beeline.example", "name": "Dana"}]), workspace=space, meeting_type="demo")  # fmt: skip
     return company, meeting_id
 
 

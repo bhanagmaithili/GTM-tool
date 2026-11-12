@@ -14,7 +14,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, which_deal, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.origin import source_of
@@ -29,7 +29,7 @@ from gtm.platform.identity import UserRecord
 _s = MeetingStateRecord
 _m = table(
     "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("scheduled_at"), column("ends_at"), column("time_zone", String), column("status", String), column("attendees", JSONB),
-    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("external_source_id", String), column("created_at"), column("workspace", String),
+    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("external_source_id", String), column("created_at"), column("workspace", String), column("meeting_type", String),
 )  # fmt: skip
 _activities = table("activities", column("deal_id", UUID(as_uuid=True)), column("type", String), column("email_from", Text), column("created_at"))
 BATCH = 40
@@ -116,10 +116,10 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
         if owner is None or owner.role not in ("ae", "sales_head"):
             return None
         deal_id = uuid.uuid4()
-        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", stage=FIRST_DEAL_STAGE, assigned_to_id=owner.id, sdr_id=account.sdr_id, stage_entered_at=now, days_in_stage=0, source=source_of(marketing=account.lead_origin == "marketing", channel=account.marketing_channel), email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], created_at=now, updated_at=now)
+        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", stage=first_stage_for(row.meeting_type), assigned_to_id=owner.id, sdr_id=account.sdr_id, stage_entered_at=now, days_in_stage=0, source=source_of(marketing=account.lead_origin == "marketing", channel=account.marketing_channel), email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], created_at=now, updated_at=now)
         session.add(deal)
         await session.flush()
-        session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage=None, to_stage=FIRST_DEAL_STAGE, changed_by_id=None, changed_at=now, reason="A meeting was booked with this account.", source="deal_cycle"))
+        session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage=None, to_stage=deal.stage, changed_by_id=None, changed_at=now, reason="A meeting was booked with this account.", source="deal_cycle"))
         await tell.nudge(session, owner.id, BELL_NUDGE, f"New deal: {deal.name}", f"Created because of the meeting \"{row.title}\".", deal, now, dedupe=f"deal-created:{deal.id}")
     await session.execute(update(_m).where(_m.c.id == row.id).values(deal_id=deal.id, company_id=account.id))
     await deal_date.refresh(session, [deal.id], now)
@@ -134,7 +134,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(settled_ids()), workspace.mine(_m.c.workspace, session)).order_by(_m.c.scheduled_at)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id, _m.c.meeting_type).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(settled_ids()), workspace.mine(_m.c.workspace, session)).order_by(_m.c.scheduled_at)
     )).all()  # fmt: skip
     tracked = await _series_already_tracked(session)
     accounts = await _ae_accounts(session) if rows else []
@@ -164,10 +164,10 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
 
 
 async def scan_moved_to_demo(session: AsyncSession, started_at: datetime | None, now: datetime) -> int:
-    """A deal someone moved to Demo scheduled before any invite turned up still gets its brief and intro. Once, and nothing from before the deal cycle."""
+    """A deal someone moved to Demo or Discovery scheduled before any invite turned up still gets its brief and intro. Once, and nothing from before the deal cycle."""
     if started_at is None:
         return 0
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == FIRST_DEAL_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(select(_s.deal_id)), DealRecord.id.not_in(select(DealStateRecord.deal_id).where(DealStateRecord.moved_brief_at.is_not(None)))).limit(BATCH))).all()
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage.in_(FIRST_DEAL_STAGES), DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(select(_s.deal_id)), DealRecord.id.not_in(select(DealStateRecord.deal_id).where(DealStateRecord.moved_brief_at.is_not(None)))).limit(BATCH))).all()
     queued = 0
     for deal in deals:
         if await store.queue_run(session, deal, BOOKED, now) is not None:

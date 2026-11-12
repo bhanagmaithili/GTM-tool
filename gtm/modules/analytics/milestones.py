@@ -14,7 +14,7 @@ from gtm.modules.analytics.journey_tables import accounts
 from gtm.modules.analytics.window import Window
 
 STEP_OF_STAGE = {
-    "demo_scheduled": "meeting", "demo_done": "demo_done", "qualified_lead": "qualified", "poc_agreed": "poc", "poc_wip": "poc", "poc_done": "poc",
+    "discovery_scheduled": "meeting", "discovery_done": "demo_done", "demo_scheduled": "meeting", "demo_done": "demo_done", "qualified_lead": "qualified", "poc_agreed": "poc", "poc_wip": "poc", "poc_done": "poc",
     "commercial_negotiation": "commercial", "msa_review": "commercial", "workshop": "commercial",
 }  # fmt: skip
 

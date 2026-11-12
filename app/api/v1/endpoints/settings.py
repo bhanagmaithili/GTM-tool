@@ -88,6 +88,8 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 _DEFAULT_DEAL_FUNNEL = {
     "active": [
         "reprospect",
+        "discovery_scheduled",
+        "discovery_done",
         "demo_scheduled",
         "demo_done",
         "qualified_lead",
@@ -98,7 +100,7 @@ _DEFAULT_DEAL_FUNNEL = {
         "msa_review",
     ],
     "inactive": ["closed_won", "churned", "not_a_fit", "cold", "closed_lost", "on_hold", "nurture", "closed"],
-    "tofu": ["demo_scheduled", "demo_done", "qualified_lead", "poc_agreed"],
+    "tofu": ["discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed"],
     "mofu": ["poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop"],
     "bofu": ["closed_won"],
     "visible_cards": ["active", "inactive", "tofu", "mofu", "bofu", "total"],

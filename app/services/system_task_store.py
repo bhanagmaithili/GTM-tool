@@ -38,6 +38,8 @@ SYSTEM_TASK_DISMISSAL_SNOOZE = timedelta(days=14)
 
 STAGE_OWNER_MATRIX: dict[str, tuple[str, str, str]] = {
     "reprospect": ("SDR", "AE shadow; Marketing for trigger content", "sdr"),
+    "discovery_scheduled": ("AE", "SDR for rescheduling; Rakesh for strategic accounts", "ae"),
+    "discovery_done": ("AE", "Rakesh / Product on unanswered questions", "ae"),
     "demo_scheduled": ("AE", "SDR for rescheduling; Rakesh for strategic accounts", "ae"),
     "demo_done": ("AE", "Rakesh / Product on unanswered questions", "ae"),
     "qualified_lead": ("AE", "Rakesh for deep tech / strategic; SE for architecture", "ae"),

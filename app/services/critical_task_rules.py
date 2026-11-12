@@ -209,7 +209,7 @@ def _rule_champion_silent_in_poc(deal, activities, contacts, now) -> CriticalFin
 
 def _rule_stalled_in_stage(deal, activities, contacts, now) -> CriticalFinding | None:
     active_stages = {
-        "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed",
+        "discovery_scheduled", "discovery_done", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed",
         "poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop",
     }
     if deal.stage not in active_stages:

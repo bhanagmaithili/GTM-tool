@@ -14,7 +14,7 @@ from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
 from gtm.modules.dealcycle import ladder, replies, stages, store, tell
 from gtm.modules.dealcycle.models import MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NOTES, ENDED, FIRST_DEAL_STAGE, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
+    BELL_NOTES, ENDED, FIRST_DEAL_STAGES, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings import attendance, recordings
@@ -107,7 +107,7 @@ async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecor
     known = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     outside = [item for item in (row.attendees if row is not None and isinstance(row.attendees, list) else []) if isinstance(item, dict) and str(item.get("email") or "").lower() not in known]
     await replies.add_attendees(session, deal, outside, now)
-    if state.is_first and deal.stage == FIRST_DEAL_STAGE:
+    if state.is_first and deal.stage in FIRST_DEAL_STAGES:
         await stages.held(session, deal, text[:SUMMARY_CHARS], now)
     await ladder.resolve(session, ITEM_NOTES, str(state.meeting_id), now)
     if await store.queue_run(session, deal, ENDED, now, meeting_id=state.meeting_id) is not None:

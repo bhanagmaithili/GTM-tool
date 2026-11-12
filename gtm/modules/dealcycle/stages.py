@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import ladder, store
 from gtm.modules.dealcycle.models import DealStateRecord
-from gtm.modules.dealcycle.vocabulary import HELD_STAGE, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
+from gtm.modules.dealcycle.vocabulary import HELD_OF, HELD_STAGE, HELD_STAGES, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
 from gtm.modules.deals import owners, stage_notes
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.meddpicc import readiness
@@ -37,7 +37,7 @@ async def start_qualifying(session: AsyncSession, deal: DealRecord, now: datetim
 
 async def held(session: AsyncSession, deal: DealRecord, summary: str, now: datetime) -> None:
     """The first meeting has notes: the one stage move the agent makes by itself, with the summary as its note."""
-    _move(session, deal, HELD_STAGE, by=None, note=summary or "The first meeting happened, and its notes are on the deal.", reason="other", moved_by="agent", now=now)
+    _move(session, deal, HELD_OF.get(deal.stage, HELD_STAGE), by=None, note=summary or "The first meeting happened, and its notes are on the deal.", reason="other", moved_by="agent", now=now)
     await owners.fill(session, deal, now)
     await start_qualifying(session, deal, now)
 
@@ -94,11 +94,11 @@ async def apply_update(deal: DealRecord, update: dict[str, Any], now: datetime) 
 
 
 async def scan_held_by_hand(session: AsyncSession, started_at: datetime | None, now: datetime) -> int:
-    """A rep moved it to Demo done themselves. The five days start the same way. What was there before the deal cycle isn't asked about."""
+    """A rep moved it to Demo done or Discovery done themselves. The five days start the same way. What was there before the deal cycle isn't asked about."""
     if started_at is None:
         return 0
     known = select(DealStateRecord.deal_id).where(DealStateRecord.qualified_status.is_not(None))
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == HELD_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(known)).limit(50))).all()
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage.in_(HELD_STAGES), DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(known)).limit(50))).all()
     for deal in deals:
         await start_qualifying(session, deal, deal.stage_entered_at or now)
     return len(deals)

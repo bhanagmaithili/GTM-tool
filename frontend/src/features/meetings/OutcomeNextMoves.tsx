@@ -21,8 +21,8 @@ interface Props {
   meId: string | undefined;
 }
 
-// After a held first meeting the deal usually moves from Demo Scheduled to Demo Done: that's the demos-done count.
-const SUGGESTED_NEXT: Record<string, string> = { demo_scheduled: "demo_done", meeting_scheduled: "demo_done" };
+// After a held first meeting the deal usually moves from Discovery or Demo Scheduled to Discovery or Demo Done: that's the demos-done count.
+const SUGGESTED_NEXT: Record<string, string> = { discovery_scheduled: "discovery_done", demo_scheduled: "demo_done", meeting_scheduled: "demo_done" };
 
 /** What to do now: move the deal and set its next step when it was held; win them back when it wasn't. */
 export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId }: Props) {

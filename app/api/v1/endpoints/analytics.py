@@ -616,13 +616,17 @@ def _counted_deals() -> tuple:
     return (Deal.pipeline_type == "deal", Deal.deleted_at.is_(None), real_deal())
 
 
+# Discovery scheduled counts with Demo scheduled, and Discovery done with Demo done (Rakesh, 12 Nov 2026).
+_COUNTS_WITH = {"demo_scheduled": ("discovery_scheduled", "demo_scheduled"), "demo_done": ("discovery_done", "demo_done")}
+
+
 async def _first_times_at_stage(session, stage: str, geographies: set[str]) -> set[tuple[UUID, datetime]]:
     """Each account's first move into a stage, as gtm/modules/analytics/milestones.py counts it. A deal with no account stands alone."""
     rows = (
         await session.execute(
             select(DealStageHistory.deal_id, DealStageHistory.changed_at, Deal.company_id, Deal.geography)
             .join(Deal, Deal.id == DealStageHistory.deal_id)
-            .where(func.lower(DealStageHistory.to_stage) == stage, *_counted_deals())
+            .where(func.lower(DealStageHistory.to_stage).in_(_COUNTS_WITH.get(stage, (stage,))), *_counted_deals())
         )
     ).all()
     first: dict[UUID, tuple[datetime, UUID]] = {}
@@ -1422,7 +1426,7 @@ async def sales_activity_drilldown(
                         DealStageHistory.deal_id,
                         DealStageHistory.changed_at,
                     ).where(
-                        func.lower(DealStageHistory.to_stage) == "demo_scheduled",
+                        func.lower(DealStageHistory.to_stage).in_(("discovery_scheduled", "demo_scheduled")),
                         DealStageHistory.changed_at >= window_start,
                         DealStageHistory.changed_at <= window_end,
                     ).order_by(DealStageHistory.changed_at.desc())
@@ -1521,7 +1525,7 @@ async def sales_activity_drilldown(
                         DealStageHistory.deal_id,
                         DealStageHistory.changed_at,
                     ).where(
-                        func.lower(DealStageHistory.to_stage) == "demo_done",
+                        func.lower(DealStageHistory.to_stage).in_(("discovery_done", "demo_done")),
                         DealStageHistory.changed_at >= window_start,
                         DealStageHistory.changed_at <= window_end,
                     ).order_by(DealStageHistory.changed_at.desc())
@@ -1733,7 +1737,7 @@ async def sales_activity_drilldown(
         ae_hist_rows = (
             await session.execute(
                 select(DealStageHistory.deal_id, DealStageHistory.changed_at).where(
-                    func.lower(DealStageHistory.to_stage) == target_stage,
+                    func.lower(DealStageHistory.to_stage).in_(_COUNTS_WITH.get(target_stage, (target_stage,))),
                     DealStageHistory.changed_at >= window_start,
                     DealStageHistory.changed_at <= window_end,
                     DealStageHistory.deal_id.in_(ae_self_ids),
@@ -2733,7 +2737,7 @@ async def _compute_sales_dashboard(
     demo_sched_hist = (
         await session.execute(
             select(DealStageHistory.deal_id, DealStageHistory.changed_at).where(
-                func.lower(DealStageHistory.to_stage) == "demo_scheduled",
+                func.lower(DealStageHistory.to_stage).in_(("discovery_scheduled", "demo_scheduled")),
                 DealStageHistory.changed_at >= window_start,
                 DealStageHistory.changed_at <= window_end,
             )
@@ -2808,7 +2812,7 @@ async def _compute_sales_dashboard(
     demo_done_hist = (
         await session.execute(
             select(DealStageHistory.deal_id, DealStageHistory.changed_at).where(
-                func.lower(DealStageHistory.to_stage) == "demo_done",
+                func.lower(DealStageHistory.to_stage).in_(("discovery_done", "demo_done")),
                 DealStageHistory.changed_at >= window_start,
                 DealStageHistory.changed_at <= window_end,
             )
@@ -2992,7 +2996,7 @@ async def _compute_sales_dashboard(
     ae_sched_hist = (
         await session.execute(
             select(DealStageHistory.deal_id, DealStageHistory.changed_at).where(
-                func.lower(DealStageHistory.to_stage) == "demo_scheduled",
+                func.lower(DealStageHistory.to_stage).in_(("discovery_scheduled", "demo_scheduled")),
                 DealStageHistory.changed_at >= window_start,
                 DealStageHistory.changed_at <= window_end,
             )
@@ -3008,7 +3012,7 @@ async def _compute_sales_dashboard(
     ae_done_hist = (
         await session.execute(
             select(DealStageHistory.deal_id, DealStageHistory.changed_at).where(
-                func.lower(DealStageHistory.to_stage) == "demo_done",
+                func.lower(DealStageHistory.to_stage).in_(("discovery_done", "demo_done")),
                 DealStageHistory.changed_at >= window_start,
                 DealStageHistory.changed_at <= window_end,
             )

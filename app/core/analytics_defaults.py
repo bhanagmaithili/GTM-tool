@@ -55,6 +55,7 @@ DEFAULT_RAG_BANDS: dict[str, float] = {
 # Stuck-deal dwell thresholds (business days). A deal in the given stage for
 # longer than the threshold is flagged on the Deal Health dashboard.
 DEFAULT_STUCK_THRESHOLDS_DAYS: dict[str, int] = {
+    "discovery_done": 7,
     "demo_done": 7,
     "qualified_lead": 21,
     "poc_agreed": 10,
@@ -71,6 +72,8 @@ DEFAULT_STUCK_THRESHOLDS_DAYS: dict[str, int] = {
 # that keeps the weighted number honest.
 DEFAULT_STAGE_PROBABILITIES: dict[str, float] = {
     "reprospect": 0.00,
+    "discovery_scheduled": 0.00,
+    "discovery_done": 0.00,
     "demo_scheduled": 0.00,
     "demo_done": 0.15,
     "qualified_lead": 0.20,
@@ -87,6 +90,9 @@ DEFAULT_STAGE_PROBABILITIES: dict[str, float] = {
 # Stage-conversion grid shown in the funnel dashboard. Ordered list of
 # (from_stage, to_stage) pairs to report on.
 DEFAULT_CONVERSION_TRANSITIONS: list[dict[str, str]] = [
+    {"from": "reprospect", "to": "discovery_scheduled"},
+    {"from": "discovery_scheduled", "to": "discovery_done"},
+    {"from": "discovery_done", "to": "demo_scheduled"},
     {"from": "reprospect", "to": "demo_scheduled"},
     {"from": "demo_scheduled", "to": "demo_done"},
     {"from": "demo_done", "to": "qualified_lead"},

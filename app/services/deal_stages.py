@@ -10,6 +10,8 @@ from gtm.platform import workspace
 
 DEFAULT_DEAL_STAGE_SETTINGS: list[dict[str, Any]] = [
     {"id": "reprospect", "label": "REPROSPECT", "group": "active", "color": "#8b5cf6"},
+    {"id": "discovery_scheduled", "label": "DISCOVERY SCHEDULED", "group": "active", "color": "#7c8cf0"},
+    {"id": "discovery_done", "label": "DISCOVERY DONE", "group": "active", "color": "#4f7ae0"},
     {"id": "demo_scheduled", "label": "DEMO SCHEDULED", "group": "active", "color": "#4f6ddf"},
     {"id": "demo_done", "label": "DEMO DONE", "group": "active", "color": "#1d4ed8"},
     {"id": "qualified_lead", "label": "QUALIFIED LEAD", "group": "active", "color": "#6d5efc"},

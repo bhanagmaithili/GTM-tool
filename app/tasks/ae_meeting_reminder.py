@@ -70,7 +70,7 @@ FREE_EMAIL_PROVIDERS = {
     "icloud.com", "protonmail.com", "googlemail.com",
 }
 
-_INCLUDE_STAGE = "demo_scheduled"
+_INCLUDE_STAGES = ("discovery_scheduled", "demo_scheduled")
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -285,8 +285,8 @@ def _decide(*, has_outside: bool, vendor_seen: bool, domains: set[str], company,
         return False, f"{company.name} is not a prospect account (not a fit, DND, or nobody has worked it)"
     if deal_stage is None:
         return True, "prospect account with no deal yet"
-    if deal_stage == _INCLUDE_STAGE:
-        return True, "deal at demo_scheduled"
+    if deal_stage in _INCLUDE_STAGES:
+        return True, f"deal at {deal_stage}"
     return False, f"deal is at {deal_stage}"
 
 

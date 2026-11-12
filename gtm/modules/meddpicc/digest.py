@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.alerts import rules as alert_rules
 from gtm.modules.dealcycle import store, tell
-from gtm.modules.dealcycle.vocabulary import DAILY_WATCH_HOUR, FIRST_DEAL_STAGE, WATCH_TIMEZONE
+from gtm.modules.dealcycle.vocabulary import DAILY_WATCH_HOUR, FIRST_DEAL_STAGES, WATCH_TIMEZONE
 from gtm.modules.deals.meddpicc import as_object
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meddpicc import evidence, readiness
@@ -51,7 +51,7 @@ def message(gates: readiness.Gates, rows: list[tuple[DealRecord, list[readiness.
 async def _to_read(session: AsyncSession, gates: readiness.Gates) -> list[DealRecord]:
     """The watched deals, then those in Demo scheduled: nobody's reminded about them, but their move to Demo done is checked
     against the read, so it should be current before the AE tries (P0, 4 Nov)."""
-    first = (await session.scalars(select(DealRecord).where(DealRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal", DealRecord.stage == FIRST_DEAL_STAGE))).all()
+    first = (await session.scalars(select(DealRecord).where(DealRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal", DealRecord.stage.in_(FIRST_DEAL_STAGES)))).all()
     return [*await _watched(session, gates), *sorted(first, key=lambda deal: deal.name.lower())]
 
 

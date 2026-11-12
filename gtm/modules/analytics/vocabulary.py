@@ -1,6 +1,7 @@
 """Geography buckets, stage order and what counts as won or lost, shared by every analytics view."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,6 +17,8 @@ WON = "closed_won"
 QUALIFIED = "qualified_lead"
 # Deals before this stage are leads being re-worked: no meeting is expected yet.
 DEMO_SCHEDULED = "demo_scheduled"
+# The first-meeting stages, in the order they come: a deal may begin at Discovery scheduled or at Demo scheduled.
+FIRST_MEETING_STAGES = ("discovery_scheduled", DEMO_SCHEDULED)
 
 # The day the ClickUp import ran: deals created then carry it as their created date, whenever they really began.
 IMPORT_DAY = date(2026, 2, 20)
@@ -64,13 +67,18 @@ class Stages:
         return self.labels.get(stage or "", (stage or "").replace("_", " ").title())
 
     @property
+    def first_meeting(self) -> str:
+        """The first stage of the first-meeting stretch that this workspace has: Discovery scheduled, else Demo scheduled."""
+        return first_meeting_stage(self.order)
+
+    @property
     def open(self) -> tuple[str, ...]:
         return (*self.early, *self.demo, *self.qualified)
 
     @property
     def demo(self) -> tuple[str, ...]:
         """Open stages from the first meeting up to Qualified."""
-        return tuple(stage for stage in self.order if self.rank(DEMO_SCHEDULED) <= self.rank(stage) < self.rank(QUALIFIED))
+        return tuple(stage for stage in self.order if self.rank(self.first_meeting) <= self.rank(stage) < self.rank(QUALIFIED))
 
     @property
     def qualified(self) -> tuple[str, ...]:
@@ -78,10 +86,15 @@ class Stages:
         return tuple(stage for stage in self.order if self.rank(stage) >= self.rank(QUALIFIED))
 
 
+def first_meeting_stage(order: Sequence[str]) -> str:
+    return next((stage for stage in FIRST_MEETING_STAGES if stage in order), DEMO_SCHEDULED)
+
+
 def _early_stages(settings) -> tuple[str, ...]:
     """Open stages before the first meeting, whether or not the workspace counts them in its funnel."""
     order = list(settings.funnel.get("active") or ())
-    before = order[: order.index(DEMO_SCHEDULED)] if DEMO_SCHEDULED in order else []
+    first = first_meeting_stage(order)
+    before = order[: order.index(first)] if first in order else []
     return tuple(stage.id for stage in settings.stages if stage.group == "active" and (stage.id in before or stage.id not in order))
 
 

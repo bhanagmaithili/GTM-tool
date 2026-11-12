@@ -537,13 +537,14 @@ async def _entered_stage_count(
     session: AsyncSession,
     rep_id: Optional[UUID],
     period: Period,
-    to_stage: str,
+    to_stage: str | tuple[str, ...],
 ) -> int:
+    stages = (to_stage,) if isinstance(to_stage, str) else to_stage
     stmt = (
         select(func.count(distinct(DealStageHistory.deal_id)))
         .join(Deal, Deal.id == DealStageHistory.deal_id)
         .where(
-            DealStageHistory.to_stage == to_stage,
+            DealStageHistory.to_stage.in_(stages),
             DealStageHistory.changed_at >= period.start,
             DealStageHistory.changed_at < period.end,
             _deal_rep_filter(rep_id),
@@ -553,11 +554,11 @@ async def _entered_stage_count(
 
 
 async def demos_booked(session, rep_id, period):
-    return await _entered_stage_count(session, rep_id, period, "demo_scheduled")
+    return await _entered_stage_count(session, rep_id, period, ("discovery_scheduled", "demo_scheduled"))
 
 
 async def demos_done(session, rep_id, period):
-    return await _entered_stage_count(session, rep_id, period, "demo_done")
+    return await _entered_stage_count(session, rep_id, period, ("discovery_done", "demo_done"))
 
 
 async def qualified_leads(session, rep_id, period):

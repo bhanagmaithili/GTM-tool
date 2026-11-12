@@ -34,14 +34,14 @@ _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID)
 
 HELD = "completed"
 # The stage from which a deal is past its demo, for each pipeline; with every open stage after it, and a win.
-DEMO_DONE = ("demo_done", "p_first_meeting_done")
+DEMO_DONE = ("discovery_done", "demo_done", "p_first_meeting_done")
 WON = ("closed_won",)
 ACCOUNT_TASKS = ("company", "account")
 
 
 def past_demo_stages(settings: pipeline_settings.PipelineSettings) -> tuple[str, ...]:
     ids = [stage.id for stage in settings.stages]
-    start = next((ids.index(marker) for marker in DEMO_DONE if marker in ids), None)
+    start = min((ids.index(marker) for marker in DEMO_DONE if marker in ids), default=None)
     if start is None:
         return ()
     return tuple(stage.id for stage in settings.stages[start:] if stage.group == "active" or stage.id in WON)

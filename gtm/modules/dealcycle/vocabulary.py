@@ -66,6 +66,17 @@ NOTES_WINDOW_HOURS = 24
 MISSING_AFTER_HOURS = 2
 BRIEF_MEETING_MINUTES = 60
 FIRST_DEAL_STAGE, HELD_STAGE, QUALIFIED_STAGE = "demo_scheduled", "demo_done", "qualified_lead"
+# A first meeting starts a deal at Discovery scheduled when it is a discovery meeting, else at Demo scheduled; once it has been held the
+# deal moves to the matching "done" stage (Rakesh, 12 Nov 2026).
+DISCOVERY_STAGE, DISCOVERY_HELD_STAGE = "discovery_scheduled", "discovery_done"
+FIRST_DEAL_STAGES = (DISCOVERY_STAGE, FIRST_DEAL_STAGE)
+HELD_OF = {FIRST_DEAL_STAGE: HELD_STAGE, DISCOVERY_STAGE: DISCOVERY_HELD_STAGE}
+HELD_STAGES = (DISCOVERY_HELD_STAGE, HELD_STAGE)
+
+
+def first_stage_for(meeting_type: str | None) -> str:
+    """Where a deal begins when this meeting is what created it."""
+    return DISCOVERY_STAGE if (meeting_type or "").strip().lower() == "discovery" else FIRST_DEAL_STAGE
 # A deal from the existing-data folder is an older deal, whenever it arrived: the deal watch covers it, and nothing's asked about it.
 IMPORTED_SOURCE = "existing_import"
 QUALIFY_BUSINESS_DAYS = 5

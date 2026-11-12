@@ -36,10 +36,11 @@ interface Props {
   onLogCall: () => void;
 }
 
-// Stages run in order, so anything from Demo done on, and not closed.
+// Stages run in order, so anything from Discovery done (or Demo done) on, and not closed.
 function needsAValue(deal: DealDetail, options: DealOptions | undefined): boolean {
   const stages = options?.stages ?? [];
-  const from = stages.findIndex((stage) => stage.id === "demo_done");
+  const heldAt = ["discovery_done", "demo_done"].map((id) => stages.findIndex((stage) => stage.id === id)).filter((index) => index >= 0);
+  const from = heldAt.length ? Math.min(...heldAt) : -1;
   const at = stages.findIndex((stage) => stage.id === deal.stage);
   return !(Number(deal.value) > 0) && from >= 0 && at >= from && stages[at].group === "active";
 }
