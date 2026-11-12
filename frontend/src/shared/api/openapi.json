@@ -13732,6 +13732,17 @@
               }
             ],
             "title": "Timezone"
+          },
+          "watchtower_tag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchtowerTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened."
           }
         },
         "required": [
@@ -14793,6 +14804,17 @@
             ],
             "description": "Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.",
             "title": "Watchtower Planned At"
+          },
+          "watchtower_tag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchtowerTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened."
           }
         },
         "required": [
@@ -52757,6 +52779,17 @@
               }
             ],
             "title": "Step Index"
+          },
+          "watchtower_tag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchtowerTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened."
           }
         },
         "required": [
@@ -57101,6 +57134,50 @@
           "salesnav"
         ],
         "title": "WatchtowerCard",
+        "type": "object"
+      },
+      "WatchtowerTag": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "confirmed: when Watchtower saw it.",
+            "title": "At"
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "waiting",
+              "rep_word",
+              "rep_marked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rep_word: how it came to be settled on their word, for a tooltip.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "WatchtowerTag",
         "type": "object"
       },
       "WeeklyTargets": {

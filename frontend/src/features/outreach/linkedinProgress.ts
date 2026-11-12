@@ -6,7 +6,14 @@ import { clockTime } from "./goesOut";
  * the card says Waiting for Watchtower to confirm, and the moment Watchtower sees it sent the card says Confirmed. The fields are the server's;
  * they're read through this one place so the screens agree on them.
  */
+export interface WatchtowerTagShape {
+  state: "confirmed" | "waiting" | "rep_word" | "rep_marked";
+  at?: string | null;
+  why?: string | null;
+}
+
 export interface LinkedInProgress {
+  watchtower_tag?: WatchtowerTagShape | null;
   linkedin_state?: "waiting_for_linkedin" | "confirmed" | null;
   linkedin_clicked_at?: string | null;
   linkedin_confirmed_at?: string | null;
@@ -38,4 +45,19 @@ export function reviewPollInterval(data: ReviewPage | undefined): number {
 export function clockLine(card: DraftCard): string {
   const at = progressOf(card).linkedin_confirmed_at;
   return `${card.channel_label}${at ? ` at ${clockTime(at)}` : ""}`;
+}
+
+/** The one honest tag for a LinkedIn step. A confirmation the screen has just seen (useJustConfirmed) beats the tag it was loaded with; a server without tags falls back to the state. */
+export function tagOf(item: object): WatchtowerTagShape | null {
+  const { watchtower_tag: tag, linkedin_state: state, linkedin_confirmed_at: confirmed } = progressOf(item);
+  if (state === "confirmed") return { state: "confirmed", at: confirmed ?? tag?.at ?? null };
+  if (tag) return tag;
+  return state === "waiting_for_linkedin" ? { state: "waiting" } : null;
+}
+
+export function tagWords(item: object, now?: Date): string | null {
+  const tag = tagOf(item);
+  if (!tag) return null;
+  if (tag.state === "confirmed") return tag.at ? `Watchtower confirmed · ${clockTime(tag.at, now)}` : "Watchtower confirmed";
+  return { waiting: "Waiting for Watchtower to confirm", rep_word: "Done on the rep's word", rep_marked: "Marked sent by the rep" }[tag.state];
 }

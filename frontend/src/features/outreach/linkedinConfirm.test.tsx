@@ -22,11 +22,12 @@ describe("LinkedIn progress", () => {
     vi.clearAllMocks();
   });
 
-  it("says Waiting for Watchtower to confirm from the click, and Confirmed with the time once Watchtower sees it", () => {
+  it("says Waiting for Watchtower to confirm from the click, and Watchtower confirmed with the time once Watchtower sees it", () => {
     const { rerender } = render(<LinkedInProgressLine item={card({ linkedin_state: "waiting_for_linkedin", linkedin_clicked_at: "2026-11-05T17:59:00Z" })} now={NOW} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Waiting for Watchtower to confirm · opened/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Waiting for Watchtower to confirm/);
+    expect(screen.getByRole("status")).toHaveTextContent(/opened/);
     rerender(<LinkedInProgressLine item={card({ linkedin_state: "confirmed", linkedin_confirmed_at: "2026-11-05T18:00:00Z" })} now={NOW} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Confirmed ✓ at/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Watchtower confirmed · /);
   });
 
   it("says nothing for a step that hasn't been opened", () => {

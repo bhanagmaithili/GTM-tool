@@ -46,7 +46,8 @@ describe("a LinkedIn step opened by hand and not yet confirmed", () => {
     const { unmount } = show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", linkedin_state: "waiting_for_linkedin" }));
     expect(screen.getByText("Waiting for Watchtower to confirm")).toBeInTheDocument();
     unmount();
-    show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", status: "sent", linkedin_state: "confirmed" }));
+    show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", status: "sent", linkedin_state: "confirmed", linkedin_confirmed_at: new Date().toISOString() }));
     expect(screen.queryByText("Waiting for Watchtower to confirm")).toBeNull();
+    expect(screen.getByText(/^Watchtower confirmed · /)).toBeInTheDocument();
   });
 });

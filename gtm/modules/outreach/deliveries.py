@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.linkedin_send import states as linkedin_states
+from gtm.modules.linkedin_send import states as linkedin_states, tags as linkedin_tags
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
 from gtm.modules.linkedin_send.vocabulary import current_note
 from gtm.modules.outreach import delivery, fit_accounts, fit_hold, inbox_limits
@@ -94,6 +94,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     )).all()  # fmt: skip
     items = await _latest_items(session, [row[0].id for row in rows])
     running = rep in await linkedin_states.running_reps(session, [rep], utc_now_naive())
+    tags = await linkedin_tags.for_drafts(session, [row[0] for row in rows])
     out = []
     for draft, _enrollment, contact, account, inbox in rows:
         item = items.get(draft.id)
@@ -102,7 +103,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
             continue  # A Not a fit account has one card of its own (fit_accounts), not one for each step.
         linkedin = draft.channel in LINKEDIN_CHANNELS
         link_state, clicked, confirmed = linkedin_states.state_of(draft) if linkedin else (None, None, None)
-        out.append(DeliveryItem(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=linkedin and running,
+        out.append(DeliveryItem(linkedin_state=link_state, watchtower_tag=tags.get(draft.id), linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=linkedin and running,
             linkedin_thread_url=contact.linkedin_thread_url if linkedin and draft.channel != "linkedin_connect" and contact.linkedin_thread_rep_id == rep else None,
             kind="step", id=draft.id, contact_id=contact.id, enrollment_id=draft.enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at,
             attempt=(item.attempts if item is not None else 0) if linkedin else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS, inbox_email=inbox, subject=draft.subject, body=draft.body, email=contact.email, linkedin_url=contact.linkedin_url, timezone=_enrollment.timezone or contact.timezone,
@@ -184,10 +185,11 @@ async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> ContactDe
         by_step.setdefault(one.step_id, []).append(StepAttempt(attempt_no=one.attempt_no, started_at=one.started_at, finished_at=one.finished_at, result=_RESULT_WORDS.get(one.result, one.result), reason=one.reason_text, client=one.client, inbox_email=one.inbox_email))
     senders = dict((await session.execute(select(_e.id, _e.sender_id).where(_e.id.in_({draft.enrollment_id for draft in drafts})))).tuples().all()) if drafts else {}
     running = await linkedin_states.running_reps(session, senders.values(), utc_now_naive())
+    tags = await linkedin_tags.for_drafts(session, drafts)
     steps = []
     for draft in drafts:
         item = items.get(draft.id)
         state = delivery.of_draft(draft, item)
         link_state, clicked, confirmed = linkedin_states.state_of(draft) if draft.channel in LINKEDIN_CHANNELS else (None, None, None)
-        steps.append(StepDelivery(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=senders.get(draft.enrollment_id) in running, id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at, attempts=by_step.get(draft.id, [])))
+        steps.append(StepDelivery(linkedin_state=link_state, watchtower_tag=tags.get(draft.id), linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=senders.get(draft.enrollment_id) in running, id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at, attempts=by_step.get(draft.id, [])))
     return ContactDeliveries(steps=steps)

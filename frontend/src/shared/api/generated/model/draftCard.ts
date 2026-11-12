@@ -37,6 +37,7 @@ import type { DraftCardThread } from './draftCardThread';
 import type { DraftCardWatchtower } from './draftCardWatchtower';
 import type { DraftCardWatchtowerDetail } from './draftCardWatchtowerDetail';
 import type { DraftCardWatchtowerPlannedAt } from './draftCardWatchtowerPlannedAt';
+import type { DraftCardWatchtowerTag } from './draftCardWatchtowerTag';
 
 export interface DraftCard {
   account: DraftCardAccount;
@@ -108,4 +109,6 @@ export interface DraftCard {
   watchtower_detail?: DraftCardWatchtowerDetail;
   /** Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open. */
   watchtower_planned_at?: DraftCardWatchtowerPlannedAt;
+  /** A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened. */
+  watchtower_tag?: DraftCardWatchtowerTag;
 }
