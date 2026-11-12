@@ -28,7 +28,7 @@
   /* A row or list item under the pointer: visible, but quieter than a selection. */
   --ui-surface-hover: #f6f6f4;
   --ui-sidebar: #f7f7f5;
-  --ui-selected: #eef3ff;
+  --ui-selected: #e8f3ef;
   --ui-border: #e7e6e3;
   --ui-border-subtle: #efeeeb;
   --ui-fg: #1b1b18;
@@ -38,9 +38,10 @@
   --ui-ink: #1b1b18;
   --ui-ink-hover: #3a3934;
   --ui-ink-fg: #ffffff;
-  --ui-accent: #2f5fe0;
-  --ui-accent-hover: #2550c4;
-  --ui-accent-soft: #edf2fe;
+  /* Beacon green, from beacon.li (#00694c): primary actions, links, focus and selection. 7:1 on white. */
+  --ui-accent: #00694c;
+  --ui-accent-hover: #00553e;
+  --ui-accent-soft: #e6f2ee;
   --ui-accent-fg: #ffffff;
   --ui-success: #1d7f4e;
   --ui-success-soft: #e8f5ee;
@@ -52,8 +53,8 @@
   --ui-info: #2f5fe0;
   --ui-info-soft: #edf2fe;
   /* The focus ring: at least 3:1 against the page (WCAG 1.4.11). The soft halo sits under a focused field's accent border. */
-  --ui-ring: rgb(47 95 224 / 0.75);
-  --ui-ring-soft: rgb(47 95 224 / 0.16);
+  --ui-ring: rgb(0 105 76 / 0.75);
+  --ui-ring-soft: rgb(0 105 76 / 0.16);
   /* The light sweep across a skeleton. */
   --ui-shimmer: rgb(255 255 255 / 0.65);
   /* Elevation, lowest to highest: resting card, hovered card, menus and popovers, dialogs and sheets. */
@@ -121,7 +122,7 @@
   --ui-surface-floating: #1c1c1b;
   --ui-surface-hover: #1b1b1a;
   --ui-sidebar: #0f0f0e;
-  --ui-selected: #1a2240;
+  --ui-selected: #10291f;
   --ui-border: #2c2c29;
   --ui-border-subtle: #232321;
   --ui-fg: #ededea;
@@ -130,10 +131,10 @@
   --ui-ink: #ededea;
   --ui-ink-hover: #ffffff;
   --ui-ink-fg: #131312;
-  --ui-accent: #6d93f2;
-  --ui-accent-hover: #84a5f5;
-  --ui-accent-soft: #1a2440;
-  --ui-accent-fg: #0b1020;
+  --ui-accent: #0ac590;
+  --ui-accent-hover: #3bd6a9;
+  --ui-accent-soft: #0f2a22;
+  --ui-accent-fg: #04140e;
   --ui-success: #4cc387;
   --ui-success-soft: #12291d;
   --ui-warning: #e7a743;
@@ -143,8 +144,8 @@
   --ui-danger-hover: #f38a85;
   --ui-info: #6d93f2;
   --ui-info-soft: #1a2440;
-  --ui-ring: rgb(109 147 242 / 0.75);
-  --ui-ring-soft: rgb(109 147 242 / 0.24);
+  --ui-ring: rgb(10 197 144 / 0.75);
+  --ui-ring-soft: rgb(10 197 144 / 0.24);
   --ui-shimmer: rgb(255 255 255 / 0.05);
   /* Black shadows barely read on a dark page, so each level is deeper and carries a faint top edge. */
   --ui-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4);

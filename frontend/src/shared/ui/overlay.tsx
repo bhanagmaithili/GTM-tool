@@ -161,7 +161,7 @@ export function TabsTrigger({ className, children, ...props }: ComponentPropsWit
     <TabsPrimitive.Trigger
       className={cn(
         "group/tab relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm text-sm whitespace-nowrap text-fg-muted transition-colors duration-(--ui-duration-fast) hover:text-fg " +
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none data-[state=active]:font-medium data-[state=active]:text-fg",
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none data-[state=active]:font-medium data-[state=active]:text-accent",
         className,
       )}
       {...props}
@@ -170,7 +170,7 @@ export function TabsTrigger({ className, children, ...props }: ComponentPropsWit
       <span
         aria-hidden
         data-tab-indicator
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-fg opacity-0 group-data-[state=active]/tab:opacity-100"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-accent opacity-0 group-data-[state=active]/tab:opacity-100"
       />
     </TabsPrimitive.Trigger>
   );

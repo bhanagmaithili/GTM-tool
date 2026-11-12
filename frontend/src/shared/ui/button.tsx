@@ -13,9 +13,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Ink: the one main action on a surface.
-        primary: "bg-ink text-ink-fg shadow-card hover:bg-ink-hover",
-        // Blue: a create or AI action that should stand out from the ink one.
+        // Green: the one main action on a surface.
+        primary: "bg-accent text-accent-fg shadow-card hover:bg-accent-hover",
+        // Green too; kept for create and AI actions.
         accent: "bg-accent text-accent-fg shadow-card hover:bg-accent-hover",
         secondary: "border border-line bg-surface text-fg shadow-card hover:bg-surface-overlay",
         ghost: "text-fg-muted hover:bg-surface-overlay hover:text-fg",
