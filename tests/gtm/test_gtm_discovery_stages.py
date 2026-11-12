@@ -70,6 +70,8 @@ def test_discovery_done_asks_for_what_demo_done_asks_and_a_deal_can_skip_to_demo
     assert not readiness.exempt(gates, SCHEDULED, "demo_done") and readiness.needs(gates, "demo_done") == {"identify_pain": 1}
     assert readiness.exempt(gates, "demo_done", DONE)
     assert gates.watched(DONE) and not gates.watched(SCHEDULED)
+    # Demo scheduled asks nothing new: Discovery done sits before it in the list, but a booked demo never needed the pain read.
+    assert readiness.needs(gates, "demo_scheduled") == {}
 
 
 def test_a_first_meeting_starts_at_discovery_or_demo_by_its_type_and_each_held_stage_follows_its_own():

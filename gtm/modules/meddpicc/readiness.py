@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle.vocabulary import FIRST_DEAL_STAGE, HELD_STAGES, NO_MOMENTUM_STAGES
+from gtm.modules.dealcycle.vocabulary import DISCOVERY_HELD_STAGE, DISCOVERY_STAGE, FIRST_DEAL_STAGE, HELD_STAGES, NO_MOMENTUM_STAGES
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.deals.vocabulary import ENTITY, GATED_FIELDS, LEVEL_SUFFIX, MEDDPICC_DIMENSIONS, gate_flag
@@ -28,6 +28,8 @@ EVIDENCE_KEY = "meddpicc_evidence"
 State = Literal["ok", "level", "unread", "notes"]
 LABELS = {dimension.value: dimension.label for dimension in MEDDPICC_DIMENSIONS}
 LEVEL_NAMES = ("Not started", "Identified", "Validated", "Confirmed")
+
+DISCOVERY_STAGES = (DISCOVERY_STAGE, DISCOVERY_HELD_STAGE)
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,8 @@ def level_asked(flags: Mapping[str, bool], field: str) -> int:
 def needs(gates: Gates, stage: str) -> dict[str, int]:
     """Every item entering ``stage`` asks for, at the highest level it or an earlier open stage names."""
     reached = gates.order[: gates.order.index(stage) + 1] if stage in gates.order else [stage]
+    if stage == FIRST_DEAL_STAGE:  # a booked demo asks what it always asked: not what Discovery done asks, which sits before it in the list
+        reached = [step for step in reached if step not in DISCOVERY_STAGES]
     found: dict[str, int] = {}
     for step in reached:
         for field in GATED_FIELDS:
