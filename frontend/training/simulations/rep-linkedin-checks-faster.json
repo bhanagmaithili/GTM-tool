@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-checks-faster",
+  "title": "Marked-sent LinkedIn steps are confirmed faster",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-lichecks",
+  "version": "v4.87-lichecks",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "After you mark a LinkedIn step sent, Watchtower confirms it as soon as it has seen it, and a step that has gone away stops waiting.",
+  "learned": [
+    "That a marked-sent step is confirmed within a minute of Watchtower seeing it",
+    "That a step that was discarded stops showing as waiting for Watchtower"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "After you press Mark sent on a LinkedIn step, Watchtower confirms it as soon as it has seen the invitation or message, within a minute. A step that has since been discarded stops waiting. With Watchtower 0.4.1, being on that person's profile when it shows Pending or Connected is enough.",
+      "action": "next"
+    }
+  ]
+}

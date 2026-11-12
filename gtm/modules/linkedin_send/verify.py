@@ -27,7 +27,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
 from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, versions
-from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
+from gtm.modules.linkedin_send.models import LinkedInConfirmationRecord, LinkedInSendRepRecord
 from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
@@ -56,6 +56,10 @@ PER_POLL = 10
 # Each item is served at most once in 10 minutes (Claude's floor is 5, and Rakesh's rule is no waiting), so a Watchtower that is slow to answer
 # doesn't get the same 10 on every poll (Data's check, 5 Nov). Watchtower 0.3.9 says nothing when it can't answer, so there is no cap.
 SERVE_EVERY = timedelta(minutes=10)
+# A Watchtower that only reads (0.3.9+) answers from what it already holds and opens no page, so it can be asked every poll and for many at once: the "no waiting" answer it
+# makes right after a report has to find its items, which the 10 minutes above made it miss (12 Nov).
+READ_ONLY_SERVE_EVERY = timedelta(seconds=30)
+READ_ONLY_PER_POLL = 50
 # A rep whose Watchtower is running (0.3.9, heard from in 3 days) isn't settled on the 48 hours: only after a week with no answer (Rakesh, 5 Nov).
 SAFETY_NET = timedelta(days=7)
 NO_WATCHTOWER_NOTE = "Watchtower isn't running for you, so this is done on your word after 48 hours. Install Watchtower 0.3.9 to have it confirmed from your screen."
@@ -171,6 +175,8 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     now = now or utc_now_naive()
     rep = await send_settings.rep_of(session, rep_id)
     rep.watchtower_seen_at = now  # any call from their Watchtower counts as heard from
+    quiet = versions.reads_only(client)
+    every, per_poll = (READ_ONLY_SERVE_EVERY, READ_ONLY_PER_POLL) if quiet else (SERVE_EVERY, PER_POLL)
     if not versions.may_send(client, MIN_VERSION) or (rep.paused_until and rep.paused_until > now):
         await session.commit()
         return VerifyChecks(items=[])
@@ -178,10 +184,10 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     rows = (await session.execute(
         select(_c, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == _c.draft_id)
         .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
-        .where(_c.rep_user_id == rep_id, _c.status == CHECKING, or_(_c.last_served_at.is_(None), _c.last_served_at <= now - SERVE_EVERY))
-        .order_by(_c.last_served_at.asc().nulls_first(), _c.created_at).limit(PER_POLL * 4)
+        .where(_c.rep_user_id == rep_id, _c.status == CHECKING, or_(_c.last_served_at.is_(None), _c.last_served_at <= now - every))
+        .order_by(_c.last_served_at.asc().nulls_first(), _c.created_at).limit(per_poll * 4)
     )).all()  # fmt: skip
-    rows = [(row, first, last) for row, first, last in rows if _public(row.profile_url)][:PER_POLL]
+    rows = [(row, first, last) for row, first, last in rows if _public(row.profile_url)][:per_poll]
     for row, _first, _last in rows:
         row.last_served_at, row.served = now, row.served + 1
     await session.commit()
@@ -191,13 +197,14 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     ])  # type: ignore[arg-type]  # fmt: skip
 
 
-async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, seen: datetime, now: datetime, source: str) -> None:
+async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, seen: datetime, now: datetime, source: str, *, record: bool = True) -> None:
     """Watchtower saw it: the touch is logged on the day it was seen, and the campaign moves on. Never the drafted words, which may not be what went."""
     check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     draft.linkedin_confirmed_at = now
-    confirmations.add(session, rep_id, draft.contact_id, "connect" if draft.channel == "linkedin_connect" else "message", source, now)
+    if record:  # not when it is settled from a confirmation that is already on file
+        confirmations.add(session, rep_id, draft.contact_id, "connect" if draft.channel == "linkedin_connect" else "message", source, now)
 
 
 async def _back(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, status: str, note: str, now: datetime) -> None:
@@ -254,12 +261,12 @@ async def expire(session: AsyncSession, now: datetime) -> int:
     )).all()  # fmt: skip
     done = 0
     for check, rep_name, rep in rows:
-        # A rep whose Watchtower is running gets it confirmed from their screen: only a week of silence settles it on their word.
-        if rep is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
-            continue
         draft = await session.get(OutreachDraftRecord, check.draft_id)
         if draft is None or draft.status != CHECKING:
             check.status, check.resolved_at = "gone", now
+            continue
+        # A rep whose Watchtower is running gets it confirmed from their screen: only a week of silence settles it on their word.
+        if rep is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
             continue
         check.status, check.resolved_at = UNCHECKED, now
         words = f"Marked sent by {rep_name or 'the rep'}; not checked by Watchtower within 48 hours" + (f". {check.note}" if check.note else "")
@@ -268,6 +275,26 @@ async def expire(session: AsyncSession, now: datetime) -> int:
         done += 1
     await session.flush()
     return done
+
+
+async def reconcile(session: AsyncSession, now: datetime) -> int:
+    """Each minute: a check whose draft is gone is closed at once, and a check Watchtower has already confirmed some other way (the Pending flip, the Sent invitations or
+    Connections page, the monitor) is settled from that confirmation: the same rep, person and kind since the step was made. Neither waits for a week of silence."""
+    rows = (await session.execute(select(VerifyCheckRecord).where(VerifyCheckRecord.status == CHECKING))).scalars().all()
+    settled = 0
+    for check in rows:
+        draft = await session.get(OutreachDraftRecord, check.draft_id)
+        if draft is None or draft.status != CHECKING:
+            check.status, check.resolved_at = "gone", now
+            settled += 1
+            continue
+        _k = LinkedInConfirmationRecord
+        seen = await session.scalar(select(_k).where(_k.rep_user_id == check.rep_user_id, _k.contact_id == draft.contact_id, _k.kind == check.action, _k.at >= check.since_at).order_by(_k.at).limit(1))
+        if seen is not None:
+            await confirm(session, check, draft, check.rep_user_id, seen.at, now, seen.source, record=False)
+            settled += 1
+    await session.flush()
+    return settled
 
 
 async def not_found_counts(session: AsyncSession, now: datetime) -> dict[Any, int]:
