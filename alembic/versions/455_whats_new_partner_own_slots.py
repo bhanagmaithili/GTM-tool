@@ -1,7 +1,7 @@
 """What's new: partner research and re-work wait for their own workflows, never Sales' (12 Nov).
 
-Revision ID: 452
-Revises: 451
+Revision ID: 455
+Revises: 454
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from CRM Agent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "452"
-down_revision = "451"
+revision = "455"
+down_revision = "454"
 branch_labels = None
 depends_on = None
 
