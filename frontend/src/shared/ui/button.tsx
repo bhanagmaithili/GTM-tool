@@ -53,6 +53,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(buttonVariants({ variant, size }), className)}
         disabled={asChild ? undefined : disabled || loading}
         aria-busy={loading || undefined}
+        data-variant={variant ?? "secondary"}
         {...props}
       >
         {/* Slot needs exactly one child element, so asChild buttons get no spinner slot. */}
