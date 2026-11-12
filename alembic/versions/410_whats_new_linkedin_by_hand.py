@@ -18,7 +18,7 @@ down_revision = "409"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.88-linkedin-by-hand"
+VERSION = "v4.88-by-hand"
 _REP = (
     "LinkedIn steps no longer say they are waiting for Watchtower to send them, because Watchtower does not send. Review & send now lists them under To send on LinkedIn: "
     "use Open link, send it yourself on LinkedIn, then press Mark sent, and Watchtower checks from your own screen that it went. If your Watchtower has not been seen in 3 days "
