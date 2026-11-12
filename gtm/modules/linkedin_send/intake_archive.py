@@ -41,14 +41,29 @@ def unpack(data: bytes) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(gzip.decompress(data).decode("utf-8"))))
 
 
+_last_purge: datetime | None = None  # when this process last dropped old archives: keyed on "more than an hour ago", not on a minute that a drifting tick can miss
+
+
+class _Overlap(Exception):
+    """Another tick moved these rows first: nothing of this batch is kept."""
+
+
 async def archive_old(session: AsyncSession, now: datetime) -> int:
-    """Moves one batch for one rep, and on the hour drops old archives. Returns rows archived. Never raises: the minute's other work goes on."""
+    """Moves one batch for one rep, and about once an hour drops old archives. Returns rows archived. Never raises: the minute's other work goes on."""
+    global _last_purge
     try:
-        async with session.begin_nested():
-            moved = await _archive_batch(session, now)
-            if now.minute == 0:
+        purge = _last_purge is None or now - _last_purge >= timedelta(hours=1)
+        moved = 0
+        try:
+            async with session.begin_nested():
+                moved = await _archive_batch(session, now)
+        except _Overlap:
+            moved = 0
+        if purge:
+            async with session.begin_nested():
                 await session.execute(delete(_A).where(_A.created_at < now - timedelta(days=KEEP_ARCHIVES_DAYS)))
-        if moved or now.minute == 0:
+            _last_purge = now
+        if moved or purge:
             await session.commit()  # one batch per commit
         return moved
     except Exception:  # noqa: BLE001
@@ -61,9 +76,12 @@ async def _archive_batch(session: AsyncSession, now: datetime) -> int:
     rep_id = await session.scalar(select(_L.rep_user_id).where(_L.received_at < cutoff).limit(1))
     if rep_id is None:
         return 0
-    rows = list((await session.scalars(select(_L).where(_L.rep_user_id == rep_id, _L.received_at < cutoff).order_by(_L.received_at, _L.row_index).limit(BATCH))).all())
+    # Locked, skipping what another tick holds, so two overlapping ticks never archive the same rows; and the archive is kept only if every row was really deleted by this tick.
+    rows = list((await session.scalars(select(_L).where(_L.rep_user_id == rep_id, _L.received_at < cutoff).order_by(_L.received_at, _L.row_index).limit(BATCH).with_for_update(skip_locked=True))).all())
     if not rows:
         return 0
+    deleted = (await session.execute(delete(_L).where(_L.id.in_([row.id for row in rows])).returning(_L.id))).all()
+    if len(deleted) != len(rows):
+        raise _Overlap
     session.add(_A(rep_user_id=rep_id, period_start=rows[0].received_at.date(), period_end=rows[-1].received_at.date(), row_count=len(rows), data=pack(rows), created_at=now))
-    await session.execute(delete(_L).where(_L.id.in_([row.id for row in rows])))
     return len(rows)

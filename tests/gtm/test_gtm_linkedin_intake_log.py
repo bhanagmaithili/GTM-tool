@@ -126,14 +126,15 @@ async def test_archive_old_moves_old_rows_into_one_gz_per_rep_and_keeps_new_ones
 
 
 async def test_a_backlog_drains_in_batches_and_archives_older_than_90_days_go(db_session, monkeypatch):
-    now = WORKING.replace(tzinfo=None).replace(minute=0)
+    now = WORKING.replace(tzinfo=None)
     rep = await make_user(db_session, role="sdr", name="One")
     monkeypatch.setattr(intake_archive, "BATCH", 3)
+    monkeypatch.setattr(intake_archive, "_last_purge", None)
     await _old(db_session, rep, 20, 7)
     assert [await intake_archive.archive_old(db_session, now) for _ in range(4)] == [3, 3, 1, 0]
     db_session.add(LinkedInIntakeArchiveRecord(rep_user_id=rep, period_start=(now - timedelta(days=100)).date(), period_end=(now - timedelta(days=99)).date(), row_count=1, data=b"", created_at=now - timedelta(days=91)))
     await db_session.flush()
-    await intake_archive.archive_old(db_session, now)
+    await intake_archive.archive_old(db_session, now + timedelta(minutes=61))  # the purge is hourly
     assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 3
 
 
@@ -173,3 +174,44 @@ async def test_the_export_needs_a_range_of_at_most_62_days(db_session, api):
     assert (await api.get(f"{URL}?date_from=2026-01-01", headers=headers)).status_code == 422
     assert (await api.get(f"{URL}?date_from=2026-01-01&date_to=2026-03-05", headers=headers)).status_code == 422  # 64 days
     assert (await api.get(f"{URL}?date_from=2026-01-01&date_to=2026-03-03", headers=headers)).status_code == 200  # 62 days
+
+
+async def test_the_purge_runs_when_an_hour_has_passed_whatever_the_minute_and_not_before(db_session, monkeypatch):
+    now = WORKING.replace(tzinfo=None).replace(minute=37)
+    rep = await make_user(db_session, role="sdr", name="One")
+    monkeypatch.setattr(intake_archive, "_last_purge", None)
+    db_session.add(LinkedInIntakeArchiveRecord(rep_user_id=rep, period_start=(now - timedelta(days=100)).date(), period_end=(now - timedelta(days=99)).date(), row_count=1, data=b"", created_at=now - timedelta(days=91)))
+    await db_session.flush()
+    await intake_archive.archive_old(db_session, now)  # minute 37, first run: purges
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 0
+    db_session.add(LinkedInIntakeArchiveRecord(rep_user_id=rep, period_start=(now - timedelta(days=100)).date(), period_end=(now - timedelta(days=99)).date(), row_count=1, data=b"", created_at=now - timedelta(days=91)))
+    await db_session.flush()
+    await intake_archive.archive_old(db_session, now + timedelta(minutes=30))  # under an hour: not again
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 1
+    await intake_archive.archive_old(db_session, now + timedelta(minutes=61))
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 0
+
+
+async def test_a_batch_another_tick_already_moved_is_not_archived_twice(db_session, monkeypatch):
+    now = WORKING.replace(tzinfo=None)
+    rep = await make_user(db_session, role="sdr", name="One")
+    monkeypatch.setattr(intake_archive, "_last_purge", now)
+    await _old(db_session, rep, 20, 3)
+    real = intake_archive.delete
+    # The rows are already gone when this tick deletes them (another tick got there first): its delete affects 0 rows.
+    monkeypatch.setattr(intake_archive, "delete", lambda table: real(table).where(table.id.in_([])) if table is LinkedInIntakeLogRecord else real(table))
+    assert await intake_archive.archive_old(db_session, now) == 0
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeArchiveRecord)) == 0  # no duplicate archive
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInIntakeLogRecord)) == 3  # and the rows are still there for the tick that holds them
+
+
+async def test_the_export_refuses_more_than_the_row_cap(db_session, api, monkeypatch):
+    from gtm.modules.linkedin_send import intake_export
+
+    admin, rep = await make_user(db_session, role="admin", name="Annie"), await make_user(db_session, role="sdr", name="Ada")
+    await _old(db_session, rep, 1, 5)
+    await db_session.commit()
+    monkeypatch.setattr(intake_export, "MAX_ROWS", 3)
+    now = WORKING.replace(tzinfo=None)
+    asked = await api.get(f"{URL}?date_from={(now - timedelta(days=3)).date()}&date_to={now.date()}", headers=bearer(token_for(admin, "admin")))
+    assert asked.status_code == 422
