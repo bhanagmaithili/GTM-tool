@@ -6,7 +6,7 @@ import uuid
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select, text, update
+from sqlalchemy import select, text, update
 
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch.models import EngageItemRecord
@@ -59,7 +59,7 @@ async def test_a_signal_on_an_account_only_partnerships_works_goes_to_the_partne
     assert result.unmatched == 0 and (row.triage, row.company_id) == (None, account)
     [task] = await signal_tasks(db_session, account)
     assert tuple(task) == ("Mia Chen at Hitachi Vantara started a new role. Reach out while it's fresh.", anandraj, "partner")
-    assert await db_session.scalar(select(func.count()).select_from(EngageItemRecord)) == 0  # Partnerships has no Engage page
+    assert await db_session.scalar(select(EngageItemRecord.user_id)) == anandraj  # and since 13 Nov its Engage on LinkedIn item too, on the partner My day
     headers = bearer(token_for(anandraj, "ae"))
     partner = (await api.get("/api/v2/my-day", headers={**headers, workspace.HEADER: "partner"})).json()
     sales = (await api.get("/api/v2/my-day", headers=headers)).json()

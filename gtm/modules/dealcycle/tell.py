@@ -31,7 +31,7 @@ def meeting_url(meeting_id: uuid.UUID | str) -> str:
     return events.crm_url(f"/meetings/{meeting_id}")
 
 
-async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None, meeting_id: uuid.UUID | str | None = None) -> bool:
+async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None, meeting_id: uuid.UUID | str | None = None, side: str | None = None) -> bool:
     if user_id is None:
         return False
     if dedupe and await session.scalar(select(_bell.c.id).where(_bell.c.user_id == user_id, _bell.c.dedup_key == dedupe).limit(1)):
@@ -42,7 +42,7 @@ async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, titl
     # A partner deal's bell is Partnerships' (46.4), whichever workspace the job runs in.
     of = await session.scalar(select(DealRecord.workspace).where(DealRecord.id == deal_id).execution_options(**workspace.ALL_WORKSPACES)) if deal_id else None
     await session.execute(_bell.insert().values(
-        id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now, workspace=of or workspace.current(session),
+        id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now, workspace=of or side or workspace.current(session),
     ))  # fmt: skip
     return True
 

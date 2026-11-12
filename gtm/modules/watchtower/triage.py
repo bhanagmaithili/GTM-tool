@@ -132,7 +132,7 @@ async def dismiss(session: AsyncSession, signal_id: uuid.UUID) -> None:
 async def to_owners(session: AsyncSession, account: AccountRecord, signals: list[IntentSignalRecord], now: datetime) -> int:
     """Signals now on an account with an AE leave the list. This week's nudge its AE and SDR in My day, and Sales Navigator's make their
     Engage on LinkedIn items. With an SDR but no AE, or an AE who has left, they stay for Annie to assign an AE (Rakesh, 5 Nov), and
-    the SDR is still nudged. One only Partnerships works goes to its partner AE, in Partnerships' My day, with no Engage item."""
+    the SDR is still nudged. One only Partnerships works goes to its partner AE, in Partnerships' My day, and its Engage on LinkedIn item (13 Nov)."""
     ae, sdr = await nudges.active_owners(session, account)
     # An account only Partnerships works goes to its partner AE, and off the list (Rakesh, 5 Nov).
     partner = await nudges.partner_owner(session, account) if not (ae or sdr) else None
@@ -146,7 +146,7 @@ async def to_owners(session: AsyncSession, account: AccountRecord, signals: list
         if (signal.captured_at or signal.created_at) < now - SENT_FOR:
             continue
         await nudges.nudge(session, account.id, **nudges.of(signal), now=now)
-        if signal.source == "salesnav" and partner is None:
+        if signal.source == "salesnav":
             await salesnav_items.make(
                 session, signal_id=signal.id, signal_type=signal.type, company_id=account.id, person=signal.person, person_url=signal.person_url,
                 post_url=signal.source_url, detail=signal.detail, strength=signal.strength or "medium", now=now,

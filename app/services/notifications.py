@@ -38,6 +38,7 @@ async def create_notification(
     dedup_key: Optional[str] = None,
     push: bool = True,
     commit: bool = True,
+    workspace: Optional[str] = None,
 ) -> Notification:
     """Create (or return existing) notification, then optionally queue a push.
 
@@ -50,6 +51,7 @@ async def create_notification(
       half-done work too. The default stays True because several callers
       (the reminder jobs, the records-added alerts) rely on it and never
       commit themselves.
+    - `workspace`: Sales or Partnerships when the writer knows which bell it belongs in; else the workspace it is made in.
     - `push=True` (default) queues a browser push (app.tasks.push) so reps on
       a closed tab still see the alert, without the caller waiting on the
       push services. Push failures are logged and swallowed — the in-app
@@ -67,6 +69,7 @@ async def create_notification(
         body=body,
         action_payload=action_payload,
         dedup_key=dedup_key,
+        workspace=workspace,  # None: the workspace it is made in
     )
     try:
         # Savepoint: two deliveries of the same event can both pass the check
