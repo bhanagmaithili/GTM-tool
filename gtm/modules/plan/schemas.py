@@ -23,7 +23,6 @@ class PlanMotion(BaseModel):
 
 
 class PlanSdrActivity(BaseModel):
-    accounts_scored: int = Field(200, ge=0, description="Accounts researched and scored a month.")
     touches: int = Field(1200, ge=0, description="Emails, calls, LinkedIn and WhatsApp touches a month.")
     dials: int = Field(800, ge=0, description="Call dials a month.")
     qualified_meetings: int = Field(10, ge=0, description="Qualified meetings held a month.")

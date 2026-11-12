@@ -8,10 +8,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
-from gtm.modules.plan import activity
 from gtm.modules.plan.calendar import add_business_days, fiscal_year_of
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
 
@@ -66,7 +63,7 @@ async def test_an_ae_marks_a_first_meeting_and_the_sdr_earns_points_by_the_accou
     card = (await api.get("/api/v2/plan/me", headers=bearer(token_for(sdr, "sdr")))).json()
     assert card["plan_role"] == "sdr"
     assert (card["sdr"]["points"], card["sdr"]["quota"], card["sdr"]["attainment"]) == (2, 15, 13.3)
-    assert [m["key"] for m in card["sdr"]["activity"]] == ["accounts_scored", "touches", "dials", "qualified_meetings"]
+    assert [m["key"] for m in card["sdr"]["activity"]] == ["touches", "dials", "qualified_meetings"]
 
 
 async def test_an_account_earns_once_in_its_window_and_a_no_show_or_a_no_leaves_room_for_the_next_meeting(api, db_session):
@@ -144,7 +141,7 @@ async def test_only_admins_and_the_sales_head_change_the_plan_or_see_the_team(ap
     ae = token_for(await make_user(db_session, role="ae"), "ae")
     view = (await api.get("/api/v2/plan/settings", headers=bearer(admin))).json()
     assert view["can_edit"] is True and view["settings"]["sdr"]["monthly_points"] == 15
-    assert view["settings"]["sdr"]["activity"] == {"accounts_scored": 200, "touches": 1200, "dials": 800, "qualified_meetings": 10}
+    assert view["settings"]["sdr"]["activity"] == {"touches": 1200, "dials": 800, "qualified_meetings": 10}
     assert (await api.get("/api/v2/plan/settings", headers=bearer(ae))).json()["can_edit"] is False
     changed = {**view["settings"], "sdr": {**view["settings"]["sdr"], "monthly_points": 16}}
     body = {"settings": changed, "effective_from": (date.today() - timedelta(days=1)).isoformat(), "note": "Q4 bump"}
@@ -231,52 +228,6 @@ async def test_scorecard_alerts_only_go_to_people_who_may_see_every_scorecard(ap
     assert (await api.put(rule, json={"enabled": True, "settings": {**pace, "notify": [str(john)]}}, headers=bearer(admin))).status_code == 200
 
 
-async def test_research_queued_to_the_worker_counts_for_whoever_asked_even_when_the_score_holds(gtm_database_url, monkeypatch):
-    import app.services.icp_intelligence as research
-    import app.tasks.enrichment as worker
-
-    # Real commits, as the worker makes them (not the rolled-back test transaction); the rows go at the end.
-    engine = create_async_engine(gtm_database_url, poolclass=NullPool)
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
-    async with sessions() as setup:
-        sdr = await make_user(setup, role="sdr")
-        asked = await make_account(setup, name="Researched on request", icp_score=60, icp_tier="warm")
-        scheduled = await make_account(setup, name="Researched by a schedule")
-        await setup.commit()
-
-    async def finish_research(company_id, session):  # what the research writes when the score comes out the same
-        await session.execute(text("UPDATE companies SET enriched_at = now() WHERE id = :id"), {"id": company_id})
-        await session.commit()
-
-    def worker_session():  # the worker's own engine, on the test database
-        worker_engine = create_async_engine(gtm_database_url, poolclass=NullPool)
-        return worker_engine, async_sessionmaker(worker_engine, class_=AsyncSession, expire_on_commit=False)
-
-    monkeypatch.setattr(research, "research_company_and_update_free", finish_research)
-    monkeypatch.setattr(worker, "_make_session", worker_session)
-    start = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
-    try:
-        await worker._async_icp_research_free(asked, requested_by=str(sdr))
-        await worker._async_icp_research_free(scheduled)
-
-        async with sessions() as check:
-            actors = dict((await check.execute(text("SELECT row_id, actor_id FROM audit_log WHERE action = 'update' AND row_id IN (:a, :b)"),
-                                               {"a": asked, "b": scheduled})).all())  # fmt: skip
-            counted = await activity.load(check, start, start + timedelta(hours=2))
-        # Credited to the SDR who asked; a run nobody asked for (a schedule) is nobody's.
-        assert actors == {asked: sdr, scheduled: None} and counted.accounts_scored[sdr] == 1
-    finally:
-        async with sessions() as cleanup:
-            for account in (asked, scheduled):
-                batch = await cleanup.scalar(text("SELECT sourcing_batch_id FROM companies WHERE id = :id"), {"id": account})
-                await cleanup.execute(text("DELETE FROM audit_log WHERE row_id = :id"), {"id": account})
-                await cleanup.execute(text("DELETE FROM companies WHERE id = :id"), {"id": account})
-                await cleanup.execute(text("DELETE FROM sourcing_batches WHERE id = :id"), {"id": batch})
-            await cleanup.execute(text("DELETE FROM users WHERE id = :id"), {"id": sdr})
-            await cleanup.commit()
-        await engine.dispose()
-
-
 async def test_quotas_come_from_the_table_a_persons_row_beats_ramp_and_the_role_row_and_only_managers_edit_it(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     ae = await make_user(db_session, role="ae", name="Old hand")
@@ -346,10 +297,20 @@ async def test_an_ae_marks_an_roi_review_and_the_target_is_measured_only_once_on
     assert roi((await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json())["value"] == 0
 
 
-async def test_accounts_scored_is_not_recorded_yet_until_the_crm_records_someone_scoring_and_stays_out_of_the_gate(api, db_session):
-    admin = token_for(await make_user(db_session, role="admin"), "admin")
-    sdr = await make_user(db_session, role="sdr", name="Scorer")
-    await _on_plan(api, admin, (sdr, "sdr", "2025-01-01"))
-    card = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()["sdr"]
-    scored = next(m for m in card["activity"] if m["key"] == "accounts_scored")
-    assert scored["tracked"] is False  # nothing writes it today: not shown as 0 of 200
+def test_the_gate_is_judged_on_touches_dials_and_qualified_meetings_under_each_rule():
+    from gtm.modules.plan import sdr
+
+    def measures(*percents):
+        return [sdr.measure(key, key, value, 100) for key, value in zip(("touches", "dials", "qualified_meetings"), percents)]
+
+    assert sdr.gate(measures(100, 90, 80), 80, "each") is True
+    assert sdr.gate(measures(100, 90, 79), 80, "each") is False  # one below the line
+    assert sdr.gate(measures(100, 90, 50), 80, "average") is True  # 80 on average
+    assert sdr.gate(measures(100, 50, 50), 80, "average") is False
+
+
+def test_a_stored_plan_that_still_has_accounts_scored_loads_and_ignores_it():
+    from gtm.modules.plan.schemas import PlanSdrActivity
+
+    loaded = PlanSdrActivity(**{"accounts_scored": 200, "touches": 1000, "dials": 700, "qualified_meetings": 9})
+    assert loaded.model_dump() == {"touches": 1000, "dials": 700, "qualified_meetings": 9}

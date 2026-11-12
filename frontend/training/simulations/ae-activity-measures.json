@@ -1,0 +1,32 @@
+{
+  "id": "ae-activity-measures",
+  "title": "SDR activity on the plan cards",
+  "personas": [
+    "ae",
+    "partner"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-sdr-acts",
+  "version": "v4.87-sdr-acts",
+  "duration_min": 1,
+  "sandbox": "quota_ae_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "On the team's plan cards, SDR activity is touches, dials and qualified meetings.",
+  "learned": [
+    "That accounts researched is no longer an SDR target",
+    "That your own measures did not change"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "text": "SDR activity on the plan cards is now touches, dials and qualified meetings. Accounts researched and scored is no longer an SDR target. Your own measures did not change.",
+      "action": "next"
+    }
+  ]
+}

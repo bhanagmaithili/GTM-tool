@@ -1,0 +1,31 @@
+{
+  "id": "sdr-activity-measures",
+  "title": "SDR activity: touches, dials and meetings",
+  "personas": [
+    "sdr"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-sdr-acts",
+  "version": "v4.87-sdr-acts",
+  "duration_min": 1,
+  "sandbox": "quota_sdr_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Your activity is touches, dials and qualified meetings; accounts researched is no longer a target.",
+  "learned": [
+    "What your activity targets are now",
+    "That points and quota did not change"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "text": "Your activity is now touches, dials and qualified meetings. Accounts researched and scored is no longer a target and is gone from this card. The 80% gate is judged on these three, and your points and quota did not change.",
+      "action": "next"
+    }
+  ]
+}

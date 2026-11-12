@@ -38,7 +38,6 @@ export function SdrNumbers({ plan, set, disabled }: Props) {
       <Num label="Ramp months" value={s.ramp_months} max={12} onChange={(n) => sdr({ ramp_months: n })} disabled={disabled} />
       <Num label="Earn again after" hint="When nothing came of a qualified meeting, the account can earn points again after this long." value={s.reearn_months} min={1} max={24} unit="months" onChange={(n) => sdr({ reearn_months: n })} disabled={disabled} />
       <Num label="Activity gate" hint="The month counts once the SDR reaches this share of the activity targets." value={s.activity_gate} max={100} unit="%" onChange={(n) => sdr({ activity_gate: n })} disabled={disabled} />
-      <Num label="Accounts scored a month" value={s.activity.accounts_scored} max={10000} onChange={(n) => act({ accounts_scored: n })} disabled={disabled} />
       <Num label="Touches a month" hint="Emails, calls, LinkedIn and WhatsApp." value={s.activity.touches} max={100000} onChange={(n) => act({ touches: n })} disabled={disabled} />
       <Num label="Dials a month" value={s.activity.dials} max={100000} onChange={(n) => act({ dials: n })} disabled={disabled} />
       <Num label="Qualified meetings a month" value={s.activity.qualified_meetings} max={500} onChange={(n) => act({ qualified_meetings: n })} disabled={disabled} />

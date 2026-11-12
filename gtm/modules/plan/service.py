@@ -46,7 +46,6 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
     sdrs = [p for p in people if p.plan_role == "sdr"]
     aes = [p for p in people if p.plan_role == "ae"]
     counts = await activity_counts.load(session, month_lo, month_hi) if sdrs else None
-    scored_recorded = counts is not None and any(counts.accounts_scored[p.user_id] for p in sdrs)
     if aes:
         year = fiscal_year_of(on, ctx.settings.fiscal_year_start_month)
         won = await ae.won_deals(session, ctx.settings, year)
@@ -60,7 +59,7 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
         ref = PersonRef(id=user.id, name=user.name or user.email)
         if person.plan_role == "sdr" and counts is not None:
             cards.append(Scorecard(person=ref, plan_role="sdr", start_date_needed=person.starts_on is None, ae=None,
-                                   sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts, period, scored_recorded)))  # fmt: skip
+                                   sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts, period)))  # fmt: skip
         elif person.plan_role == "ae":
             cards.append(Scorecard(person=ref, plan_role="ae", sdr=None, start_date_needed=person.starts_on is None, ae=ae.card(
                 ctx, user.id, person.starts_on, on, meetings, won.get(user.id, []), open_by.get(user.id, 0.0), new_by.get(user.id, 0.0),
