@@ -10,8 +10,8 @@
   "spec_sections": [
     "13 Nov"
   ],
-  "release": "v4.96-partner-gaps",
-  "version": "v4.96-partner-gaps",
+  "release": "v4.96-pgaps",
+  "version": "v4.96-pgaps",
   "duration_min": 1,
   "sandbox": "review_send_v1",
   "routes": [
