@@ -183,7 +183,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
       />
       {view.waiting_note ? (
         <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">
-          {view.waiting_note} An admin adds each webhook in Settings &gt; Agents &amp; Workflows; nothing is sent to Sales' workflows meanwhile.
+          {view.waiting_note} An admin sets each one up in Settings &gt; Agents &amp; Workflows; nothing is sent to Sales' workflows meanwhile.
         </p>
       ) : !view.connected ? (
         <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">

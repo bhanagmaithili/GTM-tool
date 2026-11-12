@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v4.96-p-slots"
-_NOTES = {'admin': "Partner research and partner re-work now wait for their own workflows instead of borrowing Sales'. Until an admin adds the partner.research and partner.rework webhooks in Settings > Agents & Workflows, Partnerships' research runs and re-work requests wait, and the Partner sourcing page says so. Nothing is sent to Sales' workflows meanwhile, and nothing is lost: the accounts wait and start once the webhook is added.", 'partner': "Partner sourcing now uses only Partnerships' own research and re-work workflows. If one isn't set up yet, the page says Waiting for the Partnerships research workflow to be set up, and your accounts wait there instead of being researched by Sales' workflow. An admin sets it up in Settings."}
+_NOTES = {'admin': "Partner research and partner re-work now wait for their own workflows instead of borrowing Sales'. Until an admin has set up partner.research (its webhook) and switched on partner.rework in Settings > Agents & Workflows, Partnerships' research runs and re-work requests wait, and the Partner sourcing page says so. Nothing is sent to Sales' workflows meanwhile, and nothing is lost: the accounts wait and start once they are set up.", 'partner': "Partner sourcing now uses only Partnerships' own research and re-work workflows. If one isn't set up yet, the page says Waiting for the Partnerships research workflow to be set up, and your accounts wait there instead of being researched by Sales' workflow. An admin sets it up in Settings."}
 _SIMULATIONS = {'admin-partner-own-slots': ['admin'], 'partner-own-slots': ['partner']}
 
 
