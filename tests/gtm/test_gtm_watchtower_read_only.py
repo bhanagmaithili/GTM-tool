@@ -268,13 +268,23 @@ async def test_the_delay_from_a_click_to_the_step_leaving_the_queue_for_one_conn
     assert all(report < CAP and queue < CAP for _click, report, queue in counts.values()), counts
 
 
-async def test_verify_checks_answer_with_an_empty_list_and_fast_when_nothing_is_open(db_session):
-    import time
+async def test_verify_checks_answer_with_an_empty_list_and_cheaply_when_nothing_is_open(db_session):
+    """Statements are counted, not seconds: a clock fails at random on a loaded box, a statement count only moves when the code does."""
+    from sqlalchemy import event
 
     rep = await rep_actor(db_session)
-    started = time.perf_counter()
-    empty = await verify.checks_for(db_session, rep.user_id, "watchtower/0.3.9", WORKING)
-    assert empty.items == [] and time.perf_counter() - started < 0.5
+    statements: list[str] = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.get_bind()
+
+    def count(*args):
+        statements.append(args[2])
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        empty = await verify.checks_for(db_session, rep.user_id, "watchtower/0.3.9", WORKING)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert empty.items == [] and len(statements) <= 8, statements  # nothing open: the rep row, the open-checks read and the commit
     assert (await send_settings.rep_of(db_session, rep.user_id)).watchtower_seen_at == WORKING  # and it counts as heard from
 
 
