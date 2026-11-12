@@ -42382,6 +42382,101 @@
         "title": "Reassigned",
         "type": "object"
       },
+      "RecipientOption": {
+        "properties": {
+          "attended": {
+            "description": "On the meeting's invite: the people a minutes email usually goes to.",
+            "title": "Attended",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they can't be picked.",
+            "title": "Reason"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "selectable": {
+            "title": "Selectable",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "On the deal, only on the meeting's invite, or the deal's own team.",
+            "enum": [
+              "deal",
+              "invite",
+              "team"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "source",
+          "attended",
+          "selectable"
+        ],
+        "title": "RecipientOption",
+        "type": "object"
+      },
+      "RecipientOptions": {
+        "properties": {
+          "attendees": {
+            "description": "The addresses of everyone from outside on the meeting's invite who can be written to: one click adds them all.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Attendees",
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/RecipientOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options",
+          "attendees"
+        ],
+        "title": "RecipientOptions",
+        "type": "object"
+      },
       "RecordLink": {
         "properties": {
           "id": {
@@ -66110,6 +66205,50 @@
           }
         },
         "summary": "Ignore Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/recipients": {
+      "get": {
+        "description": "The people the card's To and Copy fields can pick from: the deal's people, the meeting's invitees and the deal's team, each with why they can't be picked.",
+        "operationId": "get_deal_draft_recipients",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Draft Recipients",
         "tags": [
           "deal-cycle"
         ]

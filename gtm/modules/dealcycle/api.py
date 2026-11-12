@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Response
 
-from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, ignored, notes, set_aside, stages, store, views
+from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, ignored, notes, recipients, set_aside, stages, store, views
 from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
@@ -75,6 +75,13 @@ async def get_deal_draft_send_slots(draft_id: uuid.UUID, session: DbSession, act
     """A few times inside working hours for Send later: theirs when we know it, else yours, each in both clocks."""
     row, _ = await drafts._draft(session, actor, draft_id)  # noqa: SLF001 - the same access rule as every action on a draft
     return await send_slots.for_deal_draft(session, row.sender_id or actor.user_id, row.to_emails, tz, utc_now_naive())
+
+
+@router.get("/drafts/{draft_id}/recipients", response_model=recipients.RecipientOptions)
+async def get_deal_draft_recipients(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> recipients.RecipientOptions:
+    """The people the card's To and Copy fields can pick from: the deal's people, the meeting's invitees and the deal's team, each with why they can't be picked."""
+    row, deal = await drafts._draft(session, actor, draft_id)  # noqa: SLF001 - the same access rule as every action on a draft
+    return await recipients.options(session, row, deal)
 
 
 @router.post("/drafts/{draft_id}/cancel-send-later", **_NO_CONTENT)

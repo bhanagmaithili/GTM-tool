@@ -45,6 +45,7 @@ import type {
   OwnerChoice,
   PastedNotes,
   QualifiedDecision,
+  RecipientOptions,
   SendSlots,
   SnoozeBody
 } from '.././model';
@@ -1688,6 +1689,107 @@ export const useIgnoreDealDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The people the card's To and Copy fields can pick from: the deal's people, the meeting's invitees and the deal's team, each with why they can't be picked.
+ * @summary Get Deal Draft Recipients
+ */
+export const getGetDealDraftRecipientsUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/recipients`
+}
+
+export const getDealDraftRecipients = async (draftId: string, options?: RequestInit): Promise<RecipientOptions> => {
+  
+  return apiFetch<RecipientOptions>(getGetDealDraftRecipientsUrl(draftId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealDraftRecipientsQueryKey = (draftId?: string,) => {
+    return [
+    `/api/v2/deal-cycle/drafts/${draftId}/recipients`
+    ] as const;
+    }
+
+    
+export const getGetDealDraftRecipientsQueryOptions = <TData = Awaited<ReturnType<typeof getDealDraftRecipients>>, TError = HTTPValidationError>(draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealDraftRecipientsQueryKey(draftId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealDraftRecipients>>> = ({ signal }) => getDealDraftRecipients(draftId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(draftId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealDraftRecipientsQueryResult = NonNullable<Awaited<ReturnType<typeof getDealDraftRecipients>>>
+export type GetDealDraftRecipientsQueryError = HTTPValidationError
+
+
+export function useGetDealDraftRecipients<TData = Awaited<ReturnType<typeof getDealDraftRecipients>>, TError = HTTPValidationError>(
+ draftId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealDraftRecipients>>,
+          TError,
+          Awaited<ReturnType<typeof getDealDraftRecipients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealDraftRecipients<TData = Awaited<ReturnType<typeof getDealDraftRecipients>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealDraftRecipients>>,
+          TError,
+          Awaited<ReturnType<typeof getDealDraftRecipients>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealDraftRecipients<TData = Awaited<ReturnType<typeof getDealDraftRecipients>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Draft Recipients
+ */
+
+export function useGetDealDraftRecipients<TData = Awaited<ReturnType<typeof getDealDraftRecipients>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftRecipients>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealDraftRecipientsQueryOptions(draftId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Regenerate Deal Draft
  */
 export const getRegenerateDealDraftUrl = (draftId: string,) => {

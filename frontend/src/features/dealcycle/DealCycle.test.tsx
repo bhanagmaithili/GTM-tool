@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), u
 vi.mock("@/shared/api/legacy", () => ({ uploadStageNoteAudio: api.upload }));
 vi.mock("@/shared/session/me", async (load) => ({ ...(await load<object>()), useMe: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
-  approveDealDraft: api.approve, skipDealDraft: api.skip, editDealDraft: api.edit, regenerateDealDraft: api.regenerate, approveDealDraftPricing: api.pricing, approveDealDocument: api.docApprove, skipDealDocument: api.docSkip, approveDealDocumentPricing: api.pricing, regenerateDealDocument: api.regenerate,
+  useGetDealDraftRecipients: () => ({ data: { options: [], attendees: [] }, isError: false }), approveDealDraft: api.approve, skipDealDraft: api.skip, editDealDraft: api.edit, regenerateDealDraft: api.regenerate, approveDealDraftPricing: api.pricing, approveDealDocument: api.docApprove, skipDealDocument: api.docSkip, approveDealDocumentPricing: api.pricing, regenerateDealDocument: api.regenerate,
   addMeetingNotes: api.notes, markMeetingNoShow: api.noShow, refreshDealCycle: api.refresh, decideDealQualified: api.decide, decideDealUpdate: api.update, changeDealCommitment: api.commitment, confirmDealLossReview: api.loss, askDealUpdate: api.ask, reopenDealDraft: api.reopen,
   useGetDealCycle: () => ({ data: api.view, isLoading: false, error: null }), getGetDealCycleQueryKey: () => ["cycle"], useGetMyDealCycle: () => ({ data: api.mine }), getGetMyDealCycleQueryKey: () => ["mine"], useGetDealMomentum: () => ({ data: [] }),
   useGetDayReview: () => ({ data: api.review, isLoading: false, error: null }), getGetDayReviewQueryKey: () => ["review"],
@@ -133,6 +133,16 @@ describe("a card on the Deal cycle tab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pilot plan.pdf" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", { subject: "Today", body: "Thanks Dana.", attachments: [{ name: "Pilot plan.pdf", url: "", reason: "Added by you", document_id: "d9" }] }));
+  });
+
+  it("lets the rep change who the email goes to, and Save sends To and Copy only when they changed", async () => {
+    api.edit.mockClear();
+    show(<DealCycleCard card={card({ to: ["dana@acme.example"], cc: [] })} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Add an address to Copy"), { target: { value: "boss@acme.example" } });
+    fireEvent.keyDown(screen.getByLabelText("Add an address to Copy"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", expect.objectContaining({ to: ["dana@acme.example"], cc: ["boss@acme.example"] })));
   });
 
   it("can't be sent while pricing is waiting, and an approver can clear it", async () => {

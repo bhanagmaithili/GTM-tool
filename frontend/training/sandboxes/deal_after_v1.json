@@ -189,7 +189,7 @@
           "sender": null,
           "to": [],
           "cc": [],
-          "subject": "Acme Payroll × Beacon | ROI model (draft)",
+          "subject": "Acme Payroll \u00d7 Beacon | ROI model (draft)",
           "body": null,
           "attachments": [],
           "ae_checklist": [
@@ -228,6 +228,59 @@
       ],
       "sent": [],
       "count": 3
+    },
+    "/api/v2/deal-cycle/drafts/{id}/recipients": {
+      "options": [
+        {
+          "name": "Dana Lee",
+          "email": "dana@acmepayroll.example",
+          "role": "VP Services",
+          "source": "deal",
+          "attended": true,
+          "selectable": true,
+          "reason": null
+        },
+        {
+          "name": "Raj Rao",
+          "email": "raj@acmepayroll.example",
+          "role": "Head of IT",
+          "source": "deal",
+          "attended": true,
+          "selectable": true,
+          "reason": null
+        },
+        {
+          "name": "Noel Mail",
+          "email": null,
+          "role": "Finance",
+          "source": "deal",
+          "attended": false,
+          "selectable": false,
+          "reason": "No email address on file."
+        },
+        {
+          "name": "Dee Enn",
+          "email": "dee@acmepayroll.example",
+          "role": "Legal",
+          "source": "deal",
+          "attended": false,
+          "selectable": false,
+          "reason": "Has asked not to be contacted."
+        },
+        {
+          "name": "Ada Rep",
+          "email": "ada@beacon.example",
+          "role": "On the deal's team",
+          "source": "team",
+          "attended": false,
+          "selectable": true,
+          "reason": null
+        }
+      ],
+      "attendees": [
+        "dana@acmepayroll.example",
+        "raj@acmepayroll.example"
+      ]
     }
   }
 }
