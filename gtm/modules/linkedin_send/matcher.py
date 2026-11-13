@@ -125,6 +125,9 @@ class Matcher:
                     self._own[tokens[-1]].append(Person(contact_id, f"{first or ''} {last or ''}", company, linkedin_url))
         return self._own
 
+    async def is_own(self, contact_id: uuid.UUID) -> bool:
+        return any(person.id == contact_id for people in (await self._own_people()).values() for person in people)
+
     async def _outside_people(self, last: str) -> list[Person]:
         """CRM prospects at a live company with this last name, who are not the rep's own people."""
         if last not in self._outside:

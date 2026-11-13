@@ -10,9 +10,9 @@ from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import diag, events, health, intake_log, loop, queue, tokens, verify, views, watching
+from gtm.modules.linkedin_send import diag, events, health, intake_log, loop, pairs, queue, tokens, verify, views, watching
 from gtm.modules.linkedin_send.loop_schemas import ExpectationAck, ExpectationSeen, ExpectationState, OpenExpectations
-from gtm.modules.linkedin_send.read_schemas import ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.linkedin_send.read_schemas import ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, ProfilePairsBody, ProfilePairsResult, SweepBody, SweepResult
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
 from gtm.modules.linkedin_history.schemas import HistoryBatch, HistoryBatchResult, HistoryConfig, HistoryError
@@ -126,6 +126,12 @@ async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -
 async def linkedin_observed(body: ObservedBody, session: DBSession, rep_id: RepId) -> ObservedResult:
     """The Pending flip Watchtower saw on the rep's own profile tab: a confirmed Mark sent for their open connect step with that person."""
     return await watching.observed(session, rep_id, body, utc_now_naive())
+
+
+@router.post("/linkedin/profile-pairs", response_model=ProfilePairsResult)
+async def linkedin_profile_pairs(body: ProfilePairsBody, session: DBSession, rep_id: RepId) -> ProfilePairsResult:
+    """A profile the rep opened: its public address with its member id. Learned for this rep only when the address is exactly one of their own prospects, so a Messaging row with that member id matches by address."""
+    return await pairs.take_in(session, rep_id, body, utc_now_naive())
 
 
 @router.post("/linkedin/sweep-sent", response_model=SweepResult)

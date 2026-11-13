@@ -120,3 +120,19 @@ class MonitorResult(BaseModel):
     dropped: int = Field(0, description="Everyone else: dropped before anything is written, only counted.")
     cleared: int = Field(0, description="Open message steps cleared by a message the rep sent.")
     waiting_now: WaitingNow | None = Field(None, description="The rep's open LinkedIn steps still waiting on Watchtower after this post, by kind. New 12 Nov; older clients ignore it.")
+
+
+class ProfilePair(_Lenient):
+    public_url: str | None = Field(None, max_length=2000, description="The public https://www.linkedin.com/in/<slug> address of the profile the rep opened.")
+    member_id: str | None = Field(None, max_length=100, description="The same person's member id (ACo...) that LinkedIn uses in message threads.")
+
+
+class ProfilePairsBody(_Lenient):
+    pairs: list[ProfilePair] = Field(default_factory=list, max_length=20)
+
+
+class ProfilePairsResult(BaseModel):
+    received: int
+    learned: int = Field(0, description="Pairs saved for this rep: later Messaging rows with this member id match the prospect by address.")
+    already_known: int = 0
+    skipped: int = Field(0, description="Malformed, no such prospect, two prospects, not the rep's own, a different person already learned, or an error: nothing written.")
