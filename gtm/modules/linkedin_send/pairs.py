@@ -1,7 +1,7 @@
 """Profile pairs (Rakesh, 13 Nov 2026): Watchtower 0.4.13 posts a profile's public address with its member id when a rep opens it.
 
-The member id is learned for this rep (suggestions.learn, never replace) only when the PUBLIC address matches exactly one prospect and that prospect is one of the rep's own people,
-and the id is not already learned for someone else. Matching by name is never used. A later Messaging row with that member id then matches by address in Matcher.find, before by-name.
+The member id is learned for this rep (suggestions.learn, never replace) only when the PUBLIC address matches exactly one prospect and the id is not already learned for someone else.
+No ownership rule (Rakesh, 13 Nov: no hard rules on writing for another rep's prospect for now). Matching by name is never used. A later Messaging row with that member id then matches by address in Matcher.find, before by-name.
 Nothing else is written. One intake-log row per pair; never answers 500.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from gtm.modules.watchtower.matching import person_key
 log = logging.getLogger(__name__)
 ENDPOINT = "profile_pairs"
 MEMBER = re.compile(r"^ACo[A-Za-z0-9_-]{12,}$")
-LEARNED, KNOWN, CONFLICT, MALFORMED, NO_ADDRESS, AMBIGUOUS, NOT_OWN = "learned", "already_known", "conflict", "malformed", "no_such_address", "ambiguous", "not_own"
+LEARNED, KNOWN, CONFLICT, MALFORMED, NO_ADDRESS, AMBIGUOUS = "learned", "already_known", "conflict", "malformed", "no_such_address", "ambiguous"
 
 
 def _valid(pair: ProfilePair) -> tuple[str, str] | None:
@@ -42,8 +42,6 @@ async def _one(session: AsyncSession, rep_id: uuid.UUID, matcher: Matcher, pair:
     found = await matcher.find(pair.public_url, None, None)  # the public address only: never a name
     if found is None or matcher.reason != "address":
         return (AMBIGUOUS if matcher.reason == "two_prospects_one_address" else NO_ADDRESS), None
-    if not await matcher.is_own(found):
-        return NOT_OWN, found
     member_key = keys[1]
     known = (await suggestions.learned_for(session, rep_id, {member_key})).get(member_key)
     if known is not None:
