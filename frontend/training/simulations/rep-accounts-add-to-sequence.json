@@ -17,7 +17,7 @@
   "routes": [
     "/accounts"
   ],
-  "summary": "Pick accounts on Accounts and use Add to sequence to put their people in a campaign; the new filter Has people not in a campaign finds the accounts that still have someone to add.",
+  "summary": "Pick accounts on Accounts and use Add to sequence to put their people in a campaign; the new filter At least 1 person not in a campaign finds the accounts that still have someone to add.",
   "learned": [
     "Add to sequence from Accounts",
     "Find accounts with people not in a campaign",
@@ -27,7 +27,7 @@
     {
       "id": "s1",
       "route": "/accounts",
-      "text": "Open the Outreach filter and pick Has people not in a campaign. The list shows accounts where at least one person is in no sequence yet.",
+      "text": "Open the Outreach filter and pick At least 1 person not in a campaign. The list shows accounts where at least one person is in no sequence yet.",
       "action": "next"
     },
     {
