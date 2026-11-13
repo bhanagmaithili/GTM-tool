@@ -54,3 +54,35 @@ async def test_the_titles_to_pick_from_with_how_many_have_each(db_session):
     assert listed == {"vp sales": 2, "vice president sales": 1}  # cased and spaced alike are one; Director doesn't have the words
     assert [row.people for row in await designation.options(db_session, None, campaign)][0] == 2
     assert all(row.title.strip() for row in await designation.options(db_session, None, None))  # blank titles are not offered
+
+
+async def test_prospects_accounts_and_campaigns_narrowed_by_title(api, db_session):
+    from gtm.modules.sequences import service
+    from tests.gtm.factories import bearer, make_account, make_user, token_for
+    from tests.gtm.test_gtm_outreach import enrolled
+
+    rep = await rep_actor(db_session)
+    admin = await make_user(db_session, role="admin", name="Title Admin")
+    token = bearer(token_for(admin, "admin"))
+    with_vp = await make_account(db_session, name="Vp Co", domain="vpco.com", assigned_to_id=admin)
+    without = await make_account(db_session, name="No Vp Co", domain="novpco.com", assigned_to_id=admin)
+    campaign = await sequence_with(db_session, rep, [email_step()], name="Has a VP")
+    other = await sequence_with(db_session, rep, [email_step()], name="Has none")
+    from tests.gtm.factories import make_prospect
+
+    vp = await make_prospect(db_session, with_vp, first_name="Vee", title="SVP Sales", assigned_to_id=rep.user_id)
+    dir_ = await make_prospect(db_session, without, first_name="Dee", title="Director of Sales", assigned_to_id=rep.user_id)
+    await enrolled(db_session, rep, campaign, vp)
+    await enrolled(db_session, rep, other, dir_)
+    await db_session.commit()
+
+    prospects = (await api.get("/api/v2/prospects", params={"designation_contains": "vice president", "limit": 50}, headers=token)).json()
+    assert {row["id"] for row in prospects["items"]} == {str(vp)}
+    accounts = (await api.get("/api/v2/accounts", params={"designation_contains": "vice president", "limit": 50}, headers=token)).json()
+    assert {row["id"] for row in accounts["items"]} == {str(with_vp)}
+    exact = (await api.get("/api/v2/accounts", params={"designation": "director of sales", "limit": 50}, headers=token)).json()
+    assert {row["id"] for row in exact["items"]} == {str(without)}
+    chosen = (await api.post("/api/v2/accounts/campaign-people", json={"account_ids": [str(with_vp), str(without)], "designation_contains": "vice president"}, headers=token)).json()
+    assert chosen["prospect_ids"] == [str(vp)] and chosen["accounts_without_people"] == 1
+    names = {row.name for row in await service.list_sequences(db_session, rep, "all", None, "vice president")}
+    assert names == {"Has a VP"}

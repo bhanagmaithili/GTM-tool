@@ -21,6 +21,14 @@ status?: string[];
 account_status?: string[];
 persona?: string[];
 /**
+ * Job titles, exactly (any case).
+ */
+designation?: string[];
+/**
+ * Title has these words; VP, SVP and EVP read as vice president.
+ */
+designation_contains?: string | null;
+/**
  * Buying role, or none.
  */
 role?: string[];

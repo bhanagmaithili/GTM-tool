@@ -23,6 +23,7 @@ from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.prospects.ceo import is_ceo_sql
 from gtm.modules.prospects import deciders, followups, lifecycle, zone_trust
+from gtm.modules.prospects.designation import clause as designation_clause
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.search import search as _search
 from gtm.modules.prospects.vocabulary import (
@@ -65,6 +66,8 @@ class ProspectFilters:
     statuses: tuple[str, ...] = ()  # the prospect's own status, worked out (lifecycle.py)
     account_statuses: tuple[str, ...] = ()  # the account's status
     personas: tuple[str, ...] = ()
+    designations: tuple[str, ...] = ()  # job titles, exactly
+    designation_contains: str | None = None  # or a title with these words (designation.py)
     buying_roles: tuple[str, ...] = ()
     prospect_statuses: tuple[str, ...] = ()
     sequence_statuses: tuple[str, ...] = ()
@@ -258,6 +261,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         # Search is global so a rep can find any prospect before claiming it.
         stmt = stmt.where(_owned_by([f.mine_for]))
 
+    if (title := designation_clause(P.title, f.designations, f.designation_contains)) is not None:
+        stmt = stmt.where(title)
     for values, col, empty, empties in (
         (f.personas, P.persona, "unknown", ("", "unknown")),
         (f.buying_roles, P.buying_role, NO_ROLE, ("",)),

@@ -7,6 +7,7 @@ import type { ProspectListState } from "./useProspectListState";
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetSearchTerms: () => ({ data: undefined }) }));
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [{ value: "events", label: "Events", flags: { needs_event: true } }, { value: "linkedin_ads", label: "LinkedIn Ads", flags: {}, items: [] }] }));
+vi.mock("@/features/people/DesignationFilter", () => ({ DesignationFilter: () => null }));
 
 const update = vi.fn();
 const state = (fields: Partial<ProspectListState> = {}) => ({ q: "", origin: "", channel: [], event: [], zone: [], working_now: false, status: [], role: [], ae: [], sdr: [], call: [], account_status: [], prospect_status: [], email: [], linkedin: [], sequence: [], phone: "", followup: "", calls: "", ...fields }) as unknown as ProspectListState;

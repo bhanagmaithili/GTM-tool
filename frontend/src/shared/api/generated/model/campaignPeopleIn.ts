@@ -4,10 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CampaignPeopleInDesignationContains } from './campaignPeopleInDesignationContains';
 
 export interface CampaignPeopleIn {
   /** @maxItems 5000 */
   account_ids: string[];
+  /** Only people whose job title is one of these (any case). */
+  designation?: string[];
+  /** Only people whose title has these words. */
+  designation_contains?: CampaignPeopleInDesignationContains;
   /** Leave out anyone who is or ever was in a sequence. */
   only_free?: boolean;
 }

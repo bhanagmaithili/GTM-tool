@@ -10,6 +10,7 @@ import { termsOf } from "@/features/prospects/searchTerms";
 import { AccountSearchTerms } from "./AccountSearchTerms";
 import { INTENT_LABELS, coloured, intentColor, statusColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
+import { DesignationFilter } from "@/features/people/DesignationFilter";
 import { OUTREACH_FILTERS, SET_ASIDE_FILTERS } from "./outreach";
 import type { AccountListState } from "./useAccountListState";
 
@@ -80,6 +81,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <MultiSelect label="Status" options={[...coloured(options?.statuses, statusColor), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="Intent" options={AGENT_INTENTS} value={state.agent_intent} onChange={(agent_intent) => update({ agent_intent })} />
       <SelectChip label="Last touch" options={touches} value={state.touched} onChange={(touched) => update({ touched: touched as AccountListState["touched"] })} />
+      <DesignationFilter value={{ titles: state.designation, contains: state.designation_contains }} onChange={(value) => update({ designation: value.titles, designation_contains: value.contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       {showFit ? fit : null}

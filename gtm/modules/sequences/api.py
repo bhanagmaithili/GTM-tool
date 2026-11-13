@@ -36,9 +36,13 @@ class ToneChange(BaseModel):
 
 
 @router.get("", response_model=list[SequenceSummary])
-async def list_sequences(session: DbSession, actor: CurrentActor, scope: Literal["all", "mine", "archived"] = "all") -> list[SequenceSummary]:
+async def list_sequences(
+    session: DbSession, actor: CurrentActor, scope: Literal["all", "mine", "archived"] = "all",
+    designation: list[str] | None = Query(None, description="Only sequences with someone whose job title is one of these (any case)."),
+    designation_contains: str | None = Query(None, max_length=100, description="Only sequences with someone whose title has these words."),
+) -> list[SequenceSummary]:
     """The team's shared sequences and yours, most recently changed first."""
-    return await service.list_sequences(session, actor, scope)
+    return await service.list_sequences(session, actor, scope, designation, designation_contains)
 
 
 @router.get("/templates", response_model=list[Template])

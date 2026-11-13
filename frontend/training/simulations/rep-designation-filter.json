@@ -1,0 +1,47 @@
+{
+  "id": "rep-designation-filter",
+  "title": "Filter people by designation",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.10-title-pick",
+  "version": "v5.10-title-pick",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/prospects",
+    "/accounts",
+    "/sequences"
+  ],
+  "summary": "A Designation filter on Prospects, Accounts, Sequences and a campaign's People tab: type a title like vice president, tick the titles, or Select all.",
+  "learned": [
+    "Find a job title by typing",
+    "Select all keeps the words as a rule",
+    "Same filter on every list of people"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "On Prospects, open the new Designation filter and type vice president. It lists every title with those words and how many people have each; VP and SVP count as vice president.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Tick the titles you want, or use Select all to keep the words as one rule, so new people with a matching title are included too. The list narrows to those people.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/accounts",
+      "text": "The same filter is on Accounts (accounts that have such a person), on Sequences (campaigns that have such a person) and on a campaign's People tab, where the counts follow.",
+      "action": "next"
+    }
+  ]
+}

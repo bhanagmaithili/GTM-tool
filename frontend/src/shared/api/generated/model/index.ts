@@ -528,6 +528,7 @@ export * from './callingSettingsChangeToolsOnAnyOf';
 export * from './callingSettingsDefaultTool';
 export * from './campaignPeople';
 export * from './campaignPeopleIn';
+export * from './campaignPeopleInDesignationContains';
 export * from './campaignStart';
 export * from './campaignStartTemplate';
 export * from './campaignState';

@@ -9,6 +9,7 @@ import { blankListState, type AccountListState } from "./useAccountListState";
 
 vi.mock("@/shared/api/generated/accounts/accounts", () => ({ useGetAccountSearchTerms: () => ({ data: undefined }) }));
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [] }));
+vi.mock("@/features/people/DesignationFilter", () => ({ DesignationFilter: () => null }));
 
 const show = (element: ReactElement) => render(element, { wrapper: ({ children }) => <TooltipProvider>{children}</TooltipProvider> });
 const toolbar = (patch: Partial<AccountListState> = {}, summary?: Partial<AccountSummary>, update = vi.fn()) =>
