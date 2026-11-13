@@ -10,6 +10,7 @@ anything is written and only counted:
 """
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from datetime import datetime, time, timedelta
@@ -21,12 +22,14 @@ from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmat
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.linkedin_send.read_schemas import MonitorConversation, WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.linkedin_send.read_schemas import MonitorConversation, WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedEvent, ObservedResult, SweepBody, SweepResult
 from gtm.modules.outreach import delivery, fit_hold, linkedin_rules, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.watchtower.matching import person_key, when
+
+log = logging.getLogger(__name__)
 
 _d = OutreachDraftRecord
 OPEN_STATES = ("checking", "draft", "held", "approved")
@@ -98,32 +101,51 @@ async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_i
 
 
 async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody, now: datetime) -> ObservedResult:
+    """Never answers 500 (13 Nov): an event the CRM cannot handle is logged, counted as ignored and left out, and the rest of the post goes on, so Watchtower does not keep the whole post and retry it."""
     rep = await heard(session, rep_id, now)
     matcher = Matcher(session, rep_id)
-    await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
+    try:
+        async with session.begin_nested():
+            await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
+    except Exception:  # noqa: BLE001
+        log.exception("couldn't prime the matcher for an observed post")
     result = ObservedResult(received=len(body.events))
     logged: list[Row] = []
     seen_in_post: set[uuid.UUID] = set()
     for event in body.events:
-        found = await matcher.find(event.linkedin_url, event.person_name, event.headline, seen=reads.INVITE, seen_on=when(event.observed_at, now).date()) if event.kind == "connect_pending" else None
         payload = {"name": text(event.person_name), "address": text(event.linkedin_url), "headline": text(event.headline), "kind": text(event.kind), "observed_at": text(event.observed_at)}
-        if event.kind != "connect_pending":
-            logged.append(Row(payload, intake_log.IGNORED, f"kind_{(event.kind or 'none')[:30]}", None, "invite"))
-        else:
-            logged.append(Row(payload, *verdict_of(found, matcher.reason, seen_in_post), found, "invite"))
-        if found is None:
+        try:
+            async with session.begin_nested():
+                await _one_observed(session, rep, rep_id, matcher, event, payload, logged, seen_in_post, result, now)
+        except Exception:  # noqa: BLE001
+            log.exception("couldn't take in one observed event (%s)", payload.get("kind"))
             result.ignored += 1
-            continue
-        await reads.note(session, rep_id, found, reads.INVITE, when(event.observed_at, now).date(), "observed", now)
-        if await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
-            result.confirmed += 1
-        else:
-            # Pending on the page, and the CRM has no open step for it: the rep sent it by hand from the profile (13 Nov). A touch on the day it was seen, once, as the Sent invitations read does.
-            await backfill.touch(session, rep, found, "connect", when(event.observed_at, now).date(), backfill.key_of(rep_id, found, "invite", None), now)
+            logged.append(Row(payload, intake_log.IGNORED, "error", None, "invite"))
     result.waiting_now = await waiting_now(session, rep_id)
-    await intake_log.record(session, rep_id, client_of(rep), "observed", logged)
+    try:
+        async with session.begin_nested():
+            await intake_log.record(session, rep_id, client_of(rep), "observed", logged)
+    except Exception:  # noqa: BLE001
+        log.exception("couldn't log an observed post")
     await session.commit()
     return result
+
+
+async def _one_observed(session: AsyncSession, rep: LinkedInSendRepRecord, rep_id: uuid.UUID, matcher: Matcher, event: ObservedEvent, payload: dict, logged: list[Row], seen_in_post: set[uuid.UUID], result: ObservedResult, now: datetime) -> None:
+    found = await matcher.find(event.linkedin_url, event.person_name, event.headline, seen=reads.INVITE, seen_on=when(event.observed_at, now).date()) if event.kind == "connect_pending" else None
+    if event.kind != "connect_pending":
+        logged.append(Row(payload, intake_log.IGNORED, f"kind_{(event.kind or 'none')[:30]}", None, "invite"))
+    else:
+        logged.append(Row(payload, *verdict_of(found, matcher.reason, seen_in_post), found, "invite"))
+    if found is None:
+        result.ignored += 1
+        return
+    await reads.note(session, rep_id, found, reads.INVITE, when(event.observed_at, now).date(), "observed", now)
+    if await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
+        result.confirmed += 1
+    else:
+        # Pending on the page, and the CRM has no open step for it: the rep sent it by hand from the profile (13 Nov). A touch on the day it was seen, once, as the Sent invitations read does.
+        await backfill.touch(session, rep, found, "connect", when(event.observed_at, now).date(), backfill.key_of(rep_id, found, "invite", None), now)
 
 
 async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: datetime) -> SweepResult:

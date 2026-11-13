@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-observed",
+  "title": "LinkedIn steps: no-address badge and hand-sent connects",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v4.99-liobs",
+  "version": "v4.99-liobs",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A LinkedIn step with no address says so, a connect you sent by hand counts once, and a never-opened Mark sent settles at 48 hours.",
+  "learned": [
+    "What No LinkedIn address: add it means",
+    "That a hand-sent connect now counts",
+    "When a Mark sent settles on your word"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Two small fixes in LinkedIn steps. A LinkedIn step for someone with no LinkedIn address now says No LinkedIn address: add it on its row; click their name to open their page and add it. A connection request you sent by hand from someone's profile, with no step open for it in the CRM, now counts once on that day. A Mark sent that you never opened from the CRM now settles on your word after 48 hours instead of waiting a week for Watchtower to see it.",
+      "action": "next"
+    }
+  ]
+}
