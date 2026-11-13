@@ -11,7 +11,7 @@ export const OUTREACH_FILTERS: { value: OutreachFilter; label: string }[] = [
   { value: "finished", label: "Finished" },
   { value: "none", label: "No campaign" },
   { value: "idle", label: "No campaign to start" },
-  { value: "people_free", label: "Has people not in a campaign" },
+  { value: "people_free", label: "At least 1 person not in a campaign" },
 ];
 
 export type SetAside = "do_not_target" | "review_later";

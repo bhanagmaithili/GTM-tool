@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.02-add-to-seq"
-_REP = "On Accounts, pick accounts and use Add to sequence to put their people into a campaign, with the same checks and reasons as on Prospects. The new Outreach filter, Has people not in a campaign, finds the accounts that still have someone to add. Pause campaigns now only shows when something is running in what you picked."
+_REP = "On Accounts, pick accounts and use Add to sequence to put their people into a campaign, with the same checks and reasons as on Prospects. The Outreach filter has a new option, At least 1 person not in a campaign, finds the accounts that still have someone to add. Pause campaigns now only shows when something is running in what you picked."
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _REP}
 _SIMULATIONS = {"rep-accounts-add-to-sequence": ["ae", "sdr", "partner"], "admin-accounts-add-to-sequence": ["admin"]}
 
