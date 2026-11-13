@@ -13922,6 +13922,24 @@
         "title": "DeliveryItem",
         "type": "object"
       },
+      "DesignationOption": {
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "people"
+        ],
+        "title": "DesignationOption",
+        "type": "object"
+      },
       "DiagLine": {
         "properties": {
           "at": {
@@ -83955,6 +83973,94 @@
         ]
       }
     },
+    "/api/v2/prospects/designations": {
+      "get": {
+        "description": "The job titles people have, each with how many, for the Designation filter.",
+        "operationId": "list_designations",
+        "parameters": [
+          {
+            "description": "Words in the title; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the title; VP, SVP and EVP read as vice president.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only people in this sequence.",
+            "in": "query",
+            "name": "sequence_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people in this sequence.",
+              "title": "Sequence Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DesignationOption"
+                  },
+                  "title": "Response List Designations",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Designations",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/fix-contacts": {
       "post": {
         "description": "Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time.",
@@ -88077,7 +88183,7 @@
     },
     "/api/v2/sequences/{sequence_id}/people": {
       "get": {
-        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.",
+        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep, or by job title.",
         "operationId": "list_sequence_people",
         "parameters": [
           {
@@ -88217,6 +88323,46 @@
               ],
               "description": "Only people still in the campaign with no phone, or no LinkedIn address.",
               "title": "Missing"
+            }
+          },
+          {
+            "description": "Only people with one of these job titles (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people with one of these job titles (any case).",
+              "title": "Designation"
+            }
+          },
+          {
+            "description": "Only people whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {

@@ -23,6 +23,14 @@ rep?: string[] | null;
  */
 missing?: 'phone' | 'linkedin' | null;
 /**
+ * Only people with one of these job titles (any case).
+ */
+designation?: string[] | null;
+/**
+ * Only people whose title has these words; VP, SVP and EVP read as vice president.
+ */
+designation_contains?: string | null;
+/**
  * @minimum 1
  * @maximum 500
  */

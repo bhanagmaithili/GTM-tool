@@ -27,6 +27,7 @@ import type {
   AllowRetry,
   ContactEdit,
   DeletedProspect,
+  DesignationOption,
   EngagementDetail,
   FindStarted,
   GetProspectSummaryParams,
@@ -36,6 +37,7 @@ import type {
   HTTPValidationError,
   ListContactEditsParams,
   ListDeletedProspectsParams,
+  ListDesignationsParams,
   ListProspectsParams,
   PageProspectListItem,
   ProspectBulkReview,
@@ -633,6 +635,114 @@ export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDe
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListDeletedProspectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The job titles people have, each with how many, for the Designation filter.
+ * @summary List Designations
+ */
+export const getListDesignationsUrl = (params?: ListDesignationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/designations?${stringifiedParams}` : `/api/v2/prospects/designations`
+}
+
+export const listDesignations = async (params?: ListDesignationsParams, options?: RequestInit): Promise<DesignationOption[]> => {
+  
+  return apiFetch<DesignationOption[]>(getListDesignationsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListDesignationsQueryKey = (params?: ListDesignationsParams,) => {
+    return [
+    `/api/v2/prospects/designations`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListDesignationsQueryOptions = <TData = Awaited<ReturnType<typeof listDesignations>>, TError = HTTPValidationError>(params?: ListDesignationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDesignationsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDesignations>>> = ({ signal }) => listDesignations(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDesignationsQueryResult = NonNullable<Awaited<ReturnType<typeof listDesignations>>>
+export type ListDesignationsQueryError = HTTPValidationError
+
+
+export function useListDesignations<TData = Awaited<ReturnType<typeof listDesignations>>, TError = HTTPValidationError>(
+ params: undefined |  ListDesignationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDesignations>>,
+          TError,
+          Awaited<ReturnType<typeof listDesignations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDesignations<TData = Awaited<ReturnType<typeof listDesignations>>, TError = HTTPValidationError>(
+ params?: ListDesignationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDesignations>>,
+          TError,
+          Awaited<ReturnType<typeof listDesignations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDesignations<TData = Awaited<ReturnType<typeof listDesignations>>, TError = HTTPValidationError>(
+ params?: ListDesignationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Designations
+ */
+
+export function useListDesignations<TData = Awaited<ReturnType<typeof listDesignations>>, TError = HTTPValidationError>(
+ params?: ListDesignationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDesignations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDesignationsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
