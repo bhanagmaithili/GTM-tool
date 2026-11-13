@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.10-title-pick"
-_NOTE = "Prospects, Accounts, Sequences and a campaign's People tab have a Designation filter. Type a job title such as vice president to list the matching titles with how many people have each (VP and SVP count as vice president), tick the ones you want, or use Select all to keep the words as one rule. On Accounts it finds accounts that have such a person; on Sequences, campaigns that have one."
+_NOTE = "Prospects, Accounts, Sequences and a campaign's People tab have a Designation filter. Type a job title such as vice president to list the matching titles with how many people have each (VP and SVP count as vice president), tick the ones you want, or use Select all to keep the words as one rule. On Accounts it narrows the list to accounts that have such a person; on Sequences, to the sequences that have at least one person with that designation in them."
 _NOTES = {"ae": _NOTE, "sdr": _NOTE, "partner": _NOTE, "admin": _NOTE}
 _SIMULATIONS = {"rep-designation-filter": ["ae", "sdr", "partner"], "admin-designation-filter": ["admin"]}
 

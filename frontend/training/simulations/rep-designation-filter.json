@@ -40,7 +40,7 @@
     {
       "id": "s3",
       "route": "/accounts",
-      "text": "The same filter is on Accounts (accounts that have such a person), on Sequences (campaigns that have such a person) and on a campaign's People tab, where the counts follow.",
+      "text": "The same filter is on Accounts (accounts that have such a person), on Sequences (the sequences that have at least one such person in them) and on a campaign's People tab, where the counts follow.",
       "action": "next"
     }
   ]

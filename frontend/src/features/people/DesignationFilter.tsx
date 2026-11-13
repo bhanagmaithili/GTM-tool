@@ -34,7 +34,7 @@ export function DesignationFilter({ value, onChange, sequence_id, label = "Desig
   const options = found.data ?? [];
   const active = hasDesignation(value);
   const rule = value.contains.trim();
-  const summary = [rule ? `has “${rule}”` : null, value.titles.length ? (value.titles.length === 1 ? value.titles[0] : `${value.titles.length} titles`) : null].filter(Boolean).join(" + ");
+  const summary = [rule ? `contains ${rule}` : null, value.titles.length ? (value.titles.length === 1 ? value.titles[0] : `${value.titles.length} titles`) : null].filter(Boolean).join(" + ");
   const lower = (title: string) => title.toLowerCase();
   const picked = (title: string) => value.titles.some((t) => lower(t) === lower(title));
   const toggle = (title: string) => onChange({ ...value, titles: picked(title) ? value.titles.filter((t) => lower(t) !== lower(title)) : [...value.titles, title] });
@@ -78,7 +78,7 @@ export function DesignationFilter({ value, onChange, sequence_id, label = "Desig
           {rule ? (
             <button type="button" onClick={() => onChange({ ...value, contains: "" })} className={ROW} aria-label={`Remove the rule: has ${rule}`}>
               <X className="size-3.5" />
-              <span className="truncate">Rule: title has “{rule}”</span>
+              <span className="truncate">Rule: designation contains {rule}</span>
             </button>
           ) : null}
           <div className="max-h-72 overflow-y-auto">
