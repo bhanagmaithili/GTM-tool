@@ -38268,9 +38268,41 @@
             "title": "Person",
             "type": "string"
           },
+          "real": {
+            "default": false,
+            "description": "A real prospect was picked, so the writer can be asked for them.",
+            "title": "Real",
+            "type": "boolean"
+          },
+          "thin": {
+            "description": "What the writer has little of for this person, shown in orange.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Thin",
+            "type": "array"
+          },
           "timezone": {
             "title": "Timezone",
             "type": "string"
+          },
+          "write_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the writer can't be asked right now.",
+            "title": "Write Blocked"
+          },
+          "writes_left": {
+            "default": 0,
+            "description": "How many more previews this rep can have written this hour.",
+            "title": "Writes Left",
+            "type": "integer"
           }
         },
         "required": [
@@ -38342,6 +38374,24 @@
             ],
             "title": "Body"
           },
+          "drafted": {
+            "default": false,
+            "description": "The writer writes this step for each person, so there are no words of its own to show.",
+            "title": "Drafted",
+            "type": "boolean"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a step the writer writes: what it's asked to do.",
+            "title": "Goal"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -38395,6 +38445,16 @@
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "written": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewWritten"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -38409,6 +38469,100 @@
           "missing"
         ],
         "title": "PreviewItem",
+        "type": "object"
+      },
+      "PreviewWriteIn": {
+        "properties": {
+          "draft": {
+            "default": true,
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "numbers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step numbers to write. Left out: every step the writer writes.",
+            "title": "Numbers"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id"
+        ],
+        "title": "PreviewWriteIn",
+        "type": "object"
+      },
+      "PreviewWritten": {
+        "description": "What the writer wrote for this step and this person when the rep asked (outreach.draft_preview). An example: the real draft is written nearer its day.",
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there's nothing: the writer's own reason, or that it didn't answer.",
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "writing",
+              "written",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "status",
+          "asked_at"
+        ],
+        "title": "PreviewWritten",
         "type": "object"
       },
       "ProgressBody": {
@@ -87772,6 +87926,60 @@
           }
         },
         "summary": "Preview Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/preview/write": {
+      "post": {
+        "description": "Ask the writer for what it would really write for this prospect. Nobody is enrolled; the answers show in the preview within about a minute.",
+        "operationId": "write_sequence_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewWriteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Sequence Preview",
         "tags": [
           "sequences"
         ]

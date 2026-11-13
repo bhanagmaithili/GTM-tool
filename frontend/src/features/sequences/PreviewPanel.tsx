@@ -1,25 +1,114 @@
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { usePreviewSequence } from "@/shared/api/generated/sequences/sequences";
+import type { Preview, PreviewItem } from "@/shared/api/generated/model";
+import { previewSequence, writeSequencePreview } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime } from "@/shared/lib/format";
-import { Button, ErrorState, Input, Skeleton } from "@/shared/ui";
+import { Button, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 import { ProspectSearch, type Picked } from "./ProspectSearch";
 import { KIND_ICON, KIND_LABEL, KIND_TINT } from "./stepCopy";
 
-/** "See how it plays out": each step's day and time in their time zone, the words they'd get, and what would be skipped. */
+const POLL_MS = 5_000;
+
+/** What the writer wrote for this step and this person, or where it stands (Rakesh, 13 Nov: "show what is actually written for that prospect"). */
+function Written({ item, name, busy, blocked, left, onWrite }: { item: PreviewItem; name: string; busy: boolean; blocked: string | null; left: number; onWrite: () => void }) {
+  const written = item.written;
+  const cant = blocked ?? (left <= 0 ? "You've used this hour's previews. Try again later." : null);
+  const ask = (label: string) => (
+    <Button size="xs" variant="secondary" disabled={busy || Boolean(cant)} title={cant ?? undefined} onClick={onWrite}>
+      <Sparkles aria-hidden /> {label}
+    </Button>
+  );
+  return (
+    <div className="mt-1.5 flex flex-col gap-1.5" data-tour="preview-written">
+      <p className="text-xs text-fg-muted">The writer writes this step for each person.{item.goal ? ` Goal: ${item.goal}` : ""}</p>
+      {!written ? (
+        <div>{ask(`Write it for ${name}`)}</div>
+      ) : written.status === "writing" ? (
+        <p role="status" className="text-sm text-fg-muted">
+          Writing it for {name}… This takes up to a minute.
+        </p>
+      ) : written.status === "failed" ? (
+        <>
+          <p className="flex items-start gap-1.5 text-xs text-warning">
+            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+            {written.note ?? "The writer didn't write this one."}
+          </p>
+          <div>{ask("Ask again")}</div>
+        </>
+      ) : (
+        <>
+          {written.subject ? <p className="text-sm font-medium text-fg">{written.subject}</p> : null}
+          <p className="text-sm whitespace-pre-wrap text-fg">{written.body || "A connection request with no note."}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-2xs text-fg-subtle">An example, written {formatDateTime(written.asked_at)}. The real draft is written nearer its day and can differ.</span>
+            {ask("Write again")}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "See how it plays out": each step's day and time in their time zone, the words they'd get, and what would be skipped. For a real prospect,
+ * a step the writer writes can be written for them here: nobody is enrolled and nothing is sent. */
 export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; savedAt: string }) {
   const [person, setPerson] = useState<Picked | null>(null);
   const [start, setStart] = useState("");
-  const { mutate, data, error, isPending } = usePreviewSequence();
+  const [data, setData] = useState<Preview | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [isPending, setPending] = useState(false);
+  const [asking, setAsking] = useState(false);
   const startAt = start ? new Date(start).toISOString() : null;
+  const personId = person?.id ?? null;
 
   // Again whenever the person, the start or the saved draft changes.
   useEffect(() => {
-    mutate({ sequenceId, data: { prospect_id: person?.id ?? null, start_at: startAt, draft: true } });
-  }, [mutate, sequenceId, person?.id, startAt, savedAt]);
+    let live = true;
+    setPending(true);
+    previewSequence(sequenceId, { prospect_id: personId, start_at: startAt, draft: true })
+      .then((found) => {
+        if (live) {
+          setData(found);
+          setError(null);
+        }
+      })
+      .catch((failed: unknown) => live && setError(failed))
+      .finally(() => live && setPending(false));
+    return () => {
+      live = false;
+    };
+  }, [sequenceId, personId, startAt, savedAt]);
+
+  // While the writer is at work, look again every few seconds until it has answered.
+  const writing = Boolean(data?.items.some((item) => item.written?.status === "writing"));
+  useEffect(() => {
+    if (!writing || !personId) return;
+    const timer = window.setInterval(() => {
+      previewSequence(sequenceId, { prospect_id: personId, start_at: startAt, draft: true })
+        .then(setData)
+        .catch(() => undefined);
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [writing, sequenceId, personId, startAt]);
+
+  const write = async (numbers: number[] | null) => {
+    if (!personId) return;
+    setAsking(true);
+    try {
+      setData(await writeSequencePreview(sequenceId, { prospect_id: personId, numbers, draft: true }));
+    } catch (failed) {
+      toast.error(isApiError(failed) ? failed.message : "The writer couldn't be asked");
+    } finally {
+      setAsking(false);
+    }
+  };
+  const firstName = (data?.person ?? "them").split(" ")[0] || "them";
+  const left = data?.writes_left ?? 0;
+  const thin = data?.thin ?? [];
+  const toWrite = data?.real ? data.items.filter((item) => item.drafted && !item.skipped && item.written?.status !== "writing") : [];
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
@@ -51,6 +140,29 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
           <p className="text-sm text-fg">
             For <span className="font-medium">{data.person}</span>, in {data.timezone.replace(/_/g, " ")} time:
           </p>
+          {data.real && data.items.some((item) => item.drafted) ? (
+            <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5" data-tour="preview-write">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm text-fg">See what would really be written for {firstName}.</span>
+                <Button size="sm" variant="primary" disabled={asking || !toWrite.length || Boolean(data.write_blocked) || left < toWrite.length} onClick={() => void write(null)}>
+                  <Sparkles aria-hidden /> Write all
+                </Button>
+              </div>
+              <p className="text-xs text-fg-muted">
+                {data.write_blocked ?? `Nobody is added to the campaign and nothing is sent. ${left} left this hour.`}
+              </p>
+              {thin.length ? (
+                <ul className="flex flex-col gap-1 text-xs text-warning" aria-label="Little to write from">
+                  {thin.map((note) => (
+                    <li key={note} className="flex items-start gap-1.5">
+                      <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
           <ol className={cn("flex flex-col gap-2.5", isPending && "opacity-60")} aria-busy={isPending}>
             {data.items.map((item) => {
               const Icon = KIND_ICON[item.kind];
@@ -68,6 +180,13 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
                   {item.skipped ? <p className="mt-1 text-sm text-fg-muted">{item.skipped}</p> : null}
                   {item.subject ? <p className="mt-1.5 text-sm font-medium text-fg">{item.subject}</p> : null}
                   {item.body ? <p className="mt-1 line-clamp-[12] text-sm whitespace-pre-wrap text-fg">{item.body}</p> : null}
+                  {item.drafted && !item.skipped ? (
+                    data.real ? (
+                      <Written item={item} name={firstName} busy={asking} blocked={data.write_blocked ?? null} left={left} onWrite={() => void write([item.number])} />
+                    ) : (
+                      <p className="mt-1.5 text-xs text-fg-muted">The writer writes this step for each person.{item.goal ? ` Goal: ${item.goal}` : ""} Pick a real prospect to see what it would write.</p>
+                    )
+                  ) : null}
                   {item.missing.length ? (
                     <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                       <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />

@@ -6,13 +6,19 @@
  */
 import type { PreviewItemAt } from './previewItemAt';
 import type { PreviewItemBody } from './previewItemBody';
+import type { PreviewItemGoal } from './previewItemGoal';
 import type { PreviewItemLocal } from './previewItemLocal';
 import type { PreviewItemSkipped } from './previewItemSkipped';
 import type { PreviewItemSubject } from './previewItemSubject';
+import type { PreviewItemWritten } from './previewItemWritten';
 
 export interface PreviewItem {
   at: PreviewItemAt;
   body: PreviewItemBody;
+  /** The writer writes this step for each person, so there are no words of its own to show. */
+  drafted?: boolean;
+  /** For a step the writer writes: what it's asked to do. */
+  goal?: PreviewItemGoal;
   kind: string;
   /** When, in their time: "Tue 4 Nov, 10:12". */
   local: PreviewItemLocal;
@@ -22,4 +28,5 @@ export interface PreviewItem {
   skipped: PreviewItemSkipped;
   subject: PreviewItemSubject;
   summary: string;
+  written?: PreviewItemWritten;
 }
