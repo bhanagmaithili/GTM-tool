@@ -1,6 +1,8 @@
-import { Ban, CalendarPlus, Download, Pause, UserRoundPlus, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Ban, CalendarPlus, Download, ListPlus, Pause, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
+import { getCampaignPeople } from "@/shared/api/generated/accounts/accounts";
 import type { AccountOptions, ExportAccountsParams, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
@@ -11,13 +13,15 @@ import { useMe } from "@/shared/session/me";
 import { EventPicker } from "./EventPicker";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import { canMarkNotAFit, NotAFitDialog } from "./NotAFitDialog";
+import { AccountsEnrollDialog } from "./AccountsEnrollDialog";
 import { RepNotAFitDialog } from "./RepNotAFitDialog";
 import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 type Selection = ReturnType<typeof useAccountSelection>;
-type Busy = null | "event" | "ae" | "sdr" | "export";
+type Busy = null | "event" | "ae" | "sdr" | "export" | "enroll" | "pause";
+const MAX_ACCOUNTS = 5000;
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
@@ -43,7 +47,17 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
   const [notAFit, setNotAFit] = useState<string[] | null>(null);
   const [repNotAFit, setRepNotAFit] = useState<string[] | null>(null);
   const [campaigns, setCampaigns] = useState<{ kind: "pause"; ids: string[] } | null>(null);
+  const [enrolling, setEnrolling] = useState<string[] | null>(null);
   const { data: me } = useMe();
+  // What Pause would stop: looked up for a hand-picked few. For "all matching" it is checked when the button is pressed.
+  const picked = selection.isAll ? [] : [...selection.tableSelection.selected];
+  const running = useQuery({
+    queryKey: ["accounts-running", picked.sort().join(",")],
+    queryFn: () => getCampaignPeople({ account_ids: picked }),
+    enabled: picked.length > 0 && picked.length <= 200,
+    staleTime: 30_000,
+  });
+  const nothingRunning = running.data?.running === 0;
   if (selection.count === 0) return null;
 
   const run = async (kind: Busy, action: () => Promise<void>) => {
@@ -131,17 +145,45 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
-      {(["pause"] as const).map((kind) => (
+      {me?.view_only ? null : (
         <Button
-          key={kind}
           size="sm"
+          loading={busy === "enroll"}
+          disabled={selection.isAll && selection.count > MAX_ACCOUNTS}
+          title={selection.isAll && selection.count > MAX_ACCOUNTS ? `Pick up to ${formatNumber(MAX_ACCOUNTS)} accounts` : undefined}
+          onClick={() => void run("enroll", async () => setEnrolling((await selection.resolve()).map((row) => row.id).slice(0, MAX_ACCOUNTS)))}
+        >
+          <ListPlus /> Add to sequence
+        </Button>
+      )}
+      {nothingRunning ? null : (
+        <Button
+          size="sm"
+          loading={busy === "pause"}
           disabled={selection.isAll && selection.count > 200}
           title={selection.isAll && selection.count > 200 ? "Pick up to 200 accounts" : undefined}
-          onClick={() => void run(null, async () => setCampaigns({ kind, ids: (await selection.resolve()).map((row) => row.id).slice(0, 200) }))}
+          onClick={() =>
+            void run("pause", async () => {
+              const ids = (await selection.resolve()).map((row) => row.id).slice(0, 200);
+              if (selection.isAll && (await getCampaignPeople({ account_ids: ids })).running === 0) return void toast.message("Nothing is running in these accounts, so there is nothing to pause.");
+              setCampaigns({ kind: "pause", ids });
+            })
+          }
         >
           <Pause /> Pause campaigns
         </Button>
-      ))}
+      )}
+      {enrolling ? (
+        <AccountsEnrollDialog
+          accountIds={enrolling}
+          onlyFree={exportParams.outreach === "people_free"}
+          onClose={() => setEnrolling(null)}
+          onDone={() => {
+            selection.clear();
+            refresh();
+          }}
+        />
+      ) : null}
       {campaigns?.kind === "pause" ? (
         <PauseCampaignDialog
           target={{ companyIds: campaigns.ids, name: `${formatNumber(campaigns.ids.length)} account${campaigns.ids.length === 1 ? "" : "s"}` }}

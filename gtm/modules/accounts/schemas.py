@@ -11,7 +11,7 @@ from gtm.platform.types import UtcDatetime
 
 AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc"]
 OutreachStatus = Literal["late", "on_time", "not_started", "finished", "none"]
-OutreachFilter = Literal["late", "on_time", "not_started", "finished", "none", "idle"]
+OutreachFilter = Literal["late", "on_time", "not_started", "finished", "none", "idle", "people_free"]
 
 
 class AccountOutreach(BaseModel):

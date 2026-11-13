@@ -13,6 +13,7 @@ from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
+from gtm.modules.accounts.campaign_people import CampaignPeople, CampaignPeopleIn, campaign_people
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
@@ -198,6 +199,12 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
 
 class AccountExport(BaseModel):
     ids: list[uuid.UUID] = Field(default=[], max_length=MAX_ROWS, description="Only these accounts (the picked rows); empty exports the whole filtered list.")
+
+
+@router.post("/campaign-people", response_model=CampaignPeople)
+async def get_campaign_people(session: DbSession, _actor: CurrentActor, body: CampaignPeopleIn) -> CampaignPeople:
+    """The people at the picked accounts a sequence could take (all, or only those never in one), and how many enrollments are running there."""
+    return await campaign_people(session, body)
 
 
 @router.post("/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})

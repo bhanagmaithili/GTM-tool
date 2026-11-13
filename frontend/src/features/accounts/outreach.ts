@@ -2,7 +2,7 @@ import type { AccountListItem, AccountOutreach, AccountOutreachStatus } from "@/
 
 export type OutreachStatus = AccountOutreachStatus;
 /** The list can also ask for accounts with no campaign to start: never enrolled, and not parked, held or on a live deal (10 Nov 2026). */
-export type OutreachFilter = OutreachStatus | "idle";
+export type OutreachFilter = OutreachStatus | "idle" | "people_free";
 
 export const OUTREACH_FILTERS: { value: OutreachFilter; label: string }[] = [
   { value: "late", label: "Late" },
@@ -11,6 +11,7 @@ export const OUTREACH_FILTERS: { value: OutreachFilter; label: string }[] = [
   { value: "finished", label: "Finished" },
   { value: "none", label: "No campaign" },
   { value: "idle", label: "No campaign to start" },
+  { value: "people_free", label: "Has people not in a campaign" },
 ];
 
 export type SetAside = "do_not_target" | "review_later";
