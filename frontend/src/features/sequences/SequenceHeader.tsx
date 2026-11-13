@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, Copy, MoreHorizontal, Pause, Play, Repeat, Settings2, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import type { SequenceDetail } from "@/shared/api/generated/model";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { Button, IconMark, InlineEdit, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, PageHeader, Tag, toast, Tooltip } from "@/shared/ui";
+import { BackToSequences } from "./BackToSequences";
 import { SEQUENCE_COLOR, people } from "./labels";
 import { PublishDialog } from "./PublishDialog";
 import type { DraftSteps } from "./useDraftSteps";
@@ -62,11 +63,7 @@ export function SequenceHeader({ detail, draft, onEnroll, onSettings }: Props) {
             <Repeat />
           </IconMark>
         }
-        eyebrow={
-          <Link to="/sequences" className="hover:text-fg hover:underline">
-            Sequences
-          </Link>
-        }
+        eyebrow={<BackToSequences />}
         title={
           detail.can_edit ? (
             <InlineEdit
