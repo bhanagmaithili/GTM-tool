@@ -14,6 +14,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
 from gtm.modules.accounts.customers import customer_accounts, is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.outreach_filter import outreach_clause
 from gtm.modules.accounts.lifecycle import deals as _deals
 from gtm.modules.accounts.names import account_named, terms_of
 from gtm.modules.accounts.lifecycle import open_deal_accounts as _open_deal_accounts
@@ -27,8 +28,6 @@ from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import account_rollup
-from gtm.modules.outreach.pause_models import AccountHoldRecord
-from gtm.modules.sequences.holds import in_force
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
     INACTIVE_STATUSES,
@@ -160,9 +159,6 @@ def _values_or_empty(col, values: tuple[str, ...]):
     return or_(*clauses) if clauses else None
 
 
-IDLE_PARKED = ("not_a_fit", "dnd", "cold", "reach_out_later")
-
-
 def _word_clause(term: str):
     """What a plain search looks in: the account's name and domain and who owns it. Industry, disposition and lane have filters of their own (10 Nov)."""
     like = f"%{term}%"
@@ -184,19 +180,6 @@ def _search_clause(q: str, exact: bool):
     if exact:
         return or_(*[account_named(term) for term in terms])
     return or_(*[_word_clause(term) for term in terms])
-
-
-def _outreach_clause(status: str):
-    """Not started counts as on time: nothing's overdue on it either."""
-    accounts = account_rollup(late_before(utc_now_naive())).subquery()
-    if status == "none":
-        return AccountRecord.id.not_in(select(accounts.c.company_id))
-    if status == "idle":
-        # No campaign was ever set up, and nothing is parked, held or on a live deal: the accounts a rep still has to start (10 Nov 2026).
-        held = select(AccountHoldRecord.company_id).where(*in_force(utc_now_naive().date()))
-        return and_(AccountRecord.id.not_in(select(accounts.c.company_id)), AccountRecord.id.not_in(held), ~has_open_deal(), or_(AccountRecord.account_status.is_(None), AccountRecord.account_status.not_in(IDLE_PARKED)))
-    wanted = ("on_time", "not_started") if status == "on_time" else (status,)
-    return AccountRecord.id.in_(select(accounts.c.company_id).where(accounts.c.status.in_(wanted)))
 
 
 def _channel_clause(channels: tuple[str, ...]):
@@ -260,7 +243,7 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     if filters.open_deal is not None:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.outreach:
-        stmt = stmt.where(_outreach_clause(filters.outreach))
+        stmt = stmt.where(outreach_clause(filters.outreach))
     if filters.set_aside:
         stmt = stmt.where(a.disposition == "do_not_target" if filters.set_aside == "do_not_target" else a.id.in_(review_later_accounts(utc_now_naive().date())))
     if filters.batch_id:

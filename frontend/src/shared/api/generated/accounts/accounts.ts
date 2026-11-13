@@ -33,6 +33,8 @@ import type {
   AccountSignals,
   AccountSummary,
   AccountTermFound,
+  CampaignPeople,
+  CampaignPeopleIn,
   ExportAccountsParams,
   GetAccountReviewLater200,
   GetAccountSearchTermsParams,
@@ -183,6 +185,78 @@ export function useListAccounts<TData = Awaited<ReturnType<typeof listAccounts>>
 
 
 /**
+ * The people at the picked accounts a sequence could take (all, or only those never in one), and how many enrollments are running there.
+ * @summary Get Campaign People
+ */
+export const getGetCampaignPeopleUrl = () => {
+
+
+  
+
+  return `/api/v2/accounts/campaign-people`
+}
+
+export const getCampaignPeople = async (campaignPeopleIn: CampaignPeopleIn, options?: RequestInit): Promise<CampaignPeople> => {
+  
+  return apiFetch<CampaignPeople>(getGetCampaignPeopleUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      campaignPeopleIn,)
+  }
+);}
+
+
+
+
+export const getGetCampaignPeopleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCampaignPeople>>, TError,{data: CampaignPeopleIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getCampaignPeople>>, TError,{data: CampaignPeopleIn}, TContext> => {
+
+const mutationKey = ['getCampaignPeople'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getCampaignPeople>>, {data: CampaignPeopleIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  getCampaignPeople(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetCampaignPeopleMutationResult = NonNullable<Awaited<ReturnType<typeof getCampaignPeople>>>
+    export type GetCampaignPeopleMutationBody = CampaignPeopleIn
+    export type GetCampaignPeopleMutationError = HTTPValidationError
+
+    /**
+ * @summary Get Campaign People
+ */
+export const useGetCampaignPeople = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getCampaignPeople>>, TError,{data: CampaignPeopleIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getCampaignPeople>>,
+        TError,
+        {data: CampaignPeopleIn},
+        TContext
+      > => {
+
+      const mutationOptions = getGetCampaignPeopleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The filtered list as CSV, in list order, with each imported account's own file columns at the end. Needs "Export lists"; logged.
  * @summary Export Accounts
  */

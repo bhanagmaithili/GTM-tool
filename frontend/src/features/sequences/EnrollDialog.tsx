@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { listProspects } from "@/shared/api/generated/prospects/prospects";
 import { enrollLeftOut, useCheckEnrollment, useEnrollPeople, useListSequences } from "@/shared/api/generated/sequences/sequences";
@@ -36,12 +36,14 @@ interface Props {
   resolve?: () => Promise<string[]>;
   /** Everyone at an account, together. */
   account?: { id: string; name: string };
+  /** Shown first in the dialog, e.g. where the people came from. */
+  intro?: ReactNode;
   onClose: () => void;
   onDone?: () => void;
 }
 
 /** Add people to a sequence: who can join (and why not), whose mailbox sends, when it starts, and for an account, a staggered start. */
-export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose, onDone }: Props) {
+export function EnrollDialog({ sequence, prospectIds, resolve, account, intro, onClose, onDone }: Props) {
   const refresh = useRefreshSequences();
   const instance = useId();
   const [sequenceId, setSequenceId] = useState(sequence?.id ?? "");
@@ -128,6 +130,7 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
       }
     >
       <div className="flex flex-col gap-4 text-sm">
+        {intro}
         {sequence ? null : (
           <Field label="Sequence" hint={sequences.data && !live.length ? "No sequence is live yet: publish one on Sequences first." : undefined}>
             <Select value={sequenceId} onChange={(event) => setSequenceId(event.target.value)}>

@@ -8649,6 +8649,70 @@
         "title": "CallingSettingsChange",
         "type": "object"
       },
+      "CampaignPeople": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "accounts_without_people": {
+            "title": "Accounts Without People",
+            "type": "integer"
+          },
+          "people": {
+            "description": "Everyone at these accounts who would be offered.",
+            "title": "People",
+            "type": "integer"
+          },
+          "prospect_ids": {
+            "description": "Up to 501 of them, so a caller can tell it is over the 500 an add takes.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Prospect Ids",
+            "type": "array"
+          },
+          "running": {
+            "description": "Enrollments on these accounts' people that are running right now: what Pause campaigns would stop.",
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prospect_ids",
+          "people",
+          "accounts",
+          "accounts_without_people",
+          "running"
+        ],
+        "title": "CampaignPeople",
+        "type": "object"
+      },
+      "CampaignPeopleIn": {
+        "properties": {
+          "account_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "only_free": {
+            "default": false,
+            "description": "Leave out anyone who is or ever was in a sequence.",
+            "title": "Only Free",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_ids"
+        ],
+        "title": "CampaignPeopleIn",
+        "type": "object"
+      },
       "CampaignStart": {
         "properties": {
           "company_id": {
@@ -59157,7 +59221,8 @@
                     "not_started",
                     "finished",
                     "none",
-                    "idle"
+                    "idle",
+                    "people_free"
                   ],
                   "type": "string"
                 },
@@ -59323,6 +59388,48 @@
           }
         },
         "summary": "List Accounts",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/campaign-people": {
+      "post": {
+        "description": "The people at the picked accounts a sequence could take (all, or only those never in one), and how many enrollments are running there.",
+        "operationId": "get_campaign_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPeopleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign People",
         "tags": [
           "accounts"
         ]
@@ -59794,7 +59901,8 @@
                     "not_started",
                     "finished",
                     "none",
-                    "idle"
+                    "idle",
+                    "people_free"
                   ],
                   "type": "string"
                 },
@@ -60612,7 +60720,8 @@
                     "not_started",
                     "finished",
                     "none",
-                    "idle"
+                    "idle",
+                    "people_free"
                   ],
                   "type": "string"
                 },
@@ -61206,7 +61315,8 @@
                     "not_started",
                     "finished",
                     "none",
-                    "idle"
+                    "idle",
+                    "people_free"
                   ],
                   "type": "string"
                 },
