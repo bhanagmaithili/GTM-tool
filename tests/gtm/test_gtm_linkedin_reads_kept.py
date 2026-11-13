@@ -122,8 +122,8 @@ async def test_a_member_id_conversation_with_an_own_persons_exact_name_becomes_a
     name = f"{contact.first_name} {contact.last_name}"
     now = _now()
     member = dict(person_url="https://www.linkedin.com/in/ACoAABcdefghijklmnop", person_url_kind="member_id", person_name=name, observed_at=now.isoformat())
-    first = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member, new_sent=["Thanks Dana"])]), now)
-    assert (first.matched, first.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"  # a name with no company confirmation never settles a step by itself
+    first = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**member)]), now)
+    assert (first.matched, first.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"  # a name with no message sent since the step never settles it (with one it does: test_gtm_linkedin_by_name_queue.py)
     [suggestion] = (await db_session.scalars(_select(LinkedInSuggestionRecord))).all()
     assert (suggestion.contact_id, suggestion.status) == (contact.id, "pending")
     await suggestions.answer(db_session, rep.user_id, suggestion.id, "yes", now)  # the rep's answer teaches the CRM the address
@@ -263,12 +263,12 @@ async def test_a_name_alone_never_matches_a_row_the_rep_has_a_suggestion_for_or_
     dismissed = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**row)]), now)
     assert (dismissed.matched, dismissed.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
 
-    # (b) a different person, no suggestion yet: the name alone still does not settle anything or say they are connected
+    # (b) a different person, no suggestion yet: a message sent since their step settles it by name (13 Nov), without saying they are connected
     other = await _message_step(db_session, rep, "Omar")
     contact2 = await _contact(db_session, other)
     fresh = dict(person_url="https://www.linkedin.com/in/ACoAAzzzzzzzzzzzzzzz", person_url_kind="member_id", person_name=f"{contact2.first_name} {contact2.last_name}", new_sent=["hi"], observed_at=now.isoformat())
     nothing = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**fresh)]), now)
-    assert (nothing.matched, nothing.cleared) == (0, 0) and await _status(db_session, other.id) == "draft"
+    assert (nothing.matched, nothing.cleared) == (1, 1) and await _status(db_session, other.id) == "sent"
     assert [row.contact_id for row in (await db_session.scalars(select(LinkedInSeenRecord))).all() if row.kind == "connected"] == []
 
 

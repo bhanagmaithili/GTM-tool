@@ -65,13 +65,13 @@ async def test_a_held_step_stays_held(db_session):
     assert await _status(db_session, draft.id) != "sent"
 
 
-async def test_a_name_alone_does_not_settle_by_the_thread(db_session):
+async def test_a_name_with_no_message_sent_since_the_step_does_not_settle_by_the_thread(db_session):
     rep = await rep_actor(db_session)
     draft = await _message_step(db_session, rep, "Dana")
     contact = await _contact(db_session, draft)
     now = _now()
-    body = MonitorBody(conversations=[MonitorConversation(person_url="https://www.linkedin.com/in/ACoAAxxxxxxxxxxxxxx", person_url_kind="member_id", person_name=f"{contact.first_name} {contact.last_name}", observed_at=now.isoformat(), messages=[MonitorMessage(direction="sent", sent_label="Today", text="Hi")])])
-    assert (await watching.monitor(db_session, rep.user_id, body, now)).cleared == 0
+    body = MonitorBody(conversations=[MonitorConversation(person_url="https://www.linkedin.com/in/ACoAAxxxxxxxxxxxxxx", person_url_kind="member_id", person_name=f"{contact.first_name} {contact.last_name}", observed_at=now.isoformat(), messages=[MonitorMessage(direction="sent", sent_label="3 days ago", text="Hi")])])
+    assert (await watching.monitor(db_session, rep.user_id, body, now)).cleared == 0  # the new narrow rule (tests/gtm/test_gtm_linkedin_by_name_queue.py): a name settles only with a message sent since the step
     assert await _status(db_session, draft.id) == "draft"
 
 
