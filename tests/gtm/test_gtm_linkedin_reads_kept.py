@@ -254,11 +254,8 @@ async def test_a_name_alone_never_matches_a_row_the_rep_has_a_suggestion_for_or_
     key = person_key(url)
     row = dict(person_url=url, person_url_kind="member_id", person_name=name, new_sent=["hi"], observed_at=now.isoformat())
 
-    # (a) a suggestion is open for that row: the name fallback does not run
+    # (a) answered No: the name fallback never runs for that row, on every read (13 Nov: a question still OPEN no longer blocks it, see test_gtm_linkedin_by_name_queue)
     await suggestions.suggest(db_session, rep.user_id, contact.id, key, "message", now.date(), now)
-    open_one = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**row)]), now)
-    assert (open_one.matched, open_one.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
-    # (a) answered No: still not, on every later read
     await db_session.execute(text("UPDATE linkedin_suggestion SET status = 'no' WHERE rep_user_id = :r"), {"r": rep.user_id})
     dismissed = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(**row)]), now)
     assert (dismissed.matched, dismissed.cleared) == (0, 0) and await _status(db_session, draft.id) == "draft"
