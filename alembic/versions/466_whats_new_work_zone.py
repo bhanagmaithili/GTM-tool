@@ -21,7 +21,7 @@ depends_on = None
 VERSION = "v5.12-workzone"
 _REP = (
     "My Day now has a Work time zone setting: pick PST, CST, EST, IST or another zone. Your nightly batch of written drafts is then prepared just after midnight in that zone, "
-    "and your daily sending room turns over at that midnight, wherever you are. Until you pick one, it follows the workspace's zone as before. Dates and times on the screens still follow your browser."
+    "and your daily sending room turns over at that midnight, wherever you are. Until you pick one, it follows the workspace's zone (US Central), so in India the batch arrives around midday; picking IST moves it to just after your own midnight. Dates and times on the screens still follow your browser."
 )
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP}
 _SIMULATIONS = {"rep-work-timezone": ["ae", "sdr", "partner"]}
