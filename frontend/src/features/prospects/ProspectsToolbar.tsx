@@ -9,6 +9,7 @@ import { termsOf } from "./searchTerms";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { useMarketingChannels } from "@/features/marketing/useChannels";
+import { DesignationFilter } from "@/features/people/DesignationFilter";
 import { BUYING_ROLES, PROSPECT_STATES } from "./agentFields";
 import type { ProspectListState } from "./useProspectListState";
 import type { View } from "./views";
@@ -117,6 +118,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <MultiSelect label="Status" options={[...filterOptions(options?.statuses), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="Buying role" options={ROLES} value={state.role} onChange={(role) => update({ role })} />
       {marketing ? null : lastCall}
+      <DesignationFilter value={{ titles: state.designation, contains: state.designation_contains }} onChange={(value) => update({ designation: value.titles, designation_contains: value.contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       {origin}

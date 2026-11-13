@@ -13,7 +13,7 @@ from gtm.platform.types import utc_now_naive
 
 IDLE_PARKED = ("not_a_fit", "dnd", "cold", "reach_out_later")
 
-_contacts = table("contacts", column("id", UUID), column("company_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("title"))
 _enrollments = table("enrollments", column("contact_id", UUID))
 
 
@@ -24,6 +24,14 @@ def free_people(company_id):
 
 def has_free_people(company_id):
     return exists().where(free_people(company_id))
+
+
+def has_person_titled(company_id, titles=(), contains=None):
+    """Accounts with at least one person whose job title is one of these (any case) or has these words (prospects/designation.py)."""
+    from gtm.modules.prospects.designation import clause
+
+    title = clause(_contacts.c.title, titles, contains)
+    return exists().where(_contacts.c.company_id == company_id, title) if title is not None else None
 
 
 def outreach_clause(status: str):

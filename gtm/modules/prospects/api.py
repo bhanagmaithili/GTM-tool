@@ -16,7 +16,7 @@ from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
 from gtm.modules.prospects import terms as search_terms
-from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, restore, service, zones
+from gtm.modules.prospects import commands, decide, designation, history, intel, more_contacts, reach, restore, service, zones
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
@@ -54,6 +54,8 @@ async def prospect_filters(
     status: Many = [],
     account_status: Many = [],
     persona: Many = [],
+    designation: Annotated[list[str], Query(description="Job titles, exactly (any case).")] = [],
+    designation_contains: Annotated[str | None, Query(max_length=100, description="Title has these words; VP, SVP and EVP read as vice president.")] = None,
     role: Annotated[list[str], Query(description="Buying role, or none.")] = [],
     prospect_status: Annotated[list[str], Query(description="ready, pending_review, rejected, suppressed, none, or do_not_contact.")] = [],
     sequence: Many = [],
@@ -96,6 +98,8 @@ async def prospect_filters(
         statuses=tuple(status),
         account_statuses=tuple(account_status),
         personas=tuple(persona),
+        designations=tuple(designation),
+        designation_contains=designation_contains,
         buying_roles=tuple(role),
         prospect_statuses=tuple(prospect_status),
         sequence_statuses=tuple(sequence),
@@ -154,6 +158,15 @@ async def get_prospect_zone_counts(session: DbSession, filters: Filters) -> list
 @router.get("/their-times", response_model=list[TheirTime])
 async def get_their_times(session: DbSession, _actor: CurrentActor, email: Annotated[list[str], Query(max_length=320)] = []) -> list[TheirTime]:
     return await zones.their_times(session, email[:20])
+
+
+@router.get("/designations", response_model=list[designation.DesignationOption])
+async def list_designations(
+    session: DbSession, _actor: CurrentActor, q: str | None = Query(None, max_length=100, description="Words in the title; VP, SVP and EVP read as vice president."),
+    sequence_id: uuid.UUID | None = Query(None, description="Only people in this sequence."), limit: int = Query(designation.MAX_OPTIONS, ge=1, le=designation.MAX_OPTIONS),
+) -> list[designation.DesignationOption]:
+    """The job titles people have, each with how many, for the Designation filter."""
+    return await designation.options(session, q, sequence_id, limit)
 
 
 @router.get("/options", response_model=ProspectOptions)

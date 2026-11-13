@@ -16,6 +16,8 @@ import {
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
+import { DesignationFilter } from "@/features/people/DesignationFilter";
+import { blankDesignation, designationParams, type DesignationValue } from "@/features/people/designation";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Pagination, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
@@ -78,6 +80,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
   const [ae, setAe] = useState<string[]>([]);
   const [sdr, setSdr] = useState<string[]>([]);
   const [rep, setRep] = useState<string[]>([]);
+  const [designation, setDesignation] = useState<DesignationValue>(blankDesignation);
   // The My Day notice and the admin email open this tab with ?missing=phone or linkedin already on.
   const [urlParams] = useSearchParams();
   const [missing, setMissing] = useState<Missing>(() => (urlParams.get("missing") === "phone" ? "phone" : urlParams.get("missing") === "linkedin" ? "linkedin" : null));
@@ -90,7 +93,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
     set(value);
     setOffset(0);
   };
-  const params = { limit: PAGE_SIZE, offset, status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
+  const params = { limit: PAGE_SIZE, offset, status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...designationParams(designation), ...(missing ? { missing } : {}) };
   const people = useListSequencePeople(detail.id, params);
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
@@ -173,6 +176,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
         <MultiSelect label="AE" options={options(["ae", "sales_head"])} value={ae} onChange={first(setAe)} />
         <MultiSelect label="SDR" options={options(["sdr"])} value={sdr} onChange={first(setSdr)} />
         <MultiSelect label="Rep" options={options(null)} value={rep} onChange={first(setRep)} />
+        <DesignationFilter value={designation} onChange={first(setDesignation)} sequence_id={detail.id} />
         <SearchInput value={query} onChange={first(setQuery)} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
         <ValidateFlagged sequenceId={detail.id} />
         <MissingData sequenceId={detail.id} picked={missing} onPick={first(setMissing)} />

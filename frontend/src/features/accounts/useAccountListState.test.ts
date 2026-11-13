@@ -16,6 +16,8 @@ const empty: AccountListState = {
   journey: [],
   hq: [],
   channel: [],
+  designation: [],
+  designation_contains: "",
   q: "",
   broad: false,
   mine: false,
@@ -70,5 +72,13 @@ describe("what a saved view keeps", () => {
     expect(toQuery({ ...empty, q: "PROS, Acme" }, false)).toMatchObject({ q: "PROS, Acme", exact: true });
     expect(toQuery({ ...empty, q: "PROS, Acme", broad: true }, false)).not.toHaveProperty("exact");
     expect(toQuery({ ...empty, q: "PROS" }, false)).not.toHaveProperty("exact");
+  });
+});
+
+describe("designation", () => {
+  it("goes to the list as the picked titles and the words rule, and counts as one filter", () => {
+    const query = toQuery({ ...empty, designation: ["VP Sales"], designation_contains: "vice president" });
+    expect(query).toMatchObject({ designation: ["VP Sales"], designation_contains: "vice president" });
+    expect(toQuery(empty)).not.toHaveProperty("designation_contains");
   });
 });

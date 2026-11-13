@@ -62,6 +62,14 @@ domain_unresolved?: boolean | null;
  */
 open_deal?: boolean | null;
 /**
+ * Accounts with a person whose job title is exactly one of these (any case).
+ */
+designation?: string[];
+/**
+ * Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.
+ */
+designation_contains?: string | null;
+/**
  * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.
  */
 outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | 'people_free' | null;

@@ -36,9 +36,13 @@ class ToneChange(BaseModel):
 
 
 @router.get("", response_model=list[SequenceSummary])
-async def list_sequences(session: DbSession, actor: CurrentActor, scope: Literal["all", "mine", "archived"] = "all") -> list[SequenceSummary]:
+async def list_sequences(
+    session: DbSession, actor: CurrentActor, scope: Literal["all", "mine", "archived"] = "all",
+    designation: list[str] | None = Query(None, description="Only sequences with someone whose job title is one of these (any case)."),
+    designation_contains: str | None = Query(None, max_length=100, description="Only sequences with someone whose title has these words."),
+) -> list[SequenceSummary]:
     """The team's shared sequences and yours, most recently changed first."""
-    return await service.list_sequences(session, actor, scope)
+    return await service.list_sequences(session, actor, scope, designation, designation_contains)
 
 
 @router.get("/templates", response_model=list[Template])
@@ -173,9 +177,12 @@ async def list_sequence_people(sequence_id: uuid.UUID, session: DbSession, actor
                                q: str | None = Query(None, max_length=200), mine: bool = Query(False, description="Only people I'm the AE, SDR or sender of."),
                                ae: list[uuid.UUID] | None = Query(None), sdr: list[uuid.UUID] | None = Query(None), rep: list[uuid.UUID] | None = Query(None, description="The rep sending."),
                                missing: Literal["phone", "linkedin"] | None = Query(None, description="Only people still in the campaign with no phone, or no LinkedIn address."),
+                               designation: list[str] | None = Query(None, description="Only people with one of these job titles (any case)."),
+                               designation_contains: str | None = Query(None, max_length=100, description="Only people whose title has these words; VP, SVP and EVP read as vice president."),
                                limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> PeoplePage:  # fmt: skip
-    """Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep."""
-    return await views.people(session, actor, sequence_id, status, q, views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep), missing, limit, offset)
+    """Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep, or by job title."""
+    who = views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep, designation=designation, designation_contains=designation_contains)
+    return await views.people(session, actor, sequence_id, status, q, who, missing, limit, offset)
 
 
 @router.get("/{sequence_id}/results", response_model=Results)

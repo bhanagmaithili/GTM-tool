@@ -24,6 +24,7 @@ const LIST_FIELDS = [
   "sdr",
   "owner",
   "channel",
+  "designation",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
@@ -35,6 +36,8 @@ const ORIGINS = ["marketing", "all"] as const;
 
 export interface ProspectListState extends Record<ListField, string[]> {
   q: string;
+  /** Or a title with these words: Select all in the Designation filter. */
+  designation_contains: string;
   /** A list of names is matched exactly (account name or domain, full name, email) unless this asks for the broad word search. */
   broad: boolean;
   mine: boolean;
@@ -95,6 +98,7 @@ function parse(
   return {
     ...lists,
     q: params.get("q") ?? "",
+    designation_contains: params.get("dq") ?? "",
     broad: params.get("broad") === "1",
     mine: mine === null ? defaultMine : mine === "1",
     origin: oneOf(params.get("origin"), ORIGINS),
@@ -120,6 +124,7 @@ function serialize(
 ): URLSearchParams {
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
+  if (state.designation_contains) params.set("dq", state.designation_contains);
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   for (const key of ["origin", "followup", "calls"] as const)
     if (state[key]) params.set(key, state[key]);
@@ -153,6 +158,7 @@ export function toQuery(
   return {
     ...lists,
     ...(state.q ? { q: state.q } : {}),
+    ...(state.designation_contains ? { designation_contains: state.designation_contains } : {}),
     ...(state.q && !state.broad && termsOf(state.q).length >= 2
       ? { exact: true }
       : {}),
@@ -242,7 +248,8 @@ export function useProspectListState({
     (state.meetings ? 1 : 0) +
     (state.open_deal ? 1 : 0) +
     (state.ceo ? 1 : 0) +
-    (state.working_now ? 1 : 0);
+    (state.working_now ? 1 : 0) +
+    (state.designation_contains ? 1 : 0);
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 
