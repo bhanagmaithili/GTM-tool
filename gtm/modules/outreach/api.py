@@ -6,7 +6,8 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach import actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach.address_schemas import AddressAnswer, AddressFinding
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
@@ -135,6 +136,18 @@ class LinkedInAddress(BaseModel):
 async def outreach_draft_linkedin_address(draft_id: uuid.UUID, body: LinkedInAddress, session: DbSession, actor: CurrentActor) -> DraftCard:
     """A LinkedIn step whose prospect has no LinkedIn address: the rep who sends it (or an admin) adds it from the card, and Open link works from then on."""
     return await linkedin_address.save(session, actor, draft_id, body.linkedin_url, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/find-linkedin", response_model=AddressFinding)
+async def outreach_draft_find_linkedin(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> AddressFinding:
+    """The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again."""
+    return await address_finder.find(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/find-linkedin/{suggestion_id}/answer", response_model=DraftCard)
+async def outreach_draft_find_linkedin_answer(draft_id: uuid.UUID, suggestion_id: uuid.UUID, body: AddressAnswer, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """Yes saves the suggested address on the prospect (never replacing one they have). No remembers that page isn't them."""
+    return await address_finder.answer(session, actor, draft_id, suggestion_id, body.answer == "yes", utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/mark-connect-sent", status_code=status.HTTP_204_NO_CONTENT)
