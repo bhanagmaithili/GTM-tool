@@ -1,7 +1,7 @@
 """The LinkedIn address finder in Review & send: a table of what it suggested (14 Nov).
 
-Revision ID: 467
-Revises: 466
+Revision ID: 468
+Revises: 467
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: a LinkedIn step whose prospect has no address gets a Find their LinkedIn button (on click only). One row per billed find, so a repeated click is not billed
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "467"
-down_revision = "466"
+revision = "468"
+down_revision = "467"
 branch_labels = None
 depends_on = None
 
