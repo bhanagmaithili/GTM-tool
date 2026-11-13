@@ -21,7 +21,7 @@ class LinkedInIntakeLogRecord(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime)
     rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     client_version: Mapped[str | None] = mapped_column(String(32))
-    endpoint: Mapped[str] = mapped_column(String(24))  # sweep_sent, connections, monitor, observed, diag, events, health, verify_ack
+    endpoint: Mapped[str] = mapped_column(String(24))  # sweep_sent, connections, monitor, observed, profile_pairs, diag, events, health, verify_ack
     list_kind: Mapped[str | None] = mapped_column(String(16))  # invite, connected, conversation, ...
     request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))  # one per POST
     row_index: Mapped[int] = mapped_column(Integer)
