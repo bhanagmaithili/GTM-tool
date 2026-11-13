@@ -1,7 +1,7 @@
 """What's new: a LinkedIn message clears its step by a name that matches one person in your queue (13 Nov).
 
-Revision ID: 458
-Revises: 457
+Revision ID: 459
+Revises: 458
 Create Date: 2026-11-13
 
 No schema change: a What's new row only. 458/457 are placeholders; Build renumbers.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "458"
-down_revision = "457"
+revision = "459"
+down_revision = "458"
 branch_labels = None
 depends_on = None
 
