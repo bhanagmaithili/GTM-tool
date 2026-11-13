@@ -10,8 +10,8 @@ import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Person, Sea
 import { KindStrip } from "./KindStrip";
 import { SEQUENCE_COLOR } from "./labels";
 import { NewSequenceDialog } from "./NewSequenceDialog";
+import { useListFilters } from "./useListFilters";
 
-type Scope = "all" | "mine" | "archived";
 
 function Row({ sequence, now }: { sequence: SequenceSummary; now: Date }) {
   const inProgress = (sequence.people.active ?? 0) + (sequence.people.paused ?? 0);
@@ -64,8 +64,7 @@ function Row({ sequence, now }: { sequence: SequenceSummary; now: Date }) {
 /** Every sequence the viewer can use: the team's shared ones and their own, with how each is doing. */
 export default function SequencesPage() {
   const now = useNow();
-  const [scope, setScope] = useState<Scope>("all");
-  const [query, setQuery] = useState("");
+  const { scope, setScope, query, setQuery } = useListFilters();
   const [creating, setCreating] = useState<string | null>(null);
   const sequences = useListSequences({ scope });
   const templates = useListSequenceTemplates({ query: { staleTime: Infinity } });
