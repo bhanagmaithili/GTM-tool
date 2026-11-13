@@ -181,7 +181,11 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
           </>
         }
       />
-      {!view.connected ? (
+      {view.waiting_note ? (
+        <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">
+          {view.waiting_note} An admin sets each one up in Settings &gt; Agents &amp; Workflows; nothing is sent to Sales' workflows meanwhile.
+        </p>
+      ) : !view.connected ? (
         <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">
           Agent Studio isn't connected yet, so runs won't start until an admin adds this workflow's webhook.
         </p>

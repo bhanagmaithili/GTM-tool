@@ -335,6 +335,6 @@ async def overview(session: AsyncSession, section: str, *, can_run: bool, can_se
     windows = sourcing_settings.windows_of(settings_row)
     today = utc_now_naive().date()
     return SectionOverview(
-        section=section, label=SECTION_LABELS[section], connected=await sourcing_runs.studio_connected(session), can_run=can_run, can_set_up=can_set_up, test_defaults=dict(TEST_RUN_DEFAULTS), motions=motions,
+        section=section, label=SECTION_LABELS[section], connected=await sourcing_runs.studio_connected(session) if section != "partner" else (await sourcing_settings.slot_for_motion(session, "M3")).ready, waiting_note=await sourcing_runs.partner_waiting(session) if section == "partner" else None, can_run=can_run, can_set_up=can_set_up, test_defaults=dict(TEST_RUN_DEFAULTS), motions=motions,
         ignore_defaults={"not_a_fit": add_months(today, windows["not_a_fit"]), "review_later": add_months(today, windows["review_later"])},
     )  # fmt: skip

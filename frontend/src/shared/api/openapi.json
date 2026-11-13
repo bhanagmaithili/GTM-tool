@@ -47803,6 +47803,18 @@
             },
             "title": "Test Defaults",
             "type": "object"
+          },
+          "waiting_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Partnerships only: which of its own workflows still need a webhook. Its runs wait for them and never use Sales'.",
+            "title": "Waiting Note"
           }
         },
         "required": [

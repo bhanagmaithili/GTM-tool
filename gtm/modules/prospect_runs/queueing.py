@@ -54,6 +54,8 @@ async def queue_run(
     """Line up one run. Asking twice for the same thing gets the one already going, so this returns None. The caller commits."""
     if await _active(session, company_id, mode, contact_id):
         return None
+    if section == "partner" and mode in ACCOUNT_MODES and slot.key != PARTNER_SLOT:
+        return None  # A partner account's people are only ever found by Partnerships' own workflow (12 Nov): it waits, never goes to Sales'.
     company = await session.get(AccountRecord, company_id)
     if company is None or company.deleted_at is not None:
         return None

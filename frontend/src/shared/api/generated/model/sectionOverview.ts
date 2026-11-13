@@ -8,6 +8,7 @@ import type { SectionOverviewIgnoreDefaults } from './sectionOverviewIgnoreDefau
 import type { MotionOverview } from './motionOverview';
 import type { SectionOverviewSection } from './sectionOverviewSection';
 import type { SectionOverviewTestDefaults } from './sectionOverviewTestDefaults';
+import type { SectionOverviewWaitingNote } from './sectionOverviewWaitingNote';
 
 export interface SectionOverview {
   can_run: boolean;
@@ -20,4 +21,6 @@ export interface SectionOverview {
   motions: MotionOverview[];
   section: SectionOverviewSection;
   test_defaults: SectionOverviewTestDefaults;
+  /** Partnerships only: which of its own workflows still need a webhook. Its runs wait for them and never use Sales'. */
+  waiting_note?: SectionOverviewWaitingNote;
 }
