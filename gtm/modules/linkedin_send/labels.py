@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _AGO = re.compile(r"^(\d+)\s*(minute|min|hour|hr|day|week|wk|month|mo)s?\s+ago$")
+_CLOCK = re.compile(r"^\d{1,2}:\d{2}\s*(am|pm)?$")  # a Messaging row of today shows only its clock time, no date (the real page, 13 Nov)
 _DATE = re.compile(r"^([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$")
 
 
@@ -16,7 +17,7 @@ def day_of(label: str | None, seen: datetime) -> date | None:
     today = seen.date()
     if not text:
         return None
-    if text in ("today", "now", "just now"):
+    if text in ("today", "now", "just now") or _CLOCK.match(text):
         return today
     if text == "yesterday":
         return today - timedelta(days=1)

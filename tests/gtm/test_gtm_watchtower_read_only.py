@@ -345,6 +345,8 @@ def test_labels_give_the_day_they_name():
     assert [day_of(label, thursday) for label in ("Today", "Yesterday", "Mon", "Thu", "Nov 3", "Dec 25", "3 days ago", "2 hours ago", "1 week ago", "", "soon")] == [
         date(2026, 11, 5), date(2026, 11, 4), date(2026, 11, 2), date(2026, 10, 29), date(2026, 11, 3), date(2025, 12, 25), date(2026, 11, 2), date(2026, 11, 5), date(2026, 10, 29), None, None,
     ]  # fmt: skip
+    # Today's Messaging row shows only its clock time (the real page, 13 Nov): that is today.
+    assert [day_of(label, thursday) for label in ("12:13 AM", "9:05 pm", "14:30")] == [date(2026, 11, 5)] * 3
 
 
 async def test_the_catch_up_status_counts_what_has_come_in_and_says_when_nothing_has(db_session):
