@@ -232,3 +232,14 @@ async def test_an_export_for_one_rep_never_includes_another_reps_archived_rows(d
     assert [row["name"] for row in csv.DictReader(io.StringIO(one.text))] == ["AdaRow 0"]
     both = await api.get(f"{URL}?date_from={day(25)}&date_to={day(0)}", headers=bearer(token_for(admin, "admin")))
     assert sorted(row["name"] for row in csv.DictReader(io.StringIO(both.text))) == ["AdaRow 0", "BobRow 0"]
+
+
+async def test_a_monitor_row_logs_what_kind_of_row_it_was_source_day_label_and_from_me(db_session):
+    """13 Nov: Data could not see what a monitor row was; metadata only, never text."""
+    rep = await rep_actor(db_session)
+    draft = await _message_step(db_session, rep, "Omar")
+    contact = await _contact(db_session, draft)
+    await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(
+        person_url=contact.linkedin_url, person_name="Omar X", new_sent=["(sent)"], source="inbox_list", day_label="Today")]), WORKING)  # fmt: skip
+    [row] = await _log(db_session)
+    assert (row.payload["source"], row.payload["day_label"], row.payload["from_me"]) == ("inbox_list", "Today", True)

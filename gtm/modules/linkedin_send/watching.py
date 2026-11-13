@@ -276,7 +276,8 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
         directions = [(message.direction or "").lower() for message in conversation.messages]
         payload = {"name": text(conversation.person_name), "address": text(conversation.person_url), "headline": text(conversation.headline), "person_url_kind": text(conversation.person_url_kind), "observed_at": text(conversation.observed_at),
                    "messages": len(conversation.messages), "inbound": sum(1 for d in directions if d in ("in", "inbound", "received", "them")), "outbound": sum(1 for d in directions if d in ("out", "outbound", "sent", "me")),
-                   "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "thread": thread_shape(conversation.thread_url)}  # fmt: skip
+                   "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "thread": thread_shape(conversation.thread_url),
+                   "source": text(conversation.source), "day_label": text(conversation.day_label), "from_me": "(sent)" in conversation.new_sent}  # fmt: skip
         verdict, detail = verdict_of(found, matcher.reason, seen_in_post)
         logged.append(Row(payload, verdict, detail, found, "conversation"))
         if found is None:
