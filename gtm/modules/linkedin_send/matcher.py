@@ -240,7 +240,9 @@ class Matcher:
         found: dict[uuid.UUID, tuple[datetime, bool]] = {}
         for contact_id, first, last, made, channel in rows:
             theirs = names.name_tokens(f"{first or ''} {last or ''}")
-            if len(theirs) < 2 or (theirs[0], theirs[-1]) != (tokens[0], tokens[-1]):
+            # A CRM surname of one letter ('Jesse T.') fits a LinkedIn surname that starts with it when the first name is the same (13 Nov, Rakesh); the caller still needs exactly one such person.
+            initial = len(theirs) >= 2 and len(theirs[-1]) == 1 and theirs[0] == tokens[0] and tokens[-1].startswith(theirs[-1])
+            if len(theirs) < 2 or ((theirs[0], theirs[-1]) != (tokens[0], tokens[-1]) and not initial):
                 continue
             is_message = channel != "linkedin_connect"
             if contact_id not in found or (is_message and not found[contact_id][1]):  # earliest step first; a message step is preferred over a connect one

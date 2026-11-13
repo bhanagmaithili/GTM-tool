@@ -263,9 +263,9 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     for conversation in body.conversations:
         name_matched = False
         row_key = person_key(conversation.person_url)
-        held_before = False  # a suggestion for this row that was open or answered No BEFORE this read: the rep's answer decides (find() below may add its own, which must not block)
+        held_before = False  # a suggestion for this row that was answered No BEFORE this read: the rep's answer decides
         if reads.public_not_available(conversation.person_url, conversation.person_url_kind) and row_key:
-            held_before = await suggestions.open_or_dismissed(session, rep_id, row_key)
+            held_before = await suggestions.was_answered_no(session, rep_id, row_key)  # 13 Nov: only a No blocks; an open suggestion (an earlier read of the same address made one) does not
         found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
         if found is None and not held_before and reads.public_not_available(conversation.person_url, conversation.person_url_kind):
             # A member-id conversation (13 Nov, Rakesh): when its name is the full name of exactly one person with an open step for this rep, no company needed, it is them, but only for a

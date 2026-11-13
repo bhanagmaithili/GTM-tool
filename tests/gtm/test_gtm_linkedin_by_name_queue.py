@@ -133,3 +133,56 @@ async def test_a_row_with_a_public_address_takes_the_normal_path(db_session):
     now = _now()
     await watching.monitor(db_session, rep.user_id, _row("Someone Else", now, url=contact.linkedin_url, kind="public"), now)
     assert ("matched", "address") in await _verdicts(db_session) and not any(detail == "by_name_queue" for _, detail in await _verdicts(db_session))
+
+
+async def test_an_open_suggestion_from_an_earlier_read_does_not_block_a_list_row_with_the_reps_own_message(db_session):
+    """13 Nov, Charlie Guiguet: an earlier thread read of the same member id left a pending suggestion; the later list row (name, 'You:' preview, day label) must still settle by name."""
+    rep = await rep_actor(db_session)
+    draft = await _message_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    now = _now()
+    name = f"{contact.first_name} {contact.last_name}"
+    first = MonitorBody(conversations=[MonitorConversation(person_url=MEMBER, person_url_kind="member_id", person_name=name, observed_at=now.isoformat(), messages=[], new_sent=[], source="thread")])
+    await watching.monitor(db_session, rep.user_id, first, now)  # no evidence of a message: no settle, find() may leave a suggestion for this id
+    assert await _status(db_session, draft.id) != "sent"
+    row = MonitorConversation(person_url=MEMBER, person_url_kind="member_id", person_name=name, observed_at=now.isoformat(), messages=[], new_sent=["(sent)"], source="inbox_list", day_label="Today")
+    done = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[row]), now)
+    assert done.cleared == 1 and await _status(db_session, draft.id) == "sent"
+    assert (await _verdicts(db_session))[-1] == ("matched", "by_name_queue")
+
+
+async def _named_step(session, rep, first, last):
+    draft = await _message_step(session, rep, first)
+    contact = await _contact(session, draft)
+    contact.first_name, contact.last_name = first, last
+    await session.flush()
+    return draft, contact
+
+
+async def test_a_crm_surname_that_is_one_letter_matches_the_linkedin_surname_that_starts_with_it(db_session):
+    """13 Nov (Rakesh): 'Jesse T.' in the CRM, 'Jesse Thomas, MBA' on LinkedIn; Jesse Tripp is not in her queue."""
+    rep = await rep_actor(db_session)
+    draft, _ = await _named_step(db_session, rep, "Jesse", "T.")
+    now = _now()
+    done = await watching.monitor(db_session, rep.user_id, _row("Jesse Thomas, MBA", now), now)
+    assert done.cleared == 1 and await _status(db_session, draft.id) == "sent"
+    assert (await _verdicts(db_session))[-1] == ("matched", "by_name_queue")
+
+
+async def test_an_initial_does_not_match_a_surname_with_another_letter_or_another_first_name(db_session):
+    rep = await rep_actor(db_session)
+    draft, _ = await _named_step(db_session, rep, "Jesse", "T.")
+    now = _now()
+    for other in ("Jesse Roberts", "Jessie Thomas"):
+        assert (await watching.monitor(db_session, rep.user_id, _row(other, now), now)).cleared == 0
+    assert await _status(db_session, draft.id) != "sent"
+
+
+async def test_two_people_who_fit_the_same_initial_are_a_suggestion_never_settled(db_session):
+    rep = await rep_actor(db_session)
+    first, _ = await _named_step(db_session, rep, "Jesse", "T.")
+    second, _ = await _named_step(db_session, rep, "Jesse", "Thomas")  # a full-name Jesse Thomas also in the queue: two candidates
+    now = _now()
+    done = await watching.monitor(db_session, rep.user_id, _row("Jesse Thomas", now), now)
+    assert done.cleared == 0 and await _suggested(db_session) == 2
+    assert await _status(db_session, first.id) != "sent" and await _status(db_session, second.id) != "sent"
