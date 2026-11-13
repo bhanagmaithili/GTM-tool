@@ -1,18 +1,22 @@
 from __future__ import annotations
 
 import json
+import uuid
 from typing import Annotated
+from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Path, Response
 from pydantic import BaseModel
 
-from gtm.modules.me.schemas import MeRead, Preference, PreferenceWrite
+from gtm.modules.me import work_zone
+from gtm.modules.sequences import engine
+from gtm.modules.me.schemas import MeRead, Preference, PreferenceWrite, WorkZone, WorkZoneOption, WorkZoneWrite
 from gtm.modules.team import presence
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
-from gtm.platform.identity import personal
+from gtm.platform.identity import UserRecord, personal
 from gtm.platform import view_as
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
 from gtm.platform.workspace import CAPABILITY, home_workspace, workspaces_of
@@ -55,6 +59,33 @@ async def set_my_preference(key: PreferenceKey, body: PreferenceWrite, actor: Cu
         raise Unprocessable("That preference is too large to save.")
     await set_preference(session, actor.user_id, key, body.value)
     return Preference(key=key, value=body.value)
+
+
+async def _work_zone(session: DbSession, user_id: uuid.UUID) -> WorkZone:
+    named = {name for name, _ in work_zone.FRIENDLY}
+    others = sorted(name for name in available_timezones() if "/" in name and name not in named and not name.startswith(("Etc/", "posix", "right", "SystemV")))
+    return WorkZone(
+        work_timezone=await work_zone.of_rep(session, user_id), workspace_timezone=(await engine.settings(session)).get("workspace_timezone") or "UTC",
+        friendly=[WorkZoneOption(name=name, label=label) for name, label in work_zone.FRIENDLY], others=others,
+    )
+
+
+@router.get("/work-timezone", response_model=WorkZone)
+async def get_work_timezone(actor: CurrentActor, session: DbSession) -> WorkZone:
+    """Your work time zone, with the choices the selector offers."""
+    return await _work_zone(session, actor.user_id)
+
+
+@router.put("/work-timezone", response_model=WorkZone)
+async def set_work_timezone(body: WorkZoneWrite, actor: CurrentActor, session: DbSession) -> WorkZone:
+    """Saved until you change it. Null clears it, back to the workspace's zone. Viewing as someone never changes their setting."""
+    name = work_zone.validated(body.work_timezone)
+    if actor.impersonated_by is not None:
+        raise Unprocessable("You are viewing as someone, so their time zone cannot be changed.")
+    user = await session.get(UserRecord, actor.user_id)
+    user.work_timezone = name
+    await session.commit()
+    return await _work_zone(session, actor.user_id)
 
 
 class Heartbeat(BaseModel):

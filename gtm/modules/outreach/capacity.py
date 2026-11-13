@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import and_, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.me import work_zone
 from gtm.modules.outreach import inbox_limits
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.prospects.timezones import their_zone
@@ -46,9 +47,9 @@ async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, A
     return min(room, limit - started) if isinstance(limit, int) else room
 
 
-def day_bounds(conf: dict[str, Any], now: datetime) -> tuple[datetime, datetime]:
-    """Where the workspace's day starts and ends."""
-    start = timing.day_start(now, timing.zone(conf.get("workspace_timezone")))
+def day_bounds(conf: dict[str, Any], now: datetime, rep_zone: str | None = None) -> tuple[datetime, datetime]:
+    """Where the day starts and ends: the rep's work zone when they have set one, else the workspace's."""
+    start = timing.day_start(now, timing.zone(rep_zone, conf.get("workspace_timezone") or "UTC"))
     return start, start + timedelta(days=1)
 
 
@@ -65,7 +66,7 @@ def lapsed(start: datetime) -> Any:
 async def day_numbers(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> tuple[int, int, int, Any, int]:
     """What room_today is made of: what the inboxes can send today, follow-ups due that hold room, people started today, the new-people limit if one is set,
     and the overdue follow-ups that no longer hold room. Read as it's counted: no step is changed, skipped or ended."""
-    start, _end = day_bounds(conf, now)
+    start, _end = day_bounds(conf, now, await work_zone.of_rep(session, rep_id))
     followups, no_longer = (await session.execute(
         select(func.count().filter(not_(lapsed(start))), func.count().filter(lapsed(start))).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
         .where(_e.sender_id == rep_id, *followups_due(start))

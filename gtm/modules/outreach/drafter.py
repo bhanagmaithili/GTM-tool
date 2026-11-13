@@ -34,6 +34,7 @@ from gtm.modules.sequences import holds as account_holds
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.modules.me import work_zone
 from gtm.platform import workspace
 from gtm.platform.errors import Conflict
 from gtm.platform.identity import UserRecord
@@ -95,17 +96,34 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         return 0
     conf = await engine.settings(session)
     state = await outreach_settings_module.state_of(session)
-    local = now.replace(tzinfo=timing.UTC).astimezone(timing.zone(conf.get("workspace_timezone")))
+    workspace_zone = conf.get("workspace_timezone")
+    local = now.replace(tzinfo=timing.UTC).astimezone(timing.zone(workspace_zone))
     today = local.date().isoformat()
-    nightly = local.hour >= NIGHTLY_HOUR and state.get("last_batch_on") != today
-    horizon = now + timedelta(hours=24) if nightly else now
+    # Reps with no work zone follow the workspace's clock and its one batch a day, exactly as before; each rep who has set one has their own (R3).
+    nightly_unset = local.hour >= NIGHTLY_HOUR and state.get("last_batch_on") != today
+    zones = await work_zone.all_set(session)
+    last_by_rep: dict[str, str] = dict(state.get("last_batch_by_rep") or {})
+    local_day: dict[uuid.UUID, str] = {}
+    nightly_reps: set[uuid.UUID] = set()
+    for rep, name in zones.items():
+        there = now.replace(tzinfo=timing.UTC).astimezone(timing.zone(name, workspace_zone or "UTC"))
+        local_day[rep] = there.date().isoformat()
+        if there.hour >= NIGHTLY_HOUR and last_by_rep.get(str(rep)) != local_day[rep]:
+            nightly_reps.add(rep)
+
+    def nightly_for(sender: uuid.UUID | None) -> bool:
+        return sender in nightly_reps if sender in zones else nightly_unset
+
+    reach = now + timedelta(hours=24)
     due = func.coalesce(RunRecord.due_at, _d.created_at)
-    rows = (await session.execute(
-        select(_d, _e.sender_id).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
-        .where(_d.status == "draft", _d.channel.in_(WRITTEN_CHANNELS), _d.drafting_run_id.is_(None), _e.status == "active", SequenceRecord.reviewed.is_(True), or_(_d.body.is_(None), _d.needs_refresh.is_(True)), or_(StepRecord.ai_draft.is_(True), _d.run_id.is_(None)), due <= horizon,
-               _d.workspace.in_(list(slots)), *(() if nightly else (_d.error.is_(None),)))
+    found = (await session.execute(
+        select(_d, _e.sender_id, due).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
+        .where(_d.status == "draft", _d.channel.in_(WRITTEN_CHANNELS), _d.drafting_run_id.is_(None), _e.status == "active", SequenceRecord.reviewed.is_(True), or_(_d.body.is_(None), _d.needs_refresh.is_(True)), or_(StepRecord.ai_draft.is_(True), _d.run_id.is_(None)), due <= reach,
+               _d.workspace.in_(list(slots)))
         .order_by(due)
     )).all()  # fmt: skip
+    # A rep's drafts due in the next 24 hours go in their own nightly batch; between batches only what is due now, and not what failed.
+    rows = [(draft, sender) for draft, sender, when in found if nightly_for(sender) or (when <= now and draft.error is None)]
     waiting = await _companies_being_rechecked(session)
     # Nothing is written for an account its rep has put on hold (outreach/holds.py).
     on_hold = await account_holds.active(session, {draft.account_company_id for draft, _ in rows}, now.date())
@@ -123,8 +141,13 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         while chunk := list(islice(items, DRAFT_BATCH)):
             await _queue(session, slots[name], chunk, rep_id, "batch", now)
             planned += 1
-    if nightly:
-        await outreach_settings_module.save_state(session, {"last_batch_on": today})
+    marks: dict[str, Any] = {}
+    if nightly_unset:
+        marks["last_batch_on"] = today
+    if nightly_reps:
+        marks["last_batch_by_rep"] = {**last_by_rep, **{str(rep): local_day[rep] for rep in nightly_reps}}
+    if marks:
+        await outreach_settings_module.save_state(session, marks)
     await session.commit()
     return planned
 

@@ -1,0 +1,46 @@
+{
+  "id": "rep-work-timezone",
+  "title": "Set your work time zone",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "my-day",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.12-workzone",
+  "version": "v5.12-workzone",
+  "duration_min": 1,
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Choose the time zone your nightly drafts and daily room follow.",
+  "learned": [
+    "Where Work time zone is on My Day",
+    "What it changes and what it leaves alone",
+    "That unset follows the workspace"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "On My Day, find Work time zone. Pick PST, CST, EST or IST, or open Other for any other zone. It saves as soon as you choose.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/my-day",
+      "text": "Your nightly batch of written drafts is now prepared just after midnight in that zone, so your Review & send queue is ready when your morning starts. Your daily sending room turns over at the same midnight.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/my-day",
+      "text": "Nothing else moves. Today on My Day and Review & send still follows your browser, and each prospect's send windows stay on their own time zone. Clear the setting to follow the workspace's zone again.",
+      "action": "next"
+    }
+  ],
+  "sandbox": "my_day_stale_v1"
+}

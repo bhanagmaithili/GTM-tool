@@ -87,6 +87,8 @@ class UserRecord(Base):
     # Their LinkedIn account in HeyReach. Without one, their LinkedIn steps are done by hand (spec 31.12).
     heyreach_sender_id: Mapped[str | None] = mapped_column(String(64))
     avatar_url: Mapped[str | None] = mapped_column(String)
+    # The zone their nightly batch of drafts and their daily sending room follow (IANA name). Unset: the workspace's zone (R3).
+    work_timezone: Mapped[str | None] = mapped_column(String(64))
 
 
 class WorkspaceSettingsRecord(Base):

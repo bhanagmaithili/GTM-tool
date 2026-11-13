@@ -21,6 +21,7 @@ import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
 import { FirstSteps } from "./header/FirstSteps";
 import { HeaderAlert } from "./header/HeaderAlert";
 import { ShortcutsDialog } from "./header/ShortcutsDialog";
+import { WorkZone } from "./header/WorkZone";
 import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
 import { buildQueue, dialList, noNumberList } from "./queue/buildQueue";
@@ -191,6 +192,7 @@ export function MyDayPage() {
           onDial={startCalling}
           onShortcuts={() => setShortcuts(true)}
         />
+        {isMe ? <WorkZone /> : null}
         <SectionNav sections={sections} />
         {canAct ? <NoNumber people={noNumber} onFound={() => void day.refetch()} /> : null}
         {day.isLoading || !me ? (

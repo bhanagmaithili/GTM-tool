@@ -31,3 +31,21 @@ class Preference(BaseModel):
 
 class PreferenceWrite(BaseModel):
     value: Any
+
+
+class WorkZoneOption(BaseModel):
+    name: str
+    label: str
+
+
+class WorkZone(BaseModel):
+    """Where you work: your nightly batch of drafts is written after 01:00 in this zone, and your daily sending room turns over at its midnight."""
+
+    work_timezone: str | None = Field(None, description="An IANA name such as America/Los_Angeles; null while unset, which follows the workspace's zone.")
+    workspace_timezone: str = Field("UTC", description="The zone used while yours is unset.")
+    friendly: list[WorkZoneOption] = []
+    others: list[str] = []
+
+
+class WorkZoneWrite(BaseModel):
+    work_timezone: str | None = Field(None, description="An IANA name, or null to clear it.")

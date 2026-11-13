@@ -58536,6 +58536,83 @@
         "title": "WindowsChange",
         "type": "object"
       },
+      "WorkZone": {
+        "description": "Where you work: your nightly batch of drafts is written after 01:00 in this zone, and your daily sending room turns over at its midnight.",
+        "properties": {
+          "friendly": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkZoneOption"
+            },
+            "title": "Friendly",
+            "type": "array"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "work_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA name such as America/Los_Angeles; null while unset, which follows the workspace's zone.",
+            "title": "Work Timezone"
+          },
+          "workspace_timezone": {
+            "default": "UTC",
+            "description": "The zone used while yours is unset.",
+            "title": "Workspace Timezone",
+            "type": "string"
+          }
+        },
+        "title": "WorkZone",
+        "type": "object"
+      },
+      "WorkZoneOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "WorkZoneOption",
+        "type": "object"
+      },
+      "WorkZoneWrite": {
+        "properties": {
+          "work_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA name, or null to clear it.",
+            "title": "Work Timezone"
+          }
+        },
+        "title": "WorkZoneWrite",
+        "type": "object"
+      },
       "WorkingHours": {
         "properties": {
           "days": {
@@ -74989,6 +75066,68 @@
           }
         },
         "summary": "Set My Preference",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v2/me/work-timezone": {
+      "get": {
+        "description": "Your work time zone, with the choices the selector offers.",
+        "operationId": "get_work_timezone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkZone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Work Timezone",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "description": "Saved until you change it. Null clears it, back to the workspace's zone. Viewing as someone never changes their setting.",
+        "operationId": "set_work_timezone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkZoneWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkZone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Work Timezone",
         "tags": [
           "me"
         ]

@@ -28,7 +28,9 @@ import type {
   Heartbeat,
   MeRead,
   Preference,
-  PreferenceWrite
+  PreferenceWrite,
+  WorkZone,
+  WorkZoneWrite
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -381,6 +383,179 @@ export const useSetMyPreference = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSetMyPreferenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Your work time zone, with the choices the selector offers.
+ * @summary Get Work Timezone
+ */
+export const getGetWorkTimezoneUrl = () => {
+
+
+  
+
+  return `/api/v2/me/work-timezone`
+}
+
+export const getWorkTimezone = async ( options?: RequestInit): Promise<WorkZone> => {
+  
+  return apiFetch<WorkZone>(getGetWorkTimezoneUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetWorkTimezoneQueryKey = () => {
+    return [
+    `/api/v2/me/work-timezone`
+    ] as const;
+    }
+
+    
+export const getGetWorkTimezoneQueryOptions = <TData = Awaited<ReturnType<typeof getWorkTimezone>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkTimezoneQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkTimezone>>> = ({ signal }) => getWorkTimezone({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorkTimezoneQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkTimezone>>>
+export type GetWorkTimezoneQueryError = unknown
+
+
+export function useGetWorkTimezone<TData = Awaited<ReturnType<typeof getWorkTimezone>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkTimezone>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkTimezone>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkTimezone<TData = Awaited<ReturnType<typeof getWorkTimezone>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkTimezone>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkTimezone>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkTimezone<TData = Awaited<ReturnType<typeof getWorkTimezone>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Work Timezone
+ */
+
+export function useGetWorkTimezone<TData = Awaited<ReturnType<typeof getWorkTimezone>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkTimezone>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorkTimezoneQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Saved until you change it. Null clears it, back to the workspace's zone. Viewing as someone never changes their setting.
+ * @summary Set Work Timezone
+ */
+export const getSetWorkTimezoneUrl = () => {
+
+
+  
+
+  return `/api/v2/me/work-timezone`
+}
+
+export const setWorkTimezone = async (workZoneWrite: WorkZoneWrite, options?: RequestInit): Promise<WorkZone> => {
+  
+  return apiFetch<WorkZone>(getSetWorkTimezoneUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      workZoneWrite,)
+  }
+);}
+
+
+
+
+export const getSetWorkTimezoneMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setWorkTimezone>>, TError,{data: WorkZoneWrite}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setWorkTimezone>>, TError,{data: WorkZoneWrite}, TContext> => {
+
+const mutationKey = ['setWorkTimezone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setWorkTimezone>>, {data: WorkZoneWrite}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setWorkTimezone(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetWorkTimezoneMutationResult = NonNullable<Awaited<ReturnType<typeof setWorkTimezone>>>
+    export type SetWorkTimezoneMutationBody = WorkZoneWrite
+    export type SetWorkTimezoneMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Work Timezone
+ */
+export const useSetWorkTimezone = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setWorkTimezone>>, TError,{data: WorkZoneWrite}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setWorkTimezone>>,
+        TError,
+        {data: WorkZoneWrite},
+        TContext
+      > => {
+
+      const mutationOptions = getSetWorkTimezoneMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
