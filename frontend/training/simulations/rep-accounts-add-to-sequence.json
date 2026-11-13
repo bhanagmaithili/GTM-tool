@@ -1,0 +1,44 @@
+{
+  "id": "rep-accounts-add-to-sequence",
+  "title": "Add accounts' people to a sequence from Accounts",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v5.02-add-to-seq",
+  "version": "v5.02-add-to-seq",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "Pick accounts on Accounts and use Add to sequence to put their people in a campaign; the new filter At least 1 person not in a campaign finds the accounts that still have someone to add.",
+  "learned": [
+    "Add to sequence from Accounts",
+    "Find accounts with people not in a campaign",
+    "See who is left out and why"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "text": "Open the Outreach filter and pick At least 1 person not in a campaign. The list shows accounts where at least one person is in no sequence yet.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Select accounts (or all of them) and use Add to sequence in the bar. The dialog says how many people from how many accounts, and has a switch to add only people not in a sequence.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Pick the sequence and who sends. Anyone who cannot join (already in a sequence, do-not-contact, on hold) is listed with the reason, and up to 500 people go in at a time. Pause campaigns now only shows when something is running in your selection.",
+      "action": "next"
+    }
+  ]
+}
