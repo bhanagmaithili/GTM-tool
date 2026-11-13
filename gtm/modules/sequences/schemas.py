@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
+from gtm.modules.sequences.preview_schemas import Preview, PreviewIn, PreviewItem, PreviewWriteIn, PreviewWritten  # noqa: F401  (they lived here)
 
 Kind = Literal["email", "call", "linkedin", "whatsapp", "task", "instantly"]
 WaitUnit = Literal["business_days", "days", "hours"]
@@ -318,30 +319,6 @@ class Results(BaseModel):
     automatic_touches: int
     manual_touches: int
     steps: list[StepResult]
-
-
-class PreviewIn(BaseModel):
-    prospect_id: uuid.UUID | None = None
-    start_at: datetime | None = None
-    draft: bool = Field(True, description="Preview the draft being edited (when there is one) rather than the live version.")
-
-
-class PreviewItem(BaseModel):
-    number: int
-    kind: str
-    summary: str
-    at: UtcDatetime | None
-    local: str | None = Field(description='When, in their time: "Tue 4 Nov, 10:12".')
-    subject: str | None
-    body: str | None
-    skipped: str | None = Field(description="Why this step wouldn't happen for them.")
-    missing: list[str]
-
-
-class Preview(BaseModel):
-    person: str
-    timezone: str
-    items: list[PreviewItem]
 
 
 class RunEdit(BaseModel):

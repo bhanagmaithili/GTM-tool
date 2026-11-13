@@ -40,6 +40,7 @@ import type {
   PeoplePage,
   Preview,
   PreviewIn,
+  PreviewWriteIn,
   ProspectSequences,
   Publish,
   Results,
@@ -2250,6 +2251,79 @@ export const usePreviewSequence = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPreviewSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask the writer for what it would really write for this prospect. Nobody is enrolled; the answers show in the preview within about a minute.
+ * @summary Write Sequence Preview
+ */
+export const getWriteSequencePreviewUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/preview/write`
+}
+
+export const writeSequencePreview = async (sequenceId: string,
+    previewWriteIn: PreviewWriteIn, options?: RequestInit): Promise<Preview> => {
+  
+  return apiFetch<Preview>(getWriteSequencePreviewUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      previewWriteIn,)
+  }
+);}
+
+
+
+
+export const getWriteSequencePreviewMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeSequencePreview>>, TError,{sequenceId: string;data: PreviewWriteIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeSequencePreview>>, TError,{sequenceId: string;data: PreviewWriteIn}, TContext> => {
+
+const mutationKey = ['writeSequencePreview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeSequencePreview>>, {sequenceId: string;data: PreviewWriteIn}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  writeSequencePreview(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteSequencePreviewMutationResult = NonNullable<Awaited<ReturnType<typeof writeSequencePreview>>>
+    export type WriteSequencePreviewMutationBody = PreviewWriteIn
+    export type WriteSequencePreviewMutationError = HTTPValidationError
+
+    /**
+ * @summary Write Sequence Preview
+ */
+export const useWriteSequencePreview = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeSequencePreview>>, TError,{sequenceId: string;data: PreviewWriteIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeSequencePreview>>,
+        TError,
+        {sequenceId: string;data: PreviewWriteIn},
+        TContext
+      > => {
+
+      const mutationOptions = getWriteSequencePreviewMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

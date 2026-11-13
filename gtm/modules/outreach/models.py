@@ -219,3 +219,25 @@ class RepStyleNoteRecord(Base):
     status: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class DraftPreviewRecord(Base):
+    """What the writer would write for one step and one person, asked for from the sequence editor's preview (Rakesh, 13 Nov). It is not a
+    draft: nobody is enrolled, nothing can be approved or sent from it, and the person's history doesn't know it exists. One per rep, step and
+    person; asking again replaces it. Its id is what the writer is given in place of a draft's."""
+
+    __tablename__ = "outreach_draft_preview"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    sequence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    step_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    # writing, written, or failed (the writer declined or the run failed: ``note`` says why).
+    status: Mapped[str] = mapped_column(String(10), default="writing")
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    subject: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    asked_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)

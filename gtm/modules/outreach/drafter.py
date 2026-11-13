@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import islice
 from typing import Any
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
 from gtm.modules.faq import service as faq_service
-from gtm.modules.outreach import draft_check, rep_learning, writing_rules, writing_store
+from gtm.modules.outreach import draft_check, draft_preview, rep_learning, writing_rules, writing_store
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOTS, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
@@ -39,21 +40,28 @@ from gtm.platform.identity import UserRecord
 
 _d = OutreachDraftRecord
 _e = EnrollmentRecord
+# A run asked for from the sequence editor's preview: written for one person, kept as a preview, never a draft (draft_preview).
+PREVIEW = "preview"
 # When the nightly batch goes, in the workspace's time zone.
 NIGHTLY_HOUR = 1
 
 
+def key_for(channel: str, thread: str | None, *, in_a_step: bool = True) -> str:
+    """Which of Settings → Prompts a piece of text on this channel follows."""
+    if channel in REPLY_CHANNELS:
+        return EMAIL_REPLY
+    if not in_a_step:
+        return SIGNAL_TOUCH
+    if channel == "linkedin_connect":
+        return LINKEDIN_CONNECT
+    if channel == "linkedin_message":
+        return LINKEDIN_MESSAGE
+    return EMAIL_REPLY if thread == "reply" else EMAIL_NEW
+
+
 def prompt_key(draft: OutreachDraftRecord) -> str:
     """Which of Settings → Prompts this piece of text follows."""
-    if draft.channel in REPLY_CHANNELS:
-        return EMAIL_REPLY
-    if draft.run_id is None:
-        return SIGNAL_TOUCH
-    if draft.channel == "linkedin_connect":
-        return LINKEDIN_CONNECT
-    if draft.channel == "linkedin_message":
-        return LINKEDIN_MESSAGE
-    return EMAIL_REPLY if draft.thread == "reply" else EMAIL_NEW
+    return key_for(draft.channel, draft.thread, in_a_step=draft.run_id is not None)
 
 
 async def usable_slot(session: AsyncSession, of: str = workspace.SALES) -> StudioJobSlotRecord | None:
@@ -141,43 +149,84 @@ async def _style_examples(session: AsyncSession, rep_id: uuid.UUID | None) -> li
     return [{"channel": channel, "before": before, "after": after} for channel, before, after in rows]
 
 
+@dataclass(frozen=True)
+class _Asked:
+    """One piece of text the writer is asked for: a draft in a campaign, or a preview of a step for one person (draft_preview). Both go through
+    ``_item``, so a preview is written from exactly what a real draft is."""
+
+    id: uuid.UUID
+    enrollment_id: uuid.UUID | None
+    contact_id: uuid.UUID
+    company_id: uuid.UUID | None
+    step_index: int | None
+    channel: str
+    thread: str | None
+    signal_id: uuid.UUID | None
+    avoid: list
+    workspace: str
+    key: str
+    step: StepRecord | None
+    sequence: SequenceRecord | None
+    preview: bool = False
+
+
+async def _item(session: AsyncSession, asked: _Asked, written: dict, rules: Any, own_words: dict[str, str], learned: dict[str, list], now: datetime) -> dict[str, Any]:
+    step, kind = asked.step, draft_check.kind_of(asked.channel)
+    template = (asked.sequence.settings or {}).get("general_prompt") if asked.sequence is not None else None
+    return {
+        "draft_id": str(asked.id), "enrollment_id": str(asked.enrollment_id) if asked.enrollment_id else None, "contact_id": str(asked.contact_id), "account_company_id": str(asked.company_id) if asked.company_id else None, "step_index": asked.step_index, "channel": asked.channel,
+        "thread": asked.thread, "goal": step.goal if step is not None else "Answer their reply." if asked.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": asked.key, "team_prompt": my_templates.with_own(prompts.compose(written[VOICE], written[asked.key], template=template), own_words.get(asked.key) if asked.channel in REPLY_CHANNELS else None),
+        "signal_id": str(asked.signal_id) if asked.signal_id else None, "context": await context_service.for_contact(session, asked.contact_id, now), "avoid": asked.avoid, "writing_rules": writing_store.for_agent(rules, kind, asked.workspace),
+        **learned, "faq_rule": faq_service.FAQ_RULE, "faqs": await faq_service.for_generation(session, asked.workspace, f"{step.goal or ''} {step.ai_instructions or ''}" if step is not None else None),
+    }  # fmt: skip
+
+
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
     request = run.request or {}
-    ids = [uuid.UUID(value) for value in request.get("draft_ids") or []]
-    drafts = (await session.scalars(select(_d).where(_d.id.in_(ids), _d.status == "draft"))).all()
-    if not drafts:
-        raise StudioError("Those drafts have gone since this was queued.")
+    if request.get("mode") == PREVIEW:
+        asked = await draft_preview.asked_of(session, run)
+        if not asked:
+            raise StudioError("That preview has gone since it was asked for.")
+        of = asked[0].workspace
+    else:
+        ids = [uuid.UUID(value) for value in request.get("draft_ids") or []]
+        drafts = (await session.scalars(select(_d).where(_d.id.in_(ids), _d.status == "draft"))).all()
+        if not drafts:
+            raise StudioError("Those drafts have gone since this was queued.")
+        asked, of = [], drafts[0].workspace
+        for draft in drafts:
+            enrollment = await session.get(_e, draft.enrollment_id)
+            sequence = await session.get(SequenceRecord, enrollment.sequence_id) if enrollment else None
+            steprun = await session.get(RunRecord, draft.run_id) if draft.run_id else None
+            step = await session.get(StepRecord, steprun.step_id) if steprun is not None and steprun.step_id else None
+            asked.append(_Asked(
+                id=draft.id, enrollment_id=draft.enrollment_id, contact_id=draft.contact_id, company_id=draft.account_company_id, step_index=draft.step_index, channel=draft.channel, thread=draft.thread, signal_id=draft.signal_id,
+                avoid=(draft.inputs or {}).get("avoid") or [], workspace=draft.workspace, key=prompt_key(draft), step=step, sequence=sequence,
+            ))  # fmt: skip
     rep_id = uuid.UUID(request["rep_id"]) if request.get("rep_id") else None
     rep = await session.get(UserRecord, rep_id) if rep_id else None
     written = await prompts.load_all(session)
     rules = await writing_store.load(session)
     # Which version wrote each one, whatever's active by the time it comes back.
-    active = await prompt_versions.active_map(session, [prompt_key(draft) for draft in drafts])
+    active = await prompt_versions.active_map(session, [one.key for one in asked])
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
     # A rep who switched Personalized on for campaign replies (Sales Library > My templates) has their own wording added.
     own_words = (await my_templates.for_writers(session, [rep_id])).get(rep_id, {}) if rep_id else {}
     items = []
     learned: dict[str, dict[str, list]] = {}
-    for draft in drafts:
-        enrollment = await session.get(_e, draft.enrollment_id)
-        sequence = await session.get(SequenceRecord, enrollment.sequence_id) if enrollment else None
-        steprun = await session.get(RunRecord, draft.run_id) if draft.run_id else None
-        step = await session.get(StepRecord, steprun.step_id) if steprun is not None and steprun.step_id else None
-        template = (sequence.settings or {}).get("general_prompt") if sequence is not None else None
-        key, kind = prompt_key(draft), draft_check.kind_of(draft.channel)
+    for one in asked:
+        kind = draft_check.kind_of(one.channel)
         if kind not in learned:
             learned[kind] = await rep_learning.for_item(session, rep_id, kind)
-        items.append({
-            "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
-            "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": my_templates.with_own(prompts.compose(written[VOICE], written[key], template=template), own_words.get(key) if draft.channel in REPLY_CHANNELS else None),
-            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel), draft.workspace),
-            **learned[kind], "faq_rule": faq_service.FAQ_RULE, "faqs": await faq_service.for_generation(session, draft.workspace, f"{step.goal or ''} {step.ai_instructions or ''}" if step is not None else None),
-        })  # fmt: skip
+        items.append(await _item(session, one, written, rules, own_words, learned[kind], now))
     data = {
         "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
-        **await library_for(session, drafts[0].workspace),
+        **await library_for(session, of),
     }  # fmt: skip
-    return {"mode": request.get("mode"), "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}
+    # The writer is asked for a preview exactly as it is for a step's first draft (a batch of one): that it's a preview is the CRM's to know
+    # (run.request), not the agent's. Not "single": that is a rep's rewrite of a draft that exists.
+    mode = "batch" if request.get("mode") == PREVIEW else request.get("mode")
+    return {"mode": mode, "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}
 
 
 async def library_for(session: AsyncSession, of: str) -> dict[str, Any]:
@@ -197,6 +246,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     """End a run and take in its drafts, once. What a rep has edited since stays theirs, unless they asked for this rewrite."""
     run.status, run.ended_at, run.error = status, now, error
     request = run.request or {}
+    if request.get("mode") == PREVIEW:
+        await draft_preview.take_in(session, run, output, error, now)
+        return
     asked = request.get("mode") == "single"
     written = 0
     raw = (output or {}).get("drafts")

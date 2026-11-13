@@ -1,0 +1,53 @@
+{
+  "id": "rep-real-preview",
+  "title": "Preview what is really written for a prospect",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v5.10-preview",
+  "version": "v5.10-preview",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "See what would really be written for a prospect, from a sequence's Preview.",
+  "learned": [
+    "How to ask the writer for a real prospect",
+    "What the orange notes mean",
+    "That nothing is sent and nobody is added",
+    "That it is an example, with 30 an hour"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a sequence and look at Preview. Until now, picking a real prospect only changed the name and the times, because a step the writer writes has no words of its own to show.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Pick a real prospect in Try it with a real prospect. Each step the writer writes now shows its goal and a button, Write it for them. Write all asks for every such step at once. The writer is the same one that writes your real drafts, given the same things about the person. It takes about a minute, and the step says Writing while you wait.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "When it comes back you see the subject and the words that would be written for that person. If there is little to write from, an orange note says what is thin: no research on their company, nothing known about them beyond name and email, no signals, or an email that cannot be sent to. If the writer declines, its own reason is shown in orange.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "Nobody is added to the campaign, no draft is made and nothing is sent. It is an example: the real draft is written nearer the day it is due and can differ. You can ask the writer 30 times an hour; the preview says how many you have left.",
+      "action": "next"
+    }
+  ]
+}

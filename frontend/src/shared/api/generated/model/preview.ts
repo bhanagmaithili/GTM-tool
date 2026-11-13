@@ -5,9 +5,18 @@
  * OpenAPI spec version: 2
  */
 import type { PreviewItem } from './previewItem';
+import type { PreviewWriteBlocked } from './previewWriteBlocked';
 
 export interface Preview {
   items: PreviewItem[];
   person: string;
+  /** A real prospect was picked, so the writer can be asked for them. */
+  real?: boolean;
+  /** What the writer has little of for this person, shown in orange. */
+  thin?: string[];
   timezone: string;
+  /** Why the writer can't be asked right now. */
+  write_blocked?: PreviewWriteBlocked;
+  /** How many more previews this rep can have written this hour. */
+  writes_left?: number;
 }

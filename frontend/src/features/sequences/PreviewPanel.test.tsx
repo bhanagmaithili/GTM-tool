@@ -1,0 +1,68 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Preview, PreviewItem } from "@/shared/api/generated/model";
+import { PreviewPanel } from "./PreviewPanel";
+
+const api = vi.hoisted(() => ({ preview: vi.fn(), write: vi.fn() }));
+vi.mock("@/shared/api/generated/sequences/sequences", () => ({ previewSequence: api.preview, writeSequencePreview: api.write }));
+vi.mock("./ProspectSearch", () => ({
+  ProspectSearch: ({ onPick }: { onPick: (person: { id: string; name: string }) => void }) => <button onClick={() => onPick({ id: "p1", name: "Dana Lee" })}>Pick Dana</button>,
+}));
+
+const item = (over: Partial<PreviewItem> = {}): PreviewItem => ({ number: 1, kind: "email", drafted: true, goal: "Say hello", written: null, summary: "Email", at: "2026-11-13T10:00:00Z", local: "Fri 13 Nov, 10:00", subject: null, body: null, skipped: null, missing: [], ...over });
+const example: Preview = { person: "Ada Example (an example)", timezone: "UTC", items: [item()], real: false, thin: [], writes_left: 0, write_blocked: null };
+const real = (over: Partial<Preview> = {}): Preview => ({ person: "Dana Lee", timezone: "UTC", items: [item(), item({ number: 2, drafted: false, goal: null, body: "Hi Dana, still worth a call?" })], real: true, thin: ["There's no research on Acme yet, so what's written will be general."], writes_left: 30, write_blocked: null, ...over });
+
+async function pickDana(found: Preview) {
+  api.preview.mockResolvedValueOnce(example).mockResolvedValue(found);
+  render(<PreviewPanel sequenceId="s1" savedAt="t0" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Pick Dana" }));
+  await screen.findByText("See what would really be written for Dana.");
+}
+
+describe("The sequence preview for a real prospect", () => {
+  beforeEach(() => {
+    api.preview.mockReset();
+    api.write.mockReset();
+  });
+
+  it("says a written step needs a real prospect while it shows the example person", async () => {
+    api.preview.mockResolvedValue(example);
+    render(<PreviewPanel sequenceId="s1" savedAt="t0" />);
+    expect(await screen.findByText(/Pick a real prospect to see what it would write/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Write/ })).toBeNull();
+  });
+
+  it("shows what's thin in orange and asks the writer for one step", async () => {
+    await pickDana(real());
+    expect(screen.getByText("There's no research on Acme yet, so what's written will be general.")).toBeTruthy();
+    expect(screen.getByText(/Nobody is added to the campaign and nothing is sent. 30 left this hour./)).toBeTruthy();
+    expect(screen.getByText("Hi Dana, still worth a call?")).toBeTruthy(); // a step with its own words shows them, with no button
+    api.write.mockResolvedValue(real({ items: [item({ written: { status: "writing", asked_at: "2026-11-13T10:00:00Z" } })], writes_left: 29 }));
+    fireEvent.click(screen.getByRole("button", { name: "Write it for Dana" }));
+    await waitFor(() => expect(api.write).toHaveBeenCalledWith("s1", { prospect_id: "p1", numbers: [1], draft: true }));
+    expect(await screen.findByText(/Writing it for Dana/)).toBeTruthy();
+  });
+
+  it("shows the words the writer wrote, as an example", async () => {
+    await pickDana(real({ items: [item({ written: { status: "written", subject: "Quick question, Dana", body: "Hi Dana,\n\nSaw the news about Acme.", asked_at: "2026-11-13T10:00:00Z" } })] }));
+    expect(screen.getByText("Quick question, Dana")).toBeTruthy();
+    expect(screen.getByText(/Saw the news about Acme\./)).toBeTruthy();
+    expect(screen.getByText(/The real draft is written nearer its day and can differ\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Write again" })).toBeTruthy();
+  });
+
+  it("shows the writer's own reason in orange when it declines", async () => {
+    await pickDana(real({ items: [item({ written: { status: "failed", note: "Not written: nothing known about their role.", asked_at: "2026-11-13T10:00:00Z" } })] }));
+    expect(screen.getByText("Not written: nothing known about their role.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask again" })).toBeTruthy();
+  });
+
+  it("can't ask when the writer is off or the hour's previews are used", async () => {
+    await pickDana(real({ write_blocked: "The writer is switched off or has no agent yet.", writes_left: 30 }));
+    expect((screen.getByRole("button", { name: "Write all" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Write it for Dana" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText("The writer is switched off or has no agent yet.").length).toBeGreaterThan(0);
+  });
+});
