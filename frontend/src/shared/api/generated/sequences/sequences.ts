@@ -40,6 +40,7 @@ import type {
   PeoplePage,
   Preview,
   PreviewIn,
+  PreviewTestIn,
   PreviewWriteIn,
   ProspectSequences,
   Publish,
@@ -53,6 +54,7 @@ import type {
   SequenceSummary,
   StatusChange,
   Template,
+  TestSent,
   ToneChange
 } from '.././model';
 
@@ -2251,6 +2253,79 @@ export const usePreviewSequence = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPreviewSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Send test email: one email step, as it reads for this prospect, to your own address only. Nothing goes to the prospect, and nothing is counted or logged.
+ * @summary Send Sequence Test Email
+ */
+export const getSendSequenceTestEmailUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/preview/test-email`
+}
+
+export const sendSequenceTestEmail = async (sequenceId: string,
+    previewTestIn: PreviewTestIn, options?: RequestInit): Promise<TestSent> => {
+  
+  return apiFetch<TestSent>(getSendSequenceTestEmailUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      previewTestIn,)
+  }
+);}
+
+
+
+
+export const getSendSequenceTestEmailMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendSequenceTestEmail>>, TError,{sequenceId: string;data: PreviewTestIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendSequenceTestEmail>>, TError,{sequenceId: string;data: PreviewTestIn}, TContext> => {
+
+const mutationKey = ['sendSequenceTestEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendSequenceTestEmail>>, {sequenceId: string;data: PreviewTestIn}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  sendSequenceTestEmail(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendSequenceTestEmailMutationResult = NonNullable<Awaited<ReturnType<typeof sendSequenceTestEmail>>>
+    export type SendSequenceTestEmailMutationBody = PreviewTestIn
+    export type SendSequenceTestEmailMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Sequence Test Email
+ */
+export const useSendSequenceTestEmail = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendSequenceTestEmail>>, TError,{sequenceId: string;data: PreviewTestIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendSequenceTestEmail>>,
+        TError,
+        {sequenceId: string;data: PreviewTestIn},
+        TContext
+      > => {
+
+      const mutationOptions = getSendSequenceTestEmailMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

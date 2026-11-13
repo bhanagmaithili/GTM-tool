@@ -1,19 +1,19 @@
-import { AlertTriangle, Sparkles, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, Send, Sparkles, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Preview, PreviewItem } from "@/shared/api/generated/model";
-import { previewSequence, writeSequencePreview } from "@/shared/api/generated/sequences/sequences";
+import { previewSequence, sendSequenceTestEmail, writeSequencePreview } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime } from "@/shared/lib/format";
-import { Button, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
+import { Button, ErrorState, Input, Select, Skeleton, toast } from "@/shared/ui";
 import { ProspectSearch, type Picked } from "./ProspectSearch";
 import { KIND_ICON, KIND_LABEL, KIND_TINT } from "./stepCopy";
 
 const POLL_MS = 5_000;
 
 /** What the writer wrote for this step and this person, or where it stands (Rakesh, 13 Nov: "show what is actually written for that prospect"). */
-function Written({ item, name, busy, blocked, left, onWrite }: { item: PreviewItem; name: string; busy: boolean; blocked: string | null; left: number; onWrite: () => void }) {
+function Written({ item, name, busy, blocked, left, onWrite, test }: { item: PreviewItem; name: string; busy: boolean; blocked: string | null; left: number; onWrite: () => void; test?: ReactNode }) {
   const written = item.written;
   const cant = blocked ?? (left <= 0 ? "You've used this hour's previews. Try again later." : null);
   const ask = (label: string) => (
@@ -44,7 +44,10 @@ function Written({ item, name, busy, blocked, left, onWrite }: { item: PreviewIt
           <p className="text-sm whitespace-pre-wrap text-fg">{written.body || "A connection request with no note."}</p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-2xs text-fg-subtle">An example, written {formatDateTime(written.asked_at)}. The real draft is written nearer its day and can differ.</span>
-            {ask("Write again")}
+            <span className="flex flex-wrap gap-1.5">
+              {test}
+              {ask("Write again")}
+            </span>
           </div>
         </>
       )}
@@ -105,6 +108,28 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
       setAsking(false);
     }
   };
+  // Send test email (Rakesh, 13 Nov): the step as it reads for this prospect, to the rep's own address only. The server takes no recipient.
+  const [testFrom, setTestFrom] = useState("");
+  const [testing, setTesting] = useState<number | null>(null);
+  const senders = data?.test_from ?? [];
+  const sendTest = async (number: number) => {
+    if (!personId) return;
+    setTesting(number);
+    try {
+      const went = await sendSequenceTestEmail(sequenceId, { prospect_id: personId, number, from_inbox_id: senders.some((one) => one.inbox_id === testFrom) ? testFrom : null, draft: true });
+      toast.success(went.sent > 1 ? "Test emails sent: A and B" : "Test email sent", { description: `To you, at ${went.to}, from ${went.sent_from}. Nothing went to the prospect.` });
+    } catch (failed) {
+      toast.error(isApiError(failed) ? failed.message : "The test didn't send");
+    } finally {
+      setTesting(null);
+    }
+  };
+  const testButton = (number: number) =>
+    senders.length ? (
+      <Button size="xs" variant="secondary" loading={testing === number} disabled={testing !== null} onClick={() => void sendTest(number)}>
+        <Send aria-hidden /> Send test email
+      </Button>
+    ) : null;
   const firstName = (data?.person ?? "them").split(" ")[0] || "them";
   const left = data?.writes_left ?? 0;
   const thin = data?.thin ?? [];
@@ -140,17 +165,31 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
           <p className="text-sm text-fg">
             For <span className="font-medium">{data.person}</span>, in {data.timezone.replace(/_/g, " ")} time:
           </p>
-          {data.real && data.items.some((item) => item.drafted) ? (
+          {data.real && (data.items.some((item) => item.drafted) || senders.length) ? (
             <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5" data-tour="preview-write">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-fg">See what would really be written for {firstName}.</span>
-                <Button size="sm" variant="primary" disabled={asking || !toWrite.length || Boolean(data.write_blocked) || left < toWrite.length} onClick={() => void write(null)}>
-                  <Sparkles aria-hidden /> Write all
-                </Button>
+                {data.items.some((item) => item.drafted) ? (
+                  <Button size="sm" variant="primary" disabled={asking || !toWrite.length || Boolean(data.write_blocked) || left < toWrite.length} onClick={() => void write(null)}>
+                    <Sparkles aria-hidden /> Write all
+                  </Button>
+                ) : null}
               </div>
               <p className="text-xs text-fg-muted">
                 {data.write_blocked ?? `Nobody is added to the campaign and nothing is sent. ${left} left this hour.`}
               </p>
+              {senders.length ? (
+                <label className="flex flex-wrap items-center gap-2 text-xs text-fg-muted" data-tour="preview-test-from">
+                  Test emails go to you, from
+                  <Select aria-label="Send test emails from" className="h-7 w-auto max-w-full text-xs sm:text-xs" value={testFrom} onChange={(event) => setTestFrom(event.target.value)}>
+                    {senders.map((one) => (
+                      <option key={one.inbox_id ?? "own"} value={one.inbox_id ?? ""}>
+                        {one.email} ({one.kind === "own" ? "your own email" : "outreach inbox"})
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              ) : null}
               {thin.length ? (
                 <ul className="flex flex-col gap-1 text-xs text-warning" aria-label="Little to write from">
                   {thin.map((note) => (
@@ -182,11 +221,12 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
                   {item.body ? <p className="mt-1 line-clamp-[12] text-sm whitespace-pre-wrap text-fg">{item.body}</p> : null}
                   {item.drafted && !item.skipped ? (
                     data.real ? (
-                      <Written item={item} name={firstName} busy={asking} blocked={data.write_blocked ?? null} left={left} onWrite={() => void write([item.number])} />
+                      <Written item={item} name={firstName} busy={asking} blocked={data.write_blocked ?? null} left={left} onWrite={() => void write([item.number])} test={item.kind === "email" ? testButton(item.number) : null} />
                     ) : (
                       <p className="mt-1.5 text-xs text-fg-muted">The writer writes this step for each person.{item.goal ? ` Goal: ${item.goal}` : ""} Pick a real prospect to see what it would write.</p>
                     )
                   ) : null}
+                  {data.real && item.kind === "email" && !item.drafted && !item.skipped && item.body ? <div className="mt-1.5">{testButton(item.number)}</div> : null}
                   {item.missing.length ? (
                     <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                       <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />

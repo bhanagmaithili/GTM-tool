@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PreviewItem } from './previewItem';
+import type { TestFrom } from './testFrom';
 import type { PreviewWriteBlocked } from './previewWriteBlocked';
 
 export interface Preview {
@@ -12,6 +13,8 @@ export interface Preview {
   person: string;
   /** A real prospect was picked, so the writer can be asked for them. */
   real?: boolean;
+  /** Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send. */
+  test_from?: TestFrom[];
   /** What the writer has little of for this person, shown in orange. */
   thin?: string[];
   timezone: string;

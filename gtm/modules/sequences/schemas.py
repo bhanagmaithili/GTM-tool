@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
-from gtm.modules.sequences.preview_schemas import Preview, PreviewIn, PreviewItem, PreviewWriteIn, PreviewWritten  # noqa: F401  (they lived here)
+from gtm.modules.sequences.preview_schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten  # noqa: F401  (they lived here)
 
 Kind = Literal["email", "call", "linkedin", "whatsapp", "task", "instantly"]
 WaitUnit = Literal["business_days", "days", "hours"]

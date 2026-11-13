@@ -12,9 +12,11 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from gtm.modules.sequences import actions, drafts, enroll, manage, service, views
-from gtm.modules.sequences.preview import preview, write as write_preview
+from gtm.modules.outreach.inboxes_api import GoogleMail
+from gtm.modules.outreach.preview_test import TestSent
+from gtm.modules.sequences.preview import preview, test_email as preview_test_email, write as write_preview
 from gtm.modules.sequences.schemas import (
-    DraftEstimate, DraftRequest, DraftSave, EnrollCheck, EnrollCheckIn, EnrollIn, EnrollmentView, LeftOut, LeftOutIn, PeoplePage, Preview, PreviewIn, PreviewWriteIn,
+    DraftEstimate, DraftRequest, DraftSave, EnrollCheck, EnrollCheckIn, EnrollIn, EnrollmentView, LeftOut, LeftOutIn, PeoplePage, Preview, PreviewIn, PreviewTestIn, PreviewWriteIn,
     ProspectSequences, Publish, Results, RunEdit, SendingSettings, SendingView, SequenceCreate, SequenceDetail, SequencePatch,
     SequenceSummary, Template,
 )  # fmt: skip
@@ -191,6 +193,12 @@ async def preview_sequence(sequence_id: uuid.UUID, body: PreviewIn, session: DbS
 async def write_sequence_preview(sequence_id: uuid.UUID, body: PreviewWriteIn, session: DbSession, actor: CurrentActor) -> Preview:
     """Ask the writer for what it would really write for this prospect. Nobody is enrolled; the answers show in the preview within about a minute."""
     return await write_preview(session, actor, sequence_id, body)
+
+
+@router.post("/{sequence_id}/preview/test-email", response_model=TestSent)
+async def send_sequence_test_email(sequence_id: uuid.UUID, body: PreviewTestIn, session: DbSession, actor: CurrentActor, gmail: GoogleMail) -> TestSent:
+    """Send test email: one email step, as it reads for this prospect, to your own address only. Nothing goes to the prospect, and nothing is counted or logged."""
+    return await preview_test_email(session, actor, gmail, sequence_id, body)
 
 
 @router.post("/left-out", response_model=list[LeftOut])

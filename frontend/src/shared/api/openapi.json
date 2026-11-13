@@ -38338,6 +38338,14 @@
             "title": "Real",
             "type": "boolean"
           },
+          "test_from": {
+            "description": "Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.",
+            "items": {
+              "$ref": "#/components/schemas/TestFrom"
+            },
+            "title": "Test From",
+            "type": "array"
+          },
           "thin": {
             "description": "What the writer has little of for this person, shown in orange.",
             "items": {
@@ -38533,6 +38541,47 @@
           "missing"
         ],
         "title": "PreviewItem",
+        "type": "object"
+      },
+      "PreviewTestIn": {
+        "description": "Send test email: the step as written for this prospect, to the rep's own address. There is no recipient to give.",
+        "properties": {
+          "draft": {
+            "default": true,
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "from_inbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the rep's outreach inboxes or aliases. Empty: their own mailbox.",
+            "title": "From Inbox Id"
+          },
+          "number": {
+            "description": "The step's number.",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "number"
+        ],
+        "title": "PreviewTestIn",
         "type": "object"
       },
       "PreviewWriteIn": {
@@ -55452,6 +55501,44 @@
         "title": "TestDigestSent",
         "type": "object"
       },
+      "TestFrom": {
+        "description": "An address of the rep's a test email can go from.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "inbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the rep's own mailbox.",
+            "title": "Inbox Id"
+          },
+          "kind": {
+            "enum": [
+              "own",
+              "mailbox",
+              "alias"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inbox_id",
+          "email",
+          "kind"
+        ],
+        "title": "TestFrom",
+        "type": "object"
+      },
       "TestMailSent": {
         "properties": {
           "sent_from": {
@@ -55469,6 +55556,30 @@
           "sent_from"
         ],
         "title": "TestMailSent",
+        "type": "object"
+      },
+      "TestSent": {
+        "properties": {
+          "sent": {
+            "description": "How many emails went: two when the step has an A and a B.",
+            "title": "Sent",
+            "type": "integer"
+          },
+          "sent_from": {
+            "title": "Sent From",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "sent_from",
+          "sent"
+        ],
+        "title": "TestSent",
         "type": "object"
       },
       "TheirTime": {
@@ -88036,6 +88147,60 @@
           }
         },
         "summary": "Preview Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/preview/test-email": {
+      "post": {
+        "description": "Send test email: one email step, as it reads for this prospect, to your own address only. Nothing goes to the prospect, and nothing is counted or logged.",
+        "operationId": "send_sequence_test_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Sequence Test Email",
         "tags": [
           "sequences"
         ]

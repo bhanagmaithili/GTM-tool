@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.outreach.preview_test import TestFrom
 from gtm.platform.types import UtcDatetime
 
 
@@ -55,3 +56,13 @@ class Preview(BaseModel):
     thin: list[str] = Field(default_factory=list, description="What the writer has little of for this person, shown in orange.")
     writes_left: int = Field(0, description="How many more previews this rep can have written this hour.")
     write_blocked: str | None = Field(None, description="Why the writer can't be asked right now.")
+    test_from: list[TestFrom] = Field(default_factory=list, description="Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.")
+
+
+class PreviewTestIn(BaseModel):
+    """Send test email: the step as written for this prospect, to the rep's own address. There is no recipient to give."""
+
+    prospect_id: uuid.UUID
+    number: int = Field(ge=1, le=200, description="The step's number.")
+    from_inbox_id: uuid.UUID | None = Field(None, description="One of the rep's outreach inboxes or aliases. Empty: their own mailbox.")
+    draft: bool = True
