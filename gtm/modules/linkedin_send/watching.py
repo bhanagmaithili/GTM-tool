@@ -15,11 +15,11 @@ import re
 import uuid
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
-from gtm.modules.linkedin_send.matcher import Matcher
+from gtm.modules.linkedin_send.matcher import MAX_SUGGESTED, Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.read_schemas import MonitorConversation, WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedEvent, ObservedResult, SweepBody, SweepResult
@@ -229,6 +229,28 @@ async def _connected_by_thread(session: AsyncSession, contact: ProspectRecord, r
     await events._next_message_due(session, contact, rep_id, now)
 
 
+async def _by_name_queue(session: AsyncSession, rep_id: uuid.UUID, matcher: Matcher, conversation: MonitorConversation, row_key: str | None, now: datetime) -> tuple[uuid.UUID | None, bool]:
+    """(person, True) when the row's name is exactly one person's among the rep's open steps, that step is a message step the fit-hold has not stopped, and the thread shows a message the rep sent since it was made."""
+    people = await matcher.steps_by_name(conversation.person_name)
+    seen_at = when(conversation.observed_at, now)
+    if len(people) > 1:
+        if row_key and len(people) <= MAX_SUGGESTED:
+            for contact_id in people:
+                await suggestions.suggest(session, rep_id, contact_id, row_key, "message", seen_at.date(), now)
+        return None, False
+    if len(people) != 1:
+        return None, False
+    contact_id, (made, is_message) = next(iter(people.items()))
+    draft = await _open_step(session, rep_id, contact_id, "message") if is_message else None
+    if draft is None or await fit_hold.note_of(session, draft.enrollment_id):
+        return None, False
+    if not (any((t or "").strip() for t in conversation.new_sent) and seen_at >= made) and await sent_since_step(session, rep_id, contact_id, conversation, now) is None:
+        return None, False
+    if row_key:  # the one find() made for this exact name is not a question any more
+        await session.execute(delete(suggestions._S).where(suggestions._S.rep_user_id == rep_id, suggestions._S.address_key == row_key[:500], suggestions._S.status == "pending"))
+    return contact_id, True
+
+
 async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, now: datetime) -> MonitorResult:
     rep = await heard(session, rep_id, now)
     rep.monitor_last_at = now
@@ -239,23 +261,23 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     logged: list[Row] = []
     seen_in_post: set[uuid.UUID] = set()
     for conversation in body.conversations:
-        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
-        by_name = None
         name_matched = False
         row_key = person_key(conversation.person_url)
-        if found is None and reads.public_not_available(conversation.person_url, conversation.person_url_kind) and not (row_key and await suggestions.open_or_dismissed(session, rep_id, row_key)):
-            # A member-id conversation: the one person with an open message step for this rep who has this exact name, and only if the rep has sent something since the step was made.
-            # Never when a suggestion for this row is open or was answered No: the rep's answer decides (and a name alone never settles a connect).
-            by_name = await matcher.message_step_by_name(conversation.person_name)
-            if by_name is not None and any((text or "").strip() for text in conversation.new_sent) and when(conversation.observed_at, now) >= by_name[1]:
-                found = by_name[0]
-                name_matched = True
+        held_before = False  # a suggestion for this row that was open or answered No BEFORE this read: the rep's answer decides (find() below may add its own, which must not block)
+        if reads.public_not_available(conversation.person_url, conversation.person_url_kind) and row_key:
+            held_before = await suggestions.open_or_dismissed(session, rep_id, row_key)
+        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
+        if found is None and not held_before and reads.public_not_available(conversation.person_url, conversation.person_url_kind):
+            # A member-id conversation (13 Nov, Rakesh): when its name is the full name of exactly one person with an open step for this rep, no company needed, it is them, but only for a
+            # message step and only when the rep has sent a message since that step was made. Two or more people with the name: never settled, a suggestion for the rep. A group thread: never.
+            found, name_matched = await _by_name_queue(session, rep_id, matcher, conversation, row_key, now)
+            matcher.reason = "by_name_queue" if name_matched else matcher.reason
         # Metadata only: never a message's text, preview or label.
         directions = [(message.direction or "").lower() for message in conversation.messages]
         payload = {"name": text(conversation.person_name), "address": text(conversation.person_url), "headline": text(conversation.headline), "person_url_kind": text(conversation.person_url_kind), "observed_at": text(conversation.observed_at),
                    "messages": len(conversation.messages), "inbound": sum(1 for d in directions if d in ("in", "inbound", "received", "them")), "outbound": sum(1 for d in directions if d in ("out", "outbound", "sent", "me")),
                    "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "thread": thread_shape(conversation.thread_url)}  # fmt: skip
-        verdict, detail = verdict_of(found, "step_name" if name_matched else matcher.reason, seen_in_post)
+        verdict, detail = verdict_of(found, matcher.reason, seen_in_post)
         logged.append(Row(payload, verdict, detail, found, "conversation"))
         if found is None:
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
@@ -270,7 +292,7 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
         if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, found, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1
-        elif not name_matched and (sent_on := await sent_since_step(session, rep_id, found, conversation, now)) is not None and await confirm_step(session, rep_id, found, "message", "monitor", sent_on, now):
+        elif (sent_on := await sent_since_step(session, rep_id, found, conversation, now)) is not None and await confirm_step(session, rep_id, found, "message", "monitor", sent_on, now):
             result.cleared += 1  # an older message in the thread, sent since the step was made: the step's own touch is logged first, so the backfilled one below adds none
         if contact is not None and not name_matched and (conversation.messages or conversation.new_sent):
             await _connected_by_thread(session, contact, rep_id, when(conversation.observed_at, now), now)

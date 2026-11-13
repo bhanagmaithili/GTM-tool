@@ -41,6 +41,19 @@ def name_tokens(value: object) -> list[str]:
     return words
 
 
+_GROUP_SPLIT = re.compile(r"\s+and\s+|\s*[&+,;/]\s*", re.I)
+
+
+def looks_like_group(value: object) -> bool:
+    """A group thread's title ('Dana Lee, Omar Khan' or 'Dana Lee and 2 others'): two or more parts that are each a name. A credential after a comma ('Dana Lee, PhD') is not a part."""
+    raw = _PARENS.sub(" ", str(value or ""))
+    parts = [part for part in _GROUP_SPLIT.split(raw) if part.strip()]
+    if len(parts) < 2:
+        return False
+    namey = [part for part in parts if len([w for w in _plain(part).split() if w not in SUFFIXES]) >= 1 and not set(_plain(part).split()) <= SUFFIXES]
+    return len(namey) >= 2 or bool(re.search(r"\band\s+\d+\s+others?\b", raw, re.I))
+
+
 def normalize_person_name(value: object) -> str:
     return " ".join(name_tokens(value))
 

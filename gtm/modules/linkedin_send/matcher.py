@@ -224,16 +224,25 @@ class Matcher:
         self.by_name += 1
         return person.id
 
-    async def message_step_by_name(self, name: str | None) -> tuple[uuid.UUID, datetime] | None:
-        """For a conversation whose address is a member id: the one prospect with an open LinkedIn message step for this rep whose exact name it is, and when that step was made.
-        Not exactly one such person, or no name: no match. Nothing is saved on the prospect (a member id is never kept)."""
-        who = person_name(name)
-        if not who:
-            return None
+    async def steps_by_name(self, name: str | None) -> dict[uuid.UUID, tuple[datetime, bool]]:
+        """For a conversation whose address is a member id (13 Nov, Rakesh): every person with an open LinkedIn step for this rep whose first and last name (after the usual
+        clean-up: case, accents, punctuation, emoji, credentials) are this name's. Each maps to (when their earliest open step was made, whether it is a message step).
+        No company or headline is asked for. Nothing is saved on the prospect (a member id is never kept)."""
+        tokens = names.name_tokens(name)
+        if len(tokens) < 2 or len(tokens[-1]) < 2 or names.looks_like_group(name):
+            return {}
         rows = (await self.session.execute(
-            select(ProspectRecord.id, ProspectRecord.first_name, ProspectRecord.last_name, OutreachDraftRecord.created_at)
+            select(ProspectRecord.id, ProspectRecord.first_name, ProspectRecord.last_name, OutreachDraftRecord.created_at, OutreachDraftRecord.channel)
             .join(OutreachDraftRecord, OutreachDraftRecord.contact_id == ProspectRecord.id).join(EnrollmentRecord, EnrollmentRecord.id == OutreachDraftRecord.enrollment_id)
-            .where(EnrollmentRecord.sender_id == self.rep_id, OutreachDraftRecord.channel.in_(("linkedin_message", "reply_linkedin")), OutreachDraftRecord.status.in_(OPEN_STATES))
+            .where(EnrollmentRecord.sender_id == self.rep_id, OutreachDraftRecord.channel.in_(("linkedin_message", "reply_linkedin", "linkedin_connect")), OutreachDraftRecord.status.in_(OPEN_STATES))
+            .order_by(OutreachDraftRecord.created_at)
         )).all()  # fmt: skip
-        mine = {contact_id: made for contact_id, first, last, made in rows if person_name(f"{first or ''} {last or ''}") == who}
-        return next(iter(mine.items())) if len(mine) == 1 else None
+        found: dict[uuid.UUID, tuple[datetime, bool]] = {}
+        for contact_id, first, last, made, channel in rows:
+            theirs = names.name_tokens(f"{first or ''} {last or ''}")
+            if len(theirs) < 2 or (theirs[0], theirs[-1]) != (tokens[0], tokens[-1]):
+                continue
+            is_message = channel != "linkedin_connect"
+            if contact_id not in found or (is_message and not found[contact_id][1]):  # earliest step first; a message step is preferred over a connect one
+                found[contact_id] = (made, is_message)
+        return found
