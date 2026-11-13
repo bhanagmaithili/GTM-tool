@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ data: null as unknown, params: [] as unknown[] }
 
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("./LinkedInSuggestionsBanner", () => ({ LinkedInSuggestionsBanner: () => null }));
 vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null }));
 vi.mock("@/features/tasks/useTaskWork", () => ({ useTaskWork: () => ({ setCall: vi.fn(), setTouch: vi.fn() }) }));
 vi.mock("@/features/dealcycle/DealCycleTab", () => ({ DealCycleTab: () => null }));

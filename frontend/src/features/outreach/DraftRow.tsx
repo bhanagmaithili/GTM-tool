@@ -59,6 +59,8 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   const fitHeld = isHeld(card);
   // A LinkedIn step for someone with no profile address can't be opened or matched: say so on the row, where the name link goes to their page to add it.
   const noAddress = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && !card.contact.linkedin_url && !card.contact.thread_url;
+  // A Sales Navigator address can't be matched to a public profile; Watchtower links it when the rep opens the profile once.
+  const salesNav = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && /\/sales\//.test(card.contact.linkedin_url ?? "") && !/\/in\//.test(card.contact.linkedin_url ?? "");
   const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
   return (
     <li ref={row}>
@@ -100,6 +102,11 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {noAddress ? (
               <Tooltip content="There's no LinkedIn profile on file for them, so Open link and Watchtower have nothing to open. Open their page and add it.">
                 <Badge tone="warning">No LinkedIn address: add it</Badge>
+              </Tooltip>
+            ) : null}
+            {salesNav ? (
+              <Tooltip content="Their stored address is a Sales Navigator page, which LinkedIn reads can't be matched by. When you open their normal LinkedIn profile once, Watchtower links the two.">
+                <Badge tone="warning">Sales Navigator address: open their profile once to link it</Badge>
               </Tooltip>
             ) : null}
             {card.send_after && !card.sent_at && (card.status === "approved" || card.status === "scheduled") ? <Badge tone="info">Scheduled</Badge> : null}

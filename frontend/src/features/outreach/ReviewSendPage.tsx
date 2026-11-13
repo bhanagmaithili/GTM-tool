@@ -29,6 +29,7 @@ import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
 import { useScrollToHash } from "./useScrollToHash";
+import { LinkedInSuggestionsBanner } from "./LinkedInSuggestionsBanner";
 import { WaitingHeldList, WaitingSummaryLine } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -213,6 +214,7 @@ export default function ReviewSendPage() {
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
+        {tab !== "cycle" && !repId ? <LinkedInSuggestionsBanner onAnswered={refresh} /> : null}
         {data && tab !== "cycle" ? <SectionNav sections={reviewSections(data)} /> : null}
         {tab === "cycle" ? <DealCycleTab repId={repId} onOpenProspecting={() => setTab("prospecting")} /> : null}
         {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}

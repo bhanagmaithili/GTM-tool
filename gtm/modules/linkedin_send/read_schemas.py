@@ -17,6 +17,7 @@ class _Lenient(BaseModel):
 class ObservedEvent(_Lenient):
     kind: str | None = Field(None, description="connect_pending: the Pending flip on the rep's profile tab. Anything else is counted and ignored.")
     linkedin_url: str | None = None
+    public_url: str | None = Field(None, max_length=2000, description="The public /in/ address of the same person, when linkedin_url is a Sales Navigator lead. Used to learn the lead address for this rep. Never stored on the prospect.")
     person_name: str | None = Field(None, validation_alias=AliasChoices("person_name", "name"), description="Used only to match a prospect with no usable /in/ address, with their company in the headline. Never stored. Sent as name or person_name.")
     headline: str | None = Field(None, description="Never stored.")
     observed_at: str | None = None

@@ -90,6 +90,20 @@ class Matcher:
         self._asked |= every
         self._learned = await suggestions.learned_for(self.session, self.rep_id, every)
 
+    async def learn_lead(self, lead_url: str | None, public_url: str | None, now: datetime) -> bool:
+        """A Sales Navigator lead address seen together with the same person's public /in/ address: the prospect the public address matches is learned
+        for the lead address, so later reads by the lead address match. Nothing without an exact public address match; nothing changes if the lead is already learned."""
+        key = person_key(lead_url)
+        if not key or not key.startswith("/sales/lead/") or public_address(public_url) is None:
+            return False
+        if key in self._learned:
+            return False
+        found = await self.find(public_url, None, None)
+        if found is None or self.reason != "address":
+            return False
+        await self._learn(key, found, "sales_nav", now)
+        return True
+
     async def _own_people(self) -> dict[str, list[Person]]:
         """The rep's own people by last name: anyone they have an enrollment, a touch or a LinkedIn link with, or own."""
         if self._own is None:
