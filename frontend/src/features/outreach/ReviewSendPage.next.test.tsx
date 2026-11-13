@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({ tone: vi.fn(async () => ({ ran: true, flags: [],
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 // The call screen's Save & next, as Review & send sets it up.
-vi.mock("./LinkedInSuggestionsBanner", () => ({ LinkedInSuggestionsBanner: () => null }));
+vi.mock("./LinkedInSuggestions", () => ({ LinkedInSuggestions: () => null, useSuggestionCount: () => 0 })); // prettier-ignore
 vi.mock("@/features/tasks/TaskWork", () => ({
   TaskWork: ({ next, onAdvance }: { next?: { id: string; label?: string } | null; onAdvance?: (id: string) => void }) => (next && onAdvance ? <button onClick={() => onAdvance(next.id)}>{next.label}</button> : null),
 }));

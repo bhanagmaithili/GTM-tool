@@ -62,7 +62,34 @@ export function useStepAction() {
 /** What a read showed: a pending invitation, a connection, or a conversation. */
 export type SuggestionKind = "invite" | "connected" | "message";
 
-/** A LinkedIn row that may be this CRM person, for the rep to confirm. Only the CRM's name and company, never what LinkedIn showed. */
+/** What Watchtower read on LinkedIn for a suggestion (kept only while the question is open). */
+export interface SuggestionRead {
+  name: string | null;
+  headline: string | null;
+  company: string | null;
+  /** Only a public /in/<slug> address gives a link. */
+  linkedin_url: string | null;
+  kind_label: string;
+  seen_on: string | null;
+}
+
+/** Who in the CRM it may be. */
+export interface SuggestionCrm {
+  id: string;
+  name: string;
+  title: string | null;
+  company: string | null;
+  account_id: string | null;
+  crm_path: string;
+  linkedin_url: string | null;
+}
+
+export interface SuggestionWhy {
+  name_matches: boolean;
+  company_matches: boolean;
+}
+
+/** A LinkedIn row that may be this CRM person, for the rep to confirm: both sides of the guess. */
 export interface Suggestion {
   id: string;
   contact_id: string;
@@ -71,6 +98,9 @@ export interface Suggestion {
   kind: SuggestionKind;
   seen_on: string | null;
   first_seen_at: string;
+  read: SuggestionRead;
+  crm: SuggestionCrm;
+  why: SuggestionWhy;
 }
 
 const SUGGESTIONS = "/api/v2/linkedin-send/suggestions";

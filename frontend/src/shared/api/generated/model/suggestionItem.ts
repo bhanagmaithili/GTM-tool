@@ -5,18 +5,24 @@
  * OpenAPI spec version: 2
  */
 import type { SuggestionItemCompany } from './suggestionItemCompany';
+import type { CrmSide } from './crmSide';
 import type { SuggestionItemKind } from './suggestionItemKind';
+import type { ReadSide } from './readSide';
 import type { SuggestionItemSeenOn } from './suggestionItemSeenOn';
+import type { WhySide } from './whySide';
 
 export interface SuggestionItem {
   company?: SuggestionItemCompany;
   contact_id: string;
+  crm: CrmSide;
   first_seen_at: string;
   id: string;
   /** What the read showed: a pending invitation, a connection, or a conversation. */
   kind: SuggestionItemKind;
-  /** The CRM person's name, never what LinkedIn showed. */
+  /** The CRM person's name. */
   name: string;
+  read: ReadSide;
   /** The day it happened as far as LinkedIn said, else the day it was first read. */
   seen_on?: SuggestionItemSeenOn;
+  why: WhySide;
 }

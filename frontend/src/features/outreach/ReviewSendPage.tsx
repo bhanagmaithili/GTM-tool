@@ -29,7 +29,7 @@ import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
 import { useScrollToHash } from "./useScrollToHash";
-import { LinkedInSuggestionsBanner } from "./LinkedInSuggestionsBanner";
+import { LinkedInSuggestions, useSuggestionCount } from "./LinkedInSuggestions";
 import { WaitingHeldList, WaitingSummaryLine } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -67,6 +67,7 @@ export default function ReviewSendPage() {
   // A link to someone's draft opens it, ready to read. A rep still approves it.
   const linked = params.get("draft");
   const [repId, setRepId] = useState<string | undefined>(params.get("rep") ?? undefined);
+  const confirmCount = useSuggestionCount() * Number(!repId); // the rep's own "Is this them?" questions: not shown while looking at someone else's page
   // Every few seconds while a LinkedIn step waits for Watchtower to confirm it, otherwise as before.
   const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: (state) => reviewPollInterval(state.state.data) } });
   const data = query.data;
@@ -186,7 +187,7 @@ export default function ReviewSendPage() {
     />
   );
 
-  const nothing = data && !data.reply_decisions.length && !personalPauses(data.paused).length && !waitingForReview(data.paused, data.holds ?? []) && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
+  const nothing = data && !data.reply_decisions.length && !personalPauses(data.paused).length && !waitingForReview(data.paused, data.holds ?? []) && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length && !confirmCount;
   return (
     <Page>
       <PageHeader
@@ -214,8 +215,7 @@ export default function ReviewSendPage() {
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
-        {tab !== "cycle" && !repId ? <LinkedInSuggestionsBanner onAnswered={refresh} /> : null}
-        {data && tab !== "cycle" ? <SectionNav sections={reviewSections(data)} /> : null}
+        {data && tab !== "cycle" ? <SectionNav sections={reviewSections(data, confirmCount)} /> : null}
         {tab === "cycle" ? <DealCycleTab repId={repId} onOpenProspecting={() => setTab("prospecting")} /> : null}
         {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}
         {tab === "cycle" ? null : query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
@@ -252,7 +252,7 @@ export default function ReviewSendPage() {
               <section aria-label="Confirmed" className="flex flex-col gap-1 rounded-md bg-success-soft px-3 py-2 text-sm">
                 {justConfirmed.map((card) => (
                   <p key={card.id} className="text-fg">
-                    <span className="font-medium text-success">Confirmed ✓</span> <PersonLink id={card.contact.id} name={card.contact.name} />: {clockLine(card)}
+                    <span className="font-medium text-success">Confirmed ✓</span> <PersonLink id={card.contact.id} name={card.contact.name} linkedinUrl={card.contact.linkedin_url} />: {clockLine(card)}
                   </p>
                 ))}
               </section>
@@ -273,7 +273,8 @@ export default function ReviewSendPage() {
             <Section id="review-approved-section" title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
             </Section>
-            <Section id="review-watchtower-section" title="To send on LinkedIn" count={data.waiting_for_watchtower?.length ?? 0} hint="Open each one on LinkedIn and send it yourself, then press Mark sent. Watchtower checks that it went." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
+            <Section id="review-watchtower-section" title="To send on LinkedIn" count={(data.waiting_for_watchtower?.length ?? 0) + confirmCount} hint="Open each one on LinkedIn and send it yourself, then press Mark sent. Watchtower checks that it went." tour="review-watchtower" action={data.waiting_for_watchtower?.length ? <SendBackAll count={data.waiting_for_watchtower.length} /> : null}>
+              {repId ? null : <LinkedInSuggestions onAnswered={refresh} />}
               {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
             <Section id="review-upcoming-section" title="Upcoming" count={data.upcoming.length}>

@@ -1442,7 +1442,7 @@ export const useSaveLinkedinSendSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * "Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. No name or text from LinkedIn.
+ * "Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. Each carries what Watchtower read (kept only while the question is open) and the CRM person.
  * @summary Get Linkedin Suggestions
  */
 export const getGetLinkedinSuggestionsUrl = () => {

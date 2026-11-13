@@ -1,4 +1,4 @@
-"""What a rep's reads taught the CRM about who is who (Rakesh, 12 Nov 2026). Addresses and ids only: never a name, headline or any text from LinkedIn."""
+"""What a rep's reads taught the CRM about who is who (Rakesh, 12 Nov 2026). Addresses and ids only, except an OPEN suggestion, which keeps the name, headline and company the read showed until the rep answers (13 Nov)."""
 from __future__ import annotations
 
 import uuid
@@ -38,3 +38,6 @@ class LinkedInSuggestionRecord(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime)
     status: Mapped[str] = mapped_column(String(8), default="pending")  # pending, yes or no
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    read_name: Mapped[str | None] = mapped_column(String(200))  # what the read showed; kept only while the suggestion is pending, cleared on Yes or No
+    read_headline: Mapped[str | None] = mapped_column(String(200))
+    read_company: Mapped[str | None] = mapped_column(String(200))
