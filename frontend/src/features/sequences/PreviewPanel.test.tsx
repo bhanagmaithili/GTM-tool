@@ -4,15 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Preview, PreviewItem } from "@/shared/api/generated/model";
 import { PreviewPanel } from "./PreviewPanel";
 
-const api = vi.hoisted(() => ({ preview: vi.fn(), write: vi.fn() }));
-vi.mock("@/shared/api/generated/sequences/sequences", () => ({ previewSequence: api.preview, writeSequencePreview: api.write }));
+const api = vi.hoisted(() => ({ preview: vi.fn(), write: vi.fn(), test: vi.fn() }));
+vi.mock("@/shared/api/generated/sequences/sequences", () => ({ previewSequence: api.preview, writeSequencePreview: api.write, sendSequenceTestEmail: api.test }));
 vi.mock("./ProspectSearch", () => ({
   ProspectSearch: ({ onPick }: { onPick: (person: { id: string; name: string }) => void }) => <button onClick={() => onPick({ id: "p1", name: "Dana Lee" })}>Pick Dana</button>,
 }));
 
 const item = (over: Partial<PreviewItem> = {}): PreviewItem => ({ number: 1, kind: "email", drafted: true, goal: "Say hello", written: null, summary: "Email", at: "2026-11-13T10:00:00Z", local: "Fri 13 Nov, 10:00", subject: null, body: null, skipped: null, missing: [], ...over });
 const example: Preview = { person: "Ada Example (an example)", timezone: "UTC", items: [item()], real: false, thin: [], writes_left: 0, write_blocked: null };
-const real = (over: Partial<Preview> = {}): Preview => ({ person: "Dana Lee", timezone: "UTC", items: [item(), item({ number: 2, drafted: false, goal: null, body: "Hi Dana, still worth a call?" })], real: true, thin: ["There's no research on Acme yet, so what's written will be general."], writes_left: 30, write_blocked: null, ...over });
+const real = (over: Partial<Preview> = {}): Preview => ({ person: "Dana Lee", timezone: "UTC", items: [item(), item({ number: 2, drafted: false, goal: null, body: "Hi Dana, still worth a call?" })], real: true, thin: ["There's no research on Acme yet, so what's written will be general."], writes_left: 30, write_blocked: null, test_from: [], ...over });
 
 async function pickDana(found: Preview) {
   api.preview.mockResolvedValueOnce(example).mockResolvedValue(found);
@@ -25,6 +25,8 @@ describe("The sequence preview for a real prospect", () => {
   beforeEach(() => {
     api.preview.mockReset();
     api.write.mockReset();
+    api.test.mockReset();
+    api.test.mockResolvedValue({ to: "ada@beacon.li", sent_from: "ada@beacon.li", sent: 1 });
   });
 
   it("says a written step needs a real prospect while it shows the example person", async () => {
@@ -64,5 +66,41 @@ describe("The sequence preview for a real prospect", () => {
     expect((screen.getByRole("button", { name: "Write all" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Write it for Dana" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText("The writer is switched off or has no agent yet.").length).toBeGreaterThan(0);
+  });
+
+  describe("Send test email", () => {
+    const senders = [
+      { inbox_id: null, email: "ada@beacon.li", kind: "own" as const },
+      { inbox_id: "i1", email: "ada@trybeacon.co", kind: "mailbox" as const },
+    ];
+    const written = item({ written: { status: "written", subject: "Quick question, Dana", body: "Hi Dana", asked_at: "2026-11-13T10:00:00Z" } });
+    const ownWords = item({ number: 2, drafted: false, goal: null, subject: "A question", body: "Hi Dana, still worth a call?" });
+
+    it("sends a written step and a step with its own words to the rep, from their own email by default", async () => {
+      await pickDana(real({ items: [written, ownWords], test_from: senders }));
+      expect((screen.getByLabelText("Send test emails from") as HTMLSelectElement).value).toBe("");
+      const buttons = screen.getAllByRole("button", { name: "Send test email" });
+      expect(buttons).toHaveLength(2);
+      fireEvent.click(buttons[1]);
+      await waitFor(() => expect(api.test).toHaveBeenCalledWith("s1", { prospect_id: "p1", number: 2, from_inbox_id: null, draft: true }));
+    });
+
+    it("sends from the outreach inbox the rep picks", async () => {
+      await pickDana(real({ items: [written], test_from: senders }));
+      fireEvent.change(screen.getByLabelText("Send test emails from"), { target: { value: "i1" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send test email" }));
+      await waitFor(() => expect(api.test).toHaveBeenCalledWith("s1", { prospect_id: "p1", number: 1, from_inbox_id: "i1", draft: true }));
+    });
+
+    it("offers no test until the step is written, for a step that isn't an email, or with nowhere to send from", async () => {
+      await pickDana(real({ items: [item(), item({ number: 2, kind: "linkedin", written: { status: "written", body: "Hi", asked_at: "2026-11-13T10:00:00Z" } })], test_from: senders }));
+      expect(screen.queryByRole("button", { name: "Send test email" })).toBeNull();
+    });
+
+    it("has no test button when the rep has no mailbox that can send", async () => {
+      await pickDana(real({ items: [written, ownWords], test_from: [] }));
+      expect(screen.queryByRole("button", { name: "Send test email" })).toBeNull();
+      expect(screen.queryByLabelText("Send test emails from")).toBeNull();
+    });
   });
 });

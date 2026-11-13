@@ -8,17 +8,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import draft_preview
+from gtm.integrations.gmail import Gmail
+from gtm.modules.outreach import draft_preview, preview_test
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import SequenceRecord, StepRecord
-from gtm.modules.sequences.schemas import Preview, PreviewIn, PreviewItem, PreviewWriteIn, PreviewWritten
+from gtm.modules.sequences.schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten
 from gtm.modules.sequences.service import get, summarize
 from gtm.modules.sequences.vocabulary import CONDITIONS
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
+
+
+def _values(contact: ProspectRecord | None, account: AccountRecord | None, actor: Actor) -> dict[str, str]:
+    return values_for(first_name=contact.first_name if contact else "Ada", last_name=contact.last_name if contact else "Example",
+                      title=contact.title if contact else "Head of Operations", company=account.name if account else "Example Co",
+                      sender_name=actor.name)  # fmt: skip
 
 
 def _version_of(sequence: SequenceRecord, draft: bool) -> uuid.UUID | None:
@@ -70,9 +77,7 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     tz_name = (contact.timezone if contact else None) or conf["workspace_timezone"]
     tz = timing.zone(tz_name, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, tz_name)
-    values = values_for(first_name=contact.first_name if contact else "Ada", last_name=contact.last_name if contact else "Example",
-                        title=contact.title if contact else "Head of Operations", company=account.name if account else "Example Co",
-                        sender_name=actor.name)  # fmt: skip
+    values = _values(contact, account, actor)
     base = (body.start_at.astimezone(timing.UTC).replace(tzinfo=None) if body.start_at and body.start_at.tzinfo else body.start_at) or engine.now_utc()
     # What the writer wrote for them when this rep asked, for the steps it writes.
     wrote = await draft_preview.for_steps(session, actor.user_id, contact.id, [step.id for step in steps], now) if real else {}
@@ -113,4 +118,35 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     thin = draft_preview.thin(contact, account, await context_service.for_contact(session, contact.id, now)) if any(item.drafted for item in items) else []
     return Preview(
         person=person, timezone=tz_name, items=items, real=True, thin=thin, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
+        test_from=await preview_test.choices(session, actor) if any(item.kind == "email" and not item.skipped for item in items) else [],
     )  # fmt: skip
+
+
+async def test_email(session: AsyncSession, actor: Actor, gmail: Gmail, sequence_id: uuid.UUID, body: PreviewTestIn) -> preview_test.TestSent:
+    """Send test email (Rakesh, 13 Nov): this email step, as it reads for this prospect, to the rep's own address and nowhere else. What the writer
+    wrote for them, or the step's own words filled in; a step with an A and a B sends both, so they can be compared."""
+    seen = await preview(session, actor, sequence_id, PreviewIn(prospect_id=body.prospect_id, draft=body.draft))
+    item = next((one for one in seen.items if one.number == body.number), None)
+    if item is None or item.kind != "email":
+        raise Unprocessable("A test email is for an email step.")
+    if item.skipped:
+        raise Unprocessable(item.skipped)
+    sequence = await get(session, actor, sequence_id)
+    step = (await engine.steps_of(session, _version_of(sequence, body.draft)))[body.number - 1]
+    subject = item.subject or "(no subject yet)"
+    if item.drafted:
+        if item.written is None or item.written.status != "written" or not (item.written.body or "").strip():
+            raise Unprocessable("Have it written for them first, then send the test.")
+        mails = [("Test", item.written.subject or subject, item.written.body or "")]
+    else:
+        if not (item.body or "").strip():
+            raise Unprocessable("This step has no words yet.")
+        other = step.variant_b if isinstance(step.variant_b, dict) and (step.variant_b.get("subject") or step.variant_b.get("body")) else None
+        mails = [("Test A" if other else "Test", subject, item.body or "")]
+        if other:
+            contact = await session.get(ProspectRecord, body.prospect_id)
+            account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
+            values = _values(contact, account, actor)
+            mails.append(("Test B", render(other.get("subject"), values)[0] or subject, render(other.get("body") or step.body, values)[0]))
+    about = f"This is a test of step {body.number} of {sequence.name}, as it reads for {seen.person}. Only you got it: nothing went to them."
+    return await preview_test.send(session, actor, gmail, mails, from_inbox_id=body.from_inbox_id, about=about, now=utc_now_naive())

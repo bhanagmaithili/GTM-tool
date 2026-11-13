@@ -1,0 +1,53 @@
+{
+  "id": "rep-preview-test-email",
+  "title": "Send yourself a test of a sequence email",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v5.11-test-email",
+  "version": "v5.11-test-email",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Send yourself a step's email as it reads for a real prospect.",
+  "learned": [
+    "Where Send test email is",
+    "That it only ever goes to you",
+    "How to choose where it goes from",
+    "That an A and B step sends both"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a sequence's Preview and pick a real prospect. On a step with its own words, and on a step the writer writes once you have had it written for them, there is now Send test email.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "It sends that email, exactly as it reads for that prospect, to your own address. There is nowhere to type another address, so it can never go to the prospect. The subject starts with [Test], and the first line says which step and which prospect it was written for.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Above the steps, Test emails go to you, from lets you choose: your own email to start with, or one of your outreach inboxes or aliases, to see it from the address a real one would use. An inbox that is warming up, paused or disconnected is not offered.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "A test is not a draft and not part of a campaign. It is not on the prospect's timeline, it does not count on an inbox's day, and it changes nothing about who has been contacted. If the step has an A and a B version, both are sent, marked [Test A] and [Test B], so you can compare them side by side.",
+      "action": "next"
+    }
+  ]
+}
