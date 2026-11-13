@@ -10294,6 +10294,77 @@
         "title": "CreditedDeal",
         "type": "object"
       },
+      "CrmSide": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "crm_path": {
+            "description": "/prospects/<id>",
+            "title": "Crm Path",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The LinkedIn address stored on the prospect.",
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "crm_path"
+        ],
+        "title": "CrmSide",
+        "type": "object"
+      },
       "CurrencyTotal": {
         "properties": {
           "count": {
@@ -42270,6 +42341,79 @@
         "title": "ReEnrichStatus",
         "type": "object"
       },
+      "ReadSide": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of the headline after 'at' or '@', when there is one.",
+            "title": "Company"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "kind_label": {
+            "description": "'seen as a pending invitation', 'seen as a connection' or 'seen in a message'.",
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "https://www.linkedin.com/in/<slug> only when the address read is a public slug; None for a member id or a Sales Navigator lead.",
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name Watchtower read on LinkedIn (kept only while the question is open).",
+            "title": "Name"
+          },
+          "seen_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen On"
+          }
+        },
+        "required": [
+          "kind_label"
+        ],
+        "title": "ReadSide",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "can_approve": {
@@ -53949,6 +54093,9 @@
             "title": "Contact Id",
             "type": "string"
           },
+          "crm": {
+            "$ref": "#/components/schemas/CrmSide"
+          },
           "first_seen_at": {
             "format": "date-time",
             "title": "First Seen At",
@@ -53970,9 +54117,12 @@
             "type": "string"
           },
           "name": {
-            "description": "The CRM person's name, never what LinkedIn showed.",
+            "description": "The CRM person's name.",
             "title": "Name",
             "type": "string"
+          },
+          "read": {
+            "$ref": "#/components/schemas/ReadSide"
           },
           "seen_on": {
             "anyOf": [
@@ -53986,6 +54136,9 @@
             ],
             "description": "The day it happened as far as LinkedIn said, else the day it was first read.",
             "title": "Seen On"
+          },
+          "why": {
+            "$ref": "#/components/schemas/WhySide"
           }
         },
         "required": [
@@ -53993,7 +54146,10 @@
           "contact_id",
           "name",
           "kind",
-          "first_seen_at"
+          "first_seen_at",
+          "read",
+          "crm",
+          "why"
         ],
         "title": "SuggestionItem",
         "type": "object"
@@ -57935,6 +58091,23 @@
           }
         },
         "title": "WeeklyTargets",
+        "type": "object"
+      },
+      "WhySide": {
+        "properties": {
+          "company_matches": {
+            "default": false,
+            "description": "The LinkedIn headline mentions the CRM company.",
+            "title": "Company Matches",
+            "type": "boolean"
+          },
+          "name_matches": {
+            "default": true,
+            "title": "Name Matches",
+            "type": "boolean"
+          }
+        },
+        "title": "WhySide",
         "type": "object"
       },
       "WindowsChange": {
@@ -73527,7 +73700,7 @@
     },
     "/api/v2/linkedin-send/suggestions": {
       "get": {
-        "description": "\"Is this them?\": the rep's own pending suggestions, by the CRM person's name and company and what was seen. No name or text from LinkedIn.",
+        "description": "\"Is this them?\": the rep's own pending suggestions, by the CRM person's name and company and what was seen. Each carries what Watchtower read (kept only while the question is open) and the CRM person.",
         "operationId": "get_linkedin_suggestions",
         "responses": {
           "200": {

@@ -99,8 +99,8 @@ class MonitorMessage(_Lenient):
 
 class MonitorConversation(_Lenient):
     thread_url: str | None = None
-    person_name: str | None = Field(None, validation_alias=AliasChoices("person_name", "name"), description="Never stored. Sent as name or person_name.")
-    headline: str | None = Field(None, description="Never stored.")
+    person_name: str | None = Field(None, validation_alias=AliasChoices("person_name", "name"), description="Kept only on an open \"Is this them?\" suggestion, cleared when the rep answers. Sent as name or person_name.")
+    headline: str | None = Field(None, description="Kept only on an open \"Is this them?\" suggestion, cleared when the rep answers.")
     person_url: str | None = Field(None, description="A conversation is matched on this when it is a public /in/ address; otherwise on name and company.")
     person_url_kind: str | None = Field(None, description="public or member_id. A member id (and any /in/ACo... address) is never a public address: it is not matched by, and never saved.")
     person_member_url: str | None = Field(None, description="The member-id address, when person_url is public too. Never used or stored.")

@@ -95,3 +95,11 @@ def company_corroborated(account_name: object, headline: object) -> bool:
     if len(company) < 2:
         return False
     return f" {company} " in f" {_plain(headline)} "
+
+
+def company_of_headline(headline: object) -> str | None:
+    """The company a headline names after ' at ' or '@' ('VP Services at Acme Payroll' gives 'Acme Payroll'), else None."""
+    text = str(headline or "").strip()
+    match = re.search(r"(?:\s+at\s+|\s*@\s*)(.+)$", text, flags=re.IGNORECASE)
+    company = match.group(1).strip() if match else ""
+    return company or None

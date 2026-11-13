@@ -52,7 +52,7 @@ async def redo_linkedin_catch_up(step_id: uuid.UUID, session: DbSession, actor: 
 
 @router.get("/suggestions", response_model=suggestions.Suggestions)
 async def get_linkedin_suggestions(session: DbSession, actor: CurrentActor) -> suggestions.Suggestions:
-    """"Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. No name or text from LinkedIn."""
+    """"Is this them?": the rep's own pending suggestions, by the CRM person's name and company and what was seen. Each carries what Watchtower read (kept only while the question is open) and the CRM person."""
     return await suggestions.pending(session, actor.user_id)
 
 

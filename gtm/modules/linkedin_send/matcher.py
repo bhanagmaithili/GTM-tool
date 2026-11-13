@@ -142,7 +142,7 @@ class Matcher:
             await suggestions.learn(self.session, self.rep_id, contact_id, key, suggestions.address_kind(key, kind), now)
             self._learned.setdefault(key, contact_id)
 
-    async def _suggest(self, people: list[Person | uuid.UUID], key: str | None, seen: str | None, seen_on: date | None, now: datetime) -> None:
+    async def _suggest(self, people: list[Person | uuid.UUID], key: str | None, seen: str | None, seen_on: date | None, now: datetime, name: str | None = None, headline: str | None = None) -> None:
         """The rep confirms these in one click. Nothing without an address to learn, and nothing for a pair they've said no to."""
         if not key or seen not in suggestions.KINDS:
             return
@@ -153,7 +153,7 @@ class Matcher:
         for person in people:
             contact_id = person.id if isinstance(person, Person) else person
             if (contact_id, key) not in self._dismissed:
-                await suggestions.suggest(self.session, self.rep_id, contact_id, key, seen, seen_on, now)
+                await suggestions.suggest(self.session, self.rep_id, contact_id, key, seen, seen_on, now, read_name=name, read_headline=headline)
 
     async def find(self, url: str | None, name: str | None, headline: str | None, kind: str | None = None, *, seen: str | None = None, seen_on: date | None = None) -> uuid.UUID | None:
         """The prospect this row is, or None. ``seen`` (invite, connected or message) and its day let a row that is not certain become a suggestion for the rep."""
@@ -179,7 +179,7 @@ class Matcher:
                 return same[0].id
         if len(hits) > 1:  # two prospects have this address: never guessed
             mine = {person.id for people in own.values() for person in people}
-            await self._suggest([hit for hit in hits if hit in mine], key, seen, seen_on, now)
+            await self._suggest([hit for hit in hits if hit in mine], key, seen, seen_on, now, name, headline)
             self.reason = "two_prospects_one_address"
             return None
         tokens = names.name_tokens(name)
@@ -194,16 +194,16 @@ class Matcher:
             self.reason = "name"
             return await self._matched(sure[0], address, key, kind, now)
         if len(sure) > 1:
-            await self._suggest(sure[:MAX_SUGGESTED + 2], key, seen, seen_on, now)
+            await self._suggest(sure[:MAX_SUGGESTED + 2], key, seen, seen_on, now, name, headline)
             self.reason = "suggested"
             return None
         if headline and not fits:  # nobody of the rep's own: someone else in the CRM at the company the headline names
             outside = [person for person in await self._outside_people(tokens[-1]) if names.same_person_name(name, person.name, allow_nicknames=True) and names.company_corroborated(person.company, headline)]
             if len(outside) == 1:
-                await self._suggest(outside, key, seen, seen_on, now)
+                await self._suggest(outside, key, seen, seen_on, now, name, headline)
         exact = [person for person in fits if names.same_person_name(name, person.name)]
         if 0 < len(exact) <= MAX_SUGGESTED:  # the name fits, nothing confirms the company: for the rep to say
-            await self._suggest(exact, key, seen, seen_on, now)
+            await self._suggest(exact, key, seen, seen_on, now, name, headline)
         if self.reason != "suggested":
             asked_no = any(names.same_person_name(name, person.name, allow_nicknames=True) and (person.id, key or "") in self._dismissed for person in own.get(tokens[-1], []))
             self.reason = "dismissed" if asked_no else ("member_id_no_match" if address is None else "no_such_address")

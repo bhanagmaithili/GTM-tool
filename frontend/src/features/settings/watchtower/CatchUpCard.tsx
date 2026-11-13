@@ -1,10 +1,11 @@
 import { Linkedin } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { isApiError } from "@/shared/api/http";
 import { formatDate, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
-import { useAnswerSuggestion, useCatchUp, useOpenSteps, useStepAction, useSuggestions, type CatchUp, type OpenReason, type OpenStep, type Suggestion, type SuggestionKind } from "./catchUp";
+import { useCatchUp, useOpenSteps, useStepAction, useSuggestions, type CatchUp, type OpenReason, type OpenStep } from "./catchUp";
 
 const CHANNEL = { connect: "Connection request", message: "Message" } as const;
 
@@ -14,8 +15,6 @@ const REASON: Record<OpenReason, string> = {
   opened_not_seen: "You opened the LinkedIn link, and Watchtower hasn't seen it sent.",
   approved_not_sent: "Approved, but never opened.",
 };
-
-const SEEN_AS: Record<SuggestionKind, string> = { invite: "a pending invitation", connected: "a connection", message: "a conversation" };
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const when = (at: string | null) => (at ? `last ${formatRelative(at)}` : "none yet");
@@ -89,30 +88,6 @@ function Step({ step, busy, onAct }: { step: OpenStep; busy: boolean; onAct: (ac
   );
 }
 
-function SuggestionRow({ item, busy, onAnswer }: { item: Suggestion; busy: boolean; onAnswer: (answer: "yes" | "no") => void }) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="text-sm font-medium text-fg">
-          <span className="min-w-0 break-words">{item.name}</span>
-          {item.company ? <span className="font-normal text-fg-muted"> at {item.company}</span> : null}
-        </p>
-        <p className="mt-0.5 text-xs break-words text-fg-muted">
-          Seen on LinkedIn on {formatDate(item.seen_on ?? item.first_seen_at)} as {SEEN_AS[item.kind]}.
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button size="sm" disabled={busy} onClick={() => onAnswer("yes")}>
-          Yes
-        </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAnswer("no")}>
-          No
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 /**
  * Where a rep stands after catching up with Watchtower: what has reached the CRM, and the LinkedIn steps it still hasn't seen.
  * "I did this on LinkedIn" is for a step the rep knows they sent; Redo puts the step back in Review & send. Only counts and the
@@ -123,7 +98,6 @@ export function CatchUpCard() {
   const open = useOpenSteps();
   const act = useStepAction();
   const suggested = useSuggestions();
-  const answer = useAnswerSuggestion();
   const icon = <Linkedin aria-hidden className="size-4 text-fg-muted" />;
   if (status.isLoading) return <Skeleton className="h-40" />;
   if (status.error || !status.data) return <ErrorState title="LinkedIn catch-up didn't load" />;
@@ -140,19 +114,7 @@ export function CatchUpCard() {
         onError: (error) => toast.error(isApiError(error) ? error.message : "That didn't save"),
       },
     );
-  const guesses = suggested.data?.items ?? [];
-  const reply = (item: Suggestion, said: "yes" | "no") =>
-    answer.mutate(
-      { id: item.id, answer: said },
-      {
-        onSuccess: () => {
-          void suggested.refetch();
-          void open.refetch();
-          toast.success(said === "yes" ? "Saved: that's them" : "Noted: not them", { description: item.name });
-        },
-        onError: (error) => toast.error(isApiError(error) ? error.message : "That didn't save"),
-      },
-    );
+  const toConfirm = suggested.data?.items.length ?? 0;
   if (!view.reported) {
     return (
       <SettingsCard tour="catchup-card" title="LinkedIn catch-up" icon={icon} status={<Badge tone="neutral">Catching up</Badge>}>
@@ -172,18 +134,13 @@ export function CatchUpCard() {
       description="What Watchtower has told the CRM, and the LinkedIn steps it still hasn't seen. Only counts are kept: messages and people who aren't prospects are never stored."
     >
       <Status view={view} />
-      {guesses.length ? (
-        <div className="flex flex-col border-t border-line-subtle">
-          <p className="px-4 py-2.5 text-sm font-medium text-fg">Is this them?</p>
-          <p className="px-4 pb-2 text-xs text-fg-muted">
-            Watchtower saw someone on LinkedIn who may be one of these people, and the CRM couldn't be sure. Yes counts it for them; No won't ask about that profile again.
-          </p>
-          <ul aria-label="Is this them?" className="divide-y divide-line-subtle border-t border-line-subtle">
-            {guesses.map((item) => (
-              <SuggestionRow key={item.id} item={item} busy={answer.isPending} onAnswer={(said) => reply(item, said)} />
-            ))}
-          </ul>
-        </div>
+      {toConfirm ? (
+        <p className="border-t border-line-subtle px-4 py-2.5 text-sm text-fg">
+          {toConfirm} {toConfirm === 1 ? "person" : "people"} to confirm:{" "}
+          <Link to="/review-send" className="text-accent hover:underline">
+            open Review &amp; send
+          </Link>
+        </p>
       ) : null}
       <div className="flex flex-col">
         {open.error ? (

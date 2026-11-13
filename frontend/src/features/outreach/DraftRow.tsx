@@ -88,7 +88,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
           className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-left"
         >
           <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-          <PersonLink id={card.contact.id} name={card.contact.name} className="font-medium break-words text-fg" />
+          <PersonLink id={card.contact.id} name={card.contact.name} linkedinUrl={card.contact.linkedin_url} className="font-medium break-words text-fg" />
           {card.contact.title ? <span className="min-w-0 text-sm break-words text-fg-muted">{card.contact.title}</span> : null}
           {card.account ? <span className="min-w-0 text-sm break-words text-fg-muted">· {card.account.name}</span> : null}
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">

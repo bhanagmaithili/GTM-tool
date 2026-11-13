@@ -12,7 +12,7 @@ export function WaitingHeldList({ held }: { held?: WaitingHeld[] }) {
       <ul className="flex flex-col gap-1">
         {held.map((one) => (
           <li key={one.contact_id}>
-            <Link className="font-medium underline-offset-2 hover:underline" to={`/prospects/${one.contact_id}`}>
+            <Link className="font-medium underline-offset-2 hover:underline" to={`/prospects/${one.contact_id}`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
               {one.name ?? "Someone"}
             </Link>
             {one.account ? <span className="text-fg-muted"> at {one.account}</span> : null}: {one.note}

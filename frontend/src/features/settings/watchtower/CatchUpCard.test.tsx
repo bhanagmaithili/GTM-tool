@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
@@ -27,8 +28,10 @@ const status: CatchUp = {
   backfilled: 3,
 };
 const dana: OpenStep = { step_id: "s1", contact_id: "c1", name: "Dana Reyes", channel: "connect", approved_at: hour(), sent_at: null, since: "2026-11-03", reason: "marked_sent_not_seen" };
-const maya: Suggestion = { id: "g1", contact_id: "c9", name: "Maya Patel", company: "Northwind Traders", kind: "invite", seen_on: "2026-11-10", first_seen_at: "2026-11-11T05:00:00" };
-const omar: Suggestion = { id: "g2", contact_id: "c8", name: "Omar Fall", company: null, kind: "message", seen_on: null, first_seen_at: "2026-11-11T05:00:00" };
+const read = { name: null, headline: null, company: null, linkedin_url: null, kind_label: "seen as a pending invitation", seen_on: "2026-11-10" };
+const guess = (id: string, name: string): Suggestion => ({ id, contact_id: `c-${id}`, name, company: null, kind: "invite", seen_on: "2026-11-10", first_seen_at: "2026-11-11T05:00:00", read, crm: { id: `c-${id}`, name, title: null, company: null, account_id: null, crm_path: `/prospects/c-${id}`, linkedin_url: null }, why: { name_matches: true, company_matches: false } });
+const maya = guess("g1", "Maya Patel");
+const omar = guess("g2", "Omar Fall");
 const lee: OpenStep = { step_id: "s2", contact_id: "c2", name: "Lee Park", channel: "message", approved_at: null, sent_at: null, since: "2026-11-04", reason: "approved_not_sent" };
 
 /** The two reads, by route, with the open list changing as the test acts. */
@@ -56,9 +59,11 @@ function server(initial: { status?: CatchUp; items?: OpenStep[]; guesses?: Sugge
 function show() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TooltipProvider>
-        <CatchUpCard />
-      </TooltipProvider>
+      <MemoryRouter>
+        <TooltipProvider>
+          <CatchUpCard />
+        </TooltipProvider>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -119,22 +124,13 @@ describe("the LinkedIn catch-up card", () => {
     expect(await screen.findByText("LinkedIn catch-up didn't load")).toBeInTheDocument();
   });
 
-  it("asks Is this them? for each suggestion, in the CRM's words, and Yes and No answer it once", async () => {
+  it("shows one line with the count and a link to Review & send, and no list", async () => {
     server({ items: [], guesses: [maya, omar] });
     show();
-    const row = (await screen.findByText("Maya Patel")).closest("li") as HTMLElement;
-    expect(screen.getByText("Is this them?")).toBeInTheDocument();
-    expect(within(row).getByText(/at Northwind Traders/)).toBeInTheDocument();
-    expect(within(row).getByText(/Seen on LinkedIn on .* as a pending invitation\./)).toBeInTheDocument();
-    expect(within(screen.getByText("Omar Fall").closest("li") as HTMLElement).getByText(/as a conversation\./)).toBeInTheDocument();
-
-    await userEvent.click(within(row).getByRole("button", { name: "Yes" }));
-    await waitFor(() => expect(screen.queryByText("Maya Patel")).toBeNull());
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/suggestions/g1/answer", { method: "POST", body: JSON.stringify({ answer: "yes" }) });
-
-    await userEvent.click(screen.getByRole("button", { name: "No" }));
-    await waitFor(() => expect(screen.queryByText("Is this them?")).toBeNull());
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/suggestions/g2/answer", { method: "POST", body: JSON.stringify({ answer: "no" }) });
+    expect(await screen.findByText(/2 people to confirm:/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "open Review & send" })).toHaveAttribute("href", "/review-send");
+    expect(screen.queryByText("Maya Patel")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
   });
 
   it("shows no Is this them? list when there is nothing to confirm", async () => {

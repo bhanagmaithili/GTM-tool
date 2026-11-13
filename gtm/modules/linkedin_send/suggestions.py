@@ -2,7 +2,7 @@
 
 Learned: a member id, a Sales Navigator lead or a changed slug that a read paired with a prospect, for one rep. Suggested: a read row that may be a prospect but isn't certain
 (a name that fits at a company the headline doesn't confirm, two prospects that could fit, a prospect outside the rep's own people). The rep answers once on their catch-up card:
-yes saves the address and settles the step the read proves; no is final for that pair. Only address keys are stored, never a name or text from LinkedIn."""
+yes saves the address and settles the step the read proves; no is final for that pair. Address keys are kept for good; the name, headline and company a read showed are kept only on a PENDING suggestion (so the card can show both sides) and cleared the moment the rep answers."""
 from __future__ import annotations
 
 import re
@@ -11,11 +11,12 @@ from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.linkedin_send import names
 from gtm.modules.linkedin_send.models_match import LinkedInLearnedAddressRecord as _L, LinkedInSuggestionRecord as _S
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import NotFound, Unprocessable
@@ -63,20 +64,62 @@ async def was_answered_no(session: AsyncSession, rep_id: uuid.UUID, key: str) ->
     return await session.scalar(select(_S.id).where(_S.rep_user_id == rep_id, _S.address_key == key[:500], _S.status == "no").limit(1)) is not None
 
 
-async def suggest(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, kind: str, seen_on: date | None, now: datetime) -> None:
-    """One pending suggestion per rep, prospect and address. A pair already answered stays answered."""
-    stmt = insert(_S).values(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=contact_id, address_key=key[:500], kind=kind, seen_on=seen_on, first_seen_at=now, status="pending")
-    await session.execute(stmt.on_conflict_do_update(index_elements=["rep_user_id", "contact_id", "address_key"], set_={"seen_on": stmt.excluded.seen_on}, where=(_S.status == "pending") & stmt.excluded.seen_on.is_not(None)))
+def _cut(value: str | None) -> str | None:
+    text = (value or "").strip()[:200].strip()
+    return text or None
+
+
+async def suggest(
+    session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, kind: str, seen_on: date | None, now: datetime,
+    read_name: str | None = None, read_headline: str | None = None, read_company: str | None = None,
+) -> None:
+    """One pending suggestion per rep, prospect and address. A pair already answered stays answered. What the read showed (name, headline, company; each cut to 200) is kept on a pending row only."""
+    name, headline = _cut(read_name), _cut(read_headline)
+    company = _cut(read_company) or _cut(names.company_of_headline(headline))
+    stmt = insert(_S).values(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=contact_id, address_key=key[:500], kind=kind, seen_on=seen_on, first_seen_at=now, status="pending", read_name=name, read_headline=headline, read_company=company)
+    ex = stmt.excluded
+    await session.execute(stmt.on_conflict_do_update(
+        index_elements=["rep_user_id", "contact_id", "address_key"],
+        set_={"seen_on": func.coalesce(ex.seen_on, _S.seen_on), "read_name": func.coalesce(ex.read_name, _S.read_name), "read_headline": func.coalesce(ex.read_headline, _S.read_headline), "read_company": func.coalesce(ex.read_company, _S.read_company)},
+        where=(_S.status == "pending") & (ex.seen_on.is_not(None) | ex.read_name.is_not(None) | ex.read_headline.is_not(None)),
+    ))  # fmt: skip
+
+
+class ReadSide(BaseModel):
+    name: str | None = Field(None, description="The name Watchtower read on LinkedIn (kept only while the question is open).")
+    headline: str | None = None
+    company: str | None = Field(None, description="The part of the headline after 'at' or '@', when there is one.")
+    linkedin_url: str | None = Field(None, description="https://www.linkedin.com/in/<slug> only when the address read is a public slug; None for a member id or a Sales Navigator lead.")
+    kind_label: str = Field(description="'seen as a pending invitation', 'seen as a connection' or 'seen in a message'.")
+    seen_on: date | None = None
+
+
+class CrmSide(BaseModel):
+    id: uuid.UUID
+    name: str
+    title: str | None = None
+    company: str | None = None
+    account_id: uuid.UUID | None = None
+    crm_path: str = Field(description="/prospects/<id>")
+    linkedin_url: str | None = Field(None, description="The LinkedIn address stored on the prospect.")
+
+
+class WhySide(BaseModel):
+    name_matches: bool = True
+    company_matches: bool = Field(False, description="The LinkedIn headline mentions the CRM company.")
 
 
 class SuggestionItem(BaseModel):
     id: uuid.UUID
     contact_id: uuid.UUID
-    name: str = Field(description="The CRM person's name, never what LinkedIn showed.")
+    name: str = Field(description="The CRM person's name.")
     company: str | None = None
     kind: Literal["invite", "connected", "message"] = Field(description="What the read showed: a pending invitation, a connection, or a conversation.")
     seen_on: date | None = Field(None, description="The day it happened as far as LinkedIn said, else the day it was first read.")
     first_seen_at: UtcDatetime
+    read: ReadSide
+    crm: CrmSide
+    why: WhySide
 
 
 class Suggestions(BaseModel):
@@ -87,16 +130,34 @@ class SuggestionAnswer(BaseModel):
     answer: Literal["yes", "no"]
 
 
+KIND_LABEL = {"invite": "seen as a pending invitation", "connected": "seen as a connection", "message": "seen in a message"}
+_PUBLIC_SLUG = re.compile(r"^/in/[a-z0-9%._-]+$")
+
+
+def public_profile_url(key: str) -> str | None:
+    """The LinkedIn page for an address key, only when it is a public /in/<slug>: a member id or a Sales Navigator lead gives no link."""
+    if _PUBLIC_SLUG.match(key) and not MEMBER_ID.match(key):
+        return f"https://www.linkedin.com{key}"
+    return None
+
+
 async def pending(session: AsyncSession, rep_id: uuid.UUID) -> Suggestions:
     rows = (await session.execute(
-        select(_S, ProspectRecord.first_name, ProspectRecord.last_name, AccountRecord.name)
+        select(_S, ProspectRecord.first_name, ProspectRecord.last_name, ProspectRecord.title, ProspectRecord.linkedin_url, ProspectRecord.company_id, AccountRecord.name)
         .join(ProspectRecord, ProspectRecord.id == _S.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
         .where(_S.rep_user_id == rep_id, _S.status == "pending").order_by(_S.first_seen_at, _S.id).limit(200)
     )).all()  # fmt: skip
-    return Suggestions(items=[
-        SuggestionItem(id=row.id, contact_id=row.contact_id, name=f"{first or ''} {last or ''}".strip() or "Someone", company=company, kind=row.kind, seen_on=row.seen_on or row.first_seen_at.date(), first_seen_at=row.first_seen_at)
-        for row, first, last, company in rows
-    ])  # fmt: skip
+    items = []
+    for row, first, last, title, crm_url, account_id, company in rows:
+        name = f"{first or ''} {last or ''}".strip() or "Someone"
+        seen_on = row.seen_on or row.first_seen_at.date()
+        items.append(SuggestionItem(
+            id=row.id, contact_id=row.contact_id, name=name, company=company, kind=row.kind, seen_on=seen_on, first_seen_at=row.first_seen_at,
+            read=ReadSide(name=row.read_name, headline=row.read_headline, company=row.read_company, linkedin_url=public_profile_url(row.address_key), kind_label=KIND_LABEL.get(row.kind, row.kind), seen_on=seen_on),
+            crm=CrmSide(id=row.contact_id, name=name, title=title, company=company, account_id=account_id, crm_path=f"/prospects/{row.contact_id}", linkedin_url=crm_url),
+            why=WhySide(name_matches=True, company_matches=bool(company and row.read_headline and names.company_corroborated(company, row.read_headline))),
+        ))  # fmt: skip
+    return Suggestions(items=items)
 
 
 async def answer(session: AsyncSession, rep_id: uuid.UUID, suggestion_id: uuid.UUID, said: str, now: datetime) -> None:
@@ -107,6 +168,7 @@ async def answer(session: AsyncSession, rep_id: uuid.UUID, suggestion_id: uuid.U
     if row.status != "pending":
         raise Unprocessable("You've already answered that one.")
     row.status, row.answered_at = said, now
+    row.read_name = row.read_headline = row.read_company = None  # the question is closed: what LinkedIn showed is not kept
     if said == "yes":
         from gtm.modules.linkedin_send import seen as reads  # seen imports models only; imported when used
 

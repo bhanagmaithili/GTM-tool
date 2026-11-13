@@ -1,0 +1,35 @@
+{
+  "id": "rep-is-this-them",
+  "title": "Is this them? now sits in Review & send, with both sides",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v5.02-isthem",
+  "version": "v5.02-isthem",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "The Is this them? question moved into the Watchtower section of Review & send and shows what Watchtower read next to who we think it is.",
+  "learned": [
+    "Where the Is this them? question is now",
+    "What each side of the card shows",
+    "What Yes and No do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "The Is this them? question has moved. It used to sit in a banner at the top of Review & send and on the LinkedIn catch-up card in Settings; now it is in the Watchtower section of Review & send, with the number waiting in the section title. Settings only says how many people are waiting and links here. Each card shows on the left what Watchtower read on LinkedIn (name, headline, company, what it saw and the day, and the LinkedIn page when the address is a public one) and on the right who in the CRM we think it is, with links to their CRM page and LinkedIn. Then it asks: Are you okay with it? Yes saves the match; No means we never suggest that pair again. A person's name now opens their page in a new tab, and a small LinkedIn icon next to it opens their LinkedIn profile.",
+      "action": "next"
+    }
+  ]
+}

@@ -236,7 +236,7 @@ async def _by_name_queue(session: AsyncSession, rep_id: uuid.UUID, matcher: Matc
     if len(people) > 1:
         if row_key and len(people) <= MAX_SUGGESTED:
             for contact_id in people:
-                await suggestions.suggest(session, rep_id, contact_id, row_key, "message", seen_at.date(), now)
+                await suggestions.suggest(session, rep_id, contact_id, row_key, "message", seen_at.date(), now, read_name=conversation.person_name, read_headline=getattr(conversation, "headline", None))
         return None, False
     if len(people) != 1:
         return None, False
