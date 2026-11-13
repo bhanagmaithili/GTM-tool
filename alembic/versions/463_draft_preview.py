@@ -1,7 +1,7 @@
 """The sequence editor's preview shows what the writer would really write for a prospect (13 Nov).
 
 Revision ID: 463
-Revises: 460
+Revises: 462
 Create Date: 2026-11-13
 
 Rakesh, 13 Nov: "Selecting a prospect should show what is actually written for that prospect." Approved as part A of the plan.
@@ -20,7 +20,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "463"
-down_revision = "460"
+down_revision = "462"
 branch_labels = None
 depends_on = None
 
