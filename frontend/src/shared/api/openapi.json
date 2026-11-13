@@ -3257,6 +3257,111 @@
         "title": "AddPeopleResult",
         "type": "object"
       },
+      "AddressAnswer": {
+        "properties": {
+          "answer": {
+            "description": "yes saves the suggested address on the prospect. no remembers that page isn't them.",
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AddressAnswer",
+        "type": "object"
+      },
+      "AddressFinding": {
+        "properties": {
+          "company": {
+            "description": "Their company, as searched.",
+            "title": "Company",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain words for the rep when there is nothing to check.",
+            "title": "Message"
+          },
+          "name": {
+            "description": "Who it was searched for.",
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "description": "found: a profile to check (url). none: nothing sure turned up. limit: today's finds are used up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one.",
+            "enum": [
+              "found",
+              "none",
+              "limit",
+              "unavailable",
+              "has_address"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to answer Yes or No to, when state is found.",
+            "title": "Suggestion Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The suggested public profile, linkedin.com/in/<name>.",
+            "title": "Url"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "enum": [
+                  "google",
+                  "exa",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which search found it.",
+            "title": "Via"
+          }
+        },
+        "required": [
+          "state",
+          "name",
+          "company"
+        ],
+        "title": "AddressFinding",
+        "type": "object"
+      },
       "AdoptionReport": {
         "properties": {
           "days": {
@@ -78366,6 +78471,114 @@
           }
         },
         "summary": "Discard Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/find-linkedin": {
+      "post": {
+        "description": "The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again.",
+        "operationId": "outreach_draft_find_linkedin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressFinding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Draft Find Linkedin",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/find-linkedin/{suggestion_id}/answer": {
+      "post": {
+        "description": "Yes saves the suggested address on the prospect (never replacing one they have). No remembers that page isn't them.",
+        "operationId": "outreach_draft_find_linkedin_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Draft Find Linkedin Answer",
         "tags": [
           "outreach"
         ]

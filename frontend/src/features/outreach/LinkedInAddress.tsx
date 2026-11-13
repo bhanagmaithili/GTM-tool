@@ -1,22 +1,38 @@
-import { ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Search, UserSearch } from "lucide-react";
 import { useState } from "react";
 
-import type { DraftCard } from "@/shared/api/generated/model";
-import { outreachDraftLinkedinAddress } from "@/shared/api/generated/outreach/outreach";
+import type { AddressFinding, DraftCard } from "@/shared/api/generated/model";
+import { outreachDraftFindLinkedin, outreachDraftLinkedinAddress } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, Input, Tooltip, toast } from "@/shared/ui";
+import { AddressSuggestion } from "./AddressSuggestion";
 
 /** What to search for: the person's name, their company and their title, as one line to paste. */
 export const searchLine = (card: DraftCard): string => [card.contact.name, card.account?.name, card.contact.title].filter(Boolean).join(" ");
 
 /**
  * A LinkedIn step whose prospect has no LinkedIn address (Rakesh, 6 Nov 2026): Open link waits, Search web copies who to look for and opens Google, and the rep
- * pastes the profile address they find here. It's saved on the prospect, so Open link works from then on, here and in Watchtower.
+ * pastes the profile address they find here. Find their LinkedIn (14 Nov 2026) searches for it when pressed, and the rep says Yes or No to the page it finds. It's saved on the prospect, so Open link works from then on, here and in Watchtower.
  */
 export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: () => void }) {
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [finding, setFinding] = useState<AddressFinding | null>(null);
+  const [searching, setSearching] = useState(false);
+  const find = async () => {
+    setSearching(true);
+    setError(null);
+    try {
+      const found = await outreachDraftFindLinkedin(card.id);
+      setFinding(found);
+      if (found.state === "has_address") onSaved?.();
+    } catch (failed) {
+      setError(isApiError(failed) ? failed.message : "The search didn't run. Paste the address instead.");
+    } finally {
+      setSearching(false);
+    }
+  };
   const search = () => {
     // Both in the click itself, or the browser blocks the tab and the clipboard.
     window.open("https://www.google.com/", "_blank", "noopener,noreferrer");
@@ -52,10 +68,15 @@ export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: 
             </Button>
           </span>
         </Tooltip>
-        <Button size="sm" variant="secondary" onClick={search}>
-          <Search aria-hidden className="size-3.5" /> Search web
+        <Button size="sm" variant="primary" loading={searching} onClick={() => void find()}>
+          <UserSearch aria-hidden className="size-3.5" /> Find their LinkedIn
+        </Button>
+        <Button size="xs" variant="ghost" onClick={search}>
+          <Search aria-hidden className="size-3" /> Search web
         </Button>
       </div>
+      {finding?.state === "found" ? <AddressSuggestion draftId={card.id} finding={finding} onSaved={onSaved} onRefused={() => setFinding({ ...finding, state: "none", url: null, suggestion_id: null, message: "Okay, not them. Paste their address if you find it." })} /> : null}
+      {finding && finding.state !== "found" && finding.message ? <p className="text-xs text-fg-muted">{finding.message}</p> : null}
       <form
         className="flex w-full flex-wrap items-center gap-1.5"
         onSubmit={(event) => {

@@ -241,3 +241,21 @@ class DraftPreviewRecord(Base):
     note: Mapped[str | None] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class AddressSuggestionRecord(Base):
+    """A LinkedIn profile the finder suggested for a prospect whose LinkedIn step has no address (Rakesh, 14 Nov). Made only when a rep presses Find their LinkedIn.
+
+    ``url`` is None when nothing sure was found (``via`` is then "none"). ``status`` is open (waiting for the rep's answer), yes (saved on the prospect), no (the rep said it
+    isn't them: never suggested again for that prospect) or kept (the prospect gained an address meanwhile; nothing was replaced). One row is one billed find, so counting rows counts the day's spend."""
+
+    __tablename__ = "outreach_address_suggestion"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    requested_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    url: Mapped[str | None] = mapped_column(String(500))
+    via: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)

@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddressAnswer,
+  AddressFinding,
   AliasAdd,
   AliasOptions,
   ApproveLater,
@@ -1019,6 +1021,152 @@ export const useDiscardOutreachDraft = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDiscardOutreachDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again.
+ * @summary Outreach Draft Find Linkedin
+ */
+export const getOutreachDraftFindLinkedinUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/find-linkedin`
+}
+
+export const outreachDraftFindLinkedin = async (draftId: string, options?: RequestInit): Promise<AddressFinding> => {
+  
+  return apiFetch<AddressFinding>(getOutreachDraftFindLinkedinUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getOutreachDraftFindLinkedinMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedin>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedin>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['outreachDraftFindLinkedin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachDraftFindLinkedin>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  outreachDraftFindLinkedin(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachDraftFindLinkedinMutationResult = NonNullable<Awaited<ReturnType<typeof outreachDraftFindLinkedin>>>
+    
+    export type OutreachDraftFindLinkedinMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Draft Find Linkedin
+ */
+export const useOutreachDraftFindLinkedin = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedin>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachDraftFindLinkedin>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachDraftFindLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Yes saves the suggested address on the prospect (never replacing one they have). No remembers that page isn't them.
+ * @summary Outreach Draft Find Linkedin Answer
+ */
+export const getOutreachDraftFindLinkedinAnswerUrl = (draftId: string,
+    suggestionId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/find-linkedin/${suggestionId}/answer`
+}
+
+export const outreachDraftFindLinkedinAnswer = async (draftId: string,
+    suggestionId: string,
+    addressAnswer: AddressAnswer, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getOutreachDraftFindLinkedinAnswerUrl(draftId,suggestionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addressAnswer,)
+  }
+);}
+
+
+
+
+export const getOutreachDraftFindLinkedinAnswerMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>, TError,{draftId: string;suggestionId: string;data: AddressAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>, TError,{draftId: string;suggestionId: string;data: AddressAnswer}, TContext> => {
+
+const mutationKey = ['outreachDraftFindLinkedinAnswer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>, {draftId: string;suggestionId: string;data: AddressAnswer}> = (props) => {
+          const {draftId,suggestionId,data} = props ?? {};
+
+          return  outreachDraftFindLinkedinAnswer(draftId,suggestionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachDraftFindLinkedinAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>>
+    export type OutreachDraftFindLinkedinAnswerMutationBody = AddressAnswer
+    export type OutreachDraftFindLinkedinAnswerMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Draft Find Linkedin Answer
+ */
+export const useOutreachDraftFindLinkedinAnswer = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>, TError,{draftId: string;suggestionId: string;data: AddressAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachDraftFindLinkedinAnswer>>,
+        TError,
+        {draftId: string;suggestionId: string;data: AddressAnswer},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachDraftFindLinkedinAnswerMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
