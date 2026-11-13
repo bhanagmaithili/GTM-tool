@@ -205,6 +205,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
     # Why each person on this page who hasn't started hasn't, when it isn't room: the same rule as Review & send, for the page's queued rows only.
     why = await waiting.reasons(session, utc_now_naive(), [(e.id, a.name if a else None, c.company_id, sequence.status, sequence.name, e.start_after) for e, c, a in rows if e.status == "queued"], actor.user_id)
     counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id, who)).items() if k in PeopleCounts.model_fields})
+    moves = await _moves(session, [e for e, _c, _a in rows])
     items = []
     for enrollment, contact, account in rows:
         nxt = upcoming.get(enrollment.id)
@@ -213,10 +214,22 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
             title=contact.title, account=account.name if account else None, status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status),
             waiting_note=why.get(enrollment.id), step=enrollment.current_step, total=totals.get(enrollment.version_id, 0), next_label=f"{KINDS.get(nxt.kind, nxt.kind)} · {RUN_STATUSES.get(nxt.status, '')}" if nxt else None,
             next_at=nxt.due_at if nxt else None, sender=PersonRef(id=enrollment.sender_id, name=senders.get(enrollment.sender_id, "Former teammate")) if enrollment.sender_id else None,
-            stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in OPEN_ENROLLMENT else None,
+            stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in OPEN_ENROLLMENT else None, moved_note=moves.get(enrollment.id),
             replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, enrolled_at=enrollment.enrolled_at,
         ))  # fmt: skip
     return PeoplePage(items=items, counts=counts, total=total)
+
+
+async def _moves(session: AsyncSession, enrollments: list[EnrollmentRecord]) -> dict[uuid.UUID, str]:
+    """For the people on this page who were moved between sequences (sequences.bulk): where from, or where to."""
+    if not enrollments:
+        return {}
+    e, s = EnrollmentRecord, SequenceRecord
+    came = {row.id: row.moved_from_enrollment_id for row in enrollments if row.moved_from_enrollment_id}
+    names = dict((await session.execute(select(e.id, s.name).join(s, s.id == e.sequence_id).where(e.id.in_(set(came.values()))))).all()) if came else {}
+    out = {new: f"Moved from {names[old]}" for new, old in came.items() if old in names}
+    went = (await session.execute(select(e.moved_from_enrollment_id, s.name).join(s, s.id == e.sequence_id).where(e.moved_from_enrollment_id.in_([row.id for row in enrollments])))).all()
+    return {**out, **{old: f"Moved to {name}" for old, name in went}}
 
 
 async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] | None = None) -> dict[str, int]:

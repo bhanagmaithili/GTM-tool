@@ -102,6 +102,8 @@ class EnrollmentRecord(Base):
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
     reply_tone: Mapped[str | None] = mapped_column(String(16))
     instantly_cleanup: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The enrollment they were moved here from (sequences.bulk): that one ended as taken out.
+    moved_from_enrollment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("enrollments.id", ondelete="SET NULL"))
 
 
 class RunRecord(Base):

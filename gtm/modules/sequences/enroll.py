@@ -67,6 +67,21 @@ async def _record_override(session: AsyncSession, actor: Actor, sequence: Sequen
                             detail={"prospect_id": str(item.prospect_id), "sequence_id": str(sequence.id), "blockers": item.blockers, "held_back_by": item.overridden, "reason": why})  # fmt: skip
 
 
+async def begin(session: AsyncSession, sequence: SequenceRecord, contact: ProspectRecord, account: AccountRecord | None, *, by: uuid.UUID, sender: uuid.UUID | None, conf: dict,
+                group: uuid.UUID | None = None, moved_from: uuid.UUID | None = None) -> EnrollmentRecord:  # fmt: skip
+    """One person onto the live version, before their first step is scheduled. Raises IntegrityError when this sender already has them in a campaign."""
+    now = engine.now_utc()
+    # Follow-ups go first: when a rep's day is full, new people wait for room rather than crowd them out.
+    waits = sequence.reviewed and await capacity.room_today(session, sender, conf, now) <= 0
+    enrollment = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, workspace=sequence.workspace, version_id=sequence.current_version_id,
+                                  enrolled_by=by, sender_id=sender, enrolled_at=now, current_step=0, status="queued" if waits else "active", group_id=group,
+                                  moved_from_enrollment_id=moved_from, timezone=(capacity.timezone_for(contact, account) if sequence.reviewed else contact.timezone) or None)  # fmt: skip
+    async with session.begin_nested():
+        session.add(enrollment)
+        await session.flush()
+    return enrollment
+
+
 async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: EnrollIn) -> EnrollResult:
     if actor.impersonated_by:
         raise Unprocessable("You're viewing as someone else; switch back to add people.")
@@ -89,18 +104,12 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
         contact = await session.get(ProspectRecord, item.prospect_id)
         account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
         sender = rules.sender_for(actor.user_id, actor.is_admin, body.send_as, *await rules.owners_here(session, contact, account))
-        # Follow-ups go first: when a rep's day is full, new people wait for room rather than crowd them out.
-        waits = sequence.reviewed and await capacity.room_today(session, sender, conf, engine.now_utc()) <= 0
-        enrollment = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, workspace=sequence.workspace, version_id=sequence.current_version_id,
-                                      enrolled_by=actor.user_id, sender_id=sender, enrolled_at=engine.now_utc(), current_step=0, status="queued" if waits else "active",
-                                      group_id=group, timezone=(capacity.timezone_for(contact, account) if sequence.reviewed else contact.timezone) or None)  # fmt: skip
         try:
-            async with session.begin_nested():
-                session.add(enrollment)
-                await session.flush()
+            enrollment = await begin(session, sequence, contact, account, by=actor.user_id, sender=sender, conf=conf, group=group)
         except IntegrityError:
             skipped.append(EnrollCheck(prospect_id=item.prospect_id, name=item.name, ok=False, reason="Already in a sequence."))
             continue
+        waits = enrollment.status == "queued"
         if item.overridden:
             await _record_override(session, actor, sequence, enrollment, item, why[item.prospect_id])
         if waits:

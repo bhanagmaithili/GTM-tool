@@ -1,0 +1,51 @@
+{
+  "id": "admin-bulk-move-people",
+  "title": "Take out or move several people at once",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.12-bulk-move",
+  "version": "v5.12-bulk-move",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Take out or move any rep's people in a sequence together, with a record.",
+  "learned": [
+    "How to tick several people, or everyone who matches",
+    "That a move keeps each person's rep",
+    "Who stays, and why",
+    "Where the record is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "On a sequence's People tab each row has a tick box. Narrow the list with the filters (state, AE, SDR, rep, search), tick the page, then Select all who match to take everyone the filters show.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "The bar at the bottom offers Take out and Move to another sequence. As an admin you can do either for any rep's people. A rep can only change people they send to, enrolled, or own as AE or SDR; the rest are left and listed.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "A move shows first who will move and who stays, with the reason. Each person moved is taken out here, never counted as finished, and starts the other sequence at step 1 with the same rep sending as before. No daily limit changes: in a reviewed campaign they wait for room in that rep's day.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "Each bulk take-out or move is one line in the access log with who did it, how many, and from and to which sequence. Each row also says Moved to or Moved from, so a move can be read back. There is no undo: moving people back is another move, and starts at step 1.",
+      "action": "next"
+    }
+  ]
+}

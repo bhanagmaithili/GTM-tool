@@ -21,6 +21,8 @@ import { useNow } from "@/shared/lib/useNow";
 import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Pagination, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
 import { enrollmentTag, toneOf } from "./labels";
 import { MissingData, type Missing } from "./MissingData";
+import { PeopleBulkBar } from "./PeopleBulkBar";
+import { usePeopleSelection, withId, type PeopleFilters } from "./usePeopleSelection";
 import { ValidateFlagged } from "./ValidateFlagged";
 
 const PAGE_SIZE = 100;
@@ -90,8 +92,12 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
     set(value);
     setOffset(0);
   };
-  const params = { limit: PAGE_SIZE, offset, status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
-  const people = useListSequencePeople(detail.id, params);
+  // Every choice in force, in one object: the list reads it, and so does "select all that match", so a new filter only has to be added here.
+  const filters: PeopleFilters = { status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
+  const people = useListSequencePeople(detail.id, { limit: PAGE_SIZE, offset, ...filters });
+  const rows = useMemo(() => withId(people.data?.items), [people.data?.items]);
+  const total = people.data?.total ?? rows?.length ?? 0;
+  const selection = usePeopleSelection(detail.id, rows, total, filters);
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
     void queryClient.invalidateQueries({ queryKey: getGetSequenceDetailQueryKey(detail.id) });
@@ -124,6 +130,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
             </Tag>
             {r.status === "queued" && r.waiting_note ? <span className="max-w-72 whitespace-normal text-xs text-fg-subtle">{r.waiting_note}</span> : null}
             {r.stop_label ? <span className="text-xs text-fg-subtle">{r.stop_label}</span> : null}
+            {r.moved_note ? <span className="text-xs text-fg-subtle">{r.moved_note}</span> : null}
           </span>
         ),
       },
@@ -177,9 +184,18 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
         <ValidateFlagged sequenceId={detail.id} />
         <MissingData sequenceId={detail.id} picked={missing} onPick={first(setMissing)} />
       </div>
+      {selection.canSelectAll || selection.isAll ? (
+        <p className="border-b border-line bg-surface-subtle px-4 py-1.5 text-sm text-fg-muted md:px-6">
+          {selection.isAll ? `All ${formatNumber(total)} people who match are selected. ` : `All ${rows?.length ?? 0} on this page are selected. `}
+          <button type="button" className="font-medium text-accent hover:underline" onClick={selection.isAll ? selection.clear : selection.selectAll}>
+            {selection.isAll ? "Clear selection" : `Select all ${formatNumber(total)} who match`}
+          </button>
+        </p>
+      ) : null}
       <DataTable
         columns={columns}
-        rows={people.data?.items}
+        rows={rows}
+        selection={selection.tableSelection}
         getRowId={(row) => row.enrollment_id}
         isLoading={people.isLoading}
         error={people.error}
@@ -193,6 +209,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
           />
         }
       />
+      <PeopleBulkBar sequenceId={detail.id} selection={selection} onDone={refresh} />
       {people.data && (people.data.total ?? 0) > PAGE_SIZE ? <Pagination total={people.data.total ?? 0} limit={PAGE_SIZE} offset={offset} onOffsetChange={setOffset} /> : null}
     </div>
   );

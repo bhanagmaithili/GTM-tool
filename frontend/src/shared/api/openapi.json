@@ -35483,6 +35483,66 @@
         "title": "PendingDeals",
         "type": "object"
       },
+      "PeopleBulkIn": {
+        "properties": {
+          "enrollment_ids": {
+            "description": "The people ticked on the People tab, by their enrollment in this sequence.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Enrollment Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enrollment_ids"
+        ],
+        "title": "PeopleBulkIn",
+        "type": "object"
+      },
+      "PeopleBulkResult": {
+        "properties": {
+          "done": {
+            "description": "How many were taken out, or moved.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "left": {
+            "description": "Who wasn't changed, and why. They stay in this sequence as they were.",
+            "items": {
+              "$ref": "#/components/schemas/PeopleLeft"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "queued": {
+            "default": 0,
+            "description": "Of those moved, how many wait for room in the rep's day before step 1.",
+            "title": "Queued",
+            "type": "integer"
+          },
+          "to_sequence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sequence they moved to.",
+            "title": "To Sequence"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "PeopleBulkResult",
+        "type": "object"
+      },
       "PeopleCounts": {
         "properties": {
           "active": {
@@ -35517,6 +35577,58 @@
           }
         },
         "title": "PeopleCounts",
+        "type": "object"
+      },
+      "PeopleLeft": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why they stay where they are, in plain words.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "reason"
+        ],
+        "title": "PeopleLeft",
+        "type": "object"
+      },
+      "PeopleMoveIn": {
+        "properties": {
+          "enrollment_ids": {
+            "description": "The people ticked on the People tab, by their enrollment in this sequence.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Enrollment Ids",
+            "type": "array"
+          },
+          "to_sequence_id": {
+            "description": "A live sequence of the same workspace that takes new people.",
+            "format": "uuid",
+            "title": "To Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enrollment_ids",
+          "to_sequence_id"
+        ],
+        "title": "PeopleMoveIn",
         "type": "object"
       },
       "PeoplePage": {
@@ -36207,6 +36319,18 @@
             "format": "uuid",
             "title": "Enrollment Id",
             "type": "string"
+          },
+          "moved_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Moved here from another sequence, or taken out of this one to another: which.",
+            "title": "Moved Note"
           },
           "next_at": {
             "anyOf": [
@@ -88266,6 +88390,168 @@
           }
         },
         "summary": "List Sequence People",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/people/move": {
+      "post": {
+        "description": "Move several people to another sequence: taken out here, and started at step 1 there with the same rep sending.",
+        "operationId": "move_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleBulkResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move People",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/people/move/check": {
+      "post": {
+        "description": "Who would move to the other sequence and who would stay, and why. Changes nothing.",
+        "operationId": "check_people_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleBulkResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check People Move",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/people/take-out": {
+      "post": {
+        "description": "Several people taken out of the sequence at once. Those you may not change are left, and listed.",
+        "operationId": "take_people_out",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleBulkResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take People Out",
         "tags": [
           "sequences"
         ]

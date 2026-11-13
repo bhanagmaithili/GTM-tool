@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PersonRowAccount } from './personRowAccount';
+import type { PersonRowMovedNote } from './personRowMovedNote';
 import type { PersonRowNextAt } from './personRowNextAt';
 import type { PersonRowNextLabel } from './personRowNextLabel';
 import type { PersonRef } from './personRef';
@@ -19,6 +20,8 @@ export interface PersonRow {
   account: PersonRowAccount;
   enrolled_at: string;
   enrollment_id: string;
+  /** Moved here from another sequence, or taken out of this one to another: which. */
+  moved_note?: PersonRowMovedNote;
   next_at: PersonRowNextAt;
   next_label: PersonRowNextLabel;
   prospect: PersonRef;

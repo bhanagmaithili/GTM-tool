@@ -1,0 +1,53 @@
+{
+  "id": "rep-bulk-move-people",
+  "title": "Take out or move several people at once",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.12-bulk-move",
+  "version": "v5.12-bulk-move",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Tick people on a sequence's People tab and take them out or move them together.",
+  "learned": [
+    "How to tick several people, or everyone who matches",
+    "What Take out does",
+    "What a move does to the old and the new sequence",
+    "Who stays, and why"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a sequence and go to People. Each row now has a tick box, and the box in the header ticks the whole page. With the whole page ticked you can choose Select all who match, which takes everyone your filters show, across every page. Changing a filter clears the ticks.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "A bar appears at the bottom with Take out and Move to another sequence. Take out asks you to confirm, then takes them all out at once: nothing more is sent from this sequence, their open steps and tasks go, and they show as Taken out.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Move to another sequence lets you pick a live sequence. Before anything changes it shows how many will move and who stays, each with the reason, for example someone marked do not contact.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "When you confirm, each person is taken out of this sequence, never counted as finished, and starts the other one at step 1 with the same rep sending. Their row here says Moved to and the new row says Moved from. In a campaign where emails are reviewed they wait for room in the rep's day like anyone new. Anyone the other sequence can't take stays here exactly as they were.",
+      "action": "next"
+    }
+  ]
+}

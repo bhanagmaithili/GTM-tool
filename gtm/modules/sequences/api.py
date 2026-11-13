@@ -11,7 +11,8 @@ from typing import Literal
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from gtm.modules.sequences import actions, drafts, enroll, manage, service, views
+from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, views
+from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleBulkResult, PeopleMoveIn
 from gtm.modules.outreach.inboxes_api import GoogleMail
 from gtm.modules.outreach.preview_test import TestSent
 from gtm.modules.sequences.preview import preview, test_email as preview_test_email, write as write_preview
@@ -176,6 +177,24 @@ async def list_sequence_people(sequence_id: uuid.UUID, session: DbSession, actor
                                limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> PeoplePage:  # fmt: skip
     """Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep."""
     return await views.people(session, actor, sequence_id, status, q, views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep), missing, limit, offset)
+
+
+@router.post("/{sequence_id}/people/take-out", response_model=PeopleBulkResult)
+async def take_people_out(sequence_id: uuid.UUID, body: PeopleBulkIn, session: DbSession, actor: CurrentActor) -> PeopleBulkResult:
+    """Several people taken out of the sequence at once. Those you may not change are left, and listed."""
+    return await bulk.take_out(session, actor, sequence_id, body)
+
+
+@router.post("/{sequence_id}/people/move/check", response_model=PeopleBulkResult)
+async def check_people_move(sequence_id: uuid.UUID, body: PeopleMoveIn, session: DbSession, actor: CurrentActor) -> PeopleBulkResult:
+    """Who would move to the other sequence and who would stay, and why. Changes nothing."""
+    return await bulk.move_check(session, actor, sequence_id, body)
+
+
+@router.post("/{sequence_id}/people/move", response_model=PeopleBulkResult)
+async def move_people(sequence_id: uuid.UUID, body: PeopleMoveIn, session: DbSession, actor: CurrentActor) -> PeopleBulkResult:
+    """Move several people to another sequence: taken out here, and started at step 1 there with the same rep sending."""
+    return await bulk.move(session, actor, sequence_id, body)
 
 
 @router.get("/{sequence_id}/results", response_model=Results)

@@ -1,0 +1,164 @@
+"""Several people taken out of a sequence, or moved to another, in one go (Rakesh, 14 Nov 2026). A move ends the old enrollment as taken
+out, never finished; the person starts the other sequence at step 1 with the same rep; anyone it won't take stays untouched."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from gtm.modules.outreach import capacity
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import bulk, rules, views
+from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleMoveIn
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
+from gtm.platform.access_log import AccessEventRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Unprocessable
+from tests.gtm.factories import make_user
+from tests.gtm.test_gtm_outreach import company_for, email_step, enrolled, person, rep_actor, sequence_with
+
+_e = EnrollmentRecord
+
+
+async def _fresh(session, enrollment_id) -> EnrollmentRecord:
+    return await session.scalar(select(_e).where(_e.id == enrollment_id).execution_options(populate_existing=True))
+
+
+async def _in(session, contact, sequence) -> EnrollmentRecord | None:
+    return await session.scalar(select(_e).where(_e.contact_id == contact, _e.sequence_id == sequence).order_by(_e.enrolled_at.desc()).execution_options(populate_existing=True).limit(1))
+
+
+async def _two_campaigns(session):
+    rep = await rep_actor(session)
+    company = await company_for(session, rep)
+    old = await sequence_with(session, rep, [email_step(), email_step(2)], name="First touch")
+    new = await sequence_with(session, rep, [email_step(), email_step(3), email_step(3)], name="Second look")
+    return rep, company, old, new
+
+
+async def test_several_are_taken_out_at_once_and_it_is_logged(db_session):
+    rep, company, old, _new = await _two_campaigns(db_session)
+    dana, mo, kim = [await person(db_session, rep, company, name) for name in ("Dana", "Mo", "Kim")]
+    rows = [await enrolled(db_session, rep, old, who) for who in (dana, mo, kim)]
+
+    result = await bulk.take_out(db_session, rep, old, PeopleBulkIn(enrollment_ids=[rows[0].id, rows[1].id]))
+
+    assert (result.done, result.left) == (2, [])
+    assert [(await _fresh(db_session, row.id)).status for row in rows] == ["removed", "removed", rows[2].status]
+    assert (await _fresh(db_session, rows[0].id)).stop_reason == "removed"
+    assert await db_session.scalar(select(RunRecord.id).where(RunRecord.enrollment_id == rows[0].id, RunRecord.status.in_(("scheduled", "waiting")))) is None
+    logged = await db_session.scalar(select(AccessEventRecord).where(AccessEventRecord.action == bulk.TAKE_OUT))
+    assert logged.summary == "Took 2 people out of First touch"
+    # Taking them out again changes nothing and says why.
+    again = await bulk.take_out(db_session, rep, old, PeopleBulkIn(enrollment_ids=[rows[0].id]))
+    assert again.done == 0 and again.left[0].reason == bulk.ALREADY_OUT
+
+
+async def test_a_move_takes_them_out_of_the_old_one_and_starts_step_one_of_the_new_with_the_same_rep(db_session):
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana = await person(db_session, rep, company, "Dana")
+    was = await enrolled(db_session, rep, old, dana)
+
+    check = await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+    assert (check.done, check.left, check.to_sequence) == (1, [], "Second look")
+    assert (await _fresh(db_session, was.id)).status in ("active", "queued")  # the check changes nothing
+
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+
+    assert result.done == 1 and result.left == []
+    gone = await _fresh(db_session, was.id)
+    assert (gone.status, gone.stop_reason, gone.completed_at) == ("removed", "removed", None)  # taken out, never finished
+    now = await _in(db_session, dana, new)
+    assert now.status in ("active", "queued") and now.sender_id == was.sender_id and now.moved_from_enrollment_id == was.id
+    if now.status == "active":
+        first = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == now.id))
+        assert first.step_number == 1 and now.current_step == 1
+    # Each row says where they went, and where they came from.
+    assert (await views.people(db_session, rep, old, None, None)).items[0].moved_note == "Moved to Second look"
+    assert (await views.people(db_session, rep, new, None, None)).items[0].moved_note == "Moved from First touch"
+    counts = (await views.people(db_session, rep, old, None, None)).counts
+    assert (counts.removed, counts.completed) == (1, 0)
+    assert (await db_session.scalar(select(AccessEventRecord).where(AccessEventRecord.action == bulk.MOVE))).summary == "Moved 1 people from First touch to Second look"
+
+
+async def test_until_the_switch_is_on_a_cool_down_holds_a_move_like_any_enrolment(db_session):
+    rep, company, old, new = await _two_campaigns(db_session)
+    cooling = await person(db_session, rep, company, "Dana")
+    was = await enrolled(db_session, rep, old, cooling)
+    (await db_session.get(ProspectRecord, cooling)).cooldown_until = date.today() + timedelta(days=20)
+    await db_session.flush()
+
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+
+    assert result.done == 0 and "cool-down" in result.left[0].reason
+    assert (await _fresh(db_session, was.id)).status == was.status and await _in(db_session, cooling, new) is None
+
+
+async def test_with_the_switch_on_a_cool_down_does_not_hold_a_move_but_a_do_not_contact_does_and_they_stay_untouched(db_session, monkeypatch):
+    monkeypatch.setattr(rules, "MOVE_PASSES", rules.MOVE_PASSES_PROPOSED)
+    rep, company, old, new = await _two_campaigns(db_session)
+    cooling, opted = await person(db_session, rep, company, "Dana"), await person(db_session, rep, company, "Mo")
+    rows = [await enrolled(db_session, rep, old, who) for who in (cooling, opted)]
+    (await db_session.get(ProspectRecord, cooling)).cooldown_until = date.today() + timedelta(days=20)
+    (await db_session.get(ProspectRecord, opted)).do_not_contact = True
+    await db_session.flush()
+
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[row.id for row in rows], to_sequence_id=new))
+
+    assert result.done == 1 and [left.name for left in result.left] == ["Mo Lee"] and result.left[0].reason
+    assert (await _fresh(db_session, rows[0].id)).status == "removed" and await _in(db_session, cooling, new) is not None
+    stayed = await _fresh(db_session, rows[1].id)
+    assert stayed.status == rows[1].status and stayed.stop_reason is None and await _in(db_session, opted, new) is None
+
+
+async def test_in_a_full_day_moved_people_wait_for_room(db_session, monkeypatch):
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana = await person(db_session, rep, company, "Dana")
+    was = await enrolled(db_session, rep, old, dana)
+
+    async def no_room(*_args, **_kwargs):
+        return 0
+
+    monkeypatch.setattr(capacity, "room_today", no_room)
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+
+    assert (result.done, result.queued) == (1, 1)
+    assert (await _in(db_session, dana, new)).status == "queued"
+
+
+async def test_someone_else_s_people_are_left_and_nobody_moves_while_viewing_as_another(db_session):
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana = await person(db_session, rep, company, "Dana")
+    was = await enrolled(db_session, rep, old, dana)
+    stranger = Actor(user_id=await make_user(db_session, role="ae", name="Olu Ae", email="olu.bulk@beacon.li"), email="olu.bulk@beacon.li", name="Olu Ae", role="ae")
+
+    result = await bulk.take_out(db_session, stranger, old, PeopleBulkIn(enrollment_ids=[was.id]))
+    assert result.done == 0 and result.left[0].reason == bulk.NOT_THEIRS
+    assert (await _fresh(db_session, was.id)).status == was.status
+
+    viewing = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, impersonated_by=stranger.user_id)
+    with pytest.raises(Unprocessable):
+        await bulk.move(db_session, viewing, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+
+
+async def test_the_other_sequence_must_be_another_live_one(db_session):
+    rep, company, old, _new = await _two_campaigns(db_session)
+    was = await enrolled(db_session, rep, old, await person(db_session, rep, company, "Dana"))
+    with pytest.raises(Unprocessable):
+        await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=old))
+
+
+async def test_people_enrolled_together_who_move_together_stay_together(db_session):
+    rep, company, old, new = await _two_campaigns(db_session)
+    people = [await person(db_session, rep, company, name) for name in ("Dana", "Mo", "Kim")]
+    rows = [await enrolled(db_session, rep, old, who) for who in people]
+    for row in rows:
+        row.group_id = rows[0].id
+    await db_session.flush()
+
+    await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[rows[0].id, rows[1].id], to_sequence_id=new))
+
+    first, second = await _in(db_session, people[0], new), await _in(db_session, people[1], new)
+    assert first.group_id is not None and first.group_id == second.group_id and first.group_id != rows[0].id
+    assert (await _fresh(db_session, rows[2].id)).status == rows[2].status
