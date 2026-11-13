@@ -1,7 +1,7 @@
 """What's new: no-address badge, hand-sent connects count, never-opened Mark sent settles at 48 hours (13 Nov).
 
-Revision ID: 455
-Revises: 454
+Revision ID: 456
+Revises: 455
 Create Date: 2026-11-13
 
 No schema change: a What's new row only. 454 is the partner auto-on What's new in train 216.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "455"
-down_revision = "454"
+revision = "456"
+down_revision = "455"
 branch_labels = None
 depends_on = None
 
