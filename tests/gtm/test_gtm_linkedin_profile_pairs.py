@@ -66,13 +66,14 @@ async def test_two_prospects_with_the_slug_are_ambiguous(db_session):
     assert await _verdicts(db_session) == ["ambiguous"]
 
 
-async def test_a_prospect_that_is_not_the_reps_own_is_not_learned(db_session):
+async def test_a_prospect_that_is_another_reps_is_learned_too_no_ownership_rule_for_now(db_session):
+    """Rakesh, 13 Nov: no hard rules on writing for another rep's prospect, until he says so."""
     rep = await rep_actor(db_session)
     other = await rep_actor(db_session)
     await _own_person(db_session, other)
     done = await pairs.take_in(db_session, rep.user_id, _post("dana-lee"), utc_now_naive())
-    assert (done.learned, done.skipped) == (0, 1) and await _learned(db_session) == []
-    assert await _verdicts(db_session) == ["not_own"]
+    assert (done.learned, done.skipped) == (1, 0)
+    assert await _verdicts(db_session) == ["learned"]
 
 
 async def test_a_member_id_already_learned_for_someone_else_is_a_conflict_and_changes_nothing(db_session):
