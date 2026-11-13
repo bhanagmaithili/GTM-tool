@@ -1,7 +1,7 @@
 """What's new: LinkedIn people to confirm in Review & send, Sales Navigator address badge (13 Nov).
 
-Revision ID: 457
-Revises: 456
+Revision ID: 458
+Revises: 457
 Create Date: 2026-11-13
 
 No schema change: a What's new row only. 457/456 are placeholders; Build renumbers.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "457"
-down_revision = "456"
+revision = "458"
+down_revision = "457"
 branch_labels = None
 depends_on = None
 
