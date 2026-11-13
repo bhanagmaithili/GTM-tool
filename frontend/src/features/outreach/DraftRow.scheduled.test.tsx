@@ -75,3 +75,19 @@ describe("a LinkedIn step for someone with no LinkedIn address", () => {
     expect(screen.queryByText("No LinkedIn address: add it")).toBeNull();
   });
 });
+
+describe("a LinkedIn step whose address is a Sales Navigator lead", () => {
+  it("asks for the profile to be opened once; a public address or an email step does not", () => {
+    const person = { id: "c1", name: "Dana Lee", title: "VP", email: null, email_sendable: false, email_check: null };
+    const badge = "Sales Navigator address: open their profile once to link it";
+    const { unmount } = show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", contact: { ...person, linkedin_url: "https://www.linkedin.com/sales/lead/ACwAA123,NAME_SEARCH" } }));
+    expect(screen.getByText(badge)).toBeInTheDocument();
+    expect(screen.queryByText("No LinkedIn address: add it")).toBeNull();
+    unmount();
+    const second = show(card({ channel: "linkedin_connect", channel_label: "LinkedIn connect", contact: { ...person, linkedin_url: "https://www.linkedin.com/in/dana" } }));
+    expect(screen.queryByText(badge)).toBeNull();
+    second.unmount();
+    show(card({ channel: "email", contact: { ...person, linkedin_url: "https://www.linkedin.com/sales/lead/ACwAA123" } }));
+    expect(screen.queryByText(badge)).toBeNull();
+  });
+});

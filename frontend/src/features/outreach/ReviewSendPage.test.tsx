@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({ tone: vi.fn(async () => ({ ran: true, flags: [],
 
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
-vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null }));
+vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null })); vi.mock("./LinkedInSuggestionsBanner", () => ({ LinkedInSuggestionsBanner: () => null })); // prettier-ignore
 vi.mock("@/features/dealcycle/DealCycleTab", () => ({ DealCycleTab: () => <p>The deal cycle cards</p> }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({ useGetDealCycleCount: () => ({ data: { count: 2 } }) }));
 vi.mock("@/features/tasks/useTaskWork", () => ({ useTaskWork: () => ({ setCall: api.setCall, setTouch: vi.fn() }) }));

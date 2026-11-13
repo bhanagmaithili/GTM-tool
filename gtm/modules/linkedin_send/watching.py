@@ -106,7 +106,7 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
     matcher = Matcher(session, rep_id)
     try:
         async with session.begin_nested():
-            await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
+            await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"] + [event.public_url for event in body.events if event.public_url])
     except Exception:  # noqa: BLE001
         log.exception("couldn't prime the matcher for an observed post")
     result = ObservedResult(received=len(body.events))
@@ -132,6 +132,8 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
 
 
 async def _one_observed(session: AsyncSession, rep: LinkedInSendRepRecord, rep_id: uuid.UUID, matcher: Matcher, event: ObservedEvent, payload: dict, logged: list[Row], seen_in_post: set[uuid.UUID], result: ObservedResult, now: datetime) -> None:
+    if event.public_url and event.linkedin_url:  # a Sales Navigator lead seen with the person's public address: learn the pair so the lead address matches from now on (13 Nov)
+        await matcher.learn_lead(event.linkedin_url, event.public_url, now)
     found = await matcher.find(event.linkedin_url, event.person_name, event.headline, seen=reads.INVITE, seen_on=when(event.observed_at, now).date()) if event.kind == "connect_pending" else None
     if event.kind != "connect_pending":
         logged.append(Row(payload, intake_log.IGNORED, f"kind_{(event.kind or 'none')[:30]}", None, "invite"))

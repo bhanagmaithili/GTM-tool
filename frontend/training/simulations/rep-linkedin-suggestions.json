@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-suggestions",
+  "title": "LinkedIn people to confirm, and Sales Navigator addresses",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v5.00-lisugg",
+  "version": "v5.00-lisugg",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Review & send asks Is this them? for LinkedIn people it could not match, and a Sales Navigator address says to open the profile once.",
+  "learned": [
+    "What LinkedIn people to confirm means",
+    "How Yes and No work from Review & send",
+    "What a Sales Navigator address badge asks you to do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Two LinkedIn changes in Review & send. At the top you now see LinkedIn people to confirm: when Watchtower saw someone on LinkedIn who may be one of your prospects and the CRM could not be sure, it asks Is this them? with Yes and No right there, showing a first name, a last initial and the company. It disappears when you have none. And a LinkedIn step whose stored address is a Sales Navigator page now says Sales Navigator address: open their profile once to link it; open their normal LinkedIn profile once and Watchtower links the two.",
+      "action": "next"
+    }
+  ]
+}
