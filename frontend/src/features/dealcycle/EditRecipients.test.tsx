@@ -34,6 +34,16 @@ const people = {
       reason: null,
     },
     {
+      name: "Sam Out",
+      email: "sam@acme.example",
+      role: null,
+      source: "deal",
+      attended: false,
+      selectable: true,
+      reason: null,
+      unsubscribed: true,
+    },
+    {
       name: "Noel Mail",
       email: null,
       role: null,
@@ -134,6 +144,23 @@ describe("editing who an email goes to", () => {
       ).disabled,
     ).toBe(true);
     expect(screen.getAllByText("was in the meeting").length).toBe(2);
+  });
+
+  it("marks someone who unsubscribed from outreach, in the list and on the chip, and still lets them be picked", async () => {
+    const seen = vi.fn();
+    render(<Harness seen={seen} />);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /People on this deal/ })[1],
+    );
+    expect(
+      await screen.findByText("Unsubscribed from outreach"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sam Out" }));
+    expect(seen).toHaveBeenLastCalledWith({
+      to: ["dana@acme.example"],
+      cc: ["sam@acme.example"],
+    });
+    expect(screen.getAllByText("Unsubscribed from outreach").length).toBe(2); // the list row and the chip
   });
 
   it("copies everyone who was in the meeting in one click, leaving out who is already on a line", () => {

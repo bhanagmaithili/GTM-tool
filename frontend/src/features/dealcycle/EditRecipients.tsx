@@ -6,6 +6,17 @@ import type { RecipientOption } from "@/shared/api/generated/model";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@/shared/ui";
 
 const lower = (value: string) => value.trim().toLowerCase();
+const UNSUBSCRIBED = "Unsubscribed from outreach";
+const UNSUBSCRIBED_WHY = "They opted out of outreach campaigns. A one-to-one email about their deal can still go, so you may add them.";
+
+/** A small badge: this person unsubscribed from outreach. Marked, not blocked. */
+function UnsubscribedBadge() {
+  return (
+    <span title={UNSUBSCRIBED_WHY} className="inline-flex items-center rounded-full bg-tag-amber-bg px-1.5 py-0.5 text-[10px] font-medium text-tag-amber-fg">
+      {UNSUBSCRIBED}
+    </span>
+  );
+}
 const SOURCE: Record<string, string> = {
   deal: "On the deal",
   invite: "On the meeting's invite",
@@ -41,6 +52,7 @@ function RecipientField({
     parts.forEach(add);
     if (parts.length || !typed.trim()) setTyped("");
   };
+  const optionOf = (email: string) => options.find((option) => option.email && lower(option.email) === lower(email));
   const nameOf = (email: string) =>
     options.find(
       (option) => option.email && lower(option.email) === lower(email),
@@ -60,6 +72,7 @@ function RecipientField({
             <span className="break-all" title={email}>
               {nameOf(email) ?? email}
             </span>
+            {optionOf(email)?.unsubscribed ? <UnsubscribedBadge /> : null}
             <button
               type="button"
               aria-label={`Remove ${email} from ${label}`}
@@ -138,6 +151,7 @@ function RecipientField({
                             .filter(Boolean)
                             .join(" · ")}
                         </span>
+                        {option.unsubscribed ? <UnsubscribedBadge /> : null}
                         {option.reason ? (
                           <span className="block text-xs text-tag-amber-fg">
                             {option.reason}

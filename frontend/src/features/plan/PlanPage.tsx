@@ -29,7 +29,7 @@ export function PlanPage({ view }: { view: "mine" | "team" | "person" }) {
           </IconMark>
         }
         title={view === "team" ? "Team plan" : view === "person" ? (person.data?.person.name ?? "Plan") : "My plan"}
-        description="Points and attainment as the CRM counts them for the FY27 plan. Finance works out pay."
+        description="Points and attainment as the CRM counts them for the sales compensation plan. Finance works out pay."
         actions={
           manager ? (
             <Segmented
