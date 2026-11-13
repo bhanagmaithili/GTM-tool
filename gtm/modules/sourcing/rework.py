@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, cast, exists, select
+from sqlalchemy import String, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
@@ -91,3 +91,16 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
             run.ingested_at = now
             return
     await note_failure(session, run, error, now)
+
+
+async def partner_waiting(session: AsyncSession) -> str | None:
+    """What Partnerships' sourcing is waiting on: its own research and re-work workflows (they never borrow Sales'). None when both are set up."""
+    notes = []
+    if not (await sourcing_settings.slot_for_motion(session, "M3")).ready:
+        notes.append("Waiting for the Partnerships research workflow to be set up.")
+    rework_slot = await session.get(StudioJobSlotRecord, PARTNER_SLOT)
+    if rework_slot is None or not rework_slot.ready:
+        waiting = await session.scalar(select(func.count()).select_from(SourcingAccountRecord).where(SourcingAccountRecord.section == "partner", SourcingAccountRecord.status == "rework_requested", SourcingAccountRecord.is_test.is_(False)))
+        if waiting:
+            notes.append(f"{waiting} {'account is' if waiting == 1 else 'accounts are'} waiting for the Partnerships re-work workflow to be set up.")
+    return " ".join(notes) or None
