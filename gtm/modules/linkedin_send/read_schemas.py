@@ -108,6 +108,7 @@ class MonitorConversation(_Lenient):
     new_sent: list[str] = Field(default_factory=list, max_length=30, description="Messages that appeared since the rep opened it: the 'message sent' signal. Only whether there is any is used.")
     observed_at: str | None = None
     source: str | None = None
+    day_label: str | None = Field(None, max_length=40, description="A list row's day label (Today / Nov 12), from 0.4.13. Metadata only: kept in the intake log, not used for matching.")
 
 
 class MonitorBody(_Lenient):
