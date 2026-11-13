@@ -1,7 +1,7 @@
 """What's new: a Designation filter on Prospects, Accounts, Sequences and a campaign's People tab (14 Nov).
 
-Revision ID: 470
-Revises: 464
+Revision ID: 467
+Revises: 466
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 464 is the main head at the time; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "470"
-down_revision = "464"
+revision = "467"
+down_revision = "466"
 branch_labels = None
 depends_on = None
 
