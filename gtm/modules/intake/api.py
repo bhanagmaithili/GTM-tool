@@ -8,16 +8,16 @@ Routing settings are for admins and whoever can manage the team (the sales head)
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import keys, routing, service
+from gtm.modules.intake import activity, keys, routing, service
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+    Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -54,15 +54,27 @@ async def receive_leads(body: LeadBatch | LeadIn, session: DbSession, key: keys.
 async def get_lead_inbox(
     session: DbSession,
     actor: CurrentActor,
-    status: Literal["pending", "accepted", "rejected", "duplicate", "test", "all"] = "pending",
+    status: Literal["pending", "marketing_lead", "converted", "not_a_fit", "accepted", "rejected", "duplicate", "test", "all"] = "pending",
     q: Annotated[str | None, Query(max_length=200)] = None,
+    company: Annotated[str | None, Query(max_length=200, description="Part of the company name or domain.")] = None,
+    designation: Annotated[str | None, Query(max_length=200, description="Part of the lead's title.")] = None,
+    date_from: Annotated[date | None, Query(description="Arrived on or after this day.")] = None,
+    date_to: Annotated[date | None, Query(description="Arrived on or before this day.")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Inbox:
     """The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it."""
-    page = await service.inbox(session, status, q, limit, offset)
+    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
     return page
+
+
+@router.get("/leads/{lead_id}/history", response_model=list[LeadEvent])
+async def get_lead_history(lead_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[LeadEvent]:
+    """What happened to a lead, oldest first: when it arrived, what qualified it, who it went to and how, and every decision."""
+    if await session.get(service.Lead, lead_id) is None:
+        raise NotFound("That lead isn't in the inbox.")
+    return await activity.history(session, lead_id)
 
 
 @router.post("/leads/{lead_id}/decision", status_code=204)

@@ -11,6 +11,9 @@ export type InboundLeadStatus = typeof InboundLeadStatus[keyof typeof InboundLea
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const InboundLeadStatus = {
   pending: 'pending',
+  marketing_lead: 'marketing_lead',
+  converted: 'converted',
+  not_a_fit: 'not_a_fit',
   accepted: 'accepted',
   rejected: 'rejected',
   duplicate: 'duplicate',

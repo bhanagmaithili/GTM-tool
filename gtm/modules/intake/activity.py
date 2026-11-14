@@ -1,0 +1,35 @@
+"""A lead's history: what happened to it, in order (R21 release 2, 14 Nov 2026).
+
+Everything that changes a lead writes a line here in the same transaction: it arrived, an agent qualified it, someone was assigned (and how the
+territory was found), research started, a person decided. Nothing is edited or deleted; a lead's history is kept as long as the lead is.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.intake.models import LeadActivityRecord as Event
+from gtm.modules.intake.schemas import LeadEvent
+from gtm.platform.identity import UserRecord
+
+KINDS = (
+    "arrived", "qualification_run", "fit", "not_a_fit", "assigned", "research_started", "annie_approved", "annie_overturned", "annie_ignored",
+    "converted", "accepted_by_hand", "rejected", "duplicate", "reopened",
+)  # fmt: skip
+
+
+def add(session: AsyncSession, lead_id: uuid.UUID, kind: str, summary: str, *, actor_id: uuid.UUID | None = None, agent: str | None = None, detail: dict[str, Any] | None = None, at: datetime | None = None) -> Event:
+    """One line of history. The caller commits with whatever else it changed."""
+    row = Event(id=uuid.uuid4(), lead_id=lead_id, at=at or datetime.now(UTC), kind=kind, summary=summary[:2000], actor_id=actor_id, agent=agent, detail=detail or {})
+    session.add(row)
+    return row
+
+
+async def history(session: AsyncSession, lead_id: uuid.UUID) -> list[LeadEvent]:
+    rows = (await session.scalars(select(Event).where(Event.lead_id == lead_id).order_by(Event.at, Event.id))).all()
+    names = {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({r.actor_id for r in rows if r.actor_id})))} if any(r.actor_id for r in rows) else {}
+    return [LeadEvent(id=r.id, at=r.at, kind=r.kind, summary=r.summary, by=names.get(r.actor_id) if r.actor_id else None, agent=r.agent, detail=r.detail or {}) for r in rows]

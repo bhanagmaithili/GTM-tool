@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
-Status = Literal["pending", "accepted", "rejected", "duplicate", "test"]
+Status = Literal["pending", "marketing_lead", "converted", "not_a_fit", "accepted", "rejected", "duplicate", "test"]
 
 
 class LeadIn(BaseModel):
@@ -81,6 +81,16 @@ class InboundLead(BaseModel):
     prospect: LeadMatch | None = Field(description="The prospect it became, or the one its email matches while pending.")
     decided_by: PersonRef | None
     decided_at: UtcDatetime | None
+
+
+class LeadEvent(BaseModel):
+    id: uuid.UUID
+    at: UtcDatetime
+    kind: str = Field(description="arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened.")
+    summary: str
+    by: str | None = Field(None, description="The person who did it, when a person did.")
+    agent: str | None = Field(None, description="The agent that did it, when one did.")
+    detail: dict[str, object] = Field(default_factory=dict)
 
 
 class Inbox(BaseModel):

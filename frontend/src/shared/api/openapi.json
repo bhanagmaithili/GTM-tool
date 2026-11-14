@@ -23009,6 +23009,9 @@
           "status": {
             "enum": [
               "pending",
+              "marketing_lead",
+              "converted",
+              "not_a_fit",
               "accepted",
               "rejected",
               "duplicate",
@@ -26134,6 +26137,66 @@
           "leads"
         ],
         "title": "LeadBatch",
+        "type": "object"
+      },
+      "LeadEvent": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that did it, when one did.",
+            "title": "Agent"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who did it, when a person did.",
+            "title": "By"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "summary"
+        ],
+        "title": "LeadEvent",
         "type": "object"
       },
       "LeadIn": {
@@ -73374,6 +73437,9 @@
               "default": "pending",
               "enum": [
                 "pending",
+                "marketing_lead",
+                "converted",
+                "not_a_fit",
                 "accepted",
                 "rejected",
                 "duplicate",
@@ -73399,6 +73465,82 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Part of the company name or domain.",
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the company name or domain.",
+              "title": "Company"
+            }
+          },
+          {
+            "description": "Part of the lead's title.",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the lead's title.",
+              "title": "Designation"
+            }
+          },
+          {
+            "description": "Arrived on or after this day.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Arrived on or after this day.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "Arrived on or before this day.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Arrived on or before this day.",
+              "title": "Date To"
             }
           },
           {
@@ -73543,6 +73685,54 @@
           }
         },
         "summary": "Decide Inbound Lead",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/history": {
+      "get": {
+        "description": "What happened to a lead, oldest first: when it arrived, what qualified it, who it went to and how, and every decision.",
+        "operationId": "get_lead_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeadEvent"
+                  },
+                  "title": "Response Get Lead History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Lead History",
         "tags": [
           "intake"
         ]

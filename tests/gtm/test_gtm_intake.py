@@ -103,3 +103,32 @@ async def test_keys_are_for_admins_shown_once_and_filed_under_a_real_source(api,
     assert linkedin["channel"] == "linkedin_ads" and linkedin["key"].startswith("bk_") and linkedin["prefix"] == linkedin["key"][:10]
     assert wrong.status_code == 422 and "key" not in listed[0] and listed[0]["channel_label"] == "LinkedIn Ads"
     assert (await api.get("/api/v2/intake/keys", headers=bearer(ae))).status_code == 403
+
+
+async def test_a_lead_keeps_its_history_in_order_and_the_inbox_filters_by_company_designation_and_date(api, db_session):
+    admin_id = await make_user(db_session, role="admin", name="Annie Admin")
+    admin = token_for(admin_id, "admin")
+    key = (await _key(api, admin))["key"]
+    await api.post("/api/v2/intake/leads", json={"leads": [
+        {"email": "cfo@northwind.example", "name": "Cy Foe", "company": "Northwind", "title": "CFO", "form": "Demo"},
+        {"email": "dev@harbor.example", "name": "Dee Vee", "company": "Harbor", "title": "Developer", "form": "Demo"},
+    ]}, headers={"X-Beacon-Key": key})
+    inbox = (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()
+    cfo = next(item for item in inbox["items"] if item["email"] == "cfo@northwind.example")
+    assert (await api.post(f"/api/v2/intake/leads/{cfo['id']}/decision", json={"status": "rejected", "reason": "Student"}, headers=bearer(admin))).status_code == 204
+    assert (await api.post(f"/api/v2/intake/leads/{cfo['id']}/decision", json={"status": "pending"}, headers=bearer(admin))).status_code == 204
+    events = (await api.get(f"/api/v2/intake/leads/{cfo['id']}/history", headers=bearer(admin))).json()
+    assert [event["kind"] for event in events] == ["arrived", "rejected", "reopened"]
+    assert events[0]["summary"].startswith("Arrived from the form Demo") and events[1]["by"] == "Annie Admin" and events[1]["summary"] == "Rejected: Student"
+    assert (await api.get("/api/v2/intake/leads/00000000-0000-0000-0000-000000000000/history", headers=bearer(admin))).status_code == 404
+
+    def found(**params):
+        return api.get("/api/v2/intake/leads", params=params, headers=bearer(admin))
+
+    assert [item["email"] for item in (await found(company="north")).json()["items"]] == ["cfo@northwind.example"]
+    assert [item["email"] for item in (await found(company="harbor.ex")).json()["items"]] == ["dev@harbor.example"]
+    assert [item["email"] for item in (await found(designation="cfo")).json()["items"]] == ["cfo@northwind.example"]
+    assert (await found(date_from="2999-01-01")).json()["items"] == []
+    assert len((await found(date_from="2000-01-01", date_to="2999-01-01")).json()["items"]) == 2
+    assert (await found(date_to="2000-01-01")).json()["counts"] == {}
+    assert (await found(status="not_a_fit")).status_code == 200

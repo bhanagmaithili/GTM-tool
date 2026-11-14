@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import JSON, Integer, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import routing
+from gtm.modules.intake import activity, routing
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
 from gtm.modules.intake.schemas import Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
 from gtm.modules.prospects.models import ProspectRecord
@@ -122,6 +122,9 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
             imported_by_id=imported_by, status="test" if test else "pending", raw=lead.model_dump(mode="json", exclude_none=True), **fields,
         )  # fmt: skip
         session.add(record)
+        await session.flush()
+        where = f"{'the list ' + record.form if record.source == 'import' else 'the form ' + record.form if record.form else 'a sender'}" + (f" ({record.channel})" if record.channel else "")
+        activity.add(session, record.id, "arrived", f"Arrived from {where}" + (", kept aside as a test" if test else ""), detail={"source": record.source, "channel": record.channel, "form": record.form})
         result.ids.append(record.id)
         if test:
             result.tests += 1
@@ -141,8 +144,18 @@ async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, s
     return {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))} if ids else {}
 
 
-async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, offset: int) -> Inbox:
+async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, offset: int, *, company: str | None = None, designation: str | None = None,
+                date_from: date | None = None, date_to: date | None = None) -> Inbox:  # fmt: skip
     match = []
+    if company and company.strip():
+        like = f"%{company.strip()}%"
+        match.append(or_(Lead.company_name.ilike(like), Lead.domain.ilike(like)))
+    if designation and designation.strip():
+        match.append(Lead.title.ilike(f"%{designation.strip()}%"))
+    if date_from:
+        match.append(Lead.received_at >= datetime.combine(date_from, time.min, tzinfo=UTC))
+    if date_to:
+        match.append(Lead.received_at < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=UTC))
     for word in (q or "").split()[:5]:
         like = f"%{word}%"
         match.append(or_(Lead.email.ilike(like), Lead.first_name.ilike(like), Lead.last_name.ilike(like), Lead.company_name.ilike(like), Lead.form.ilike(like)))
@@ -184,6 +197,7 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
     lead = await session.get(Lead, lead_id)
     if lead is None:
         raise NotFound("That lead isn't in the inbox.")
+    before = lead.status
     lead.status, lead.reason = body.status, (body.reason or "").strip() or None
     lead.account_id, lead.prospect_id = body.account_id or lead.account_id, body.prospect_id or lead.prospect_id
     pending = body.status == "pending"
@@ -194,4 +208,7 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
             await routing.record_pick(session, body.assignee_id, body.territory)
     elif pending:
         lead.assigned_to_id = lead.routing_reason = None
+    said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
+    activity.add(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
+                 f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip
     await session.commit()

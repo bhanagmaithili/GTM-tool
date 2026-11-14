@@ -34,6 +34,7 @@ import type {
   KeyCreate,
   KeyCreated,
   KeyRead,
+  LeadEvent,
   PicklistOption,
   ReceiveLeadsBody,
   RoutingSettings,
@@ -620,6 +621,107 @@ export const useDecideInboundLead = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What happened to a lead, oldest first: when it arrived, what qualified it, who it went to and how, and every decision.
+ * @summary Get Lead History
+ */
+export const getGetLeadHistoryUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/history`
+}
+
+export const getLeadHistory = async (leadId: string, options?: RequestInit): Promise<LeadEvent[]> => {
+  
+  return apiFetch<LeadEvent[]>(getGetLeadHistoryUrl(leadId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadHistoryQueryKey = (leadId?: string,) => {
+    return [
+    `/api/v2/intake/leads/${leadId}/history`
+    ] as const;
+    }
+
+    
+export const getGetLeadHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadHistoryQueryKey(leadId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadHistory>>> = ({ signal }) => getLeadHistory(leadId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(leadId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadHistory>>>
+export type GetLeadHistoryQueryError = HTTPValidationError
+
+
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead History
+ */
+
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadHistoryQueryOptions(leadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based.
  * @summary Get Lead Routing
  */
