@@ -75,6 +75,15 @@ describe("Is this them? cards", () => {
     expect(within(card).queryByText(/headline mentions/)).toBeNull();
   });
 
+  it("shows what they wrote, with the 14-day copy, only when something is held", async () => {
+    show([{ ...maya, held: [{ label: "Today", text: "Thanks, send the deck" }] }, omar]);
+    const card = await screen.findByRole("listitem", { name: "Is this Maya Patel?" });
+    expect(within(card).getByText("What they wrote")).toBeInTheDocument();
+    expect(within(card).getByText("Thanks, send the deck")).toBeInTheDocument();
+    expect(within(card).getByText(/kept here for up to 14 days until you answer; Yes saves it to their timeline, No deletes it/)).toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "Is this Omar Fall?" })).queryByText("What they wrote")).toBeNull();
+  });
+
   it("Yes and No call the answer endpoint and read the page again", async () => {
     const onAnswered = show([maya, omar]);
     await userEvent.click(await screen.findByRole("button", { name: "Yes, Maya Patel" }));

@@ -6,7 +6,8 @@ anything is written and only counted:
 * observed: the Pending flip on the rep's profile tab, a confirmed Mark sent for that rep's open connect step.
 * sweep-sent: the rep's Sent invitations page. Presence means pending, so confirm; absence proves nothing.
 * monitor: the rep's own 1:1 conversations. Where the person is a prospect, the conversation's address is kept so Open link lands in it, and
-  a message the rep sent since opening it clears the open message step. Message text is never stored or logged, matched or not.
+  a message the rep sent since opening it clears the open message step. Message text is never logged. A reply (a received message) is kept as the prospect's reply only when the conversation is matched by exact address
+  (replies_in.py, R20, 14 Nov); a match by name alone keeps nothing.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
+from gtm.modules.linkedin_send import held_text, intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
 from gtm.modules.linkedin_send.matcher import MAX_SUGGESTED, Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
@@ -276,11 +277,16 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
         directions = [(message.direction or "").lower() for message in conversation.messages]
         payload = {"name": text(conversation.person_name), "address": text(conversation.person_url), "headline": text(conversation.headline), "person_url_kind": text(conversation.person_url_kind), "observed_at": text(conversation.observed_at),
                    "messages": len(conversation.messages), "inbound": sum(1 for d in directions if d in ("in", "inbound", "received", "them")), "outbound": sum(1 for d in directions if d in ("out", "outbound", "sent", "me")),
-                   "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "thread": thread_shape(conversation.thread_url),
+                   "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "new_received": len(conversation.new_received), "thread": thread_shape(conversation.thread_url),
                    "source": text(conversation.source), "day_label": text(conversation.day_label), "from_me": "(sent)" in conversation.new_sent}  # fmt: skip
+        route = matcher.reason  # address, learned, name or by_name_queue: only the first two keep what they replied
         verdict, detail = verdict_of(found, matcher.reason, seen_in_post)
-        logged.append(Row(payload, verdict, detail, found, "conversation"))
+        row = Row(payload, verdict, detail, found, "conversation")
+        logged.append(row)
         if found is None:
+            if row_key and (conversation.new_received or conversation.messages):  # an open "Is this them?" question for this address holds what they wrote for the rep's answer (held_text.py); nothing else is kept
+                if held := await held_text.hold(session, rep_id, row_key, conversation, now):
+                    row.payload["held"] = held  # a count; never the text
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             rep.monitor_dropped = (rep.monitor_dropped or 0) + 1
             continue
@@ -298,7 +304,9 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
         if contact is not None and not name_matched and (conversation.messages or conversation.new_sent):
             await _connected_by_thread(session, contact, rep_id, when(conversation.observed_at, now), now)
         # What the rep sent and what they replied, once each however often it is read; a reply is handled like any other (conversation.py).
-        await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now)
+        recorded = await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now, route=route)
+        if recorded:
+            row.payload["replies_recorded"] = recorded  # a count; never the text
     result.waiting_now = await waiting_now(session, rep_id)
     await intake_log.record(session, rep_id, client_of(rep), "monitor", logged)
     await session.commit()

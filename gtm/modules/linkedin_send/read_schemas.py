@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 
 class _Lenient(BaseModel):
@@ -94,7 +94,24 @@ class ConnectionsResult(BaseModel):
 class MonitorMessage(_Lenient):
     direction: str | None = None
     sent_label: str | None = None
-    text: str | None = Field(None, description="Never stored or logged.")
+    text: str | None = Field(None, description="Never logged. Stored as a reply's text only for a received message in a conversation matched by exact address (replies_in.py); held for the rep's answer for a name match.")
+
+
+class NewReceived(_Lenient):
+    """A message the other person wrote that was not in the previous read of the thread (Watchtower 0.4.15). Kept as a reply only for an exact address match (replies_in.py)."""
+
+    text: str | None = Field(None, max_length=4000, description="Kept only for an exact address match, as the reply's text; never logged. Longer text is cut, not refused.")
+    sent_label: str | None = Field(None, max_length=60, description="LinkedIn's day label for it (Today / Nov 12): the day the reply is dated.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _plain_text_is_ok(cls, value: object) -> object:
+        return {"text": value} if isinstance(value, str) else value
+
+    @field_validator("text", "sent_label", mode="before")
+    @classmethod
+    def _cut(cls, value: object, info: ValidationInfo) -> object:
+        return value[: 4000 if info.field_name == "text" else 60] if isinstance(value, str) else value
 
 
 class MonitorConversation(_Lenient):
@@ -106,6 +123,7 @@ class MonitorConversation(_Lenient):
     person_member_url: str | None = Field(None, description="The member-id address, when person_url is public too. Never used or stored.")
     messages: list[MonitorMessage] = Field(default_factory=list, max_length=30)
     new_sent: list[str] = Field(default_factory=list, max_length=30, description="Messages that appeared since the rep opened it: the 'message sent' signal. Only whether there is any is used.")
+    new_received: list[NewReceived] = Field(default_factory=list, max_length=30, description="Messages from the other person that were not in the previous read of the thread (0.4.15). Optional: an older Watchtower sends none and the CRM then recognises a reply by its hash. Text is kept only for an exact address match.")
     observed_at: str | None = None
     source: str | None = None
     day_label: str | None = Field(None, max_length=40, description="A list row's day label (Today / Nov 12), from 0.4.13. Metadata only: kept in the intake log, not used for matching.")
