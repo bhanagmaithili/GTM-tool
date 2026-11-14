@@ -1,7 +1,7 @@
 """What's new: a LinkedIn message waits for the connection request when you send by hand too (14 Nov).
 
-Revision ID: 469
-Revises: 468
+Revision ID: 474
+Revises: 473
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R1): a LinkedIn message step waits for the connection request; only that step waits, never the whole sequence; in both the
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "469"
-down_revision = "468"
+revision = "474"
+down_revision = "473"
 branch_labels = None
 depends_on = None
 
