@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.21-p-split"
-_PARTNER = "Partnerships and Sales now keep their numbers apart. The menu counts on Settings, Training and Inbox follow the workspace you were just in, so you never see Sales counts beside Partnerships. In the partner backlog, Assign to AE offers only the Partnerships team, so a partner account can't be sent into the Sales backlog by a wrong pick. Not a fit or Do not contact set in Partnerships holds only Partnerships campaigns, and a Sales Not a fit no longer holds a Partnerships one. A meeting a Partnerships rep books on a company Sales also works stays in Partnerships."
+_PARTNER = "Partnerships and Sales now keep their numbers apart. The menu counts on Settings, Training and Inbox follow the workspace you were just in, so you never see Sales counts beside Partnerships. In the partner backlog, picking a Sales AE no longer moves the account by itself: you are asked to confirm first. Not a fit or Do not contact set in Partnerships holds only Partnerships campaigns, and a Sales Not a fit no longer holds a Partnerships one. A meeting a Partnerships rep books on a company Sales also works stays in Partnerships."
 _SALES = "Nothing changes in how Sales works. The Sales analytics (Funnel, Activity, Accounts, Prospecting, Sourcing and the campaign list) no longer count accounts, people, campaigns or sourcing rows that only Partnerships works."
 _NOTES = {"partner": _PARTNER, "admin": _PARTNER + " " + _SALES, "ae": _SALES, "sdr": _SALES}
 _SIMULATIONS = {"partner-numbers-stay-apart": ["partner", "admin"]}

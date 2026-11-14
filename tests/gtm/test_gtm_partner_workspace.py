@@ -293,7 +293,8 @@ async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_sta
     )  # fmt: skip
 
     await backlog.assign(db_session, admin, {"partner"}, [row.id], ae, utc_now_naive())
-    await backlog.assign(db_session, admin, {"sales"}, [sales_row.id], ae, utc_now_naive())
+    sales_ae = await make_user(db_session, role="ae", name="Sam AE", email="sam@beacon.test")
+    await backlog.assign(db_session, admin, {"sales"}, [sales_row.id], sales_ae, utc_now_naive())
     assert row.status == "assigned" and row.assigned_ae_id == ae
     row_id, row_class = row.id, type(row)
 
@@ -305,5 +306,5 @@ async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_sta
     assert (await db_session.get(row_class, row_id)).assign_synced_at is not None
     partner_owner = (await db_session.execute(text("SELECT ae_id FROM company_workspace WHERE company_id = :c AND workspace = 'partner'"), {"c": existing})).scalar_one()
     assert partner_owner == ae
-    titles = (await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :u"), {"u": ae})).scalars().all()
+    titles = (await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :u"), {"u": sales_ae})).scalars().all()
     assert titles == ["New account: Sales Co"]

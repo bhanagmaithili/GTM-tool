@@ -29,6 +29,7 @@ import type {
   AddContact,
   AgentAccessChange,
   AssignAccounts,
+  AssignPreview,
   AssignSdr,
   BackfillPreview,
   BackfillResult,
@@ -56,6 +57,7 @@ import type {
   ListSourcingQueueParams,
   ListSourcingRunsParams,
   MotionChange,
+  MovePreview,
   NewServiceToken,
   PartnerSdrChange,
   QueueFacets,
@@ -901,6 +903,78 @@ export const useDismissSourcedAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDismissSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What picking this AE would move to the other side (Sales or Partnerships): the account, its people, open campaigns and drafts that stop, and open deals that stay. Empty when nothing moves.
+ * @summary Preview Backlog Moves
+ */
+export const getPreviewBacklogMovesUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/move-preview`
+}
+
+export const previewBacklogMoves = async (assignPreview: AssignPreview, options?: RequestInit): Promise<MovePreview[]> => {
+  
+  return apiFetch<MovePreview[]>(getPreviewBacklogMovesUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assignPreview,)
+  }
+);}
+
+
+
+
+export const getPreviewBacklogMovesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBacklogMoves>>, TError,{data: AssignPreview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewBacklogMoves>>, TError,{data: AssignPreview}, TContext> => {
+
+const mutationKey = ['previewBacklogMoves'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewBacklogMoves>>, {data: AssignPreview}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewBacklogMoves(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewBacklogMovesMutationResult = NonNullable<Awaited<ReturnType<typeof previewBacklogMoves>>>
+    export type PreviewBacklogMovesMutationBody = AssignPreview
+    export type PreviewBacklogMovesMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview Backlog Moves
+ */
+export const usePreviewBacklogMoves = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBacklogMoves>>, TError,{data: AssignPreview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewBacklogMoves>>,
+        TError,
+        {data: AssignPreview},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewBacklogMovesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

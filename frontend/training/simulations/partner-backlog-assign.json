@@ -15,16 +15,16 @@
   "routes": [
     "/partner-sourcing?tab=backlog"
   ],
-  "summary": "Assign to AE and SDR list Partnerships first.",
+  "summary": "Assign to AE and SDR list Partnerships first; picking a Sales AE asks you to confirm a move to Sales.",
   "learned": [
     "Who is listed first",
-    "Who can be picked on a partner account"
+    "What picking a Sales AE asks"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/partner-sourcing?tab=backlog",
-      "text": "The SDR list is ordered the same way, and a partner account with no SDR gets the default SDR for partner accounts that an admin sets in Settings. In the partner backlog, Assign to AE now lists the Partnerships team first. Picking someone from Partnerships keeps the account in Partnerships. Only Partnerships people (and admins) are offered, so a partner account can't be sent into the sales backlog by a wrong pick.",
+      "text": "The SDR list is ordered the same way, and a partner account with no SDR gets the default SDR for partner accounts that an admin sets in Settings. In the partner backlog, Assign to AE lists the Partnerships team first. Picking someone from Partnerships keeps the account in Partnerships. If you pick a Sales AE instead, you are asked first: the account will move to Sales and leave Partnerships, and nothing moves until you confirm.",
       "action": "next"
     }
   ]

@@ -16,16 +16,16 @@
   "routes": [
     "/partner-sourcing?tab=backlog"
   ],
-  "summary": "The menu counts follow the workspace you are in, and a partner account can only be given to a Partnerships AE.",
+  "summary": "The menu counts follow the workspace you are in, and a partner account only moves to Sales after a confirmation.",
   "learned": [
     "Which counts the menu shows on Settings, Training and Inbox",
-    "Who the partner backlog offers as AE"
+    "What happens when a Sales AE is picked on a partner account"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/partner-sourcing?tab=backlog",
-      "text": "In the partner backlog, Assign to AE now offers only the Partnerships team (and admins). A Sales AE is no longer listed, so a partner account can't be moved into the Sales backlog by one wrong pick.",
+      "text": "In the partner backlog, Assign to AE lists the Partnerships team first. A Sales AE is still listed, but picking one only asks whether to move the account to Sales: nothing moves until it is confirmed, so one wrong pick can't take a partner account into Sales.",
       "action": "next"
     },
     {

@@ -42,6 +42,7 @@ ENROLLMENT_STATUSES: dict[str, str] = {
     "completed": "Finished",
     "stopped": "Stopped",
     "removed": "Taken out",
+    "moved_side": "The account moved between Sales and Partnerships",
 }
 OPEN_ENROLLMENT = ("active", "paused", "queued")
 

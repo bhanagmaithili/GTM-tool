@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.platform import workspace
 
-_rows = table("company_workspace", column("company_id", UUID), column("workspace"), column("ae_id", UUID), column("sdr_id", UUID))
+_rows = table("company_workspace", column("company_id", UUID), column("workspace"), column("ae_id", UUID), column("sdr_id", UUID), column("status"))
 _companies = table("companies", column("id", UUID), column("assigned_to_id", UUID), column("sdr_id", UUID))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("email"))
@@ -30,7 +30,7 @@ async def side_for(session: AsyncSession, company_id: uuid.UUID | None, deals: S
     """The workspace for something with ``company_id``'s people, given its open ``deals`` in both workspaces."""
     if company_id is None:
         return workspace.SALES
-    partner = (await session.execute(select(_rows.c.ae_id, _rows.c.sdr_id).where(_rows.c.company_id == company_id, _rows.c.workspace == workspace.PARTNER))).first()
+    partner = (await session.execute(select(_rows.c.ae_id, _rows.c.sdr_id).where(_rows.c.company_id == company_id, _rows.c.workspace == workspace.PARTNER, func.coalesce(_rows.c.status, "") != "moved_to_sales"))).first()
     if partner is None:
         return workspace.SALES
     sides = {deal.workspace for deal in deals}

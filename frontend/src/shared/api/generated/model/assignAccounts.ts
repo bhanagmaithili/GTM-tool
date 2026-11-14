@@ -4,14 +4,19 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AssignAccountsMoveMotion } from './assignAccountsMoveMotion';
 
 export interface AssignAccounts {
   ae_id: string;
   /** Assign even with prospects still waiting for review; the AE decides them. */
   assign_anyway?: boolean;
+  /** The person confirmed that an account moves to the other side (Sales or Partnerships). Without it, a pick that would move one is refused and nothing changes. */
+  confirm_move?: boolean;
   /**
    * @minItems 1
    * @maxItems 200
    */
   ids: string[];
+  /** The motion the moved account takes on its new side: M1, M2 or M4 for Sales (default M1), M3 or M5 for Partnerships (default M3). */
+  move_motion?: AssignAccountsMoveMotion;
 }

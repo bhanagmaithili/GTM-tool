@@ -19,7 +19,7 @@ from gtm.modules.accounts.lifecycle import NOT_OPEN
 from gtm.modules.accounts.names import account_named, terms_of
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
-from gtm.modules.accounts.partner_vocabulary import ACTIVE, STATUSES, STOPPED
+from gtm.modules.accounts.partner_vocabulary import ACTIVE, MOVED_TO_SALES, STATUSES, STOPPED
 from gtm.modules.deals import stages
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.rep_tags.filters import account_tagged
@@ -68,7 +68,7 @@ def _filtered(f: Filters) -> Any:
     stmt = (
         select(A, W, func.coalesce(live.c.n, 0).label("deals"), last_touch_subquery(A.id).label("last_touch"))
         .join(W, (W.company_id == A.id) & (W.workspace == workspace.PARTNER)).outerjoin(live, live.c.company_id == A.id)
-        .where(A.deleted_at.is_(None))
+        .where(A.deleted_at.is_(None), func.coalesce(W.status, "") != MOVED_TO_SALES)
     )  # fmt: skip
     if f.q and f.q.strip():
         terms = terms_of(f.q) or [f.q.strip()]

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
-from gtm.modules.accounts.partner_vocabulary import STOPPED
+from gtm.modules.accounts.partner_vocabulary import MOVED_TO_SALES, STOPPED
 from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.partners_view import MILESTONES
 from gtm.modules.analytics.vocabulary import load_stages
@@ -92,7 +92,7 @@ async def partner_mine(session: AsyncSession, window: Window, *, me: uuid.UUID, 
     workspace.scope(session, workspace.PARTNER)
     now = now or utc_now_naive()
     everywhere = workspace.ALL_WORKSPACES
-    partner_accounts = set((await session.scalars(select(W.company_id).where(W.workspace == workspace.PARTNER))).all())
+    partner_accounts = set((await session.scalars(select(W.company_id).where(W.workspace == workspace.PARTNER, func.coalesce(W.status, "") != MOVED_TO_SALES))).all())
     stages = await load_stages(session)
     reach = await reach_rules.load(session, window.start, window.end, stages, within=partner_accounts)
     work = reach.by_rep.get(me) or reach_rules.Work()

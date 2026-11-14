@@ -74,8 +74,8 @@ async def test_assigning_a_partner_row_gives_it_a_partner_owner_and_its_research
     assert not (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == "partner.prospecting"))).all()
 
 
-async def test_a_partner_row_is_never_moved_into_the_sales_backlog_by_picking_a_sales_ae_and_a_partner_ae_keeps_it(db_session, monkeypatch):
-    """A9 (14 Nov): one wrong pick used to take a partner into the Sales backlog with Sales outreach. Now it's refused, even for someone who reviews both."""
+async def test_a_sales_ae_on_a_partner_row_moves_it_only_when_confirmed_and_a_partner_ae_keeps_it(db_session, monkeypatch):
+    """A9b (15 Nov): the pick moves nothing by itself; with the confirmation the account moves to Sales (tests/gtm/test_gtm_partner_move_sides.py has the rest)."""
     monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
     admin = await make_user(db_session, role="admin", name="Annie")
     actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
@@ -86,10 +86,10 @@ async def test_a_partner_row_is_never_moved_into_the_sales_backlog_by_picking_a_
     row = await _row(db_session, "northwind.com", company_id=company)
     sales_row = await _row(db_session, "plainsales.com", section="sales", company_id=await make_account(db_session, name="Plain", domain="plainsales.com"))
     for allowed in ({"partner"}, {"partner", "sales"}):
-        held = await backlog.assign(db_session, actor, allowed, [row.id], sales_ae, NOW)
+        with pytest.raises(Exception, match="needs your confirmation"):
+            await backlog.assign(db_session, actor, allowed, [row.id], sales_ae, NOW)
         await db_session.refresh(row)
-        assert held.changed == 0 and held.skipped[0]["reason"] == backlog.MOVE_REFUSED and (row.section, row.assigned_ae_id) == ("partner", None)
-    # A Sales row still goes to a Sales AE as before, and a Partnerships AE keeps the partner row.
+        assert (row.section, row.assigned_ae_id) == ("partner", None)
     sales = await backlog.assign(db_session, actor, {"sales"}, [sales_row.id], sales_ae, NOW)
     await db_session.refresh(sales_row)
     assert sales.changed == 1 and (sales_row.section, sales_row.assigned_ae_id) == ("sales", sales_ae)

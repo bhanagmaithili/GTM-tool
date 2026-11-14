@@ -1,0 +1,46 @@
+{
+  "id": "account-moves-between-sides",
+  "title": "Moving an account between Sales and Partnerships",
+  "personas": [
+    "ae",
+    "partner",
+    "admin"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.22-p-move",
+  "version": "v5.22-p-move",
+  "duration_min": 2,
+  "sandbox": "backlog_v1",
+  "routes": [
+    "/sourcing?tab=backlog",
+    "/partner-sourcing?tab=backlog"
+  ],
+  "summary": "Picking an AE from the other side asks you to confirm a move; the account then lives on one side only.",
+  "learned": [
+    "What the confirmation lists",
+    "What stops and what stays when an account moves",
+    "Where the numbers go"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing?tab=backlog",
+      "text": "In the partner backlog, pick a Sales AE on an account. A box asks 'Northwind will move to Sales (it leaves Partnerships). Continue?'. It lists the people that move, the open campaigns and drafts that will stop (stopped, not deleted), and the open deals, which stay in their own workspace. Choose the Sales motion (M1 by default) and confirm, or cancel and nothing changes.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sourcing?tab=backlog",
+      "text": "The other way round works the same: pick someone from Partnerships on a Sales backlog account and you are asked to move it to Partnerships, with the Partnerships motion (M3 by default). The account then sits on one side only: its row changes section, the Sales owners are cleared or its Partnerships row is closed as 'Moved to Sales' and kept as history, and the old side's campaigns stop with the reason on them. A deal never moves by itself.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "The account's history says 'Moved to Sales by <person> on <date>, was M3', and when something leaves Partnerships, Shahrukh and Anandraj get a bell alert. Sales and Partnerships numbers count the account on its current side only, so last week's activity on a moved account now shows on the side it is on today.",
+      "action": "next"
+    }
+  ]
+}

@@ -16,6 +16,10 @@ PARTNER_ROLES = ("sourced", "influenced", "co_sell")
 ACTIVE, NOT_A_FIT, DND = "active", "not_a_fit", "dnd"
 STATUSES: dict[str, str] = {ACTIVE: "Active", NOT_A_FIT: "Not a fit", DND: "Do not contact"}
 STOPPED = (NOT_A_FIT, DND)
+# An account that moved to Sales (A9b, 15 Nov): its partner row is closed and kept as history. It is not a status a person picks, so STATUSES leaves it out, and no
+# Partnerships list, count or derivation reads a closed row (partner_only.py: ``open_row``).
+MOVED_TO_SALES = "moved_to_sales"
+MOVED_LABEL = "Moved to Sales"
 REASON_MIN = 5
 
 

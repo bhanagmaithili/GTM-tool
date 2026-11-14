@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from gtm.modules.sourcing import backlog
+from gtm.modules.sourcing.move_schemas import AssignPreview, MovePreview
 from gtm.modules.sourcing.review_api import allowed_sections, result_of
 from gtm.modules.sourcing.schemas import AssignAccounts, AssignSdr, BacklogOverview, BacklogPage, BacklogSort, BacklogView, DismissAccounts, ReviewResult, SnoozeAccounts, SourcingBadges
 from gtm.modules.sourcing.vocabulary import Section
@@ -51,7 +52,15 @@ async def get_sourcing_backlog_overview(section: Section, session: DbSession, ac
 @router.post("/backlog/assign", response_model=ReviewResult)
 async def assign_sourced_accounts(body: AssignAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Give these to an AE now. The account's owner is written and the AE told within a minute. With prospects still waiting for review it answers 409 unless assign_anyway."""
-    return result_of(await backlog.assign(session, actor, allowed_sections(actor), body.ids, body.ae_id, utc_now_naive(), anyway=body.assign_anyway))
+    return result_of(await backlog.assign(
+        session, actor, allowed_sections(actor), body.ids, body.ae_id, utc_now_naive(), anyway=body.assign_anyway, confirm_move=body.confirm_move, move_motion=body.move_motion,
+    ))  # fmt: skip
+
+
+@router.post("/backlog/move-preview", response_model=list[MovePreview])
+async def preview_backlog_moves(body: AssignPreview, session: DbSession, actor: CurrentActor) -> list[MovePreview]:
+    """What picking this AE would move to the other side (Sales or Partnerships): the account, its people, open campaigns and drafts that stop, and open deals that stay. Empty when nothing moves."""
+    return await backlog.move_previews(session, allowed_sections(actor), body.ids, body.ae_id)
 
 
 @router.post("/backlog/assign-sdr", response_model=ReviewResult)

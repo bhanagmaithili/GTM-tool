@@ -16,16 +16,16 @@
   "routes": [
     "/partner-sourcing?tab=backlog"
   ],
-  "summary": "Assign to AE and SDR list Partnerships first; a sales AE takes the account into Sales.",
+  "summary": "Assign to AE and SDR list Partnerships first; a Sales AE takes the account into Sales only after you confirm.",
   "learned": [
     "Who is listed first",
-    "What a sales AE pick does"
+    "What a Sales AE pick asks before it moves the account"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/partner-sourcing?tab=backlog",
-      "text": "The SDR list is ordered the same way, and a partner account with no SDR gets the default SDR for partner accounts that an admin sets in Settings. In the partner backlog, Assign to AE now lists the Partnerships team first, then everyone else. Pick someone from Partnerships and the account stays in Partnerships. Pick a sales AE and the account leaves the partner backlog and goes into the sales backlog, where it waits in Unassigned until an SDR is picked; if that company is already in the sales backlog it is left where it is and the list says so.",
+      "text": "The SDR list is ordered the same way, and a partner account with no SDR gets the default SDR for partner accounts that an admin sets in Settings. In the partner backlog, Assign to AE lists the Partnerships team first, then everyone else. Pick someone from Partnerships and the account stays in Partnerships. Pick a Sales AE and you are asked to confirm that the account moves to Sales (and leaves Partnerships) and which Sales motion it takes, M1 by default. Only after you confirm does it move, and it then waits in Unassigned in the Sales backlog until an SDR is picked.",
       "action": "next"
     }
   ]

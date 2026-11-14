@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
-from gtm.modules.accounts.partner_vocabulary import ACTIVE, ENTITY, REASON_MIN, STATUSES, STOPPED
+from gtm.modules.accounts.partner_vocabulary import ACTIVE, ENTITY, MOVED_TO_SALES, REASON_MIN, STATUSES, STOPPED
 from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.tasks import handover
@@ -31,7 +31,7 @@ async def team(session: AsyncSession) -> list[PartnerPerson]:
 
 async def _row(session: AsyncSession, company_id: uuid.UUID) -> W:
     row = await session.scalar(select(W).where(W.company_id == company_id, W.workspace == workspace.PARTNER).with_for_update())
-    if row is None:
+    if row is None or row.status == MOVED_TO_SALES:
         raise NotFound("That isn't a partner account.")
     return row
 
