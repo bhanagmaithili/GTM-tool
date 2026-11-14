@@ -45,7 +45,7 @@ MEETING_DISPOSITIONS = {"demo_scheduled_booked", "meeting_confirmed"}
 STOP_DISPOSITIONS = {"do_not_contact_dnc", "contact_poor_fit", "connected_not_interested"}
 MEETING_FUNNEL = {"meeting_booked", "meeting_completed", "closed"}
 MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
-TOUCHES = ("email", "call", "linkedin", "whatsapp")
+TOUCHES = ("email", "call", "linkedin", "whatsapp", "imessage", "video_pitch")
 # An AE or admin chose to add someone past a blocker: the word on their timeline and in the access log.
 OVERRIDE = stops.OVERRIDE
 # What doesn't hold someone who is only being moved from one sequence to another by the rep already working them: a cool-down and a teammate's

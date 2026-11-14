@@ -27,7 +27,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, stops, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, PHONE_TOUCH_KINDS, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -142,9 +142,11 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
         # What's known about the connection decides a campaign's LinkedIn steps, rather than the step's own condition.
         settled = linkedin in (linkedin_rules.DRAFT, linkedin_rules.MANUAL)
         skip_linkedin = linkedin is not None and not settled
-        if contact is None or not (settled or condition_holds(step, contact)) or no_email or skip_linkedin:
+        # A WhatsApp or iMessage has nowhere to go without a number, so in a campaign it's skipped for them, whatever the step's own condition says.
+        no_phone = reviewed and contact is not None and step.kind in PHONE_TOUCH_KINDS and not (contact.phone or "").strip()
+        if contact is None or not (settled or condition_holds(step, contact)) or no_email or skip_linkedin or no_phone:
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
-                                  status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
+                                  status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "no_phone" if no_phone else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
         if by_hand:
             # A task on the side, so it doesn't hold up the emails after it: a rep Watchtower doesn't send for would otherwise have no drafts at all (spec 31.13).

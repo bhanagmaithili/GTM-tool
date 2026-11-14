@@ -1,0 +1,52 @@
+{
+  "id": "admin-hand-touch-steps",
+  "title": "Steps reps send by hand: what is logged and counted",
+  "personas": [
+    "admin"
+  ],
+  "feature": "outreach",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.18-hand-touch",
+  "version": "v5.18-hand-touch",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences",
+    "/outreach"
+  ],
+  "summary": "What a WhatsApp, iMessage or video pitch step does and how it is recorded.",
+  "learned": [
+    "The three by-hand step types",
+    "That they are unverified",
+    "How each is logged",
+    "What moved from My Day"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Sequences now offer iMessage and Video pitch steps alongside WhatsApp. They time like any step: due after their wait, and the next step is scheduled once the rep marks the touch sent or skips it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/outreach",
+      "text": "In campaigns reps review, each due touch is a card on Review & send with the message, Copy and Mark sent; WhatsApp also has Open WhatsApp (WhatsApp Web). The CRM sends nothing and checks nothing: Mark sent is the rep's word.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/outreach",
+      "text": "Each one is logged once, on the day it is marked sent, as an activity of its own type (whatsapp, imessage, video_pitch) from the campaign, flagged as marked by hand. It is never counted as a call, an email or a LinkedIn touch.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/outreach",
+      "text": "The Log WhatsApp task for reviewed campaigns moved from My Day to Review & send. Tasks already open stay on My Day until done, and sequences that send without review are unchanged. A WhatsApp or iMessage step is skipped for someone with no phone number.",
+      "action": "next"
+    }
+  ]
+}
