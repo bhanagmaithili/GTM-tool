@@ -59,5 +59,5 @@ async def get_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: 
 
 @router.post("/sequences/{sequence_id}", response_model=FlaggedStarted, status_code=status.HTTP_202_ACCEPTED)
 async def check_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FlaggedStarted:
-    """Validate flagged emails: the flagged people only, at most 50 at a time."""
+    """Validate flagged emails: everyone flagged, with no limit, in batches of 50 behind the scenes."""
     return await email_check.check_flagged(session, actor, sequence_id, utc_now_naive())

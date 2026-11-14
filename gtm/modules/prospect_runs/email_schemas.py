@@ -21,7 +21,6 @@ class EmailCheck(BaseModel):
     decision: Literal["kept_old", "send_anyway"] | None = None
     can_check: bool = Field(False, description="A check can start: there's an address, and it hasn't been checked lately.")
     can_send_anyway: bool = Field(False, description="The last check couldn't settle it, and the rep may still choose to send. Never for a bounce.")
-    checks_left: int | None = Field(None, description="How many checks this person has left today.")
 
 
 class FlaggedPerson(BaseModel):
@@ -33,13 +32,13 @@ class FlaggedPerson(BaseModel):
 class FlaggedPeople(BaseModel):
     """Who in a campaign has an address that looks wrong and hasn't been checked lately."""
 
-    total: int
-    people: list[FlaggedPerson]
-    checks_left: int
-    most_at_once: int
+    total: int = Field(description="Everyone flagged who can be checked now. There is no limit on how many.")
+    people: list[FlaggedPerson] = Field(description="The first of them, for the list.")
+    checking: int = Field(0, description="Of the last press here, how many are still to come back.")
+    checked: int = Field(0, description="Of the last press here, how many have come back. Only while it's still going.")
+    of: int = Field(0, description="How many the last press started. Only while it's still going.")
 
 
 class FlaggedStarted(BaseModel):
-    started: int
-    left_out: int = Field(description="Flagged people not started this time: over the 50 at a time, or today's limit.")
-    checks_left: int
+    started: int = Field(description="Everyone flagged, lined up in batches of 50 a few minutes apart.")
+    batches: int

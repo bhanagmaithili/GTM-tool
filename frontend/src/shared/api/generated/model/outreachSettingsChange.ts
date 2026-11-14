@@ -10,7 +10,6 @@ import type { OutreachSettingsChangeBounceMinSends } from './outreachSettingsCha
 import type { OutreachSettingsChangeBouncePauseRate } from './outreachSettingsChangeBouncePauseRate';
 import type { OutreachSettingsChangeDefaultSequenceId } from './outreachSettingsChangeDefaultSequenceId';
 import type { OutreachSettingsChangeDomains } from './outreachSettingsChangeDomains';
-import type { OutreachSettingsChangeEmailChecksPerDay } from './outreachSettingsChangeEmailChecksPerDay';
 import type { OutreachSettingsChangeInboxCap } from './outreachSettingsChangeInboxCap';
 import type { OutreachSettingsChangeLateStages } from './outreachSettingsChangeLateStages';
 import type { OutreachSettingsChangeNewPerDay } from './outreachSettingsChangeNewPerDay';
@@ -33,7 +32,6 @@ export interface OutreachSettingsChange {
   bounce_pause_rate?: OutreachSettingsChangeBouncePauseRate;
   default_sequence_id?: OutreachSettingsChangeDefaultSequenceId;
   domains?: OutreachSettingsChangeDomains;
-  email_checks_per_day?: OutreachSettingsChangeEmailChecksPerDay;
   inbox_cap?: OutreachSettingsChangeInboxCap;
   late_stages?: OutreachSettingsChangeLateStages;
   new_per_day?: OutreachSettingsChangeNewPerDay;

@@ -37,7 +37,7 @@
     },
     {
       "id": "s3",
-      "text": "Click Validate email to check it. It takes a few seconds, and you can keep working while it runs. Each check is one MoltSets lookup, and you have 40 a day, so use it when you're unsure.",
+      "text": "Click Validate email to check it. It takes a few seconds, and you can keep working while it runs. Each check is one MoltSets lookup, and there is no daily limit.",
       "action": "next"
     },
     {
@@ -74,7 +74,7 @@
     },
     {
       "id": "s7",
-      "text": "You can also check from a prospect's page, or use Validate flagged emails on a campaign's People tab to check everyone flagged, 50 at a time. An address you've checked isn't looked up again for 90 days unless it bounces.",
+      "text": "You can also check from a prospect's page, or use Validate flagged emails on a campaign's People tab to check everyone flagged in one press. An address you've checked isn't looked up again for 90 days unless it bounces.",
       "action": "next"
     }
   ]

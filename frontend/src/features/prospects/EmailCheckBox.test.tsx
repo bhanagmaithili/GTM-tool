@@ -75,10 +75,10 @@ describe("EmailCheckBox", () => {
     expect(screen.queryByRole("button", { name: "Send anyway" })).toBeNull();
   });
 
-  it("says so when today's checks are used up", () => {
-    show({ doubts: ["It's a shared address, not a person's."], state: "none", can_check: true, checks_left: 0 });
-    expect(screen.queryByRole("button", { name: "Validate email" })).toBeNull();
-    expect(screen.getByText(/used today's email checks/)).toBeTruthy();
+  it("has no daily limit: a flagged address can always be checked", () => {
+    show({ doubts: ["It's a shared address, not a person's."], state: "none", can_check: true });
+    expect(screen.getByRole("button", { name: "Validate email" })).toBeTruthy();
+    expect(screen.queryByText(/used today's email checks/)).toBeNull();
   });
 
   it("offers another try after a check that didn't finish", () => {

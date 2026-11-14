@@ -1,0 +1,44 @@
+{
+  "id": "admin-no-email-check-cap",
+  "title": "Email checks have no daily limit",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.20-no-cap",
+  "version": "v5.20-no-cap",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "No daily limit on email checks; the setting is gone.",
+  "learned": [
+    "The per-rep setting is removed",
+    "Validate flagged emails checks everyone",
+    "Lookups still cost one MoltSets lookup each"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Email checks have no daily limit now, for you and for reps. The setting Email checks a day, per rep is gone from Settings, Outreach, Sending.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Validate flagged emails on a campaign's People tab checks everyone flagged in one press, 50 at a time a few minutes apart, with progress on the tab (Checked 120 of 310).",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Each check is still one MoltSets lookup. Nothing blocks on spend; lookups are counted where they were before.",
+      "action": "next"
+    }
+  ]
+}

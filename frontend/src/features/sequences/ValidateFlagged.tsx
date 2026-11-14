@@ -4,26 +4,35 @@ import { useState } from "react";
 
 import { getGetFlaggedEmailsQueryKey, useCheckFlaggedEmails, useGetFlaggedEmails } from "@/shared/api/generated/email-check/email-check";
 import { isApiError } from "@/shared/api/http";
-import { Button, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, toast } from "@/shared/ui";
 
-/** Validate flagged emails: only the people whose address looks wrong, at most 50 at a time. Results land on each person's card. */
+const PROGRESS_MS = 5000;
+
+/** Validate flagged emails: everyone whose address looks wrong, with no limit. They go in batches of 50 behind the scenes, and results land on each person's card. */
 export function ValidateFlagged({ sequenceId }: { sequenceId: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const flagged = useGetFlaggedEmails(sequenceId);
+  const flagged = useGetFlaggedEmails(sequenceId, { query: { refetchInterval: (query) => (query.state.data?.checking ? PROGRESS_MS : false) } });
   const check = useCheckFlaggedEmails({
     mutation: {
       onSuccess: (started) => {
         setOpen(false);
         void queryClient.invalidateQueries({ queryKey: getGetFlaggedEmailsQueryKey(sequenceId) });
-        toast.success(`Checking ${started.started}`, { description: started.left_out ? `${started.left_out} more wait for another day or another batch. Results show on each person's card.` : "Results show on each person's card." });
+        toast.success(`Checking ${started.started}`, { description: started.batches > 1 ? "They go 50 at a time, a few minutes apart. Results show on each person's card." : "Results show on each person's card." });
       },
       onError: (error: unknown) => toast.error(isApiError(error) ? error.message : "The checks didn't start"),
     },
   });
   const found = flagged.data;
+  if (found?.checking) {
+    return (
+      <p role="status" className="flex items-center gap-1.5 text-sm text-fg-muted">
+        <Spinner className="size-3.5" /> Checked {found.checked} of {found.of} flagged emails
+      </p>
+    );
+  }
   if (!found?.total) return null;
-  const count = Math.min(found.total, found.most_at_once, found.checks_left);
+  const more = found.total - found.people.length;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -32,17 +41,17 @@ export function ValidateFlagged({ sequenceId }: { sequenceId: string }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3 text-sm">
-        <p className="text-fg">These addresses look wrong. Each check is one MoltSets lookup.</p>
+        <p className="text-fg">These addresses look wrong. Each check is one MoltSets lookup, so this is {found.total} lookups.</p>
         <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-xs">
           {found.people.map((person) => (
             <li key={person.id} className="break-words">
               <span className="font-medium text-fg">{person.name}</span> <span className="text-fg-muted">{person.reason}</span>
             </li>
           ))}
+          {more > 0 ? <li className="text-fg-muted">and {more} more</li> : null}
         </ul>
-        {found.checks_left === 0 ? <p className="text-xs text-fg-muted">You've used today's email checks. You get more tomorrow.</p> : null}
-        <Button size="sm" variant="primary" disabled={count === 0 || check.isPending} onClick={() => check.mutate({ sequenceId })}>
-          Check {count}
+        <Button size="sm" variant="primary" disabled={check.isPending} onClick={() => check.mutate({ sequenceId })}>
+          Check all {found.total}
         </Button>
       </PopoverContent>
     </Popover>

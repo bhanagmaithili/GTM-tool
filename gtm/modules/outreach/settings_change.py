@@ -23,7 +23,6 @@ class OutreachSettingsChange(BaseModel):
     bounce_min_sends: int | None = Field(None, ge=10, le=200)
     new_per_day: int | None = Field(None, ge=0, le=500)
     send_now_outside_hours: bool | None = None
-    email_checks_per_day: int | None = Field(None, ge=0, le=500)
     late_stages: list[str] | None = None
     alias_mailbox_cap: int | None = Field(None, ge=1, le=500)
     aliases_in_partnerships: bool | None = None

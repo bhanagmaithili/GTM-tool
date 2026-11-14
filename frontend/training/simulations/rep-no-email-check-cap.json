@@ -1,0 +1,45 @@
+{
+  "id": "rep-no-email-check-cap",
+  "title": "Email checks have no daily limit",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.20-no-cap",
+  "version": "v5.20-no-cap",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Validate email has no daily limit, and Validate flagged emails checks everyone.",
+  "learned": [
+    "No daily limit on email checks",
+    "Validate flagged emails checks everyone flagged",
+    "Where the progress shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Email checks have no daily limit now. Validate email on a card or a prospect's page always works; you no longer see \"You've used today's email checks\".",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "On a campaign's People tab, Validate flagged emails now checks everyone flagged in one press. It used to stop at 50. The button says how many lookups that is before you confirm.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "They go 50 at a time, a few minutes apart. While it runs the People tab shows how far it is, like Checked 120 of 310, and each result lands on that person's card. An address checked in the last 90 days is not looked up again unless it bounces.",
+      "action": "next"
+    }
+  ]
+}
