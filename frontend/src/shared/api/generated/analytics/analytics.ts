@@ -22,6 +22,7 @@ import type {
 import type {
   AccountsAnswer,
   ActivityAnswer,
+  CampaignBreakups,
   CampaignDetail,
   CampaignFunnel,
   Cohorts,
@@ -31,6 +32,7 @@ import type {
   FunnelPeople,
   GetAnalyticsAccountsParams,
   GetAnalyticsActivityParams,
+  GetAnalyticsCampaignBreakupParams,
   GetAnalyticsCampaignDetailParams,
   GetAnalyticsCampaignFunnelParams,
   GetAnalyticsCampaignPeopleParams,
@@ -285,6 +287,122 @@ export function useGetAnalyticsActivity<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The open rows of the funnel by channel, then by rep, in the same columns. The lines add up to the row.
+ * @summary Get Analytics Campaign Breakup
+ */
+export const getGetAnalyticsCampaignBreakupUrl = (params: GetAnalyticsCampaignBreakupParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["parent","rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/campaigns/breakup?${stringifiedParams}` : `/api/v2/analytics/campaigns/breakup`
+}
+
+export const getAnalyticsCampaignBreakup = async (params: GetAnalyticsCampaignBreakupParams, options?: RequestInit): Promise<CampaignBreakups> => {
+  
+  return apiFetch<CampaignBreakups>(getGetAnalyticsCampaignBreakupUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsCampaignBreakupQueryKey = (params?: GetAnalyticsCampaignBreakupParams,) => {
+    return [
+    `/api/v2/analytics/campaigns/breakup`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsCampaignBreakupQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError = HTTPValidationError>(params: GetAnalyticsCampaignBreakupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsCampaignBreakupQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>> = ({ signal }) => getAnalyticsCampaignBreakup(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsCampaignBreakupQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>>
+export type GetAnalyticsCampaignBreakupQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsCampaignBreakup<TData = Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError = HTTPValidationError>(
+ params: GetAnalyticsCampaignBreakupParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignBreakup<TData = Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError = HTTPValidationError>(
+ params: GetAnalyticsCampaignBreakupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignBreakup<TData = Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError = HTTPValidationError>(
+ params: GetAnalyticsCampaignBreakupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Campaign Breakup
+ */
+
+export function useGetAnalyticsCampaignBreakup<TData = Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError = HTTPValidationError>(
+ params: GetAnalyticsCampaignBreakupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignBreakup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsCampaignBreakupQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

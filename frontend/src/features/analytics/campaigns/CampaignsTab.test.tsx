@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
@@ -46,6 +46,10 @@ vi.mock("@/shared/api/generated/analytics/analytics", () => ({
     isLoading: true,
     error: null,
   }),
+  useGetAnalyticsCampaignBreakup: () => ({
+    data: undefined,
+    isFetching: false,
+  }),
   useGetAnalyticsCampaignPeople: (...args: unknown[]) => {
     people(...args);
     return {
@@ -78,11 +82,16 @@ const scope = {
   to: null,
 } as unknown as AnalyticsScope;
 
-function show() {
+function Where() {
+  return <output aria-label="search">{useLocation().search}</output>;
+}
+
+function show(at = "/") {
   render(
     <TooltipProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <CampaignsTab scope={scope} />
+        <Where />
       </MemoryRouter>
     </TooltipProvider>,
   );
@@ -98,10 +107,11 @@ describe("Campaigns tab", () => {
       "Negative",
       "Other replies",
       "Meetings",
-      "Calls",
     ])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("no calls").length).toBeGreaterThan(0);
+    // Calls are part of Sent now, and show as a channel line when a row is opened.
+    expect(screen.queryByText("Calls")).not.toBeInTheDocument();
+    expect(screen.queryByText("no calls")).not.toBeInTheDocument();
     expect(screen.getByText(/marked "few"/)).toBeInTheDocument();
     expect(screen.queryByText(/open rate/i)).not.toBeInTheDocument();
   });
@@ -114,5 +124,18 @@ describe("Campaigns tab", () => {
       "c1",
       expect.objectContaining({ measure: "positive", key: "all" }),
     );
+  });
+
+  it("keeps the picked campaign in the link", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Q4 CHRO" }));
+    expect(screen.getByLabelText("search")).toHaveTextContent("?campaign=c1");
+    expect(screen.queryByText("Campaigns")).not.toBeInTheDocument();
+  });
+
+  it("opens straight on the campaign a link names", () => {
+    show("/?campaign=c1&window=30");
+    expect(screen.queryByText("Campaigns")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Q4 CHRO" })).not.toBeInTheDocument();
   });
 });
