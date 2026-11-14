@@ -33,11 +33,9 @@ export function TagsRow({ accountId, prospectId }: { accountId?: string; prospec
       {tags.map((tag) => (
         <Tag key={tag.tag_id} color={tag.shared ? "teal" : "gray"} className={cn("gap-1", tag.inherited && "opacity-70")}>
           <span title={tag.inherited ? "From the account" : tag.shared ? "Shared with the team" : "Only you see it"}>{tag.name}</span>
-          {tag.mine ? (
-            <button type="button" aria-label={`Take ${tag.name} off${tag.inherited ? " this person only" : ""}`} onClick={() => void off(tag.tag_id, tag.name, tag.inherited)} className="grid size-3.5 place-items-center rounded hover:bg-surface-overlay">
-              <X className="size-3" />
-            </button>
-          ) : null}
+          <button type="button" aria-label={`Take ${tag.name} off${tag.inherited ? " this person only" : ""}`} onClick={() => void off(tag.tag_id, tag.name, tag.inherited)} className="grid size-3.5 place-items-center rounded hover:bg-surface-overlay">
+            <X className="size-3" />
+          </button>
         </Tag>
       ))}
       <TagPicker targets={accountId ? { account_ids: [accountId] } : { prospect_ids: [id] }} hide={tags.map((tag) => tag.tag_id)} label={tags.length ? "Add tag" : "Tag"} />

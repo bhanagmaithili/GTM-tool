@@ -61936,6 +61936,22 @@
             }
           },
           {
+            "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
             "description": "Accounts with a person whose job title is exactly one of these (any case).",
             "in": "query",
             "name": "designation",
@@ -62681,6 +62697,22 @@
               ],
               "description": "Industry has these words.",
               "title": "Industry Contains"
+            }
+          },
+          {
+            "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
             }
           },
           {
@@ -63638,6 +63670,22 @@
             }
           },
           {
+            "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
             "description": "Accounts with a person whose job title is exactly one of these (any case).",
             "in": "query",
             "name": "designation",
@@ -64298,6 +64346,22 @@
               ],
               "description": "Industry has these words.",
               "title": "Industry Contains"
+            }
+          },
+          {
+            "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags on the account itself (a person's tag is found on Prospects).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
             }
           },
           {
@@ -86582,6 +86646,22 @@
             }
           },
           {
+            "description": "Rep tags: people who carry one (their own, or their account's).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags: people who carry one (their own, or their account's).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
             "description": "Job titles, exactly (any case).",
             "in": "query",
             "name": "designation",
@@ -87705,6 +87785,22 @@
             }
           },
           {
+            "description": "Rep tags: people who carry one (their own, or their account's).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags: people who carry one (their own, or their account's).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
             "description": "Job titles, exactly (any case).",
             "in": "query",
             "name": "designation",
@@ -88322,6 +88418,22 @@
                 "type": "string"
               },
               "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Rep tags: people who carry one (their own, or their account's).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags: people who carry one (their own, or their account's).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
               "type": "array"
             }
           },
@@ -88991,6 +89103,22 @@
                 "type": "string"
               },
               "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Rep tags: people who carry one (their own, or their account's).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Rep tags: people who carry one (their own, or their account's).",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Tag",
               "type": "array"
             }
           },
@@ -92068,6 +92196,28 @@
               ],
               "description": "Only people whose title has these words; VP, SVP and EVP read as vice president.",
               "title": "Designation Contains"
+            }
+          },
+          {
+            "description": "Only people who carry one of these rep tags (their own, or their account's).",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people who carry one of these rep tags (their own, or their account's).",
+              "title": "Tag"
             }
           },
           {

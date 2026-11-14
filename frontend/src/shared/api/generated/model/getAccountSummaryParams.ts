@@ -70,6 +70,10 @@ industry?: string[];
  */
 industry_contains?: string | null;
 /**
+ * Rep tags on the account itself (a person's tag is found on Prospects).
+ */
+tag?: string[];
+/**
  * Accounts with a person whose job title is exactly one of these (any case).
  */
 designation?: string[];

@@ -7,6 +7,7 @@ import type { TagRead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger, Segmented, Switch, toast } from "@/shared/ui";
+import { TagManager } from "./TagManager";
 import { useApplyTag, type TagTargets } from "./useApplyTag";
 
 interface Props {
@@ -30,6 +31,7 @@ export function TagPicker({ targets, bulk = false, hide = [], onDone, label = "T
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
+  const [managing, setManaging] = useState(false);
   const tags = useQuery({ queryKey: ["tags"], queryFn: () => listTags(), staleTime: 60_000, enabled: open });
   const { apply, dialog } = useApplyTag(() => {
     setOpen(false);
@@ -93,6 +95,9 @@ export function TagPicker({ targets, bulk = false, hide = [], onDone, label = "T
                 </li>
               ))}
             </ul>
+            <button type="button" onClick={() => { setOpen(false); setManaging(true); }} className="self-start text-xs text-accent hover:underline">
+              Manage my tags
+            </button>
             {mode === "add" ? (
               <div className="flex flex-col gap-2 border-t border-line pt-2">
                 <div className="flex gap-2">
@@ -114,6 +119,7 @@ export function TagPicker({ targets, bulk = false, hide = [], onDone, label = "T
         </PopoverContent>
       </Popover>
       {dialog}
+      {managing ? <TagManager onClose={() => setManaging(false)} /> : null}
     </>
   );
 }

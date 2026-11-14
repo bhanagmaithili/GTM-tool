@@ -13,6 +13,7 @@ const TOTAL = 120;
 const listed = vi.fn();
 const session = vi.hoisted(() => ({ role: "admin", grouped: false }));
 
+vi.mock("@/features/tags/tagNames", () => ({ tagNamesFor: async () => new Map() }));
 vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/prospects/prospects")>()),
   useListProspects: (params: ListProspectsParams) => {

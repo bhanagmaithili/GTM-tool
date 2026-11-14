@@ -31,6 +31,10 @@ designation?: string[] | null;
  */
 designation_contains?: string | null;
 /**
+ * Only people who carry one of these rep tags (their own, or their account's).
+ */
+tag?: string[] | null;
+/**
  * @minimum 1
  * @maximum 500
  */

@@ -200,9 +200,10 @@ async def list_sequence_people(sequence_id: uuid.UUID, session: DbSession, actor
                                missing: Literal["phone", "linkedin"] | None = Query(None, description="Only people still in the campaign with no phone, or no LinkedIn address."),
                                designation: list[str] | None = Query(None, description="Only people with one of these job titles (any case)."),
                                designation_contains: str | None = Query(None, max_length=100, description="Only people whose title has these words; VP, SVP and EVP read as vice president."),
+                               tag: list[uuid.UUID] | None = Query(None, description="Only people who carry one of these rep tags (their own, or their account's)."),
                                limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> PeoplePage:  # fmt: skip
     """Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep, or by job title."""
-    who = views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep, designation=designation, designation_contains=designation_contains)
+    who = views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep, designation=designation, designation_contains=designation_contains, tag=tag)
     return await views.people(session, actor, sequence_id, status, q, who, missing, limit, offset)
 
 

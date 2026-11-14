@@ -18,6 +18,7 @@ from gtm.modules.outreach.pause_models import CampaignPauseRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.designation import clause as designation_clause
+from gtm.modules.rep_tags.filters import person_tagged
 from gtm.modules.mailboxes.models import connections
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.engagement import engagement, manual_email
@@ -170,12 +171,13 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
 
 
 def whose(actor: Actor, *, mine: bool = False, ae: list[uuid.UUID] | None = None, sdr: list[uuid.UUID] | None = None, rep: list[uuid.UUID] | None = None,
-          designation: list[str] | None = None, designation_contains: str | None = None) -> list[Any]:
+          designation: list[str] | None = None, designation_contains: str | None = None, tag: list[uuid.UUID] | None = None) -> list[Any]:
     """A campaign's people narrowed to someone's (4 Nov 2026): mine (I'm their AE, SDR or sender), or by AE, SDR or the rep sending; or by job title (14 Nov 2026)."""
     p, e = ProspectRecord, EnrollmentRecord
     title = designation_clause(p.title, designation or (), designation_contains)
     return [
         *((title,) if title is not None else ()),
+        *((person_tagged(actor.user_id, tag, p.id, p.company_id),) if tag else ()),
         *((or_(p.assigned_to_id == actor.user_id, p.sdr_id == actor.user_id, e.sender_id == actor.user_id),) if mine else ()),
         *((p.assigned_to_id.in_(ae),) if ae else ()), *((p.sdr_id.in_(sdr),) if sdr else ()), *((e.sender_id.in_(rep),) if rep else ()),
     ]

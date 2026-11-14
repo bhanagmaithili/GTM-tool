@@ -73,3 +73,13 @@ describe("prospects CSV", () => {
     expect(line).toContain(`"'=HYPERLINK(""x"")"`);
   });
 });
+
+describe("prospectsCsv tags", () => {
+  it("adds a Tags column with the names given, and leaves it empty for a person with none", () => {
+    const csv = prospectsCsv([row({ id: "1" }), row({ id: "2", name: "Bo" })], OPTIONS, new Map([["1", "Hot; Q4"]]));
+    const [header, first, second] = csv.trim().split(/\r?\n/);
+    expect(header.endsWith('Added,Tags')).toBe(true);
+    expect(first.endsWith(',Hot; Q4')).toBe(true);
+    expect(second.endsWith(",")).toBe(true);
+  });
+});

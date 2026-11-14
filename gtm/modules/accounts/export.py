@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo
+from gtm.modules.rep_tags import service as rep_tags
 from gtm.modules.accounts.agents import sourcing_facts
 from gtm.modules.accounts.marketing import is_shared
 from gtm.modules.accounts.models import AccountRecord
@@ -101,14 +102,16 @@ async def export_csv(session: AsyncSession, filters: AccountFilters, sort: Accou
     rows, _ = await repo.list_page(session, filters, sort, MAX_ROWS, 0)
     deal_stages, mql = await _extras(session, [row.account.id for row in rows])
     raw_rows = [_raw_row(row.account) for row in rows]
+    # Tag names: the viewer's own and the team's shared ones, never anyone's private tag.
+    tags = (await rep_tags.names_on(session, filters.viewer_id, account_ids=[row.account.id for row in rows]))[0] if filters.viewer_id else {}
     # The file's columns, in the order they first appear, after the account's own.
     file_columns = list(dict.fromkeys(key for raw in raw_rows for key in raw))
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(HEADER + [f"File: {name}" for name in file_columns])
+    writer.writerow(HEADER + ["Tags"] + [f"File: {name}" for name in file_columns])
     for row, raw in zip(rows, raw_rows, strict=True):
         account_id = row.account.id
         line = _line(row, deal_stages.get(account_id, []), account_id in mql, filters.origin == "marketing")
-        writer.writerow([_cell(value) for value in line] + [_cell(raw.get(name)) for name in file_columns])
+        writer.writerow([_cell(value) for value in line] + [tags.get(account_id, "")] + [_cell(raw.get(name)) for name in file_columns])
     return buffer.getvalue()

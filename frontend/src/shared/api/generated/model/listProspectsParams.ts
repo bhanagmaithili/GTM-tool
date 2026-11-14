@@ -21,6 +21,10 @@ status?: string[];
 account_status?: string[];
 persona?: string[];
 /**
+ * Rep tags: people who carry one (their own, or their account's).
+ */
+tag?: string[];
+/**
  * Job titles, exactly (any case).
  */
 designation?: string[];
