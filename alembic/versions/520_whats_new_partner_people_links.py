@@ -1,7 +1,7 @@
 """What's new: partner account People card shows LinkedIn, email and phone; new-tab person links stay in Partnerships (14 Nov).
 
-Revision ID: 525
-Revises: 524
+Revision ID: 520
+Revises: 519
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. The number is a placeholder until Deploy renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "525"
-down_revision = "524"
+revision = "520"
+down_revision = "519"
 branch_labels = None
 depends_on = None
 
