@@ -216,6 +216,10 @@ class RepActivity(BaseModel):
     emails: int
     linkedin: int
     accepted: int
+    voicemails: int = Field(0, description="Calls logged with the outcome Left a voicemail. They are also in calls.")
+    whatsapp: int = Field(0, description="WhatsApp touches the rep logged or marked sent. By hand, not checked, no target.")
+    imessage: int = Field(0, description="iMessage steps the rep marked sent. By hand, not checked, no target.")
+    video_pitch: int = Field(0, description="Video pitch steps the rep marked sent. By hand, not checked, no target.")
     meetings: int
     new_meetings: int
     booked: int

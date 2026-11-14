@@ -43,6 +43,8 @@ class Event:
 class Work:
     calls: int = 0
     connected: int = 0
+    # Calls whose outcome is "Left a voicemail": still calls, counted in ``calls`` too.
+    voicemails: int = 0
     emails: int = 0
     linkedin: int = 0
     accepted: int = 0
@@ -114,6 +116,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
         work = by_rep[call.rep_id]
         work.calls += 1
         work.connected += call.connected
+        work.voicemails += bool(call.voicemail)
         if call.rep_id is not None and call.rep_id == keep:
             work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected)))
         if call.contact_id in known:

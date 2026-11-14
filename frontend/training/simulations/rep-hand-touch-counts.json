@@ -1,0 +1,52 @@
+{
+  "id": "rep-hand-touch-counts",
+  "title": "By-hand touches and voicemails left, counted on their own",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.19-hand-count",
+  "version": "v5.19-hand-count",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/analytics"
+  ],
+  "summary": "Where your WhatsApp, iMessage, video pitch and voicemail counts show.",
+  "learned": [
+    "The four new columns",
+    "What counts in each",
+    "That they have no target"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/analytics",
+      "text": "In Analytics, the activity view has four new columns on your row: WhatsApp, iMessage, Video pitch and Voicemails left.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/analytics",
+      "text": "WhatsApp, iMessage and Video pitch count each touch you logged or marked sent on Review & send, once, on the day you marked it. Nothing checks them, and they are never added into your calls, emails or LinkedIn numbers.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/analytics",
+      "text": "Voicemails left counts calls you logged with the outcome Left a voicemail. Put what you said in the call's notes. Those calls are also in your Calls number, once.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/analytics",
+      "text": "None of the four has a target.",
+      "action": "next"
+    }
+  ]
+}

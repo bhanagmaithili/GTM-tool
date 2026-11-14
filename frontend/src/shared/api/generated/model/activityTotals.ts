@@ -12,11 +12,13 @@ export interface ActivityTotals {
   connect_rate: ActivityTotalsConnectRate;
   connected: number;
   emails_sent: number;
+  imessage?: number;
   instantly_emails: number;
   linkedin: number;
   manual_emails: number;
   replies: number;
   /** Sends from our domains no user is mapped to; not in any row. */
   unattributed_emails: number;
+  video_pitch?: number;
   whatsapp: number;
 }

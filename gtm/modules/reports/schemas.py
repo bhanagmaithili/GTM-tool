@@ -157,6 +157,8 @@ class ActivityRow(BaseModel):
     replies: int
     linkedin: int
     whatsapp: int
+    imessage: int = 0
+    video_pitch: int = 0
     connected_goal: ActivityGoal | None
     emails_goal: ActivityGoal | None
     booked_goal: ActivityGoal | None
@@ -174,6 +176,8 @@ class ActivityTotals(BaseModel):
     replies: int
     linkedin: int
     whatsapp: int
+    imessage: int = 0
+    video_pitch: int = 0
     unattributed_emails: int = Field(description="Sends from our domains no user is mapped to; not in any row.")
 
 

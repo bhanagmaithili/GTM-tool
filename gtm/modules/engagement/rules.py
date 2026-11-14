@@ -27,7 +27,7 @@ from gtm.modules.reports.mail import MANUAL_LOG_SEND_STATUSES
 from gtm.platform.domains import addresses, is_bulk, is_ours
 
 Side = Literal["rep", "client"]
-TOUCH_TYPES = ("email", "call", "meeting", "transcript", "linkedin", "whatsapp")
+TOUCH_TYPES = ("email", "call", "meeting", "transcript", "linkedin", "whatsapp", "imessage", "video_pitch")
 NOT_HELD = frozenset({"cancelled", "canceled", "rescheduled", "no_show"})
 NO_SHOW = "no_show"
 # A meeting logged as an activity and the calendar's meeting row within a day of it are one meeting;
@@ -150,7 +150,7 @@ def from_activities(rows: list[Any], kinds: Dispositions, tldv_meetings: frozens
             continue
         elif kind in ("meeting", "transcript"):
             events += _both(row.created_at, row.contact_id, row.id, rep_id=row.created_by_id)
-        elif kind in ("linkedin", "whatsapp"):
+        elif kind in ("linkedin", "whatsapp", "imessage", "video_pitch"):
             inbound = isinstance(row.metadata, dict) and str(row.metadata.get("direction", "")).lower() == "inbound"
             side: Side = "client" if inbound else "rep"
             events.append(Event(row.created_at, side, kind, kind, row.contact_id, row.id, rep_id=row.created_by_id))
