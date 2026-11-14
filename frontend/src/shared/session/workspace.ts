@@ -17,7 +17,7 @@ const PARTNER_PAGES: readonly string[] = ["/partner-sourcing"];
 /** Sales pages with no Partnerships version yet: opening one is working in Sales. */
 const SALES_ONLY: readonly string[] = [
   "/pipeline", "/pre-meeting-assistance", "/accounts", "/sales-sourcing", "/data-room", "/pricing",
-  "/marketing-inbound", "/sales-analytics", "/plan",
+  "/marketing-inbound", "/marketing-dashboard", "/sales-analytics", "/plan",
 ];
 // The switcher's last choice. The server reads it to decide where someone opens next time (spec 46.3).
 export const LAST_WORKSPACE = "workspace.last";

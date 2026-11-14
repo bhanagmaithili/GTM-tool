@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Inbox, Megaphone, Upload } from "lucide-react";
+import { Building2, Gauge, Inbox, Upload, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -75,8 +75,18 @@ export default function LeadInboxPage() {
         actions={
           <>
             <Button asChild size="sm" variant="ghost">
-              <Link to="/marketing-inbound">
-                <Megaphone /> Marketing inbound
+              <Link to="/accounts?origin=marketing">
+                <Building2 /> Accounts
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/prospects?origin=marketing">
+                <Users /> Prospects
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/marketing-dashboard">
+                <Gauge /> Marketing dashboard
               </Link>
             </Button>
             {triage ? (

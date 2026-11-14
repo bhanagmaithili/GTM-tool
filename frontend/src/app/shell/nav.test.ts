@@ -72,6 +72,15 @@ describe("shell navigation", () => {
   it("shows Marketing inbound in everyone's sidebar, the marketing role's included (main stopped hiding it from them)", () => {
     const marketing = NAV.flatMap((group) => group.items).find((item) => item.to === "/marketing-inbound");
     expect(marketing?.label).toBe("Marketing inbound");
-    expect(isActive(marketing!, "/marketing-inbound/inbox")).toBe(true);
+    expect(isActive(marketing!, "/marketing-inbound")).toBe(true);
+    expect(isActive(marketing!, "/marketing-dashboard")).toBe(false);
+  });
+
+  it("puts the Marketing dashboard under Insights, for everyone who sees Marketing inbound", () => {
+    const insights = NAV.find((group) => group.label === "Insights");
+    const dashboard = insights?.items.find((item) => item.to === "/marketing-dashboard");
+    expect(dashboard?.label).toBe("Marketing dashboard");
+    expect(dashboard?.capability).toBeUndefined();
+    expect(isActive(dashboard!, "/marketing-dashboard")).toBe(true);
   });
 });
