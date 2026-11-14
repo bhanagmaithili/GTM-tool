@@ -14,6 +14,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
 from gtm.modules.accounts.customers import customer_accounts, is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.industry import clause as industry_clause
 from gtm.modules.accounts.outreach_filter import has_person_titled, outreach_clause
 from gtm.modules.accounts.lifecycle import deals as _deals
 from gtm.modules.accounts.names import account_named, terms_of
@@ -87,6 +88,8 @@ class AccountFilters:
     outreach: str | None = None
     designations: tuple[str, ...] = ()  # accounts with a person whose title is one of these, or has these words
     designation_contains: str | None = None
+    industries: tuple[str, ...] = ()  # the account's own industry text, exactly, or "(No industry)"
+    industry_contains: str | None = None
     # Someone's said to leave it alone: do_not_target, or review_later until a date.
     set_aside: str | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
@@ -246,6 +249,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.outreach:
         stmt = stmt.where(outreach_clause(filters.outreach))
+    if (industry := industry_clause(a.industry, filters.industries, filters.industry_contains)) is not None:
+        stmt = stmt.where(industry)
     if filters.designations or filters.designation_contains:
         stmt = stmt.where(has_person_titled(a.id, filters.designations, filters.designation_contains))
     if filters.set_aside:

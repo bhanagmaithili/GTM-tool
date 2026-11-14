@@ -62,6 +62,14 @@ domain_unresolved?: boolean | null;
  */
 open_deal?: boolean | null;
 /**
+ * The account's industry, exactly (any case); (No industry) for blank.
+ */
+industry?: string[];
+/**
+ * Industry has these words.
+ */
+industry_contains?: string | null;
+/**
  * Accounts with a person whose job title is exactly one of these (any case).
  */
 designation?: string[];

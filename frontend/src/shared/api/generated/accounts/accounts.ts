@@ -44,7 +44,9 @@ import type {
   HistoryEntry,
   IcpState,
   IcpVerdictIn,
+  IndustryOption,
   ListAccountsParams,
+  ListIndustriesParams,
   Marked,
   NotAFitIn,
   NotAFitResult,
@@ -76,7 +78,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","designation"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -264,7 +266,7 @@ export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","designation"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -345,6 +347,114 @@ export const useExportAccounts = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The industries accounts have, each with how many accounts, for the Industry filter.
+ * @summary List Industries
+ */
+export const getListIndustriesUrl = (params?: ListIndustriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/accounts/industries?${stringifiedParams}` : `/api/v2/accounts/industries`
+}
+
+export const listIndustries = async (params?: ListIndustriesParams, options?: RequestInit): Promise<IndustryOption[]> => {
+  
+  return apiFetch<IndustryOption[]>(getListIndustriesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListIndustriesQueryKey = (params?: ListIndustriesParams,) => {
+    return [
+    `/api/v2/accounts/industries`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListIndustriesQueryOptions = <TData = Awaited<ReturnType<typeof listIndustries>>, TError = HTTPValidationError>(params?: ListIndustriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIndustriesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIndustries>>> = ({ signal }) => listIndustries(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIndustriesQueryResult = NonNullable<Awaited<ReturnType<typeof listIndustries>>>
+export type ListIndustriesQueryError = HTTPValidationError
+
+
+export function useListIndustries<TData = Awaited<ReturnType<typeof listIndustries>>, TError = HTTPValidationError>(
+ params: undefined |  ListIndustriesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIndustries>>,
+          TError,
+          Awaited<ReturnType<typeof listIndustries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIndustries<TData = Awaited<ReturnType<typeof listIndustries>>, TError = HTTPValidationError>(
+ params?: ListIndustriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIndustries>>,
+          TError,
+          Awaited<ReturnType<typeof listIndustries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIndustries<TData = Awaited<ReturnType<typeof listIndustries>>, TError = HTTPValidationError>(
+ params?: ListIndustriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Industries
+ */
+
+export function useListIndustries<TData = Awaited<ReturnType<typeof listIndustries>>, TError = HTTPValidationError>(
+ params?: ListIndustriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndustries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIndustriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Bulk Not a fit (admins and Annie): parks each account with the reason and rejects its prospects, so they leave every queue.
 Nothing is deleted. An account with a live deal is skipped and named.
  * @summary Mark Accounts Not A Fit
@@ -839,7 +949,7 @@ export const getGetAccountSearchTermsUrl = (params?: GetAccountSearchTermsParams
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","designation"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -954,7 +1064,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","designation"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {

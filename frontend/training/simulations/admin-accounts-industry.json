@@ -1,0 +1,37 @@
+{
+  "id": "admin-accounts-industry",
+  "title": "Filter accounts by industry",
+  "personas": [
+    "admin"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.12-industry",
+  "version": "v5.12-industry",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "An Industry filter on Accounts: type a word like software, tick the industries, or Select all to keep the words as a rule.",
+  "learned": [
+    "Find an industry by typing",
+    "Select all keeps the words as a rule",
+    "Accounts with no industry are their own choice"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "text": "On Accounts, open the new Industry filter and type software. It lists every industry with those words and how many accounts have each.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Tick the industries you want, or use Select all to keep the words as one rule, shown as the chip Industry contains software. Accounts with no industry listed are their own choice, (No industry).",
+      "action": "next"
+    }
+  ]
+}

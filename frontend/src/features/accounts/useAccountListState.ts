@@ -32,6 +32,7 @@ const LIST_FIELDS = [
   "hq",
   "channel",
   "designation",
+  "industry",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
@@ -39,6 +40,8 @@ export interface AccountListState extends Record<ListField, string[]> {
   q: string;
   /** Or a title with these words: Select all in the Designation filter. */
   designation_contains: string;
+  /** Or an industry with these words. */
+  industry_contains: string;
   /** A list of names is matched exactly (account name or domain) unless this asks for the broad word search. */
   broad: boolean;
   mine: boolean;
@@ -105,6 +108,7 @@ function parse(
     ...lists,
     q: params.get("q") ?? "",
     designation_contains: params.get("dq") ?? "",
+    industry_contains: params.get("iq") ?? "",
     broad: params.get("broad") === "1",
     mine: mine === null ? defaultMine : mine === "1",
     origin:
@@ -138,6 +142,7 @@ function serialize(
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
   if (state.designation_contains) params.set("dq", state.designation_contains);
+  if (state.industry_contains) params.set("iq", state.industry_contains);
   if (state.broad) params.set("broad", "1");
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   if (state.origin) params.set("origin", state.origin);
@@ -190,6 +195,7 @@ export function toQuery(
     ...(lists as Pick<ListAccountsParams, ListField>),
     ...(state.q ? { q: state.q } : {}),
     ...(state.designation_contains ? { designation_contains: state.designation_contains } : {}),
+    ...(state.industry_contains ? { industry_contains: state.industry_contains } : {}),
     ...(state.q && !state.broad && termsOf(state.q).length >= 2
       ? { exact: true }
       : {}),
@@ -253,6 +259,7 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
       state.pmin || state.pmax,
       state.batch,
       state.designation_contains,
+      state.industry_contains,
     ].filter(Boolean).length;
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
