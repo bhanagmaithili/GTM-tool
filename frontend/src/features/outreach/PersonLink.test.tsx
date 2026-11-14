@@ -39,7 +39,7 @@ describe("PersonLink", () => {
     expect(onRow).not.toHaveBeenCalled();
   });
 
-  it.each([[null], ["https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH"], ["https://www.linkedin.com/in/ACoAAB1234567890abc"], ["https://evil.example/in/dana"], ["http://www.linkedin.com/in/dana"]])("shows a disabled icon for %s", (url) => {
+  it.each([[null], ["https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH"], ["https://www.linkedin.com/in/ACoAAB1234567890abc"], ["https://evil.example/in/dana"]])("shows a disabled icon for %s", (url) => {
     const onRow = show(url);
     expect(screen.queryByRole("link", { name: /LinkedIn profile/ })).toBeNull();
     const icon = screen.getByLabelText("No LinkedIn address for Dana Reyes");
@@ -48,7 +48,13 @@ describe("PersonLink", () => {
     expect(onRow).not.toHaveBeenCalled();
   });
 
-  it("publicLinkedIn accepts only https public /in/ slugs", () => {
+  it("shows a live link for the http:// form Watchtower stores", () => {
+    show("http://www.linkedin.com/in/megrhem");
+    expect(screen.getByRole("link", { name: /LinkedIn profile/ })).toHaveAttribute("href", "https://www.linkedin.com/in/megrhem");
+  });
+
+  it("publicLinkedIn accepts public /in/ slugs over http or https and returns https", () => {
+    expect(publicLinkedIn("http://www.linkedin.com/in/megrhem")).toBe("https://www.linkedin.com/in/megrhem");
     expect(publicLinkedIn("linkedin.com/in/dana")).toBe("https://linkedin.com/in/dana");
     expect(publicLinkedIn("https://www.linkedin.com/company/x")).toBeNull();
     expect(publicLinkedIn(undefined)).toBeNull();
