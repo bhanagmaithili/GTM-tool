@@ -189,18 +189,18 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     # What's going next comes first, and anything with no time yet comes last.
     groups["approved"].sort(key=lambda card: (card.scheduled_for is None, card.scheduled_for or now))
     queued = (await session.execute(
-        select(_e.id, ProspectRecord, AccountRecord.name, ProspectRecord.company_id, SequenceRecord.status, SequenceRecord.name, _e.start_after).join(ProspectRecord, ProspectRecord.id == _e.contact_id)
+        select(_e.id, ProspectRecord, AccountRecord.name, ProspectRecord.company_id, SequenceRecord.status, SequenceRecord.name, _e.start_after, _e.start_reason, _e.enrolled_at, _e.enrolled_by).join(ProspectRecord, ProspectRecord.id == _e.contact_id)
         .join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
         .where(_e.sender_id == rep, workspace.mine(_e.workspace), live, _e.status == "queued").order_by(_e.enrolled_at, _e.id)
     )).all()  # fmt: skip
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
-    waiting, waiting_held, waiting_summary = await waiting_split(session, rep, conf, now, queued)
+    waiting, waiting_held, starting_later, waiting_summary = await waiting_split(session, rep, conf, now, queued)
     starts, starts_waiting = await campaign.starts_for(session, actor, rep)
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), holds=await held_accounts(session, rep, now), fit_accounts=await fit_accounts.for_rep(session, rep, now), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=starts, starts_waiting=starts_waiting, finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going, None, running, tags, loops) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), watchtower_sends=await linkedin_settings.sends_for(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_summary=waiting_summary, waiting_held=waiting_held, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going, None, running, tags, loops) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), watchtower_sends=await linkedin_settings.sends_for(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_summary=waiting_summary, waiting_held=waiting_held, starting_later=starting_later, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

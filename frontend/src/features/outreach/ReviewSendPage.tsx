@@ -30,7 +30,7 @@ import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
 import { useScrollToHash } from "./useScrollToHash";
 import { LinkedInSuggestions, useSuggestionCount } from "./LinkedInSuggestions";
-import { WaitingHeldList, WaitingSummaryLine } from "./WaitingHeldList";
+import { WaitingHeldList, WaitingSummaryLine, WaitingUpcoming } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -234,7 +234,7 @@ export default function ReviewSendPage() {
             <Anchor id="review-starts"><CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} /></Anchor>
             <Anchor id="review-fit"><FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} /></Anchor>
             <WaitingSummaryLine summary={data.waiting_summary} waiting={data.waiting_for_room} />
-            <WaitingHeldList held={data.waiting_held} />
+            <WaitingHeldList held={data.waiting_held} onChanged={refresh} />
             {through && done.size ? (
               <p role="status" className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
                 You&apos;re through this list: {formatNumber(done.size)} done, {formatNumber(left)} left.
@@ -277,8 +277,8 @@ export default function ReviewSendPage() {
               {repId ? null : <LinkedInSuggestions onAnswered={refresh} />}
               {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
-            <Section id="review-upcoming-section" title="Upcoming" count={data.upcoming.length}>
-              {data.upcoming.map((card) => row(card, true))}
+            <Section id="review-upcoming-section" title="Upcoming" count={data.upcoming.length + (data.starting_later?.length ?? 0)}>
+              {data.upcoming.map((card) => row(card, true))}<WaitingUpcoming later={data.starting_later} onChanged={refresh} />
             </Section>
             <Section id="review-sent-today-section" title="Sent today" count={data.sent_today.length}>
               {data.sent_today.map((card) => row(card, true))}

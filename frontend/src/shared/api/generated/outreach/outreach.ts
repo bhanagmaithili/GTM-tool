@@ -91,6 +91,8 @@ import type {
   SwitchChange,
   TestMailSent,
   ToneReadResult,
+  WaitingItems,
+  WaitingResult,
   WritingRulesChange,
   WritingRulesView
 } from '.././model';
@@ -5550,6 +5552,150 @@ export const useSkipOutreachTask = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipOutreachTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * End campaigns on people who haven't started, as the rep's own click (one, or a whole group after a count confirm). Anyone whose reason has changed since the page was read is left alone.
+ * @summary Outreach Waiting End
+ */
+export const getOutreachWaitingEndUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/waiting/end`
+}
+
+export const outreachWaitingEnd = async (waitingItems: WaitingItems, options?: RequestInit): Promise<WaitingResult> => {
+  
+  return apiFetch<WaitingResult>(getOutreachWaitingEndUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      waitingItems,)
+  }
+);}
+
+
+
+
+export const getOutreachWaitingEndMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingEnd>>, TError,{data: WaitingItems}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingEnd>>, TError,{data: WaitingItems}, TContext> => {
+
+const mutationKey = ['outreachWaitingEnd'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachWaitingEnd>>, {data: WaitingItems}> = (props) => {
+          const {data} = props ?? {};
+
+          return  outreachWaitingEnd(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachWaitingEndMutationResult = NonNullable<Awaited<ReturnType<typeof outreachWaitingEnd>>>
+    export type OutreachWaitingEndMutationBody = WaitingItems
+    export type OutreachWaitingEndMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Waiting End
+ */
+export const useOutreachWaitingEnd = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingEnd>>, TError,{data: WaitingItems}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachWaitingEnd>>,
+        TError,
+        {data: WaitingItems},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachWaitingEndMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Keep waiting: hide these lines until their reason changes.
+ * @summary Outreach Waiting Keep
+ */
+export const getOutreachWaitingKeepUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/waiting/keep`
+}
+
+export const outreachWaitingKeep = async (waitingItems: WaitingItems, options?: RequestInit): Promise<WaitingResult> => {
+  
+  return apiFetch<WaitingResult>(getOutreachWaitingKeepUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      waitingItems,)
+  }
+);}
+
+
+
+
+export const getOutreachWaitingKeepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingKeep>>, TError,{data: WaitingItems}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingKeep>>, TError,{data: WaitingItems}, TContext> => {
+
+const mutationKey = ['outreachWaitingKeep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachWaitingKeep>>, {data: WaitingItems}> = (props) => {
+          const {data} = props ?? {};
+
+          return  outreachWaitingKeep(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachWaitingKeepMutationResult = NonNullable<Awaited<ReturnType<typeof outreachWaitingKeep>>>
+    export type OutreachWaitingKeepMutationBody = WaitingItems
+    export type OutreachWaitingKeepMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Waiting Keep
+ */
+export const useOutreachWaitingKeep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachWaitingKeep>>, TError,{data: WaitingItems}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachWaitingKeep>>,
+        TError,
+        {data: WaitingItems},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachWaitingKeepMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

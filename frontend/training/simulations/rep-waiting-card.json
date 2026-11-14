@@ -1,0 +1,44 @@
+{
+  "id": "rep-waiting-card",
+  "title": "People who haven't started: End campaign, Keep waiting, and why",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.19-waiting",
+  "version": "v5.19-waiting",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "The card about people who haven't started is one line you open, each person has End campaign or Keep waiting, and every start date says why.",
+  "learned": [
+    "What the one-line card means and how to open it",
+    "What End campaign, End all and Keep waiting do",
+    "Where people waiting for a start date went, and what the reason says"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "If some of your people haven't started and aren't just waiting for room, one line says so, for example 20 held as Not a fit. Click it to open the list. When nobody is held the line is not there.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each person has End campaign, which asks you first, and Keep waiting, which hides them until the reason changes. Each group has End all with the count in the button; it tells you how many before it does anything. Nothing ends a campaign for you.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "People who are only waiting for a start date are not on that card. Look in Upcoming: they show as Returns on a date, with why. For a Nurture it says their campaign finished with no reply, that you chose Nurture, and when it starts again. Older start dates just say Starts on a date.",
+      "action": "next"
+    }
+  ]
+}

@@ -2,16 +2,31 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
 from pydantic import BaseModel, Field
 
 
 class WaitingHeld(BaseModel):
     """A campaign that hasn't started, and why it isn't just room: Not a fit, a rejected person, an account on hold, a campaign not live, or a start date."""
+    enrollment_id: uuid.UUID
     contact_id: uuid.UUID
     name: str | None
     account: str | None
+    kind: str = Field(description="not_a_fit, account_hold, campaign_off or other: what kind of reason it is, for grouping.")
+    key: str = Field(description="The reason as it reads now. Sent back with End campaign so a stale page can't end someone whose reason changed.")
     note: str = Field(description="Why it won't start, in the rep's words.")
+
+
+class StartsLater(BaseModel):
+    """Someone only scheduled to start later (a start date, nothing else holding them): not a to-do, shown in Upcoming."""
+    enrollment_id: uuid.UUID
+    contact_id: uuid.UUID
+    name: str | None
+    account: str | None
+    starts_on: date
+    key: str
+    note: str = Field(description="Why they start then, in the rep's words.")
 
 
 class WaitingSummary(BaseModel):

@@ -12,6 +12,7 @@ import type { ReviewPageInboxNote } from './reviewPageInboxNote';
 import type { PauseView } from './pauseView';
 import type { PersonRef } from './personRef';
 import type { ReplyDecision } from './replyDecision';
+import type { StartsLater } from './startsLater';
 import type { CampaignStart } from './campaignStart';
 import type { WaitingHeld } from './waitingHeld';
 import type { ReviewPageWaitingSummary } from './reviewPageWaitingSummary';
@@ -35,6 +36,8 @@ export interface ReviewPage {
   replies: DraftCard[];
   reply_decisions: ReplyDecision[];
   sent_today: DraftCard[];
+  /** People only scheduled to start later (a start date, nothing else holding them), each with why. Shown in Upcoming, not a to-do. */
+  starting_later?: StartsLater[];
   starts: CampaignStart[];
   /** Accounts just assigned whose start card is hidden because nobody there is ready yet: prospecting may still be finding them. */
   starts_waiting?: number;
@@ -45,7 +48,7 @@ export interface ReviewPage {
   waiting_for_room: number;
   /** Approved LinkedIn steps Watchtower hasn't sent yet. */
   waiting_for_watchtower?: DraftCard[];
-  /** Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep. */
+  /** Campaigns that haven't started for a reason other than room or a start date, each with it. The rep ends them or keeps waiting; nothing ends one for them. */
   waiting_held?: WaitingHeld[];
   /** What the room comes to and about how long the line takes to clear. */
   waiting_summary?: ReviewPageWaitingSummary;
