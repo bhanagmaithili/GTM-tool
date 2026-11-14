@@ -6,6 +6,7 @@
  */
 import type { SuggestionItemCompany } from './suggestionItemCompany';
 import type { CrmSide } from './crmSide';
+import type { HeldLine } from './heldLine';
 import type { SuggestionItemKind } from './suggestionItemKind';
 import type { ReadSide } from './readSide';
 import type { SuggestionItemSeenOn } from './suggestionItemSeenOn';
@@ -16,6 +17,8 @@ export interface SuggestionItem {
   contact_id: string;
   crm: CrmSide;
   first_seen_at: string;
+  /** What the other person wrote in the conversation that raised the question ("What they wrote"), so the rep can tell who it is. Only on the rep's own card; empty when nothing is held. */
+  held?: HeldLine[];
   id: string;
   /** What the read showed: a pending invitation, a connection, or a conversation. */
   kind: SuggestionItemKind;

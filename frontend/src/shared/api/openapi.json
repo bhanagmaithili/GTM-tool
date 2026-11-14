@@ -21677,6 +21677,26 @@
         "title": "HeldAccount",
         "type": "object"
       },
+      "HeldLine": {
+        "properties": {
+          "label": {
+            "description": "LinkedIn's day label for the message (Today / Nov 12), as read.",
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "description": "What they wrote. Held for this rep only, for up to 14 days or until they answer: Yes saves it to the person's timeline, No deletes it.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "HeldLine",
+        "type": "object"
+      },
       "HeldMeeting": {
         "description": "A held client meeting of an AE's, so an ROI review can be marked.",
         "properties": {
@@ -54654,6 +54674,14 @@
             "format": "date-time",
             "title": "First Seen At",
             "type": "string"
+          },
+          "held": {
+            "description": "What the other person wrote in the conversation that raised the question (\"What they wrote\"), so the rep can tell who it is. Only on the rep's own card; empty when nothing is held.",
+            "items": {
+              "$ref": "#/components/schemas/HeldLine"
+            },
+            "title": "Held",
+            "type": "array"
           },
           "id": {
             "format": "uuid",

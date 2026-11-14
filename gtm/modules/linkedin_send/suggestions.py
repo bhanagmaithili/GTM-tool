@@ -20,7 +20,7 @@ from gtm.modules.linkedin_send import names
 from gtm.modules.linkedin_send.models_match import LinkedInLearnedAddressRecord as _L, LinkedInSuggestionRecord as _S
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.types import UtcDatetime
+from gtm.platform.types import UtcDatetime, utc_now_naive
 
 MEMBER_ID = re.compile(r"^/in/ac[owa][a-z0-9_-]{12,}$")
 KINDS = ("invite", "connected", "message")
@@ -109,6 +109,11 @@ class WhySide(BaseModel):
     company_matches: bool = Field(False, description="The LinkedIn headline mentions the CRM company.")
 
 
+class HeldLine(BaseModel):
+    label: str = Field(description="LinkedIn's day label for the message (Today / Nov 12), as read.")
+    text: str = Field(description="What they wrote. Held for this rep only, for up to 14 days or until they answer: Yes saves it to the person's timeline, No deletes it.")
+
+
 class SuggestionItem(BaseModel):
     id: uuid.UUID
     contact_id: uuid.UUID
@@ -120,6 +125,7 @@ class SuggestionItem(BaseModel):
     read: ReadSide
     crm: CrmSide
     why: WhySide
+    held: list[HeldLine] = Field(default_factory=list, description="What the other person wrote in the conversation that raised the question (\"What they wrote\"), so the rep can tell who it is. Only on the rep's own card; empty when nothing is held.")
 
 
 class Suggestions(BaseModel):
@@ -148,6 +154,9 @@ async def pending(session: AsyncSession, rep_id: uuid.UUID) -> Suggestions:
         .where(_S.rep_user_id == rep_id, _S.status == "pending").order_by(_S.first_seen_at, _S.id).limit(200)
     )).all()  # fmt: skip
     items = []
+    from gtm.modules.linkedin_send import held_text  # imports replies_in, which reaches this module through the matcher
+
+    held = await held_text.held_for(session, [row.id for row, *_ in rows], utc_now_naive())
     for row, first, last, title, crm_url, account_id, company in rows:
         name = f"{first or ''} {last or ''}".strip() or "Someone"
         seen_on = row.seen_on or row.first_seen_at.date()
@@ -156,6 +165,7 @@ async def pending(session: AsyncSession, rep_id: uuid.UUID) -> Suggestions:
             read=ReadSide(name=row.read_name, headline=row.read_headline, company=row.read_company, linkedin_url=public_profile_url(row.address_key), kind_label=KIND_LABEL.get(row.kind, row.kind), seen_on=seen_on),
             crm=CrmSide(id=row.contact_id, name=name, title=title, company=company, account_id=account_id, crm_path=f"/prospects/{row.contact_id}", linkedin_url=crm_url),
             why=WhySide(name_matches=True, company_matches=bool(company and row.read_headline and names.company_corroborated(company, row.read_headline))),
+            held=[HeldLine(label=label, text=words) for label, words in held.get(row.id, [])],
         ))  # fmt: skip
     return Suggestions(items=items)
 
@@ -177,4 +187,10 @@ async def answer(session: AsyncSession, rep_id: uuid.UUID, suggestion_id: uuid.U
             await reads.note(session, rep_id, row.contact_id, row.kind, row.seen_on or row.first_seen_at.date(), reads.SOURCE_OF[row.kind], now)
         await session.flush()
         await reads.reconcile(session, now)  # the same pass that runs every minute: this person's connect step is now proven
+    from gtm.modules.linkedin_send import held_text
+
+    if said == "yes":
+        await held_text.release(session, rep_id, row, now)  # what they wrote while the question was open becomes their replies, once
+    else:
+        await held_text.discard(session, rep_id, row.address_key, row.id)  # No: deleted at once
     await session.commit()

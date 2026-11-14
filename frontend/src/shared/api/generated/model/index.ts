@@ -1391,6 +1391,7 @@ export * from './healthIssueType';
 export * from './healthTool';
 export * from './heartbeat';
 export * from './heldAccount';
+export * from './heldLine';
 export * from './heldMeeting';
 export * from './heldMeetingAccount';
 export * from './historyEntry';

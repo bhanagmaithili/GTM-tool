@@ -4,6 +4,7 @@ import { formatDate } from "@/shared/lib/format";
 import { Button, toast } from "@/shared/ui";
 import { LinkedInIcon, PersonLink } from "./PersonLink";
 import { publicLinkedIn } from "./publicLinkedIn";
+import { SuggestionHeld } from "./SuggestionHeld";
 
 /** How many "Is this them?" questions are open for the rep. The Watchtower section of Review & send shows when this or its cards are not zero. */
 export function useSuggestionCount(): number {
@@ -47,6 +48,7 @@ function Card({ item, busy, onAnswer }: { item: Suggestion; busy: boolean; onAns
         </div>
       </div>
       <p className="text-xs text-fg-muted">{why(item)}</p>
+      <SuggestionHeld lines={item.held ?? []} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-fg">Are you okay with it?</span>
         <Button size="sm" disabled={busy} aria-label={`Yes, ${crm.name}`} onClick={() => onAnswer("yes")}>

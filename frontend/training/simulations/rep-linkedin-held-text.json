@@ -1,0 +1,34 @@
+{
+  "id": "rep-linkedin-held-text",
+  "title": "What they wrote waits on Is this them?",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "watchtower",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.15-liheld",
+  "version": "v5.15-liheld",
+  "duration_min": 1,
+  "sandbox": "catchup_rep_v1",
+  "routes": [
+    "/settings/email"
+  ],
+  "summary": "When a LinkedIn conversation matches only by name, what they wrote is kept on the Is this them? card for up to 14 days until you answer: Yes saves it to their timeline, No deletes it.",
+  "learned": [
+    "Where What they wrote shows and who can see it",
+    "That it is kept up to 14 days, Yes saves it, No deletes it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/email",
+      "target": "catchup-status",
+      "text": "When a LinkedIn conversation matches one of your people only by name, the Is this them? card now shows What they wrote, so you can tell who it is. It is kept for up to 14 days until you answer, and only you can see it. Yes saves it to their timeline as their reply; No deletes it; if you never answer it is deleted after 14 days.",
+      "action": "next"
+    }
+  ]
+}

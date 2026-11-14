@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.faq import suggest as faq_suggest
-from gtm.modules.linkedin_send import intake_archive, not_accepted
+from gtm.modules.linkedin_send import held_text, intake_archive, not_accepted
 from gtm.modules.linkedin_send import loop as linkedin_loop
 from gtm.modules.linkedin_send import queue as linkedin_queue
 from gtm.modules.linkedin_send import seen as linkedin_seen
@@ -30,6 +30,7 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     expectations = await linkedin_loop.sweep(session, now)
     not_accepted_ended = await not_accepted.expire_waiting(session, now)
     intake_archived = await intake_archive.archive_old(session, now)
+    held_expired = await held_text.sweep(session, now)
     learned = await rep_learning.derive_all(session, now)
     suggested = await faq_suggest.run(session, now)
-    return {"scheduled_held": held, "campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned, "rep_rules_proposed": learned, "faq_suggestions": suggested, "overdue_reminders_changed": reminded, "partner_starts_added": partner_started, "linkedin_not_accepted": not_accepted_ended, "linkedin_expectations_changed": expectations, "linkedin_intake_archived": intake_archived}
+    return {"scheduled_held": held, "campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned, "rep_rules_proposed": learned, "faq_suggestions": suggested, "overdue_reminders_changed": reminded, "partner_starts_added": partner_started, "linkedin_not_accepted": not_accepted_ended, "linkedin_expectations_changed": expectations, "linkedin_intake_archived": intake_archived, "linkedin_held_expired": held_expired}

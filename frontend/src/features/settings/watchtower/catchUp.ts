@@ -90,6 +90,11 @@ export interface SuggestionWhy {
 }
 
 /** A LinkedIn row that may be this CRM person, for the rep to confirm: both sides of the guess. */
+export interface SuggestionHeldLine {
+  label: string;
+  text: string;
+}
+
 export interface Suggestion {
   id: string;
   contact_id: string;
@@ -101,6 +106,8 @@ export interface Suggestion {
   read: SuggestionRead;
   crm: SuggestionCrm;
   why: SuggestionWhy;
+  /** What the other person wrote in the conversation that raised the question: held for this rep only, up to 14 days or until they answer. */
+  held?: SuggestionHeldLine[];
 }
 
 const SUGGESTIONS = "/api/v2/linkedin-send/suggestions";

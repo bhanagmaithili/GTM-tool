@@ -19,7 +19,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
+from gtm.modules.linkedin_send import held_text, intake_log, loop_mark, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
 from gtm.modules.linkedin_send.matcher import MAX_SUGGESTED, Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
@@ -284,6 +284,9 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
         row = Row(payload, verdict, detail, found, "conversation")
         logged.append(row)
         if found is None:
+            if row_key and (conversation.new_received or conversation.messages):  # an open "Is this them?" question for this address holds what they wrote for the rep's answer (held_text.py); nothing else is kept
+                if held := await held_text.hold(session, rep_id, row_key, conversation, now):
+                    row.payload["held"] = held  # a count; never the text
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             rep.monitor_dropped = (rep.monitor_dropped or 0) + 1
             continue
