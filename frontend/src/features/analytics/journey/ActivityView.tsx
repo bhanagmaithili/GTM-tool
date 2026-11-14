@@ -85,6 +85,15 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
             No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.
           </p>
         ) : null}
+        {noRep.meetings ? (
+          <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
+            Unassigned:{" "}
+            <button type="button" className="text-fg underline" onClick={() => setDrill({ metric: "unassigned_meetings", repId: "", repName: "Unassigned", title: "Unassigned meetings" })}>
+              {many(noRep.meetings, "meeting")}
+            </button>{" "}
+            on accounts and deals nobody owns. A meeting counts for the deal's AE, else the account's AE, never for whoever was invited or owns the calendar, so these count for nobody's row until the account has an AE.
+          </p>
+        ) : null}
       </Section>
       <CampaignCard campaign={campaign} />
       {drill ? <ActivitySheet drill={drill} scope={scope} onClose={() => setDrill(null)} /> : null}

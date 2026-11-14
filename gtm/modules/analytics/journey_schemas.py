@@ -236,6 +236,7 @@ class NoRep(BaseModel):
     emails: int
     calls: int
     linkedin: int
+    meetings: int = 0  # on a deal and an account nobody owns: they count for nobody's row (Unassigned)
 
 
 class WeeklyTargets(BaseModel):

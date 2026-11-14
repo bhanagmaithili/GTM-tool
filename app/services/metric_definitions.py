@@ -34,7 +34,7 @@ from typing import Iterable, Literal, Optional
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import String, and_, cast, func, or_
+from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.activity import Activity
@@ -636,6 +636,7 @@ def dedupe_meetings_across_sources(rows) -> list:
 
 
 def meeting_attendee_rep_ids(row, *, user_ids_by_email: dict[str, UUID]) -> list[UUID]:
+    """Reps on the invite. For display only: being invited never gives credit (Rakesh, 14 Nov 2026)."""
     attendees = row.attendees if isinstance(row.attendees, list) else []
     rep_ids: list[UUID] = []
     seen: set[UUID] = set()
@@ -650,22 +651,22 @@ def meeting_attendee_rep_ids(row, *, user_ids_by_email: dict[str, UUID]) -> list
     return rep_ids
 
 
-def meeting_rep_ids(
-    row,
-    *,
-    deal_owner: dict[UUID, UUID | None],
-    user_ids_by_email: dict[str, UUID],
-) -> list[UUID | None]:
-    """Who a meeting counts for: explicit owner, else the deal's owner, plus
-    every workspace rep on the attendee list. [None] = Unassigned bucket."""
-    rep_ids: list[UUID | None] = []
-    seen: set[UUID] = set()
-    primary_id = row.owner_user_id or deal_owner.get(row.deal_id)
-    if primary_id:
-        rep_ids.append(primary_id)
-        seen.add(primary_id)
-    for attendee_rep_id in meeting_attendee_rep_ids(row, user_ids_by_email=user_ids_by_email):
-        if attendee_rep_id not in seen:
-            seen.add(attendee_rep_id)
-            rep_ids.append(attendee_rep_id)
-    return rep_ids or [None]
+async def credited_ae_by_meeting(session, rows) -> dict[UUID, UUID | None]:
+    """meeting id -> the AE it counts for: the deal's AE, else the account's AE, else None (gtm.platform.ownership)."""
+    from app.models.company import Company
+    from gtm.platform.ownership import credited_ae
+
+    rows = list(rows)
+    deal_ids = {row.deal_id for row in rows if row.deal_id}
+    deals = {d.id: (d.assigned_to_id, d.company_id) for d in (await session.execute(select(Deal.id, Deal.assigned_to_id, Deal.company_id).where(Deal.id.in_(deal_ids)))).all()} if deal_ids else {}
+    company_ids = {row.company_id or (deals.get(row.deal_id) or (None, None))[1] for row in rows} - {None}
+    accounts = dict((await session.execute(select(Company.id, Company.assigned_to_id).where(Company.id.in_(company_ids)))).all()) if company_ids else {}
+    return {
+        row.id: credited_ae((deals.get(row.deal_id) or (None, None))[0], accounts.get(row.company_id or (deals.get(row.deal_id) or (None, None))[1]))
+        for row in rows
+    }
+
+
+def meeting_rep_ids(row, *, credited: dict[UUID, UUID | None]) -> list[UUID | None]:
+    """Who a meeting counts for: only its credited AE (``credited_ae_by_meeting``). [None] = Unassigned."""
+    return [credited.get(row.id)]

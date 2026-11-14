@@ -9,4 +9,5 @@ export interface NoRep {
   calls: number;
   emails: number;
   linkedin: number;
+  meetings?: number;
 }

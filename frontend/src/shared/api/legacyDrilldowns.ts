@@ -15,6 +15,7 @@ export type ActivityMetric =
   | "live_calls"
   | "linkedin_reachouts"
   | "meetings"
+  | "unassigned_meetings"
   | "total"
   | "demos_scheduled"
   | "demos_done"
@@ -68,7 +69,7 @@ export interface ActivityPage {
 
 /** The latest source rows behind one rep's activity number: a sampled, paged check of what was counted. */
 export function activityRows(metric: ActivityMetric, repId: string, scope: DashboardScope, offset = 0) {
-  const query = scopeQuery({ ...scope, reps: [] }, { metric, rep_id: repId, limit: 50, offset });
+  const query = scopeQuery({ ...scope, reps: [] }, { metric, rep_id: repId || undefined, limit: 50, offset });
   return apiFetch<ActivityPage>(`/api/v1/analytics/sales-activity-drilldown?${query}`);
 }
 

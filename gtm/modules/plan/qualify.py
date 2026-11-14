@@ -39,7 +39,7 @@ async def _meeting(session: AsyncSession, meeting_id: uuid.UUID):
 
 
 def _decider(row) -> uuid.UUID | None:
-    return row.deal_ae or row.account_ae or row.owner_user_id
+    return row.deal_ae or row.account_ae  # the calendar owner never decides whose meeting it is (Rakesh, 14 Nov)
 
 
 def can_decide(actor: Actor, row) -> bool:

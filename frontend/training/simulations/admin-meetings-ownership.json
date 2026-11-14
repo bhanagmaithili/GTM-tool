@@ -1,0 +1,32 @@
+{
+  "id": "admin-meetings-ownership",
+  "title": "Meetings count by ownership, with an Unassigned line",
+  "personas": [
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.22-ownership",
+  "version": "v5.22-ownership",
+  "duration_min": 1,
+  "sandbox": "review_actions_v1",
+  "routes": [
+    "/analytics"
+  ],
+  "summary": "Ownership decides whose meeting it is; accounts with no AE show as Unassigned.",
+  "learned": [
+    "How meetings are credited now",
+    "What Unassigned means and how to clear it",
+    "That earlier weeks recompute"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/analytics",
+      "text": "Meetings per rep now follow ownership: the deal's AE, else the account's AE. Calendar owner and invitees no longer decide it. A meeting on a deal and an account nobody owns counts for no one and shows as Unassigned on the Activity tab, so give that account an AE. Past weeks recompute, so a rep's earlier number can change. Each meeting list shows the account, the AE and why it is theirs.",
+      "action": "next"
+    }
+  ]
+}

@@ -47,6 +47,7 @@ from app.services.metric_definitions import (
     is_outbound_send,
     linkedin_touch_filter,
     meeting_happened,
+    credited_ae_by_meeting,
     meeting_rep_ids,
 )
 
@@ -480,27 +481,8 @@ async def meetings_done(
     if rep_id is None:
         return len(deduped)
 
-    deal_ids = {row.deal_id for row in deduped if row.deal_id}
-    deal_owner: dict = {}
-    if deal_ids:
-        deal_owner = dict(
-            (
-                await session.execute(
-                    select(Deal.id, Deal.assigned_to_id).where(Deal.id.in_(deal_ids))
-                )
-            ).all()
-        )
-    from app.models.user import User
-
-    rep_email = (
-        await session.execute(select(User.email).where(User.id == rep_id))
-    ).scalar_one_or_none()
-    user_ids_by_email = {rep_email.strip().lower(): rep_id} if rep_email else {}
-    return sum(
-        1
-        for row in deduped
-        if rep_id in meeting_rep_ids(row, deal_owner=deal_owner, user_ids_by_email=user_ids_by_email)
-    )
+    credited = await credited_ae_by_meeting(session, deduped)
+    return sum(1 for row in deduped if rep_id in meeting_rep_ids(row, credited=credited))
 
 
 async def total_touchpoints(

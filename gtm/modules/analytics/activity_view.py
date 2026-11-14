@@ -74,7 +74,7 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
         sdrs=rows([member for member in roster.plan if member.role == "sdr"]),
         aes=rows([member for member in roster.plan if member.role == "ae"]),
         others=rows(roster.others),
-        no_rep=NoRep(emails=sum(work.emails for work in gone), calls=sum(work.calls for work in gone), linkedin=sum(work.linkedin for work in gone)),
+        no_rep=NoRep(emails=sum(work.emails for work in gone), calls=sum(work.calls for work in gone), linkedin=sum(work.linkedin for work in gone), meetings=meetings[None]),
         sdr_targets=targets["sdr"], ae_targets=targets["ae"],
         campaign=await campaigns(session, reps=reps),
     )  # fmt: skip

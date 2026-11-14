@@ -146,7 +146,7 @@ async def load(session: AsyncSession, ctx: Context, since: datetime, account_id:
             out.append(FirstMeeting(
                 meeting_id=r.id, title=r.title or "Untitled meeting", at=r.scheduled_at, account=PlanRecord(id=r.account_id, name=r.account_name or "Account"),
                 deal=PlanRecord(id=r.deal_id, name=r.deal_name or "Deal") if r.deal_id and r.deal_name else None,
-                ae=_ref(r.deal_ae or r.account_ae or r.owner_user_id, names), sdr=_ref(r.deal_sdr or r.account_sdr, names), status=status,  # type: ignore[arg-type]
+                ae=_ref(r.deal_ae or r.account_ae, names), sdr=_ref(r.deal_sdr or r.account_sdr, names), status=status,  # type: ignore[arg-type]
                 motion=motion, points=points, counted=earns and not inbound and points is not None, inbound=inbound, due=due, cutoff=cutoff,
                 qualification=_read(q, names) if q else None,
             ))  # fmt: skip
