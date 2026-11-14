@@ -1,0 +1,31 @@
+{
+  "id": "admin-cmdk-settings-hint",
+  "title": "Find settings from Ctrl+K",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.18-cmdk-hint",
+  "version": "v5.18-cmdk-hint",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "The Ctrl+K box shows how to search settings and offers it when nothing matches.",
+  "learned": [
+    "That / in Ctrl+K searches settings",
+    "That a search with no result offers the settings search"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "The Ctrl+K (Cmd+K) box now always shows how to search settings: press / and type a word. When a search finds nothing, it offers 'Search settings for ...' so you can look there with one click.",
+      "action": "next"
+    }
+  ]
+}
