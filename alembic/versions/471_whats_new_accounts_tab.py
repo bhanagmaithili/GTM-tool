@@ -1,7 +1,7 @@
 """What's new: Prospects can be grouped by Accounts, the Accounts list with all its filters and actions (14 Nov).
 
-Revision ID: 470
-Revises: 468
+Revision ID: 471
+Revises: 470
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 468 (industry filter) is a placeholder; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "470"
-down_revision = "468"
+revision = "471"
+down_revision = "470"
 branch_labels = None
 depends_on = None
 
