@@ -23478,6 +23478,24 @@
         "title": "InboxesOverview",
         "type": "object"
       },
+      "IndustryOption": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "industry": {
+            "title": "Industry",
+            "type": "string"
+          }
+        },
+        "required": [
+          "industry",
+          "accounts"
+        ],
+        "title": "IndustryOption",
+        "type": "object"
+      },
       "IntakeError": {
         "properties": {
           "index": {
@@ -59868,6 +59886,40 @@
             }
           },
           {
+            "description": "The account's industry, exactly (any case); (No industry) for blank.",
+            "in": "query",
+            "name": "industry",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's industry, exactly (any case); (No industry) for blank.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Industry",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Industry has these words.",
+            "in": "query",
+            "name": "industry_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Industry has these words.",
+              "title": "Industry Contains"
+            }
+          },
+          {
             "description": "Accounts with a person whose job title is exactly one of these (any case).",
             "in": "query",
             "name": "designation",
@@ -60582,6 +60634,40 @@
             }
           },
           {
+            "description": "The account's industry, exactly (any case); (No industry) for blank.",
+            "in": "query",
+            "name": "industry",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's industry, exactly (any case); (No industry) for blank.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Industry",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Industry has these words.",
+            "in": "query",
+            "name": "industry_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Industry has these words.",
+              "title": "Industry Contains"
+            }
+          },
+          {
             "description": "Accounts with a person whose job title is exactly one of these (any case).",
             "in": "query",
             "name": "designation",
@@ -60783,6 +60869,75 @@
           }
         },
         "summary": "Export Accounts",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/industries": {
+      "get": {
+        "description": "The industries accounts have, each with how many accounts, for the Industry filter.",
+        "operationId": "list_industries",
+        "parameters": [
+          {
+            "description": "Words in the industry.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the industry.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IndustryOption"
+                  },
+                  "title": "Response List Industries",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Industries",
         "tags": [
           "accounts"
         ]
@@ -61435,6 +61590,40 @@
             }
           },
           {
+            "description": "The account's industry, exactly (any case); (No industry) for blank.",
+            "in": "query",
+            "name": "industry",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's industry, exactly (any case); (No industry) for blank.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Industry",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Industry has these words.",
+            "in": "query",
+            "name": "industry_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Industry has these words.",
+              "title": "Industry Contains"
+            }
+          },
+          {
             "description": "Accounts with a person whose job title is exactly one of these (any case).",
             "in": "query",
             "name": "designation",
@@ -62061,6 +62250,40 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "The account's industry, exactly (any case); (No industry) for blank.",
+            "in": "query",
+            "name": "industry",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's industry, exactly (any case); (No industry) for blank.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Industry",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Industry has these words.",
+            "in": "query",
+            "name": "industry_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Industry has these words.",
+              "title": "Industry Contains"
             }
           },
           {

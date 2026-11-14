@@ -11,6 +11,7 @@ from sqlalchemy import func, select, text
 
 from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
+from gtm.modules.accounts import industry as industries
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
 from gtm.modules.accounts.campaign_people import CampaignPeople, CampaignPeopleIn, campaign_people
@@ -103,6 +104,8 @@ async def account_filters(
     researched: bool | None = None,
     domain_unresolved: bool | None = None,
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
+    industry: Annotated[list[str], Query(description="The account's industry, exactly (any case); (No industry) for blank.")] = [],
+    industry_contains: Annotated[str | None, Query(max_length=100, description="Industry has these words.")] = None,
     designation: Annotated[list[str], Query(description="Accounts with a person whose job title is exactly one of these (any case).")] = [],
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
@@ -143,8 +146,8 @@ async def account_filters(
         domain_unresolved=domain_unresolved,
         open_deal=open_deal,
         outreach=outreach,
-        designations=tuple(designation),
-        designation_contains=designation_contains,
+        industries=tuple(industry), industry_contains=industry_contains,
+        designations=tuple(designation), designation_contains=designation_contains,
         set_aside=set_aside,
     )
 
@@ -179,6 +182,12 @@ async def get_account_search_terms(session: DbSession, filters: Filters) -> list
 @router.get("/summary", response_model=AccountSummary)
 async def get_account_summary(session: DbSession, filters: Filters) -> AccountSummary:
     return await service.summarize(session, filters)
+
+
+@router.get("/industries", response_model=list[industries.IndustryOption])
+async def list_industries(session: DbSession, _actor: CurrentActor, q: str | None = Query(None, max_length=100), limit: int = Query(industries.MAX_OPTIONS, ge=1, le=industries.MAX_OPTIONS)):  # fmt: skip
+    """The industries accounts have, each with how many accounts, for the Industry filter."""
+    return await industries.options(session, q, limit)
 
 
 @router.get("/options", response_model=AccountOptions)
