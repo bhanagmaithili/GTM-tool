@@ -159,7 +159,7 @@ async def test_in_hours_it_goes_before_the_rest(db_session):
     assert [item["contact_id"] for item in items] == [pressed.contact_id]
 
 
-async def test_not_when_watchtower_isnt_running_or_linkedin_paused(db_session):
+async def test_not_when_watchtower_isnt_running(db_session):
     from tests.gtm.test_gtm_outreach import rep_actor
 
     rep = await rep_actor(db_session)
@@ -167,8 +167,8 @@ async def test_not_when_watchtower_isnt_running_or_linkedin_paused(db_session):
     with pytest.raises(Unprocessable, match="isn't running"):
         await send_now.send(db_session, rep, draft.id, approve=False, after_hours_ok=False, now=WORKING + timedelta(days=3))
     row = await send_settings.rep_of(db_session, rep.user_id)
+    # A pause left in the old column is ignored: Send now goes to the front of the queue.
     row.last_poll_at, row.paused_until = WORKING, WORKING + timedelta(hours=24)
     await db_session.flush()
-    with pytest.raises(Unprocessable, match="paused"):
-        await send_now.send(db_session, rep, draft.id, approve=False, after_hours_ok=False, now=WORKING)
-    assert await queue.next_items(db_session, rep.user_id, 10, WORKING, send_now_only=True) == []
+    await send_now.send(db_session, rep, draft.id, approve=False, after_hours_ok=False, now=WORKING)
+    assert len(await queue.next_items(db_session, rep.user_id, 10, WORKING, send_now_only=True)) == 1

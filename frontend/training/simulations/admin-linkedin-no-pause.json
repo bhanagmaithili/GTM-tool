@@ -1,0 +1,43 @@
+{
+  "id": "admin-linkedin-no-pause",
+  "title": "LinkedIn warnings are information, not a pause",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.17-nopause",
+  "version": "v5.17-nopause",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "Where LinkedIn warnings show now that nothing pauses a rep.",
+  "learned": [
+    "That Settings, Agents has no Paused badge or End pause button",
+    "Where a CAPTCHA or warning is listed"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "text": "In Settings, Agents and Workflows a rep's LinkedIn row shows OK, or how many warnings LinkedIn showed this week. There is no Paused badge and no End pause button: nothing pauses a rep's LinkedIn.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/agents",
+      "text": "In Settings, Health, LinkedIn warnings this week lists what LinkedIn showed each rep, for example LinkedIn showed Ada a CAPTCHA, with the date. It is for admins only: the rep is told nothing, and no email goes to you or Annie.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/settings/agents",
+      "text": "The two LinkedIn pause and resume notification rules in Settings, Notifications no longer fire. They stay listed until they are removed in a separate clean-up.",
+      "action": "next"
+    }
+  ]
+}

@@ -322,7 +322,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "adoption", kind: "card", title: "Pages", anchor: "pages" },
   { section: "adoption", kind: "card", title: "AI and prep", anchor: "ai-and-prep", help: "Who ran research and preps, pasted their own prep notes, or asked Zippy, from each run's own record. Spend is under AI usage." },
   { section: "health", kind: "card", title: "Scheduled jobs", anchor: "scheduled-jobs", help: "Late means a job hasn't run for over twice its interval; skipping means it ran but had nothing to do or was switched off." },
-  { section: "health", kind: "card", title: "LinkedIn sending", anchor: "linkedin-sending", help: "Any warning from LinkedIn stops that rep's Watchtower for 24 hours. Their approved steps wait on the queue." },
+  { section: "health", kind: "card", title: "LinkedIn warnings this week", anchor: "linkedin-warnings-this-week", help: "What LinkedIn showed a rep's browser, for information. The rep isn't told." },
   { section: "health", kind: "card", title: "Ask Zippy", anchor: "ask-zippy", help: "A failed answer is one where a part of what Zippy reads broke, or it couldn't finish. People still get what worked. Counts only, never what was asked." },
   { section: "trash", kind: "card", title: "Deleted prospects", anchor: "deleted-prospects", help: "Prospects are deleted for good, so they can't be restored. Each shows who deleted it and when; its history shows who added it and what changed." },
   { section: "trash", kind: "card", title: "Deleted accounts", anchor: "deleted-accounts", help: "Restoring an account brings back its prospects and the deals deleted with it." },

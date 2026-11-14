@@ -126,7 +126,7 @@ async def test_the_same_answer_from_a_fixed_watchtower_is_believed(db_session):
     assert (item.status, draft.status, draft.delivery_state, draft.reason_code) == ("not_connected", "approved", "needs_you", "no_connect")
 
 
-async def test_an_old_watchtowers_failures_dont_pause_the_rep_but_a_fixed_ones_do(db_session):
+async def test_an_old_watchtowers_failures_arent_counted_but_a_fixed_ones_are_and_neither_pauses(db_session):
     rep = await rep_actor(db_session)
     for number in range(3):
         _, item = await _item_handed_over(db_session, rep, f"Old{number}")
@@ -136,7 +136,8 @@ async def test_an_old_watchtowers_failures_dont_pause_the_rep_but_a_fixed_ones_d
     for number in range(3):
         _, item = await _item_handed_over(db_session, rep, f"New{number}")
         await queue.acknowledge(db_session, rep.user_id, item.id, "failed", "Page didn't load", None, None, WORKING, client=FIXED)
-    assert (await send_settings.rep_of(db_session, rep.user_id)).paused_until is not None
+    fixed = await send_settings.rep_of(db_session, rep.user_id)
+    assert fixed.failures_in_row == 3 and fixed.paused_until is None  # counted as information, never a pause
 
 
 # A rep on an old version sends nothing until they update

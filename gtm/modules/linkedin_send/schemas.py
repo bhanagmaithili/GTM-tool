@@ -40,7 +40,6 @@ class SendConfig(BaseModel):
     hours: SendHours
     pending_invite_cap: int
     withdraw_after_days: int
-    paused_until: UtcDatetime | None
     min_version: str = Field(description="The oldest Watchtower that gets queue items.")
     update_required: bool = Field(description="This Watchtower is older than that, so /send-queue returns nothing until it's updated.")
 
@@ -203,8 +202,6 @@ class SendRepView(BaseModel):
     accepted_week: int
     waiting: int
     last_poll_at: UtcDatetime | None
-    paused_until: UtcDatetime | None
-    pause_reason: str | None
     warnings: list[SendWarning]
     timezone_set: str | None = Field(None, description="The zone an admin set. None follows their browser.")
     timezone_seen: str | None = Field(None, description="The zone their Watchtower last sent.")
@@ -212,7 +209,7 @@ class SendRepView(BaseModel):
     version: str | None = Field(None, description="The Watchtower version they last checked in with.")
     update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
     marked_not_found_week: int = Field(0, description="Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days.")
-    diag: list[DiagLine] = Field(default_factory=list, description="Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause.")
+    diag: list[DiagLine] = Field(default_factory=list, description="Their last 10 Watchtower events, newest first: for whoever can edit this card.")
     monitor_last_at: UtcDatetime | None = Field(None, description="When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off.")
     watchtower_seen_at: UtcDatetime | None = Field(None, description="When their Watchtower last made any call.")
     running_read_only: bool = Field(False, description="Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself.")
@@ -246,7 +243,6 @@ class SendForMe(BaseModel):
     mode: Mode
     approved: int
     open_linkedin: bool = Field(description="Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour.")
-    paused_until: UtcDatetime | None
     update_required: bool = Field(False, description="Their Watchtower is older than the minimum, so nothing goes out until they update it.")
     min_version: str = Field(DEFAULTS["min_version"], description="The version to update to.")
     version: str | None = Field(None, description="The version they're on.")

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.api.v1.endpoints import linkedin_send as linkedin_routes
 from app.core.exceptions import UnauthorizedError
@@ -330,7 +330,7 @@ async def test_a_retry_near_the_end_of_the_day_waits_for_the_next_working_mornin
     assert item.not_before == datetime(2026, 11, 9, 16, 0)
 
 
-async def test_three_failures_in_a_row_pause_the_rep(db_session):
+async def test_three_failures_in_a_row_no_longer_pause_the_rep(db_session):
     rep = await rep_actor(db_session)
     for name in ("One", "Two", "Three"):
         await _approved(db_session, rep, name)
@@ -338,40 +338,29 @@ async def test_three_failures_in_a_row_pause_the_rep(db_session):
     for item in items:
         await queue.acknowledge(db_session, rep.user_id, item["item_id"], "failed", "no button", None, None, WORKING)
     row = await db_session.get(LinkedInSendRepRecord, rep.user_id, populate_existing=True)
-    assert row.paused_until == WORKING + timedelta(hours=24)
-    assert await db_session.scalar(select(LinkedInSendHealthRecord.type).where(LinkedInSendHealthRecord.rep_user_id == rep.user_id)) == "failures"
+    # The count is kept as information; nothing is paused and no health row or notice is made.
+    assert row.failures_in_row == 3 and row.paused_until is None
+    assert await db_session.scalar(select(func.count()).select_from(LinkedInSendHealthRecord).where(LinkedInSendHealthRecord.rep_user_id == rep.user_id)) == 0
 
 
 # Warnings
 
 
-async def test_a_warning_pauses_that_rep_for_a_day_and_tells_them_and_annie(db_session, monkeypatch):
-    told = []
-
-    async def tell(session, rep_id, name, reason, until, now):
-        told.append((rep_id, reason, until))
-        return 1
-
-    monkeypatch.setattr(health.notification_events, "linkedin_paused", tell)
+async def test_a_warning_is_recorded_and_pauses_nobody_and_tells_nobody(db_session):
     rep, other = await rep_actor(db_session), await rep_actor(db_session)
     draft = await _approved(db_session, rep, "Held")
     await _approved(db_session, other, "Other")
     await queue.next_items(db_session, rep.user_id, 10, WORKING)
+    before = await db_session.scalar(text("SELECT count(*) FROM notification_sends"))
     await health.report(db_session, rep.user_id, "captcha", "Security check", WORKING, WORKING)
     await db_session.flush()
-    assert told == [(rep.user_id, "LinkedIn asked for a CAPTCHA. Watchtower: Security check.", WORKING + timedelta(hours=24))]
-    # What it held goes back on the queue, and only this rep stops.
-    assert (await _item(db_session, draft.id)).status == "approved"
-    assert await queue.next_items(db_session, rep.user_id, 10, WORKING + timedelta(hours=23)) == []
+    assert await db_session.scalar(text("SELECT count(*) FROM notification_sends")) == before
+    # What Watchtower holds stays held, and the next poll still serves this rep.
+    assert (await _item(db_session, draft.id)).status == "picked"
     assert len(await queue.next_items(db_session, other.user_id, 10, WORKING)) == 1
-    assert (await views.config_for(db_session, rep.user_id, None, None, WORKING)).paused_until.replace(tzinfo=None) == WORKING + timedelta(hours=24)
-    tomorrow = WORKING + timedelta(hours=25)
-    assert len(await queue.next_items(db_session, rep.user_id, 10, tomorrow)) == 1
-
-
-async def test_the_paused_rule_reaches_the_rep_and_annie(db_session):
-    recipients = await db_session.scalar(text("SELECT recipients FROM notification_rules WHERE key = 'linkedin_paused'"))
-    assert recipients == {"owner": True, "emails": ["annie@beacon.li"]}
+    config = await views.config_for(db_session, rep.user_id, None, None, WORKING)
+    assert "paused_until" not in type(config).model_fields
+    assert await db_session.scalar(select(LinkedInSendHealthRecord.type).where(LinkedInSendHealthRecord.rep_user_id == rep.user_id)) == "captcha"
 
 
 # Read back from LinkedIn
@@ -569,7 +558,7 @@ async def test_settings_show_each_reps_counts_and_warnings(db_session):
     view = await views.overview(db_session, can_edit=True, now=WORKING)
     mine = next(person for person in view.people if person.user.id == rep.user_id)
     assert (mine.connects_today, mine.connects_week, mine.enabled, mine.mode) == (2, 2, True, "auto")
-    assert mine.pause_reason == "LinkedIn showed a warning. Watchtower: Unusual activity." and [warning.type for warning in mine.warnings] == ["warning"]
+    assert [warning.type for warning in mine.warnings] == ["warning"] and "pause_reason" not in type(mine).model_fields
     assert view.hard_max["daily_connect_cap"] == 25
 
 

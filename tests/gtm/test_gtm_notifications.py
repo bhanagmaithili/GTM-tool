@@ -747,7 +747,36 @@ async def test_a_test_send_goes_to_whoever_pressed_it_and_tags_nobody(db_session
 
 async def test_every_rule_can_be_test_sent(db_session):
     for rule in (await db_session.scalars(select(NotificationRuleRecord))).all():
+        if rule.event not in EVENTS:
+            continue  # the old LinkedIn pause rules: see the orphan test below
         assert (await rules.test_rule(db_session, rule.id, "me@beacon.li", NOW)).queued >= 1, rule.key
+
+
+async def test_a_rule_for_an_event_that_no_longer_exists_still_lists_saves_and_switches_off(db_session):
+    """14 Nov: the LinkedIn pause and resume events left the code, but their rule rows (migrations 216 and 451) stay in the database until a clean-up.
+    The Notifications screen must still list them, save the other rules, switch the orphans off, and the scheduler must not trip on them."""
+    orphans = [await rule_named(db_session, key) for key in ("linkedin_paused", "linkedin_resumed")]
+    assert all(rule.event not in EVENTS for rule in orphans)
+    view = await rules.overview(db_session, can_edit=True, now=NOW)
+    assert {rule.key for rule in view.rules} >= {"linkedin_paused", "linkedin_resumed", "research_ready"}
+    assert not {event.key for event in view.events} & {rule.event for rule in orphans}
+    # Another rule still saves, and so does a switch on an orphan.
+    other = await rule_named(db_session, "research_ready")
+    await rules.change_rule(db_session, other.id, body_for(event="research.ready", name="Renamed"), NOW)
+    assert (await rule_named(db_session, "research_ready")).name == "Renamed"
+    await rules.switch_rule(db_session, orphans[0].id, False, NOW)
+    assert (await rule_named(db_session, "linkedin_paused")).enabled is False
+    # Editing or testing an orphan itself says plainly why not, rather than failing.
+    with pytest.raises(Unprocessable, match="no longer sends"):
+        await rules.test_rule(db_session, orphans[1].id, "me@beacon.li", NOW)
+    with pytest.raises(Unprocessable, match="switch it off"):
+        await rules.change_rule(db_session, orphans[1].id, body_for(event=orphans[1].event), NOW)
+    # An orphan is never due, even as an enabled digest rule on the scheduler's tick, and nothing is sent for it.
+    orphans[1].enabled, orphans[1].timing = True, "digest"
+    await db_session.flush()
+    assert schedule.due_on(orphans[1], NOW) is None
+    await schedule.run_due(db_session, NOW + timedelta(hours=1))
+    assert not [row for row in await sends(db_session) if row.rule_name == orphans[1].name]
 
 
 async def test_a_rule_that_can_reach_nobody_says_so(db_session):

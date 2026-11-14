@@ -21,8 +21,8 @@ async def test_the_planned_time_is_inside_the_reps_working_hours(db_session):
     evening = datetime(2026, 11, 3, 3, 0)  # 19:00 on Monday there: Tuesday at 08:00.
     assert views.planned(limits, who, None, evening) == datetime(2026, 11, 3, 16, 0)
     assert views.planned(limits, who, WORKING + timedelta(hours=2), WORKING) == WORKING + timedelta(hours=2)  # A retry's own time.
-    who.paused_until = WORKING + timedelta(hours=3)
-    assert views.planned(limits, who, None, WORKING) == WORKING + timedelta(hours=3)
+    who.paused_until = WORKING + timedelta(hours=3)  # an old pause left in the column changes nothing
+    assert views.planned(limits, who, None, WORKING) == WORKING
 
 
 async def test_the_card_carries_the_planned_time_while_it_waits(db_session):

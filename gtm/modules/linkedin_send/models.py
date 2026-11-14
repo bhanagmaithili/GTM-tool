@@ -44,7 +44,7 @@ class LinkedInSendItemRecord(Base):
 
 
 class LinkedInSendRepRecord(Base):
-    """One rep's switch, mode and pause. A rep stays off until someone turns them on, so nobody without the extension has a step waiting on it."""
+    """One rep's switch and mode. paused_until and pause_reason are ignored leftovers, dropped in a later migration. A rep stays off until someone turns them on, so nobody without the extension has a step waiting on it."""
 
     __tablename__ = "linkedin_send_rep"
 

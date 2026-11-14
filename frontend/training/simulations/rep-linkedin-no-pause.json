@@ -1,0 +1,38 @@
+{
+  "id": "rep-linkedin-no-pause",
+  "title": "LinkedIn never pauses your steps",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.17-nopause",
+  "version": "v5.17-nopause",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "That LinkedIn warnings no longer pause your steps and you get no paused or resumed messages.",
+  "learned": [
+    "That nothing pauses your LinkedIn steps",
+    "That you no longer get paused or resumed messages"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Your LinkedIn steps are never paused. If LinkedIn shows a CAPTCHA or a warning, your campaigns carry on as before and the steps stay where they are.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "You no longer get a bell or an email saying your LinkedIn sending is paused or resumed, and there is no Paused badge or End pause button to look for. Your campaign's own Pause and Resume buttons are unchanged.",
+      "action": "next"
+    }
+  ]
+}
