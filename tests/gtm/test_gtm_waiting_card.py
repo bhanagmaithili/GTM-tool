@@ -111,3 +111,19 @@ async def test_the_words_for_someone_else_reading_a_nurture_start_do_not_say_you
     chosen = now()
     assert waiting.start_words(chosen + timedelta(days=90), "nurture", chosen, you=False).startswith("Their campaign finished with no reply and Nurture was chosen on")
     assert waiting.start_words(chosen + timedelta(days=4), None, None) == f"Starts on {chosen + timedelta(days=4):%d %b}."
+
+
+async def test_neither_end_nor_keep_works_while_viewing_as_someone_else(db_session):
+    import uuid
+    from dataclasses import replace
+
+    rep = await rep_actor(db_session, inboxes=1)
+    queued, company = await _queue(db_session, rep)
+    await not_a_fit.mark(db_session, await db_session.get(AccountRecord, company), "Too small", rep.user_id, now())
+    await db_session.flush()
+    held = (await page.build(db_session, rep, None, None, now())).waiting_held
+    viewing = replace(rep, impersonated_by=uuid.uuid4())
+    for action in (waiting_actions.end, waiting_actions.keep):
+        with pytest.raises(Unprocessable, match="viewing as someone else"):
+            await action(db_session, viewing, WaitingItems(items=[_item(held[0])]), now())
+    assert {row.status for row in (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.id.in_([q.id for q in queued])))).all()} == {"queued"}

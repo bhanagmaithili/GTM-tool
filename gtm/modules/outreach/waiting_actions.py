@@ -48,8 +48,14 @@ async def _current(session: AsyncSession, actor: Actor, items: list[WaitingItem]
     return [row[0] for row in mine if row[0].id in why and waiting.key_of(*why[row[0].id]) == wanted[row[0].id]]
 
 
+def _not_viewing_as(actor: Actor) -> None:
+    if actor.impersonated_by:
+        raise Unprocessable("You're viewing as someone else; switch back to end or keep these.")
+
+
 async def end(session: AsyncSession, actor: Actor, body: WaitingItems, now: datetime) -> WaitingResult:
     """End these campaigns, as the rep's own click. Only those still reading as the page showed are ended."""
+    _not_viewing_as(actor)
     if len({item.enrollment_id for item in body.items}) != len(body.items):
         raise Unprocessable("Each person can be in the list once.")
     ending = await _current(session, actor, body.items, now)
@@ -61,6 +67,7 @@ async def end(session: AsyncSession, actor: Actor, body: WaitingItems, now: date
 
 async def keep(session: AsyncSession, actor: Actor, body: WaitingItems, now: datetime) -> WaitingResult:
     """Hide these lines until their reason changes."""
+    _not_viewing_as(actor)
     keeping = await _current(session, actor, body.items, now)
     keys = {item.enrollment_id: item.key for item in body.items}
     for enrollment in keeping:
