@@ -46193,6 +46193,12 @@
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "hand_touches": {
+            "default": 0,
+            "description": "Of those, the WhatsApp, iMessage and Video pitch steps the rep does by hand: they're drafts on Review & send, not tasks on My Day.",
+            "title": "Hand Touches",
+            "type": "integer"
           }
         },
         "required": [

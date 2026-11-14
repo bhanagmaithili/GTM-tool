@@ -20,7 +20,7 @@ from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.hold_schemas import AccountHoldView
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
 from gtm.modules.outreach.waiting import split as waiting_split
-from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, LINKEDIN_CHANNELS, OPEN_DRAFT, PAUSE_REASONS, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, HAND_CHANNELS, LINKEDIN_CHANNELS, OPEN_DRAFT, PAUSE_REASONS, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
@@ -206,6 +206,15 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=starts, starts_waiting=starts_waiting, finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
         approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going, None, running, tags, loops) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), watchtower_sends=await linkedin_settings.sends_for(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_summary=waiting_summary, waiting_held=waiting_held, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
+
+
+async def hand_touches_for(session: AsyncSession, actor: Actor, tz_name: str | None, now: datetime) -> int:
+    """WhatsApp, iMessage and Video pitch steps waiting on this rep on Review & send (due today or earlier): they make no task, so My Day says so in a line."""
+    end = timing.day_start(now, timing.zone(tz_name)) + timedelta(days=1)
+    return await session.scalar(
+        select(func.count()).select_from(_d).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
+        .where(_e.sender_id == actor.user_id, workspace.mine(_e.workspace), _e.status == "active", SequenceRecord.reviewed.is_(True), _d.status == "draft", _d.channel.in_(HAND_CHANNELS), func.coalesce(RunRecord.due_at, _d.created_at) < end)
+    ) or 0  # fmt: skip
 
 
 async def count_for(session: AsyncSession, actor: Actor, tz_name: str | None, now: datetime) -> int:

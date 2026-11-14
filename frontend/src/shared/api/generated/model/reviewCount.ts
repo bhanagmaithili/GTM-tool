@@ -7,4 +7,6 @@
 
 export interface ReviewCount {
   count: number;
+  /** Of those, the WhatsApp, iMessage and Video pitch steps the rep does by hand: they're drafts on Review & send, not tasks on My Day. */
+  hand_touches?: number;
 }

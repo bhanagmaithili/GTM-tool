@@ -53,7 +53,8 @@ async def read_message_tone(body: MessageToCheck, session: DbSession, actor: Cur
 
 @router.get("/review/count", response_model=ReviewCount)
 async def get_review_count(session: DbSession, actor: CurrentActor, tz: str | None = None) -> ReviewCount:
-    return ReviewCount(count=await page.count_for(session, actor, tz, utc_now_naive()))
+    now = utc_now_naive()
+    return ReviewCount(count=await page.count_for(session, actor, tz, now), hand_touches=await page.hand_touches_for(session, actor, tz, now))
 
 
 @router.post("/drafts/{draft_id}/open", response_model=DraftDetail)

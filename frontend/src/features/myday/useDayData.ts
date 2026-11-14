@@ -106,7 +106,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
     day,
     cycle: cycle.data,
     alerts: alerts.data,
-    review: mine ? { campaign: campaign.data?.count ?? 0, deal: deal.data?.count ?? 0 } : undefined,
+    review: mine ? { campaign: campaign.data?.count ?? 0, deal: deal.data?.count ?? 0, hand: campaign.data?.hand_touches ?? 0 } : undefined,
     needsYou: sells ? deliveries.data?.items : undefined,
     fitAccounts: sells ? deliveries.data?.fit_accounts : undefined,
     noCampaign: sells ? noCampaign.data : undefined,

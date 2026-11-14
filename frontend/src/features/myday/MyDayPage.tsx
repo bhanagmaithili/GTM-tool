@@ -21,6 +21,7 @@ import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
 import { FirstSteps } from "./header/FirstSteps";
 import { HeaderAlert } from "./header/HeaderAlert";
 import { ShortcutsDialog } from "./header/ShortcutsDialog";
+import { HandTouchesLine } from "./header/HandTouchesLine";
 import { WorkZone } from "./header/WorkZone";
 import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
@@ -193,6 +194,7 @@ export function MyDayPage() {
           onShortcuts={() => setShortcuts(true)}
         />
         {isMe ? <WorkZone /> : null}
+        {isMe && canAct ? <HandTouchesLine count={data.review?.hand ?? 0} /> : null}
         <SectionNav sections={sections} />
         {canAct ? <NoNumber people={noNumber} onFound={() => void day.refetch()} /> : null}
         {day.isLoading || !me ? (
