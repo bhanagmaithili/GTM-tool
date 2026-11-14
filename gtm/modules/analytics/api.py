@@ -21,6 +21,7 @@ from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
 from gtm.modules.analytics.mine import mine
 from gtm.modules.plan.activity_rows import QuotaActivityRows
+from gtm.modules.analytics.partner_funnel import PartnerFunnelAnswer, partner_funnel
 from gtm.modules.analytics.partners_view import PartnersAnswer, partners_view
 from gtm.modules.analytics.movement import movement
 from gtm.modules.analytics.outcomes import outcomes
@@ -187,6 +188,18 @@ async def get_analytics_partners(
     if not actor.can("partner_workspace"):
         raise Forbidden("Partnerships isn't part of your role.")
     return await partners_view(session, window_days, utc_now_naive())
+
+
+@router.get("/partners/funnel", response_model=PartnerFunnelAnswer)
+async def get_analytics_partner_funnel(
+    session: DbSession, actor: CurrentActor, window_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included, in the workspace's time zone.")] = 90,
+) -> PartnerFunnelAnswer:  # fmt: skip
+    """Partnerships' whole funnel in order: accounts, prospecting, outreach, meetings and deals (per AE, cycle time, stuck). Partner rows only."""
+    if not actor.can("partner_workspace"):
+        raise Forbidden("Partnerships isn't part of your role.")
+    now = utc_now_naive()
+    window = resolve(window_days, None, None, zone(await analytics_settings(session)), now)
+    return await partner_funnel(session, window, window_days, now)
 
 
 @router.get("/mine/activity-rows", response_model=QuotaActivityRows)
