@@ -26,7 +26,9 @@ import { CallScreen } from "@/features/calls/CallScreen";
 import { NoNumber } from "@/features/calls/NoNumber";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { canAssignProspect, canEditProspect, canLogCall } from "./access";
+import { AccountsPage } from "@/features/accounts/AccountsPage";
 import { AccountGroups } from "./AccountGroups";
+import { GROUPS, useGroup, type Group } from "./useGroup";
 import { AddProspectDialog } from "./AddProspectDialog";
 import { ConfirmCallRun } from "./ConfirmCallRun";
 import { useCallRun } from "./useCallRun";
@@ -63,7 +65,17 @@ function sortingFor(sort: ProspectSort): SortingState {
 
 const FIVE_MINUTES = 5 * 60_000;
 
+/** Prospects: one person per row, people under each account, or (Group: Accounts) the Accounts list itself. */
 export function ProspectsPage() {
+  const [group, setGroup] = useGroup();
+  if (group !== "accounts") return <ProspectsPeople group={group} setGroup={setGroup} />;
+  const switcher = (
+    <Segmented label="Group" options={GROUPS} value={group} onChange={setGroup} />
+  );
+  return <AccountsPage inProspects={{ title: "Prospects", groupSwitch: switcher }} />;
+}
+
+function ProspectsPeople({ group, setGroup }: { group: "people" | "account"; setGroup: (group: Group) => void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow();
@@ -78,7 +90,7 @@ export function ProspectsPage() {
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const zoneCounts = useGetProspectZoneCounts(filters, { query: { staleTime: 60_000 } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
-  const [grouped, setGrouped] = usePreference<boolean>("prospects.group_by_account", false);
+  const grouped = group === "account";
   // Whichever way someone got to the list of who's waiting, the buttons are there.
   const waitingView = state.view === "waiting_review" || state.prospect_status.join() === "pending_review";
   // Read in account order, whatever sort the view has, so a page break doesn't split an account or scatter its people.
@@ -242,13 +254,10 @@ export function ProspectsPage() {
           <div className="flex items-center gap-1 max-md:hidden">
             <Segmented
               label="Group"
-              options={[
-                { value: "people", label: "People" },
-                { value: "account", label: "By account" },
-              ]}
-              value={grouped ? "account" : "people"}
+              options={GROUPS}
+              value={group}
               onChange={(value) => {
-                setGrouped(value === "account");
+                setGroup(value);
                 update({ page: 0 });
               }}
             />
