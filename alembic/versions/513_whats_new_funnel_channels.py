@@ -1,7 +1,7 @@
 """What's new: a campaign funnel row opens by channel, then by rep; Sent counts every touch, calls too (Rakesh, 15 Nov).
 
-Revision ID: 509
-Revises: 507 (508 once claude/no-email-check-cap has landed)
+Revision ID: 513
+Revises: 512
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. Number and parent are Build's to set in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "509"
-down_revision = "507"  # Build: 508 once the no-email-check-cap migration has landed
+revision = "513"
+down_revision = "512"
 branch_labels = None
 depends_on = None
 
