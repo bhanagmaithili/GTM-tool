@@ -1,7 +1,7 @@
 """Weekly review meetings and the action items taken from their notes (14 Nov).
 
-Revision ID: 467
-Revises: 466
+Revision ID: 501
+Revises: 500
 Create Date: 2026-11-14
 
 Two new, empty tables. The notes themselves stay where the mailbox sync filed them (meeting_notes); a session only points at one. Number and parent from Build.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "467"
-down_revision = "466"
+revision = "501"
+down_revision = "500"
 branch_labels = None
 depends_on = None
 
