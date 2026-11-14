@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { DraftCardAccount } from './draftCardAccount';
+import type { DraftCardAddressHint } from './draftCardAddressHint';
 import type { DraftCardApprovedAt } from './draftCardApprovedAt';
 import type { DraftCardBody } from './draftCardBody';
 import type { DraftContact } from './draftContact';
@@ -42,6 +43,8 @@ import type { DraftCardWatchtowerTag } from './draftCardWatchtowerTag';
 
 export interface DraftCard {
   account: DraftCardAccount;
+  /** A LinkedIn step with no address: the suggestion kept for them (Accept or Reject), or that the rep said they can't be found. None when there's nothing kept. */
+  address_hint?: DraftCardAddressHint;
   approved_at: DraftCardApprovedAt;
   attempt?: number;
   attempts_max?: number;

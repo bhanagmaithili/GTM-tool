@@ -15,7 +15,7 @@ from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, states as linkedin_states, views as linkedin_views
 from gtm.modules.linkedin_send import loop_view as linkedin_loop, tags as linkedin_tags, verify as linkedin_verify
 from gtm.modules.linkedin_send.vocabulary import current_note
-from gtm.modules.outreach import campaign, capacity, delivery, draft_check, fit_accounts, fit_hold, holds, meeting_note, own_mailbox, pauses, replies
+from gtm.modules.outreach import address_hints, campaign, capacity, delivery, draft_check, fit_accounts, fit_hold, holds, meeting_note, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.hold_schemas import AccountHoldView
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
@@ -109,6 +109,8 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
     notes = await meeting_note.for_cards(session, [(row[2], row[3])], now)
     card = _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id], now), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now), notes, await linkedin_states.running_reps(session, [row[1].sender_id], now), await linkedin_tags.for_drafts(session, [row[0]]), await linkedin_loop.for_drafts(session, [row[0]]))
     card.contact.email_sendable = rules.can_be_emailed(row[2], row[1].id in await stops.past_optout(session, [row[1].id]))
+    if row[0].channel in LINKEDIN_CHANNELS and not row[2].linkedin_url:
+        card.address_hint = (await address_hints.hints_for(session, [row[2].id])).get(row[2].id)
     return card
 
 
@@ -160,12 +162,14 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     # Steps to a Not a fit account or a rejected person never go (fit_hold), so the rep closes them from Needs you, before or after approving.
     held = await fit_hold.notes_for(session, {row[1].id for row in rows if row[0].channel not in REPLY_CHANNELS})
     past_optout = await stops.past_optout(session, {row[1].id for row in rows})
+    hints = await address_hints.hints_for(session, [row[2].id for row in rows if row[0].channel in LINKEDIN_CHANNELS and not row[2].linkedin_url])
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": [], "needs_you": []}
     for row in rows:
         if fit_hold.is_account_level(held.get(row[1].id)) and row[0].channel not in REPLY_CHANNELS:
             continue  # The account has one card (fit_accounts), not one for each person and step.
         card = _card(row, totals, sends, checks, going, notes, running, tags, loops)
         card.contact.email_sendable = rules.can_be_emailed(row[2], row[1].id in past_optout)
+        card.address_hint = hints.get(row[2].id)
         if (note := held.get(row[1].id)) and card.channel not in REPLY_CHANNELS and card.status != "checking" and card.delivery_state != delivery.NEEDS_YOU:
             card.delivery_state, card.delivery_reason, card.reason_code = delivery.NEEDS_YOU, note, fit_hold.CODE
         due = row[4].due_at if row[4] is not None else row[0].created_at

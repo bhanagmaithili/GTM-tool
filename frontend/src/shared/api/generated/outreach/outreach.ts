@@ -1025,7 +1025,7 @@ export const useDiscardOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again.
+ * The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.
  * @summary Outreach Draft Find Linkedin
  */
 export const getOutreachDraftFindLinkedinUrl = (draftId: string,) => {
@@ -1092,6 +1092,77 @@ export const useOutreachDraftFindLinkedin = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getOutreachDraftFindLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The rep says they can't find this person: remembered, so no card asks again (the paste box stays).
+ * @summary Outreach Draft Find Linkedin Not Found
+ */
+export const getOutreachDraftFindLinkedinNotFoundUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/find-linkedin/not-found`
+}
+
+export const outreachDraftFindLinkedinNotFound = async (draftId: string, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getOutreachDraftFindLinkedinNotFoundUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getOutreachDraftFindLinkedinNotFoundMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['outreachDraftFindLinkedinNotFound'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  outreachDraftFindLinkedinNotFound(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachDraftFindLinkedinNotFoundMutationResult = NonNullable<Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>>
+    
+    export type OutreachDraftFindLinkedinNotFoundMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Draft Find Linkedin Not Found
+ */
+export const useOutreachDraftFindLinkedinNotFound = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachDraftFindLinkedinNotFound>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachDraftFindLinkedinNotFoundMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

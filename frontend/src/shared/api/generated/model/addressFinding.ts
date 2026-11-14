@@ -17,7 +17,7 @@ export interface AddressFinding {
   message?: AddressFindingMessage;
   /** Who it was searched for. */
   name: string;
-  /** found: a profile to check (url). none: nothing sure turned up. limit: today's finds are used up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one. */
+  /** found: a profile to check (url). none: nothing sure turned up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one. nofind: the rep said they can't be found. */
   state: AddressFindingState;
   /** What to answer Yes or No to, when state is found. */
   suggestion_id?: AddressFindingSuggestionId;

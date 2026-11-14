@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from gtm.modules.linkedin_send.loop_schemas import LoopState
 from gtm.modules.linkedin_send.tags import WatchtowerTag
+from gtm.modules.outreach.address_schemas import AddressHint
 from gtm.modules.outreach.alias_schemas import FromChoice
 from gtm.modules.outreach.hold_schemas import AccountHoldView, FitAccountView, PauseAllResult  # noqa: F401  PauseAllResult stays importable from here
 from gtm.modules.outreach.meeting_note import MeetingNote
@@ -124,6 +125,7 @@ class DraftCard(BaseModel):
     sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from.")
     from_choices: list[FromChoice] = Field(default_factory=list, description="With more than one identity and no earlier thread: the From drop-down, chosen one included (spec 49.6).")
     message_check: MessageCheck | None = Field(None, description="How the words read, while they can still change.")
+    address_hint: AddressHint | None = Field(None, description="A LinkedIn step with no address: the suggestion kept for them (Accept or Reject), or that the rep said they can't be found. None when there's nothing kept.")
     meeting_note: MeetingNote | None = Field(None, description="Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses.")
 
 

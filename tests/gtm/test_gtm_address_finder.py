@@ -1,8 +1,7 @@
-"""Find their LinkedIn on a LinkedIn step with no address (Rakesh, 14 Nov 2026): on click only, caps, Yes and No. Every search goes to a fake treg; nothing real is called."""
+"""Find their LinkedIn on a LinkedIn step with no address (Rakesh, 14 Nov 2026): on click only, Yes and No, no daily cap. Every search goes to a fake treg; nothing real is called."""
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -11,7 +10,7 @@ from sqlalchemy import select, text
 from gtm.integrations import treg
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import address_finder
-from gtm.modules.outreach.address_finder import REP_DAILY_CAP, WORKSPACE_DAILY_CAP
+from gtm.modules.outreach import address_hints
 from gtm.modules.outreach.models import AddressSuggestionRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import Forbidden, Unprocessable
@@ -118,36 +117,49 @@ async def test_a_search_that_nobody_answered_keeps_nothing_so_it_can_be_tried_ag
     assert found.state == "unavailable" and await _rows(db_session) == []
 
 
-async def _used_up(session, count: int, by: uuid.UUID, on: uuid.UUID, at: datetime) -> None:
-    for _ in range(count):
-        session.add(AddressSuggestionRecord(id=uuid.uuid4(), contact_id=on, requested_by=by, url=None, via="none", status="none", created_at=at))
-    await session.flush()
+async def test_there_is_no_daily_cap_on_finds(db_session):
+    rep = await rep_actor(db_session)
+    seen: list[httpx.Request] = []
+    web = fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])})
+    for index in range(30):  # one more than the old 25-a-rep cap, then more
+        draft, _ = await _prospect(db_session, rep, f"P{index}")
+        found = await address_finder.find(db_session, rep, draft.id, WORKING, web)
+        assert found.state == "found"
+    assert len(seen) == 30
 
 
-LIMIT = "Daily limit reached, paste the address instead."
-
-
-async def test_a_rep_over_their_day_s_cap_is_told_to_paste_and_nothing_is_searched(db_session):
+async def test_a_kept_suggestion_is_shown_again_after_a_day_and_never_searched_again(db_session):
     rep = await rep_actor(db_session)
     draft, _ = await _prospect(db_session, rep)
-    other, _ = await _prospect(db_session, rep, "Other")
-    await _used_up(db_session, REP_DAILY_CAP, rep.user_id, other.contact_id, WORKING - timedelta(hours=3))
     seen: list[httpx.Request] = []
-    found = await address_finder.find(db_session, rep, draft.id, WORKING, fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])}))
-    assert (found.state, found.message) == ("limit", LIMIT) and seen == []
-    # Yesterday's finds are not today's.
-    again = await address_finder.find(db_session, rep, draft.id, WORKING + timedelta(hours=22), fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])}))
-    assert again.state == "found" and len(seen) == 1
+    web = fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])})
+    first = await address_finder.find(db_session, rep, draft.id, WORKING, web)
+    later = await address_finder.find(db_session, rep, draft.id, WORKING + timedelta(days=3), web)
+    assert later.state == "found" and later.suggestion_id == first.suggestion_id and len(seen) == 1
 
 
-async def test_the_workspace_cap_stops_everyone_even_a_rep_with_room(db_session):
-    rep, other_rep = await rep_actor(db_session), await rep_actor(db_session)
-    draft, _ = await _prospect(db_session, rep)
-    elsewhere, _ = await _prospect(db_session, other_rep, "Else")
-    await _used_up(db_session, WORKSPACE_DAILY_CAP, other_rep.user_id, elsewhere.contact_id, WORKING - timedelta(hours=1))
+async def test_could_not_find_them_is_remembered_no_search_and_the_hint_says_so(db_session):
+    rep = await rep_actor(db_session)
+    draft, contact = await _prospect(db_session, rep)
     seen: list[httpx.Request] = []
-    found = await address_finder.find(db_session, rep, draft.id, WORKING, fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])}))
-    assert (found.state, found.message) == ("limit", LIMIT) and seen == []
+    web = fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])})
+    await address_finder.not_found(db_session, rep, draft.id, WORKING)
+    found = await address_finder.find(db_session, rep, draft.id, WORKING + timedelta(days=3), web)
+    assert found.state == "nofind" and seen == []
+    hint = (await address_hints.hints_for(db_session, [contact.id]))[contact.id]
+    assert hint.not_found is True and hint.url is None
+
+
+async def test_one_hint_query_serves_a_page_and_shows_only_what_is_waiting(db_session):
+    rep = await rep_actor(db_session)
+    seen: list[httpx.Request] = []
+    web = fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])})
+    waiting, other = await _prospect(db_session, rep, "A"), await _prospect(db_session, rep, "B")
+    found = await address_finder.find(db_session, rep, waiting[0].id, WORKING, web)
+    hints = await address_hints.hints_for(db_session, [waiting[1].id, other[1].id])
+    assert list(hints) == [waiting[1].id] and hints[waiting[1].id].suggestion_id == found.suggestion_id and hints[waiting[1].id].url == DANA
+    await address_finder.answer(db_session, rep, waiting[0].id, found.suggestion_id, False, WORKING)
+    assert await address_hints.hints_for(db_session, [waiting[1].id]) == {}  # answered No: no longer asked
 
 
 async def test_yes_saves_the_address_and_the_card_is_gone(db_session):
@@ -201,3 +213,28 @@ async def test_only_whoever_sends_it_or_an_admin_can_find_and_an_email_step_has_
     await db_session.flush()
     with pytest.raises(Unprocessable, match="LinkedIn step"):
         await address_finder.find(db_session, rep, draft.id, WORKING, fake([]))
+
+
+async def test_review_and_send_carries_the_kept_suggestion_on_every_card_with_one_lookup(db_session, monkeypatch):
+    from gtm.modules.outreach import page
+
+    rep = await rep_actor(db_session)
+    seen: list[httpx.Request] = []
+    web = fake(seen, **{"serper.web.search": billed(1000, organic=[GOOD])})
+    drafts = [(await _prospect(db_session, rep, f"Q{i}"))[0] for i in range(3)]
+    found = await address_finder.find(db_session, rep, drafts[0].id, WORKING, web)
+    await address_finder.not_found(db_session, rep, drafts[1].id, WORKING)
+    calls: list[int] = []
+    real = address_hints.hints_for
+
+    async def counted(session, contacts):
+        calls.append(len(contacts))
+        return await real(session, contacts)
+
+    monkeypatch.setattr(address_hints, "hints_for", counted)
+    review = await page.build(db_session, rep, None, "UTC", WORKING)
+    cards = {card.id: card for group in (review.due_today, review.overdue, review.upcoming, review.approved, review.needs_you) for card in group}
+    assert len(calls) == 1 and calls[0] >= 3  # one lookup for the whole page, however many cards
+    assert cards[drafts[0].id].address_hint.suggestion_id == found.suggestion_id and cards[drafts[0].id].address_hint.url == DANA
+    assert cards[drafts[1].id].address_hint.not_found is True
+    assert cards[drafts[2].id].address_hint is None

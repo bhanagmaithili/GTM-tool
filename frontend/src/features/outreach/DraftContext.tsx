@@ -20,7 +20,7 @@ export function Context({ card, detail, readOnly, onChanged, onSkipped }: { card
         {role ? <p>{role}</p> : null}
         {card.contact.why_this_person ? <p className="mt-0.5 break-words text-fg">{card.contact.why_this_person}</p> : null}
         {card.contact.email ? <p className="mt-0.5 break-all">{card.contact.email}</p> : null}
-        {card.contact.email && !card.contact.email_sendable && !check?.doubts?.length ? <p className="text-danger">Do not send: not graded A or B, or it bounced.</p> : null}
+        {(card.channel === "email" || card.channel === "reply_email") && card.contact.email && !card.contact.email_sendable && !check?.doubts?.length ? <p className="text-danger">Do not send: not graded A or B, or it bounced.</p> : null}
         {check ? <EmailCheckBox contactId={card.contact.id} check={check} sendable={card.contact.email_sendable} readOnly={readOnly} onChanged={onChanged} onSkipped={onSkipped} /> : null}
       </div>
       {card.goal ? (
