@@ -1,0 +1,53 @@
+{
+  "id": "rep-write-template-with-ai",
+  "title": "Have a step's template written for you",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.15-tmpl-ai",
+  "version": "v5.15-tmpl-ai",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Describe a step's template and have it written with the variables in place.",
+  "learned": [
+    "Where Write with AI is",
+    "What to put in the description",
+    "What Convert to template does",
+    "Where View variables is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a sequence you can edit and select an email or LinkedIn step. Under What there is Write with AI. It appears once an admin has switched the template writer on; until then the step editor is as before.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Describe the template you want in a sentence or two: who it is for, what it should say, the tone, how it should end. Press Write it. In about a minute a draft comes back with variables such as first name and company already in place. It is told nothing about any prospect: it writes a template, not a message to one person.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Convert to template puts the draft into the step as its own words, and the step stops being written per person by Studio. Edit it like any template. Discard leaves your step exactly as it was, and Write again asks for another version. Nothing is saved to the sequence until you save it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "If the answer cannot be used as a template, for example it invented a variable or left a gap in square brackets, you see the reason instead and can ask again. Under a step's own words, View variables opens a small list of each variable, what it fills, and what happens when one is blank for someone: their message is held for you, never sent with a gap.",
+      "action": "next"
+    }
+  ]
+}

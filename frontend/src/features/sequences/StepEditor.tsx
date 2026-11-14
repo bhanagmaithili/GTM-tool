@@ -8,6 +8,7 @@ import { DraftedStepFields } from "./DraftedStepFields";
 import { EmailFields, VariantFields } from "./EmailFields";
 import { MergeChips } from "./MergeFields";
 import { useFieldInsert } from "./useFieldInsert";
+import { ViewVariables, WriteWithAi } from "./WriteWithAi";
 import { CONDITIONS, KIND_ICON, KIND_TINT, repliesInThread, typeText, type Condition, type DraftStep } from "./stepCopy";
 
 export interface Campaigns {
@@ -22,6 +23,8 @@ interface Props {
   editable: boolean;
   /** A reviewed campaign: nothing goes on its own, and Studio can draft the words. */
   reviewed?: boolean;
+  /** The sequence being edited, for "Write with AI". */
+  sequenceId?: string;
   campaigns: Campaigns;
   onChange: (patch: Partial<DraftStep>) => void;
   onRemove: () => void;
@@ -64,7 +67,7 @@ function TaskFields({ step, onChange }: { step: DraftStep; onChange: (patch: Par
 }
 
 /** The selected step: when, what, only if, and (for emails) more options. Changes save into the draft on their own. */
-export function StepEditor({ steps, index, problems, editable, reviewed = false, campaigns, onChange, onRemove, onDone }: Props) {
+export function StepEditor({ steps, index, problems, editable, reviewed = false, sequenceId, campaigns, onChange, onRemove, onDone }: Props) {
   const step = steps[index];
   const Icon = KIND_ICON[step.kind];
   const afterEmail = steps.slice(0, index).some((s) => s.kind === "email");
@@ -119,6 +122,9 @@ export function StepEditor({ steps, index, problems, editable, reviewed = false,
         </Section>
         <Section title="What">
           {reviewed && (step.kind === "email" || step.kind === "linkedin") ? <DraftedStepFields step={step} afterEmail={afterEmail} onChange={onChange} /> : null}
+          {reviewed && editable && sequenceId && (step.kind === "email" || step.kind === "linkedin") ? (
+            <WriteWithAi key={step.key} sequenceId={sequenceId} step={step} number={index + 1} inThread={afterEmail && step.thread_reply !== false} onChange={onChange} />
+          ) : null}
           {reviewed && step.ai_draft !== false && (step.kind === "email" || step.kind === "linkedin") ? null : step.kind === "email" ? (
             <EmailFields step={step} afterEmail={afterEmail} threadSubject={threadSubject} reviewed={reviewed} onChange={onChange} />
           ) : step.kind === "instantly" ? (
@@ -141,6 +147,7 @@ export function StepEditor({ steps, index, problems, editable, reviewed = false,
           ) : (
             <TaskFields step={step} onChange={onChange} />
           )}
+          {reviewed && step.ai_draft === false && (step.kind === "email" || step.kind === "linkedin") ? <ViewVariables /> : null}
         </Section>
         <Section title="Only if">
           <Select aria-label="Only if" value={step.condition ?? ""} onChange={(event) => onChange({ condition: (event.target.value || null) as Condition | null })}>

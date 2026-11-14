@@ -96,6 +96,7 @@ export function Builder({ detail, draft, onRules }: Props) {
       problems={draft.problems[index] ?? []}
       editable={editing}
       reviewed={Boolean(detail.reviewed)}
+      sequenceId={detail.id}
       campaigns={{ data: campaigns.data?.campaigns, failed: campaigns.isError }}
       onChange={(patch) => draft.update(current.key, patch)}
       onRemove={() => remove(current.key)}

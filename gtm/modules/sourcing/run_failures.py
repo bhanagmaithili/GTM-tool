@@ -15,6 +15,7 @@ from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.prospect_runs import batches as prospect_batches
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
+from gtm.modules.sequences import template_writer
 from gtm.modules.sourcing import qualify, rework
 from gtm.modules.sourcing.models import StudioRunRecord
 
@@ -34,3 +35,5 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await rework.note_failure(session, run, run.error, now)
     elif run.job_slot == qualify.SLOT:
         await qualify.note_failure(session, run)
+    elif run.job_slot == template_writer.SLOT:
+        await template_writer.note_failure(session, run)

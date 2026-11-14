@@ -55703,6 +55703,46 @@
         "title": "Template",
         "type": "object"
       },
+      "TemplateAsk": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "linkedin_connect",
+              "linkedin_message"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "description": {
+            "description": "What the rep wants the template to say, in their own words.",
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
+          },
+          "in_thread": {
+            "default": false,
+            "description": "An email sent as a reply in the earlier thread: it has no subject of its own.",
+            "title": "In Thread",
+            "type": "boolean"
+          },
+          "step_number": {
+            "default": 1,
+            "description": "Where the step sits in the sequence, so a first touch and a follow-up read differently.",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Step Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "description"
+        ],
+        "title": "TemplateAsk",
+        "type": "object"
+      },
       "TemplateChange": {
         "properties": {
           "personalized": {
@@ -55722,6 +55762,80 @@
         "title": "TemplateChange",
         "type": "object"
       },
+      "TemplateDraft": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "linkedin_connect",
+              "linkedin_message"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there's nothing usable: the writer's reason, what failed the check, or that it didn't answer.",
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "writing",
+              "written",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "status",
+          "asked_at"
+        ],
+        "title": "TemplateDraft",
+        "type": "object"
+      },
       "TemplateOption": {
         "properties": {
           "id": {
@@ -55739,6 +55853,30 @@
           "name"
         ],
         "title": "TemplateOption",
+        "type": "object"
+      },
+      "TemplateVariable": {
+        "properties": {
+          "fills": {
+            "description": "What it becomes for each person.",
+            "title": "Fills",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "fills"
+        ],
+        "title": "TemplateVariable",
         "type": "object"
       },
       "TemplateView": {
@@ -55786,6 +55924,45 @@
           "personalized"
         ],
         "title": "TemplateView",
+        "type": "object"
+      },
+      "TemplateWriterState": {
+        "properties": {
+          "ready": {
+            "description": "The template writer is switched on and has its agent.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "variables": {
+            "description": "The variables a template can use, for the editor's View variables pop-up.",
+            "items": {
+              "$ref": "#/components/schemas/TemplateVariable"
+            },
+            "title": "Variables",
+            "type": "array"
+          },
+          "when_blank": {
+            "title": "When Blank",
+            "type": "string"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "ready",
+          "variables",
+          "when_blank"
+        ],
+        "title": "TemplateWriterState",
         "type": "object"
       },
       "TemplatesPage": {
@@ -88366,6 +88543,72 @@
         ]
       }
     },
+    "/api/v2/sequences/template-writer": {
+      "get": {
+        "description": "Whether \"Write with AI\" can be used in the step editor, and the variables a template can hold.",
+        "operationId": "get_template_writer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateWriterState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Template Writer",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/template-writer/{draft_id}": {
+      "get": {
+        "description": "Where a template the writer was asked for stands: writing, written, or why not.",
+        "operationId": "read_written_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Written Template",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
     "/api/v2/sequences/templates": {
       "get": {
         "operationId": "list_sequence_templates",
@@ -89673,6 +89916,60 @@
           }
         },
         "summary": "Set Sequence Status",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/template-writer": {
+      "post": {
+        "description": "Ask the template writer for a step's words from the rep's description. Nothing is saved to the sequence.",
+        "operationId": "write_template",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Template",
         "tags": [
           "sequences"
         ]

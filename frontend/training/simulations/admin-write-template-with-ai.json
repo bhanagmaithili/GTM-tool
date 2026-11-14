@@ -1,0 +1,44 @@
+{
+  "id": "admin-write-template-with-ai",
+  "title": "Have a step's template written for you",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.15-tmpl-ai",
+  "version": "v5.15-tmpl-ai",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "The template writer: where it is switched on, what it is given, and what reps see.",
+  "learned": [
+    "Where the switch is",
+    "What the agent is and is not given",
+    "What is checked before a rep sees it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Write with AI in the step editor uses its own Studio agent, the job template_writer in Settings > Agents & Workflows. It ships switched off, with its agent already filled in. Reps see no button until you switch it on; View variables works either way.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Each use is one small agent call. The agent is given the rep's description, the channel, the step's place in the sequence, the list of variables and the team's writing voice. It is given no prospect and no account.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "The CRM checks the answer before the rep sees it: only known variables, nothing left in square brackets, a connection note within 300 characters. A failed check shows the reason and nothing to convert. Convert to template changes only the step being edited, and only when the rep presses it; the sequence is saved the usual way.",
+      "action": "next"
+    }
+  ]
+}

@@ -11,7 +11,8 @@ from typing import Literal
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, views
+from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, template_writer, views
+from gtm.modules.sequences.template_schemas import TemplateAsk, TemplateDraft, TemplateWriterState
 from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleBulkResult, PeopleMoveIn
 from gtm.modules.outreach.inboxes_api import GoogleMail
 from gtm.modules.outreach.preview_test import TestSent
@@ -24,6 +25,7 @@ from gtm.modules.sequences.schemas import (
 from gtm.platform.ai import Claude
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/sequences", tags=["sequences"])
 
@@ -129,6 +131,24 @@ async def estimate_drafts(body: DraftRequest, _actor: CurrentActor) -> DraftEsti
 async def draft_with_zippy(body: DraftRequest, session: DbSession, actor: CurrentActor, client: Claude) -> list[EnrollmentView]:
     """Zippy writes each email from its step's instructions. Paid: only on a click, with the cost shown first."""
     return await drafts.draft(session, actor, client, body.run_ids)
+
+
+@router.get("/template-writer", response_model=TemplateWriterState)
+async def get_template_writer(session: DbSession, actor: CurrentActor) -> TemplateWriterState:
+    """Whether "Write with AI" can be used in the step editor, and the variables a template can hold."""
+    return await template_writer.state(session, actor)
+
+
+@router.get("/template-writer/{draft_id}", response_model=TemplateDraft)
+async def read_written_template(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> TemplateDraft:
+    """Where a template the writer was asked for stands: writing, written, or why not."""
+    return await template_writer.read(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/{sequence_id}/template-writer", response_model=TemplateDraft, status_code=201)
+async def write_template(sequence_id: uuid.UUID, body: TemplateAsk, session: DbSession, actor: CurrentActor) -> TemplateDraft:
+    """Ask the template writer for a step's words from the rep's description. Nothing is saved to the sequence."""
+    return await template_writer.ask(session, actor, sequence_id, body, utc_now_naive())
 
 
 @router.get("/{sequence_id}", response_model=SequenceDetail)

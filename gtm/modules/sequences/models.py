@@ -144,3 +144,27 @@ class SettingsRecord(Base):
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TemplateDraftRecord(Base):
+    """A template the template writer was asked for from the step editor (Rakesh, 14 Nov 2026): the rep describes it, the writer answers, and
+    Convert to template puts it into the step. It is not a step and not a draft to anyone: only the rep who asked sees it."""
+
+    __tablename__ = "sequence_template_draft"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    sequence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    # email, linkedin_connect or linkedin_message
+    channel: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str] = mapped_column(Text)
+    in_thread: Mapped[bool] = mapped_column(Boolean, default=False)
+    step_number: Mapped[int] = mapped_column(Integer, default=1)
+    # writing, written, or failed (``note`` says why)
+    status: Mapped[str] = mapped_column(String(10), default="writing")
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    subject: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    asked_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
