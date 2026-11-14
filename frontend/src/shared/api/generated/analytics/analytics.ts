@@ -42,6 +42,7 @@ import type {
   GetAnalyticsMineParams,
   GetAnalyticsMovementParams,
   GetAnalyticsOutcomesParams,
+  GetAnalyticsPartnerFunnelParams,
   GetAnalyticsPartnersParams,
   GetAnalyticsProspectingParams,
   GetAnalyticsRisksParams,
@@ -50,6 +51,7 @@ import type {
   MineAnswer,
   Movement,
   Outcomes,
+  PartnerFunnelAnswer,
   PartnersAnswer,
   ProspectingAnswer,
   QuotaActivityRows,
@@ -1685,6 +1687,114 @@ export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsPartnersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Partnerships' whole funnel in order: accounts, prospecting, outreach, meetings and deals (per AE, cycle time, stuck). Partner rows only.
+ * @summary Get Analytics Partner Funnel
+ */
+export const getGetAnalyticsPartnerFunnelUrl = (params?: GetAnalyticsPartnerFunnelParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/partners/funnel?${stringifiedParams}` : `/api/v2/analytics/partners/funnel`
+}
+
+export const getAnalyticsPartnerFunnel = async (params?: GetAnalyticsPartnerFunnelParams, options?: RequestInit): Promise<PartnerFunnelAnswer> => {
+  
+  return apiFetch<PartnerFunnelAnswer>(getGetAnalyticsPartnerFunnelUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsPartnerFunnelQueryKey = (params?: GetAnalyticsPartnerFunnelParams,) => {
+    return [
+    `/api/v2/analytics/partners/funnel`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsPartnerFunnelQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError = HTTPValidationError>(params?: GetAnalyticsPartnerFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsPartnerFunnelQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>> = ({ signal }) => getAnalyticsPartnerFunnel(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsPartnerFunnelQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>>
+export type GetAnalyticsPartnerFunnelQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsPartnerFunnel<TData = Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnalyticsPartnerFunnelParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartnerFunnel<TData = Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartnerFunnel<TData = Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Partner Funnel
+ */
+
+export function useGetAnalyticsPartnerFunnel<TData = Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsPartnerFunnelQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

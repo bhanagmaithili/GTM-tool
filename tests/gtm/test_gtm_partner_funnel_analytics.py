@@ -190,3 +190,23 @@ async def test_the_endpoint_is_for_people_in_partnerships_only(api, db_session):
 
     assert denied.status_code == 403
     assert allowed.status_code == 200 and set(allowed.json()) == {"window_days", "accounts", "prospecting", "outreach", "meetings", "deals"}
+
+
+async def test_the_shared_campaign_funnel_route_is_unchanged_for_sales_and_shows_partner_campaigns_only_under_the_partner_header(api, db_session):
+    rep = await rep_actor(db_session)
+    partner_seq, sales_seq = await campaign(db_session, rep, "Partner"), await campaign(db_session, rep, "Sales")
+    _, _, one = await contact_in(db_session, rep, partner_seq, "Dana")
+    _, _, two = await contact_in(db_session, rep, sales_seq, "Sam")
+    await db_session.execute(text("UPDATE sequences SET workspace = 'partner' WHERE id = :id"), {"id": partner_seq})
+    await sent(db_session, one, 0, 3)
+    await sent(db_session, two, 0, 3)
+    member = await make_user(db_session, role="admin", name="Head")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": member})
+    await db_session.commit()
+    headers = bearer(token_for(member, "admin"))
+
+    sales = await api.get("/api/v2/analytics/campaigns/funnel", params={"window_days": 7}, headers=headers)
+    partner = await api.get("/api/v2/analytics/campaigns/funnel", params={"window_days": 7}, headers={**headers, workspace.HEADER: "partner"})
+
+    assert [c["id"] for c in sales.json()["campaigns"]] == [str(sales_seq)] and sales.json()["total"]["sent"] == 1
+    assert [c["id"] for c in partner.json()["campaigns"]] == [str(partner_seq)] and partner.json()["total"]["sent"] == 1

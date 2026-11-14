@@ -1,0 +1,44 @@
+{
+  "id": "partner-funnel-sdr",
+  "title": "Partner SDR: prospecting and outreach on analytics",
+  "sandbox": "partner_funnel_v1",
+  "routes": [
+    "/partners/analytics"
+  ],
+  "summary": "The partner funnel on analytics, for the SDR: prospecting, outreach by channel and rep, and the campaign funnel.",
+  "learned": [
+    "What counts as found, approved and rejected",
+    "Reading a campaign by step and by rep"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/analytics",
+      "target": "partner-analytics-prospecting",
+      "text": "Prospecting shows how many people were found at partner accounts in the window, how many wait for review, are approved or rejected, and how many accounts still have nobody.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-analytics-outreach",
+      "text": "Outreach shows what the partner campaigns sent, the replies, positive and negative, and the calls, by channel and by rep.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "partner-analytics-campaigns",
+      "text": "The Campaigns funnel below it is the same as on Sales: open a campaign for its steps, then its reps by channel, and click a number to see the people behind it.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v5.30-p-funnel",
+  "version": "v5.30-p-funnel",
+  "duration_min": 2
+}

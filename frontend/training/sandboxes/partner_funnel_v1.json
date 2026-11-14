@@ -1,0 +1,487 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/analytics/partners": {
+      "window_days": 90,
+      "sourced": 14,
+      "approved": 6,
+      "stages": [
+        {
+          "stage": "p_identified",
+          "label": "IDENTIFIED",
+          "group": "active",
+          "deals": 3,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_scheduled",
+          "label": "MEETING SCHEDULED",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_done",
+          "label": "MEETING DONE",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_fit_confirmed",
+          "label": "PARTNER FIT CONFIRMED",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_scoping",
+          "label": "PILOT SCOPING",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_live",
+          "label": "PILOT LIVE",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_agreement",
+          "label": "PARTNER AGREEMENT",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_signed",
+          "label": "SIGNED",
+          "group": "active",
+          "deals": 1,
+          "value": 60000.0
+        },
+        {
+          "stage": "p_enabled",
+          "label": "ENABLED",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_active",
+          "label": "ACTIVE",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_not_a_fit",
+          "label": "NOT A FIT",
+          "group": "closed",
+          "deals": 1,
+          "value": 0
+        }
+      ],
+      "milestones": [
+        {
+          "key": "first_meeting",
+          "label": "Meeting done",
+          "reached": 4,
+          "now": 2
+        },
+        {
+          "key": "pilot_live",
+          "label": "Pilot live",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "signed",
+          "label": "Signed",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "enabled",
+          "label": "Enabled",
+          "reached": 0,
+          "now": 0
+        },
+        {
+          "key": "active",
+          "label": "Active",
+          "reached": 0,
+          "now": 0
+        }
+      ],
+      "sales_deals_by_role": [
+        {
+          "role": "sourced",
+          "open_deals": 1,
+          "open_value": 80000.0,
+          "won_deals": 1,
+          "won_value": 100000.0
+        },
+        {
+          "role": "influenced",
+          "open_deals": 0,
+          "open_value": 0.0,
+          "won_deals": 1,
+          "won_value": 40000.0
+        },
+        {
+          "role": "co_sell",
+          "open_deals": 1,
+          "open_value": 50000.0,
+          "won_deals": 0,
+          "won_value": 0.0
+        }
+      ],
+      "by_partner": [
+        {
+          "partner": "Devsinc",
+          "sourced": 1,
+          "influenced": 1,
+          "co_sell": 0,
+          "open_value": 0.0,
+          "won_value": 140000.0
+        },
+        {
+          "partner": "Mako IT Lab",
+          "sourced": 0,
+          "influenced": 0,
+          "co_sell": 2,
+          "open_value": 130000.0,
+          "won_value": 0.0
+        }
+      ],
+      "target": {
+        "target_arr": 1180000.0,
+        "target_deals": 32,
+        "period_start": "2026-11-01",
+        "period_end": "2027-07-31",
+        "attained_arr": 160000.0,
+        "attained_deals": 2,
+        "pace_arr": 21000.0
+      }
+    },
+    "/api/v2/plan/partners": {
+      "target_arr": 1180000.0,
+      "target_deals": 32,
+      "period_start": "2026-11-01",
+      "period_end": "2027-07-31",
+      "attained_arr": 160000.0,
+      "attained_deals": 2,
+      "pct_arr": 0.1356,
+      "pace_arr": 21000.0,
+      "on_pace": true,
+      "deals": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000081",
+          "name": "Globex - Beacon",
+          "kind": "sourced",
+          "partner": "Devsinc",
+          "stage": "closed_won",
+          "arr": 100000.0,
+          "on": "2026-12-05"
+        },
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000082",
+          "name": "Mako - Partnership",
+          "kind": "partner_deal",
+          "partner": null,
+          "stage": "p_signed",
+          "arr": 60000.0,
+          "on": "2026-11-20"
+        }
+      ],
+      "how_we_count": "Counts closed-won sales deals a partner sourced or co-sold, plus partner deals at Signed or later with a value. Influenced deals are shown in Analytics but don't count. ARR is first-year ACV, else the deal's value. One team number: no per-person target yet."
+    },
+    "/api/v2/analytics/partners/funnel": {
+      "window_days": 90,
+      "accounts": {
+        "total": 9,
+        "added": 4,
+        "with_open_deal": 3,
+        "without_ae": 2,
+        "without_sdr": 5,
+        "by_status": [
+          {
+            "key": "active",
+            "label": "active",
+            "count": 7
+          },
+          {
+            "key": "not_a_fit",
+            "label": "not_a_fit",
+            "count": 2
+          }
+        ],
+        "by_tier": [
+          {
+            "key": "A",
+            "label": "A",
+            "count": 3
+          },
+          {
+            "key": "No tier",
+            "label": "No tier",
+            "count": 6
+          }
+        ],
+        "by_ae": [
+          {
+            "key": "Shahruk",
+            "label": "Shahruk",
+            "count": 7
+          },
+          {
+            "key": "Unassigned",
+            "label": "Unassigned",
+            "count": 2
+          }
+        ],
+        "by_sdr": [
+          {
+            "key": "Unassigned",
+            "label": "Unassigned",
+            "count": 5
+          },
+          {
+            "key": "Priya",
+            "label": "Priya",
+            "count": 4
+          }
+        ]
+      },
+      "prospecting": {
+        "people": 30,
+        "found": 12,
+        "found_waiting": 5,
+        "found_approved": 6,
+        "found_rejected": 1,
+        "accounts_with_people": 6,
+        "accounts_without_people": 3,
+        "with_email": 25,
+        "with_phone": 4,
+        "with_linkedin": 20,
+        "do_not_contact": 1
+      },
+      "outreach": {
+        "total": {
+          "key": "all",
+          "label": "All outreach",
+          "sent": 200,
+          "replies": 12,
+          "positive": 5,
+          "negative": 2,
+          "dials": 30,
+          "connected": 8
+        },
+        "campaigns": 2,
+        "by_channel": [
+          {
+            "key": "email",
+            "label": "Email",
+            "sent": 200,
+            "replies": 12,
+            "positive": 5,
+            "negative": 2,
+            "dials": 0,
+            "connected": 0
+          },
+          {
+            "key": "call",
+            "label": "Call",
+            "sent": 0,
+            "replies": 0,
+            "positive": 0,
+            "negative": 0,
+            "dials": 30,
+            "connected": 8
+          }
+        ],
+        "by_rep": [
+          {
+            "key": "r1",
+            "label": "Priya",
+            "sent": 120,
+            "replies": 8,
+            "positive": 3,
+            "negative": 1,
+            "dials": 30,
+            "connected": 8
+          },
+          {
+            "key": "r2",
+            "label": "Rohan",
+            "sent": 80,
+            "replies": 4,
+            "positive": 2,
+            "negative": 1,
+            "dials": 0,
+            "connected": 0
+          }
+        ]
+      },
+      "meetings": {
+        "booked": 6,
+        "held": 3,
+        "no_show": 1,
+        "upcoming": 2,
+        "unassigned": 1,
+        "by_ae": [
+          {
+            "key": "a1",
+            "label": "Shahruk",
+            "booked": 5,
+            "held": 3,
+            "no_show": 1,
+            "upcoming": 1
+          },
+          {
+            "key": "none",
+            "label": "Unassigned",
+            "booked": 1,
+            "held": 0,
+            "no_show": 0,
+            "upcoming": 1
+          }
+        ]
+      },
+      "deals": {
+        "open": 47,
+        "open_value": 0,
+        "stuck": 2,
+        "groups": {
+          "early": "tofu",
+          "pilot": "mofu",
+          "signed": "bofu"
+        },
+        "by_rep": [
+          {
+            "key": "a1",
+            "label": "Shahruk",
+            "early": 38,
+            "pilot": 4,
+            "signed": 2,
+            "closed": 3,
+            "open_value": 60000,
+            "stuck": 2
+          },
+          {
+            "key": "none",
+            "label": "Unassigned",
+            "early": 3,
+            "pilot": 0,
+            "signed": 0,
+            "closed": 0,
+            "open_value": 0,
+            "stuck": 0
+          }
+        ],
+        "cycle": [
+          {
+            "stage": "p_identified",
+            "label": "IDENTIFIED",
+            "moves": 5,
+            "median_days": 9.0,
+            "average_days": 11.2
+          },
+          {
+            "stage": "p_first_meeting_done",
+            "label": "MEETING DONE",
+            "moves": 3,
+            "median_days": 14.5,
+            "average_days": 15.0
+          }
+        ],
+        "stuck_deals": [
+          {
+            "deal_id": "33333333-3333-4333-8333-333333333333",
+            "name": "Devsinc - Partnership",
+            "stage": "p_pilot_live",
+            "label": "PILOT LIVE",
+            "days": 44,
+            "limit": 30,
+            "owner": "Shahruk",
+            "value": 0
+          }
+        ]
+      }
+    },
+    "/api/v2/analytics/campaigns/funnel": {
+      "campaigns": [
+        {
+          "key": "11111111-1111-4111-8111-111111111111",
+          "label": "Q4 partner outreach",
+          "detail": null,
+          "sent": 120,
+          "replies": 9,
+          "positive": 4,
+          "negative": 2,
+          "other": 3,
+          "meetings": 2,
+          "meetings_at_account": 1,
+          "dials": 30,
+          "connected": 8,
+          "uses_calls": true,
+          "id": "11111111-1111-4111-8111-111111111111",
+          "active": 40
+        },
+        {
+          "key": "22222222-2222-4222-8222-222222222222",
+          "label": "Partner leaders, December",
+          "detail": null,
+          "sent": 80,
+          "replies": 3,
+          "positive": 1,
+          "negative": 0,
+          "other": 2,
+          "meetings": 0,
+          "meetings_at_account": 0,
+          "dials": 0,
+          "connected": 0,
+          "uses_calls": false,
+          "id": "22222222-2222-4222-8222-222222222222",
+          "active": 55
+        }
+      ],
+      "total": {
+        "key": "all",
+        "label": "All campaigns",
+        "detail": null,
+        "sent": 200,
+        "replies": 12,
+        "positive": 5,
+        "negative": 2,
+        "other": 5,
+        "meetings": 2,
+        "meetings_at_account": 1,
+        "dials": 30,
+        "connected": 8,
+        "uses_calls": true
+      },
+      "note": {
+        "replies": 12,
+        "classified": 7,
+        "meeting_window_days": 60,
+        "min_for_a_rate": 20
+      }
+    }
+  }
+}
