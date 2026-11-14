@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, Inbox, Megaphone, Plus, Users } from "lucide-react";
+import { Gauge, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -39,27 +39,17 @@ export function MarketingPage() {
       <PageHeader
         icon={
           <IconMark>
-            <Megaphone />
+            <Gauge />
           </IconMark>
         }
-        title="Marketing inbound"
+        title="Marketing dashboard"
         description={`Leads marketing brought in ${range.phrase}, how fast sales picked them up, and what they turned into.`}
         actions={
           <>
             <Segmented label="Range" options={RANGES.map(({ value, label }) => ({ value, label }))} value={range.value} onChange={setRange} />
             <Button asChild size="sm" variant="ghost">
-              <Link to="/marketing-inbound/inbox">
+              <Link to="/marketing-inbound">
                 <Inbox /> Lead inbox {waiting ? <span className="rounded-full bg-brand-soft px-1.5 text-xs text-fg tabular-nums">{waiting}</span> : null}
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/accounts?origin=marketing">
-                <Building2 /> Accounts
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/prospects?origin=marketing">
-                <Users /> Prospects
               </Link>
             </Button>
             {manages ? (
@@ -73,7 +63,7 @@ export function MarketingPage() {
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
         {waiting ? (
           <Link
-            to="/marketing-inbound/inbox"
+            to="/marketing-inbound"
             className="flex items-center gap-2.5 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg transition-colors duration-(--ui-duration-fast) motion-rise hover:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {/* The beacon: leads are waiting right now. */}

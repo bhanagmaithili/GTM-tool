@@ -173,28 +173,33 @@ export default function App() {
                     <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
                     <Route
                       path="marketing-inbound"
+                      element={<LeadInboxPage />}
+                    />
+                    {/* The lead inbox is Marketing inbound's landing page (14 Nov); the numbers moved to Insights. */}
+                    <Route
+                      path="marketing-inbound/inbox"
+                      element={<Navigate to="/marketing-inbound" replace />}
+                    />
+                    <Route
+                      path="marketing-dashboard"
                       element={<MarketingPage />}
                     />
                     <Route
-                      path="marketing-inbound/inbox"
-                      element={<LeadInboxPage />}
-                    />
-                    <Route
                       path="marketing-inbound/overall"
-                      element={<Navigate to="/marketing-inbound" replace />}
+                      element={<Navigate to="/marketing-dashboard" replace />}
                     />
                     <Route
                       path="marketing-inbound/funnel"
-                      element={<Navigate to="/marketing-inbound" replace />}
+                      element={<Navigate to="/marketing-dashboard" replace />}
                     />
                     {/* The classic Marketing Inbound's later names for its report tab. */}
                     <Route
                       path="marketing-inbound/report"
-                      element={<Navigate to="/marketing-inbound" replace />}
+                      element={<Navigate to="/marketing-dashboard" replace />}
                     />
                     <Route
                       path="marketing-inbound/record"
-                      element={<Navigate to="/marketing-inbound" replace />}
+                      element={<Navigate to="/marketing-dashboard" replace />}
                     />
                     <Route
                       path="marketing-inbound/accounts"

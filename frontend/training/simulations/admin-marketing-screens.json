@@ -1,0 +1,32 @@
+{
+  "id": "admin-marketing-screens",
+  "title": "Marketing inbound and its dashboard",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.19-mkt-split",
+  "version": "v5.19-mkt-split",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Marketing inbound opens on the lead inbox; the numbers moved to Insights.",
+  "learned": [
+    "Where the lead inbox is",
+    "Where the marketing numbers moved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Marketing inbound now opens on the lead inbox, with Accounts and Prospects links at the top. The marketing numbers (funnel, pickup queue, channel table, pipeline) moved to a new Marketing dashboard under Insights. Nothing about leads or accounts changed; only where you find things.",
+      "action": "next"
+    }
+  ]
+}
