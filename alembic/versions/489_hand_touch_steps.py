@@ -1,7 +1,7 @@
 """WhatsApp, iMessage and video pitch steps, on Review & send (14 Nov).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 489
+Revises: 488
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R15, revised plan): these are steps of the sequence on their own timing, sent by the rep by hand; Review & send shows one card
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "489"
+down_revision = "488"
 branch_labels = None
 depends_on = None
 
