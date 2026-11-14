@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from typing import Any, Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from sqlalchemy import func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.intent import alerts, schedule
-from gtm.modules.intent.models import IntentWatchRecord
+from gtm.modules.intake import keys
+from gtm.modules.intent import alerts, marketing, schedule
+from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
 from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
 from gtm.modules.sourcing.settings import load as load_settings
@@ -98,3 +100,36 @@ async def save_intent_settings(body: IntentSettingsChange, session: DbSession, a
     _require_set_up(actor)
     await schedule.save_settings(session, actor.user_id, body.model_dump(exclude_unset=True, exclude_none=True), utc_now_naive())
     return await _overview(session, actor)
+
+
+@router.post("/marketing-signals", response_model=marketing.MarketingResult, status_code=status.HTTP_202_ACCEPTED)
+async def receive_marketing_signals(body: marketing.MarketingBatch, session: DbSession, _key: keys.Sender) -> marketing.MarketingResult:
+    """For marketing tools, with an integration key in X-Beacon-Key: up to 100 engagement events, each kept once by its event_id.
+
+    Switched off by default (Intent settings): while off, nothing is stored and the answer says disabled. Creates no alert and tells no rep.
+    """
+    result = await marketing.ingest(session, body.events, utc_now_naive())
+    await session.commit()
+    return result
+
+
+@router.get("/marketing-signals")
+async def list_marketing_signals(
+    session: DbSession,
+    actor: CurrentActor,
+    domain: str | None = None,
+    workspace: Literal["sales", "partner"] | None = None,
+    since: date | None = None,
+    limit: int = Query(100, ge=1, le=500),
+) -> list[dict[str, Any]]:
+    """What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only."""
+    _require_set_up(actor)
+    s = IntentSignalRecord
+    query = select(s).where(s.source == "marketing").order_by(s.created_at.desc()).limit(limit)
+    if domain:
+        query = query.where(s.domain == domain.strip().lower())
+    if workspace:
+        query = query.where(s.extra["marketing"]["workspace"].astext == workspace)
+    if since:
+        query = query.where(s.created_at >= datetime(since.year, since.month, since.day))
+    return [marketing.view(row) for row in (await session.scalars(query)).all()]
