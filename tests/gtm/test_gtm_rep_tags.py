@@ -103,7 +103,7 @@ async def test_other_reps_see_only_shared_tags_on_a_record(api, db_session):
 
 
 async def test_lists_cut_by_tag_see_only_tags_the_viewer_may_use(api, db_session):
-    from gtm.modules.sequences import service, views
+    from gtm.modules.sequences import views
     from tests.gtm.test_gtm_outreach import email_step, enrolled, rep_actor, sequence_with
 
     ann = await make_user(db_session, role="admin", name="Ann Filter")
