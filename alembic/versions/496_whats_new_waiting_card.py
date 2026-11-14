@@ -1,7 +1,7 @@
 """What's new: the waiting card has actions, and every start date says why (14 Nov).
 
-Revision ID: 489
-Revises: 488
+Revision ID: 496
+Revises: 495
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (W7). A What's new row only. The number is a placeholder: Build renumbers on landing.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "489"
-down_revision = "488"
+revision = "496"
+down_revision = "495"
 branch_labels = None
 depends_on = None
 
