@@ -5,7 +5,9 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
 
+from gtm.modules.accounts.names import terms_of
 from gtm.modules.partner_accounts import people, reads, routing, writes
 from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, PartnerActivityLine, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
 from gtm.platform.auth import CurrentActor, require_capability
@@ -33,15 +35,32 @@ def _ids(given: list[str] | None, name: str) -> tuple[uuid.UUID, ...]:
 @router.get("", response_model=PartnerAccountPage)
 async def list_partner_accounts(
     session: DbSession, actor: CurrentActor, q: str | None = None, ae: Many = None, sdr: Many = None, partner_type: Many = None, platform: Many = None, tier: Many = None,
-    motion: Many = None, source: Many = None, status: Many = None, no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch"] = "name",
+    motion: Many = None, source: Many = None, status: Many = None, tag: Many = None,
+    industry_contains: Annotated[str | None, Query(max_length=100, description="Industry has these words.")] = None,
+    designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
+    exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.")] = False,
+    no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PartnerAccountPage:  # fmt: skip
     """The partner accounts, with every tag filterable (46.4a)."""
     filters = reads.Filters(
-        q=q, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
+        q=q, exact=exact, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
         motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False, no_campaign=no_campaign, mine_for=actor.user_id if mine else None,
+        tags=_ids(tag, "tag"), viewer_id=actor.user_id, industry_contains=industry_contains, designation_contains=designation_contains,
     )  # fmt: skip
     return await reads.page(session, filters, sort, limit, offset)
+
+
+class PartnerTermFound(BaseModel):
+    term: str
+    accounts: int = Field(description="Partner accounts with exactly this name or domain, before any other filter.")
+
+
+@router.get("/search-terms", response_model=list[PartnerTermFound])
+async def partner_search_terms(session: DbSession, q: str = "") -> list[PartnerTermFound]:
+    """For a pasted list of names in q: how many partner accounts each found, so one that found nothing shows. Empty for a single search."""
+    terms = terms_of(q)
+    return [PartnerTermFound(term=term, accounts=await reads.count_named(session, term)) for term in terms] if len(terms) >= 2 else []
 
 
 @router.get("/team", response_model=list[PartnerPerson])

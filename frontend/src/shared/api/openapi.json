@@ -35545,6 +35545,74 @@
         "title": "PartnerAccountRow",
         "type": "object"
       },
+      "PartnerActivity": {
+        "properties": {
+          "accepted": {
+            "description": "Of those, the ones the log says were accepted or answered.",
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "linkedin": {
+            "description": "LinkedIn touches the rep logged or marked sent on people at partner accounts.",
+            "title": "Linkedin",
+            "type": "integer"
+          },
+          "meetings_booked": {
+            "description": "Partner meetings put on the calendar in the period for an account the rep is the partner AE or SDR of (or that they own).",
+            "title": "Meetings Booked",
+            "type": "integer"
+          },
+          "meetings_held": {
+            "description": "Partner meetings of the rep's in the period that happened: logged Held.",
+            "title": "Meetings Held",
+            "type": "integer"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "reached": {
+            "description": "People at partner accounts the rep called, emailed or messaged on LinkedIn in the period.",
+            "title": "Reached",
+            "type": "integer"
+          },
+          "responded": {
+            "title": "Responded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reached",
+          "responded",
+          "positive",
+          "negative",
+          "calls",
+          "connected",
+          "emails",
+          "linkedin",
+          "accepted",
+          "meetings_booked",
+          "meetings_held"
+        ],
+        "title": "PartnerActivity",
+        "type": "object"
+      },
       "PartnerActivityLine": {
         "properties": {
           "at": {
@@ -35756,6 +35824,103 @@
         "title": "PartnerImportDryRun",
         "type": "object"
       },
+      "PartnerMilestone": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reached": {
+            "description": "Partner deals of the rep that reached it in the period.",
+            "title": "Reached",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "reached"
+        ],
+        "title": "PartnerMilestone",
+        "type": "object"
+      },
+      "PartnerMine": {
+        "properties": {
+          "accounts": {
+            "description": "Partner accounts the rep is the AE or SDR of, not Not a fit or Do not contact.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "accounts_with_deal": {
+            "title": "Accounts With Deal",
+            "type": "integer"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/PartnerActivity"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerStageRow"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "people_mailable": {
+            "title": "People Mailable",
+            "type": "integer"
+          },
+          "people_phone": {
+            "title": "People Phone",
+            "type": "integer"
+          },
+          "people_verified": {
+            "title": "People Verified",
+            "type": "integer"
+          },
+          "role": {
+            "description": "ae when the rep is the partner AE of any account, else sdr.",
+            "title": "Role",
+            "type": "string"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerWaiting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "activity",
+          "milestones",
+          "accounts",
+          "accounts_with_deal",
+          "people",
+          "people_mailable",
+          "people_verified",
+          "people_phone",
+          "deals",
+          "waiting"
+        ],
+        "title": "PartnerMine",
+        "type": "object"
+      },
       "PartnerPerson": {
         "properties": {
           "id": {
@@ -35867,6 +36032,81 @@
           }
         },
         "title": "PartnerSdrChange",
+        "type": "object"
+      },
+      "PartnerStageRow": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "deals",
+          "value"
+        ],
+        "title": "PartnerStageRow",
+        "type": "object"
+      },
+      "PartnerTermFound": {
+        "properties": {
+          "accounts": {
+            "description": "Partner accounts with exactly this name or domain, before any other filter.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "accounts"
+        ],
+        "title": "PartnerTermFound",
+        "type": "object"
+      },
+      "PartnerWaiting": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "count",
+          "to"
+        ],
+        "title": "PartnerWaiting",
         "type": "object"
       },
       "PartnersAnswer": {
@@ -67609,6 +67849,119 @@
         ]
       }
     },
+    "/api/v2/analytics/partners/mine": {
+      "get": {
+        "description": "A partner rep's own numbers, from Partnerships' accounts, deals, meetings and campaigns only. Actuals: no per-person target.",
+        "operationId": "get_analytics_partners_mine",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerMine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Partners Mine",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v2/analytics/prospecting": {
       "get": {
         "description": "Whether the people behind the accounts are there, reachable and reviewed now; the period doesn't apply.",
@@ -85049,6 +85402,75 @@
           },
           {
             "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "Industry has these words.",
+            "in": "query",
+            "name": "industry_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Industry has these words.",
+              "title": "Industry Contains"
+            }
+          },
+          {
+            "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
+            }
+          },
+          {
+            "description": "With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.",
+              "title": "Exact",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "no_campaign",
             "required": false,
             "schema": {
@@ -85261,6 +85683,54 @@
           }
         },
         "summary": "Sales Deal Options",
+        "tags": [
+          "partner-accounts"
+        ]
+      }
+    },
+    "/api/v2/partner-accounts/search-terms": {
+      "get": {
+        "description": "For a pasted list of names in q: how many partner accounts each found, so one that found nothing shows. Empty for a single search.",
+        "operationId": "partner_search_terms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerTermFound"
+                  },
+                  "title": "Response Partner Search Terms",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Search Terms",
         "tags": [
           "partner-accounts"
         ]

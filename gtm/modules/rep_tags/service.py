@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from typing import NamedTuple
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.rep_tags.models import TagExclusionRecord, TagLinkRecord, TagRecord
 from gtm.modules.rep_tags.schemas import ApplyIn, Applied, ApplyPreview, Removed, TagOn, TagRead, Targets, TagsOn
 from gtm.platform.auth import Actor
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict, Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 
@@ -23,8 +24,8 @@ L, X, T = TagLinkRecord, TagExclusionRecord, TagRecord
 
 
 def visible(actor: Actor):
-    """Mine, or shared with the team. Never anyone else's private tag."""
-    return or_(T.owner_id == actor.user_id, T.shared.is_(True))
+    """Mine, or shared with the team, in the workspace being worked in. Never anyone else's private tag."""
+    return and_(or_(T.owner_id == actor.user_id, T.shared.is_(True)), workspace.mine(T.workspace))
 
 
 def _editable(tag: TagRecord, actor: Actor) -> bool:
@@ -50,7 +51,7 @@ async def listing(session: AsyncSession, actor: Actor) -> list[TagRead]:
 
 
 async def _same_name(session: AsyncSession, actor: Actor, name: str, *, besides: uuid.UUID | None = None) -> None:
-    taken = select(T.id).where(T.owner_id == actor.user_id, func.lower(T.name) == name.lower())
+    taken = select(T.id).where(T.owner_id == actor.user_id, func.lower(T.name) == name.lower(), workspace.mine(T.workspace))
     if besides:
         taken = taken.where(T.id != besides)
     if await session.scalar(taken):
@@ -60,7 +61,7 @@ async def _same_name(session: AsyncSession, actor: Actor, name: str, *, besides:
 async def create(session: AsyncSession, actor: Actor, name: str, shared: bool) -> TagRead:
     name = " ".join(name.split())
     await _same_name(session, actor, name)
-    session.add(T(id=uuid.uuid4(), owner_id=actor.user_id, name=name, shared=shared))
+    session.add(T(id=uuid.uuid4(), owner_id=actor.user_id, name=name, shared=shared, workspace=workspace.current(session)))
     await session.commit()
     return next(tag for tag in await listing(session, actor) if tag.mine and tag.name == name)
 

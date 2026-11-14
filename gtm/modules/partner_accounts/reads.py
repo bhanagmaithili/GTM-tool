@@ -13,12 +13,16 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.industry import clause as industry_clause
+from gtm.modules.accounts.outreach_filter import has_person_titled
 from gtm.modules.accounts.lifecycle import NOT_OPEN
+from gtm.modules.accounts.names import account_named, terms_of
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import ACTIVE, STATUSES, STOPPED
 from gtm.modules.deals import stages
 from gtm.modules.prospects.models import ProspectRecord as P
+from gtm.modules.rep_tags.filters import account_tagged
 from gtm.modules.sequences.models import EnrollmentRecord as E
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.partner_accounts.schemas import SalesDealOption, AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
@@ -32,6 +36,7 @@ SORTS = ("name", "last_touch")
 @dataclass(frozen=True)
 class Filters:
     q: str | None = None
+    exact: bool = False  # a pasted list of two or more names means those accounts: name or domain, case, spaces and endings like Inc. ignored
     ae_ids: tuple[uuid.UUID, ...] = ()
     sdr_ids: tuple[uuid.UUID, ...] = ()
     partner_types: tuple[str, ...] = ()
@@ -42,6 +47,10 @@ class Filters:
     statuses: tuple[str, ...] = ()
     no_campaign: bool = False  # nobody at it was ever enrolled in a Partnerships campaign, and it has no live partner deal
     mine_for: uuid.UUID | None = None  # the AE or the SDR
+    tags: tuple[uuid.UUID, ...] = ()  # rep tags on the account itself, the viewer's own or shared (rep_tags/filters.py)
+    viewer_id: uuid.UUID | None = None
+    industry_contains: str | None = None
+    designation_contains: str | None = None  # someone at it whose title has these words (VP, SVP and EVP read as vice president)
     show_stopped: bool = True  # the list's default hides them; a single record and the bulk change see every account
 
 
@@ -61,9 +70,12 @@ def _filtered(f: Filters) -> Any:
         .join(W, (W.company_id == A.id) & (W.workspace == workspace.PARTNER)).outerjoin(live, live.c.company_id == A.id)
         .where(A.deleted_at.is_(None))
     )  # fmt: skip
-    if f.q:
-        pattern = f"%{f.q.strip()}%"
-        stmt = stmt.where(or_(A.name.ilike(pattern), A.domain.ilike(pattern)))
+    if f.q and f.q.strip():
+        terms = terms_of(f.q) or [f.q.strip()]
+        if f.exact and len(terms) >= 2:
+            stmt = stmt.where(or_(*[account_named(term) for term in terms]))
+        else:
+            stmt = stmt.where(or_(*[or_(A.name.ilike(f"%{term}%"), A.domain.ilike(f"%{term}%")) for term in terms]))
     for column, wanted in ((W.ae_id, f.ae_ids), (W.sdr_id, f.sdr_ids), (W.tier, f.tiers), (W.motion, f.motions), (W.source, f.sources)):
         if wanted:
             stmt = stmt.where(column.in_(list(wanted)))
@@ -75,6 +87,12 @@ def _filtered(f: Filters) -> Any:
         stmt = stmt.where(or_(*picks, *([~func.coalesce(stopped, False)] if ACTIVE in wanted_status else [])))
     elif not f.show_stopped:
         stmt = stmt.where(~func.coalesce(stopped, False))
+    if (industry := industry_clause(A.industry, (), f.industry_contains)) is not None:
+        stmt = stmt.where(industry)
+    if f.tags and f.viewer_id:
+        stmt = stmt.where(account_tagged(f.viewer_id, f.tags, A.id))
+    if f.designation_contains:
+        stmt = stmt.where(has_person_titled(A.id, (), f.designation_contains))
     if f.mine_for:
         stmt = stmt.where(or_(W.ae_id == f.mine_for, W.sdr_id == f.mine_for))
     if f.no_campaign:
@@ -160,3 +178,9 @@ async def sales_deal_options(session: AsyncSession, q: str, limit: int = 20) -> 
         .order_by(func.lower(D.name)).limit(limit).execution_options(**workspace.ALL_WORKSPACES)
     )  # fmt: skip
     return [SalesDealOption(id=row.id, name=row.name, account=row.account, partner=row.partner) for row in (await session.execute(stmt)).all()]
+
+
+async def count_named(session: AsyncSession, term: str) -> int:
+    """How many partner accounts are exactly this name or domain, so a pasted list can show the name that found nothing."""
+    stmt = _filtered(Filters(q=term, exact=True))
+    return int(await session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0)

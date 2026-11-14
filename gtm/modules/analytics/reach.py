@@ -89,8 +89,13 @@ class Reach:
         return total
 
 
-async def load(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None) -> Reach:
-    """``keep``: also hold each call and email counted for this person (``Work.events``)."""
+async def load(
+    session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None,
+) -> Reach:  # fmt: skip
+    """``keep``: also hold each call and email counted for this person (``Work.events``).
+
+    ``within``: count only work on people at these accounts (Partnerships' My numbers passes the partner workspace's accounts). None, the Sales default, changes nothing.
+    """
     rows = (await session.execute(select(people.c.id, people.c.company_id, people.c.sdr_id, people.c.assigned_to_id, people.c.history_outcome, people.c.email))).all()
     known = {row.id: Person(row.company_id, row.sdr_id, row.assigned_to_id, row.history_outcome) for row in rows if not is_test_prospect(row.email)}
     tested = {row.id for row in rows if row.id not in known}
@@ -104,6 +109,8 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
 
     def counts(contact_id: uuid.UUID | None, deal_id: uuid.UUID | None) -> bool:
         if contact_id in tested:
+            return False
+        if within is not None and not ((person := known.get(contact_id) if contact_id else None) and person.account in within):
             return False
         if not geographies:
             return True
