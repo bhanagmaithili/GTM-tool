@@ -22,7 +22,7 @@ from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
-from gtm.platform import view_as
+from gtm.platform import view_as, workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
@@ -50,9 +50,17 @@ def _in_play(sequence_id: uuid.UUID):
     return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), gone.not_gone(EnrollmentRecord.contact_id), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected")
 
 
-async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> None:
-    if await session.get(SequenceRecord, sequence_id) is None:
+async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> str:
+    """The campaign's workspace, which decides whose prospecting slot looks its people up."""
+    found = await session.get(SequenceRecord, sequence_id)
+    if found is None:
         raise NotFound("No such sequence.")
+    return found.workspace
+
+
+async def _slot(session: AsyncSession, of: str) -> Any:
+    """A partner campaign is looked up by Partnerships' own prospecting slot, never Sales' (nothing here turns a slot on); Sales is unchanged."""
+    return await queueing.usable_slot(session, "new", "partner") if of == workspace.PARTNER else await queueing.usable_slot(session)
 
 
 async def counts(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> MissingData:
@@ -100,7 +108,7 @@ async def _split(session: AsyncSession, rows: list[Any], fields: list[str], try_
 
 async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, try_again: bool = False) -> ReEnrichPlan:
     _admin(actor)
-    await _sequence(session, sequence_id)
+    of = await _sequence(session, sequence_id)
     rows = await _planned(session, sequence_id, fields, now)
     asked, left_out = await _split(session, rows, fields, try_again, now)
     names = {row.entry.contact_id: row.name for row in rows}
@@ -114,7 +122,7 @@ async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fiel
         if n:
             why[words] = n
     settings = await providers.load_settings(session)
-    slot = await queueing.usable_slot(session)
+    slot = await _slot(session, of)
     below = sum(1 for row in rows if "phone" in fields and row.note.startswith("phone needed by the step, but below Director"))
     return ReEnrichPlan(
         people=len(rows), asked=len(asked), not_asked=len(rows) - len(asked), not_asked_why=why,
@@ -128,11 +136,11 @@ async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fiel
 
 async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, background: Any, try_again: bool = False) -> ReEnrichStarted:
     _admin(actor)
-    await _sequence(session, sequence_id)
+    of = await _sequence(session, sequence_id)
     settings = await providers.load_settings(session)
     if not settings.apollo_fill_on:
         raise Unprocessable("Apollo is switched off (Settings, Contact data providers), so a re-enrich can't fill from it. Turn it on first.")
-    if await queueing.usable_slot(session) is None:
+    if await _slot(session, of) is None:
         raise Unprocessable("The prospecting workflow isn't ready right now, so nothing can be looked up.")
     rows, _left = await _split(session, await _planned(session, sequence_id, fields, now), fields, try_again, now)
     if not rows:
@@ -151,7 +159,7 @@ async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fie
         raise Unprocessable("Someone else just started looking them up, so there is nothing left for you to ask.")
     batches = -(-len(rows) // BATCH)
     present = await counts(session, actor, sequence_id)
-    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": by_name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin, "no_holds": True}
+    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": by_name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin, "no_holds": True, "workspace": of}
     background.add_task(_run, [row.entry for row in rows], tag, by_email, sum(row.credits for row in rows))
     return ReEnrichStarted(job_id=job, asked=len(rows), batches=batches)
 

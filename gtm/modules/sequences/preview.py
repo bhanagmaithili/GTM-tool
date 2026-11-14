@@ -4,10 +4,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.partner_only import partner_company_ids, partner_only_ids
 from gtm.modules.context import service as context_service
 from gtm.integrations.gmail import Gmail
 from gtm.modules.outreach import draft_preview, pieces, preview_test
@@ -19,6 +20,7 @@ from gtm.modules.sequences.preview_schemas import PreviewRecent
 from gtm.modules.sequences.schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten
 from gtm.modules.sequences.service import get, summarize
 from gtm.modules.sequences.vocabulary import CONDITIONS
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
@@ -62,6 +64,14 @@ async def write(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bod
     return await preview(session, actor, sequence_id, PreviewIn(prospect_id=body.prospect_id, draft=body.draft))
 
 
+def _of_sequence(sequence: SequenceRecord):
+    """The example person comes from the sequence's own side: a partner sequence's from Partnerships' companies, a Sales sequence's from any other."""
+    if sequence.workspace == workspace.PARTNER:
+        return ProspectRecord.company_id.in_(partner_company_ids())
+    clause = ProspectRecord.company_id.not_in(partner_only_ids())
+    return or_(ProspectRecord.company_id.is_(None), clause)
+
+
 async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: PreviewIn) -> Preview:
     sequence = await get(session, actor, sequence_id)
     version_id = _version_of(sequence, body.draft)
@@ -74,7 +84,7 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     real = contact is not None
     if contact is None:
         contact = (await session.scalars(select(ProspectRecord).where(
-            (ProspectRecord.sdr_id == actor.user_id) | (ProspectRecord.assigned_to_id == actor.user_id)).limit(1))).first()  # fmt: skip
+            ((ProspectRecord.sdr_id == actor.user_id) | (ProspectRecord.assigned_to_id == actor.user_id)) & _of_sequence(sequence)).limit(1))).first()  # fmt: skip
     account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
     tz_name = (contact.timezone if contact else None) or conf["workspace_timezone"]
     tz = timing.zone(tz_name, conf["workspace_timezone"])
