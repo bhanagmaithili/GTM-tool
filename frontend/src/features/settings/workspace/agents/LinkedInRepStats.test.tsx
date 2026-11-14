@@ -14,7 +14,7 @@ describe("A rep's last 24 hours", () => {
     const line = screen.getByText(/tracked 412 · synced 300 · matched 120 · dropped 90 \(no such address\) · last post/);
     expect(line).toBeTruthy();
     expect(screen.getByLabelText("Last 24 hours for Dana").textContent).toContain("3 profile visits, 2 Connect clicks, 1 Pending flips, 412 list rows, 9 messages");
-    expect(screen.getByLabelText("Last 24 hours for Dana").textContent).toContain("Settled: 4 through Watchtower, 1 on the rep's word");
+    expect(screen.getByLabelText("Last 24 hours for Dana").textContent).toContain("Settled: 4 confirmed by Watchtower, 1 on the rep's word");
   });
 
   it("says n/a where the Watchtower is older than 0.4.8", () => {

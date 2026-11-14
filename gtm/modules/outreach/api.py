@@ -152,7 +152,7 @@ async def outreach_draft_find_linkedin_answer(draft_id: uuid.UUID, suggestion_id
 
 @router.post("/drafts/{draft_id}/mark-connect-sent", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_outreach_connect_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
-    """A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there."""
+    """A connection request the rep says they already sent: Watchtower checks LinkedIn for it and sends nothing: if it isn't there, the rep sends it."""
     await actions.mark_connect_sent(session, actor, draft_id, utc_now_naive())
 
 

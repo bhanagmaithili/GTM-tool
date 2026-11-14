@@ -15200,7 +15200,7 @@
                 "type": "null"
               }
             ],
-            "description": "Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.",
+            "description": "Waiting for Watchtower: when the rep is next due to send it on LinkedIn, inside their working hours. An estimate.",
             "title": "Watchtower Planned At"
           },
           "watchtower_tag": {
@@ -46189,7 +46189,7 @@
             "type": "integer"
           },
           "waiting_for_watchtower": {
-            "description": "Approved LinkedIn steps Watchtower hasn't sent yet.",
+            "description": "Approved LinkedIn steps the rep has not sent yet, or Watchtower has not confirmed.",
             "items": {
               "$ref": "#/components/schemas/DraftCard"
             },
@@ -46217,13 +46217,13 @@
           },
           "watchtower_on": {
             "default": false,
-            "description": "Watchtower sends this rep's LinkedIn steps once they're approved.",
+            "description": "Watchtower is on for this rep: it reads their LinkedIn to confirm what they send. It sends nothing.",
             "title": "Watchtower On",
             "type": "boolean"
           },
           "watchtower_sends": {
             "default": false,
-            "description": "Watchtower will itself send this rep's LinkedIn steps (sending is on and their Watchtower is 0.3.8 or older). False with watchtower_on true: it only reads, so the rep sends by hand.",
+            "description": "Only a Watchtower of 0.3.8 or older sends this rep's LinkedIn steps. False with watchtower_on true: it only reads, so the rep sends by hand.",
             "title": "Watchtower Sends",
             "type": "boolean"
           }
@@ -48910,7 +48910,7 @@
             "type": "integer"
           },
           "connected": {
-            "description": "Watchtower has checked in from this rep's browser at least once, so it can send for them.",
+            "description": "Watchtower has checked in from this rep's browser at least once, so it can read for them.",
             "title": "Connected",
             "type": "boolean"
           },
@@ -48964,7 +48964,7 @@
           },
           "update_available": {
             "default": false,
-            "description": "A newer file than theirs is there, though theirs still sends.",
+            "description": "A newer file than theirs is there, though theirs is an older one.",
             "title": "Update Available",
             "type": "boolean"
           },
@@ -59075,7 +59075,7 @@
             "title": "Download Url"
           },
           "hours": {
-            "description": "When it sends: \"8 am to 6 pm US Eastern\", or \"any time\".",
+            "description": "When it checks: \"8 am to 6 pm US Eastern\", or \"any time\".",
             "title": "Hours",
             "type": "string"
           },
@@ -59103,7 +59103,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who turned LinkedIn sending off, when it's off.",
+            "description": "Who turned LinkedIn checking off, when it's off.",
             "title": "Off Reason"
           },
           "salesnav": {
@@ -75064,7 +75064,7 @@
     },
     "/api/v2/linkedin-send/contacts/{contact_id}/send": {
       "post": {
-        "description": "Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits.",
+        "description": "Queues these words for a Watchtower that still sends (0.3.8 or older). From 0.3.9 Watchtower only reads: the rep sends by hand and presses Mark sent.",
         "operationId": "send_typed_linkedin",
         "parameters": [
           {
@@ -80066,7 +80066,7 @@
     },
     "/api/v2/outreach/drafts/{draft_id}/mark-connect-sent": {
       "post": {
-        "description": "A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there.",
+        "description": "A connection request the rep says they already sent: Watchtower checks LinkedIn for it and sends nothing: if it isn't there, the rep sends it.",
         "operationId": "mark_outreach_connect_sent",
         "parameters": [
           {

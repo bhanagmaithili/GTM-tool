@@ -120,7 +120,7 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
   );
 }
 
-/** Watchtower sending approved LinkedIn steps from each rep's own LinkedIn (spec 36): the kill switch, the limits, and who's on. */
+/** Watchtower reading each rep's own LinkedIn to confirm what they sent by hand (spec 36): the kill switch, the limits, and who's on. */
 export function LinkedInSendCard() {
   const queryClient = useQueryClient();
   const query = useGetLinkedinSendSettings();
@@ -152,11 +152,11 @@ export function LinkedInSendCard() {
       title="LinkedIn sending"
       icon={<Linkedin aria-hidden className="size-4 text-fg-muted" />}
       status={draft.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
-      description="Watchtower sends a rep's approved connection requests and messages from their own LinkedIn, slowly, while their LinkedIn tab is open. It sends exactly the approved words and nothing else. Automating LinkedIn can get an account restricted, so the limits stay low."
+      description="Watchtower reads a rep's own LinkedIn, slowly, while their LinkedIn tab is open, to confirm what they sent by hand. It sends nothing: the rep copies the message, sends it on LinkedIn and presses Mark sent. Automating LinkedIn can get an account restricted, so the limits stay low."
       save={editable ? { dirty, saving, onSave: save, onDiscard: discard, disabled: draft.min_delay_s > draft.max_delay_s || !VERSION.test(draft.min_version ?? "") || Boolean(draft.download_version && !VERSION.test(draft.download_version)) } : undefined}
     >
-      <SettingRow label="Kill switch" description="Off stops every rep within 5 minutes. Their LinkedIn steps then stay manual tasks.">
-        <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "Sending on" : "Sending off"} onChange={(enabled) => patch({ enabled })} />
+      <SettingRow label="Kill switch" description="Off stops Watchtower's LinkedIn checks for every rep within 5 minutes. Their LinkedIn steps then stay manual tasks.">
+        <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "Checking on" : "Checking off"} onChange={(enabled) => patch({ enabled })} />
       </SettingRow>
       <SettingRow label="Connection requests a day, per rep" description={`At most ${most.daily_connect_cap}.`}>
         <NumberField label="Connection requests a day" value={draft.daily_connect_cap} min={0} max={most.daily_connect_cap} disabled={!editable} onChange={(daily_connect_cap) => patch({ daily_connect_cap })} />
@@ -183,7 +183,7 @@ export function LinkedInSendCard() {
       <SettingRow label="Pending invitations" description="Requests stop for a rep with more than this many unanswered.">
         <NumberField label="Pending invitations" value={draft.pending_invite_cap} min={0} max={1000} disabled={!editable} onChange={(pending_invite_cap) => patch({ pending_invite_cap })} />
       </SettingRow>
-      <SettingRow label="Minimum Watchtower version" description="Anyone older gets nothing to send, is told to update, and can't approve or send emails or LinkedIn messages until they do.">
+      <SettingRow label="Minimum Watchtower version" description="Anyone older is told to update, and can't approve or send emails or LinkedIn messages until they do.">
         <Input aria-label="Minimum Watchtower version" value={draft.min_version ?? ""} disabled={!editable} onChange={(event) => patch({ min_version: event.target.value.trim() })} className="w-28" />
       </SettingRow>
       <WatchtowerDownloadRows view={view} draft={draft} patch={patch} editable={editable} />

@@ -9,7 +9,6 @@ const state = vi.hoisted(() => ({
   reach: { linkedin: { live: true } } as Record<string, unknown>,
   on: false,
   connected: false,
-  sendTyped: vi.fn(),
   steps: [] as { status: string }[],
   me: { id: "u1" } as Record<string, unknown>,
   url: "https://www.linkedin.com/in/ana" as string | null,
@@ -29,7 +28,6 @@ vi.mock("@/shared/api/generated/sequences/sequences", () => ({
 }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
   useGetMyLinkedinSend: () => ({ data: { on: state.on, connected: state.connected, ...state.watchtower }, isFetching: false, refetch: vi.fn() }),
-  sendTypedLinkedin: state.sendTyped,
   useGetContactLinkedinSend: () => ({ data: { steps: state.steps } }),
 }));
 vi.mock("@/shared/api/legacyCalls", () => ({ saveLinkedInStatus: state.saveLinkedInStatus, createActivity: state.createActivity }));
@@ -55,7 +53,6 @@ describe("LinkedInDialog", () => {
     state.reach = { linkedin: { live: true } };
     state.on = false;
     state.connected = false;
-    state.sendTyped.mockResolvedValue({ id: "i1", note: "Watchtower will send it." });
     state.steps = [];
     state.me = { id: "u1" };
     state.url = "https://www.linkedin.com/in/ana";
@@ -119,14 +116,16 @@ describe("LinkedInDialog", () => {
     await waitFor(() => expect(state.saveLinkedInStatus).toHaveBeenCalledWith("p1", "sent", "t1"));
   });
 
-  it("with Watchtower connected, says Send goes from your LinkedIn", () => {
+  it("with Watchtower connected, says Watchtower only reads and the rep sends by hand", () => {
     state.on = true;
     state.connected = true;
     show();
-    expect(screen.getByText(/sends these words from your LinkedIn/)).toBeInTheDocument();
+    expect(screen.getByText(/Watchtower only reads\. Copy your message across, send it there, then press Mark sent/)).toBeInTheDocument();
+    expect(screen.queryByText(/sends these words/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Send through Watchtower/ })).not.toBeInTheDocument();
   });
 
-  it("warns when Watchtower already has something waiting for them", () => {
+  it("warns when a message to them is already waiting on Review & send", () => {
     state.steps = [{ status: "approved" }];
     show();
     expect(screen.getByText(/would reach them twice/)).toBeInTheDocument();
@@ -156,32 +155,10 @@ describe("LinkedInDialog", () => {
     expect(screen.getByRole("button", { name: "Mark sent" })).toBeInTheDocument();
   });
 
-  it("sends the typed words through Watchtower when it's connected", async () => {
-    state.on = true;
-    state.connected = true;
-    show();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hi Ana" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send through Watchtower/ }));
-    await waitFor(() => expect(state.sendTyped).toHaveBeenCalledWith("p1", { kind: "connect", text: "Hi Ana" }));
-    expect(state.saveLinkedInStatus).not.toHaveBeenCalled();
-    expect(close).toHaveBeenCalled();
-  });
-
-  it("holds Send through Watchtower while the words can't be read, and reads them once when it's pressed", async () => {
-    state.on = true;
-    state.connected = true;
-    state.check.mockResolvedValue({ stops: ["It's one long block with no line breaks"], flags: [], fixes: [], fixed_text: null });
-    show();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "One long block" } });
-    expect(await screen.findByRole("alert")).toHaveTextContent("one long block");
-    expect(screen.getByRole("button", { name: /Send through Watchtower/ })).toBeDisabled();
-    expect(state.sendTyped).not.toHaveBeenCalled();
-  });
-
-  it("says so and goes by hand when Watchtower is on but has never checked in", () => {
+  it("goes by hand when Watchtower is on but has never checked in", () => {
     state.on = true;
     show();
-    expect(screen.getByText(/hasn't checked in from your browser/)).toBeInTheDocument();
+    expect(screen.getByText(/Copy your message across, send it there/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Send through Watchtower/ })).not.toBeInTheDocument();
   });
 
@@ -189,22 +166,18 @@ describe("LinkedInDialog", () => {
     state.on = true;
     state.connected = true;
     show("t1");
-    expect(screen.getByText(/Watchtower will send this after you approve it/)).toBeInTheDocument();
+    expect(screen.getByText(/copy the message, send it on LinkedIn, then press Mark sent/)).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveValue("Hi Ana, from the step");
     expect(screen.getByRole("link", { name: "Review & send" })).toHaveAttribute("href", "/review-send");
     expect(screen.queryByRole("button", { name: /Send through Watchtower/ })).not.toBeInTheDocument();
   });
 
-  it("stops Send and Copy and open when Watchtower is out of date, and still logs what's already gone", async () => {
+  it("stops Copy and open when Watchtower is out of date, and still logs what's already gone", async () => {
     state.on = true;
     state.connected = true;
     state.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
     show();
     fireEvent.change(await screen.findByLabelText("Message"), { target: { value: "Hi Ana" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Send through Watchtower/ }));
-    expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
-    expect(state.sendTyped).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     fireEvent.click(screen.getByRole("link", { name: /Copy and open in LinkedIn/ }));
     expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));

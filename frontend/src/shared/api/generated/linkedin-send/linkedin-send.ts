@@ -596,7 +596,7 @@ export function useGetContactLinkedinSend<TData = Awaited<ReturnType<typeof getC
 
 
 /**
- * Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits.
+ * Queues these words for a Watchtower that still sends (0.3.8 or older). From 0.3.9 Watchtower only reads: the rep sends by hand and presses Mark sent.
  * @summary Send Typed Linkedin
  */
 export const getSendTypedLinkedinUrl = (contactId: string,) => {

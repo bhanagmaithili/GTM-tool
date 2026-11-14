@@ -153,7 +153,7 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
     draft, _ = await _draft(session, actor, draft_id)
     later = send_later.when(send_after, now)
     if later is not None and draft.channel not in EMAIL_CHANNELS:
-        raise Unprocessable("Send later is for emails. A LinkedIn step goes when Watchtower sends it.")
+        raise Unprocessable("Send later is for emails. You send a LinkedIn step yourself on LinkedIn, then press Mark sent.")
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     # Not a fit or rejected (fit_hold): nothing goes to them, so it isn't approved at all. Pause or end the campaign instead.
     past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
@@ -304,7 +304,7 @@ async def linkedin_opened(session: AsyncSession, actor: Actor, draft_id: uuid.UU
 
 async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
     """Interim Mark sent, for a connection request the rep says they already sent (3 Nov 2026). It's approved as it stands and
-    goes to their Watchtower: an invitation or connection already there makes the step done; none, and Watchtower sends it now."""
+    goes to their Watchtower to check: an invitation or connection already there makes the step done. Watchtower sends nothing; if it finds none, the rep sends it."""
     draft, enrollment = await _draft(session, actor, draft_id)
     if draft.channel != "linkedin_connect":
         raise Unprocessable("Only a connection request can be marked sent here.")

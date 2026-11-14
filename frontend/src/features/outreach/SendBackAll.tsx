@@ -20,7 +20,7 @@ export function SendBackAll({ count }: { count: number }) {
       setOpen(false);
       await Promise.all([queryClient.invalidateQueries({ queryKey: getGetReviewPageQueryKey() }), queryClient.invalidateQueries({ queryKey: getGetReviewCountQueryKey() })]);
       toast.success(done.returned === 1 ? "1 step is back on Review & send" : `${done.returned} steps are back on Review & send`, {
-        description: done.skipped ? `${done.skipped} ${done.skipped === 1 ? "was" : "were"} left, as Watchtower had ${done.skipped === 1 ? "it" : "them"} in hand or ${done.skipped === 1 ? "it's" : "they're"} held.` : undefined,
+        description: done.skipped ? `${done.skipped} ${done.skipped === 1 ? "was" : "were"} left, as ${done.skipped === 1 ? "it was" : "they were"} being checked or ${done.skipped === 1 ? "it's" : "they're"} held.` : undefined,
       });
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't send them back");
@@ -50,7 +50,7 @@ export function SendBackAll({ count }: { count: number }) {
             </>
           }
         >
-          <p className="text-sm text-fg-muted">Only your own LinkedIn steps listed under To send on LinkedIn. A step Watchtower has in hand right now is left where it is.</p>
+          <p className="text-sm text-fg-muted">Only your own LinkedIn steps listed under To send on LinkedIn. A step Watchtower is checking right now is left where it is.</p>
         </Dialog>
       ) : null}
     </>

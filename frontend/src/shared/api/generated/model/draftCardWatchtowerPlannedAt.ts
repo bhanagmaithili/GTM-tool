@@ -6,6 +6,6 @@
  */
 
 /**
- * Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.
+ * Waiting for Watchtower: when the rep is next due to send it on LinkedIn, inside their working hours. An estimate.
  */
 export type DraftCardWatchtowerPlannedAt = string | null;

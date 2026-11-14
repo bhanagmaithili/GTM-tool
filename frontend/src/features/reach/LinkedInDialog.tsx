@@ -1,10 +1,10 @@
-import { Copy, ExternalLink, Send } from "lucide-react";
+import { Copy, ExternalLink } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { useRefreshTouches } from "@/features/calls/useRefreshTouches";
 import { safeLinkedIn } from "@/features/prospects/links";
-import { sendTypedLinkedin, useGetContactLinkedinSend, useGetMyLinkedinSend } from "@/shared/api/generated/linkedin-send/linkedin-send";
+import { useGetContactLinkedinSend, useGetMyLinkedinSend } from "@/shared/api/generated/linkedin-send/linkedin-send";
 import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import { useGetProspectSequences } from "@/shared/api/generated/sequences/sequences";
 import { createActivity, saveLinkedInStatus } from "@/shared/api/legacyCalls";
@@ -33,8 +33,8 @@ const kindFrom = (initial: string | null | undefined, status: string | null | un
 };
 
 /**
- * Type a LinkedIn message and send it. With Watchtower connected, Send puts these exact words on its queue, and it sends them from the
- * rep's own LinkedIn. Without it the CRM has no way to send, so it never says it did: you copy it, send it there, and mark it sent.
+ * Type a LinkedIn message and send it by hand. Watchtower only reads, and the CRM has no way to send, so it never says it did: you copy it,
+ * send it on LinkedIn, and press Mark sent.
  */
 export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; onClose: () => void }) {
   const id = target.prospectId;
@@ -69,7 +69,6 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   const onReview = Boolean(connected && target.taskId && drafted);
   // The check on how it reads holds this too, once it's answered. The limit doesn't wait for that.
   const over = kind === "sent" && words.length > CONNECT_LIMIT;
-  const canSend = connected && Boolean(profile) && !onReview && kind !== "inmail" && Boolean(words.trim()) && !over && !waiting;
 
   const copyAndOpen = (event: MouseEvent) => {
     if (!watchtower.pass()) {
@@ -84,25 +83,6 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
       () => toast.success("Copied", { description: "Paste it into LinkedIn, send it, then mark it sent here." }),
       () => toast.warning("It didn't copy, so copy it by hand"),
     );
-  };
-
-  const sendThrough = async () => {
-    if (!watchtower.pass()) return;
-    setSaving(true);
-    try {
-      // A rep's own words are read when they press, and it holds once to show what it found.
-      const read = await tone.pass(words);
-      if (!read.go) return;
-      const sent = await sendTypedLinkedin(id, { kind: kind === "sent" ? "connect" : "message", text: words.trim() });
-      if (target.taskId) await saveLinkedInStatus(id, kind, target.taskId);
-      toast.success("With Watchtower", { description: `${sent.note}${read.didntRun ? " The tone read didn't run." : ""}` });
-      refresh({ prospectId: id, dealId: target.dealId });
-      onClose();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "It wasn't sent");
-    } finally {
-      setSaving(false);
-    }
   };
 
   const markSent = async () => {
@@ -138,17 +118,12 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
       <Button variant="ghost" className="mr-auto max-sm:hidden" onClick={guard.close}>
         Cancel
       </Button>
-      {canSend ? (
-        <Button loading={saving} disabled={held} onClick={() => void sendThrough()}>
-          <Send aria-hidden /> {tone.reading ? "Reading the tone…" : tone.anyway(words) ? "Send anyway" : "Send through Watchtower"}
-        </Button>
-      ) : null}
       {profile && held ? (
-        <Button variant={canSend ? "secondary" : "primary"} disabled>
+        <Button variant="primary" disabled>
           <Copy aria-hidden /> Copy and open in LinkedIn
         </Button>
       ) : profile ? (
-        <Button asChild variant={copied || canSend ? "secondary" : "primary"}>
+        <Button asChild variant={copied ? "secondary" : "primary"}>
           <a href={profile} target="_blank" rel="noreferrer" onClick={copyAndOpen}>
             {words.trim() ? (
               <>
@@ -161,7 +136,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
           </a>
         </Button>
       ) : null}
-      <Button variant={!canSend && (copied || !profile) ? "primary" : "secondary"} loading={saving} onClick={() => void markSent()}>
+      <Button variant={copied || !profile ? "primary" : "secondary"} loading={saving} onClick={() => void markSent()}>
         Mark sent
       </Button>
     </>
@@ -178,23 +153,19 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
           <p className="rounded-md bg-surface-overlay px-3 py-2 text-fg">
             {onReview ? (
               <>
-                Watchtower will send this after you approve it on{" "}
+                This step is on{" "}
                 <Link to="/review-send" className="text-accent hover:underline">
                   Review &amp; send
                 </Link>
-                .
+                : copy the message, send it on LinkedIn, then press Mark sent.
               </>
-            ) : connected ? (
-              "Send through Watchtower sends these words from your LinkedIn, in your working hours and inside your daily limits."
-            ) : mine.data?.on ? (
-              "Watchtower hasn't checked in from your browser yet, so this one goes by hand: copy it to LinkedIn, send it there, then mark it sent."
             ) : (
-              "The CRM can't send on LinkedIn. Copy your message across, send it there, then mark it sent here."
+              "The CRM can't send on LinkedIn, and Watchtower only reads. Copy your message across, send it there, then press Mark sent here."
             )}
           </p>
           {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-fg-muted">{reach.data.note}</p> : null}
           <TheirTime timezone={p?.their_timezone ?? p?.timezone} prospectId={id} />
-          {waiting ? <p className="rounded-md bg-warning-soft px-3 py-2 text-fg">Watchtower already has a message waiting for them. Sending this by hand too would reach them twice.</p> : null}
+          {waiting ? <p className="rounded-md bg-warning-soft px-3 py-2 text-fg">A message to them is already waiting to be sent from Review & send. Sending this one too would reach them twice.</p> : null}
           {p && !profile ? <p className="text-fg-muted">There's no LinkedIn profile on file for them yet.</p> : null}
           <fieldset disabled={readOnly || saving} className="flex flex-col gap-3">
             <Segmented label="What you're sending" options={KINDS} value={kind} onChange={setKind} className="self-start" />

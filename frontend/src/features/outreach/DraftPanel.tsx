@@ -44,7 +44,7 @@ interface Props {
   onChanged: () => void;
   onCall: () => void;
   watchtowerOn?: boolean;
-  /** Watchtower will itself send this rep's LinkedIn steps. False: it only reads, so the rep sends by hand (Approve and open link). */
+  /** True only for a Watchtower of 0.3.8 or older that still sends. False: it only reads, so the rep sends by hand (Approve and open link). */
   watchtowerSends?: boolean;
   verifyMarkSent?: boolean;
 }
@@ -115,7 +115,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       "It wasn't approved",
       onDone,
     );
-  // Watchtower reads the rep's screen but will not send: approving then also copies the words and opens their LinkedIn for the rep to send; the step settles from what Watchtower reads.
+  // Watchtower reads the rep's screen and never sends: approving also copies the words and opens their LinkedIn for the rep to send; the step settles from what Watchtower reads.
   const sendYourself = isLinkedIn(card.channel) && watchtowerSends === false;
   const approve = () =>
     act(
@@ -230,7 +230,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 {(() => {
                   const approveButton = (
                     <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
-                      {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
+                      {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : "Approve & next"} <Kbd>A</Kbd>
                     </Button>
                   );
                   return sendYourself && !gate.anyway(body) ? <Tooltip content="Approves this step, copies the message and opens their LinkedIn. The card says Waiting for Watchtower to confirm until Watchtower confirms it was sent.">{approveButton}</Tooltip> : approveButton;

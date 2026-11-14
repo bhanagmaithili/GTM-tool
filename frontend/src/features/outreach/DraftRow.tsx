@@ -100,7 +100,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {fitHeld ? <Badge tone="warning">Held</Badge> : null}
             {noAddress ? (
-              <Tooltip content="There's no LinkedIn profile on file for them, so Open link and Watchtower have nothing to open. Open their page and add it.">
+              <Tooltip content="There's no LinkedIn profile on file for them, so Open link has nothing to open. Open their page and add it.">
                 <Badge tone="warning">No LinkedIn address: add it</Badge>
               </Tooltip>
             ) : null}

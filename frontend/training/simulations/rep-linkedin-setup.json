@@ -1,6 +1,6 @@
 {
   "id": "rep-linkedin-setup",
-  "title": "LinkedIn: by hand, or through Watchtower",
+  "title": "LinkedIn: by hand, checked by Watchtower",
   "personas": [
     "ae",
     "sdr"
@@ -17,16 +17,16 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "Until you're turned on for Watchtower, your LinkedIn steps are tasks you do by hand.",
+  "summary": "You send every LinkedIn step by hand. Once you're turned on for Watchtower, it checks from your screen that it went.",
   "learned": [
     "What manual LinkedIn tasks are",
-    "When Watchtower takes over"
+    "When Watchtower checks"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/review-send",
-      "text": "There's no HeyReach. Your LinkedIn steps either stay tasks you do by hand, or go through Watchtower from your own LinkedIn once your admin turns you on.",
+      "text": "There's no HeyReach. You send your LinkedIn steps yourself: copy the message, send it on LinkedIn, press Mark sent. Once your admin turns you on, Watchtower reads your LinkedIn to check that it went.",
       "action": "next"
     },
     {
@@ -51,7 +51,7 @@
     },
     {
       "id": "s4-yes",
-      "text": "Connection and message steps come as drafts here. You approve each one, and Watchtower sends those exact words while your LinkedIn tab is open.",
+      "text": "Connection and message steps come as drafts here. You approve each one, copy the words, send them on LinkedIn yourself and press Mark sent. Watchtower never sends; it reads your LinkedIn while your tab is open to check that it went.",
       "action": "next",
       "next": "end"
     },

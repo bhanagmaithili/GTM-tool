@@ -1388,7 +1388,7 @@ export const useOutreachDraftLinkedinOpened = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there.
+ * A connection request the rep says they already sent: Watchtower checks LinkedIn for it and sends nothing: if it isn't there, the rep sends it.
  * @summary Mark Outreach Connect Sent
  */
 export const getMarkOutreachConnectSentUrl = (draftId: string,) => {

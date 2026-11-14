@@ -21,11 +21,11 @@ export interface WatchtowerCard {
   connect_cap: number;
   connects_today: number;
   download_url: WatchtowerCardDownloadUrl;
-  /** When it sends: "8 am to 6 pm US Eastern", or "any time". */
+  /** When it checks: "8 am to 6 pm US Eastern", or "any time". */
   hours: string;
   latest_version: WatchtowerCardLatestVersion;
   min_version: string;
-  /** Who turned LinkedIn sending off, when it's off. */
+  /** Who turned LinkedIn checking off, when it's off. */
   off_reason?: WatchtowerCardOffReason;
   salesnav: WatchtowerCardSalesnav;
   state: WatchtowerCardState;
