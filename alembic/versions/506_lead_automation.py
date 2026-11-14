@@ -1,7 +1,7 @@
 """Lead automation (R21 release 3, 14 Nov 2026): the switches table (all off), the marketing.location slot (off), and a What's new row.
 
-Revision ID: 488
-Revises: 487
+Revision ID: 506
+Revises: 505
 Create Date: 2026-11-14
 
 Nothing runs after this migration: every switch is off and the slot has no ID or webhook until an admin sets it up. No lead is touched.
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "488"
-down_revision = "487"
+revision = "506"
+down_revision = "505"
 branch_labels = None
 depends_on = None
 
