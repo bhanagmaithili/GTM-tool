@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.15-text-boxes"
-_NOTE = "The Designation and Industry filters are now a plain text box each. Type words such as vice president or software, press Enter, and the list narrows to what contains them (VP and SVP count as vice president). The active filter shows as a chip such as Designation contains vice president. The pick list, the counts and Select all are gone."
+_NOTE = "The Designation and Industry filters are now a plain text box each. Type words such as vice president or software, press Enter, and the list narrows to what contains them (VP and SVP count as vice president). The active filter shows as a chip such as Designation contains vice president. The pick list, the counts and Select all are gone, and Accounts no longer filters on a blank industry. The Designation filter is not on the Sequences list (a campaign's People tab has it)."
 _NOTES = {"ae": _NOTE, "sdr": _NOTE, "partner": _NOTE, "admin": _NOTE}
 _SIMULATIONS = {"rep-filter-text-boxes": ["ae", "sdr", "partner"], "admin-filter-text-boxes": ["admin"]}
 

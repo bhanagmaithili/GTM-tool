@@ -19,7 +19,7 @@
     "/accounts",
     "/sequences"
   ],
-  "summary": "A Designation filter on Prospects, Accounts, Sequences and a campaign's People tab: a text box, Designation contains vice president.",
+  "summary": "A Designation filter on Prospects, Accounts and a campaign's People tab: a text box, Designation contains vice president.",
   "learned": [
     "Type the words of a title",
     "VP and SVP count as vice president",
@@ -34,7 +34,7 @@
     },
     {
       "id": "s2",
-      "text": "The filter shows as the chip Designation contains vice president; click the x to clear it. The same box is on Accounts (accounts that have such a person), Sequences (the sequences that have such a person in them) and a campaign's People tab.",
+      "text": "The filter shows as the chip Designation contains vice president; click the x to clear it. The same box is on Accounts (accounts that have such a person) and a campaign's People tab.",
       "action": "next"
     }
   ]

@@ -1,5 +1,3 @@
-import { DesignationFilter } from "@/features/people/DesignationFilter";
-import { blankDesignation, designationParams } from "@/features/people/designation";
 import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -68,8 +66,7 @@ export default function SequencesPage() {
   const now = useNow();
   const { scope, setScope, query, setQuery } = useListFilters();
   const [creating, setCreating] = useState<string | null>(null);
-  const [designation, setDesignation] = useState(blankDesignation);
-  const sequences = useListSequences({ scope, ...designationParams(designation) });
+  const sequences = useListSequences({ scope });
   const templates = useListSequenceTemplates({ query: { staleTime: Infinity } });
   const needle = query.trim().toLowerCase();
   const rows = (sequences.data ?? []).filter((s) => !needle || `${s.name} ${s.description ?? ""} ${s.owner?.name ?? ""}`.toLowerCase().includes(needle));
@@ -103,7 +100,6 @@ export default function SequencesPage() {
             { value: "archived", label: "Archived" },
           ]}
         />
-        <DesignationFilter value={designation} onChange={setDesignation} />
         <SearchInput value={query} onChange={setQuery} placeholder="Search sequences" aria-label="Search sequences" className="w-full sm:w-64" />
       </Toolbar>
       <div className="px-4 py-5 md:px-6">
