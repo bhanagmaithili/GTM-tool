@@ -32,6 +32,8 @@ import type {
   GetAttainmentParams,
   HTTPValidationError,
   MyScorecardParams,
+  MyWeek200,
+  MyWeekParams,
   PartnerPlan,
   PersonScorecardParams,
   PlanPersonUpdate,
@@ -43,7 +45,9 @@ import type {
   RoiReviewIn,
   Scorecard,
   TeamPlan,
-  TeamPlanParams
+  TeamPlanParams,
+  TeamWeekParams,
+  WeeklyTeam
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1328,6 +1332,222 @@ export function useTeamPlan<TData = Awaited<ReturnType<typeof teamPlan>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getTeamPlanQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Your qualified first meetings this week against the plan's weekly target (monthly over four, rounded up). Empty when the plan doesn't measure you.
+ * @summary My Week
+ */
+export const getMyWeekUrl = (params?: MyWeekParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/plan/week/me?${stringifiedParams}` : `/api/v2/plan/week/me`
+}
+
+export const myWeek = async (params?: MyWeekParams, options?: RequestInit): Promise<MyWeek200> => {
+  
+  return apiFetch<MyWeek200>(getMyWeekUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMyWeekQueryKey = (params?: MyWeekParams,) => {
+    return [
+    `/api/v2/plan/week/me`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getMyWeekQueryOptions = <TData = Awaited<ReturnType<typeof myWeek>>, TError = HTTPValidationError>(params?: MyWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMyWeekQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof myWeek>>> = ({ signal }) => myWeek(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MyWeekQueryResult = NonNullable<Awaited<ReturnType<typeof myWeek>>>
+export type MyWeekQueryError = HTTPValidationError
+
+
+export function useMyWeek<TData = Awaited<ReturnType<typeof myWeek>>, TError = HTTPValidationError>(
+ params: undefined |  MyWeekParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myWeek>>,
+          TError,
+          Awaited<ReturnType<typeof myWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyWeek<TData = Awaited<ReturnType<typeof myWeek>>, TError = HTTPValidationError>(
+ params?: MyWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myWeek>>,
+          TError,
+          Awaited<ReturnType<typeof myWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyWeek<TData = Awaited<ReturnType<typeof myWeek>>, TError = HTTPValidationError>(
+ params?: MyWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary My Week
+ */
+
+export function useMyWeek<TData = Awaited<ReturnType<typeof myWeek>>, TError = HTTPValidationError>(
+ params?: MyWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMyWeekQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Everyone the plan measures this week, by pod, with pod totals. For admins and whoever sees the team's scorecards.
+ * @summary Team Week
+ */
+export const getTeamWeekUrl = (params?: TeamWeekParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/plan/week/team?${stringifiedParams}` : `/api/v2/plan/week/team`
+}
+
+export const teamWeek = async (params?: TeamWeekParams, options?: RequestInit): Promise<WeeklyTeam> => {
+  
+  return apiFetch<WeeklyTeam>(getTeamWeekUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getTeamWeekQueryKey = (params?: TeamWeekParams,) => {
+    return [
+    `/api/v2/plan/week/team`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getTeamWeekQueryOptions = <TData = Awaited<ReturnType<typeof teamWeek>>, TError = HTTPValidationError>(params?: TeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTeamWeekQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof teamWeek>>> = ({ signal }) => teamWeek(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TeamWeekQueryResult = NonNullable<Awaited<ReturnType<typeof teamWeek>>>
+export type TeamWeekQueryError = HTTPValidationError
+
+
+export function useTeamWeek<TData = Awaited<ReturnType<typeof teamWeek>>, TError = HTTPValidationError>(
+ params: undefined |  TeamWeekParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof teamWeek>>,
+          TError,
+          Awaited<ReturnType<typeof teamWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTeamWeek<TData = Awaited<ReturnType<typeof teamWeek>>, TError = HTTPValidationError>(
+ params?: TeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof teamWeek>>,
+          TError,
+          Awaited<ReturnType<typeof teamWeek>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTeamWeek<TData = Awaited<ReturnType<typeof teamWeek>>, TError = HTTPValidationError>(
+ params?: TeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Team Week
+ */
+
+export function useTeamWeek<TData = Awaited<ReturnType<typeof teamWeek>>, TError = HTTPValidationError>(
+ params?: TeamWeekParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof teamWeek>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTeamWeekQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

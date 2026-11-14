@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics.window import analytics_settings, midnight, zone
 from gtm.modules.plan import activity as activity_counts
 from gtm.modules.plan import ae, lists, quotas, rules, sdr
-from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, next_quarter, quarter_of
+from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, next_quarter, quarter_of, week_of
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.models import PlanPersonRecord
@@ -33,6 +33,8 @@ async def context(session: AsyncSession, day: date | None = None) -> tuple[Conte
 
 def span_of(ctx: Context, day: date, period: str) -> Span:
     """The month or the quarter holding ``day``: what a scorecard's figures cover, and what the pages its figures open are filtered to."""
+    if period == "week":
+        return week_of(day)
     return quarter_of(day, ctx.settings.fiscal_year_start_month)[1] if period == "quarter" else month_of(day)
 
 

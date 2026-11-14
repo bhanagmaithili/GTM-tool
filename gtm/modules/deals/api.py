@@ -68,7 +68,7 @@ async def deal_filters(
     tier: Annotated[list[str], Query(description="Partnerships only: deals whose partner is in any of these tiers.")] = [],
     plan: Annotated[str | None, Query(description="The deals behind a Quota figure: won, won_no_amount, open_qualified or new_qualified.")] = None,
     plan_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
-    plan_period: Annotated[Literal["month", "quarter"], Query()] = "quarter",
+    plan_period: Annotated[Literal["week", "month", "quarter"], Query()] = "quarter",
     plan_on: Annotated[date | None, Query(description="A day in the period the figure covers; today when empty.")] = None,
     drill: Annotated[str | None, Query(description="A figure on My numbers: the deals behind it (see analytics/drill.py).")] = None,
     drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,

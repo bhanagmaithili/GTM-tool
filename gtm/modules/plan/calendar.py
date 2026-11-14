@@ -29,6 +29,13 @@ def month_of(day: date) -> Span:
     return Span(start, _month_end(start), start.strftime("%B %Y"))
 
 
+def week_of(day: date) -> Span:
+    """The Monday-to-Sunday week holding ``day`` (the weekly meeting target's week)."""
+    start = day - timedelta(days=day.weekday())
+    end = start + timedelta(days=6)
+    return Span(start, end, f"Week of {start.day} {start.strftime('%b')}")
+
+
 def months_of(span: Span) -> list[Span]:
     out, start = [], span.start.replace(day=1)
     while start <= span.end:
