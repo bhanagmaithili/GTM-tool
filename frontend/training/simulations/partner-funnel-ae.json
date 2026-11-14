@@ -1,0 +1,50 @@
+{
+  "id": "partner-funnel-ae",
+  "title": "Partner AE: your accounts, meetings and deals on analytics",
+  "sandbox": "partner_funnel_v1",
+  "routes": [
+    "/partners/analytics"
+  ],
+  "summary": "The partner funnel on analytics, for the AE: accounts, meetings and deals per AE, cycle time and stuck deals.",
+  "learned": [
+    "Where your partner meetings count",
+    "How stuck deals are found"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/analytics",
+      "target": "partner-analytics-accounts",
+      "text": "Accounts shows the partner accounts by status, tier and owner. Check the No AE yet tile: those accounts are waiting for someone to take them.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-analytics-meetings",
+      "text": "Meetings counts real calendar meetings with partners. Each one counts for the deal's AE, else the partner account's AE; one nobody owns shows as Unassigned.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "partner-analytics-by-ae",
+      "text": "Deals splits the open partner deals by AE and by early talks, pilot and agreement, and signed. The Stuck column counts deals past their stage's stall limit.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "partner-analytics-stuck",
+      "text": "Open the Stuck deals list to see which deal has sat too long, at which stage and for how many business days. The limits are the ones in Settings, Pipeline.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v5.30-p-funnel",
+  "version": "v5.30-p-funnel",
+  "duration_min": 2
+}

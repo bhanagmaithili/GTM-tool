@@ -2705,6 +2705,73 @@
         "title": "AccountsAnswer",
         "type": "object"
       },
+      "AccountsSection": {
+        "properties": {
+          "added": {
+            "description": "Added in the window.",
+            "title": "Added",
+            "type": "integer"
+          },
+          "by_ae": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Ae",
+            "type": "array"
+          },
+          "by_sdr": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Sdr",
+            "type": "array"
+          },
+          "by_status": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Status",
+            "type": "array"
+          },
+          "by_tier": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Tier",
+            "type": "array"
+          },
+          "total": {
+            "description": "Partner accounts now.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "with_open_deal": {
+            "title": "With Open Deal",
+            "type": "integer"
+          },
+          "without_ae": {
+            "title": "Without Ae",
+            "type": "integer"
+          },
+          "without_sdr": {
+            "title": "Without Sdr",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "added",
+          "with_open_deal",
+          "without_ae",
+          "without_sdr",
+          "by_status",
+          "by_tier",
+          "by_ae",
+          "by_sdr"
+        ],
+        "title": "AccountsSection",
+        "type": "object"
+      },
       "ActionDecision": {
         "properties": {
           "error": {
@@ -11064,6 +11131,29 @@
         "title": "CostLine",
         "type": "object"
       },
+      "Count": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "Count",
+        "type": "object"
+      },
       "CreditedDeal": {
         "properties": {
           "arr": {
@@ -14016,6 +14106,54 @@
         "title": "DealOutcome",
         "type": "object"
       },
+      "DealRep": {
+        "properties": {
+          "closed": {
+            "default": 0,
+            "title": "Closed",
+            "type": "integer"
+          },
+          "early": {
+            "default": 0,
+            "title": "Early",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "open_value": {
+            "default": 0.0,
+            "title": "Open Value",
+            "type": "number"
+          },
+          "pilot": {
+            "default": 0,
+            "title": "Pilot",
+            "type": "integer"
+          },
+          "signed": {
+            "default": 0,
+            "title": "Signed",
+            "type": "integer"
+          },
+          "stuck": {
+            "default": 0,
+            "title": "Stuck",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "DealRep",
+        "type": "object"
+      },
       "DealsAnswer": {
         "properties": {
           "by_ae": {
@@ -14102,6 +14240,62 @@
           "first_meetings_marked"
         ],
         "title": "DealsAnswer",
+        "type": "object"
+      },
+      "DealsSection": {
+        "properties": {
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/DealRep"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "cycle": {
+            "items": {
+              "$ref": "#/components/schemas/StageCycle"
+            },
+            "title": "Cycle",
+            "type": "array"
+          },
+          "groups": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The stage groups the rep columns follow, from the partner funnel settings.",
+            "title": "Groups",
+            "type": "object"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "open_value": {
+            "title": "Open Value",
+            "type": "number"
+          },
+          "stuck": {
+            "title": "Stuck",
+            "type": "integer"
+          },
+          "stuck_deals": {
+            "items": {
+              "$ref": "#/components/schemas/StuckDeal"
+            },
+            "title": "Stuck Deals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "open",
+          "open_value",
+          "stuck",
+          "by_rep",
+          "cycle",
+          "stuck_deals",
+          "groups"
+        ],
+        "title": "DealsSection",
         "type": "object"
       },
       "Decline": {
@@ -30325,6 +30519,44 @@
         "title": "MeetingLevel",
         "type": "object"
       },
+      "MeetingLine": {
+        "properties": {
+          "booked": {
+            "default": 0,
+            "title": "Booked",
+            "type": "integer"
+          },
+          "held": {
+            "default": 0,
+            "title": "Held",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "no_show": {
+            "default": 0,
+            "title": "No Show",
+            "type": "integer"
+          },
+          "upcoming": {
+            "default": 0,
+            "title": "Upcoming",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "MeetingLine",
+        "type": "object"
+      },
       "MeetingList": {
         "properties": {
           "counts": {
@@ -31109,6 +31341,49 @@
           "can_add_notes"
         ],
         "title": "MeetingView",
+        "type": "object"
+      },
+      "MeetingsSection": {
+        "properties": {
+          "booked": {
+            "description": "Calendar meetings scheduled in the window, not cancelled.",
+            "title": "Booked",
+            "type": "integer"
+          },
+          "by_ae": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingLine"
+            },
+            "title": "By Ae",
+            "type": "array"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "no_show": {
+            "title": "No Show",
+            "type": "integer"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "upcoming": {
+            "description": "Scheduled after today, in the window.",
+            "title": "Upcoming",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "booked",
+          "held",
+          "no_show",
+          "upcoming",
+          "unassigned",
+          "by_ae"
+        ],
+        "title": "MeetingsSection",
         "type": "object"
       },
       "MemberPresence": {
@@ -34593,6 +34868,88 @@
         "title": "Outcomes",
         "type": "object"
       },
+      "OutreachLine": {
+        "properties": {
+          "connected": {
+            "default": 0,
+            "title": "Connected",
+            "type": "integer"
+          },
+          "dials": {
+            "default": 0,
+            "title": "Dials",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "negative": {
+            "default": 0,
+            "title": "Negative",
+            "type": "integer"
+          },
+          "positive": {
+            "default": 0,
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replies": {
+            "default": 0,
+            "title": "Replies",
+            "type": "integer"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "OutreachLine",
+        "type": "object"
+      },
+      "OutreachSection": {
+        "properties": {
+          "by_channel": {
+            "items": {
+              "$ref": "#/components/schemas/OutreachLine"
+            },
+            "title": "By Channel",
+            "type": "array"
+          },
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/OutreachLine"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "campaigns": {
+            "description": "Partner campaigns with something in the window.",
+            "title": "Campaigns",
+            "type": "integer"
+          },
+          "total": {
+            "$ref": "#/components/schemas/OutreachLine"
+          }
+        },
+        "required": [
+          "total",
+          "by_channel",
+          "by_rep",
+          "campaigns"
+        ],
+        "title": "OutreachSection",
+        "type": "object"
+      },
       "OutreachSettingsChange": {
         "description": "What a save changes: only the fields sent are stored, so a value nobody edited (a cap, the ramp) is never written or\npinned to today's default. Each has OutreachSettings' own limits.",
         "properties": {
@@ -35992,6 +36349,39 @@
           "ae"
         ],
         "title": "PartnerDealRef",
+        "type": "object"
+      },
+      "PartnerFunnelAnswer": {
+        "properties": {
+          "accounts": {
+            "$ref": "#/components/schemas/AccountsSection"
+          },
+          "deals": {
+            "$ref": "#/components/schemas/DealsSection"
+          },
+          "meetings": {
+            "$ref": "#/components/schemas/MeetingsSection"
+          },
+          "outreach": {
+            "$ref": "#/components/schemas/OutreachSection"
+          },
+          "prospecting": {
+            "$ref": "#/components/schemas/ProspectingSection"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "accounts",
+          "prospecting",
+          "outreach",
+          "meetings",
+          "deals"
+        ],
+        "title": "PartnerFunnelAnswer",
         "type": "object"
       },
       "PartnerImportDryRun": {
@@ -42849,6 +43239,71 @@
           "export_31_oct"
         ],
         "title": "ProspectingEstimate",
+        "type": "object"
+      },
+      "ProspectingSection": {
+        "properties": {
+          "accounts_with_people": {
+            "title": "Accounts With People",
+            "type": "integer"
+          },
+          "accounts_without_people": {
+            "title": "Accounts Without People",
+            "type": "integer"
+          },
+          "do_not_contact": {
+            "title": "Do Not Contact",
+            "type": "integer"
+          },
+          "found": {
+            "description": "Found in the window.",
+            "title": "Found",
+            "type": "integer"
+          },
+          "found_approved": {
+            "title": "Found Approved",
+            "type": "integer"
+          },
+          "found_rejected": {
+            "title": "Found Rejected",
+            "type": "integer"
+          },
+          "found_waiting": {
+            "title": "Found Waiting",
+            "type": "integer"
+          },
+          "people": {
+            "description": "People at partner accounts now.",
+            "title": "People",
+            "type": "integer"
+          },
+          "with_email": {
+            "title": "With Email",
+            "type": "integer"
+          },
+          "with_linkedin": {
+            "title": "With Linkedin",
+            "type": "integer"
+          },
+          "with_phone": {
+            "title": "With Phone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "found",
+          "found_waiting",
+          "found_approved",
+          "found_rejected",
+          "accounts_with_people",
+          "accounts_without_people",
+          "with_email",
+          "with_phone",
+          "with_linkedin",
+          "do_not_contact"
+        ],
+        "title": "ProspectingSection",
         "type": "object"
       },
       "ProviderOrder": {
@@ -54606,6 +55061,40 @@
         "title": "StageCount",
         "type": "object"
       },
+      "StageCycle": {
+        "properties": {
+          "average_days": {
+            "title": "Average Days",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "median_days": {
+            "title": "Median Days",
+            "type": "number"
+          },
+          "moves": {
+            "description": "Deals that left it in the window.",
+            "title": "Moves",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "moves",
+          "median_days",
+          "average_days"
+        ],
+        "title": "StageCycle",
+        "type": "object"
+      },
       "StageNoteView": {
         "properties": {
           "author": {
@@ -56506,6 +56995,62 @@
           "ids"
         ],
         "title": "StepsSendNow",
+        "type": "object"
+      },
+      "StuckDeal": {
+        "properties": {
+          "days": {
+            "description": "Business days at the stage.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "value": {
+            "default": 0.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deal_id",
+          "name",
+          "stage",
+          "label",
+          "days",
+          "limit"
+        ],
+        "title": "StuckDeal",
         "type": "object"
       },
       "SuggestedTime": {
@@ -68429,6 +68974,54 @@
           }
         },
         "summary": "Get Analytics Partners",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/partners/funnel": {
+      "get": {
+        "description": "Partnerships' whole funnel in order: accounts, prospecting, outreach, meetings and deals (per AE, cycle time, stuck). Partner rows only.",
+        "operationId": "get_analytics_partner_funnel",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerFunnelAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Partner Funnel",
         "tags": [
           "analytics"
         ]
