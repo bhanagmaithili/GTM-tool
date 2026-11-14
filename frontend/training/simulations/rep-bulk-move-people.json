@@ -40,7 +40,7 @@
     {
       "id": "s3",
       "route": "/sequences",
-      "text": "Move to another sequence lets you pick a live sequence. Before anything changes it shows how many will move and who stays, each with the reason, for example someone marked do not contact.",
+      "text": "Move to another sequence lets you pick a live sequence. Before anything changes it shows how many will move and who stays, each with the reason, for example someone marked do not contact or opted out. A cool-down or a teammate's recent touch does not hold a move, because you are already working them.",
       "action": "next"
     },
     {

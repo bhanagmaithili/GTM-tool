@@ -2071,7 +2071,7 @@ export const useCheckEnrollment = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.
+ * Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep, or by job title.
  * @summary List Sequence People
  */
 export const getListSequencePeopleUrl = (sequenceId: string,

@@ -9,18 +9,21 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
+from gtm.modules.prospects.designation import clause as designation_clause
 
 
 MAX_ADD = 500
 MAX_ACCOUNTS = 5000
 
-_contacts = table("contacts", column("id", UUID), column("company_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("title"))
 _enrollments = table("enrollments", column("contact_id", UUID), column("status"))
 
 
 class CampaignPeopleIn(BaseModel):
     account_ids: list[uuid.UUID] = Field(max_length=MAX_ACCOUNTS)
     only_free: bool = Field(default=False, description="Leave out anyone who is or ever was in a sequence.")
+    designation: list[str] = Field(default=[], description="Only people whose job title is one of these (any case).")
+    designation_contains: str | None = Field(default=None, max_length=100, description="Only people whose title has these words.")
 
 
 class CampaignPeople(BaseModel):
@@ -34,6 +37,8 @@ class CampaignPeople(BaseModel):
 async def campaign_people(session: AsyncSession, body: CampaignPeopleIn) -> CampaignPeople:
     ids = list(dict.fromkeys(body.account_ids))
     where = [_contacts.c.company_id.in_(ids), _contacts.c.company_id.not_in(gone.accounts())]
+    if (title := designation_clause(_contacts.c.title, body.designation, body.designation_contains)) is not None:
+        where.append(title)
     if body.only_free:
         where.append(~exists().where(_enrollments.c.contact_id == _contacts.c.id))
     people = select(_contacts.c.id, _contacts.c.company_id).where(*where).subquery()

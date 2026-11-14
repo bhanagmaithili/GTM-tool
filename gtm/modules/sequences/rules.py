@@ -48,10 +48,10 @@ MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
 TOUCHES = ("email", "call", "linkedin", "whatsapp")
 # An AE or admin chose to add someone past a blocker: the word on their timeline and in the access log.
 OVERRIDE = stops.OVERRIDE
-# What wouldn't hold someone who is only being moved from one sequence to another by the rep already working them. One switch, off until Rakesh
-# answers (proposed 14 Nov 2026): empty means a move is held by everything a new enrolment is; MOVE_PASSES_PROPOSED is what it would pass.
+# What doesn't hold someone who is only being moved from one sequence to another by the rep already working them: a cool-down and a teammate's
+# recent touch (Rakesh's yes, 14 Nov 2026, relayed by CRM Agent). Everything else that holds a new enrolment holds a move. Empty turns it off.
 MOVE_PASSES_PROPOSED = frozenset({"cooldown", "teammate"})
-MOVE_PASSES: frozenset[str] = frozenset()
+MOVE_PASSES: frozenset[str] = MOVE_PASSES_PROPOSED
 SET_ASIDE = "set_aside"
 COOLDOWN = "cooldown"
 # A whole account that shouldn't be contacted. Set aside like not a fit, but nobody can override it, as with a person marked do not contact.

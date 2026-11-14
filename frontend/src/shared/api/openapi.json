@@ -8700,6 +8700,28 @@
             "title": "Account Ids",
             "type": "array"
           },
+          "designation": {
+            "default": [],
+            "description": "Only people whose job title is one of these (any case).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Designation",
+            "type": "array"
+          },
+          "designation_contains": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only people whose title has these words.",
+            "title": "Designation Contains"
+          },
           "only_free": {
             "default": false,
             "description": "Leave out anyone who is or ever was in a sequence.",
@@ -13920,6 +13942,24 @@
           "at"
         ],
         "title": "DeliveryItem",
+        "type": "object"
+      },
+      "DesignationOption": {
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "people"
+        ],
+        "title": "DesignationOption",
         "type": "object"
       },
       "DiagLine": {
@@ -58660,6 +58700,83 @@
         "title": "WindowsChange",
         "type": "object"
       },
+      "WorkZone": {
+        "description": "Where you work: your nightly batch of drafts is written after 01:00 in this zone, and your daily sending room turns over at its midnight.",
+        "properties": {
+          "friendly": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkZoneOption"
+            },
+            "title": "Friendly",
+            "type": "array"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "work_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA name such as America/Los_Angeles; null while unset, which follows the workspace's zone.",
+            "title": "Work Timezone"
+          },
+          "workspace_timezone": {
+            "default": "UTC",
+            "description": "The zone used while yours is unset.",
+            "title": "Workspace Timezone",
+            "type": "string"
+          }
+        },
+        "title": "WorkZone",
+        "type": "object"
+      },
+      "WorkZoneOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "WorkZoneOption",
+        "type": "object"
+      },
+      "WorkZoneWrite": {
+        "properties": {
+          "work_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA name, or null to clear it.",
+            "title": "Work Timezone"
+          }
+        },
+        "title": "WorkZoneWrite",
+        "type": "object"
+      },
       "WorkingHours": {
         "properties": {
           "days": {
@@ -59770,6 +59887,40 @@
             }
           },
           {
+            "description": "Accounts with a person whose job title is exactly one of these (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Accounts with a person whose job title is exactly one of these (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
+            }
+          },
+          {
             "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
             "in": "query",
             "name": "outreach",
@@ -60447,6 +60598,40 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "Accounts with a person whose job title is exactly one of these (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Accounts with a person whose job title is exactly one of these (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {
@@ -61269,6 +61454,40 @@
             }
           },
           {
+            "description": "Accounts with a person whose job title is exactly one of these (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Accounts with a person whose job title is exactly one of these (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
+            }
+          },
+          {
             "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
             "in": "query",
             "name": "outreach",
@@ -61861,6 +62080,40 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "Accounts with a person whose job title is exactly one of these (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Accounts with a person whose job title is exactly one of these (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {
@@ -75118,6 +75371,68 @@
         ]
       }
     },
+    "/api/v2/me/work-timezone": {
+      "get": {
+        "description": "Your work time zone, with the choices the selector offers.",
+        "operationId": "get_work_timezone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkZone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Work Timezone",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "description": "Saved until you change it. Null clears it, back to the workspace's zone. Viewing as someone never changes their setting.",
+        "operationId": "set_work_timezone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkZoneWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkZone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Work Timezone",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v2/meddpicc/pending": {
       "get": {
         "description": "An AE's deals whose MEDDPICC is behind their stage (yours when no one's named), as the morning reminder lists them.",
@@ -83347,6 +83662,40 @@
             }
           },
           {
+            "description": "Job titles, exactly (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Job titles, exactly (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
+            }
+          },
+          {
             "description": "Buying role, or none.",
             "in": "query",
             "name": "role",
@@ -84079,6 +84428,94 @@
         ]
       }
     },
+    "/api/v2/prospects/designations": {
+      "get": {
+        "description": "The job titles people have, each with how many, for the Designation filter.",
+        "operationId": "list_designations",
+        "parameters": [
+          {
+            "description": "Words in the title; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the title; VP, SVP and EVP read as vice president.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only people in this sequence.",
+            "in": "query",
+            "name": "sequence_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people in this sequence.",
+              "title": "Sequence Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DesignationOption"
+                  },
+                  "title": "Response List Designations",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Designations",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/fix-contacts": {
       "post": {
         "description": "Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time.",
@@ -84345,6 +84782,40 @@
               },
               "title": "Persona",
               "type": "array"
+            }
+          },
+          {
+            "description": "Job titles, exactly (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Job titles, exactly (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {
@@ -84932,6 +85403,40 @@
               },
               "title": "Persona",
               "type": "array"
+            }
+          },
+          {
+            "description": "Job titles, exactly (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Job titles, exactly (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {
@@ -85567,6 +86072,40 @@
               },
               "title": "Persona",
               "type": "array"
+            }
+          },
+          {
+            "description": "Job titles, exactly (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Job titles, exactly (any case).",
+              "items": {
+                "type": "string"
+              },
+              "title": "Designation",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {
@@ -87027,6 +87566,46 @@
               "title": "Scope",
               "type": "string"
             }
+          },
+          {
+            "description": "Only sequences with someone whose job title is one of these (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sequences with someone whose job title is one of these (any case).",
+              "title": "Designation"
+            }
+          },
+          {
+            "description": "Only sequences with someone whose title has these words.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only sequences with someone whose title has these words.",
+              "title": "Designation Contains"
+            }
           }
         ],
         "responses": {
@@ -88201,7 +88780,7 @@
     },
     "/api/v2/sequences/{sequence_id}/people": {
       "get": {
-        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.",
+        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep, or by job title.",
         "operationId": "list_sequence_people",
         "parameters": [
           {
@@ -88341,6 +88920,46 @@
               ],
               "description": "Only people still in the campaign with no phone, or no LinkedIn address.",
               "title": "Missing"
+            }
+          },
+          {
+            "description": "Only people with one of these job titles (any case).",
+            "in": "query",
+            "name": "designation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people with one of these job titles (any case).",
+              "title": "Designation"
+            }
+          },
+          {
+            "description": "Only people whose title has these words; VP, SVP and EVP read as vice president.",
+            "in": "query",
+            "name": "designation_contains",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people whose title has these words; VP, SVP and EVP read as vice president.",
+              "title": "Designation Contains"
             }
           },
           {

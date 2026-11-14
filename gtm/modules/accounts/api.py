@@ -103,6 +103,8 @@ async def account_filters(
     researched: bool | None = None,
     domain_unresolved: bool | None = None,
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
+    designation: Annotated[list[str], Query(description="Accounts with a person whose job title is exactly one of these (any case).")] = [],
+    designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
     drill: Annotated[str | None, Query(description="A figure on My numbers: the accounts behind it (see analytics/drill.py).")] = None,
@@ -141,6 +143,8 @@ async def account_filters(
         domain_unresolved=domain_unresolved,
         open_deal=open_deal,
         outreach=outreach,
+        designations=tuple(designation),
+        designation_contains=designation_contains,
         set_aside=set_aside,
     )
 

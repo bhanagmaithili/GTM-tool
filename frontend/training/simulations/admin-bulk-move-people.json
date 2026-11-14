@@ -38,7 +38,7 @@
     {
       "id": "s3",
       "route": "/sequences",
-      "text": "A move shows first who will move and who stays, with the reason. Each person moved is taken out here, never counted as finished, and starts the other sequence at step 1 with the same rep sending as before. No daily limit changes: in a reviewed campaign they wait for room in that rep's day.",
+      "text": "A move shows first who will move and who stays, with the reason. A cool-down or a teammate's recent touch does not hold a move; do not contact, an opt-out and the other blockers still do. Each person moved is taken out here, never counted as finished, and starts the other sequence at step 1 with the same rep sending as before. No daily limit changes: in a reviewed campaign they wait for room in that rep's day.",
       "action": "next"
     },
     {

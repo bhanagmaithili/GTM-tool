@@ -177,6 +177,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
         <AccountsEnrollDialog
           accountIds={enrolling}
           onlyFree={exportParams.outreach === "people_free"}
+          designation={{ titles: exportParams.designation ?? [], contains: exportParams.designation_contains ?? "" }}
           onClose={() => setEnrolling(null)}
           onDone={() => {
             selection.clear();

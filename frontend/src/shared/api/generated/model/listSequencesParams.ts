@@ -8,4 +8,12 @@ import type { ListSequencesScope } from './listSequencesScope';
 
 export type ListSequencesParams = {
 scope?: ListSequencesScope;
+/**
+ * Only sequences with someone whose job title is one of these (any case).
+ */
+designation?: string[] | null;
+/**
+ * Only sequences with someone whose title has these words.
+ */
+designation_contains?: string | null;
 };

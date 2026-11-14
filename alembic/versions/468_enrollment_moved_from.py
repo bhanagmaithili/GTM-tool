@@ -1,7 +1,7 @@
 """Take out or move several people at once on a sequence's People tab (14 Nov).
 
-Revision ID: 465
-Revises: 464
+Revision ID: 468
+Revises: 467
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R5): on the People tab select several people; Take out, or Move to another sequence; moved people start the new sequence at
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "465"
-down_revision = "464"
+revision = "468"
+down_revision = "467"
 branch_labels = None
 depends_on = None
 
@@ -25,7 +25,8 @@ VERSION = "v5.12-bulk-move"
 _REP = (
     "On a sequence's People tab you can now tick several people, or everyone who matches your filters, and take them out or move them to another sequence "
     "in one go. Someone moved is taken out of this sequence (never counted as finished) and starts the other one at step 1, with the same rep sending. "
-    "Before you confirm a move you see who will move and who stays, with the reason. In a campaign where emails are reviewed, moved people wait for room "
+    "Before you confirm a move you see who will move and who stays, with the reason. A cool-down or a teammate's recent touch does not hold a move, because "
+    "you are already working them; do not contact, an opt-out and the other blockers still do. In a campaign where emails are reviewed, moved people wait for room "
     "in the rep's day like anyone new."
 )
 _ADMIN = _REP + " As an admin you can do this for any rep's people; each bulk action is in the access log."

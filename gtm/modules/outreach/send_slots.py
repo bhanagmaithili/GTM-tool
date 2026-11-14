@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.me import work_zone
 from gtm.modules.outreach import actions, capacity
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
@@ -47,7 +48,7 @@ def _label(moment: datetime, zone: ZoneInfo) -> str:
 
 
 async def _scheduled_per_day(session: AsyncSession, rep_id: uuid.UUID, now: datetime, workspace_zone: ZoneInfo) -> dict[date, int]:
-    """The emails already approved to go on each day, by the day on the workspace's clock, which is how the inbox limits count."""
+    """The emails already approved to go on each day, by the day on the rep's clock (their work zone, else the workspace's)."""
     due = func.coalesce(_d.send_after, _d.scheduled_for)
     rows = (await session.scalars(
         select(due).join(_e, _e.id == _d.enrollment_id).where(_e.sender_id == rep_id, _d.channel.in_(("email", "reply_email")), _d.status.in_(("approved", "scheduled")), _d.sent_at.is_(None), due >= now - timedelta(days=1))
@@ -62,8 +63,9 @@ async def _scheduled_per_day(session: AsyncSession, rep_id: uuid.UUID, now: date
 async def _suggest(session: AsyncSession, rep_id: uuid.UUID, theirs: str | None, sequence: SequenceRecord | None, your_zone: str | None, now: datetime, *, counted: bool) -> SendSlots:
     """The same suggestions for any email: ``counted`` is whether the rep's outreach inboxes carry it, and so whether their daily limits apply."""
     conf = await engine.settings(session)
-    workspace_zone = timing.zone(conf.get("workspace_timezone"))
     fallback = conf.get("workspace_timezone") or "UTC"
+    # A rep's inbox room turns over at midnight in their work zone when they have set one, else the workspace's.
+    workspace_zone = timing.zone(await work_zone.of_rep(session, rep_id), fallback)
     zone, yours = timing.zone(theirs, your_zone or fallback), timing.zone(your_zone, fallback)
     window = engine.window_of(conf, sequence, theirs or your_zone)
     limit = await capacity.daily_capacity(session, rep_id, conf, now) if counted else 1_000_000

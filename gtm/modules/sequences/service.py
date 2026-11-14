@@ -8,10 +8,12 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
+from gtm.modules.prospects.designation import clause as designation_clause
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.merge import unknown_fields
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord, VersionRecord
 from gtm.modules.sequences.schemas import (
@@ -163,11 +165,14 @@ async def summaries(session: AsyncSession, actor: Actor, sequences: list[Sequenc
     return out
 
 
-async def list_sequences(session: AsyncSession, actor: Actor, scope: str) -> list[SequenceSummary]:
+async def list_sequences(session: AsyncSession, actor: Actor, scope: str, designation: list[str] | None = None, designation_contains: str | None = None) -> list[SequenceSummary]:
     query = select(SequenceRecord).where(visible(actor) if not actor.is_admin else workspace.mine(SequenceRecord.workspace))
     query = query.where(SequenceRecord.status == "archived") if scope == "archived" else query.where(SequenceRecord.status != "archived")
     if scope == "mine":
         query = query.where(SequenceRecord.owner_id == actor.user_id)
+    if (title := designation_clause(ProspectRecord.title, designation or (), designation_contains)) is not None:
+        # Sequences that have, or had, at least one person with that job title.
+        query = query.where(exists().where(EnrollmentRecord.sequence_id == SequenceRecord.id, ProspectRecord.id == EnrollmentRecord.contact_id, title, gone.not_gone(EnrollmentRecord.contact_id)))
     return await summaries(session, actor, list((await session.scalars(query.order_by(SequenceRecord.updated_at.desc()))).all()))
 
 

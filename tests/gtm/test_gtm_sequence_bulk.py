@@ -82,7 +82,8 @@ async def test_a_move_takes_them_out_of_the_old_one_and_starts_step_one_of_the_n
     assert (await db_session.scalar(select(AccessEventRecord).where(AccessEventRecord.action == bulk.MOVE))).summary == "Moved 1 people from First touch to Second look"
 
 
-async def test_until_the_switch_is_on_a_cool_down_holds_a_move_like_any_enrolment(db_session):
+async def test_with_the_switch_off_a_cool_down_holds_a_move_like_any_enrolment(db_session, monkeypatch):
+    monkeypatch.setattr(rules, "MOVE_PASSES", frozenset())
     rep, company, old, new = await _two_campaigns(db_session)
     cooling = await person(db_session, rep, company, "Dana")
     was = await enrolled(db_session, rep, old, cooling)
@@ -95,8 +96,7 @@ async def test_until_the_switch_is_on_a_cool_down_holds_a_move_like_any_enrolmen
     assert (await _fresh(db_session, was.id)).status == was.status and await _in(db_session, cooling, new) is None
 
 
-async def test_with_the_switch_on_a_cool_down_does_not_hold_a_move_but_a_do_not_contact_does_and_they_stay_untouched(db_session, monkeypatch):
-    monkeypatch.setattr(rules, "MOVE_PASSES", rules.MOVE_PASSES_PROPOSED)
+async def test_a_cool_down_does_not_hold_a_move_but_a_do_not_contact_does_and_they_stay_untouched(db_session):
     rep, company, old, new = await _two_campaigns(db_session)
     cooling, opted = await person(db_session, rep, company, "Dana"), await person(db_session, rep, company, "Mo")
     rows = [await enrolled(db_session, rep, old, who) for who in (cooling, opted)]
@@ -162,3 +162,33 @@ async def test_people_enrolled_together_who_move_together_stay_together(db_sessi
     first, second = await _in(db_session, people[0], new), await _in(db_session, people[1], new)
     assert first.group_id is not None and first.group_id == second.group_id and first.group_id != rows[0].id
     assert (await _fresh(db_session, rows[2].id)).status == rows[2].status
+
+
+@pytest.mark.parametrize("field,value", [("do_not_contact", True), ("sequence_status", "unsubscribed"), ("instantly_status", "unsubscribed"), ("call_disposition", "do_not_contact_dnc")])
+async def test_what_the_person_asked_for_still_blocks_a_move(db_session, field, value):
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana = await person(db_session, rep, company, "Dana")
+    was = await enrolled(db_session, rep, old, dana)
+    setattr(await db_session.get(ProspectRecord, dana), field, value)
+    await db_session.flush()
+
+    check = await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+    result = await bulk.move(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+
+    assert check.done == 0 and result.done == 0 and result.left[0].reason
+    assert (await _fresh(db_session, was.id)).status == was.status and await _in(db_session, dana, new) is None
+
+
+async def test_a_bounced_address_moves_only_where_a_new_enrolment_could_go(db_session):
+    """A bounce follows the enrol rule unchanged: a reviewed campaign takes them and skips its email steps; the move adds no pass for it."""
+    rep, company, old, new = await _two_campaigns(db_session)
+    dana, mo = await person(db_session, rep, company, "Dana"), await person(db_session, rep, company, "Mo")
+    was = await enrolled(db_session, rep, old, dana)
+    (await db_session.get(ProspectRecord, dana)).sequence_status = "bounced"
+    (await db_session.get(ProspectRecord, mo)).sequence_status = "bounced"
+    await db_session.flush()
+    from gtm.modules.sequences import enroll
+
+    fresh = (await enroll.check(db_session, rep, new, [mo]))[0]
+    moved = await bulk.move_check(db_session, rep, old, PeopleMoveIn(enrollment_ids=[was.id], to_sequence_id=new))
+    assert (moved.done == 1) == fresh.ok
