@@ -123,11 +123,23 @@ async def test_an_empty_piece_or_a_failed_run_holds_the_draft_with_the_gap_showi
     assert "placeholder" in (await page.card_of(db_session, draft.id)).message_check.stops[0]
     with pytest.raises(Unprocessable, match="placeholder"):
         await actions.approve(db_session, rep, draft.id, soon())
-    draft.subject, kept = "{{title}} and go-lives", draft.body
-    draft.body = "Hi Dana, worth a call?"
-    assert "subject still has a placeholder" in actions._approvable(draft, None)
-    draft.subject, draft.body = "Acme and go-lives", kept
+
     assert await pieces.plan(db_session, soon(), allowed=True) == 0
+
+
+@pytest.mark.parametrize("subject,body,said", [
+    ("Acme and go-lives", "Hi Dana,\n\nSee you soon, [Name].\n\nWorth a call?", "It still has a placeholder in it: [Name]"),
+    ("Acme and go-lives", "Hi Dana,\n\nSee you on {{meeting_date}}.\n\nWorth a call?", "It still has a placeholder in it: {{meeting_date}}"),
+    ("{{title}} and go-lives", "Hi Dana,\n\nSee you soon, [Name].\n\nWorth a call?", "It still has a placeholder in it: [Name]"),
+    ("{{title}} and go-lives", "Hi Dana,\n\nIs go-live speed on your list this year?\n\nWorth a call?", "The subject still has a placeholder in double braces"),
+])  # fmt: skip
+async def test_the_existing_placeholder_stop_keeps_its_words_and_the_new_one_only_adds_the_subject(db_session, subject, body, said):
+    rep, _contact, _sequence, draft = await scene(db_session, step=StepIn(kind="email", ai_draft=False, subject="Acme and go-lives", body="Hi {{first_name}}, worth a call?"))
+    draft.subject, draft.body, draft.edited = subject, body, True
+    await db_session.flush()
+    with pytest.raises(Unprocessable) as stopped:
+        await actions.approve(db_session, rep, draft.id, soon())
+    assert said in str(stopped.value)
 
 
 async def test_a_run_that_never_started_holds_the_draft_too(db_session):

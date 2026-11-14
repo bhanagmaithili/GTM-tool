@@ -55,9 +55,6 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None, past
         return f"A connection note has to be under {CONNECT_NOTE_LIMIT} characters." if len(words) >= CONNECT_NOTE_LIMIT else None
     if not words:
         return "There's nothing to send yet. Regenerate it, or write your own."
-    # The body's own check (message_check) already stops a leftover {{...}}, an unwritten AI piece included. A subject isn't read by it.
-    if "{{" in (draft.subject or ""):
-        return "The subject still has a placeholder in double braces. Fill that in first."
     if draft.channel in EMAIL_CHANNELS:
         if contact is None or not rules.can_be_emailed(contact, past_optout):
             return "Their email can't be sent to: it isn't graded A or B, it bounced, or it's at another company."
@@ -66,6 +63,12 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None, past
         if link_count(words) > MAX_LINKS:
             return "A campaign email can have one link at most."
     return None
+
+
+def _subject_gap(draft: OutreachDraftRecord) -> str | None:
+    """Asked last, after the message check, so no existing stop changes its words: that check stops a leftover {{...}} in the body, an unwritten
+    AI piece included, but it doesn't read the subject."""
+    return "The subject still has a placeholder in double braces. Fill that in first." if "{{" in (draft.subject or "") else None
 
 
 async def _reads_right(session: AsyncSession, draft: OutreachDraftRecord, now: datetime) -> str | None:
@@ -154,7 +157,7 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     # Not a fit or rejected (fit_hold): nothing goes to them, so it isn't approved at all. Pause or end the campaign instead.
     past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
-    if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now):
+    if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now) or _subject_gap(draft):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
     draft.send_after = later
@@ -173,7 +176,7 @@ async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, n
     skipped = []
     for draft in drafts:
         past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
-        reason = "Open it first." if draft.opened_at is None else await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now)
+        reason = "Open it first." if draft.opened_at is None else await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now) or _subject_gap(draft)
         if reason:
             skipped.append(BulkSkipped(id=draft.id, reason=reason))
             continue
