@@ -15,4 +15,5 @@ export interface StageCell {
   limit_days: StageCellLimitDays;
   past_limit: number;
   stage: string;
+  value?: number;
 }

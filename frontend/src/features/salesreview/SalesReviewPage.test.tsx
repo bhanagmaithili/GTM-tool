@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,10 +24,15 @@ vi.mock("@/shared/api/generated/sales-review/sales-review", () => ({
         unmatched: true,
         client: false,
         reviewed: false,
+        group: "likely",
       },
     ],
     isLoading: false,
   }),
+  usePastReviews: () => ({ data: [] }),
+  useGetReviewSession: () => ({ data: undefined }),
+  useRememberUsualMeeting: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddItem: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useStartReview: () => ({
     mutate: (_: unknown, options: { onSuccess: (value: unknown) => void }) =>
       options.onSuccess({
@@ -136,8 +141,35 @@ const review = {
     {
       ae: { id: "u1", name: "Ada" },
       deals: 2,
+      value: 100000,
       past_limit: 1,
       moved: 1,
+      items: [
+        {
+          id: "d1",
+          name: "Late Co - Beacon",
+          account: "Late Co",
+          stage: "poc_wip",
+          stage_label: "POC WIP",
+          value: 60000,
+          currency: "USD",
+          days_in_stage: 30,
+          past_limit: true,
+          next_step: "Send the SOW",
+        },
+        {
+          id: "d2",
+          name: "Fresh Co - Beacon",
+          account: "Fresh Co",
+          stage: "poc_wip",
+          stage_label: "POC WIP",
+          value: 40000,
+          currency: "USD",
+          days_in_stage: 3,
+          past_limit: false,
+          next_step: null,
+        },
+      ],
       stages: [
         {
           stage: "poc_wip",
@@ -146,6 +178,7 @@ const review = {
           avg_days: 17,
           limit_days: 20,
           past_limit: 1,
+          value: 100000,
         },
       ],
     },
@@ -231,5 +264,27 @@ describe("the weekly sales review", () => {
     expect(screen.getByDisplayValue("Send the pricing")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(screen.getByText("approved")).toBeInTheDocument();
+  });
+
+  it("shows the rest of the pipeline as a table with totals and opens an AE's deals", () => {
+    show();
+    const table = screen
+      .getByText("Open deals")
+      .closest("table") as HTMLElement;
+    expect(within(table).getByText("Total")).toBeInTheDocument();
+    expect(screen.queryByText("Send the SOW")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Show deals of Ada/ }));
+    expect(screen.getByText("Late Co - Beacon")).toBeInTheDocument();
+    expect(screen.getByText("Send the SOW")).toBeInTheDocument();
+    expect(screen.getByText("None set")).toBeInTheDocument();
+  });
+
+  it("adds an action item from the page without picking a note", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /Add action item/ }));
+    expect(screen.getByLabelText("Add action item")).toBeInTheDocument();
+    expect(
+      screen.getByText(/With a person picked it is approved now/),
+    ).toBeInTheDocument();
   });
 });

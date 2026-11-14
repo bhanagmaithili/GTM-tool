@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -49,6 +50,17 @@ class StartReview(BaseModel):
     note_id: uuid.UUID | None = None
     pasted: str | None = None
     title: str | None = None
+    blank: bool = False
+
+
+class NewItem(BaseModel):
+    text: str
+    owner_user_id: uuid.UUID | None = None
+    due_on: date | None = None
+
+
+class Usual(BaseModel):
+    note_id: uuid.UUID | None = None
 
 
 class Decision(BaseModel):
@@ -60,13 +72,31 @@ class Decision(BaseModel):
 @router.get("/notes/recent", response_model=list[actions.NoteChoice])
 async def get_review_notes(session: DbSession, actor: Reviewer) -> list[actions.NoteChoice]:
     """The notes of the last two weeks to pick the review meeting from: ones with no meeting first, a call a client joined last."""
-    return await actions.candidates(session)
+    return await actions.candidates(session, actor)
 
 
 @router.post("/sessions", response_model=actions.SessionView)
 async def start_review(body: StartReview, session: DbSession, actor: Reviewer) -> actions.SessionView:
     """Read the action items out of a note, or notes pasted here, as suggestions. Nobody is told and no task is made until each is approved."""
-    return await actions.start(session, actor, note_id=body.note_id, pasted=body.pasted, title=body.title)
+    return await actions.start(session, actor, note_id=body.note_id, pasted=body.pasted, title=body.title, blank=body.blank)
+
+
+@router.put("/notes/usual")
+async def remember_usual_meeting(body: Usual, session: DbSession, actor: Reviewer) -> dict[str, bool]:
+    """"Use meetings like this every week": remember the picked note's title so next week's matching note is on top; no note forgets it. Nothing runs by itself."""
+    return {"usual": await actions.remember_usual(session, actor, body.note_id)}
+
+
+@router.get("/reviews/past", response_model=list[actions.PastReview])
+async def past_reviews(session: DbSession, actor: Reviewer) -> list[actions.PastReview]:
+    """The reviews taken so far, newest first, to reopen one and add to it."""
+    return await actions.past(session)
+
+
+@router.post("/sessions/{session_id}/items", response_model=actions.ItemView)
+async def add_item(session_id: uuid.UUID, body: NewItem, session: DbSession, actor: Reviewer) -> actions.ItemView:
+    """Add an action item by hand: with an owner it is approved at once (task and bell); without, it waits as "no owner yet" and nothing is sent."""
+    return await actions.add(session, actor, session_id, text=body.text, owner_user_id=body.owner_user_id, due_on=body.due_on)
 
 
 @router.get("/sessions/{session_id}", response_model=actions.SessionView)

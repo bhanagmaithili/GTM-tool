@@ -132,6 +132,7 @@ export function ActivitySheet({ drill, scope, onClose }: { drill: ActivityDrill;
                   ) : null}
                   {row.ae_name ? <span>AE {row.ae_name}</span> : null}
                   {row.sdr_name ? <span>SDR {row.sdr_name}</span> : null}
+                  {row.credit_reason ? <span className="italic">{row.credit_reason}</span> : null}
                   {row.email_body ? (
                     <button type="button" className="text-fg hover:underline" onClick={() => setExpanded(expanded === row.id ? null : row.id)}>
                       {`${expanded === row.id ? "Hide" : "Show"} ${isCall(row) ? "note" : "email"}`}

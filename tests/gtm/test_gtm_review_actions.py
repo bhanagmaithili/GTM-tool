@@ -54,17 +54,52 @@ async def test_only_leaders_open_the_review_and_reps_see_nothing(api, db_session
     assert (await api.post(f"{BASE}/sessions", json={"pasted": NOTES}, headers=bearer(token_for(ada, "ae")))).status_code == 403
 
 
-async def test_the_picker_lists_recent_notes_once_with_unmatched_first_and_clients_last(api, db_session):
+async def test_the_picker_lists_only_calls_the_reviewer_was_in_the_review_first_and_unknown_guests_last(api, db_session):
     head, ada, _ = await _people(db_session)
+    await note(db_session, head, subject="Notes: Acme demo", hours_ago=5)
     await note(db_session, head, subject="Notes: Weekly sales review", hours_ago=3)
-    await note(db_session, ada, subject="Notes: Weekly sales review", hours_ago=2)  # the same call, filed twice
-    await note(db_session, head, subject="Notes: Acme demo", hours_ago=1, client_joined="yes")
+    await note(db_session, ada, subject="Notes: Weekly sales review", hours_ago=2)  # the same call in Ada's mailbox: shown once
+    await note(db_session, ada, subject="Notes: Ada's one to one with Bo", hours_ago=2)  # not John's call, guests unknown
     await note(db_session, head, subject="Notes: Old one", hours_ago=24 * 20)
     await db_session.commit()
     rows = (await api.get(f"{BASE}/notes/recent", headers=bearer(token_for(head, "sales_head")))).json()
-    titles = [r["title"] for r in rows]
-    assert titles.count("Weekly sales review") == 1 and "Old one" not in titles
-    assert titles[-1] == "Acme demo" and rows[-1]["client"] is True
+    assert [(r["title"], r["group"]) for r in rows] == [("Weekly sales review", "likely"), ("Acme demo", "other"), ("Ada's one to one with Bo", "unsure")]
+
+
+async def test_a_picked_call_can_be_remembered_so_the_same_title_is_first_next_week_and_can_be_forgotten(api, db_session):
+    head, *_ = await _people(db_session)
+    chosen = await note(db_session, head, subject="Notes: Tuesday pipeline huddle", hours_ago=30)
+    await note(db_session, head, subject="Notes: Acme demo", hours_ago=2)
+    await db_session.commit()
+    who = bearer(token_for(head, "sales_head"))
+    assert (await api.put(f"{BASE}/notes/usual", json={"note_id": str(chosen)}, headers=who)).json() == {"usual": True}
+    later = await note(db_session, head, subject="Notes: Tuesday pipeline huddle", hours_ago=1)
+    await db_session.commit()
+    rows = (await api.get(f"{BASE}/notes/recent", headers=who)).json()
+    assert rows[0]["id"] == str(later) and rows[0]["group"] == "usual"
+    assert (await api.put(f"{BASE}/notes/usual", json={"note_id": None}, headers=who)).json() == {"usual": False}
+    assert (await api.get(f"{BASE}/notes/recent", headers=who)).json()[0]["group"] == "likely"
+
+
+async def test_an_action_item_typed_in_is_approved_at_once_with_an_owner_and_waits_without_one_and_past_reviews_list_it(api, db_session):
+    head, ada, _ = await _people(db_session)
+    await db_session.commit()
+    who = bearer(token_for(head, "sales_head"))
+    made = (await api.post(f"{BASE}/sessions", json={"blank": True}, headers=who)).json()
+    assert made["items"] == [] and made["source"] == "hand"
+    assert (await api.post(f"{BASE}/sessions", json={"blank": True}, headers=who)).json()["id"] == made["id"]  # this week's review, reopened
+    mine = await api.post(f"{BASE}/sessions/{made['id']}/items", json={"text": "Call Acme's CFO", "owner_user_id": str(ada), "due_on": "2026-11-20"}, headers=who)
+    assert mine.status_code == 200 and mine.json()["status"] == "approved" and mine.json()["added_by_hand"] is True
+    row = (await db_session.execute(text("SELECT assigned_to_id, due_at FROM tasks WHERE source = 'sales_review'"))).one()
+    assert row.assigned_to_id == ada and row.due_at.date().isoformat() == "2026-11-20"
+    assert await db_session.scalar(text("SELECT count(*) FROM notifications WHERE user_id = :u AND type = 'review_action'"), {"u": ada}) == 1
+    loose = (await api.post(f"{BASE}/sessions/{made['id']}/items", json={"text": "Think about pricing"}, headers=who)).json()
+    assert loose["status"] == "suggested" and loose["owner_user_id"] is None
+    assert await db_session.scalar(text("SELECT count(*) FROM tasks WHERE source = 'sales_review'")) == 1  # nothing sent for the one with no owner
+    assert (await api.post(f"{BASE}/sessions/{made['id']}/items", json={"text": "  "}, headers=who)).status_code == 422
+    past = (await api.get(f"{BASE}/reviews/past", headers=who)).json()
+    assert [(p["id"], p["items"], p["approved"], p["done"]) for p in past] == [(made["id"], 2, 1, 0)]
+    assert (await api.get(f"{BASE}/reviews/past", headers=bearer(token_for(ada, "ae")))).status_code == 403
 
 
 async def test_nothing_reaches_a_rep_until_a_leader_approves_and_then_one_task_and_one_bell(api, db_session):

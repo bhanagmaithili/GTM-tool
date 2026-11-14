@@ -1,11 +1,6 @@
 import { Link } from "react-router-dom";
 
-import type {
-  LikelyDeal,
-  RepPipeline,
-  Speed,
-} from "@/shared/api/generated/model";
-import { formatNumber } from "@/shared/lib/format";
+import type { LikelyDeal, Speed } from "@/shared/api/generated/model";
 import { money } from "@/shared/lib/money";
 import { Card, CardBody, CardHeader, Tag } from "@/shared/ui";
 
@@ -79,47 +74,6 @@ export function LikelyDeals({ deals }: { deals: LikelyDeal[] }) {
         ) : (
           <p className="text-sm text-fg-muted">No open deals to rank.</p>
         )}
-      </CardBody>
-    </Card>
-  );
-}
-
-/** Every AE's open deals by stage against the stage limit, and what moved in the window. */
-export function PipelinePerAe({ rows }: { rows: RepPipeline[] }) {
-  return (
-    <Card aria-label="The rest of the pipeline" data-tour="review-pipeline">
-      <CardHeader title="The rest of the pipeline, per AE" />
-      <CardBody className="flex flex-col gap-3 text-sm">
-        {rows.map((row) => (
-          <div key={row.ae?.id ?? "none"} className="flex flex-col gap-1">
-            <p className="flex flex-wrap items-center justify-between gap-2 font-medium text-fg">
-              <span>{row.ae?.name ?? "No AE"}</span>
-              <span className="text-xs font-normal text-fg-muted">
-                {formatNumber(row.deals)} open · {formatNumber(row.past_limit)}{" "}
-                past the limit · {formatNumber(row.moved)} moved in the window
-              </span>
-            </p>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
-              {row.stages.map((cell) => (
-                <li key={cell.stage}>
-                  {cell.label}: {cell.deals}
-                  {cell.avg_days !== null && cell.avg_days !== undefined
-                    ? `, avg ${cell.avg_days}d`
-                    : ""}
-                  {cell.limit_days ? ` of ${cell.limit_days}d` : ""}
-                  {cell.past_limit ? (
-                    <span className="text-tag-amber-fg">{`, ${cell.past_limit} over`}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {!rows.length ? <p className="text-fg-muted">No open deals.</p> : null}
-        <p className="text-xs text-fg-muted">
-          A stall limit is set in business days; it is shown here in calendar
-          days (two more for every five).
-        </p>
       </CardBody>
     </Card>
   );

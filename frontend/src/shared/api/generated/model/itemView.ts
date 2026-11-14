@@ -4,11 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ItemViewDueOn } from './itemViewDueOn';
 import type { ItemViewOwnerName } from './itemViewOwnerName';
 import type { ItemViewOwnerUserId } from './itemViewOwnerUserId';
 import type { ItemViewStatus } from './itemViewStatus';
 
 export interface ItemView {
+  added_by_hand?: boolean;
+  due_on?: ItemViewDueOn;
   id: string;
   owner_name: ItemViewOwnerName;
   owner_user_id: ItemViewOwnerUserId;

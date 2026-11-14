@@ -4,9 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { NoteChoiceGroup } from './noteChoiceGroup';
 
 export interface NoteChoice {
   client: boolean;
+  group: NoteChoiceGroup;
   id: string;
   provider: string;
   received_at: string;

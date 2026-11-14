@@ -318,6 +318,8 @@ class SalesActivityDrilldownRow(BaseModel):
     # (demo funnel) so leaderboard rows show who owns the deal.
     ae_name: Optional[str] = None
     sdr_name: Optional[str] = None
+    # Why the SDR is credited with a booked meeting: the deal's own SDR, or the account's when the deal has none.
+    credit_reason: Optional[str] = None
 
 
 class SalesActivityDrilldownRead(BaseModel):

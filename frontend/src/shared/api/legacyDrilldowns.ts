@@ -51,6 +51,8 @@ export interface ActivityRow {
   email_body: string | null;
   ae_name: string | null;
   sdr_name: string | null;
+  /** Why the SDR is credited with a booked meeting (deal's SDR, or the account's). */
+  credit_reason?: string | null;
 }
 
 export interface ActivityPage {

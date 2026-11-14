@@ -96,6 +96,9 @@ async def test_the_pipeline_per_ae_counts_deals_past_the_stage_limit_in_calendar
     row = next(r for r in body["pipeline"] if r["ae"]["name"] == "Ada")
     cell = next(c for c in row["stages"] if c["stage"] == "poc_wip")
     assert (cell["deals"], cell["limit_days"], cell["past_limit"], row["past_limit"]) == (2, 20, 1, 1)
+    assert (row["value"], cell["value"]) == (100000, 100000)  # the table's value columns
+    assert sorted((d["name"], d["days_in_stage"], d["past_limit"]) for d in row["items"]) == [("Fresh Co - Beacon", 3, False), ("Late Co - Beacon", 30, True)]  # the deals behind each number
+    assert all(d["account"] and d["stage_label"] for d in row["items"])
 
 
 async def test_speed_is_the_median_days_between_two_stages_for_deals_that_moved_in_the_window(api, db_session):

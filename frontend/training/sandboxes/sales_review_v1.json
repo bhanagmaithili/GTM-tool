@@ -87,7 +87,56 @@
               "deals": 2,
               "avg_days": 17.0,
               "limit_days": 20,
-              "past_limit": 1
+              "past_limit": 1,
+              "value": 100000.0
+            },
+            {
+              "stage": "qualified_lead",
+              "label": "Qualified lead",
+              "deals": 1,
+              "avg_days": 8.0,
+              "limit_days": null,
+              "past_limit": 0,
+              "value": 25000.0
+            }
+          ],
+          "value": 125000.0,
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-0000000000a1",
+              "name": "Globex - Beacon",
+              "account": "Globex",
+              "stage": "poc_wip",
+              "stage_label": "POC WIP",
+              "value": 60000.0,
+              "currency": "USD",
+              "days_in_stage": 30,
+              "past_limit": true,
+              "next_step": "Send the SOW"
+            },
+            {
+              "id": "00000000-0000-4000-8000-0000000000a2",
+              "name": "Acme - Beacon",
+              "account": "Acme",
+              "stage": "poc_wip",
+              "stage_label": "POC WIP",
+              "value": 40000.0,
+              "currency": "USD",
+              "days_in_stage": 5,
+              "past_limit": false,
+              "next_step": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-0000000000a3",
+              "name": "Initech - Beacon",
+              "account": "Initech",
+              "stage": "qualified_lead",
+              "stage_label": "Qualified lead",
+              "value": 25000.0,
+              "currency": "USD",
+              "days_in_stage": 8,
+              "past_limit": false,
+              "next_step": "Book the demo"
             }
           ]
         }

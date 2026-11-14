@@ -28,10 +28,14 @@ import type {
   GtmModulesSalesreviewApiDecision,
   HTTPValidationError,
   ItemView,
+  NewItem,
   NoteChoice,
+  PastReview,
+  RememberUsualMeeting200,
   Review,
   SessionView,
   StartReview,
+  Usual,
   WindowChoice
 } from '.././model';
 
@@ -217,6 +221,179 @@ export function useGetReviewNotes<TData = Awaited<ReturnType<typeof getReviewNot
 
 
 /**
+ * "Use meetings like this every week": remember the picked note's title so next week's matching note is on top; no note forgets it. Nothing runs by itself.
+ * @summary Remember Usual Meeting
+ */
+export const getRememberUsualMeetingUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-review/notes/usual`
+}
+
+export const rememberUsualMeeting = async (usual: Usual, options?: RequestInit): Promise<RememberUsualMeeting200> => {
+  
+  return apiFetch<RememberUsualMeeting200>(getRememberUsualMeetingUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      usual,)
+  }
+);}
+
+
+
+
+export const getRememberUsualMeetingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rememberUsualMeeting>>, TError,{data: Usual}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rememberUsualMeeting>>, TError,{data: Usual}, TContext> => {
+
+const mutationKey = ['rememberUsualMeeting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rememberUsualMeeting>>, {data: Usual}> = (props) => {
+          const {data} = props ?? {};
+
+          return  rememberUsualMeeting(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RememberUsualMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof rememberUsualMeeting>>>
+    export type RememberUsualMeetingMutationBody = Usual
+    export type RememberUsualMeetingMutationError = HTTPValidationError
+
+    /**
+ * @summary Remember Usual Meeting
+ */
+export const useRememberUsualMeeting = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rememberUsualMeeting>>, TError,{data: Usual}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rememberUsualMeeting>>,
+        TError,
+        {data: Usual},
+        TContext
+      > => {
+
+      const mutationOptions = getRememberUsualMeetingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The reviews taken so far, newest first, to reopen one and add to it.
+ * @summary Past Reviews
+ */
+export const getPastReviewsUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-review/reviews/past`
+}
+
+export const pastReviews = async ( options?: RequestInit): Promise<PastReview[]> => {
+  
+  return apiFetch<PastReview[]>(getPastReviewsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPastReviewsQueryKey = () => {
+    return [
+    `/api/v2/sales-review/reviews/past`
+    ] as const;
+    }
+
+    
+export const getPastReviewsQueryOptions = <TData = Awaited<ReturnType<typeof pastReviews>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPastReviewsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof pastReviews>>> = ({ signal }) => pastReviews({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PastReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof pastReviews>>>
+export type PastReviewsQueryError = unknown
+
+
+export function usePastReviews<TData = Awaited<ReturnType<typeof pastReviews>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pastReviews>>,
+          TError,
+          Awaited<ReturnType<typeof pastReviews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePastReviews<TData = Awaited<ReturnType<typeof pastReviews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pastReviews>>,
+          TError,
+          Awaited<ReturnType<typeof pastReviews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePastReviews<TData = Awaited<ReturnType<typeof pastReviews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Past Reviews
+ */
+
+export function usePastReviews<TData = Awaited<ReturnType<typeof pastReviews>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pastReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPastReviewsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Read the action items out of a note, or notes pasted here, as suggestions. Nobody is told and no task is made until each is approved.
  * @summary Start Review
  */
@@ -389,6 +566,79 @@ export function useGetReviewSession<TData = Awaited<ReturnType<typeof getReviewS
 
 
 /**
+ * Add an action item by hand: with an owner it is approved at once (task and bell); without, it waits as "no owner yet" and nothing is sent.
+ * @summary Add Item
+ */
+export const getAddItemUrl = (sessionId: string,) => {
+
+
+  
+
+  return `/api/v2/sales-review/sessions/${sessionId}/items`
+}
+
+export const addItem = async (sessionId: string,
+    newItem: NewItem, options?: RequestInit): Promise<ItemView> => {
+  
+  return apiFetch<ItemView>(getAddItemUrl(sessionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newItem,)
+  }
+);}
+
+
+
+
+export const getAddItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addItem>>, TError,{sessionId: string;data: NewItem}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addItem>>, TError,{sessionId: string;data: NewItem}, TContext> => {
+
+const mutationKey = ['addItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addItem>>, {sessionId: string;data: NewItem}> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  addItem(sessionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddItemMutationResult = NonNullable<Awaited<ReturnType<typeof addItem>>>
+    export type AddItemMutationBody = NewItem
+    export type AddItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Item
+ */
+export const useAddItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addItem>>, TError,{sessionId: string;data: NewItem}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addItem>>,
+        TError,
+        {sessionId: string;data: NewItem},
+        TContext
+      > => {
+
+      const mutationOptions = getAddItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The review for a window: each rep's targets, the deals most likely to close, the rest of the pipeline per AE and the speed through it.
  * @summary Get Review
  */

@@ -15,8 +15,10 @@ import {
   Skeleton,
 } from "@/shared/ui";
 import { formatDay } from "@/shared/lib/format";
-import { LikelyDeals, PipelinePerAe, SpeedSection } from "./DealsSection";
+import { LikelyDeals, SpeedSection } from "./DealsSection";
+import { PipelinePerAe } from "./PipelineTable";
 import { RepWeek } from "./RepWeek";
+import { PastReviews } from "./PastReviews";
 import { ReviewActions } from "./ReviewActions";
 
 type Tab = "weekly" | "monthly";
@@ -102,6 +104,7 @@ export default function SalesReviewPage() {
           <LikelyDeals deals={data.likely} />
           <PipelinePerAe rows={data.pipeline} />
           <SpeedSection speed={data.speed} />
+          <PastReviews />
           {data.notes.length ? (
             <Card>
               <CardBody>

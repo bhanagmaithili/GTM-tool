@@ -25342,6 +25342,23 @@
       },
       "ItemView": {
         "properties": {
+          "added_by_hand": {
+            "default": false,
+            "title": "Added By Hand",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -32974,6 +32991,43 @@
         "title": "NeverLogList",
         "type": "object"
       },
+      "NewItem": {
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NewItem",
+        "type": "object"
+      },
       "NewLead": {
         "description": "A marketing account handed to you that nobody on it has been touched since.",
         "properties": {
@@ -33206,6 +33260,16 @@
             "title": "Client",
             "type": "boolean"
           },
+          "group": {
+            "enum": [
+              "usual",
+              "likely",
+              "other",
+              "unsure"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -33240,7 +33304,8 @@
           "provider",
           "unmatched",
           "client",
-          "reviewed"
+          "reviewed",
+          "group"
         ],
         "title": "NoteChoice",
         "type": "object"
@@ -36020,6 +36085,46 @@
         "title": "PastMeeting",
         "type": "object"
       },
+      "PastReview": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "taken_on": {
+            "format": "date",
+            "title": "Taken On",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "taken_on",
+          "items",
+          "approved",
+          "done"
+        ],
+        "title": "PastReview",
+        "type": "object"
+      },
       "PastedNotes": {
         "properties": {
           "audio_id": {
@@ -38077,6 +38182,93 @@
           "deals"
         ],
         "title": "PipelineBucket",
+        "type": "object"
+      },
+      "PipelineDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days In Stage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "past_limit": {
+            "title": "Past Limit",
+            "type": "boolean"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "stage",
+          "stage_label",
+          "value",
+          "currency",
+          "days_in_stage",
+          "past_limit",
+          "next_step"
+        ],
+        "title": "PipelineDeal",
         "type": "object"
       },
       "PipelineRead": {
@@ -45580,6 +45772,14 @@
             "title": "Deals",
             "type": "integer"
           },
+          "items": {
+            "description": "The AE's deals behind the numbers, largest first.",
+            "items": {
+              "$ref": "#/components/schemas/PipelineDeal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
           "moved": {
             "description": "Stage moves into a stage in the window.",
             "title": "Moved",
@@ -45595,6 +45795,11 @@
             },
             "title": "Stages",
             "type": "array"
+          },
+          "value": {
+            "default": 0,
+            "title": "Value",
+            "type": "number"
           }
         },
         "required": [
@@ -51711,12 +51916,29 @@
             "title": "Items",
             "type": "array"
           },
+          "note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id"
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/PersonChoice"
             },
             "title": "People",
             "type": "array"
+          },
+          "source": {
+            "default": "note",
+            "title": "Source",
+            "type": "string"
           },
           "taken_on": {
             "format": "date",
@@ -54067,6 +54289,11 @@
           "stage": {
             "title": "Stage",
             "type": "string"
+          },
+          "value": {
+            "default": 0,
+            "title": "Value",
+            "type": "number"
           }
         },
         "required": [
@@ -55015,6 +55242,11 @@
       },
       "StartReview": {
         "properties": {
+          "blank": {
+            "default": false,
+            "title": "Blank",
+            "type": "boolean"
+          },
           "note_id": {
             "anyOf": [
               {
@@ -59333,6 +59565,24 @@
           "outstanding"
         ],
         "title": "UserRow",
+        "type": "object"
+      },
+      "Usual": {
+        "properties": {
+          "note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id"
+          }
+        },
+        "title": "Usual",
         "type": "object"
       },
       "ValidationError": {
@@ -91355,6 +91605,78 @@
         ]
       }
     },
+    "/api/v2/sales-review/notes/usual": {
+      "put": {
+        "description": "\"Use meetings like this every week\": remember the picked note's title so next week's matching note is on top; no note forgets it. Nothing runs by itself.",
+        "operationId": "remember_usual_meeting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Usual"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Remember Usual Meeting",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remember Usual Meeting",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/reviews/past": {
+      "get": {
+        "description": "The reviews taken so far, newest first, to reopen one and add to it.",
+        "operationId": "past_reviews",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PastReview"
+                  },
+                  "title": "Response Past Reviews",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Past Reviews",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
     "/api/v2/sales-review/sessions": {
       "post": {
         "description": "Read the action items out of a note, or notes pasted here, as suggestions. Nobody is told and no task is made until each is approved.",
@@ -91435,6 +91757,60 @@
           }
         },
         "summary": "Get Review Session",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/sessions/{session_id}/items": {
+      "post": {
+        "description": "Add an action item by hand: with an owner it is approved at once (task and bell); without, it waits as \"no owner yet\" and nothing is sent.",
+        "operationId": "add_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Item",
         "tags": [
           "sales-review"
         ]
