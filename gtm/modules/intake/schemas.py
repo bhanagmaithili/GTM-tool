@@ -27,6 +27,7 @@ class LeadIn(BaseModel):
     title: str | None = Field(None, max_length=200)
     phone: str | None = Field(None, max_length=60)
     country: str | None = Field(None, max_length=80)
+    linkedin_url: str | None = Field(None, max_length=300, description="The person's LinkedIn profile.")
     message: str | None = Field(None, max_length=4000)
     form: str | None = Field(None, max_length=200, description="Which form, campaign or event it came from.")
     external_id: str | None = Field(None, max_length=200, description="The sender's id for the submission, so a retry isn't counted twice.")
@@ -74,6 +75,7 @@ class InboundLead(BaseModel):
     title: str | None
     phone: str | None
     country: str | None
+    linkedin_url: str | None = Field(None, description="The person's LinkedIn profile, when the sender gave it.")
     message: str | None
     status: Status
     reason: str | None
@@ -177,6 +179,12 @@ class ImportRequest(BaseModel):
     form: str = Field(min_length=1, max_length=200, description="The event or list's name.")
     channel: str | None = Field(None, max_length=160, description="Defaults to Events, under this list's name.")
     rows: list[LeadIn] = Field(min_length=1, max_length=2000)
+
+
+class AddLeadResult(BaseModel):
+    id: uuid.UUID = Field(description="The lead: the new one, or the one already in the inbox.")
+    existing: bool = Field(description="True when that person was already in the inbox and nothing was created.")
+    status: str | None = Field(None, description="The existing lead's status.")
 
 
 class KeyCreate(BaseModel):

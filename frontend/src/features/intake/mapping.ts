@@ -5,6 +5,7 @@ export const LEAD_FIELDS = [
   { key: "last_name", label: "Last name", hints: ["last name", "lastname", "surname", "family name", "last", "lname"] },
   { key: "name", label: "Full name", hints: ["name", "full name", "fullname", "attendee", "attendee name", "contact name", "registrant"] },
   { key: "company", label: "Company", hints: ["company", "company name", "organization", "organisation", "account", "employer"] },
+  { key: "linkedin_url", label: "LinkedIn URL", hints: ["linkedin", "linkedin url", "linkedin profile", "profile url"] },
   { key: "website", label: "Website", hints: ["website", "domain", "company website", "company domain", "url"] },
   { key: "title", label: "Title", hints: ["title", "job title", "designation", "position", "job role", "role"] },
   { key: "phone", label: "Phone", hints: ["phone", "phone number", "mobile", "mobile number", "telephone", "contact number"] },

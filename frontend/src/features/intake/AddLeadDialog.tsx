@@ -1,0 +1,90 @@
+import { useState } from "react";
+
+import { addLead } from "@/shared/api/generated/intake/intake";
+import { isApiError } from "@/shared/api/http";
+import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+
+const EMPTY = { email: "", first_name: "", last_name: "", company: "", website: "", title: "", phone: "", country: "", linkedin_url: "", message: "" };
+
+/** One lead typed in by hand, through the same path as an imported row; the same person already in the inbox is opened instead. */
+export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => void; onDone: () => void; onExisting: (lead: { email: string; status: string | null | undefined }) => void }) {
+  const [draft, setDraft] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (key: keyof typeof EMPTY) => (event: { target: { value: string } }) => setDraft((current) => ({ ...current, [key]: event.target.value }));
+  const ready = draft.email.trim() && (draft.first_name.trim() || draft.last_name.trim());
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim() || null]));
+      const result = await addLead(body);
+      if (result.existing) {
+        toast.info("That person is already in the inbox", { description: "Opening their lead instead of adding a second." });
+        onExisting({ email: draft.email.trim(), status: result.status });
+      } else {
+        toast.success("Added to the inbox", { description: "It waits there as pending, like any other lead." });
+        onDone();
+      }
+    } catch (problem) {
+      setError(isApiError(problem) ? problem.message : "That didn't save. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Add a lead"
+      description="One lead, typed in. It waits in the inbox as pending, with its source shown as Added by hand; nothing is added to the CRM until someone accepts it."
+      className="w-[min(40rem,calc(100vw-2rem))]"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy || !ready} onClick={() => void submit()}>
+            {busy ? "Adding…" : "Add lead"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {error ? <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Email (needed)">
+            <Input type="email" value={draft.email} onChange={set("email")} autoFocus />
+          </Field>
+          <Field label="LinkedIn URL">
+            <Input value={draft.linkedin_url} onChange={set("linkedin_url")} placeholder="linkedin.com/in/…" />
+          </Field>
+          <Field label="First name" hint="A first or a last name is needed.">
+            <Input value={draft.first_name} onChange={set("first_name")} />
+          </Field>
+          <Field label="Last name">
+            <Input value={draft.last_name} onChange={set("last_name")} />
+          </Field>
+          <Field label="Company">
+            <Input value={draft.company} onChange={set("company")} />
+          </Field>
+          <Field label="Website">
+            <Input value={draft.website} onChange={set("website")} />
+          </Field>
+          <Field label="Title">
+            <Input value={draft.title} onChange={set("title")} />
+          </Field>
+          <Field label="Phone">
+            <Input value={draft.phone} onChange={set("phone")} />
+          </Field>
+          <Field label="Country">
+            <Input value={draft.country} onChange={set("country")} />
+          </Field>
+        </div>
+        <Field label="Notes">
+          <Textarea value={draft.message} onChange={set("message")} rows={3} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

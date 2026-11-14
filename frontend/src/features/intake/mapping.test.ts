@@ -20,6 +20,13 @@ describe("suggestMapping", () => {
   });
 });
 
+describe("suggestMapping LinkedIn", () => {
+  it("reads LinkedIn columns as the profile, not the website", () => {
+    expect(suggestMapping(["Email", "LinkedIn Profile", "Company website"])).toEqual(["email", "linkedin_url", "website"]);
+    expect(suggestMapping(["Email", "LinkedIn URL"])).toEqual(["email", "linkedin_url"]);
+  });
+});
+
 describe("toLeads", () => {
   it("keeps unmapped columns under their headers and skips empty rows", () => {
     const headers = ["Name", "Email", "Ticket type"];

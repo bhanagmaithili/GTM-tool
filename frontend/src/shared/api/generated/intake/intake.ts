@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddLeadResult,
   AutomationChange,
   AutomationView,
   GetLeadInboxParams,
@@ -37,6 +38,7 @@ import type {
   KeyCreated,
   KeyRead,
   LeadEvent,
+  LeadIn,
   OverturnNotAFit200,
   PicklistOption,
   ReceiveLeadsBody,
@@ -720,6 +722,78 @@ export const useReceiveLeads = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getReceiveLeadsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * One lead typed in by hand (source "Added by hand"). The same email, or LinkedIn profile, already in the inbox is returned instead of added again.
+ * @summary Add Lead
+ */
+export const getAddLeadUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/leads/add`
+}
+
+export const addLead = async (leadIn: LeadIn, options?: RequestInit): Promise<AddLeadResult> => {
+  
+  return apiFetch<AddLeadResult>(getAddLeadUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      leadIn,)
+  }
+);}
+
+
+
+
+export const getAddLeadMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addLead>>, TError,{data: LeadIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addLead>>, TError,{data: LeadIn}, TContext> => {
+
+const mutationKey = ['addLead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addLead>>, {data: LeadIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addLead(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddLeadMutationResult = NonNullable<Awaited<ReturnType<typeof addLead>>>
+    export type AddLeadMutationBody = LeadIn
+    export type AddLeadMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Lead
+ */
+export const useAddLead = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addLead>>, TError,{data: LeadIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addLead>>,
+        TError,
+        {data: LeadIn},
+        TContext
+      > => {
+
+      const mutationOptions = getAddLeadMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
