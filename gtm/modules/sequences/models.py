@@ -101,6 +101,8 @@ class EnrollmentRecord(Base):
     timezone: Mapped[str | None] = mapped_column(String(64))
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
     reply_tone: Mapped[str | None] = mapped_column(String(16))
+    # How the model read the reply (outreach/reply_tone.py): positive, negative or neutral. A rep's own reply_tone outranks it.
+    reply_outcome: Mapped[str | None] = mapped_column(String(16))
     instantly_cleanup: Mapped[bool] = mapped_column(Boolean, default=False)
     # The enrollment they were moved here from (sequences.bulk): that one ended as taken out.
     moved_from_enrollment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("enrollments.id", ondelete="SET NULL"))

@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     research_model: str = "claude-haiku-5-5"
     call_prep_model: str = "claude-haiku-5-5"
     meeting_prep_model: str = "claude-haiku-5-5"
+    reply_tone_model: str = "claude-haiku-5-5"
     # FEEDBACK_READ_MODEL: the small read of new feedback, once an approver turns it on (gtm.modules.feedback.read).
     feedback_read_model: str = "claude-haiku-5-5"
     # MEDDPICC_READ_MODEL: Beacon AI's read of what a deal's notes back on each MEDDPICC item (gtm.modules.meddpicc.evidence).

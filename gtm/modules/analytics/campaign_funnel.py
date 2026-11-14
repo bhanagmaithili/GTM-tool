@@ -33,7 +33,7 @@ _sequences = table("sequences", column("id", UUID), column("name", String), colu
 _enrollments = table(
     "enrollments",
     column("id", UUID), column("sequence_id", UUID), column("contact_id", UUID), column("sender_id", UUID), column("status", String),
-    column("replied_at"), column("reply_tone", String), column("stop_reason", String), column("workspace", String),
+    column("replied_at"), column("reply_tone", String), column("reply_outcome", String), column("stop_reason", String), column("workspace", String),
 )  # fmt: skip
 _runs = table(
     "sequence_step_runs",
@@ -43,10 +43,13 @@ _runs = table(
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("email", String), column("company_id", UUID))
 
 
-def reply_outcome(tone: str | None, stop_reason: str | None) -> str:
-    """Positive, negative or other for a reply. A rep's own tag wins, then the facts that are not tone. The one place that decides."""
+def reply_outcome(tone: str | None, stop_reason: str | None, read: str | None = None) -> str:
+    """Positive, negative or other for a reply. A rep's own tag wins, then how the model read the words (when it was sure), then the facts
+    that are not tone. The one place that decides."""
     if tone in (POSITIVE, NEGATIVE):
         return tone
+    if read in (POSITIVE, NEGATIVE):
+        return read
     if stop_reason == "meeting_booked":
         return POSITIVE
     return NEGATIVE if stop_reason in NEGATIVE_STOPS else OTHER
@@ -116,7 +119,7 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     for row in people:
         if row.replied_at not in window:
             continue
-        reply = Reply(row.id, row.sequence_id, row.contact_id, row.sender_id, row.replied_at, reply_outcome(row.reply_tone, row.stop_reason))
+        reply = Reply(row.id, row.sequence_id, row.contact_id, row.sender_id, row.replied_at, reply_outcome(row.reply_tone, row.stop_reason, row.reply_outcome))
         answered = [run for run in before.get(row.id, []) if run.done_at and run.done_at <= row.replied_at]
         if answered:
             last = max(answered, key=lambda run: run.done_at)
