@@ -1,0 +1,44 @@
+{
+  "id": "admin-preview-kept",
+  "title": "Previews are kept for you to come back to",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.14-prev-kept",
+  "version": "v5.14-prev-kept",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "A sequence's Preview keeps what was written for real prospects for 14 days.",
+  "learned": [
+    "That previews are kept for 14 days",
+    "How to switch between recent prospects",
+    "What a preview from before a save looks like"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Previews written for a real prospect in a sequence's Preview are kept for 14 days, for the rep who asked and nobody else. Reopening Preview shows the last prospect they tried with what was written.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Recent previews lists the other prospects that rep tried in this sequence. Nothing is enrolled, sent or put on a prospect's timeline, as before.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Keeping them costs no extra writes: a kept preview is shown, not written again. One written before the step was last saved is marked, and Write again counts against the same 30 an hour. The line naming the example person and time zone is gone.",
+      "action": "next"
+    }
+  ]
+}

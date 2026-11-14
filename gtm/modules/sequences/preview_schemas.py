@@ -25,6 +25,15 @@ class PreviewWritten(BaseModel):
     body: str | None = None
     note: str | None = Field(None, description="Why there's nothing: the writer's own reason, or that it didn't answer.")
     asked_at: UtcDatetime
+    earlier: bool = Field(False, description="Written before this step was last saved, so the step may have changed since.")
+
+
+class PreviewRecent(BaseModel):
+    """Someone this rep had previews written for in this sequence lately, to come back to."""
+
+    prospect_id: uuid.UUID
+    name: str
+    asked_at: UtcDatetime
 
 
 class PreviewWriteIn(BaseModel):
@@ -56,6 +65,7 @@ class Preview(BaseModel):
     thin: list[str] = Field(default_factory=list, description="What the writer has little of for this person, shown in orange.")
     writes_left: int = Field(0, description="How many more previews this rep can have written this hour.")
     write_blocked: str | None = Field(None, description="Why the writer can't be asked right now.")
+    recent: list[PreviewRecent] = Field(default_factory=list, description="The people this rep had previews written for here in the last 14 days, newest first.")
     test_from: list[TestFrom] = Field(default_factory=list, description="Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.")
 
 

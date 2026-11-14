@@ -43,7 +43,9 @@ function Written({ item, name, busy, blocked, left, onWrite, test }: { item: Pre
           {written.subject ? <p className="text-sm font-medium text-fg">{written.subject}</p> : null}
           <p className="text-sm whitespace-pre-wrap text-fg">{written.body || "A connection request with no note."}</p>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-2xs text-fg-subtle">An example, written {formatDateTime(written.asked_at)}. The real draft is written nearer its day and can differ.</span>
+            <span className="text-2xs text-fg-subtle">
+              An example, written {formatDateTime(written.asked_at)}. {written.earlier ? "That was before this step was last saved: write it again to see it with your changes." : "The real draft is written nearer its day and can differ."}
+            </span>
             <span className="flex flex-wrap gap-1.5">
               {test}
               {ask("Write again")}
@@ -66,6 +68,18 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
   const [asking, setAsking] = useState(false);
   const startAt = start ? new Date(start).toISOString() : null;
   const personId = person?.id ?? null;
+  // Coming back to the panel shows the last person previews were written for, with those previews, rather than a blank example (Rakesh, 14 Nov).
+  // Once the rep has picked or cleared someone themself, it stays their choice.
+  const [chose, setChose] = useState(false);
+  const pick = (next: Picked | null) => {
+    setChose(true);
+    setPerson(next);
+  };
+  const recent = data?.recent ?? [];
+  const latest = recent[0];
+  useEffect(() => {
+    if (!chose && !person && latest) setPerson({ id: latest.prospect_id, name: latest.name });
+  }, [chose, person, latest]);
 
   // Again whenever the person, the start or the saved draft changes.
   useEffect(() => {
@@ -141,13 +155,31 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
         {person ? (
           <div className="flex items-center justify-between gap-2 rounded-md border border-line px-2.5 py-1.5 text-sm">
             <span className="truncate text-fg">{person.name}</span>
-            <Button size="icon-sm" variant="ghost" aria-label="Use the example person instead" onClick={() => setPerson(null)}>
+            <Button size="icon-sm" variant="ghost" aria-label="Use the example person instead" onClick={() => pick(null)}>
               <X />
             </Button>
           </div>
         ) : (
-          <ProspectSearch onPick={setPerson} placeholder="Try it with a real prospect" />
+          <ProspectSearch onPick={pick} placeholder="Try it with a real prospect" />
         )}
+        {recent.length && (!person || recent.length > 1) ? (
+          <div className="flex flex-wrap items-center gap-1 text-xs text-fg-muted" role="group" aria-label="Recent previews">
+            <span className="mr-0.5">Recent previews:</span>
+            {recent
+              .filter((one) => one.prospect_id !== personId)
+              .map((one) => (
+                <button
+                  key={one.prospect_id}
+                  type="button"
+                  title={`Written ${formatDateTime(one.asked_at)}`}
+                  onClick={() => pick({ id: one.prospect_id, name: one.name })}
+                  className="h-6 rounded-[5px] border border-line bg-surface px-1.5 text-xs text-fg-muted hover:border-accent hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {one.name}
+                </button>
+              ))}
+          </div>
+        ) : null}
         <label className="flex items-center gap-2 text-xs text-fg-muted">
           Starting
           <Input type="datetime-local" value={start} onChange={(event) => setStart(event.target.value)} className="h-7 w-auto" aria-label="When they're added" />
@@ -162,9 +194,6 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
         <p className="text-sm text-fg-muted">Add a step to see how it plays out.</p>
       ) : (
         <>
-          <p className="text-sm text-fg">
-            For <span className="font-medium">{data.person}</span>, in {data.timezone.replace(/_/g, " ")} time:
-          </p>
           {data.real && (data.items.some((item) => item.drafted) || senders.length) ? (
             <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5" data-tour="preview-write">
               <div className="flex flex-wrap items-center justify-between gap-2">
