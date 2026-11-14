@@ -1,7 +1,7 @@
 """What's new: Marketing inbound opens on the lead inbox, and the marketing numbers are the Marketing dashboard under Insights (14 Nov, R21 release 1).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 503
+Revises: 502
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number and parent from CRM Agent/Build.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "503"
+down_revision = "502"
 branch_labels = None
 depends_on = None
 
