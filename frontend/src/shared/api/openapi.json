@@ -48936,18 +48936,6 @@
             "title": "Open Linkedin",
             "type": "boolean"
           },
-          "paused_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paused Until"
-          },
           "update_available": {
             "default": false,
             "description": "A newer file than theirs is there, though theirs still sends.",
@@ -48989,8 +48977,7 @@
           "connected",
           "mode",
           "approved",
-          "open_linkedin",
-          "paused_until"
+          "open_linkedin"
         ],
         "title": "SendForMe",
         "type": "object"
@@ -49379,7 +49366,7 @@
             "type": "integer"
           },
           "diag": {
-            "description": "Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause.",
+            "description": "Their last 10 Watchtower events, newest first: for whoever can edit this card.",
             "items": {
               "$ref": "#/components/schemas/DiagLine"
             },
@@ -49444,29 +49431,6 @@
             ],
             "description": "When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off.",
             "title": "Monitor Last At"
-          },
-          "pause_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pause Reason"
-          },
-          "paused_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paused Until"
           },
           "running_read_only": {
             "default": false,
@@ -49554,8 +49518,6 @@
           "accepted_week",
           "waiting",
           "last_poll_at",
-          "paused_until",
-          "pause_reason",
           "warnings"
         ],
         "title": "SendRepView",
@@ -75358,50 +75320,6 @@
           }
         },
         "summary": "Save Linkedin Send Person",
-        "tags": [
-          "linkedin-send"
-        ]
-      }
-    },
-    "/api/v2/linkedin-send/people/{user_id}/resume": {
-      "post": {
-        "description": "End a pause early, once someone has looked at what LinkedIn said.",
-        "operationId": "resume_linkedin_send_person",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SendOverview"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resume Linkedin Send Person",
         "tags": [
           "linkedin-send"
         ]

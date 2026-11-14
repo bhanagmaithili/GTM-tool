@@ -76,7 +76,7 @@ async def test_health_stores_the_version_and_the_overview_shows_events_to_editor
     editor = (await views.overview(db_session, can_edit=True, now=NOW)).people
     viewer = (await views.overview(db_session, can_edit=False, now=NOW)).people
     [shown] = [p for p in editor if p.user.id == rep]
-    assert (shown.version, [line.kind for line in shown.diag], shown.pause_reason.startswith("LinkedIn asked for a CAPTCHA")) == ("0.3.8", ["verify", "start"], True)
+    assert (shown.version, [line.kind for line in shown.diag], [warning.type for warning in shown.warnings]) == ("0.3.8", ["verify", "start"], ["captcha"])
     assert [p.diag for p in viewer if p.user.id == rep] == [[]]
 
 

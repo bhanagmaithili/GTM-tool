@@ -17,7 +17,7 @@
   "routes": [
     "/settings/inboxes"
   ],
-  "summary": "You are told when your paused inbox or your LinkedIn sending is resumed, and who resumed it.",
+  "summary": "You are told when your paused inbox is resumed, and who resumed it.",
   "learned": [
     "That a resume is announced to the inbox's owner",
     "That it names who resumed it",
@@ -27,7 +27,7 @@
     {
       "id": "s1",
       "route": "/settings/inboxes",
-      "text": "When your outreach inbox is paused you already hear about it. Now you also hear when an admin resumes it: a bell saying Your inbox, with its address, is resumed, by the person who resumed it, and the same message the way the pause alert reached you. From then the inbox sends campaign email again, and what happened before the pause does not count against it. The same happens when someone ends your LinkedIn pause early: Your LinkedIn sending is resumed, by that person. A LinkedIn pause that runs out by itself after 24 hours sends nothing.",
+      "text": "When your outreach inbox is paused you already hear about it. Now you also hear when an admin resumes it: a bell saying Your inbox, with its address, is resumed, by the person who resumed it, and the same message the way the pause alert reached you. From then the inbox sends campaign email again, and what happened before the pause does not count against it.",
       "action": "next"
     }
   ]

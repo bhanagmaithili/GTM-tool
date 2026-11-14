@@ -31,8 +31,6 @@ DEFAULTS: dict[str, Any] = {
 HARD_MAX = {"daily_connect_cap": 25, "weekly_connect_cap": 90, "daily_message_cap": 40}
 MIN_DELAY_FLOOR = 30
 
-PAUSE_FOR = timedelta(hours=24)
-FAILURES_BEFORE_PAUSE = 3
 # Watchtower took it and never said what happened: the tab closed, so it can be taken again.
 PICK_GOES_STALE = timedelta(minutes=30)
 UNSENT_AFTER_WORKING_DAYS = 3

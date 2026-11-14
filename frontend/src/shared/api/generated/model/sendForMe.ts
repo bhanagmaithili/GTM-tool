@@ -7,7 +7,6 @@
 import type { SendForMeDownloadUrl } from './sendForMeDownloadUrl';
 import type { SendForMeLatestVersion } from './sendForMeLatestVersion';
 import type { SendForMeMode } from './sendForMeMode';
-import type { SendForMePausedUntil } from './sendForMePausedUntil';
 import type { SendForMeVersion } from './sendForMeVersion';
 import type { SendForMeWhatsNew } from './sendForMeWhatsNew';
 
@@ -28,7 +27,6 @@ export interface SendForMe {
   on: boolean;
   /** Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour. */
   open_linkedin: boolean;
-  paused_until: SendForMePausedUntil;
   /** A newer file than theirs is there, though theirs still sends. */
   update_available?: boolean;
   /** Their Watchtower is older than the minimum, so nothing goes out until they update it. */

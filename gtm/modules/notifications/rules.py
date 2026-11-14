@@ -153,7 +153,7 @@ async def test_space(session: AsyncSession, space_id: uuid.UUID, actor_name: str
 
 def _check_rule(body: RuleBody) -> None:
     if body.event not in EVENTS:
-        raise Unprocessable("Pick what sets this rule off.")
+        raise Unprocessable("Pick what sets this rule off. If this rule is for something Beacon no longer sends, switch it off instead.")
     if not _TIME.fullmatch(body.schedule.time):
         raise Unprocessable("A time must look like 09:00.")
     try:
@@ -231,7 +231,9 @@ async def test_rule(session: AsyncSession, rule_id: uuid.UUID, actor_email: str,
     """Sample details through the real template and the real delivery. Email only reaches whoever pressed it, and chat tags nobody."""
     rule = await _rule(session, rule_id)
     settings = await notification_settings.load(session)
-    info = EVENTS[rule.event]
+    info = EVENTS.get(rule.event)
+    if info is None:
+        raise Unprocessable("This rule is for something Beacon no longer sends, so there is nothing to test. Switch it off or delete it.")
     tokens = {**info.sample, "url": notification_events.crm_url("/settings/notifications")}
     details = {"tokens": tokens}
     if rule.event == HIGH_INTENT:

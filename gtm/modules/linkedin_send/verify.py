@@ -170,7 +170,7 @@ def _public(profile_url: str | None) -> str | None:
 
 
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None, now: datetime | None = None) -> VerifyChecks:
-    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once in 10 minutes,
+    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), each served at most once in 10 minutes,
     the least recently served first, and only those with a public /in/ address."""
     now = now or utc_now_naive()
     rep = await send_settings.rep_of(session, rep_id)
@@ -178,7 +178,7 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     send_settings.note_client(rep, client)
     quiet = versions.reads_only(client)
     every, per_poll = (READ_ONLY_SERVE_EVERY, READ_ONLY_PER_POLL) if quiet else (SERVE_EVERY, PER_POLL)
-    if not versions.may_send(client, MIN_VERSION) or send_settings.active_pause(rep, now):
+    if not versions.may_send(client, MIN_VERSION):
         await session.commit()
         return VerifyChecks(items=[])
     _c = VerifyCheckRecord

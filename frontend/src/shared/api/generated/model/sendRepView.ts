@@ -9,8 +9,6 @@ import type { SendRepViewLast24 } from './sendRepViewLast24';
 import type { SendRepViewLastPollAt } from './sendRepViewLastPollAt';
 import type { SendRepViewMode } from './sendRepViewMode';
 import type { SendRepViewMonitorLastAt } from './sendRepViewMonitorLastAt';
-import type { SendRepViewPauseReason } from './sendRepViewPauseReason';
-import type { SendRepViewPausedUntil } from './sendRepViewPausedUntil';
 import type { SendRepViewTimezoneSeen } from './sendRepViewTimezoneSeen';
 import type { SendRepViewTimezoneSet } from './sendRepViewTimezoneSet';
 import type { PersonRef } from './personRef';
@@ -28,7 +26,7 @@ export interface SendRepView {
   confirmed_week?: number;
   connects_today: number;
   connects_week: number;
-  /** Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause. */
+  /** Their last 10 Watchtower events, newest first: for whoever can edit this card. */
   diag?: DiagLine[];
   enabled: boolean;
   /** Their last 24 hours: for whoever can edit this card. */
@@ -40,8 +38,6 @@ export interface SendRepView {
   mode: SendRepViewMode;
   /** When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off. */
   monitor_last_at?: SendRepViewMonitorLastAt;
-  pause_reason: SendRepViewPauseReason;
-  paused_until: SendRepViewPausedUntil;
   /** Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself. */
   running_read_only?: boolean;
   /** The zone their Watchtower last sent. */

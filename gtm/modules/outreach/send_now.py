@@ -1,6 +1,6 @@
 """Send now (spec 43): an approved email goes within a minute, whatever the time is where the person is, and an approved LinkedIn step goes
 to the front of Watchtower's queue, even outside the rep's hours. Everything else still holds: the inbox's limit, do not contact, a bounce,
-a paused campaign, a reply, and LinkedIn's own limits and pauses."""
+a paused campaign, a reply, and LinkedIn's own limits."""
 from __future__ import annotations
 
 import uuid
@@ -100,8 +100,6 @@ async def _linkedin(session: AsyncSession, actor: Actor, draft: OutreachDraftRec
     if item is None:
         raise Unprocessable("This isn't waiting for Watchtower. Approve it first.")
     rep = await linkedin_settings.rep_of(session, item.rep_user_id)
-    if linkedin_settings.active_pause(rep, now):
-        raise Unprocessable(f"LinkedIn sending is paused until {rep.paused_until:%d %b %H:%M} UTC after a LinkedIn warning, so nothing goes before then.")
     if rep.last_poll_at is None or now - rep.last_poll_at > linkedin_settings.NOT_RUNNING_AFTER:
         raise Unprocessable(WATCHTOWER_DOWN)
     item.send_now, item.send_now_by, item.not_before, item.updated_at = True, actor.user_id, None, now

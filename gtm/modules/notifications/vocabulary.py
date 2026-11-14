@@ -16,10 +16,8 @@ CONTACTS_THIN = "contacts.thin"
 CONTACTS_REVIEW = "contacts.to_review"
 INBOX_PAUSED = "outreach.inbox_paused"
 CAPACITY_SHORT = "outreach.capacity_short"
-LINKEDIN_PAUSED = "linkedin.paused"
-# Someone ended a pause: the person whose inbox or LinkedIn it is hears who did (Rakesh, 12 Nov).
+# An admin ended an inbox pause: its owner hears who did (Rakesh, 12 Nov).
 INBOX_RESUMED = "outreach.inbox_resumed"
-LINKEDIN_RESUMED = "linkedin.resumed"
 MARKET_INTEL = "linkedin.market_intel"
 MIGRATION_SUMMARY = "migration.summary"
 MIGRATION_STOPPED = "migration.stopped"
@@ -73,8 +71,6 @@ EVENTS: dict[str, EventInfo] = {
     CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),
     INBOX_PAUSED: EventInfo("An outreach inbox paused", "An inbox's bounces passed the line, or Gmail returned a limit or abuse error.", ("inbox", "reason", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "reason": "3 bounces in 40 sends this week.", "rep": "Ada Rep", "url": ""}),
     INBOX_RESUMED: EventInfo("An outreach inbox resumed", "An admin resumed a paused inbox. Its owner is told who did.", ("inbox", "by", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "by": "Annie", "rep": "Ada Rep", "url": "https://gtm.beacon.li/settings/inboxes"}),
-    LINKEDIN_RESUMED: EventInfo("LinkedIn sending resumed for a rep", "Someone ended a rep's LinkedIn pause early. The rep is told who did.", ("rep", "by", "url"), sample={"rep": "Ada", "by": "Annie", "url": "https://gtm.beacon.li/settings/agents"}),
-    LINKEDIN_PAUSED: EventInfo("LinkedIn sending paused for a rep", "LinkedIn showed a warning, or too many sends failed, so Watchtower stops for that rep for 24 hours.", ("rep", "reason", "until", "url"), sample={"rep": "Ada", "reason": "LinkedIn asked for a CAPTCHA.", "until": "Tue 14:00 UTC", "url": "https://gtm.beacon.li/settings/agents"}),
     MARKET_INTEL: EventInfo("The weekly market intel digest", "Mondays: what competitors posted and who they engaged with on LinkedIn, their events and communities, and the accounts that use a competitor.", ("week", "digest", "url"), sample={"week": "2 Nov", "digest": "Competitors this week\n- Rocketlane: 12 comments on 9 posts", "url": "https://example.com"}),
     CAPACITY_SHORT: EventInfo("A rep's campaigns are waiting for room", "Checked daily: people waiting to start a campaign because their rep's outreach inboxes are full.", ("waiting", "active", "capacity", "url"), scheduled="daily", sample={"waiting": "6", "active": "1", "capacity": "15", "url": ""}),
     TRAINING_OUTSTANDING: EventInfo("Training still to do", "Mondays: who hasn't completed their required simulations.", ("people", "url"), scheduled="daily", sample={"people": "Ada: rep-review-send, rep-replies", "url": ""}),

@@ -56,6 +56,9 @@ def due_on(rule: NotificationRuleRecord, now: datetime) -> str | None:
     moment = datetime.combine(local.date(), time(hour, minute), tzinfo=zone)
     if not moment <= local < moment + _WINDOW:
         return None
+    # A rule can name an event that no longer exists (an old LinkedIn pause rule): it is never due, rather than breaking the tick.
+    if rule.event not in EVENTS:
+        return None
     if EVENTS[rule.event].scheduled == "weekly" and local.weekday() != int(schedule.get("weekday", 0)):
         return None
     today = local.date().isoformat()

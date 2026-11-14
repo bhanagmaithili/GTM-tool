@@ -115,7 +115,7 @@ async def linkedin_events(body: SendEvents, session: DBSession, rep_id: RepId) -
 
 @router.post("/linkedin/health", status_code=status.HTTP_204_NO_CONTENT)
 async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -> None:
-    """LinkedIn showed a warning: this rep stops for 24 hours."""
+    """LinkedIn showed a warning (CAPTCHA, restricted, limit page): kept for admins to see. It stops nothing and tells nobody."""
     now = utc_now_naive()
     await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now, version=body.version)
     await intake_log.record(session, rep_id, body.version, "health", [intake_log.Row({"type": body.type, "detail": diag.short(body.detail)}, intake_log.IGNORED, "recorded", None, "warning")])

@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Response, status
 
-from gtm.modules.linkedin_send import card, catch_up, health, intake_export, loop, settings as send_settings, suggestions, typed, views
+from gtm.modules.linkedin_send import card, catch_up, intake_export, loop, settings as send_settings, suggestions, typed, views
 from gtm.modules.linkedin_send.loop_schemas import Expectation, ExpectationAcked, ExpectationCreate, ExpectationState
 from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
@@ -89,15 +89,6 @@ async def save_linkedin_send_settings(body: SendLimits, session: DbSession, acto
 async def save_linkedin_send_person(user_id: uuid.UUID, body: SendRepChange, session: DbSession, actor: CurrentActor) -> SendOverview:
     _require_set_up(actor)
     await views.save_rep(session, user_id, body.enabled, body.mode, utc_now_naive(), timezone_set=body.timezone_set, sets_zone="timezone_set" in body.model_fields_set)
-    return await _overview(session, actor)
-
-
-@router.post("/people/{user_id}/resume", response_model=SendOverview)
-async def resume_linkedin_send_person(user_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendOverview:
-    """End a pause early, once someone has looked at what LinkedIn said."""
-    _require_set_up(actor)
-    await health.resume(session, user_id, utc_now_naive(), by=actor.name or "an admin")
-    await session.commit()
     return await _overview(session, actor)
 
 

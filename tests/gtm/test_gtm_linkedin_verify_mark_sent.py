@@ -250,17 +250,6 @@ async def _marked(session, rep, count: int) -> None:
         await actions.mark_sent(session, rep, draft.id, WORKING)
 
 
-async def test_a_paused_rep_is_served_no_verify_items(db_session):
-    await _on(db_session)
-    rep = await rep_actor(db_session)
-    await _marked(db_session, rep, 3)
-    row = await send_settings.rep_of(db_session, rep.user_id)
-    row.paused_until = WORKING + timedelta(hours=2)
-    await db_session.commit()
-    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items == []  # paused: nothing, though they were created in the pause
-    assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=3))).items) == 3  # and again when it ends
-
-
 async def test_each_item_is_served_once_in_ten_minutes_and_silence_is_never_a_reason_to_stop(db_session):
     await _on(db_session)
     rep = await rep_actor(db_session)

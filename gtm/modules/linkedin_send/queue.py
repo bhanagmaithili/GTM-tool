@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
-from gtm.modules.linkedin_send import health, settings as send_settings, typed, versions
+from gtm.modules.linkedin_send import settings as send_settings, typed, versions
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import (
     ALREADY_CONNECTED,
@@ -25,7 +25,6 @@ from gtm.modules.linkedin_send.vocabulary import (
     CONNECT,
     CONNECT_FIXED_IN,
     FAILED,
-    FAILURES_BEFORE_PAUSE,
     LIMIT_REACHED,
     MAX_TRIES,
     MESSAGE,
@@ -117,20 +116,17 @@ async def _room(session: AsyncSession, limits: dict[str, Any], rep: LinkedInSend
 def may_send_now(limits: dict[str, Any], rep: LinkedInSendRepRecord, now: datetime) -> bool:
     if not send_settings.is_on(limits, rep):
         return False
-    if send_settings.active_pause(rep, now) is not None:
-        return False
     return send_settings.in_hours(limits, rep, now)
 
 
 async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: datetime, *, client: str | None = None, send_now_only: bool = False) -> list[dict[str, Any]]:
-    """Their approved items, Send now first, then oldest first, never past the caps. With the switch off, a pause on, or a Watchtower older than the minimum, nothing.
+    """Their approved items, Send now first, then oldest first, never past the caps. With the switch off or a Watchtower older than the minimum, nothing.
     Outside working hours, only what a rep pressed Send now on (spec 43.2)."""
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     rep.last_poll_at, rep.updated_at = now, now
     send_settings.note_client(rep, client)
-    paused = send_settings.active_pause(rep, now) is not None
-    if not versions.may_send(rep.last_client, limits["min_version"]) or not send_settings.is_on(limits, rep) or paused:
+    if not versions.may_send(rep.last_client, limits["min_version"]) or not send_settings.is_on(limits, rep):
         await session.commit()
         return []
     only_pressed = send_now_only or not send_settings.in_hours(limits, rep, now)
@@ -168,10 +164,6 @@ async def back_to_rep(session: AsyncSession, draft: OutreachDraftRecord, note: s
     if draft.status == APPROVED:
         draft.status, draft.approved_by, draft.approved_at = "draft", None, None
     draft.send_note, draft.updated_at = note, now
-
-
-async def _pause_after_failures(session: AsyncSession, rep: LinkedInSendRepRecord, now: datetime) -> None:
-    await health.report(session, rep.user_id, "failures", f"{rep.failures_in_row} sends in a row failed.", now, now)
 
 
 def record_attempt(session: AsyncSession, item: LinkedInSendItemRecord, result: str, detail: str | None, client: str | None, started: datetime | None, finished: datetime) -> None:
@@ -235,8 +227,6 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
                 delivery.mark(draft, delivery.RETRYING, "failed", delivery.LINKEDIN_FAILED, now, next_at=item.not_before)
         else:
             await _needs_you(session, item, draft, status, detail, now)
-        if rep.failures_in_row >= FAILURES_BEFORE_PAUSE:
-            await _pause_after_failures(session, rep, now)
     await session.commit()
 
 

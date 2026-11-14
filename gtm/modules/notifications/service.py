@@ -131,7 +131,7 @@ async def fire(session: AsyncSession, rule: NotificationRuleRecord, details: dic
     if await _deduped(session, rule, key, now):
         session.add(_s(id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="chat" if rule.chat_space_id else "email", recipients=[], body="", payload={}, dedupe_key=key, status="deduped", error=f"Already told in the last {rule.dedupe_hours} hours.", created_at=now))
         return 0
-    return queue(session, rule, details, settings, now, status="waiting" if rule.timing == "digest" and not EVENTS[rule.event].scheduled else "pending", key=key)
+    return queue(session, rule, details, settings, now, status="waiting" if rule.timing == "digest" and not (EVENTS[rule.event].scheduled if rule.event in EVENTS else None) else "pending", key=key)
 
 
 async def with_workspace(session: AsyncSession, details: dict[str, Any]) -> dict[str, Any]:

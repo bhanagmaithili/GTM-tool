@@ -89,13 +89,6 @@ def note_client(rep: LinkedInSendRepRecord, client: str | None) -> None:
             rep.watchtower_version = number[:16]
 
 
-def active_pause(rep: LinkedInSendRepRecord | None, now: datetime) -> datetime | None:
-    """When the rep's pause ends, if one is running. A Watchtower that only reads (0.3.9 and later) is never paused: it sends nothing, and a pause would stop its Mark sent checks being served (13 Nov)."""
-    if rep is None or rep.paused_until is None or rep.paused_until <= now or versions.reads_only(rep.watchtower_version or rep.last_client):
-        return None
-    return rep.paused_until
-
-
 def is_on(limits: dict[str, Any], rep: LinkedInSendRepRecord | None) -> bool:
     return bool(limits["enabled"]) and rep is not None and rep.enabled and rep.mode != OFF
 
