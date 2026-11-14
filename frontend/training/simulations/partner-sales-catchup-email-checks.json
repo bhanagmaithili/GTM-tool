@@ -1,0 +1,36 @@
+{
+  "id": "partner-sales-catchup-email-checks",
+  "title": "Partner email checks and Re-enrich",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.25-ptr-catch",
+  "version": "v5.25-ptr-catch",
+  "duration_min": 2,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/sequences"
+  ],
+  "summary": "Email checks have no daily limit, and Re-enrich looks up everyone selected.",
+  "learned": [
+    "Validate flagged emails",
+    "Re-enrich everyone selected"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/sequences",
+      "text": "On a campaign's People tab, Validate flagged emails checks everyone flagged, 50 at a time a few minutes apart, and shows how far it is. There is no daily limit.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Re-enrich looks up a phone, LinkedIn and email for everyone you selected, shows what it could cost first, and skips only someone another admin is already looking up. For a Partnerships campaign it runs under Partnerships' own prospecting setting.",
+      "action": "next"
+    }
+  ]
+}

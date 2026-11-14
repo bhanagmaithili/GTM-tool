@@ -34,6 +34,8 @@ import type {
   PartnerActivityLine,
   PartnerContact,
   PartnerPerson,
+  PartnerSearchTermsParams,
+  PartnerTermFound,
   RouteResult,
   RouteToPartnerships,
   SalesDealLink,
@@ -397,6 +399,114 @@ export function useSalesDealOptions<TData = Awaited<ReturnType<typeof salesDealO
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSalesDealOptionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * For a pasted list of names in q: how many partner accounts each found, so one that found nothing shows. Empty for a single search.
+ * @summary Partner Search Terms
+ */
+export const getPartnerSearchTermsUrl = (params?: PartnerSearchTermsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/partner-accounts/search-terms?${stringifiedParams}` : `/api/v2/partner-accounts/search-terms`
+}
+
+export const partnerSearchTerms = async (params?: PartnerSearchTermsParams, options?: RequestInit): Promise<PartnerTermFound[]> => {
+  
+  return apiFetch<PartnerTermFound[]>(getPartnerSearchTermsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPartnerSearchTermsQueryKey = (params?: PartnerSearchTermsParams,) => {
+    return [
+    `/api/v2/partner-accounts/search-terms`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getPartnerSearchTermsQueryOptions = <TData = Awaited<ReturnType<typeof partnerSearchTerms>>, TError = HTTPValidationError>(params?: PartnerSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPartnerSearchTermsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof partnerSearchTerms>>> = ({ signal }) => partnerSearchTerms(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PartnerSearchTermsQueryResult = NonNullable<Awaited<ReturnType<typeof partnerSearchTerms>>>
+export type PartnerSearchTermsQueryError = HTTPValidationError
+
+
+export function usePartnerSearchTerms<TData = Awaited<ReturnType<typeof partnerSearchTerms>>, TError = HTTPValidationError>(
+ params: undefined |  PartnerSearchTermsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerSearchTerms>>,
+          TError,
+          Awaited<ReturnType<typeof partnerSearchTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerSearchTerms<TData = Awaited<ReturnType<typeof partnerSearchTerms>>, TError = HTTPValidationError>(
+ params?: PartnerSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerSearchTerms>>,
+          TError,
+          Awaited<ReturnType<typeof partnerSearchTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerSearchTerms<TData = Awaited<ReturnType<typeof partnerSearchTerms>>, TError = HTTPValidationError>(
+ params?: PartnerSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Partner Search Terms
+ */
+
+export function usePartnerSearchTerms<TData = Awaited<ReturnType<typeof partnerSearchTerms>>, TError = HTTPValidationError>(
+ params?: PartnerSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPartnerSearchTermsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

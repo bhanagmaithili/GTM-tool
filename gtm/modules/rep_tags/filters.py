@@ -9,11 +9,12 @@ from sqlalchemy import exists, or_, select, tuple_
 from gtm.modules.rep_tags.models import TagExclusionRecord as X
 from gtm.modules.rep_tags.models import TagLinkRecord as L
 from gtm.modules.rep_tags.models import TagRecord as T
+from gtm.platform import workspace
 
 
 def usable(user_id: uuid.UUID, tag_ids: Collection[uuid.UUID]):
-    """The picked tags the viewer may see."""
-    return select(T.id).where(T.id.in_(list(tag_ids)), or_(T.owner_id == user_id, T.shared.is_(True)))
+    """The picked tags the viewer may see, in the workspace being worked in."""
+    return select(T.id).where(T.id.in_(list(tag_ids)), or_(T.owner_id == user_id, T.shared.is_(True)), workspace.mine(T.workspace))
 
 
 def account_tagged(user_id: uuid.UUID, tag_ids: Collection[uuid.UUID], company_col):

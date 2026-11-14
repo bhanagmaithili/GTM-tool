@@ -1,0 +1,94 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline",
+      "partner_workspace"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/analytics/partners/mine": {
+      "role": "ae",
+      "accounts": 12,
+      "accounts_with_deal": 3,
+      "people": 41,
+      "people_mailable": 33,
+      "people_verified": 25,
+      "people_phone": 14,
+      "activity": {
+        "reached": 18,
+        "responded": 5,
+        "positive": 3,
+        "negative": 1,
+        "calls": 22,
+        "connected": 7,
+        "emails": 64,
+        "linkedin": 15,
+        "accepted": 6,
+        "meetings_booked": 4,
+        "meetings_held": 2
+      },
+      "milestones": [
+        {
+          "key": "first_meeting",
+          "label": "Meeting done",
+          "reached": 2
+        },
+        {
+          "key": "pilot_live",
+          "label": "Pilot live",
+          "reached": 1
+        },
+        {
+          "key": "signed",
+          "label": "Signed",
+          "reached": 0
+        },
+        {
+          "key": "enabled",
+          "label": "Enabled",
+          "reached": 0
+        },
+        {
+          "key": "active",
+          "label": "Active",
+          "reached": 0
+        }
+      ],
+      "deals": [
+        {
+          "stage": "p_first_meeting_scheduled",
+          "label": "MEETING SCHEDULED",
+          "deals": 2,
+          "value": "0"
+        },
+        {
+          "stage": "p_pilot_scoping",
+          "label": "PILOT SCOPING",
+          "deals": 1,
+          "value": "60000"
+        }
+      ],
+      "waiting": [
+        {
+          "key": "drafts",
+          "text": "3 campaign drafts to approve",
+          "count": 3,
+          "to": "/partners/review-send"
+        },
+        {
+          "key": "no_campaign",
+          "text": "2 accounts with people and no campaign yet",
+          "count": 2,
+          "to": "/partners/accounts?no_campaign=1&mine=1"
+        }
+      ]
+    }
+  }
+}

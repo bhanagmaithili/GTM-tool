@@ -1,0 +1,39 @@
+{
+  "id": "partner-sales-catchup-review",
+  "title": "Partner Review & send: Find their LinkedIn, plain links, Is this them",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.25-ptr-catch",
+  "version": "v5.25-ptr-catch",
+  "duration_min": 2,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/review-send",
+    "/partners/prospects"
+  ],
+  "summary": "The LinkedIn helpers Sales got in November work for your partner campaigns too.",
+  "learned": [
+    "Find their LinkedIn",
+    "LinkedIn profile as a plain link",
+    "Is this them?"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/review-send",
+      "text": "A LinkedIn step with no address now has Find their LinkedIn: one search, a suggestion you Accept or Reject. Is this them? shows the LinkedIn name and headline beside the person so you can answer Yes or No.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/partners/prospects",
+      "text": "On Prospects and a person's page the LinkedIn icon is a plain link to their profile that opens in a new tab. The message pop-up stays in Review & send.",
+      "action": "next"
+    }
+  ]
+}

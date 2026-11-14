@@ -22,6 +22,7 @@ from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer
 from gtm.modules.analytics.mine import mine
 from gtm.modules.plan.activity_rows import QuotaActivityRows
 from gtm.modules.analytics.partner_funnel import PartnerFunnelAnswer, partner_funnel
+from gtm.modules.analytics.partner_mine import PartnerMine, partner_mine
 from gtm.modules.analytics.partners_view import PartnersAnswer, partners_view
 from gtm.modules.analytics.movement import movement
 from gtm.modules.analytics.outcomes import outcomes
@@ -214,6 +215,14 @@ async def get_analytics_partner_funnel(
     now = utc_now_naive()
     window = resolve(window_days, None, None, zone(await analytics_settings(session)), now)
     return await partner_funnel(session, window, window_days, now)
+
+
+@router.get("/partners/mine", response_model=PartnerMine)
+async def get_analytics_partners_mine(session: DbSession, s: InScope, actor: CurrentActor) -> PartnerMine:
+    """A partner rep's own numbers, from Partnerships' accounts, deals, meetings and campaigns only. Actuals: no per-person target."""
+    if not actor.can("partner_workspace"):
+        raise Forbidden("Partnerships analytics are for people who work in Partnerships.")
+    return await partner_mine(session, s.window, me=actor.user_id)
 
 
 @router.get("/mine/activity-rows", response_model=QuotaActivityRows)

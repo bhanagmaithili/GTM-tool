@@ -1,0 +1,45 @@
+{
+  "id": "partner-tags-and-filters",
+  "title": "Partner accounts: tags, filters and pasted lists",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.23-ptr-tags",
+  "version": "v5.23-ptr-tags",
+  "duration_min": 2,
+  "sandbox": "partner_accounts_v1",
+  "routes": [
+    "/partners/accounts"
+  ],
+  "summary": "Tag partner accounts, cut the list by tag, Industry and Designation, and look up a pasted list of names.",
+  "learned": [
+    "Tag accounts",
+    "Tag, Industry and Designation filters",
+    "A pasted list matches exactly"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts",
+      "target": "partner-account-filters",
+      "text": "The Tag, Industry and Designation filters sit beside the partner type, platform and tier filters. Industry and Designation are a text box each: type words such as software or vice president and press Enter. Designation finds accounts with someone whose title has those words.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-accounts-list",
+      "text": "Tick accounts and a bar offers Tag: put one of your Partnerships tags on all of them, or take it off. Your Partnerships tags are separate from your Sales tags, and a shared one is shared with the partnerships team. Open an account to add a tag in its My tags row.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "partner-account-filters",
+      "text": "Paste a list of company names, one per line or with commas, into Find a partner. Each name becomes a chip and is matched exactly (name or domain, ignoring case and endings like Inc.). A name no partner account has is flagged not found. Turn off Match names exactly to search for the words anywhere.",
+      "action": "next"
+    }
+  ]
+}

@@ -7,8 +7,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
-import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, SearchInput, Segmented, Tag, Toolbar } from "@/shared/ui";
+import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, Segmented, Tag, Toolbar } from "@/shared/ui";
 import { PartnerBulkBar } from "./PartnerBulkBar";
+import { PartnerSearch } from "./PartnerSearch";
+import { PartnerTagBar } from "./PartnerTagBar";
+import { usePartnerExtras } from "./usePartnerExtras";
 import { TAG_LABELS, usePartnerTags, type PartnerTagField } from "./usePartnerTags";
 
 const LIMIT = 50;
@@ -70,8 +73,10 @@ export function PartnerAccountsPage() {
   const [sort, setSort] = useState<"name" | "last_touch">("name");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const extras = usePartnerExtras(() => setOffset(0));
   const params: ListPartnerAccountsParams = {
     q: query.trim() || undefined,
+    ...extras.params(query),
     partner_type: some(filters.partner_type),
     platform: some(filters.platforms),
     tier: some(filters.tier),
@@ -115,13 +120,14 @@ export function PartnerAccountsPage() {
         </p>
       ) : null}
       <Toolbar className="flex-wrap" data-tour="partner-account-filters">
-        <SearchInput value={query} onChange={(next) => { setQuery(next); setOffset(0); }} placeholder="Find a partner" aria-label="Find a partner" /> {/* prettier-ignore */}
+        <PartnerSearch value={query} onChange={(next) => { setQuery(next); setOffset(0); }} broad={extras.broad} onBroad={extras.setBroad} /> {/* prettier-ignore */}
         {(Object.keys(TAG_LABELS) as PartnerTagField[]).map((field) => (
           <MultiSelect key={field} label={TAG_LABELS[field]} options={options[field]} value={filters[field]} onChange={set(field)} />
         ))}
         <MultiSelect label="Partner AE" options={people} value={filters.ae} onChange={set("ae")} />
         <MultiSelect label="Partner SDR" options={people} value={filters.sdr} onChange={set("sdr")} />
         <MultiSelect label="Status" options={STATUS_OPTIONS} value={filters.status} onChange={set("status")} />
+        {extras.controls}
         <Segmented
           label="Sort"
           value={sort}
@@ -133,6 +139,7 @@ export function PartnerAccountsPage() {
         />
       </Toolbar>
       <PartnerBulkBar ids={[...selected]} team={team ?? []} onClear={() => setSelected(new Set())} />
+      <PartnerTagBar ids={[...selected]} />
       <div data-tour="partner-accounts-list" className="contents">
       <DataTable
         selection={{ selected, onChange: setSelected }}

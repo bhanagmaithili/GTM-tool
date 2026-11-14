@@ -16,6 +16,19 @@ tier?: string[] | null;
 motion?: string[] | null;
 source?: string[] | null;
 status?: string[] | null;
+tag?: string[] | null;
+/**
+ * Industry has these words.
+ */
+industry_contains?: string | null;
+/**
+ * Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.
+ */
+designation_contains?: string | null;
+/**
+ * With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.
+ */
+exact?: boolean;
 no_campaign?: boolean;
 mine?: boolean;
 sort?: ListPartnerAccountsSort;

@@ -13,7 +13,9 @@ vi.mock("@/shared/api/generated/partner-accounts/partner-accounts", () => ({
     return { data: { items: [], total: 0 }, isLoading: false, error: null, refetch: vi.fn() };
   },
   usePartnerTeam: () => ({ data: [] }),
+  usePartnerSearchTerms: () => ({ data: undefined }),
 }));
+vi.mock("@/features/tags/TagFilter", () => ({ TagFilter: () => null }));
 vi.mock("./usePartnerTags", async (load) => ({
   ...(await load<object>()),
   usePartnerTags: () => ({ partner_type: [], platforms: [], tier: [], motion: [], source: [] }),
