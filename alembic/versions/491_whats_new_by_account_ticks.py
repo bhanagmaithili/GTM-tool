@@ -1,7 +1,7 @@
 """What's new: By account on Prospects has checkboxes; the Accounts choice in Group is gone (14 Nov).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 491
+Revises: 490
 Create Date: 2026-11-14
 
 Rakesh meant checkboxes on By account, not a third Group choice. No schema change: a What's new row only. Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "491"
+down_revision = "490"
 branch_labels = None
 depends_on = None
 
