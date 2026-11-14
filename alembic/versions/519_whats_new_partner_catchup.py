@@ -1,7 +1,7 @@
 """What's new for Partnerships: My numbers, and one catch-up of the Sales improvements of 4-14 Nov (group D, 14 Nov).
 
-Revision ID: 524
-Revises: 523
+Revision ID: 519
+Revises: 518
 Create Date: 2026-11-14
 
 No schema change: two What's new rows with a "partner" note only. About 45 Sales rows (migrations 300-508) carry rep notes but no partner key; the features on shared pages
@@ -16,8 +16,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "524"
-down_revision = "523"
+revision = "519"
+down_revision = "518"
 branch_labels = None
 depends_on = None
 
