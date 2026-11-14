@@ -107,7 +107,6 @@ async def test_a_sales_sequence_is_not_previewable_from_partnerships_and_sales_s
     assert (await sequence_preview.preview(db_session, rep, sales.sequence, PreviewIn(prospect_id=sales.contact))).person == "Sam Lee"
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT (audit row 7): sequences/preview.py picks the example person with no workspace filter, so a partner sequence's example can be a Sales person")
 async def test_the_example_person_for_a_partner_sequence_is_never_a_sales_person(db_session):
     rep, _contact, sequence, _ = await scene(db_session)
     await sales_side(db_session, rep, "Sam", enroll=False)  # assigned to this rep, in Sales

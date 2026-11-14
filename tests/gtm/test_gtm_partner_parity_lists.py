@@ -57,7 +57,6 @@ async def test_designation_filters_on_the_partner_prospects_page_narrow_partner_
     assert {row["id"] for row in in_sales["items"]} == {sam}
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT (audit row 17): the title pick-list /prospects/designations is not workspace scoped, so a partner call lists Sales titles; no UI calls it any more")
 async def test_the_title_pick_list_under_the_partner_header_lists_only_partner_titles(api, db_session):
     shahruk, sales_rep = await partner_rep(db_session), await rep_actor(db_session)
     partner = await _partner_company(db_session, "Infosys", ae=shahruk.user_id)
