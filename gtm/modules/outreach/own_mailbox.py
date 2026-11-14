@@ -126,7 +126,7 @@ async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecor
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
     sticky = await _last_inboxes(session, contacts)
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await limits.days_for(session, conf, now, {inbox.user_id for inbox in inboxes.values()})
     aliases = list(inboxes.values())  # all of them: an alias shares the limit of the mailbox it sends through
     menus = await from_options.choices(session, [(draft, enrollment) for draft, enrollment in emails if draft.contact_id not in live and draft.send_via not in (PERSONAL, OWN)], sticky, now)
     routes: dict[uuid.UUID, Route] = {}

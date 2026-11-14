@@ -32,7 +32,7 @@ async def choices(session: AsyncSession, drafts: list[tuple[OutreachDraftRecord,
     senders = {enrollment.sender_id for _, enrollment in open_ones}
     rows = (await session.scalars(select(_i).where(_i.user_id.in_(senders), _i.status.not_in(NOT_IN_USE)).order_by(_i.email))).all()
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await limits.days_for(session, conf, now, senders)
     able: dict[uuid.UUID, list[FromChoice]] = {}
     for inbox in rows:
         if inbox.status == INBOX_ACTIVE and limits.cap_today(inbox, outreach, now) > 0:

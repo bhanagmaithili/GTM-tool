@@ -2,7 +2,7 @@
 
 One open task on the rep's My day in each workspace they have such follow-ups in, its title carrying the count, opening the Overdue section of Review & send.
 The count is kept current, and the task closes by itself when none are left (approved, sent, or the people taken out). Nothing is sent, skipped or ended here.
-A rep who marks it done or dismisses it while some remain isn't asked again that workspace day: it comes back on a later day only if some are still overdue."""
+A rep who marks it done or dismisses it while some remain isn't asked again that day (the day of their own work zone, the workspace's when they have set none): it comes back on a later day only if some are still overdue."""
 from __future__ import annotations
 
 import logging
@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.me import work_zone
 from gtm.modules.outreach import capacity, fit_hold, system_tasks
 from gtm.modules.outreach.system_tasks import tasks
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
@@ -39,12 +40,12 @@ def _key(workspace: str, rep: uuid.UUID) -> str:
     return f"{ACTION}:{workspace}:{rep}"
 
 
-async def counts(session: AsyncSession, start: datetime) -> dict[tuple[uuid.UUID, str], int]:
+async def counts(session: AsyncSession, start: datetime, only: set[uuid.UUID] | None = None) -> dict[tuple[uuid.UUID, str], int]:
     """Every rep's overdue follow-ups that no longer hold room, by workspace: the ones the Overdue section of Review & send lists. A draft that can't go
-    (a Not a fit account, a rejected person: fit_hold) sits under Needs you there, so it isn't counted here. Two reads, however many reps."""
+    (a Not a fit account, a rejected person: fit_hold) sits under Needs you there, so it isn't counted here. Two reads, however many reps. ``only`` limits it to those reps."""
     rows = (await session.execute(
         select(_e.sender_id, _e.workspace, _e.id).select_from(RunRecord).join(_e, _e.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
-        .where(_e.sender_id.is_not(None), *capacity.followups_due(start), capacity.lapsed(start))
+        .where(_e.sender_id.is_not(None), *capacity.followups_due(start), capacity.lapsed(start), *((_e.sender_id.in_(only),) if only is not None else ()))
     )).all()  # fmt: skip
     held = await fit_hold.notes_for(session, {enrollment for _rep, _workspace, enrollment in rows})
     found: dict[tuple[uuid.UUID, str], int] = {}
@@ -68,15 +69,25 @@ async def sweep(session: AsyncSession, now: datetime) -> int:
 
 
 async def _sweep(session: AsyncSession, now: datetime) -> int:
-    start, _end = capacity.day_bounds(await engine.settings(session), now)
-    found = await counts(session, start)
+    conf = await engine.settings(session)
+    zones = await work_zone.all_set(session)
+    # Each rep's day is the one in their work zone, the workspace's when they have set none. Reps are grouped by where that day started: one count per distinct start.
+    workspace_start, _end = capacity.day_bounds(conf, now)
+    starts = {rep: capacity.day_bounds(conf, now, zone)[0] for rep, zone in zones.items()}
+    found: dict[tuple[uuid.UUID, str], int] = {}
+    for start in {workspace_start, *starts.values()}:
+        mine = {rep for rep, theirs in starts.items() if theirs == start}
+        if start == workspace_start:
+            found.update({key: count for key, count in (await counts(session, start)).items() if starts.get(key[0], workspace_start) == start})
+        else:
+            found.update(await counts(session, start, mine))
     ours = (await session.execute(
-        select(tasks.c.id, tasks.c.system_key, tasks.c.status, tasks.c.title, tasks.c.action_payload)
-        .where(tasks.c.recommended_action == ACTION, tasks.c.source == TASK_SOURCE, or_(tasks.c.status == "open", tasks.c.completed_at >= start))
+        select(tasks.c.id, tasks.c.system_key, tasks.c.status, tasks.c.title, tasks.c.action_payload, tasks.c.entity_id, tasks.c.completed_at)
+        .where(tasks.c.recommended_action == ACTION, tasks.c.source == TASK_SOURCE, or_(tasks.c.status == "open", tasks.c.completed_at >= min({workspace_start, *starts.values()})))
     )).all()  # fmt: skip
     still_open = {row.system_key: row for row in ours if row.status == "open"}
     # Closed today by the rep's own hand: their answer stands for the day.
-    put_away = {row.system_key for row in ours if row.status != "open" and not (row.action_payload or {}).get(CLEARED)}
+    put_away = {row.system_key for row in ours if row.status != "open" and row.completed_at >= starts.get(row.entity_id, workspace_start) and not (row.action_payload or {}).get(CLEARED)}
     changed = 0
     wanted: set[str] = set()
     for (rep, workspace), count in found.items():

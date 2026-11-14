@@ -1,12 +1,15 @@
 """What an outreach inbox may do today: the warm-up gate, the ramp, today's count, and a working token (spec 22.2 and 22.3)."""
 from __future__ import annotations
 
+import uuid
+from collections.abc import Mapping
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError
+from gtm.modules.me import work_zone
 from gtm.modules.outreach import main_mailbox
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, WARMUP_DAYS
@@ -38,26 +41,59 @@ def cap_today(inbox: OutreachInboxRecord, outreach: dict[str, Any], now: datetim
     return min(ramp, full)
 
 
-def today_of(conf: dict[str, Any], now: datetime) -> date:
-    """Caps count by the workspace's day."""
-    return now.replace(tzinfo=timing.UTC).astimezone(timing.zone(conf.get("workspace_timezone"))).date()
+def today_of(conf: dict[str, Any], now: datetime, rep_zone: str | None = None) -> date:
+    """The day an inbox's counts belong to: the owning rep's work zone when they have set one, else the workspace's. Pass the zone of the inbox's owner;
+    for many inboxes use ``Days``, so no caller counts one inbox by the workspace's day while another uses the rep's."""
+    return now.replace(tzinfo=timing.UTC).astimezone(timing.zone(rep_zone, conf.get("workspace_timezone") or "UTC")).date()
 
 
-def tomorrow_starts(conf: dict[str, Any], now: datetime) -> datetime:
-    return timing.day_start(now, timing.zone(conf.get("workspace_timezone"))) + timedelta(days=1)
+def tomorrow_starts(conf: dict[str, Any], now: datetime, rep_zone: str | None = None) -> datetime:
+    return timing.day_start(now, timing.zone(rep_zone, conf.get("workspace_timezone") or "UTC")) + timedelta(days=1)
 
 
-def roll(inbox: OutreachInboxRecord, today: date) -> None:
+class Days:
+    """Each inbox's day: that of the rep who owns it (users.work_timezone), the workspace's for a rep with none. Built once per request or minute with the
+    zones of the reps involved (``days_for``), then handed to ``roll``, ``sent_on``, ``room`` and the rest in place of a date.
+
+    ``inbox.counted_on`` stores a plain date, the owner's local day when the count was last rolled. It is compared with the date in the owner's CURRENT zone,
+    so when a rep changes zone mid-day the dates may differ and the counts start again: at most one extra window of sending in that day (never a lost one).
+    Nothing is rewritten when the zone changes."""
+
+    def __init__(self, conf: dict[str, Any], now: datetime, zones: Mapping[uuid.UUID, str] | None = None) -> None:
+        self.conf, self.now, self.zones = conf, now, dict(zones or {})
+
+    def on(self, moment: datetime, user_id: uuid.UUID | None) -> date:
+        return today_of(self.conf, moment, self.zones.get(user_id) if user_id else None)
+
+    def of(self, inbox: OutreachInboxRecord) -> date:
+        """Today for this inbox."""
+        return self.on(self.now, inbox.user_id)
+
+    def tomorrow_starts(self, moment: datetime, user_id: uuid.UUID | None) -> datetime:
+        return tomorrow_starts(self.conf, moment, self.zones.get(user_id) if user_id else None)
+
+
+async def days_for(session: AsyncSession, conf: dict[str, Any], now: datetime, user_ids: Iterable[uuid.UUID | None]) -> Days:
+    """The day of each of these reps' inboxes. One read, however many reps."""
+    return Days(conf, now, await work_zone.of_reps(session, user_ids))
+
+
+def _on(today: "date | Days", inbox: OutreachInboxRecord) -> date:
+    return today.of(inbox) if isinstance(today, Days) else today
+
+
+def roll(inbox: OutreachInboxRecord, today: "date | Days") -> None:
     """A new day starts its counts again. Call with the inbox locked before changing them."""
-    if inbox.counted_on != today:
-        inbox.sent_today, inbox.sent_today_manual, inbox.counted_on = 0, 0, today
+    day = _on(today, inbox)
+    if inbox.counted_on != day:
+        inbox.sent_today, inbox.sent_today_manual, inbox.counted_on = 0, 0, day
 
 
-def sent_on(inbox: OutreachInboxRecord, today: date) -> tuple[int, int]:
-    return (inbox.sent_today, inbox.sent_today_manual) if inbox.counted_on == today else (0, 0)
+def sent_on(inbox: OutreachInboxRecord, today: "date | Days") -> tuple[int, int]:
+    return (inbox.sent_today, inbox.sent_today_manual) if inbox.counted_on == _on(today, inbox) else (0, 0)
 
 
-def room(inbox: OutreachInboxRecord, outreach: dict[str, Any], now: datetime, today: date) -> int:
+def room(inbox: OutreachInboxRecord, outreach: dict[str, Any], now: datetime, today: "date | Days") -> int:
     sent, manual = sent_on(inbox, today)
     return cap_today(inbox, outreach, now) - sent - manual
 
@@ -114,7 +150,7 @@ def mailbox_of(inbox: OutreachInboxRecord) -> Any:
     return (inbox.send_via_inbox_id or inbox.send_via_mailbox_id) if is_alias(inbox) else None
 
 
-def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today: date) -> int:
+def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today: "date | Days") -> int:
     """Outreach from all of one mailbox's aliases today, by the CRM and by hand. The mailbox's own mail never counts here: a rep's from a main address
     isn't outreach, and an outreach inbox's counts against its own limit."""
     return sum(sum(sent_on(inbox, today)) for inbox in inboxes if mailbox_id is not None and mailbox_of(inbox) == mailbox_id)
@@ -130,7 +166,7 @@ def shared_cap(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord
     return int(outreach["alias_mailbox_cap"]) if parent is not None and parent.status == INBOX_ACTIVE and when >= ready_from(parent) else 0
 
 
-def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: date) -> int:
+def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: "date | Days") -> int:
     """What it can still send today: its own room, and for an alias no more than its mailbox's aliases have left together (spec 49.4). ``inboxes`` are all of the rep's, not only the aliases."""
     left = room(inbox, outreach, now, today)
     if (mailbox := mailbox_of(inbox)) is None:

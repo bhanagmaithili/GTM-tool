@@ -135,7 +135,7 @@ async def _tasks(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
 
 async def _email_lines(session: AsyncSession, rep: uuid.UUID, now: datetime) -> tuple[list[EmailLine], bool]:
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), inbox_limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await inbox_limits.days_for(session, conf, now, [rep])
     inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.user_id == rep))).all()
     nexts = dict((await session.execute(select(_d.outreach_inbox_id, func.min(_d.scheduled_for)).where(_d.status == "scheduled", _d.channel.in_(EMAIL_CHANNELS), _d.outreach_inbox_id.in_([inbox.id for inbox in inboxes])).group_by(_d.outreach_inbox_id))).tuples().all()) if inboxes else {}
     lines, able = [], False

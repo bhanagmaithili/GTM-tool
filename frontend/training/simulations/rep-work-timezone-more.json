@@ -1,0 +1,39 @@
+{
+  "id": "rep-work-timezone-more",
+  "title": "Your work zone moves inbox counts too",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "my-day",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.14-workzone2",
+  "version": "v5.14-workzone2",
+  "duration_min": 1,
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Your work time zone now also sets when inbox send counts reset and when the overdue reminder is due.",
+  "learned": [
+    "What else your work time zone moves",
+    "That unset still follows the workspace"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "On My Day, your Work time zone now does two more things. Your outreach inboxes' daily send counts (what each has sent today) start again at midnight in your zone.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/my-day",
+      "text": "The overdue follow-ups reminder is raised on your own day too, and if you close it, it comes back only on a later day of yours. With no zone picked, both still follow the workspace's zone.",
+      "action": "next"
+    }
+  ],
+  "sandbox": "my_day_stale_v1"
+}

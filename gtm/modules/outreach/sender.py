@@ -187,12 +187,13 @@ async def claim(session: AsyncSession, now: datetime) -> list[SendJob]:
     """At most one email per inbox: the gap is longer than the minute between runs. A second worker skips whatever's locked."""
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
-    today = limits.today_of(conf, now)
     # Send now doesn't wait for the gap since the inbox's last email, but it's still one a minute, never past the limit (spec 43.1).
     pressed = select(_d.id).where(_d.outreach_inbox_id == _i.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.send_now_at.is_not(None)).exists()
     inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now, pressed)).with_for_update(skip_locked=True))).all()
     # An alias shares the daily limit of the mailbox it sends through (spec 49.4), and waits while that mailbox needs reconnecting.
     aliases = (await session.scalars(select(_i))).all()
+    # Each inbox counts by its owner's day (their work zone, else the workspace's).
+    today = await limits.days_for(session, conf, now, {other.user_id for other in aliases})
     mains: dict[tuple[uuid.UUID, uuid.UUID | None], bool] = {}
     jobs = []
     for inbox in inboxes:

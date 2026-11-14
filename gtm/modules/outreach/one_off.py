@@ -75,7 +75,7 @@ async def options(session: AsyncSession, actor: Actor, contact_id: uuid.UUID, no
     if contact is None:
         raise NotFound("That person isn't there any more.")
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await limits.days_for(session, conf, now, [actor.user_id])
     mine = (await session.scalars(select(_i).where(_i.user_id == actor.user_id).order_by(_i.email))).all()
     able = [inbox for inbox in mine if inbox.status == INBOX_ACTIVE and limits.cap_today(inbox, outreach, now) > 0]
     if not able:
@@ -106,7 +106,7 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, body: OneOffSe
     if inbox is None or inbox.user_id != actor.user_id:
         raise Unprocessable("Not sent: that isn't one of your outreach inboxes.")
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await limits.days_for(session, conf, now, [actor.user_id])
     limits.roll(inbox, today)
     if inbox.status != INBOX_ACTIVE or limits.cap_today(inbox, outreach, now) <= 0:
         raise Unprocessable("Not sent: that inbox can't send today.")

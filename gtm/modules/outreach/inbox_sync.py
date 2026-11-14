@@ -132,7 +132,7 @@ async def _on_sent(session: AsyncSession, inbox: OutreachInboxRecord, message: M
     rfc = message.header("message-id") or None
     if await touches.already_logged(session, rfc):
         return
-    limits.roll(inbox, limits.today_of(conf, now))
+    limits.roll(inbox, await limits.days_for(session, conf, now, [inbox.user_id]))
     inbox.sent_today_manual += 1
     draft = await session.scalar(select(_d).where(_d.contact_id == contact.id, _d.channel.in_(EMAIL_CHANNELS), _d.status == "approved", _d.manual_opened_at.is_not(None), _d.outreach_inbox_id == inbox.id).order_by(_d.manual_opened_at.desc()).limit(1))
     activity_id = await touches.log_email(
