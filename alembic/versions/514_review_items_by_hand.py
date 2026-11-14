@@ -1,7 +1,7 @@
 """Action items added by hand in the weekly review, and their due dates (14 Nov).
 
-Revision ID: 508
-Revises: 507
+Revision ID: 514
+Revises: 513
 Create Date: 2026-11-14
 
 Two nullable-or-defaulted columns on an empty-to-small table. Number and parent from Build.
@@ -9,8 +9,8 @@ Two nullable-or-defaulted columns on an empty-to-small table. Number and parent 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "508"
-down_revision = "507"
+revision = "514"
+down_revision = "513"
 branch_labels = None
 depends_on = None
 
