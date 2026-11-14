@@ -1,0 +1,42 @@
+{
+  "id": "partner-numbers-stay-apart",
+  "title": "Partnerships and Sales numbers stay apart",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.21-p-split",
+  "version": "v5.21-p-split",
+  "duration_min": 1,
+  "sandbox": "partner_sourcing_v1",
+  "routes": [
+    "/partner-sourcing?tab=backlog"
+  ],
+  "summary": "The menu counts follow the workspace you are in, and a partner account can only be given to a Partnerships AE.",
+  "learned": [
+    "Which counts the menu shows on Settings, Training and Inbox",
+    "Who the partner backlog offers as AE"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing?tab=backlog",
+      "text": "In the partner backlog, Assign to AE now offers only the Partnerships team (and admins). A Sales AE is no longer listed, so a partner account can't be moved into the Sales backlog by one wrong pick.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "On Settings, Training and Inbox the menu numbers (My day, Review & send, the bell) now follow the workspace you were just in. In Partnerships they are the Partnerships counts, never Sales'.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Behind the scenes the Sales analytics, My day replies, a prospect's campaign card and each rep's activity history now keep to their own workspace, and Not a fit or Do not contact set in one workspace no longer holds the other's campaigns.",
+      "action": "next"
+    }
+  ]
+}

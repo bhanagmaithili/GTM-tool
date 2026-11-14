@@ -64,7 +64,7 @@ export function AssignButton({ ids, dealId, label, variant, partnerFirst, onDone
           </Button>
         </PopoverTrigger>
         <PopoverContent side="top" className="w-60">
-          <PersonPicker people={team} preferRole="ae" partnerFirst={partnerFirst} allowUnassigned={false} onPick={(aeId) => void assign(aeId)} />
+          <PersonPicker people={team} preferRole="ae" partnerFirst={partnerFirst} partnerOnly={partnerFirst && !dealId} allowUnassigned={false} onPick={(aeId) => void assign(aeId)} />
         </PopoverContent>
       </Popover>
     </>

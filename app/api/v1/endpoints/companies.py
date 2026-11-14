@@ -17,6 +17,7 @@ from app.repositories.company import CompanyRepository, can_see_company, company
 from app.repositories.deal import DealRepository
 from app.schemas.common import PaginatedResponse
 from app.services.icp_scorer import score_company
+from gtm.modules.accounts.partner_only import in_this_workspace
 from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -145,6 +146,8 @@ async def list_companies(
     filters = [
         _visible_company_selector_filter(),
         company_visibility_filter(_user.id, _user.is_admin),
+        # Each workspace lists its own accounts (audit A10, 14 Nov). Domain lookups elsewhere still see every company.
+        in_this_workspace(Company.id),
     ]
     if icp_tier:
         filters.append(Company.icp_tier == icp_tier)

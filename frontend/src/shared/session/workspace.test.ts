@@ -50,6 +50,14 @@ describe("workspaces", () => {
     expect(requestWorkspace("/api/v2/inbox/counts")).toBe("sales");
   });
 
+  it("sends the sidebar's number badges for the workspace someone is working in, so a partner user on Settings never sees Sales counts", () => {
+    window.history.replaceState(null, "", "/settings");
+    setWorkingIn("partner");
+    for (const url of ["/api/v2/my-day/count?tz=UTC", "/api/v2/outreach/review/count?tz=UTC", "/api/v2/deal-cycle/review/count"]) expect(requestWorkspace(url)).toBe("partner");
+    setWorkingIn("sales");
+    for (const url of ["/api/v2/my-day/count?tz=UTC", "/api/v2/outreach/review/count?tz=UTC", "/api/v2/deal-cycle/review/count"]) expect(requestWorkspace(url)).toBe("sales");
+  });
+
   it("sends the inbox calls for the person's home workspace on a fresh load of a shared page", async () => {
     vi.resetModules();
     const fresh = await import("./workspace");

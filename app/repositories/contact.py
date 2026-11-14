@@ -22,6 +22,7 @@ from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
 from app.services.marketing_visibility import worked_marketing_account
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.platform.domains import TEST_PROSPECT_PATTERN
 
 
@@ -883,6 +884,11 @@ class ContactRepository(BaseRepository[Contact]):
                 )
             base_stmt = base_stmt.where(visibility_filter)
             count_stmt = count_stmt.where(visibility_filter)
+
+        # Each workspace lists its own people: Sales never lists a partner-only company's, Partnerships only its companies' (audit A10, 14 Nov).
+        only_here = in_this_workspace(Contact.company_id, nullable=True)
+        base_stmt = base_stmt.where(only_here)
+        count_stmt = count_stmt.where(only_here)
 
         if owner_ids or owner_unassigned:
             owner_clauses = []

@@ -74,36 +74,28 @@ async def test_assigning_a_partner_row_gives_it_a_partner_owner_and_its_research
     assert not (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == "partner.prospecting"))).all()
 
 
-async def test_a_sales_ae_takes_a_partner_row_into_the_sales_backlog_and_a_partner_ae_keeps_it(db_session, monkeypatch):
+async def test_a_partner_row_is_never_moved_into_the_sales_backlog_by_picking_a_sales_ae_and_a_partner_ae_keeps_it(db_session, monkeypatch):
+    """A9 (14 Nov): one wrong pick used to take a partner into the Sales backlog with Sales outreach. Now it's refused, even for someone who reviews both."""
     monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
     admin = await make_user(db_session, role="admin", name="Annie")
     actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
     sales_ae = await make_user(db_session, role="ae", name="Sandeep")
+    shahruk = await make_user(db_session, role="ae", name="Shahruk")
+    await _grant(db_session, shahruk, "partner_workspace")
     company = await make_account(db_session, name="Northwind", domain="northwind.com")
     row = await _row(db_session, "northwind.com", company_id=company)
-    # A reviewer of partner sourcing only: the row can't be taken into Sales.
-    held = await backlog.assign(db_session, actor, {"partner"}, [row.id], sales_ae, NOW)
+    sales_row = await _row(db_session, "plainsales.com", section="sales", company_id=await make_account(db_session, name="Plain", domain="plainsales.com"))
+    for allowed in ({"partner"}, {"partner", "sales"}):
+        held = await backlog.assign(db_session, actor, allowed, [row.id], sales_ae, NOW)
+        await db_session.refresh(row)
+        assert held.changed == 0 and held.skipped[0]["reason"] == backlog.MOVE_REFUSED and (row.section, row.assigned_ae_id) == ("partner", None)
+    # A Sales row still goes to a Sales AE as before, and a Partnerships AE keeps the partner row.
+    sales = await backlog.assign(db_session, actor, {"sales"}, [sales_row.id], sales_ae, NOW)
+    await db_session.refresh(sales_row)
+    assert sales.changed == 1 and (sales_row.section, sales_row.assigned_ae_id) == ("sales", sales_ae)
+    kept = await backlog.assign(db_session, actor, {"partner"}, [row.id], shahruk, NOW)
     await db_session.refresh(row)
-    assert held.changed == 0 and row.section == "partner" and row.assigned_ae_id is None
-    moved = await backlog.assign(db_session, actor, {"partner", "sales"}, [row.id], sales_ae, NOW)
-    await db_session.refresh(row)
-    assert moved.changed == 1 and (row.section, row.assigned_ae_id) == ("sales", sales_ae)
-    # Sales rules from here: it stays in Unassigned for an SDR, and the sales sync owns writing the AE.
-    assert row.status in ("approved", "backlog") and row.assign_synced_at is None and row in await backlog.pending_assignments(db_session)
-    assert (await db_session.execute(text("SELECT count(*) FROM company_workspace WHERE company_id = :id AND workspace = 'partner'"), {"id": company})).scalar_one() == 0
-
-
-async def test_a_partner_row_whose_domain_is_already_in_the_sales_backlog_is_left_where_it_is(db_session, monkeypatch):
-    monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
-    admin = await make_user(db_session, role="admin", name="Annie")
-    actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
-    sales_ae = await make_user(db_session, role="ae", name="Sandeep")
-    company = await make_account(db_session, name="Northwind", domain="northwind.com")
-    await _row(db_session, "northwind.com", section="sales", company_id=company)
-    row = await _row(db_session, "northwind.com", company_id=company)
-    outcome = await backlog.assign(db_session, actor, {"partner", "sales"}, [row.id], sales_ae, NOW)
-    await db_session.refresh(row)
-    assert outcome.changed == 0 and outcome.skipped[0]["reason"] == "Already in the sales backlog" and row.section == "partner" and row.assigned_ae_id is None
+    assert kept.changed == 1 and (row.section, row.assigned_ae_id) == ("partner", shahruk)
 
 
 async def test_a_partner_account_with_no_sdr_gets_the_default_one_and_a_chosen_sdr_wins(db_session, monkeypatch):

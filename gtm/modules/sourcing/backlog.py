@@ -213,16 +213,7 @@ def _after_ae(row: SourcingAccountRecord) -> str:
     return row.status if row.status in UNASSIGNED_STATUSES else "backlog"
 
 
-async def _move_to_sales(session: AsyncSession, row: SourcingAccountRecord, allowed: set[str]) -> str | None:
-    """A partner row given to a sales AE leaves the partner backlog and joins the sales one. Why it can't, or None once it has.
-    Any partner workspace row the company already has stays as history."""
-    if "sales" not in allowed:
-        return "Partner accounts go to someone who works in Partnerships, unless you review Sales sourcing too"
-    clash = await session.scalar(select(_a.id).where(_a.section == "sales", func.lower(_a.domain) == row.domain.lower(), _a.is_test.is_(False), _a.id != row.id).limit(1))
-    if clash:
-        return "Already in the sales backlog"
-    row.section, row.motion = "sales", "M1"
-    return None
+MOVE_REFUSED = "Partner accounts go to someone who works in Partnerships. A Sales AE can't take one into the Sales backlog from here."
 
 
 async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime, *, anyway: bool = False) -> Outcome:
@@ -234,8 +225,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     waiting = await still_waiting(session, [row.company_id for row in candidates if row.company_id and row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     if waiting and not anyway:
         raise Conflict(f"{waiting} {'prospect is' if waiting == 1 else 'prospects are'} still waiting. Assign anyway?")
-    # The workspace follows the person picked (12 Nov): a Partnerships AE keeps a partner row in Partnerships; anyone else takes it into Sales.
-    # Only this explicit assign moves a row, and nothing else sets its section, so an event never flips it back.
+    # A partner row goes only to a Partnerships AE and stays in Partnerships; nothing sets a row's section from here.
     partner_ae = workspace.CAPABILITY in await capabilities_for(session, ae.role, ae.id)
     companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     outcome = Outcome()
@@ -252,10 +242,9 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
         if row.section == "partner" and not partner_ae:
-            reason = await _move_to_sales(session, row, allowed)
-            if reason:
-                outcome.skipped.append({"company": row.company_name, "reason": reason})
-                continue
+            # Never a silent move into Sales (A9, 14 Nov): one wrong pick used to take a partner into the Sales backlog with Sales outreach.
+            outcome.skipped.append({"company": row.company_name, "reason": MOVE_REFUSED})
+            continue
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = _after_ae(row), ae_id, now, None, None, now
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.

@@ -196,3 +196,40 @@ async def test_a_sales_campaign_to_a_shared_companys_people_does_not_finish_a_pa
     in_sales.workspace = "partner"
     await db_session.flush()
     assert await campaign.close_done(db_session, START_NOW) == 1 and await _open(db_session) == []
+
+
+# A10 --------------------------------------------------------------------------------------------------------------------
+
+async def test_the_legacy_company_and_contact_lists_keep_to_their_workspace(api, db_session):
+    from tests.gtm.factories import bearer, make_prospect, token_for
+
+    admin = await make_user(db_session, role="admin")
+    headers = bearer(token_for(admin, "admin"))
+    sales_company = await make_account(db_session, name="Salesco", domain="salesco-v1.example", assigned_to_id=admin)
+    partner_company = await _partner_company(db_session, "Partnerco")
+    await make_prospect(db_session, sales_company, first_name="Sam", last_name="Seller")
+    await make_prospect(db_session, partner_company, first_name="Pia", last_name="Partner")
+
+    async def listed(path, extra=None):
+        response = await api.get(path, params={"limit": 100}, headers={**headers, **(extra or {})})
+        assert response.status_code == 200, response.text
+        return response.json()["items"]
+
+    partner = {workspace.HEADER: "partner"}
+    assert [row["name"] for row in await listed("/api/v1/companies/")] == ["Salesco"]
+    assert [row["name"] for row in await listed("/api/v1/companies/", partner)] == ["Partnerco"]
+    assert [row["first_name"] for row in await listed("/api/v1/contacts/")] == ["Sam"]
+    assert [row["first_name"] for row in await listed("/api/v1/contacts/", partner)] == ["Pia"]
+
+
+async def test_partner_sourcing_known_domains_and_voice_comments_need_working_in_partnerships(api, db_session):
+    from tests.gtm.factories import bearer, token_for
+
+    reviewer = await make_user(db_session, role="sdr")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'review_partner_sourcing', true)"), {"id": reviewer})
+    both = await make_user(db_session, role="sdr")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'review_partner_sourcing', true), (:id, 'partner_workspace', true)"), {"id": both})
+    asking = lambda user: api.get("/api/v1/sourcing/known-domains", params={"section": "partner"}, headers=bearer(token_for(user, "sdr")))
+
+    assert (await asking(reviewer)).status_code == 403
+    assert (await asking(both)).status_code == 200
