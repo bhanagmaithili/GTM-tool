@@ -62,7 +62,7 @@ async def test_asking_queues_one_run_and_the_agent_is_given_no_prospect(db_sessi
     assert payload["description"] == ASK.description and payload["channel"] == "email" and payload["step_number"] == 2 and payload["is_reply_in_thread"] is False
     assert [one["key"] for one in payload["variables"]] == ["first_name", "last_name", "company", "title", "sender_first_name", "sender_name"]
     assert payload["variable_syntax"] == "{{key}}" and payload["team_prompt"].strip() and payload["limits"]["body_max_words"] == 150
-    assert set(payload) == {"mode", "request_id", "channel", "description", "step_number", "is_reply_in_thread", "variables", "variable_syntax", "team_prompt", "limits", "beacon_facts", "proof_points", "workspace", "writing_rules"}
+    assert set(payload) == {"mode", "request_id", "channel", "description", "step_number", "is_reply_in_thread", "variables", "variable_syntax", "team_prompt", "limits", "beacon_facts", "proof_points", "workspace", "writing_rules", "ai_piece_syntax", "max_ai_pieces", "ai_piece_instruction_chars", "ai_pieces_on"}
     # What Beacon does comes from the same place the message writer's does (14 Nov): the sales library and the writing rules.
     assert payload["workspace"] == "sales" and payload["beacon_facts"] == (await drafter.library_for(db_session, "sales"))["beacon_facts"]
     assert payload["writing_rules"]["plain_rules"] and "banned_phrases" in payload["writing_rules"]

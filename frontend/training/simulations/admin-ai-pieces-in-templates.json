@@ -33,7 +33,7 @@
     {
       "id": "s2",
       "route": "/sequences",
-      "text": "While a job is off, reps can still save and publish a step with pieces; the editor warns them. Every message made from such a step is held for the rep on Review & send with the gap showing, to finish by hand.",
+      "text": "While a job is off, reps can still save and publish a step with pieces; the editor warns them. Every message made from such a step is held for the rep on Review & send with the gap showing, to finish by hand. Write with AI always writes an AI piece where the rep asks for something about each prospect, whether or not the job is on.",
       "action": "next"
     },
     {

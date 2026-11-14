@@ -143,8 +143,8 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
         />
       </label>
       <p className="text-xs text-fg-muted">
-        It writes a template with variables like first name and company in place, and knows what Beacon does from the Sales Library. It is told nothing about any prospect, so it can't
-        research each person.
+        It writes a template to keep, with variables like first name and company in place, and knows what Beacon does from the Sales Library. It is told nothing about any prospect: where you
+        ask for something about each person, it leaves an AI piece that is written for them later.
       </p>
       {writing ? (
         <p role="status" className="text-sm text-fg-muted">
@@ -168,6 +168,17 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
         <div className="flex flex-col gap-1 rounded-md bg-surface-subtle px-2.5 py-2" aria-label="What the writer wrote">
           {draft.subject ? <p className="text-sm font-medium text-fg">{draft.subject}</p> : null}
           <p className="text-sm whitespace-pre-wrap text-fg">{draft.body}</p>
+          {aiPieces(draft.body).length ? (
+            <div className="mt-1 border-t border-line-subtle pt-1.5 text-xs text-fg-muted" aria-label="Fixed and written per person">
+              <p>Written for each person, from what the CRM knows about them:</p>
+              <ul className="list-disc pl-4">
+                {aiPieces(draft.body).map((instruction, index) => (
+                  <li key={index}>{instruction}</li>
+                ))}
+              </ul>
+              <p>Everything else is fixed: it goes to everyone as written, with the variables filled in.</p>
+            </div>
+          ) : null}
           {draft.note ? <p className="mt-1 border-t border-line-subtle pt-1.5 text-xs text-fg-muted">The writer's note: {draft.note}</p> : null}
         </div>
       ) : null}

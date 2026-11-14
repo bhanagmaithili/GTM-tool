@@ -105,6 +105,16 @@ describe("Write with AI in the step editor", () => {
     expect(screen.getByRole("button", { name: "Convert to template" })).toBeTruthy();
   });
 
+  it("says which parts are written per person and which are fixed", async () => {
+    api.write.mockResolvedValue({ id: "t1", channel: "email", status: "written", subject: "Hello", body: "Hi {{first_name}}, {{ai: one sentence of research on their company or role}} We cut go-live time in half.", asked_at: "2026-11-14T10:00:00Z" });
+    const onChange = show(email);
+    await describeIt();
+    expect(await screen.findByText("one sentence of research on their company or role")).toBeTruthy();
+    expect(screen.getByText(/Everything else is fixed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Convert to template" }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining("{{ai: one sentence of research") }));
+  });
+
   it("counts a step's AI pieces and warns while they are switched off", () => {
     const step = { key: "k3", kind: "email", ai_draft: false, body: "Hi {{first_name}}, {{ai: one sentence about their recent work}} Worth a call?" } as DraftStep;
     api.state.mockReturnValue({ data: { ...on.data, pieces_ready: false } });

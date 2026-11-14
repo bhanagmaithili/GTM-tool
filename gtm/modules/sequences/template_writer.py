@@ -116,8 +116,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     of = sequence.workspace if sequence is not None else workspace.SALES
     return {
         # The same Beacon context the message writer has, so a template can say what Beacon does. Still nothing about any prospect.
-        # Only while the piece writer is on for this workspace: a template with pieces nobody will fill would hold every draft made from it.
-        **({"ai_piece_syntax": PIECE_SYNTAX, "max_ai_pieces": MAX_PIECES} if await pieces.usable_slot(session, of) is not None else {}),
+        # Anything about each prospect is written as an AI piece, never asked for (Rakesh, 14 Nov): the writer has no prospect and must not decline for that.
+        # While the piece writer is off the editor warns that drafts from such a step are held for the rep.
+        "ai_piece_syntax": PIECE_SYNTAX, "max_ai_pieces": MAX_PIECES, "ai_piece_instruction_chars": list(PIECE_WORDS), "ai_pieces_on": await pieces.usable_slot(session, of) is not None,
         **await drafter.library_for(session, of), "workspace": of, "writing_rules": writing_store.for_agent(await writing_store.load(session), draft_check.kind_of(row.channel), of),
         "mode": MODE, "request_id": str(row.id), "channel": row.channel, "description": row.description, "step_number": row.step_number, "is_reply_in_thread": row.in_thread,
         "variables": [{"key": one.key, "fills": one.fills} for one in variables()], "variable_syntax": "{{key}}", "team_prompt": prompts.compose(written[VOICE], kind), "limits": LIMITS,

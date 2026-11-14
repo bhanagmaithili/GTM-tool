@@ -193,15 +193,16 @@ async def test_partnerships_uses_its_own_slot(db_session):
     assert await pieces.usable_slot(db_session, "sales") is not None and await pieces.usable_slot(db_session, "partner") is None
 
 
-async def test_the_template_writer_is_told_about_pieces_only_while_they_are_on_and_may_use_three(db_session):
+async def test_the_template_writer_is_always_told_about_pieces_and_may_use_three(db_session):
     from tests.gtm.test_gtm_template_writer import asked
 
     rep, _sequence, draft, run, now = await asked(db_session)
-    assert "ai_piece_syntax" not in await runs._payload_for(db_session, run, now)
+    off = await runs._payload_for(db_session, run, now)
+    assert (off["ai_piece_syntax"], off["max_ai_pieces"], off["ai_piece_instruction_chars"], off["ai_pieces_on"]) == ("{{ai: instruction}}", 3, [5, 200], False)
     assert (await template_writer.state(db_session, rep)).pieces_ready is False
     await switch_on(db_session)
     payload = await runs._payload_for(db_session, run, now)
-    assert (payload["ai_piece_syntax"], payload["max_ai_pieces"]) == ("{{ai: instruction}}", 3)
+    assert (payload["ai_piece_syntax"], payload["max_ai_pieces"], payload["ai_pieces_on"]) == ("{{ai: instruction}}", 3, True)
     state = await template_writer.state(db_session, rep)
     assert state.pieces_ready and state.max_pieces == 3 and "held for you" in state.piece_help
 
