@@ -1,7 +1,7 @@
 """What's new: filter by tag, manage tags, tags in exports (14 Nov).
 
-Revision ID: 477
-Revises: 476
+Revision ID: 494
+Revises: 493
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 476 is a placeholder; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "477"
-down_revision = "476"
+revision = "494"
+down_revision = "493"
 branch_labels = None
 depends_on = None
 
