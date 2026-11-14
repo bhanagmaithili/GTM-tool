@@ -1,7 +1,7 @@
 """Write the template with AI, in the sequence step editor (14 Nov).
 
-Revision ID: 471
-Revises: 470
+Revision ID: 479
+Revises: 478
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R11, part 3 only): the rep describes the template, the AI writes it, then Convert to template turns the result into a template
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "471"
-down_revision = "470"
+revision = "479"
+down_revision = "478"
 branch_labels = None
 depends_on = None
 
