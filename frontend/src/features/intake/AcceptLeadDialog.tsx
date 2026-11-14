@@ -63,6 +63,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
     email: draft.email.trim() || null,
     phone: draft.phone.trim() || null,
     title: draft.title.trim() || null,
+    linkedin_url: lead.linkedin_url || null,
   };
   const channel = pickOption ? serializeChannel(parsed.base, option, channels) : (lead.channel ?? "other:Website");
 

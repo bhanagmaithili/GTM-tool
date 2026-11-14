@@ -1,0 +1,32 @@
+{
+  "id": "admin-add-lead",
+  "title": "Add a lead by hand",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.23-add-lead",
+  "version": "v5.23-add-lead",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Add one lead to the inbox from a form.",
+  "learned": [
+    "Where Add lead is",
+    "What happens to a duplicate"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "The lead inbox has an Add lead button next to Import a list: type in one lead (email and name needed; company, website, title, phone, country, LinkedIn URL and notes are optional). It lands in the inbox as Pending like any imported lead, with its source shown as Added by hand and who added it in the lead history. If that email or LinkedIn profile is already in the inbox, you are told and taken to the existing lead. Imports now pick up a LinkedIn column too.",
+      "action": "next"
+    }
+  ]
+}

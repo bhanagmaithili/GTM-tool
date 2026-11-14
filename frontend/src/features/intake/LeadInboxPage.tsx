@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, Gauge, Inbox, Upload, Users } from "lucide-react";
+import { Building2, Gauge, Inbox, Upload, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -9,6 +9,7 @@ import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
+import { AddLeadDialog } from "./AddLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
 import { LeadHistoryDialog } from "./LeadHistoryDialog";
 import { LeadRow } from "./LeadRow";
@@ -41,6 +42,7 @@ export default function LeadInboxPage() {
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const set = (key: string, value: string | null) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -70,6 +72,7 @@ export default function LeadInboxPage() {
   const done = async () => {
     setOpen(null);
     setImporting(false);
+    setAdding(false);
     await refresh();
   };
   const counts = inbox.data?.counts ?? {};
@@ -103,9 +106,14 @@ export default function LeadInboxPage() {
               </Link>
             </Button>
             {triage ? (
-              <Button size="sm" variant="primary" onClick={() => setImporting(true)}>
-                <Upload /> Import a list
-              </Button>
+              <>
+                <Button size="sm" onClick={() => setAdding(true)}>
+                  <UserPlus /> Add lead
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => setImporting(true)}>
+                  <Upload /> Import a list
+                </Button>
+              </>
             ) : null}
           </>
         }
@@ -167,6 +175,23 @@ export default function LeadInboxPage() {
       {open?.kind === "accept" ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {open?.kind === "history" ? <LeadHistoryDialog lead={open.lead} onClose={() => setOpen(null)} /> : null}
       {open?.kind === "reject" ? <RejectLeadDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {adding ? (
+        <AddLeadDialog
+          onClose={() => setAdding(false)}
+          onDone={() => void done()}
+          onExisting={(found) => {
+            setAdding(false);
+            setParams((current) => {
+              const next = new URLSearchParams(current);
+              ["company", "designation", "from", "to"].forEach((key) => next.delete(key));
+              next.set("q", found.email);
+              if (found.status && found.status !== "pending" && STATUSES.some((s) => s.value === found.status)) next.set("status", found.status);
+              else next.delete("status");
+              return next;
+            });
+          }}
+        />
+      ) : null}
       {importing ? <ImportListDialog onClose={() => setImporting(false)} onDone={() => void done()} /> : null}
     </Page>
   );

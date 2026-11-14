@@ -17,7 +17,7 @@ from sqlalchemy import select
 from gtm.modules.intake import activity, automation, keys, location, routing, service
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -128,6 +128,13 @@ async def import_leads(body: ImportRequest, session: DbSession, actor: CurrentAc
     """An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows)."""
     await _triage(session, actor)
     return await service.import_rows(session, actor, body)
+
+
+@router.post("/leads/add", response_model=AddLeadResult)
+async def add_lead(body: LeadIn, session: DbSession, actor: CurrentActor) -> AddLeadResult:
+    """One lead typed in by hand (source "Added by hand"). The same email, or LinkedIn profile, already in the inbox is returned instead of added again."""
+    await _triage(session, actor)
+    return await service.add_one(session, actor, body)
 
 
 @router.get("/leads/{lead_id}/routing", response_model=RoutingSuggestion)

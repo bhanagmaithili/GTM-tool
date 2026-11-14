@@ -12,6 +12,7 @@ import type { LeadInExternalId } from './leadInExternalId';
 import type { LeadInFirstName } from './leadInFirstName';
 import type { LeadInForm } from './leadInForm';
 import type { LeadInLastName } from './leadInLastName';
+import type { LeadInLinkedinUrl } from './leadInLinkedinUrl';
 import type { LeadInMessage } from './leadInMessage';
 import type { LeadInName } from './leadInName';
 import type { LeadInPhone } from './leadInPhone';
@@ -33,6 +34,8 @@ export interface LeadIn {
   /** Which form, campaign or event it came from. */
   form?: LeadInForm;
   last_name?: LeadInLastName;
+  /** The person's LinkedIn profile. */
+  linkedin_url?: LeadInLinkedinUrl;
   message?: LeadInMessage;
   /** Full name, split when first and last aren't sent. */
   name?: LeadInName;

@@ -16,6 +16,7 @@ import type { InboundLeadEmail } from './inboundLeadEmail';
 import type { InboundLeadFirstName } from './inboundLeadFirstName';
 import type { InboundLeadForm } from './inboundLeadForm';
 import type { InboundLeadLastName } from './inboundLeadLastName';
+import type { InboundLeadLinkedinUrl } from './inboundLeadLinkedinUrl';
 import type { InboundLeadMessage } from './inboundLeadMessage';
 import type { InboundLeadPhone } from './inboundLeadPhone';
 import type { InboundLeadProspect } from './inboundLeadProspect';
@@ -40,6 +41,8 @@ export interface InboundLead {
   form: InboundLeadForm;
   id: string;
   last_name: InboundLeadLastName;
+  /** The person's LinkedIn profile, when the sender gave it. */
+  linkedin_url?: InboundLeadLinkedinUrl;
   message: InboundLeadMessage;
   phone: InboundLeadPhone;
   /** The prospect it became, or the one its email matches while pending. */

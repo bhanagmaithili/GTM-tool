@@ -177,3 +177,29 @@ async def test_wording_a_history_line_can_fail_too_and_the_lead_is_still_saved(d
     admin = await make_user(db_session, role="admin")
     result = await service.receive(db_session, [LeadIn(email="cy@northwind.example", name="Cy Foe", company="Northwind")], imported_by=admin)
     assert result.pending == 1 and len(result.ids) == 1
+
+
+async def test_a_person_adds_one_lead_by_hand_and_the_same_person_is_opened_not_added_twice(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    head = bearer(admin)
+    made = await api.post("/api/v2/intake/leads/add", json={"email": "Ada@Northwind.example", "first_name": "Ada", "company": "Northwind",
+                                                             "linkedin_url": "linkedin.com/in/Ada-L/?utm=1"}, headers=head)  # fmt: skip
+    assert made.status_code == 200 and made.json()["existing"] is False
+    lead = next(item for item in (await api.get("/api/v2/intake/leads", headers=head)).json()["items"] if item["id"] == made.json()["id"])
+    assert (lead["status"], lead["form"], lead["email"], lead["linkedin_url"], lead["channel"]) == ("pending", "Added by hand", "ada@northwind.example", "https://www.linkedin.com/in/ada-l", "other:Added by hand")
+    history = (await api.get(f"/api/v2/intake/leads/{lead['id']}/history", headers=head)).json()
+    assert history[0]["kind"] == "arrived" and history[0]["summary"] == "Arrived from Added by hand" and history[0]["by"]
+
+    same_email = await api.post("/api/v2/intake/leads/add", json={"email": "ADA@northwind.example", "first_name": "Ada"}, headers=head)
+    same_profile = await api.post("/api/v2/intake/leads/add", json={"email": "other@elsewhere.example", "first_name": "Ada", "linkedin_url": "https://www.linkedin.com/in/ada-l"}, headers=head)
+    assert same_email.json() == {"id": made.json()["id"], "existing": True, "status": "pending"} and same_profile.json()["id"] == made.json()["id"]
+    assert (await api.get("/api/v2/intake/leads", headers=head)).json()["counts"] == {"pending": 1}
+
+
+async def test_adding_a_lead_by_hand_needs_an_email_and_a_name_and_a_real_profile_link(api, db_session):
+    head = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    for body in ({"first_name": "Ada"}, {"email": "ada@northwind.example"}, {"email": "ada@northwind.example", "first_name": "Ada", "linkedin_url": "https://example.com/ada"}, {"email": "nope", "first_name": "Ada"}):
+        assert (await api.post("/api/v2/intake/leads/add", json=body, headers=head)).status_code == 422
+    assert (await api.get("/api/v2/intake/leads", headers=head)).json()["counts"] == {}
+    rep = bearer(token_for(await make_user(db_session, role="rep"), "rep"))
+    assert (await api.post("/api/v2/intake/leads/add", json={"email": "a@b.example", "first_name": "A"}, headers=rep)).status_code == 403

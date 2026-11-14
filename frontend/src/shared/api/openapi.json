@@ -3198,6 +3198,39 @@
         "title": "AddContact",
         "type": "object"
       },
+      "AddLeadResult": {
+        "properties": {
+          "existing": {
+            "description": "True when that person was already in the inbox and nothing was created.",
+            "title": "Existing",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The lead: the new one, or the one already in the inbox.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The existing lead's status.",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id",
+          "existing"
+        ],
+        "title": "AddLeadResult",
+        "type": "object"
+      },
       "AddPeopleRequest": {
         "additionalProperties": false,
         "properties": {
@@ -23071,6 +23104,18 @@
             ],
             "title": "Last Name"
           },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's LinkedIn profile, when the sender gave it.",
+            "title": "Linkedin Url"
+          },
           "message": {
             "anyOf": [
               {
@@ -26435,6 +26480,19 @@
               }
             ],
             "title": "Last Name"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's LinkedIn profile.",
+            "title": "Linkedin Url"
           },
           "message": {
             "anyOf": [
@@ -73834,6 +73892,48 @@
           }
         },
         "summary": "Receive Leads",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/add": {
+      "post": {
+        "description": "One lead typed in by hand (source \"Added by hand\"). The same email, or LinkedIn profile, already in the inbox is returned instead of added again.",
+        "operationId": "add_lead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddLeadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Lead",
         "tags": [
           "intake"
         ]

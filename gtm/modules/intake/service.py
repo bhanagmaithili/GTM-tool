@@ -15,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
-from gtm.modules.intake.schemas import Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
+from gtm.modules.intake.schemas import AddLeadResult, Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import picklists
 from gtm.platform.auth import Actor
 from gtm.platform.domains import is_test_prospect
-from gtm.platform.errors import NotFound
+from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import PersonRef
@@ -28,6 +28,7 @@ from gtm.platform.schemas import PersonRef
 Lead = InboundLeadRecord
 FREE_MAIL = frozenset({"gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "aol.com",
                        "proton.me", "protonmail.com", "yandex.com", "zoho.com", "gmx.com", "mail.com", "rediffmail.com"})  # fmt: skip
+HAND = "Added by hand"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 REPEAT_WINDOW = timedelta(days=30)  # the same person still waiting from within this is a duplicate
 _settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSON))
@@ -37,6 +38,13 @@ def host(value: str | None) -> str | None:
     text = (value or "").strip().lower()
     text = re.sub(r"^[a-z]+://", "", text).split("/")[0].split("?")[0].split(":")[0].removeprefix("www.")
     return text if "." in text else None
+
+
+def linkedin(value: str | None) -> str | None:
+    """A LinkedIn profile as one comparable address (https://www.linkedin.com/in/name), or None when it isn't a profile link."""
+    text = " ".join((value or "").split())
+    match = re.search(r"linkedin\.com/(in|pub)/([^/?#\s]+)", text, re.I)
+    return f"https://www.linkedin.com/in/{match.group(2).lower()}" if match else None
 
 
 def clean(lead: LeadIn) -> dict[str, str | None] | str:
@@ -97,6 +105,8 @@ def channel_label(value: str | None, options: list[PicklistOption]) -> str | Non
 
 def _origin(record: Lead) -> str:
     """Where a lead came from, for its history line: never raises, whatever the lead is missing."""
+    if record.form == HAND:
+        return HAND
     base = (f"the list {record.form}" if record.form else "an imported list") if record.source == "import" else (f"the form {record.form}" if record.form else "a sender")
     return base + (f" ({record.channel})" if record.channel else "")
 
@@ -122,16 +132,19 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         if waiting and not test:
             result.duplicates += 1
             continue
+        raw = lead.model_dump(mode="json", exclude_none=True)
+        if lead.linkedin_url:
+            raw["linkedin_url"] = linkedin(lead.linkedin_url) or lead.linkedin_url.strip()
         record = Lead(
             id=uuid.uuid4(), source="api" if key else "import", channel=serialize_channel(lead.channel, options) or channel or (key.channel if key else None),
             form=" ".join((lead.form or "").split()) or form, external_id=lead.external_id if key else None, key_id=key.id if key else None,
-            imported_by_id=imported_by, status="test" if test else "pending", raw=lead.model_dump(mode="json", exclude_none=True), **fields,
+            imported_by_id=imported_by, status="test" if test else "pending", raw=raw, **fields,
         )  # fmt: skip
         session.add(record)
         await session.flush()
         await activity.record(
             session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", kept aside as a test" if test else ""),
-            detail={"source": record.source, "channel": record.channel, "form": record.form},
+            detail={"source": record.source, "channel": record.channel, "form": record.form}, actor_id=imported_by,
         )  # fmt: skip
         result.ids.append(record.id)
         if test:
@@ -145,6 +158,29 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
 async def import_rows(session: AsyncSession, actor: Actor, body: ImportRequest) -> IntakeResult:
     channel = serialize_channel(body.channel, await sources(session)) or f"events:{' '.join(body.form.split())}"
     return await receive(session, body.rows, form=" ".join(body.form.split()), channel=channel, imported_by=actor.user_id)
+
+
+async def add_one(session: AsyncSession, actor: Actor, lead: LeadIn) -> AddLeadResult:
+    """One lead typed in by a person, through the same path as an imported row. The same person already in the inbox is opened, not added twice."""
+    tidy = clean(lead)
+    if isinstance(tidy, str):
+        raise Unprocessable(tidy)
+    if not tidy["email"]:
+        raise Unprocessable("An email is needed.")
+    if not (tidy["first_name"] or tidy["last_name"]):
+        raise Unprocessable("A name is needed.")
+    address = linkedin(lead.linkedin_url)
+    if lead.linkedin_url and lead.linkedin_url.strip() and not address:
+        raise Unprocessable("That doesn't look like a LinkedIn profile link (linkedin.com/in/...).")
+    found = await session.scalar(select(Lead).where(func.lower(Lead.email) == tidy["email"]).order_by(Lead.received_at.desc()).limit(1))
+    if found is None and address:
+        found = await session.scalar(select(Lead).where(Lead.raw["linkedin_url"].astext == address).order_by(Lead.received_at.desc()).limit(1))
+    if found is not None:
+        return AddLeadResult(id=found.id, existing=True, status=found.status)
+    result = await receive(session, [lead.model_copy(update={"form": HAND, "channel": None, "external_id": None})], form=HAND, channel=f"other:{HAND}", imported_by=actor.user_id)
+    if not result.ids:
+        raise Unprocessable(result.errors[0].message if result.errors else "That lead wasn't added.")
+    return AddLeadResult(id=result.ids[0], existing=False, status=None)
 
 
 async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -194,7 +230,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
     items = [InboundLead(
         id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
         channel_label=channel_label(r.channel, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
-        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, message=r.message, status=r.status, reason=r.reason,
+        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), message=r.message, status=r.status, reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
     ) for r in rows]  # fmt: skip
