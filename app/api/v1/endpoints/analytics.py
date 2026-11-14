@@ -255,6 +255,7 @@ from app.services.metric_definitions import (  # noqa: E402
     is_outbound_send,
     local_midnight_utc,
     manual_email_dedupe_key,
+    credited_ae_by_meeting as _credited_ae_by_meeting,
     meeting_rep_ids as _meeting_rep_ids,
     normalized_email_subject,
     real_deal,
@@ -574,6 +575,13 @@ def _activity_rep_id(
                 pass
 
     return deal_owner.get(row.deal_id) or contact_owner.get(row.contact_id) or row.created_by_id
+
+
+def _ownership_why(deal_id, company_id, deal_owner: dict, company_owner: dict) -> str:
+    """Why a meeting is on this rep's list: whose deal or account it is (gtm.platform.ownership)."""
+    from gtm.platform.ownership import why
+
+    return why(deal_owner.get(deal_id), company_owner.get(company_id))
 
 
 # Past this many ids an IN () list costs more than the scan it replaces (and
@@ -1360,11 +1368,11 @@ async def sales_activity_drilldown(
                 if row.company_id:
                     meeting_company_ids.add(row.company_id)
         company_names = {}
+        company_owner: dict[UUID, UUID | None] = {}
         if meeting_company_ids:
-            company_names = {
-                row.id: row.name
-                for row in (await session.execute(select(Company.id, Company.name).where(Company.id.in_(meeting_company_ids)))).all()
-            }
+            _company_rows = (await session.execute(select(Company.id, Company.name, Company.assigned_to_id).where(Company.id.in_(meeting_company_ids)))).all()
+            company_names = {row.id: row.name for row in _company_rows}
+            company_owner = {row.id: row.assigned_to_id for row in _company_rows}
 
         # Same early-funnel gate as the dashboard so the drilldown list matches
         # the headline meeting count (≤ demo_done).
@@ -1383,8 +1391,9 @@ async def sales_activity_drilldown(
         ]
         _deduped_meetings = _dedupe_meetings_across_sources(_gated_meetings)
         _meeting_entries = []
+        _credited = await _credited_ae_by_meeting(session, _deduped_meetings)
         for meeting in _deduped_meetings:
-            for row_rep_id in _meeting_rep_ids(meeting, deal_owner=deal_owner, user_ids_by_email=user_ids_by_email):
+            for row_rep_id in _meeting_rep_ids(meeting, credited=_credited):
                 if not _is_rep(row_rep_id, rep_user_ids):
                     continue
                 if rep_id and row_rep_id != rep_id:
@@ -1412,6 +1421,8 @@ async def sales_activity_drilldown(
                     deal_name=deal_names.get(meeting.deal_id),
                     deal_id=str(meeting.deal_id) if meeting.deal_id else None,
                     company_id=str(company_id) if company_id else None,
+                    ae_name=users.get(row_rep_id) if row_rep_id else None,
+                    credit_reason=_ownership_why(meeting.deal_id, company_id, deal_owner, company_owner),
                 )
             )
 
@@ -2085,12 +2096,13 @@ async def _compute_sales_dashboard(
         activity_rows = [row for row in activity_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
 
     if filter_rep_ids:
+        _credited_rows = await _credited_ae_by_meeting(session, meetings_rows)
         meetings_rows = [
             row
             for row in meetings_rows
             if any(
                 rep_id in filter_rep_ids
-                for rep_id in _meeting_rep_ids(row, deal_owner=deal_owner, user_ids_by_email=user_ids_by_email)
+                for rep_id in _meeting_rep_ids(row, credited=_credited_rows)
             )
         ]
     if filter_geographies:
@@ -2619,9 +2631,10 @@ async def _compute_sales_dashboard(
 
     deduped_meetings = _dedupe_meetings_across_sources(candidate_rows)
 
+    credited_by_meeting = await _credited_ae_by_meeting(session, deduped_meetings)
     for row in deduped_meetings:
         meeting_timestamp = _meeting_reporting_timestamp(row, window_end=window_end)
-        for row_rep_id in _meeting_rep_ids(row, deal_owner=deal_owner, user_ids_by_email=user_ids_by_email):
+        for row_rep_id in _meeting_rep_ids(row, credited=credited_by_meeting):
             if filter_rep_ids and row_rep_id not in filter_rep_ids:
                 continue
             bump_meeting(row_rep_id, meeting_timestamp)
@@ -3426,8 +3439,10 @@ async def _compute_sales_dashboard(
         and str(row.external_source or "").strip().lower() in REAL_MEETING_SOURCES
     ]
     prev_meetings_by_rep: dict[str, int] = {}
-    for row in _dedupe_meetings_across_sources(prev_meeting_candidates):
-        for row_rep_id in _meeting_rep_ids(row, deal_owner=deal_owner, user_ids_by_email=user_ids_by_email):
+    prev_deduped = _dedupe_meetings_across_sources(prev_meeting_candidates)
+    prev_credited = await _credited_ae_by_meeting(session, prev_deduped)
+    for row in prev_deduped:
+        for row_rep_id in _meeting_rep_ids(row, credited=prev_credited):
             if not _is_rep(row_rep_id, rep_user_ids):
                 continue
             if filter_rep_ids and row_rep_id not in filter_rep_ids:

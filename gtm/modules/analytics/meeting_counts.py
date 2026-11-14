@@ -2,7 +2,7 @@
 doesn't import the legacy app): with prospects, linked to an account or deal, not cancelled, not a customer's or ignored
 call, on a deal no later than Demo done, and the same meeting from two sources once. A meeting on just an account counts
 unless the account's only deals are past the demo; one that left the pipeline doesn't make the account late. It counts for
-its owner, else the deal's owner, and for every rep invited.
+the deal's AE, else the account's AE, else nobody (Unassigned): calendar owner and invites never give credit (Rakesh, 14 Nov 2026).
 """
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.facts import DealFact
-from gtm.modules.analytics.journey_tables import meetings as m
-from gtm.modules.analytics.journey_tables import users
+from gtm.modules.analytics.journey_tables import accounts, meetings as m
 from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings.work import hidden_ids
+from gtm.platform.ownership import credited_ae
 
 SOURCES = {"", "google_calendar", "tldv", "manual"}
 PRIORITY = {"tldv": 0, "google_calendar": 1, "manual": 2, "": 3}
@@ -42,7 +42,7 @@ def _dedupe(rows: list) -> list:
     return kept
 
 
-async def counts(session: AsyncSession, window: Window, facts: list[DealFact], stages: Stages) -> Counter[uuid.UUID]:
+async def counts(session: AsyncSession, window: Window, facts: list[DealFact], stages: Stages) -> Counter[uuid.UUID | None]:
     early = {*stages.early, *stages.demo}
     late = {*stages.qualified, WON}
     stage_of = {fact.id: fact.stage for fact in facts}
@@ -68,10 +68,11 @@ async def counts(session: AsyncSession, window: Window, facts: list[DealFact], s
         held = stages_at.get(row.company_id, set())
         return bool(held & early) or not held & late
 
-    reps_by_email = {(row.email or "").strip().lower(): row.id for row in (await session.execute(select(users.c.id, users.c.email))).all()}
-    out: Counter[uuid.UUID] = Counter()
-    for row in _dedupe([row for row in rows if selling(row)]):
-        invited = [reps_by_email.get(str(person.get("email") or "").strip().lower()) for person in row.attendees if isinstance(person, dict)] if isinstance(row.attendees, list) else []
-        for rep in {row.owner_user_id or owner_of.get(row.deal_id), *invited} - {None}:
-            out[rep] += 1
+    kept = _dedupe([row for row in rows if selling(row)])
+    fact_company = {fact.id: fact.company_id for fact in facts}
+    company_ids = {row.company_id or fact_company.get(row.deal_id) for row in kept} - {None}
+    account_ae = dict((await session.execute(select(accounts.c.id, accounts.c.assigned_to_id).where(accounts.c.id.in_(company_ids)))).all()) if company_ids else {}
+    out: Counter[uuid.UUID | None] = Counter()  # None is the Unassigned line
+    for row in kept:
+        out[credited_ae(owner_of.get(row.deal_id), account_ae.get(row.company_id or fact_company.get(row.deal_id)))] += 1
     return out

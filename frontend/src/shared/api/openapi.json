@@ -33178,6 +33178,11 @@
           "linkedin": {
             "title": "Linkedin",
             "type": "integer"
+          },
+          "meetings": {
+            "default": 0,
+            "title": "Meetings",
+            "type": "integer"
           }
         },
         "required": [

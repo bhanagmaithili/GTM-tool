@@ -15,6 +15,7 @@ from datetime import timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
+from sqlalchemy import text
 
 from app.api.v1.endpoints import analytics
 from gtm.modules.analytics.facts import deal_facts
@@ -133,7 +134,7 @@ async def test_a_demo_on_a_deal_without_an_account_is_in_its_list(db_session):
 
 async def test_the_dashboard_loads_with_meetings_and_leaves_out_an_ignored_one(db_session):
     w = await _people(db_session)
-    account = await make_account(db_session, name="Meeting Co")
+    account = await make_account(db_session, name="Meeting Co", assigned_to_id=w["ae"])
     when = utc_now_naive() - timedelta(hours=2)
     meeting = dict(
         company_id=account, owner_user_id=w["ae"], status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
@@ -190,7 +191,7 @@ async def test_a_deleted_or_simulated_deal_is_on_no_demo_list(db_session, metric
 async def test_anyone_with_a_number_has_a_list_behind_it(db_session):
     w = await _people(db_session)
     lead = await make_user(db_session, role="admin", name=f"Head {w['tag']}", email=f"head.{w['tag']}@beacon.li")
-    account = await make_account(db_session, name="Their Co", sdr_id=lead)
+    account = await make_account(db_session, name="Their Co", sdr_id=lead, assigned_to_id=lead)
     when = utc_now_naive() - timedelta(hours=2)
     await add_activity(db_session, type="call", medium="call", source="manual", created_at=when, created_by_id=lead)
     await insert_row(
@@ -211,6 +212,8 @@ async def test_anyone_with_a_number_has_a_list_behind_it(db_session):
 
 async def _meeting(db_session, owner, *, account=None, deal=None):
     when = utc_now_naive() - timedelta(hours=2)
+    if account is not None:  # a meeting counts for the account's AE when there's no deal AE (Rakesh, 14 Nov 2026), so the account is the rep's
+        await db_session.execute(text("UPDATE companies SET assigned_to_id = :rep WHERE id = :account AND assigned_to_id IS NULL"), {"rep": owner, "account": account})
     await insert_row(
         db_session, "meetings", company_id=account, deal_id=deal, owner_user_id=owner, status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
         manually_linked=False, created_at=when, updated_at=when, title="A call", scheduled_at=when,

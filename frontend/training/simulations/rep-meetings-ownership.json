@@ -1,0 +1,33 @@
+{
+  "id": "rep-meetings-ownership",
+  "title": "Meetings count on the accounts and deals you own",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.22-ownership",
+  "version": "v5.22-ownership",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "A meeting counts for the deal's AE, else the account's AE; being invited or owning the calendar entry no longer counts.",
+  "learned": [
+    "Whose meeting is counted for you",
+    "Why an invited meeting no longer adds to your number",
+    "Where the reason is shown on each list row"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Your meetings number now counts only meetings on deals and accounts you own: the deal's AE, or the account's AE when there is no deal. Being invited to a meeting, or owning its calendar entry, no longer counts it for you; it counts for the AE who owns it. SDRs keep credit for deals and accounts they sourced. Every list now says why a meeting is on it.",
+      "action": "next"
+    }
+  ]
+}

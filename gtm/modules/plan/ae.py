@@ -157,7 +157,7 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
     m, d, c, h = _meetings, _deals, _companies, _history
     rows = (await session.execute(
         select(m.c.id, m.c.scheduled_at, m.c.meeting_type, m.c.deal_id, m.c.raw_notes, m.c.next_steps, m.c.updated_at, d.c.next_step_updated_at, m.c.title,
-               c.c.name.label("account_name"), func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id, m.c.owner_user_id).label("ae"))
+               c.c.name.label("account_name"), func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id).label("ae"))
         .select_from(m.outerjoin(d, d.c.id == m.c.deal_id).outerjoin(c, c.c.id == m.c.company_id))
         .where(workspace.mine(m.c.workspace), m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), m.c.scheduled_at >= start, m.c.scheduled_at < end)
         .order_by(m.c.scheduled_at.desc())

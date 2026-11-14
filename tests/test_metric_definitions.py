@@ -82,18 +82,18 @@ class MeetingDedupeTests(unittest.TestCase):
 
 
 class MeetingAttributionTests(unittest.TestCase):
-    def test_owner_then_attendees_no_duplicates(self) -> None:
-        rep = uuid4()
-        m = FakeMeeting(
-            owner_user_id=rep,
-            attendees=[{"email": "rep@beacon.li"}, {"email": "prospect@acme.com"}],
-        )
-        ids = meeting_rep_ids(m, deal_owner={}, user_ids_by_email={"rep@beacon.li": rep})
-        self.assertEqual(ids, [rep])
+    """A meeting counts only for its credited AE (deal's AE, else the account's AE); the calendar owner and the invite never do (Rakesh, 14 Nov 2026)."""
 
-    def test_unowned_unattended_is_unassigned_bucket(self) -> None:
-        m = FakeMeeting()
-        self.assertEqual(meeting_rep_ids(m, deal_owner={}, user_ids_by_email={}), [None])
+    def test_calendar_owner_and_invitees_get_no_credit(self) -> None:
+        owner, invited, ae = uuid4(), uuid4(), uuid4()
+        m = FakeMeeting(owner_user_id=owner, attendees=[{"email": "rep@beacon.li"}])
+        self.assertEqual(meeting_rep_ids(m, credited={m.id: ae}), [ae])
+        self.assertNotIn(owner, meeting_rep_ids(m, credited={m.id: ae}))
+        self.assertNotIn(invited, meeting_rep_ids(m, credited={m.id: ae}))
+
+    def test_a_meeting_nobody_owns_is_the_unassigned_bucket(self) -> None:
+        m = FakeMeeting(owner_user_id=uuid4())
+        self.assertEqual(meeting_rep_ids(m, credited={}), [None])
 
 
 class WorkspaceTimezoneTests(unittest.TestCase):
