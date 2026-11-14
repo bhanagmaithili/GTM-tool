@@ -41,6 +41,9 @@ export function LeadAutomationCard() {
       <SettingRow label="Accept qualified leads and give them an SDR" description="A Target lead is accepted and goes round the US or outside-US rotation in Lead routing. A Non-target one is set aside in the inbox (an approver can overturn that). A lead the agent marks Needs review waits for Annie.">
         <Switch label="Accept qualified leads" checked={view.auto_accept_on} disabled={busy} onChange={(on) => void change({ auto_accept_on: on })} />
       </SettingRow>
+      <SettingRow label="Post new leads to the Marketing leads chat" description="Needs the Marketing leads space set up and enabled under Settings > Notifications. Tags the SDR the lead went to.">
+        <Switch label="Post new leads to chat" checked={view.chat_post_on} disabled={busy} onChange={(on) => void change({ chat_post_on: on })} />
+      </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">
           <Input type="number" min={1} aria-label="Exa daily cap" defaultValue={view.exa_daily_cap} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_daily_cap && void change({ exa_daily_cap: Number(event.target.value) })} />

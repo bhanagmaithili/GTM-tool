@@ -1,0 +1,32 @@
+{
+  "id": "admin-lead-flow",
+  "title": "Marketing leads in Sales sourcing",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.22-lead-flow",
+  "version": "v5.22-lead-flow",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Accepted marketing leads appear in Sales sourcing tagged marketing.",
+  "learned": [
+    "Where marketing leads show up",
+    "What Converted means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "text": "Leads the automation accepts now go on: the company is added to Sales sourcing tagged marketing (Annie reviews it there, and approving and assigning it in the Account Backlog turns the lead into Converted), and a chat post can announce the SDR once the Marketing leads chat space is set up in Settings. Both stay off until an admin switches on lead automation; nothing changes for leads today.",
+      "action": "next"
+    }
+  ]
+}

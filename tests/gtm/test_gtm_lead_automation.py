@@ -32,7 +32,7 @@ async def _slot(db_session, key: str, on: bool = True):
 
 
 async def _lead(db_session, email: str, *, domain: str = "northwind.example", country: str | None = None, received: datetime | None = None) -> Lead:
-    lead = Lead(source="api", email=email, first_name="Cy", last_name="Foe", company_name="Northwind", domain=domain, title="CFO", country=country, status="pending", raw={}, received_at=received or datetime(2026, 11, 14, 15, 0, tzinfo=UTC))
+    lead = Lead(source="api", email=email, first_name="Cy", last_name="Foe", company_name="Northwind", domain=domain, title="CFO", country=country, status="pending", raw={}, received_at=received or datetime(2026, 12, 1, 15, 0, tzinfo=UTC))
     db_session.add(lead)
     await db_session.flush()
     activity.add(db_session, lead.id, "arrived", "Arrived")
@@ -90,7 +90,7 @@ async def test_qualification_is_sent_only_for_leads_after_the_switch_and_a_fit_l
     assert (us.status, us.assigned_to_id, us.routing_reason) == ("marketing_lead", sdr["us1"], "rotation")
     assert (uk.status, uk.reason) == ("not_a_fit", "Too small") and uk.assigned_to_id is None
     kinds = [e.kind for e in await activity.history(db_session, us.id)]
-    assert sorted(kinds) == sorted(["arrived", "qualification_sent", "qualification_run", "fit", "assigned"])
+    assert sorted(kinds) == sorted(["arrived", "qualification_sent", "qualification_run", "fit", "assigned", "research_started"])
     # The next US fit lead takes the next person in the rotation.
     again = await _lead(db_session, "d@acme.example", domain="acme.example", country="USA")
     await automation.tick(db_session, NOW)
@@ -141,7 +141,7 @@ async def test_a_fit_lead_with_no_country_waits_for_the_location_lookup_then_goe
     await _slot(db_session, "sourcing.qualify")
     await _slot(db_session, location.SLOT)
     await _switch(db_session, admin_id, qualify_on=True, auto_accept_on=True, location_on=True, exa_daily_cap=2, exa_alert_at=1)
-    lead = await _lead(db_session, "x@a.example", domain="a.example", received=datetime(2026, 11, 14, 6, 0, tzinfo=UTC))  # arrived in the India day
+    lead = await _lead(db_session, "x@a.example", domain="a.example", received=datetime(2026, 12, 1, 6, 0, tzinfo=UTC))  # arrived in the India day
     activity.add(db_session, lead.id, "fit", "Fit")
     await db_session.commit()
     sent = await automation.tick(db_session, NOW)  # qualification is not asked again (a fit exists), the location lookup is
@@ -159,7 +159,7 @@ async def test_a_fit_lead_with_no_country_waits_for_the_location_lookup_then_goe
     assert (lead.status, lead.assigned_to_id) == ("marketing_lead", sdr["us1"])  # the lookup said US, though it arrived in the India day
     assert any("found US" in e.summary for e in await activity.history(db_session, lead.id))
     # A lookup that finds nothing: by the arrival hour.
-    other = await _lead(db_session, "z@b.example", domain="b.example", received=datetime(2026, 11, 14, 6, 0, tzinfo=UTC))
+    other = await _lead(db_session, "z@b.example", domain="b.example", received=datetime(2026, 12, 1, 6, 0, tzinfo=UTC))
     activity.add(db_session, other.id, "fit", "Fit")
     await db_session.commit()
     await automation.tick(db_session, NOW)
@@ -196,7 +196,7 @@ async def test_an_approver_overturns_a_not_a_fit_and_the_history_says_who(api, d
     await db_session.refresh(lead)
     assert (lead.status, lead.assigned_to_id, lead.reason) == ("marketing_lead", sdr["abroad"], None)
     history = (await api.get(f"/api/v2/intake/leads/{lead.id}/history", headers=bearer(token))).json()
-    assert sorted(e["kind"] for e in history) == sorted(["arrived", "annie_overturned", "fit", "assigned"]) and any("Annie Admin" in e["summary"] for e in history if e["kind"] == "annie_overturned")
+    assert sorted(e["kind"] for e in history) == sorted(["arrived", "annie_overturned", "fit", "assigned", "research_started"]) and any("Annie Admin" in e["summary"] for e in history if e["kind"] == "annie_overturned")
     assert (await api.post(f"/api/v2/intake/leads/{lead.id}/overturn", headers=bearer(token))).status_code == 422  # only a Not a fit
 
 
@@ -213,3 +213,62 @@ async def test_the_switches_are_admin_only_and_turning_qualification_on_never_sw
     assert on["qualify_on"] is True
     assert (await automation.load(db_session)).active_since is not None
     assert (await db_session.execute(text("SELECT count(*) FROM studio_job_slots WHERE key = 'marketing.location' AND enabled = false"))).scalar_one() == 1
+
+
+async def _fit_lead(api, db_session, *, country="United States", domain="northwind.example"):
+    admin_id, token, sdr = await _team(api, db_session)
+    await _switch(db_session, admin_id, qualify_on=True, auto_accept_on=True)
+    lead = await _lead(db_session, f"cy@{domain}", domain=domain, country=country)
+    activity.add(db_session, lead.id, "fit", "Fit")
+    await db_session.commit()
+    return admin_id, token, sdr, lead
+
+
+async def test_an_accepted_lead_adds_its_company_to_sales_sourcing_tagged_marketing_and_converts_when_annie_assigns_it(api, db_session):
+    from gtm.modules.intake import follow_up
+    from gtm.modules.sourcing.models import SourcingAccountRecord
+
+    admin_id, _, sdr, lead = await _fit_lead(api, db_session)
+    await automation.tick(db_session, NOW)
+    row = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "northwind.example"))
+    assert (row.section, row.status, row.channel, row.source_id) == ("sales", "agency_review", "marketing", f"lead:{lead.id}")
+    assert any(e.kind == "research_started" and "tagged marketing" in e.summary for e in await activity.history(db_session, lead.id))
+    # Annie approves and assigns the row: the lead is Converted.
+    await follow_up.converted(db_session, row, admin_id, NOW)
+    await db_session.commit()
+    await db_session.refresh(lead)
+    assert lead.status == "converted"
+    assert [e.kind for e in await activity.history(db_session, lead.id)].count("converted") == 1
+    # A second lead for a company already in Sales sourcing adds nothing.
+    other = await _lead(db_session, "al@northwind.example", domain="northwind.example", country="USA")
+    activity.add(db_session, other.id, "fit", "Fit")
+    await db_session.commit()
+    await automation.tick(db_session, NOW)
+    assert len((await db_session.scalars(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "northwind.example"))).all()) == 1
+
+
+async def test_the_chat_post_needs_its_switch_and_its_space_and_tags_the_sdr(api, db_session, monkeypatch):
+    from gtm.integrations import google_chat
+    from gtm.modules.intake import follow_up
+    from gtm.modules.notifications.models import ChatSpaceRecord
+    from gtm.platform.secrets import seal
+
+    posted: list[str] = []
+
+    async def fake_post(url: str, text_: str) -> None:
+        posted.append(text_)
+
+    monkeypatch.setattr(google_chat, "post", fake_post)
+    monkeypatch.setattr(google_chat, "allowed_here", lambda url: True)
+    admin_id, _, sdr, lead = await _fit_lead(api, db_session)
+    person = await db_session.get(follow_up.UserRecord, sdr["us1"])
+    cfg = await automation.load(db_session)
+    assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "off"
+    await _switch(db_session, admin_id, chat_post_on=True)
+    assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "no_space"  # the seeded space is off and has no webhook
+    space = await db_session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == "marketing_leads"))
+    assert space is not None and space.enabled is False
+    space.enabled, space.webhook_sealed = True, seal("https://chat.googleapis.com/v1/spaces/AAA/messages?key=k&token=t")
+    await db_session.commit()
+    assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted"
+    assert posted and "Marketing lead received" in posted[0] and "Mahesh" not in posted[0] or "<users/" in posted[0]

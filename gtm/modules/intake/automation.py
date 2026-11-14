@@ -102,7 +102,20 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
     lead.status, lead.assigned_to_id, lead.routing_reason, lead.decided_by_id, lead.decided_at = "marketing_lead", person.id, "rotation", by, now
     await routing.record_pick(session, person.id, where)
     activity.add(session, lead.id, "assigned", f"Accepted as a marketing lead and given to {person.name}: {how}, so the {label} rotation.", agent=AGENT, actor_id=by, detail={"territory": where, "how": how, "assigned_to": str(person.id)})
+    await _follow_up(session, lead, person, cfg, now)
     return "assigned"
+
+
+async def _follow_up(session: AsyncSession, lead: Lead, person: UserRecord, cfg: LeadAutomationRecord, now: datetime) -> None:
+    """The company enters Sales sourcing tagged marketing; the chat post goes out when it is on. Neither can undo the assignment."""
+    from gtm.modules.intake import follow_up
+
+    for step in (lambda: follow_up.add_to_research(session, lead, now), lambda: follow_up.chat_post(session, lead, person, cfg, now)):
+        try:
+            async with session.begin_nested():
+                await step()
+        except Exception as error:  # noqa: BLE001
+            activity.add(session, lead.id, "research_started", f"A follow-up step failed and was skipped: {str(error)[:200]}", agent=AGENT)
 
 
 async def advance(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
