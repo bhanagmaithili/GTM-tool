@@ -22,7 +22,7 @@ interface Props {
 }
 
 // After a held first meeting the deal usually moves from Discovery or Demo Scheduled to Discovery or Demo Done: that's the demos-done count.
-const SUGGESTED_NEXT: Record<string, string> = { discovery_scheduled: "discovery_done", demo_scheduled: "demo_done", meeting_scheduled: "demo_done" };
+const SUGGESTED_NEXT: Record<string, string> = { discovery_scheduled: "discovery_done", demo_scheduled: "demo_done", meeting_scheduled: "demo_done", p_first_meeting_scheduled: "p_first_meeting_done" };
 
 /** What to do now: move the deal and set its next step when it was held; win them back when it wasn't. */
 export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId }: Props) {
@@ -33,7 +33,9 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
   const [step, setStep] = useState("");
   const [task, setTask] = useState<string | null>(null);
   const d = deal.data;
-  const suggested = d ? SUGGESTED_NEXT[d.stage] : undefined;
+  // Only a stage this workspace's pipeline has: the partner stages come from its own stage config.
+  const next = d ? SUGGESTED_NEXT[d.stage] : undefined;
+  const suggested = next && options?.stages.some((s) => s.id === next) ? next : undefined;
   const reach = useReach();
   const to = theirEmails(m.attendees);
   const record = m.deal ? { type: "deal" as const, id: m.deal.id, name: m.deal.name } : m.account ? { type: "company" as const, id: m.account.id, name: m.account.name } : undefined;

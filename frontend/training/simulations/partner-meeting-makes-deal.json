@@ -1,0 +1,40 @@
+{
+  "id": "partner-meeting-makes-deal",
+  "title": "A booked meeting makes the partner deal",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v5.22-p-deals",
+  "version": "v5.22-p-deals",
+  "duration_min": 2,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "When a meeting is booked with a partner account, its partner deal appears by itself at Meeting scheduled, owned by the partner's AE and SDR, and moves to Meeting done once the meeting is held.",
+  "learned": [
+    "The deal is made for you when a partner meeting is booked",
+    "Who owns it (the partner's own AE and SDR, never the Sales owners)",
+    "A second meeting joins the same deal",
+    "Meeting done follows the held meeting"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "pipeline-page",
+      "text": "Book a meeting with a partner account and its deal is made for you, in Meeting scheduled. The AE is the account's partner AE and the SDR is its partner SDR. A Sales deal on the same company changes nothing here and is never used.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "pipeline-page",
+      "text": "If the account already has an open partner deal, the meeting is added to that deal and no second deal is made. Once the meeting has been held (its notes arrive, or you log it as held) the deal moves to Meeting done by itself. A meeting date that has gone by while the deal is still in Meeting scheduled shows in red in the list.",
+      "action": "next"
+    }
+  ]
+}

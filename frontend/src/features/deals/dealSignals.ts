@@ -22,6 +22,14 @@ export function sourceLabel(sources: PicklistOption[] | undefined, value: string
   return sources?.find((option) => option.value === value)?.label ?? "Unknown";
 }
 
+/** Stages where a first meeting is booked and ahead: Sales' Discovery and Demo scheduled, and the partner pipeline's Meeting scheduled. */
+const FIRST_MEETING_BOOKED = ["discovery_scheduled", "demo_scheduled", "p_first_meeting_scheduled"];
+
+/** The meeting's date has gone by but the deal still says it's ahead: nobody has moved it on or logged what happened. */
+export function meetingOverdue(stage: string, date: string | null, now: Date): boolean {
+  return FIRST_MEETING_BOOKED.includes(stage) && isPast(date, now);
+}
+
 /** A date-only value ("2026-10-27") as a local calendar date, so it never shifts a day. */
 export function localDate(value: string): Date {
   const [year, month, day] = value.split("-").map(Number);

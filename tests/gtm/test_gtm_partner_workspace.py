@@ -286,10 +286,12 @@ async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_sta
 
     ae = await make_user(db_session, role="ae", name="Ada AE", email="ada@beacon.test")
     await _grant(db_session, ae)  # A partner row goes to someone on the partnerships team.
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    await _grant(db_session, partner_sdr)  # ... with an SDR from there too.
     admin = actor_for(await make_user(db_session, role="admin", name="Annie"))
     existing = await make_account(db_session, name="Westernacher", domain="westernacher.com")
     row, sales_row = await add(
-        db_session, backlog_row("westernacher.com", company_name="Westernacher", section="partner", motion="M3"), backlog_row("salesco.com", company_name="Sales Co"),
+        db_session, backlog_row("westernacher.com", company_name="Westernacher", section="partner", motion="M3", assigned_sdr_id=partner_sdr), backlog_row("salesco.com", company_name="Sales Co"),
     )  # fmt: skip
 
     await backlog.assign(db_session, admin, {"partner"}, [row.id], ae, utc_now_naive())

@@ -26,6 +26,8 @@ from gtm.platform.errors import NotFound, Unprocessable
 
 MIN_NOTE_CHARS = 30
 DEAL_WON = "deal_won"
+# The stages a win is recorded at: Sales' Closed won, and the partner pipeline's Signed (gtm.modules.deals.partner_stages).
+WON_STAGES = ("closed_won", "p_signed")
 LOST_TO_COMPETITOR = "lost_to_competitor"
 NOTES_FOR_AGENTS = 5
 KeepWatching = Literal["yes", "no", "until"]
@@ -95,7 +97,7 @@ async def check(session: AsyncSession, user_id: uuid.UUID, to_stage: str, given:
         owner = await session.scalar(select(CommentAudioRecord.uploaded_by_id).where(CommentAudioRecord.id == given.audio_id))
         if owner != user_id:
             raise Unprocessable("That recording isn't yours, or it's gone. Record it again.")
-    if reason not in reasons() or (reason == DEAL_WON and to_stage != "closed_won"):
+    if reason not in reasons() or (reason == DEAL_WON and to_stage not in WON_STAGES):
         raise Unprocessable("Pick a reason for the move.")
     if reason == LOST_TO_COMPETITOR and not competitor:
         raise Unprocessable("Say which competitor it was lost to.")

@@ -1,0 +1,39 @@
+{
+  "id": "partner-one-deal-per-account",
+  "title": "One deal per partner account",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v5.22-p-deals",
+  "version": "v5.22-p-deals",
+  "duration_min": 2,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "The New deal dialog warns when the partner already has an open deal, and offers to add to it.",
+  "learned": [
+    "The warning when a partner already has an open deal",
+    "Add to the existing deal, or say what makes it separate",
+    "A Sales deal on the same company only shows as a line"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "pipeline-page",
+      "text": "In New deal, pick the partner account. If it already has an open partner deal you see: this partner already has an open deal. One deal per account: add to it. Add to the existing deal opens it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "pipeline-page",
+      "text": "If it really is a separate piece of work, choose This is a separate deal and say in a few words what is separate (Pilot, EU entity). A Sales deal on the same company never blocks a partner deal: it shows as Also a sales account, with its stage.",
+      "action": "next"
+    }
+  ]
+}

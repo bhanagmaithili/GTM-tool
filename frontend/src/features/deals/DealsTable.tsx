@@ -10,7 +10,7 @@ import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { DataTable, Person, Tag, type RowSelection, type TagColor } from "@/shared/ui";
-import { isPast, shortDate } from "./dealSignals";
+import { meetingOverdue, shortDate } from "./dealSignals";
 import { sortDeals } from "./stageOrder";
 import type { DealSort } from "./useDealListState";
 import { MeddpiccTags } from "./MeddpiccTag";
@@ -37,7 +37,7 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
   const columns = useMemo<ColumnDef<Deal, unknown>[]>(() => {
     const stage = (id: string) => options?.stages.find((s) => s.id === id);
     // A past meeting date only needs a look while the deal still says the demo's ahead.
-    const late = (d: Deal) => (d.stage === "demo_scheduled" || d.stage === "discovery_scheduled") && isPast(d.close_date_est, now);
+    const late = (d: Deal) => meetingOverdue(d.stage, d.close_date_est, now);
     return [
       {
         id: "name",

@@ -21,7 +21,7 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
-from tests.gtm.factories import bearer, make_account, make_deal, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 from tests.gtm.sourcing_helpers import NOW, FakeStudio, wire_agents
 from tests.gtm.test_gtm_partner_sourcing_flow import _row
 from tests.gtm.test_gtm_outreach import admin_actor, draft_of, email_step, enrolled, person, rep_actor, sequence_with, set_slot, soon
@@ -167,7 +167,9 @@ async def test_assigning_a_partner_account_asks_its_partner_ae_to_start_a_campai
     shahruk = await _partner_rep(db_session)
     company = await make_account(db_session, name="Northwind", domain="northwind-p.com")
     await person(db_session, admin, company, "Nia", assigned_to_id=None)
-    row = await _row(db_session, "northwind-p.com", company_id=company)
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    await _grant(db_session, partner_sdr)  # a partner account leaves the backlog with a Partnerships SDR too
+    row = await _row(db_session, "northwind-p.com", company_id=company, assigned_sdr_id=partner_sdr)
     await backlog.assign(db_session, admin, {"partner"}, [row.id], shahruk.user_id, NOW)
     task = (await db_session.execute(select(tasks).where(tasks.c.recommended_action == START_ACTION, tasks.c.entity_id == company))).one()
     assert task.assigned_to_id == shahruk.user_id and task.workspace == "partner"
