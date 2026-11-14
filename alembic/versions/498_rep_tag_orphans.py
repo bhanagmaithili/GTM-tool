@@ -1,7 +1,7 @@
 """Rep tags: when a private tag's owner was first seen deactivated, so it can be removed 30 days later (R13, 14 Nov).
 
-Revision ID: 493
-Revises: 492
+Revision ID: 498
+Revises: 497
 Create Date: 2026-11-14
 
 475 (What's new) is a placeholder; Build renumbers in landing order.
@@ -9,8 +9,8 @@ Create Date: 2026-11-14
 import sqlalchemy as sa
 from alembic import op
 
-revision = "493"
-down_revision = "492"
+revision = "498"
+down_revision = "497"
 branch_labels = None
 depends_on = None
 
