@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type DecisionAccountId = string | null;
+export type ItemViewOwnerName = string | null;

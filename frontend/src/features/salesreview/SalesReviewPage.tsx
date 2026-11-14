@@ -17,6 +17,7 @@ import {
 import { formatDay } from "@/shared/lib/format";
 import { LikelyDeals, PipelinePerAe, SpeedSection } from "./DealsSection";
 import { RepWeek } from "./RepWeek";
+import { ReviewActions } from "./ReviewActions";
 
 type Tab = "weekly" | "monthly";
 
@@ -53,6 +54,7 @@ export default function SalesReviewPage() {
           sales review
         </h1>
         <div className="flex flex-wrap items-center gap-2">
+          <ReviewActions />
           <Segmented
             label="View"
             options={[

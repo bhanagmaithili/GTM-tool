@@ -13338,107 +13338,6 @@
         "title": "DealsAnswer",
         "type": "object"
       },
-      "Decision": {
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "assignee_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who the accepted lead went to.",
-            "title": "Assignee Id"
-          },
-          "prospect_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prospect Id"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "routing_reason": {
-            "anyOf": [
-              {
-                "enum": [
-                  "works_account",
-                  "works_prospects",
-                  "rotation",
-                  "chosen"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Routing Reason"
-          },
-          "status": {
-            "enum": [
-              "accepted",
-              "rejected",
-              "duplicate",
-              "pending"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "territory": {
-            "anyOf": [
-              {
-                "enum": [
-                  "us",
-                  "outside_us"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rotation it came from, so the next lead goes to the next rep.",
-            "title": "Territory"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "Decision",
-        "type": "object"
-      },
       "Decline": {
         "properties": {
           "note": {
@@ -24566,6 +24465,61 @@
         "title": "ItemRename",
         "type": "object"
       },
+      "ItemView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "approved",
+              "denied",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner_user_id",
+          "owner_name",
+          "text",
+          "status"
+        ],
+        "title": "ItemView",
+        "type": "object"
+      },
       "JobView": {
         "properties": {
           "can_resume": {
@@ -32311,6 +32265,51 @@
         "title": "NotAFitUndone",
         "type": "object"
       },
+      "NoteChoice": {
+        "properties": {
+          "client": {
+            "title": "Client",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "received_at",
+          "provider",
+          "unmatched",
+          "client",
+          "reviewed"
+        ],
+        "title": "NoteChoice",
+        "type": "object"
+      },
       "NotetakerNote": {
         "description": "A notetaker's notes, from the email it sent someone after the call (gtm.modules.meetings.notetaker).",
         "properties": {
@@ -36168,6 +36167,25 @@
           "prospect_id"
         ],
         "title": "PersonCandidateRead",
+        "type": "object"
+      },
+      "PersonChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonChoice",
         "type": "object"
       },
       "PersonLookup": {
@@ -50555,6 +50573,47 @@
         "title": "SequenceSummary",
         "type": "object"
       },
+      "SessionView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonChoice"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "taken_on": {
+            "format": "date",
+            "title": "Taken On",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "taken_on",
+          "items",
+          "people"
+        ],
+        "title": "SessionView",
+        "type": "object"
+      },
       "SettingsBody": {
         "properties": {
           "chat_user_ids": {
@@ -53828,6 +53887,46 @@
           "skipped"
         ],
         "title": "StartResult",
+        "type": "object"
+      },
+      "StartReview": {
+        "properties": {
+          "note_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id"
+          },
+          "pasted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pasted"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StartReview",
         "type": "object"
       },
       "StartRun": {
@@ -59642,6 +59741,107 @@
         "title": "StageOption",
         "type": "object"
       },
+      "gtm__modules__intake__schemas__Decision": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the accepted lead went to.",
+            "title": "Assignee Id"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "routing_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "works_account",
+                  "works_prospects",
+                  "rotation",
+                  "chosen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routing Reason"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "rejected",
+              "duplicate",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "territory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "us",
+                  "outside_us"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rotation it came from, so the next lead goes to the next rep.",
+            "title": "Territory"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
       "gtm__modules__outreach__schemas__StageOption": {
         "properties": {
           "id": {
@@ -59658,6 +59858,46 @@
           "label"
         ],
         "title": "StageOption",
+        "type": "object"
+      },
+      "gtm__modules__salesreview__api__Decision": {
+        "properties": {
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "denied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Decision",
         "type": "object"
       }
     }
@@ -72793,7 +73033,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Decision"
+                "$ref": "#/components/schemas/gtm__modules__intake__schemas__Decision"
               }
             }
           },
@@ -87680,6 +87920,171 @@
         "summary": "Sync Sales Library",
         "tags": [
           "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-review/items/{item_id}": {
+      "put": {
+        "description": "Approve an action (for the person it names, or whoever you pick) or deny it. Approving puts a task on that person's My Day and rings their bell.",
+        "operationId": "decide_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/gtm__modules__salesreview__api__Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Item",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/notes/recent": {
+      "get": {
+        "description": "The notes of the last two weeks to pick the review meeting from: ones with no meeting first, a call a client joined last.",
+        "operationId": "get_review_notes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoteChoice"
+                  },
+                  "title": "Response Get Review Notes",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Review Notes",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/sessions": {
+      "post": {
+        "description": "Read the action items out of a note, or notes pasted here, as suggestions. Nobody is told and no task is made until each is approved.",
+        "operationId": "start_review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Review",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_review_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Session",
+        "tags": [
+          "sales-review"
         ]
       }
     },

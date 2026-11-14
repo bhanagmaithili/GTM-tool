@@ -14,6 +14,55 @@ const api = vi.hoisted(() => ({
 vi.mock("@/shared/api/generated/sales-review/sales-review", () => ({
   useGetReview: (tab: string, params?: object) => api.review(tab, params),
   useRememberWindow: () => ({ mutate: api.remember }),
+  useGetReviewNotes: () => ({
+    data: [
+      {
+        id: "n1",
+        title: "Weekly sales review",
+        received_at: "2026-11-13T17:30:00",
+        provider: "gemini",
+        unmatched: true,
+        client: false,
+        reviewed: false,
+      },
+    ],
+    isLoading: false,
+  }),
+  useStartReview: () => ({
+    mutate: (_: unknown, options: { onSuccess: (value: unknown) => void }) =>
+      options.onSuccess({
+        id: "s1",
+        title: "Weekly sales review",
+        taken_on: "2026-11-13",
+        people: [{ id: "u1", name: "Ada" }],
+        items: [
+          {
+            id: "i1",
+            owner_user_id: "u1",
+            owner_name: "Ada",
+            text: "Send the pricing",
+            status: "suggested",
+          },
+        ],
+      }),
+    isPending: false,
+    isError: false,
+  }),
+  useDecideItem: () => ({
+    mutate: (
+      variables: { data: { status: string } },
+      options: { onSuccess: (value: unknown) => void },
+    ) =>
+      options.onSuccess({
+        id: "i1",
+        owner_user_id: "u1",
+        owner_name: "Ada",
+        text: "Send the pricing",
+        status: variables.data.status,
+      }),
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsActivity: (params: object) => api.activity(params),
@@ -169,5 +218,18 @@ describe("the weekly sales review", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "Monthly" }));
     expect(api.review).toHaveBeenLastCalledWith("monthly", undefined);
+  });
+
+  it("picks the review call's notes and approves a suggested action", () => {
+    show();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Show review meeting summary/ }),
+    );
+    fireEvent.click(
+      screen.getByText(/Weekly sales review/, { selector: "span" }),
+    );
+    expect(screen.getByDisplayValue("Send the pricing")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(screen.getByText("approved")).toBeInTheDocument();
   });
 });

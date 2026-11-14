@@ -5,11 +5,11 @@
  * OpenAPI spec version: 2
  */
 
-export type DecisionStatus = typeof DecisionStatus[keyof typeof DecisionStatus];
+export type GtmModulesIntakeSchemasDecisionStatus = typeof GtmModulesIntakeSchemasDecisionStatus[keyof typeof GtmModulesIntakeSchemasDecisionStatus];
 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const DecisionStatus = {
+export const GtmModulesIntakeSchemasDecisionStatus = {
   accepted: 'accepted',
   rejected: 'rejected',
   duplicate: 'duplicate',

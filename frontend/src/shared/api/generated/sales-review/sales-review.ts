@@ -25,8 +25,13 @@ import type {
 
 import type {
   GetReviewParams,
+  GtmModulesSalesreviewApiDecision,
   HTTPValidationError,
+  ItemView,
+  NoteChoice,
   Review,
+  SessionView,
+  StartReview,
   WindowChoice
 } from '.././model';
 
@@ -34,6 +39,352 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * Approve an action (for the person it names, or whoever you pick) or deny it. Approving puts a task on that person's My Day and rings their bell.
+ * @summary Decide Item
+ */
+export const getDecideItemUrl = (itemId: string,) => {
+
+
+  
+
+  return `/api/v2/sales-review/items/${itemId}`
+}
+
+export const decideItem = async (itemId: string,
+    gtmModulesSalesreviewApiDecision: GtmModulesSalesreviewApiDecision, options?: RequestInit): Promise<ItemView> => {
+  
+  return apiFetch<ItemView>(getDecideItemUrl(itemId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gtmModulesSalesreviewApiDecision,)
+  }
+);}
+
+
+
+
+export const getDecideItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideItem>>, TError,{itemId: string;data: GtmModulesSalesreviewApiDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideItem>>, TError,{itemId: string;data: GtmModulesSalesreviewApiDecision}, TContext> => {
+
+const mutationKey = ['decideItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideItem>>, {itemId: string;data: GtmModulesSalesreviewApiDecision}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  decideItem(itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideItemMutationResult = NonNullable<Awaited<ReturnType<typeof decideItem>>>
+    export type DecideItemMutationBody = GtmModulesSalesreviewApiDecision
+    export type DecideItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Decide Item
+ */
+export const useDecideItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideItem>>, TError,{itemId: string;data: GtmModulesSalesreviewApiDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideItem>>,
+        TError,
+        {itemId: string;data: GtmModulesSalesreviewApiDecision},
+        TContext
+      > => {
+
+      const mutationOptions = getDecideItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The notes of the last two weeks to pick the review meeting from: ones with no meeting first, a call a client joined last.
+ * @summary Get Review Notes
+ */
+export const getGetReviewNotesUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-review/notes/recent`
+}
+
+export const getReviewNotes = async ( options?: RequestInit): Promise<NoteChoice[]> => {
+  
+  return apiFetch<NoteChoice[]>(getGetReviewNotesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReviewNotesQueryKey = () => {
+    return [
+    `/api/v2/sales-review/notes/recent`
+    ] as const;
+    }
+
+    
+export const getGetReviewNotesQueryOptions = <TData = Awaited<ReturnType<typeof getReviewNotes>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewNotesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewNotes>>> = ({ signal }) => getReviewNotes({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewNotesQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewNotes>>>
+export type GetReviewNotesQueryError = unknown
+
+
+export function useGetReviewNotes<TData = Awaited<ReturnType<typeof getReviewNotes>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewNotes>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewNotes<TData = Awaited<ReturnType<typeof getReviewNotes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewNotes>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewNotes<TData = Awaited<ReturnType<typeof getReviewNotes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Review Notes
+ */
+
+export function useGetReviewNotes<TData = Awaited<ReturnType<typeof getReviewNotes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewNotesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Read the action items out of a note, or notes pasted here, as suggestions. Nobody is told and no task is made until each is approved.
+ * @summary Start Review
+ */
+export const getStartReviewUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-review/sessions`
+}
+
+export const startReview = async (startReview: StartReview, options?: RequestInit): Promise<SessionView> => {
+  
+  return apiFetch<SessionView>(getStartReviewUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      startReview,)
+  }
+);}
+
+
+
+
+export const getStartReviewMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startReview>>, TError,{data: StartReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startReview>>, TError,{data: StartReview}, TContext> => {
+
+const mutationKey = ['startReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startReview>>, {data: StartReview}> = (props) => {
+          const {data} = props ?? {};
+
+          return  startReview(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartReviewMutationResult = NonNullable<Awaited<ReturnType<typeof startReview>>>
+    export type StartReviewMutationBody = StartReview
+    export type StartReviewMutationError = HTTPValidationError
+
+    /**
+ * @summary Start Review
+ */
+export const useStartReview = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startReview>>, TError,{data: StartReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startReview>>,
+        TError,
+        {data: StartReview},
+        TContext
+      > => {
+
+      const mutationOptions = getStartReviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Review Session
+ */
+export const getGetReviewSessionUrl = (sessionId: string,) => {
+
+
+  
+
+  return `/api/v2/sales-review/sessions/${sessionId}`
+}
+
+export const getReviewSession = async (sessionId: string, options?: RequestInit): Promise<SessionView> => {
+  
+  return apiFetch<SessionView>(getGetReviewSessionUrl(sessionId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReviewSessionQueryKey = (sessionId?: string,) => {
+    return [
+    `/api/v2/sales-review/sessions/${sessionId}`
+    ] as const;
+    }
+
+    
+export const getGetReviewSessionQueryOptions = <TData = Awaited<ReturnType<typeof getReviewSession>>, TError = HTTPValidationError>(sessionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewSessionQueryKey(sessionId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewSession>>> = ({ signal }) => getReviewSession(sessionId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(sessionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewSession>>>
+export type GetReviewSessionQueryError = HTTPValidationError
+
+
+export function useGetReviewSession<TData = Awaited<ReturnType<typeof getReviewSession>>, TError = HTTPValidationError>(
+ sessionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewSession>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewSession<TData = Awaited<ReturnType<typeof getReviewSession>>, TError = HTTPValidationError>(
+ sessionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewSession>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewSession<TData = Awaited<ReturnType<typeof getReviewSession>>, TError = HTTPValidationError>(
+ sessionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Review Session
+ */
+
+export function useGetReviewSession<TData = Awaited<ReturnType<typeof getReviewSession>>, TError = HTTPValidationError>(
+ sessionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewSession>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewSessionQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

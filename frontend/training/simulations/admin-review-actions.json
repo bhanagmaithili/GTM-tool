@@ -1,0 +1,33 @@
+{
+  "id": "admin-review-actions",
+  "title": "Action items from the weekly review",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v4.98-actions",
+  "version": "v4.98-actions",
+  "duration_min": 2,
+  "sandbox": "review_actions_v1",
+  "routes": [
+    "/sales-review"
+  ],
+  "summary": "Pick the review call's notes, approve the suggested action items, and each becomes a task on that person's My Day.",
+  "learned": [
+    "Where the review summary button is",
+    "Why suggestions are only yours until you approve",
+    "What approving does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-review",
+      "target": "review-actions-button",
+      "text": "Show review meeting summary: pick the notes of this week's review call, or paste them. The CRM reads the action items from the notes' Suggested next steps and who each is for. They stay suggestions only you can see. Approve one and it becomes a task on that person's My Day and rings their bell; deny the ones you don't want.",
+      "action": "next"
+    }
+  ]
+}

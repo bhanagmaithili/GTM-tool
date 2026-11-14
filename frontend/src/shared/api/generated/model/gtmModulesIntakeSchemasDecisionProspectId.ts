@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type DecisionRoutingReason = 'works_account' | 'works_prospects' | 'rotation' | 'chosen' | null;
+export type GtmModulesIntakeSchemasDecisionProspectId = string | null;
