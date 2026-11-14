@@ -19,6 +19,8 @@ vi.mock("@/shared/api/generated/partner-accounts/partner-accounts", () => ({
   usePartnerAccountPeople: () => ({ data: [{ id: "p1", name: "Priya Lee", title: "Head of SAP", status: "ready", linkedin_status: null, last_contact_at: null }], isLoading: false }),
   usePartnerAccountActivity: () => ({ data: [{ at: "2026-11-05T10:00:00", kind: "email", person: "Priya Lee", summary: "Intro email" }], isLoading: false }),
 }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "ae", is_admin: false, view_only: false } }) }));
+vi.mock("@/features/reach/reach", () => ({ useReach: () => ({ email: vi.fn(), call: vi.fn() }) }));
 vi.mock("@/shared/ui", async (load) => ({ ...(await load<object>()), toast: Object.assign(vi.fn(), { success: api.ok, warning: api.warn, error: api.fail }) }));
 
 describe("Partner account status, people and bulk change", () => {

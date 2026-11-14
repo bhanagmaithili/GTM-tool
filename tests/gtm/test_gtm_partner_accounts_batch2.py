@@ -105,6 +105,7 @@ async def test_the_record_lists_its_people_and_the_latest_touches_with_them(api,
     touches = (await api.get(f"/api/v2/partner-accounts/{company}/activity", headers=headers)).json()
 
     assert [(row["name"], row["title"]) for row in people] == [("Priya Lee", "Head of SAP practice")]
+    assert {"linkedin_url", "email", "email_sendable", "phone", "do_not_contact"} <= people[0].keys()
     assert [row["kind"] for row in touches] == ["linkedin", "email"] and len(touches[0]["summary"]) <= 241 and touches[0]["person"] == "Priya Lee"
     other = await make_user(db_session, role="ae", name="Sales")
     await db_session.commit()
@@ -126,3 +127,17 @@ async def test_bulk_owner_and_status_changes_go_through_and_one_that_cant_is_nam
     assert owners == {"Devsinc": "Anandraj", "Mako": "Anandraj"}
     stopped = await api.post("/api/v2/partner-accounts/bulk", headers=headers, json={"company_ids": [str(one), str(two)], "status": "dnd", "status_reason": "Asked us to stop"})
     assert stopped.json()["changed"] == 2 and (await api.get("/api/v2/partner-accounts", headers=headers)).json()["items"] == []
+
+
+async def test_the_partner_people_card_carries_the_linkedin_link_and_contact_details(api, db_session):
+    shahruk, _ = await _team(db_session)
+    company = await _partner(db_session, "Devsinc", shahruk)
+    await make_prospect(db_session, company, first_name="Priya", linkedin_url="https://www.linkedin.com/in/priya", email="priya@devsinc.example", phone="+15550100", email_grade="A")
+    await make_prospect(db_session, company, first_name="Omar", do_not_contact=True, email="omar@devsinc.example")
+    await db_session.commit()
+
+    people = {row["name"]: row for row in (await api.get(f"/api/v2/partner-accounts/{company}/people", headers=_headers(shahruk))).json()}
+
+    assert people["Priya Lee"]["linkedin_url"] == "https://www.linkedin.com/in/priya" and people["Priya Lee"]["email"] == "priya@devsinc.example" and people["Priya Lee"]["phone"] == "+15550100"
+    assert people["Priya Lee"]["email_sendable"] is True and people["Priya Lee"]["do_not_contact"] is False
+    assert people["Omar Lee"]["do_not_contact"] is True and people["Omar Lee"]["email_sendable"] is False

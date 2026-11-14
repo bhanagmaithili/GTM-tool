@@ -4,18 +4,37 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PartnerContactEmail } from './partnerContactEmail';
+import type { PartnerContactEmailGrade } from './partnerContactEmailGrade';
 import type { PartnerContactLastContactAt } from './partnerContactLastContactAt';
 import type { PartnerContactLinkedinStatus } from './partnerContactLinkedinStatus';
+import type { PartnerContactLinkedinUrl } from './partnerContactLinkedinUrl';
+import type { PartnerContactPhone } from './partnerContactPhone';
+import type { PartnerContactPhoneType } from './partnerContactPhoneType';
 import type { PartnerContactStatus } from './partnerContactStatus';
+import type { PartnerContactTimezone } from './partnerContactTimezone';
+import type { PartnerContactTimezoneSource } from './partnerContactTimezoneSource';
 import type { PartnerContactTitle } from './partnerContactTitle';
 
 export interface PartnerContact {
+  do_not_contact?: boolean;
+  email?: PartnerContactEmail;
+  email_grade?: PartnerContactEmailGrade;
+  /** A campaign may email this address (same rule as the Sales People list). */
+  email_sendable?: boolean;
+  email_status?: string;
   id: string;
   /** Their last LinkedIn touch. */
   last_contact_at: PartnerContactLastContactAt;
   linkedin_status: PartnerContactLinkedinStatus;
+  linkedin_url?: PartnerContactLinkedinUrl;
   name: string;
+  phone?: PartnerContactPhone;
+  phone_status?: string;
+  phone_type?: PartnerContactPhoneType;
   /** The prospect's own status (pending_review, ready, rejected...). */
   status: PartnerContactStatus;
+  timezone?: PartnerContactTimezone;
+  timezone_source?: PartnerContactTimezoneSource;
   title: PartnerContactTitle;
 }

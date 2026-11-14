@@ -5,6 +5,7 @@ import type { ReplyChoiceChoice, ReplyDecision } from "@/shared/api/generated/mo
 import { decideOutreachReply } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, Input, Tag, toast } from "@/shared/ui";
+import { personHref } from "@/shared/session/workspaceHref";
 
 const tomorrow = () => {
   const date = new Date();
@@ -33,7 +34,7 @@ function Decision({ item, index, onChanged }: { item: ReplyDecision; index: numb
   return (
     <li className="flex flex-col gap-2 px-3 py-2.5 text-sm" data-tour={`reply-decision-${index}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Link to={`/prospects/${item.contact_id}`} className="font-medium break-words text-fg hover:underline" target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+        <Link to={personHref(item.contact_id)} className="font-medium break-words text-fg hover:underline" target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
           {item.contact_name}
         </Link>
         {item.company_name ? <span className="text-fg-muted">at {item.company_name}</span> : null}
