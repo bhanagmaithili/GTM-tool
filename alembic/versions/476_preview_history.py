@@ -1,7 +1,7 @@
 """Previews written in a sequence's Preview are kept for the rep to come back to (14 Nov).
 
-Revision ID: 470
-Revises: 469
+Revision ID: 476
+Revises: 475
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: the real-preview panel must keep the recent previews it generated (per rep, per step, for a while), so coming back later shows
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "470"
-down_revision = "469"
+revision = "476"
+down_revision = "475"
 branch_labels = None
 depends_on = None
 
