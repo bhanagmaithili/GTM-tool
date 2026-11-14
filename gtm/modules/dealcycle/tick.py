@@ -67,11 +67,11 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
     await _safely(session, "ladder_sync", lambda: ladder.sync(session, now), results)
     await _safely(session, "ladder", lambda: ladder.fire(session, now), results)
     await _safely(session, "sends", lambda: drafts.run_sends(session, gmail, google, tokens, now), results)
-    await partner_pass(session, now, results)
+    await partner_pass(session, now, results, google)
     return results
 
 
-async def partner_pass(session: AsyncSession, now: datetime, results: dict[str, Any]) -> None:
+async def partner_pass(session: AsyncSession, now: datetime, results: dict[str, Any], google: Workspace | None = None) -> None:
     """Partner deals, in Partnerships, by its own deal assistant (46.8, 46.12): only once an admin turns it on."""
     slot = await session.get(StudioJobSlotRecord, PARTNER_SLOT)
     if slot is None or not slot.ready:
@@ -80,5 +80,7 @@ async def partner_pass(session: AsyncSession, now: datetime, results: dict[str, 
     try:
         for name, step in (("booked", meetings.scan_booked), ("in_step", meetings.keep_in_step), ("before", meetings.before_meetings), ("watch", momentum.daily_watch)):
             await _safely(session, f"partner_{name}", lambda step=step: step(session, now), results)
+            if name == "before" and google is not None:  # once the meeting is held its notes move the deal to Meeting done, as in Sales
+                await _safely(session, "partner_notes", lambda: notes.check(session, google, now), results)
     finally:
         workspace.scope(session, workspace.SALES)

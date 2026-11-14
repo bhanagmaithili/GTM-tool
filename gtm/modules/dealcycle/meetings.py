@@ -15,8 +15,10 @@ from gtm.modules.dealcycle import store, tell, which_deal, zones
 from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, PARTNER_FIRST_STAGE, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
 )  # fmt: skip
+from gtm.modules.accounts.models import CompanyWorkspaceRecord
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.origin import source_of
 from gtm.modules.meetings import deal_date
@@ -49,6 +51,9 @@ def _words(text: str) -> str:
 
 async def _ae_accounts(session: AsyncSession) -> list[tuple[uuid.UUID, str, str]]:
     """AEs' accounts with their names as words. Read once a scan, as every meeting with no account is compared with all of them."""
+    if workspace.current(session) == workspace.PARTNER:  # a partner run matches the accounts that have a partner AE, never the Sales owners'
+        rows = (await session.execute(select(AccountRecord.id, AccountRecord.name).join(CompanyWorkspaceRecord, CompanyWorkspaceRecord.company_id == AccountRecord.id).where(CompanyWorkspaceRecord.workspace == workspace.PARTNER, CompanyWorkspaceRecord.ae_id.is_not(None)))).all()
+        return [(row.id, row.name, _words(row.name)) for row in rows]
     rows = (await session.execute(select(AccountRecord.id, AccountRecord.name).join(UserRecord, UserRecord.id == AccountRecord.assigned_to_id).where(UserRecord.role.in_(("ae", "sales_head"))))).all()
     return [(row.id, row.name, _words(row.name)) for row in rows]
 
@@ -94,12 +99,37 @@ async def _brief_ask_went_nowhere(session: AsyncSession, state: MeetingStateReco
     return deal.company_id is None or not await session.scalar(select(DealRecord.id).where(DealRecord.company_id == deal.company_id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1))
 
 
+async def _new_partner_deal(session: AsyncSession, row: Any, account: AccountRecord, now: datetime) -> DealRecord | None:
+    """A partner meeting on a partner account with no open partner deal makes one (Rakesh, 14 Nov 2026), at the partner pipeline's first meeting stage.
+
+    Its AE and SDR are the account's partner owners, never its Sales ones. Only a partner run gets here, and its deals are the partner ones: a Sales deal
+    on the same company is no reason not to make it. An account with no partner AE, or a pipeline without that stage, is left alone rather than guessed at.
+    """
+    partner_row = await session.scalar(select(CompanyWorkspaceRecord).where(CompanyWorkspaceRecord.company_id == account.id, CompanyWorkspaceRecord.workspace == workspace.PARTNER))
+    if partner_row is None or partner_row.ae_id is None or PARTNER_FIRST_STAGE not in await partner_stages.ids(session):
+        return None
+    owner = await session.get(UserRecord, partner_row.ae_id)
+    if owner is None or not owner.is_active:
+        return None
+    sdr = await session.get(UserRecord, partner_row.sdr_id) if partner_row.sdr_id else None
+    deal_id = uuid.uuid4()
+    deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Partnership", pipeline_type="deal", stage=PARTNER_FIRST_STAGE, assigned_to_id=owner.id, sdr_id=sdr.id if sdr is not None and sdr.is_active else None, stage_entered_at=now, days_in_stage=0, source=source_of(), email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], created_at=now, updated_at=now)
+    session.add(deal)
+    await session.flush()
+    session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage=None, to_stage=deal.stage, changed_by_id=None, changed_at=now, reason="A meeting was booked with this partner account.", source="deal_cycle"))
+    await tell.nudge(session, owner.id, BELL_NUDGE, f"New partner deal: {deal.name}", f"Created because of the meeting \"{row.title}\".", deal, now, dedupe=f"deal-created:{deal.id}")
+    return deal
+
+
 async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.UUID, str, str]], now: datetime) -> DealRecord | None:
     shut = await closed_stages(session)
+    partner = workspace.current(session) == workspace.PARTNER
     if row.deal_id:
         linked = await session.get(DealRecord, row.deal_id)
+        # A partner run only ever works partner deals: a Sales deal linked to the meeting is not its deal.
+        other_side = partner and (linked is None or linked.workspace != workspace.PARTNER)
         # A meeting on a closed deal isn't for that deal: it's a new conversation, or a customer's.
-        if linked is None or linked.stage not in shut:
+        if not other_side and (linked is None or linked.stage not in shut):
             return linked
     account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "", accounts)
     if account is None:
@@ -112,8 +142,13 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
     if deal is None:
         if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1)):
             return None
-        if workspace.current(session) == workspace.PARTNER:
-            return None  # a Partnerships deal starts at a partner stage, by hand or the import: never at Sales' Demo scheduled
+        if partner:
+            deal = await _new_partner_deal(session, row, account, now)
+            if deal is None:
+                return None
+            await session.execute(update(_m).where(_m.c.id == row.id).values(deal_id=deal.id, company_id=account.id))
+            await deal_date.refresh(session, [deal.id], now)
+            return deal
         owner = await session.get(UserRecord, account.assigned_to_id) if account.assigned_to_id else None
         if owner is None or owner.role not in ("ae", "sales_head"):
             return None

@@ -14,7 +14,7 @@ from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
 from gtm.modules.dealcycle import ladder, replies, stages, store, tell
 from gtm.modules.dealcycle.models import MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NOTES, ENDED, FIRST_DEAL_STAGES, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
+    BELL_NOTES, ENDED, FIRST_MEETING_STAGES, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings import attendance, recordings
@@ -24,6 +24,7 @@ from gtm.modules.meetings.recordings import notes as recording_notes
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.platform.auth import Actor
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 
@@ -33,6 +34,8 @@ _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("content", Text), column("ai_summary", Text),
     column("external_source", String), column("external_source_id", String), column("created_at"), column("metadata", JSONB),
 )  # fmt: skip
+# Whose deal a meeting's state is: each workspace's pass looks only at the meetings on its own deals, so a Sales pass never closes off a partner meeting.
+_deals = workspace.table("deals", column("id", UUID(as_uuid=True)))
 SUMMARY_CHARS = 900
 NOTES_READ_PER_MEETING = 2
 BATCH = 50
@@ -107,7 +110,7 @@ async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecor
     known = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     outside = [item for item in (row.attendees if row is not None and isinstance(row.attendees, list) else []) if isinstance(item, dict) and str(item.get("email") or "").lower() not in known]
     await replies.add_attendees(session, deal, outside, now)
-    if state.is_first and deal.stage in FIRST_DEAL_STAGES:
+    if state.is_first and deal.stage in FIRST_MEETING_STAGES:
         await stages.held(session, deal, text[:SUMMARY_CHARS], now)
     await ladder.resolve(session, ITEM_NOTES, str(state.meeting_id), now)
     if await store.queue_run(session, deal, ENDED, now, meeting_id=state.meeting_id) is not None:
@@ -127,7 +130,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
     last_look = now - timedelta(minutes=NOTES_CHECK_MINUTES)
     # The ladder keeps asking about missing notes after the day of looking, so what the rep then records on the meeting page still counts.
     recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW, _RESCHEDULED, "completed")), meetings.c.raw_notes.is_not(None)))
-    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.meeting_id.not_in(hidden_ids()), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
+    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.deal_id.in_(select(_deals.c.id)), _s.meeting_id.not_in(hidden_ids()), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
     found = told = no_shows = 0
     for state in (await session.scalars(query)).all():
         state.notes_checked_at = now

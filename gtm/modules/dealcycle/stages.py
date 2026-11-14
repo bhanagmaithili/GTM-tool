@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import ladder, store
 from gtm.modules.dealcycle.models import DealStateRecord
-from gtm.modules.dealcycle.vocabulary import HELD_OF, HELD_STAGE, HELD_STAGES, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
+from gtm.modules.dealcycle.vocabulary import HELD_OF_EITHER, HELD_STAGE, HELD_STAGES, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, PARTNER_FIRST_STAGE, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
 from gtm.modules.deals import owners, stage_notes
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.meddpicc import readiness
@@ -37,9 +37,11 @@ async def start_qualifying(session: AsyncSession, deal: DealRecord, now: datetim
 
 async def held(session: AsyncSession, deal: DealRecord, summary: str, now: datetime) -> None:
     """The first meeting has notes: the one stage move the agent makes by itself, with the summary as its note."""
-    _move(session, deal, HELD_OF.get(deal.stage, HELD_STAGE), by=None, note=summary or "The first meeting happened, and its notes are on the deal.", reason="other", moved_by="agent", now=now)
+    partner = deal.stage == PARTNER_FIRST_STAGE
+    _move(session, deal, HELD_OF_EITHER.get(deal.stage, HELD_STAGE), by=None, note=summary or "The first meeting happened, and its notes are on the deal.", reason="other", moved_by="agent", now=now)
     await owners.fill(session, deal, now)
-    await start_qualifying(session, deal, now)
+    if not partner:  # the qualified decision moves a deal to a Sales stage; how a partner is qualified is Rakesh's to decide
+        await start_qualifying(session, deal, now)
 
 
 def _may_decide(actor: Actor, deal: DealRecord) -> None:
