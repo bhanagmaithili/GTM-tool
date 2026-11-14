@@ -118,6 +118,7 @@ export const PARTNER_NAV: NavGroup[] = [
     items: [
       { label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" },
       { label: "Activity history", icon: History, to: "/partners/activity-history" },
+      { label: "My numbers", icon: ChartColumnBig, to: "/partners/my-numbers" },
       { label: "Analytics", icon: ChartColumnBig, to: "/partners/analytics" },
       { label: "Plan", icon: Target, to: "/partners/plan" },
       { label: "Training", icon: GraduationCap, to: "/training" },

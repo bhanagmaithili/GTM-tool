@@ -185,3 +185,20 @@ async def test_a_pasted_list_on_the_partner_list_matches_exactly_and_says_which_
     found = (await api.get("/api/v2/partner-accounts/search-terms", params={"q": "Coupa Software, Nothing Co, Salesonly Corp"}, headers={**rep, **PARTNER})).json()
     assert {row["term"]: row["accounts"] for row in found} == {"Coupa Software": 1, "Nothing Co": 0, "Salesonly Corp": 0}
     assert (await api.get("/api/v2/partner-accounts/search-terms", params={"q": "Docebo"}, headers={**rep, **PARTNER})).json() == []
+
+
+async def test_the_release_rows_for_partnerships_exist_with_a_partner_note_and_simulations_that_are_files(db_session):
+    import json
+    from pathlib import Path
+
+    rows = (await db_session.execute(text("SELECT version, notes_by_persona, simulation_ids, simulation_personas FROM release WHERE version IN ('v5.23-ptr-tags','v5.24-ptr-mine','v5.25-ptr-catch')"))).all()
+    assert {row.version for row in rows} == {"v5.23-ptr-tags", "v5.24-ptr-mine", "v5.25-ptr-catch"}
+    folder = Path(__file__).resolve().parents[2] / "frontend" / "training" / "simulations"
+    for row in rows:
+        assert set(row.notes_by_persona) == {"partner"} and row.notes_by_persona["partner"]
+        assert len(row.version) <= 16
+        for simulation in row.simulation_ids:
+            made = json.loads((folder / f"{simulation}.json").read_text())
+            assert made["personas"] == ["partner"] == row.simulation_personas[simulation] and made["release"] == row.version
+    # Nothing in the notes promises a partner target or the things that stay in Sales.
+    assert all("Not for Partnerships" in row.notes_by_persona["partner"] for row in rows if row.version == "v5.25-ptr-catch")

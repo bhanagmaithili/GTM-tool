@@ -24,7 +24,7 @@ _NOTE = (
     "Partnerships accounts now take your tags and more filters. On Accounts, tick accounts and use Tag to put one of your tags on them, or open an account and add a tag in its Tags card. "
     "A Tag filter, an Industry filter and a Designation filter sit beside the partner type, platform and tier filters. Industry and Designation are a text box each: type words such as software or vice president "
     "and press Enter (VP and SVP count as vice president; Designation finds accounts with someone whose title has those words). Your Partnerships tags are separate from your Sales tags: a tag made here is only offered here, "
-    "and a shared one is shared with the partnerships team."
+    "and a shared one is shared with the partnerships team. Find a partner also takes a pasted list of company names, one per line or with commas: each name is matched exactly (name or domain, ignoring case and endings like Inc.), shows as a chip, and a name no partner account has is flagged not found. Turn off Match names exactly to search for the words anywhere."
 )
 _SIMULATIONS = {"partner-tags-and-filters": ["partner"]}
 
@@ -37,7 +37,7 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Partnerships: tags, Industry and Designation filters', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Partnerships: tags, Industry and Designation filters, pasted lists', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 14), "notes": json.dumps({"partner": _NOTE}), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

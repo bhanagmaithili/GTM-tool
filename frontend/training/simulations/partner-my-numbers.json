@@ -1,0 +1,38 @@
+{
+  "id": "partner-my-numbers",
+  "title": "Your partner My numbers",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.24-ptr-mine",
+  "version": "v5.24-ptr-mine",
+  "duration_min": 2,
+  "sandbox": "partner_my_numbers_v1",
+  "routes": [
+    "/partners/my-numbers"
+  ],
+  "summary": "Your own partner numbers: calls, emails and LinkedIn on partner accounts, who answered, meetings, your outreach funnel and your partner deals.",
+  "learned": [
+    "What the tiles count",
+    "Your outreach funnel",
+    "Waiting on you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/my-numbers",
+      "target": "partner-my-numbers",
+      "text": "My numbers, under Insights in the Partnerships menu, is only you: people reached, calls, emails and LinkedIn touches on people at partner accounts, who answered, and the partner meetings booked and held for your accounts. Pick the period at the top. Nothing from Sales is counted.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Your outreach shows the same funnel as the campaign list for the partner campaigns you send: sent, replies, positive, negative and meetings. Under it are your partner deals by stage and what is waiting on you. These are actuals; there is no personal partner target.",
+      "action": "next"
+    }
+  ]
+}

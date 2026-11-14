@@ -1,0 +1,40 @@
+{
+  "id": "partner-sales-catchup-campaigns",
+  "title": "Partner campaigns: preview, Write with AI, hand touches, waiting card",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.25-ptr-catch",
+  "version": "v5.25-ptr-catch",
+  "duration_min": 2,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/sequences",
+    "/partners/review-send"
+  ],
+  "summary": "The campaign tools Sales got in November, for your partner campaigns.",
+  "learned": [
+    "Preview and test email",
+    "Write with AI",
+    "WhatsApp, iMessage and video steps",
+    "Waiting card and bulk moves"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/sequences",
+      "text": "In a campaign's step editor, Preview shows what the writer would really write for a real person, keeps your last previews, and can send a test email to yourself. Write with AI turns a description into a step template.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/partners/review-send",
+      "text": "WhatsApp, iMessage and video pitch steps appear as a card with the message to copy and Mark sent; they are counted on their own. The waiting card lists people who haven't started and why, with End campaign or Keep waiting. On a campaign's People tab you can take out or move several people at once, only into your Partnerships campaigns.",
+      "action": "next"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import type { PartnerAccountChange, PartnerAccountRecord } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { formatMoney } from "@/shared/lib/format";
 import { Button, Card, CardHeader, EmptyState, ErrorState, IconMark, KeyValue, MultiSelect, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
+import { TagsRow } from "@/features/tags/TagsRow";
 import { PartnerPeople } from "./PartnerPeople";
 import { PartnerSalesDeals } from "./PartnerSalesDeals";
 import { PartnerStatus } from "./PartnerStatus";
@@ -88,6 +89,7 @@ export function PartnerAccountRecordPage() {
         <Card data-tour="partner-tags">
           <CardHeader title="Tags" />
           <div className="flex flex-col gap-3 p-4">
+            <KeyValue label="My tags"><TagsRow accountId={account.id} /></KeyValue>
             <KeyValue label={TAG_LABELS.partner_type}>
               <MultiSelect label={TAG_LABELS.partner_type} options={options.partner_type} value={account.partner_types} onChange={(partner_types) => save({ partner_types })} />
             </KeyValue>
