@@ -9,7 +9,7 @@ import type { GetAnalyticsCampaignPeopleMeasure } from './getAnalyticsCampaignPe
 export type GetAnalyticsCampaignPeopleParams = {
 measure: GetAnalyticsCampaignPeopleMeasure;
 /**
- * A row's key from the funnel.
+ * A row's key from the funnel, or a channel or rep line's under it.
  */
 key?: string | null;
 /**

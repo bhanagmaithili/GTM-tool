@@ -64,6 +64,19 @@ export function scopeSearch(scope: AnalyticsScope): string {
   return params.toString();
 }
 
+/** What a view keeps in the URL beside the scope (the picked campaign and its open rows), so a period or filter change doesn't lose it. */
+const KEPT = ["campaign", "open"];
+
+/** The query string after a scope change: the new scope, plus what the view keeps beside it. */
+export function searchAfter(current: URLSearchParams, scope: AnalyticsScope): URLSearchParams {
+  const next = new URLSearchParams(scopeSearch(scope));
+  for (const key of KEPT) {
+    const value = current.get(key);
+    if (value) next.set(key, value);
+  }
+  return next;
+}
+
 export function isCustom(scope: AnalyticsScope): boolean {
   return Boolean(scope.from && scope.to);
 }
@@ -91,7 +104,7 @@ export function useAnalyticsScope() {
       const next = { ...scope, ...patch };
       // A preset clears a custom range; a custom range overrides the presets.
       if (patch.windowDays !== undefined) Object.assign(next, { from: "", to: "" });
-      setParams(new URLSearchParams(scopeSearch(next)), { replace: true });
+      setParams((current) => searchAfter(current, next), { replace: true });
     },
     [scope, setParams],
   );

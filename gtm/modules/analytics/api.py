@@ -14,8 +14,8 @@ from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.activity_view import activity_view
 from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
-from gtm.modules.analytics import campaign_funnel, drill_links
-from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, FunnelPeople, Measure
+from gtm.modules.analytics import campaign_breakup, campaign_funnel, drill_links
+from gtm.modules.analytics.funnel_schemas import CampaignBreakups, CampaignDetail, CampaignFunnel, FunnelPeople, Measure
 from gtm.modules.analytics.forecast import forecast
 from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
@@ -146,13 +146,27 @@ async def get_analytics_activity(session: DbSession, s: InScope, _viewer: TeamVi
 
 def _own_or_all(actor: Actor, s: Scope) -> list[uuid.UUID]:
     """An AE or SDR without everyone's scorecards sees the campaigns they send; the rest see who they pick."""
-    return [actor.user_id] if actor.role in {"ae", "sdr", "agency"} and not actor.can("view_team_scorecards") else s.reps
+    return [actor.user_id] if _only_own(actor) else s.reps
+
+
+def _only_own(actor: Actor) -> bool:
+    return actor.role in {"ae", "sdr", "agency"} and not actor.can("view_team_scorecards")
 
 
 @router.get("/campaigns/funnel", response_model=CampaignFunnel)
 async def get_analytics_campaign_funnel(session: DbSession, s: InScope, actor: CurrentActor) -> CampaignFunnel:
     """Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks."""
     return await campaign_funnel.funnel(session, s.window, _own_or_all(actor, s))
+
+
+@router.get("/campaigns/breakup", response_model=CampaignBreakups)
+async def get_analytics_campaign_breakup(
+    session: DbSession, s: InScope, actor: CurrentActor,
+    parent: Annotated[list[str], Query(min_length=1, max_length=60, description="The rows that are open: '<campaign id or all>~<row key>'.")],
+    depth: Annotated[Literal["channel", "rep"], Query(description="rep: each channel by rep too. Someone who only sees their own campaigns gets channels only.")] = "rep",
+) -> CampaignBreakups:  # fmt: skip
+    """The open rows of the funnel by channel, then by rep, in the same columns. The lines add up to the row."""
+    return await campaign_breakup.breakups(session, s.window, _own_or_all(actor, s), parent, rep_level=depth == "rep" and not _only_own(actor))
 
 
 @router.get("/campaigns/{sequence_id}/funnel", response_model=CampaignDetail)
@@ -166,7 +180,7 @@ async def get_analytics_campaign_detail(session: DbSession, s: InScope, actor: C
 
 @router.get("/campaigns/{sequence_id}/people", response_model=FunnelPeople)
 async def get_analytics_campaign_people(
-    session: DbSession, s: InScope, actor: CurrentActor, sequence_id: uuid.UUID, measure: Measure, key: Annotated[str | None, Query(max_length=80, description="A row's key from the funnel.")] = None,
+    session: DbSession, s: InScope, actor: CurrentActor, sequence_id: uuid.UUID, measure: Measure, key: Annotated[str | None, Query(max_length=200, description="A row's key from the funnel, or a channel or rep line's under it.")] = None,
 ) -> FunnelPeople:  # fmt: skip
     """The people behind a number on the funnel: the same set the number counts."""
     return await campaign_funnel.people(session, s.window, _own_or_all(actor, s), sequence_id, measure, key)

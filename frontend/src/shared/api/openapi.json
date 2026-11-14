@@ -7201,6 +7201,28 @@
         "title": "BookedProspect",
         "type": "object"
       },
+      "Breakup": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelLine"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "parent": {
+            "description": "What was asked for: '<campaign id or all>~<row key>'.",
+            "title": "Parent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parent",
+          "channels"
+        ],
+        "title": "Breakup",
+        "type": "object"
+      },
       "BriefCampaign": {
         "description": "Where their outreach stands, from every touch we've logged.",
         "properties": {
@@ -9069,6 +9091,28 @@
         "title": "CallingSettingsChange",
         "type": "object"
       },
+      "CampaignBreakups": {
+        "properties": {
+          "breakups": {
+            "items": {
+              "$ref": "#/components/schemas/Breakup"
+            },
+            "title": "Breakups",
+            "type": "array"
+          },
+          "rep_level": {
+            "description": "False for someone who only sees their own campaigns: channels, no reps.",
+            "title": "Rep Level",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "breakups",
+          "rep_level"
+        ],
+        "title": "CampaignBreakups",
+        "type": "object"
+      },
       "CampaignDetail": {
         "properties": {
           "id": {
@@ -9202,7 +9246,7 @@
             "type": "integer"
           },
           "sent": {
-            "description": "Emails and LinkedIn messages sent in the period.",
+            "description": "Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches.",
             "title": "Sent",
             "type": "integer"
           },
@@ -9586,6 +9630,124 @@
           "oldest"
         ],
         "title": "CatchUp",
+        "type": "object"
+      },
+      "ChannelLine": {
+        "description": "A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None is what has no channel recorded.",
+            "title": "Channel"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "dials": {
+            "title": "Dials",
+            "type": "integer"
+          },
+          "key": {
+            "description": "What a click on a number sends back to the people list: the step or the rep and channel of this row.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "meetings": {
+            "description": "Positive replies whose person has a meeting booked within the window after the reply.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "meetings_at_account": {
+            "description": "Positive replies with no meeting for them, but one created at their account.",
+            "title": "Meetings At Account",
+            "type": "integer"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Calls: how many connected. LinkedIn connect: how many were accepted and how many still wait.",
+            "title": "Note"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "reps": {
+            "description": "The channel by rep. Empty for a rep line, and for someone who only sees their own campaigns.",
+            "items": {
+              "$ref": "#/components/schemas/ChannelLine"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "sent": {
+            "description": "Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches.",
+            "title": "Sent",
+            "type": "integer"
+          },
+          "uses_calls": {
+            "description": "False for a rep or step that never dials: shown as 'no calls', not a zero rate.",
+            "title": "Uses Calls",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "sent",
+          "replies",
+          "positive",
+          "negative",
+          "other",
+          "meetings",
+          "meetings_at_account",
+          "dials",
+          "connected",
+          "uses_calls",
+          "channel"
+        ],
+        "title": "ChannelLine",
         "type": "object"
       },
       "ChannelReach": {
@@ -21933,7 +22095,7 @@
             "type": "integer"
           },
           "sent": {
-            "description": "Emails and LinkedIn messages sent in the period.",
+            "description": "Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches.",
             "title": "Sent",
             "type": "integer"
           },
@@ -66376,6 +66538,151 @@
         ]
       }
     },
+    "/api/v2/analytics/campaigns/breakup": {
+      "get": {
+        "description": "The open rows of the funnel by channel, then by rep, in the same columns. The lines add up to the row.",
+        "operationId": "get_analytics_campaign_breakup",
+        "parameters": [
+          {
+            "description": "The rows that are open: '<campaign id or all>~<row key>'.",
+            "in": "query",
+            "name": "parent",
+            "required": true,
+            "schema": {
+              "description": "The rows that are open: '<campaign id or all>~<row key>'.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "minItems": 1,
+              "title": "Parent",
+              "type": "array"
+            }
+          },
+          {
+            "description": "rep: each channel by rep too. Someone who only sees their own campaigns gets channels only.",
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": "rep",
+              "description": "rep: each channel by rep too. Someone who only sees their own campaigns gets channels only.",
+              "enum": [
+                "channel",
+                "rep"
+              ],
+              "title": "Depth",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignBreakups"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Campaign Breakup",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v2/analytics/campaigns/funnel": {
       "get": {
         "description": "Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks.",
@@ -66646,21 +66953,21 @@
             }
           },
           {
-            "description": "A row's key from the funnel.",
+            "description": "A row's key from the funnel, or a channel or rep line's under it.",
             "in": "query",
             "name": "key",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 80,
+                  "maxLength": 200,
                   "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "A row's key from the funnel.",
+              "description": "A row's key from the funnel, or a channel or rep line's under it.",
               "title": "Key"
             }
           },

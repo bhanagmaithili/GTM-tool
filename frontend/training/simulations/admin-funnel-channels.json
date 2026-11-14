@@ -1,0 +1,54 @@
+{
+  "id": "admin-funnel-channels",
+  "title": "Open a campaign row by channel, then by rep",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.21-channels",
+  "version": "v5.21-channels",
+  "duration_min": 2,
+  "sandbox": "campaign_funnel_v1",
+  "routes": [
+    "/sales-analytics/campaigns"
+  ],
+  "summary": "Any funnel row opens into its channels, and each channel into its reps. Sent counts every touch, calls too.",
+  "learned": [
+    "Opening a row by channel and a channel by rep",
+    "What Sent counts now",
+    "Where connected calls and accepted requests show"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/campaigns",
+      "target": "analytics-campaign-funnel",
+      "text": "Every row of the funnel now has a small arrow at its start. Open it to see that row by channel: Email, Call, LinkedIn connect, LinkedIn message, and WhatsApp, iMessage or Video pitch when they are used. Each line has the same columns, and the lines add up to the row above. Anything with no channel or rep recorded shows as Not recorded.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sales-analytics/campaigns",
+      "target": "analytics-campaign-funnel",
+      "text": "Each channel line has its own arrow. Open it to see who sent on that channel, one line per rep. The rep is whoever sends that person's campaign.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sales-analytics/campaigns",
+      "target": "analytics-campaign-funnel",
+      "text": "Sent now counts every touch of the campaign: emails, calls made, LinkedIn requests and messages (also the ones a rep did by hand, once ticked done) and by-hand touches. So Sent is higher than before, and the Calls column is gone. The Call line says how many connected. The LinkedIn connect line says how many requests were accepted and how many are still pending.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sales-analytics/campaigns",
+      "target": "analytics-campaign-funnel",
+      "text": "Click any number on a line for the people behind it. Expand all opens every row at once, Collapse all closes them, and the page link keeps what you opened, so you can share it. A reply counts on the channel of the last email or LinkedIn message before it, so Call, WhatsApp, iMessage and Video pitch lines show what was sent but no replies.",
+      "action": "next"
+    }
+  ]
+}

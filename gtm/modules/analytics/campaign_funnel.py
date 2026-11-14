@@ -2,6 +2,9 @@
 
 Everything is worked out once as two lists of facts, the sends and the replies. A number on the page is the length of a filter of
 one of them and the list a click opens is that same filter, so a count is always its list. No opens or clicks, and no winner.
+
+Sent is every touch of the campaign (Rakesh, 15 Nov 2026): emails, calls made, LinkedIn requests and messages (the ones a rep did by hand
+too, once ticked done), WhatsApp, iMessage and video pitch. Each touch has one channel and one rep, so a row opens into lines that add up to it.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ from sqlalchemy import Integer, String, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.analytics import campaign_channels as channels
 from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
 from gtm.modules.analytics.journey_tables import accounts, meetings, users
 from gtm.modules.analytics.window import Window
@@ -37,7 +41,7 @@ _enrollments = table(
 )  # fmt: skip
 _runs = table(
     "sequence_step_runs",
-    column("enrollment_id", UUID), column("step_number", Integer), column("kind", String), column("status", String), column("done_at"), column("variant", String),
+    column("id", UUID), column("step_id", UUID), column("task_id", UUID), column("enrollment_id", UUID), column("step_number", Integer), column("kind", String), column("status", String), column("done_at"), column("variant", String),
     column("outcome", String),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("email", String), column("company_id", UUID))
@@ -66,6 +70,9 @@ class Send:
     at: dt.datetime | None
     dial: bool = False
     connected: bool = False
+    channel: str | None = None
+    contact_id: uuid.UUID | None = None
+    accepted: bool = False
 
 
 @dataclass
@@ -79,6 +86,7 @@ class Reply:
     step: int | None = None
     kind: str | None = None
     variant: str | None = None
+    channel: str | None = None
     meeting: bool = False
     at_account: bool = False
 
@@ -106,24 +114,29 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     for row in people:
         found.active[row.sequence_id] = found.active.get(row.sequence_id, 0) + (row.status in OPEN_ENROLLMENT)
     runs = (await session.execute(select(_runs).where(_runs.c.enrollment_id.in_(list(by_id))))).all() if by_id else []
+    channel, by_hand = await channels.of_runs(session, runs), await channels.done_by_hand(session, runs)
     before: dict[uuid.UUID, list] = {}
     for run in runs:
         row = by_id[run.enrollment_id]
-        if run.status in SENT and run.kind in MESSAGES:
-            before.setdefault(run.enrollment_id, []).append(run)
-        if run.done_at in window and run.status in SENT:
+        at = run.done_at if run.status in SENT else by_hand.get(run.id)  # a LinkedIn step done by hand went when its task was ticked
+        if at is None:
+            continue
+        if run.kind in MESSAGES:
+            before.setdefault(run.enrollment_id, []).append((at, run))
+        if at in window:
             found.sends.append(Send(
-                run.enrollment_id, row.sequence_id, row.sender_id, run.kind, run.step_number, run.variant, run.done_at,
+                run.enrollment_id, row.sequence_id, row.sender_id, run.kind, run.step_number, run.variant, at, channel=channel[run.id], contact_id=row.contact_id,
                 dial=run.kind == "call", connected=run.kind == "call" and (run.outcome or "") in ("connected", "answered", "callback"),
             ))  # fmt: skip
+    await channels.mark(session, found.sends)
     for row in people:
         if row.replied_at not in window:
             continue
         reply = Reply(row.id, row.sequence_id, row.contact_id, row.sender_id, row.replied_at, reply_outcome(row.reply_tone, row.stop_reason, row.reply_outcome))
-        answered = [run for run in before.get(row.id, []) if run.done_at and run.done_at <= row.replied_at]
+        answered = [(at, run) for at, run in before.get(row.id, []) if at <= row.replied_at]
         if answered:
-            last = max(answered, key=lambda run: run.done_at)
-            reply.step, reply.kind, reply.variant = last.step_number, last.kind, last.variant
+            last = max(answered, key=lambda one: one[0])[1]
+            reply.step, reply.kind, reply.variant, reply.channel = last.step_number, last.kind, last.variant, channel[last.id]
         found.replies.append(reply)
     await _meetings(session, found.replies)
     return found
@@ -158,11 +171,10 @@ async def _meetings(session: AsyncSession, replies: list[Reply]) -> None:
 
 
 def _row(key: str, label: str, sends: list[Send], replies: list[Reply], detail: str | None = None) -> FunnelRow:
-    messages = [send for send in sends if not send.dial]
     dials = [send for send in sends if send.dial]
     counts = {name: sum(reply.outcome == name for reply in replies) for name in (POSITIVE, NEGATIVE, OTHER)}
     return FunnelRow(
-        key=key, label=label, detail=detail, sent=len(messages), replies=len(replies), positive=counts[POSITIVE], negative=counts[NEGATIVE], other=counts[OTHER],
+        key=key, label=label, detail=detail, sent=len(sends), replies=len(replies), positive=counts[POSITIVE], negative=counts[NEGATIVE], other=counts[OTHER],
         meetings=sum(reply.meeting for reply in replies), meetings_at_account=sum(reply.at_account for reply in replies), dials=len(dials),
         connected=sum(send.connected for send in dials), uses_calls=bool(dials),
     )  # fmt: skip
@@ -195,13 +207,13 @@ async def detail(session: AsyncSession, window: Window, reps: list[uuid.UUID], s
         return None
     sends = [send for send in found.sends if send.sequence_id == sequence_id]
     replies = [reply for reply in found.replies if reply.sequence_id == sequence_id]
-    steps = sorted({(s.step, s.kind, s.variant) for s in sends if not s.dial} | {(r.step, r.kind, r.variant) for r in replies}, key=lambda s: (s[0] is None, s[0] or 0, s[1] or "", s[2] or ""))
+    steps = sorted({(s.step, s.kind, s.variant) for s in sends} | {(r.step, r.kind, r.variant) for r in replies}, key=lambda s: (s[0] is None, s[0] or 0, s[1] or "", s[2] or ""))
     rep_names = await _rep_names(session, {x.rep_id for x in (*sends, *replies)})
     channels = sorted({(x.rep_id, x.kind) for x in (*sends, *replies) if x.kind}, key=lambda c: (rep_names.get(c[0], "~"), c[1]))
     return CampaignDetail(
         id=sequence_id, name=found.names[sequence_id], total=_row("all", found.names[sequence_id], sends, replies),
         steps=[
-            _row(f"step:{s[0] or 0}:{s[1] or ''}:{s[2] or ''}", step_label(*s), [x for x in sends if (x.step, x.kind, x.variant) == s and not x.dial], [r for r in replies if (r.step, r.kind, r.variant) == s])
+            _row(f"step:{s[0] or 0}:{s[1] or ''}:{s[2] or ''}", step_label(*s), [x for x in sends if (x.step, x.kind, x.variant) == s], [r for r in replies if (r.step, r.kind, r.variant) == s])
             for s in steps
         ],
         reps=[
@@ -218,7 +230,19 @@ async def _rep_names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[
 
 
 def _matches(item: Reply | Send, key: str | None) -> bool:
-    """Whether a send or a reply belongs to a row of the tables: the step, or the rep with a channel."""
+    """Whether a send or a reply belongs to a row of the tables: the step, or the rep with a channel, and under it a channel line (``|ch:email``)
+    and a rep line (``|by:<id>``). ``none`` is what has no channel or no rep recorded."""
+    first, *lines = (key or "all").split("|")
+    for line in lines:
+        kind, _, value = line.partition(":")
+        if kind == "ch" and (item.channel or "none") != value:
+            return False
+        if kind == "by" and (str(item.rep_id) if item.rep_id else "none") != value:
+            return False
+    return _in_row(item, first)
+
+
+def _in_row(item: Reply | Send, key: str) -> bool:
     if not key or key == "all":
         return True
     kind, _, rest = key.partition(":")
@@ -235,7 +259,7 @@ async def people(
     """The people behind a number on the funnel: the same filter of the same facts."""
     found = await facts(session, window, reps)
     if measure == "sent":
-        wanted = [s for s in found.sends if s.sequence_id == sequence_id and not s.dial and _matches(s, key)]
+        wanted = [s for s in found.sends if s.sequence_id == sequence_id and _matches(s, key)]
         rows = {s.enrollment_id: (s.at, s.step, s.kind, s.variant, s.rep_id, None) for s in sorted(wanted, key=lambda s: s.at or dt.datetime.min)}
         contacts = await _contacts_of(session, list(rows))
         listing = [(eid, contacts.get(eid), *rows[eid]) for eid in rows]

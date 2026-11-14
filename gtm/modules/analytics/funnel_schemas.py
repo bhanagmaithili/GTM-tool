@@ -16,7 +16,7 @@ class FunnelRow(BaseModel):
     key: str = Field(description="What a click on a number sends back to the people list: the step or the rep and channel of this row.")
     label: str
     detail: str | None = None
-    sent: int = Field(description="Emails and LinkedIn messages sent in the period.")
+    sent: int = Field(description="Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches.")
     replies: int
     positive: int
     negative: int
@@ -53,6 +53,24 @@ class CampaignDetail(BaseModel):
     steps: list[FunnelRow]
     reps: list[FunnelRow]
     note: FunnelNote
+
+
+class ChannelLine(FunnelRow):
+    """A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it."""
+
+    channel: str | None = Field(description="None is what has no channel recorded.")
+    note: str | None = Field(None, description="Calls: how many connected. LinkedIn connect: how many were accepted and how many still wait.")
+    reps: list[ChannelLine] = Field(default_factory=list, description="The channel by rep. Empty for a rep line, and for someone who only sees their own campaigns.")
+
+
+class Breakup(BaseModel):
+    parent: str = Field(description="What was asked for: '<campaign id or all>~<row key>'.")
+    channels: list[ChannelLine]
+
+
+class CampaignBreakups(BaseModel):
+    breakups: list[Breakup]
+    rep_level: bool = Field(description="False for someone who only sees their own campaigns: channels, no reps.")
 
 
 class FunnelPerson(BaseModel):

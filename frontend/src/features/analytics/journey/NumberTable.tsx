@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
@@ -28,12 +28,37 @@ interface Props<Row> {
   /** A last row adding every column up. */
   total?: boolean;
   emptyText?: string;
+  /** Something before the name inside the pinned cell, e.g. a chevron that opens the row. */
+  lead?: (row: Row) => ReactNode;
+  /** More rows right under a row, e.g. the row opened into its parts. */
+  after?: (row: Row) => ReactNode;
 }
 
 const shown = (value: number | string | null) => (value === null ? "—" : typeof value === "number" ? formatNumber(value) : value);
 
+/** One row's numbers, a cell per column. */
+export function NumberCells<Row>({ row, columns }: { row: Row; columns: Column<Row>[] }) {
+  return columns.map((column) => {
+    const value = column.value(row);
+    const sub = column.sub?.(row);
+    const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : "text-fg");
+    return (
+      <td key={column.key} className="px-2 py-2 text-right align-top whitespace-nowrap last:pr-4">
+        {column.open && value ? (
+          <button type="button" onClick={() => column.open?.(row)} className={cn(number, "hover:underline")}>
+            {shown(value)}
+          </button>
+        ) : (
+          <span className={number}>{shown(value)}</span>
+        )}
+        {sub ? <span className="block text-xs text-fg-muted tabular-nums">{sub}</span> : null}
+      </td>
+    );
+  });
+}
+
 /** Rows by columns of numbers, one hover definition per column. Scrolls sideways inside itself on a phone, with the name pinned. */
-export function NumberTable<Row>({ rows, columns, first, rowKey, total, emptyText = "Nothing to show" }: Props<Row>) {
+export function NumberTable<Row>({ rows, columns, first, rowKey, total, emptyText = "Nothing to show", lead, after }: Props<Row>) {
   if (!rows.length) return <p className="px-4 py-6 text-center text-sm text-fg-muted">{emptyText}</p>;
   return (
     <div className="overflow-x-auto">
@@ -56,28 +81,22 @@ export function NumberTable<Row>({ rows, columns, first, rowKey, total, emptyTex
         </thead>
         <tbody className="divide-y divide-line-subtle">
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
-              <th scope="row" className="sticky left-0 z-[1] max-w-44 truncate bg-surface px-4 py-2 text-left font-normal text-fg">
-                {first.value(row)}
-              </th>
-              {columns.map((column) => {
-                const value = column.value(row);
-                const sub = column.sub?.(row);
-                const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : "text-fg");
-                return (
-                  <td key={column.key} className="px-2 py-2 text-right align-top whitespace-nowrap last:pr-4">
-                    {column.open && value ? (
-                      <button type="button" onClick={() => column.open?.(row)} className={cn(number, "hover:underline")}>
-                        {shown(value)}
-                      </button>
-                    ) : (
-                      <span className={number}>{shown(value)}</span>
-                    )}
-                    {sub ? <span className="block text-xs text-fg-muted tabular-nums">{sub}</span> : null}
-                  </td>
-                );
-              })}
-            </tr>
+            <Fragment key={rowKey(row)}>
+              <tr>
+                <th scope="row" className="sticky left-0 z-[1] max-w-44 truncate bg-surface px-4 py-2 text-left font-normal text-fg">
+                  {lead ? (
+                    <span className="flex items-center gap-1">
+                      {lead(row)}
+                      <span className="truncate">{first.value(row)}</span>
+                    </span>
+                  ) : (
+                    first.value(row)
+                  )}
+                </th>
+                <NumberCells row={row} columns={columns} />
+              </tr>
+              {after?.(row)}
+            </Fragment>
           ))}
           {total ? (
             <tr className="border-t-2 border-line font-medium">

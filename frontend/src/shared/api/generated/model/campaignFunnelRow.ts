@@ -23,7 +23,7 @@ export interface CampaignFunnelRow {
   other: number;
   positive: number;
   replies: number;
-  /** Emails and LinkedIn messages sent in the period. */
+  /** Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches. */
   sent: number;
   /** False for a rep or step that never dials: shown as 'no calls', not a zero rate. */
   uses_calls: boolean;
