@@ -13,6 +13,8 @@ import type { PreviewItemSubject } from './previewItemSubject';
 import type { PreviewItemWritten } from './previewItemWritten';
 
 export interface PreviewItem {
+  /** How many {{ai: ...}} pieces the step's own words have: each is written for the person, and Write it fills them for this one. */
+  ai_pieces?: number;
   at: PreviewItemAt;
   body: PreviewItemBody;
   /** The writer writes this step for each person, so there are no words of its own to show. */

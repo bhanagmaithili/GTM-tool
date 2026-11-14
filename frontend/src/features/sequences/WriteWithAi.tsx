@@ -5,7 +5,7 @@ import type { TemplateDraft, TemplateVariable } from "@/shared/api/generated/mod
 import { readWrittenTemplate, useGetTemplateWriter, writeTemplate } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { Button, Popover, PopoverContent, PopoverTrigger, Textarea, toast } from "@/shared/ui";
-import type { DraftStep } from "./stepCopy";
+import { aiPieces, type DraftStep } from "./stepCopy";
 
 const POLL_MS = 5_000;
 const MAX_WORDS = 2_000;
@@ -30,10 +30,36 @@ export function ViewVariables() {
               <span className="text-fg-muted">{one.fills}</span>
             </li>
           ))}
+          {state?.piece_help ? (
+            <li className="flex flex-col border-t border-line-subtle pt-1.5">
+              <code className="text-fg">{"{{ai: one sentence about their recent work}}"}</code>
+              <span className="text-fg-muted">An AI piece. {state.piece_help}</span>
+            </li>
+          ) : null}
         </ul>
         <p className="mt-2 border-t border-line-subtle pt-2 text-xs text-fg-muted">{state?.when_blank}</p>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Under a step's own words: how many AI pieces it has, and what happens to them while the piece writer is switched off (Rakesh, 14 Nov). */
+export function AiPieceCount({ step }: { step: DraftStep }) {
+  const state = useGetTemplateWriter({ query: { staleTime: 60_000 } }).data;
+  const count = aiPieces(step.kind === "email" ? step.body : step.notes).length;
+  if (!count) return null;
+  return (
+    <p className="flex flex-col gap-0.5 text-xs text-fg-muted" data-tour="ai-pieces">
+      <span>
+        {count} AI piece{count === 1 ? "" : "s"}: written for each person. Everything else goes exactly as you wrote it.
+      </span>
+      {state && !state.pieces_ready ? (
+        <span className="flex items-start gap-1.5 text-warning">
+          <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+          AI pieces aren't switched on yet. You can save and publish, but each message from this step will be held for you to finish by hand.
+        </span>
+      ) : null}
+    </p>
   );
 }
 

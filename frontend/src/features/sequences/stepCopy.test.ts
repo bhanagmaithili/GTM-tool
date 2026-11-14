@@ -66,6 +66,14 @@ describe("what stops a draft going live", () => {
     ]);
   });
 
+  it("takes three AI pieces a step at most, with a real instruction, and none in the subject", () => {
+    const piece = "{{ai: one sentence about their recent work}}";
+    expect(problemsOf([{ kind: "email", subject: "Hi", body: `Hi {{first_name}}, ${piece}` }])).toEqual([[]]);
+    expect(problemsOf([{ kind: "email", subject: "Hi", body: [piece, piece, piece, piece].join(" ") }])[0]).toEqual(["A step can have 3 AI pieces at most; this has 4."]);
+    expect(problemsOf([{ kind: "email", subject: piece, body: "Hi" }])[0]).toEqual(["An AI piece goes in the body, not in the subject or a test B."]);
+    expect(problemsOf([{ kind: "linkedin", ai_draft: false, notes: "Hi {{ai: x}}" }])[0][0]).toMatch(/5 to 200 characters/);
+  });
+
   it("lets Zippy's notes stand in for the words", () => {
     expect(problemsOf([{ kind: "email", subject: "Hi", body: "", ai_instructions: "Short and warm" }])).toEqual([[]]);
   });

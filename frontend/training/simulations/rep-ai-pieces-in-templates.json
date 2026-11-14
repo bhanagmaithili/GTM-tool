@@ -1,0 +1,66 @@
+{
+  "id": "rep-ai-pieces-in-templates",
+  "title": "A sentence written for each person, inside your own template",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.17-ai-pieces",
+  "version": "v5.17-ai-pieces",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences",
+    "/outreach"
+  ],
+  "summary": "Put an AI piece in a step's own words and see it filled for a real person.",
+  "learned": [
+    "How to type an AI piece",
+    "What stays exactly as you wrote it",
+    "How to preview it for a real person",
+    "What a held message looks like and what to do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a sequence you can edit and select an email or LinkedIn step that has its own words (Studio drafts it for each person is off). In the body, or in a LinkedIn note, type {{ai: one sentence about their recent work}}. Under the box the editor counts the AI pieces. A step can have up to 3, each with an instruction of 5 to 200 characters, and they go in the body, not the subject.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Everything outside the braces goes to every person exactly as you wrote it. Only the piece is written, for each person, from what the CRM knows about them and their company. View variables explains the piece next to the variables.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Write with AI uses pieces too. Ask for a short email with a line of research on the prospect and Beacon's proposition: the draft comes back with a piece where the research goes, and its note says which parts are fixed and which are written per person.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "In Preview, pick a real prospect. A step with AI pieces shows your words with the pieces still in braces. Press Write it and in about a minute the step shows the message as that person would get it. This uses the same 30 previews an hour as before.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "route": "/outreach",
+      "text": "On Review & send the message arrives with the pieces already written, to read, edit and approve like any draft. If nothing credible is known for someone, the message is held for you: your words with the gap still showing and an orange note saying what was missing. Write the sentence yourself or delete it, then approve. Nothing is sent with a gap.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "route": "/sequences",
+      "text": "If the editor says AI pieces are not switched on yet, you can still save and publish the step. Every message made from it is then held for you to finish by hand until an admin switches them on.",
+      "action": "next"
+    }
+  ]
+}

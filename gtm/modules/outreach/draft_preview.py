@@ -51,22 +51,26 @@ async def writes_left(session: AsyncSession, user_id: uuid.UUID, now: datetime) 
 
 async def blocked(session: AsyncSession, actor: Actor, sequence: SequenceRecord) -> str | None:
     """Why this rep can't ask the writer now, or None."""
-    from gtm.modules.outreach import drafter
+    from gtm.modules.outreach import drafter, pieces
 
     if actor.impersonated_by:
         return "Not while viewing as someone else."
-    if await drafter.usable_slot(session, sequence.workspace) is None:
+    if await drafter.usable_slot(session, sequence.workspace) is None and await pieces.usable_slot(session, sequence.workspace) is None:
         return "The writer is switched off or has no agent yet. An admin can set it in Settings > Agents & Workflows."
     return None
 
 
 async def ask(session: AsyncSession, actor: Actor, sequence: SequenceRecord, steps: list[tuple[int, StepRecord, str | None]], contact: ProspectRecord, now: datetime) -> int:
     """Ask the writer for these steps, for this person. ``steps``: (step number, step, thread). One run each, as a real draft is. The caller commits."""
-    from gtm.modules.outreach import drafter
+    from gtm.modules.outreach import drafter, pieces
 
     if why := await blocked(session, actor, sequence):
         raise Conflict(why)
-    slot = await drafter.usable_slot(session, sequence.workspace)
+    # A step with AI pieces in its own words goes to the piece writer; a step written whole goes to the drafter. Either job may be off.
+    slots = {False: await drafter.usable_slot(session, sequence.workspace), True: await pieces.usable_slot(session, sequence.workspace)}
+    steps = [(number, step, thread) for number, step, thread in steps if slots[bool(pieces.in_step(sequence, step))] is not None]
+    if not steps:
+        raise Conflict("The job that writes those steps is switched off. An admin can set it in Settings > Agents & Workflows.")
     rows = {row.step_id: row for row in (await session.scalars(select(_p).where(_p.user_id == actor.user_id, _p.contact_id == contact.id, _p.step_id.in_([step.id for _, step, _ in steps])))).all()}
     wanted = [(number, step, thread) for number, step, thread in steps if not ((row := rows.get(step.id)) is not None and row.status == WRITING and row.asked_at > now - GIVE_UP_AFTER)]
     left = await writes_left(session, actor.user_id, now)
@@ -78,7 +82,8 @@ async def ask(session: AsyncSession, actor: Actor, sequence: SequenceRecord, ste
             row = _p(id=uuid.uuid4(), user_id=actor.user_id, sequence_id=sequence.id, step_id=step.id, contact_id=contact.id, asked_at=now, updated_at=now)
             session.add(row)
         row.step_number = number
-        run = StudioRunRecord(
+        slot = slots[False]
+        run = pieces.queue_preview(slots[True], row, actor.user_id, number, now) if pieces.in_step(sequence, step) else StudioRunRecord(
             id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=actor.user_id, queued_at=now, counts={"drafts": 1}, skipped=[],
             request={"mode": drafter.PREVIEW, "rep_id": str(actor.user_id), "preview_ids": [str(row.id)], "thread": thread, "step_index": number},
         )  # fmt: skip

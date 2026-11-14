@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DraftStep } from "./stepCopy";
-import { ViewVariables, WriteWithAi } from "./WriteWithAi";
+import { AiPieceCount, ViewVariables, WriteWithAi } from "./WriteWithAi";
 
 const api = vi.hoisted(() => ({ state: vi.fn(), write: vi.fn(), read: vi.fn() }));
 vi.mock("@/shared/api/generated/sequences/sequences", () => ({ useGetTemplateWriter: api.state, writeTemplate: api.write, readWrittenTemplate: api.read }));
@@ -103,6 +103,19 @@ describe("Write with AI in the step editor", () => {
     // What the writer says beside a template it did write is shown under it.
     expect(await screen.findByText(/It has no research on each person/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Convert to template" })).toBeTruthy();
+  });
+
+  it("counts a step's AI pieces and warns while they are switched off", () => {
+    const step = { key: "k3", kind: "email", ai_draft: false, body: "Hi {{first_name}}, {{ai: one sentence about their recent work}} Worth a call?" } as DraftStep;
+    api.state.mockReturnValue({ data: { ...on.data, pieces_ready: false } });
+    const { rerender } = render(<AiPieceCount step={step} />);
+    expect(screen.getByText(/1 AI piece: written for each person/)).toBeTruthy();
+    expect(screen.getByText(/aren't switched on yet/)).toBeTruthy();
+    api.state.mockReturnValue({ data: { ...on.data, pieces_ready: true } });
+    rerender(<AiPieceCount step={step} />);
+    expect(screen.queryByText(/aren't switched on yet/)).toBeNull();
+    rerender(<AiPieceCount step={{ ...step, body: "Hi {{first_name}}." } as DraftStep} />);
+    expect(screen.queryByText(/AI piece/)).toBeNull();
   });
 
   it("View variables opens a small pop-up with what each one fills and what happens when blank", async () => {

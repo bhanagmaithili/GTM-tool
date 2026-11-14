@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.integrations.gmail import Gmail
-from gtm.modules.outreach import draft_preview, preview_test
+from gtm.modules.outreach import draft_preview, pieces, preview_test
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
 from gtm.modules.sequences.merge import render, values_for
@@ -40,7 +40,7 @@ def _to_write(sequence: SequenceRecord, steps: list[StepRecord], contact: Prospe
     for number, step in enumerate(steps, start=1):
         if not engine.condition_holds(step, contact):
             continue
-        if draft_preview.drafted(sequence, step):
+        if draft_preview.drafted(sequence, step) or pieces.in_step(sequence, step):
             found.append((number, step, ("reply" if step.thread_reply and earlier_email else "new") if step.kind == "email" else None))
         earlier_email = earlier_email or step.kind == "email"
     return found
@@ -86,8 +86,8 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     items, thread_subject = [], None
     for number, step in enumerate(steps, start=1):
         summary = summarize(step, number == 1)
-        is_drafted = draft_preview.drafted(sequence, step)
-        row, earlier = wrote.get(step.id, (None, False)) if is_drafted else (None, False)
+        is_drafted, ai_pieces = draft_preview.drafted(sequence, step), pieces.in_step(sequence, step)
+        row, earlier = wrote.get(step.id, (None, False)) if is_drafted or ai_pieces else (None, False)
         state = draft_preview.state_of(row, now) if row is not None else None
         written = PreviewWritten(status=state[0], subject=row.subject, body=row.body, note=state[1], asked_at=row.asked_at, earlier=earlier) if row is not None and state is not None else None
         if contact is not None and not engine.condition_holds(step, contact):
@@ -112,13 +112,13 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
         if is_drafted and not (text or "").strip():
             # The writer writes it: there are no words of the step's own, so nothing can be blank for them.
             missing = []
-        items.append(PreviewItem(number=number, kind=step.kind, drafted=is_drafted, goal=step.goal if is_drafted else None, written=written, summary=summary, at=base, local=local,
+        items.append(PreviewItem(number=number, kind=step.kind, drafted=is_drafted, ai_pieces=ai_pieces, goal=step.goal if is_drafted else None, written=written, summary=summary, at=base, local=local,
                                  subject=subject or None, body=text or None, skipped=None, missing=missing))  # fmt: skip
     person = " ".join(p for p in (values["first_name"], values["last_name"]) if p)
     recent = await _recent(session, actor, sequence, now)
     if not real:
         return Preview(person=person + ("" if contact else " (an example)"), timezone=tz_name, items=items, recent=recent)
-    thin = draft_preview.thin(contact, account, await context_service.for_contact(session, contact.id, now)) if any(item.drafted for item in items) else []
+    thin = draft_preview.thin(contact, account, await context_service.for_contact(session, contact.id, now)) if any(item.drafted or item.ai_pieces for item in items) else []
     return Preview(
         person=person, timezone=tz_name, items=items, real=True, thin=thin, recent=recent, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
         test_from=await preview_test.choices(session, actor) if any(item.kind == "email" and not item.skipped for item in items) else [],
@@ -146,7 +146,7 @@ async def test_email(session: AsyncSession, actor: Actor, gmail: Gmail, sequence
     sequence = await get(session, actor, sequence_id)
     step = (await engine.steps_of(session, _version_of(sequence, body.draft)))[body.number - 1]
     subject = item.subject or "(no subject yet)"
-    if item.drafted:
+    if item.drafted or item.ai_pieces:
         if item.written is None or item.written.status != "written" or not (item.written.body or "").strip():
             raise Unprocessable("Have it written for them first, then send the test.")
         mails = [("Test", item.written.subject or subject, item.written.body or "")]

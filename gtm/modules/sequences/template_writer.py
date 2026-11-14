@@ -15,10 +15,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.outreach import draft_check, drafter, writing_store
+from gtm.modules.outreach import draft_check, drafter, pieces, writing_store
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, VOICE
-from gtm.modules.sequences.merge import unknown_fields
+from gtm.modules.sequences.merge import MAX_PIECES, PIECE, PIECE_SYNTAX, PIECE_WORDS, piece_problems, pieces_in, unknown_fields
 from gtm.modules.sequences.models import SequenceRecord, TemplateDraftRecord
 from gtm.modules.sequences.service import get
 from gtm.modules.sequences.template_schemas import TemplateAsk, TemplateDraft, TemplateVariable, TemplateWriterState
@@ -37,6 +37,10 @@ WRITING, WRITTEN, FAILED, DECLINED = "writing", "written", "failed", "declined"
 GIVE_UP_AFTER = timedelta(minutes=10)
 OFF = "The template writer is switched off or has no agent yet. An admin can set it in Settings > Agents & Workflows."
 NO_ANSWER = "The writer didn't answer. Ask again."
+PIECE_HELP = (
+    f"Written for each person from what the CRM knows about them and their company. Everything outside the braces goes exactly as you wrote it. Up to {MAX_PIECES} in a step, "
+    f"in the body or a LinkedIn note, each with an instruction of {PIECE_WORDS[0]} to {PIECE_WORDS[1]} characters. If nothing credible is known for someone, their message is held for you with the gap showing."
+)
 WHEN_BLANK = "If a variable is blank for someone, their message is held for you to fix. It is never sent with a gap."
 FILLS = {
     "first_name": "the prospect's first name", "last_name": "the prospect's last name", "company": "the prospect's company", "title": "the prospect's job title",
@@ -63,7 +67,8 @@ async def _slot(session: AsyncSession) -> StudioJobSlotRecord | None:
 
 async def state(session: AsyncSession, actor: Actor) -> TemplateWriterState:
     why = "Not while viewing as someone else." if actor.impersonated_by else None if await _slot(session) is not None else OFF
-    return TemplateWriterState(ready=why is None, why_not=why, variables=variables(), when_blank=WHEN_BLANK)
+    return TemplateWriterState(ready=why is None, why_not=why, variables=variables(), when_blank=WHEN_BLANK, pieces_ready=await pieces.usable_slot(session, workspace.current(session)) is not None,
+                               max_pieces=MAX_PIECES, piece_syntax=PIECE_SYNTAX, piece_help=PIECE_HELP)  # fmt: skip
 
 
 def _view(row: TemplateDraftRecord, now: datetime) -> TemplateDraft:
@@ -111,6 +116,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     of = sequence.workspace if sequence is not None else workspace.SALES
     return {
         # The same Beacon context the message writer has, so a template can say what Beacon does. Still nothing about any prospect.
+        # Only while the piece writer is on for this workspace: a template with pieces nobody will fill would hold every draft made from it.
+        **({"ai_piece_syntax": PIECE_SYNTAX, "max_ai_pieces": MAX_PIECES} if await pieces.usable_slot(session, of) is not None else {}),
         **await drafter.library_for(session, of), "workspace": of, "writing_rules": writing_store.for_agent(await writing_store.load(session), draft_check.kind_of(row.channel), of),
         "mode": MODE, "request_id": str(row.id), "channel": row.channel, "description": row.description, "step_number": row.step_number, "is_reply_in_thread": row.in_thread,
         "variables": [{"key": one.key, "fills": one.fills} for one in variables()], "variable_syntax": "{{key}}", "team_prompt": prompts.compose(written[VOICE], kind), "limits": LIMITS,
@@ -133,8 +140,12 @@ def check(channel: str, subject: str | None, body: str | None) -> str | None:
         return "The writer gave no words."
     if unknown := unknown_fields(subject, body):
         return f"It used a variable that doesn't exist: {', '.join('{{' + key + '}}' for key in unknown)}."
-    if "{{" in re.sub(r"\{\{\s*[a-zA-Z_]+\s*\}\}", "", f"{subject or ''} {body}"):
-        return "It used braces for something that isn't a variable."
+    if pieces_in(subject):
+        return "It put an AI piece in the subject, where one can't go."
+    if found := piece_problems(body):
+        return found[0]
+    if "{{" in re.sub(r"\{\{\s*[a-zA-Z_]+\s*\}\}", "", PIECE.sub("", f"{subject or ''} {body}")):
+        return "It used braces for something that isn't a variable or an AI piece."
     if found := _BRACKET.search(f"{subject or ''} {body}"):
         return f"It left a gap to fill by hand: {found.group(0)}."
     if channel == "linkedin_connect" and len(body) > LIMITS["linkedin_connect_max_chars"]:

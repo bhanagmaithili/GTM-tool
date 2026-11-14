@@ -1,0 +1,58 @@
+{
+  "id": "admin-ai-pieces-in-templates",
+  "title": "AI pieces in templates: the switches and what is sent",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.17-ai-pieces",
+  "version": "v5.17-ai-pieces",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences",
+    "/outreach"
+  ],
+  "summary": "The two jobs behind AI pieces, their limit, and what the agent is given.",
+  "learned": [
+    "Where the two switches are",
+    "What happens while they are off",
+    "What the agent is and is not given",
+    "What can never be sent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "AI pieces use their own Studio agent through two jobs in Settings > Agents & Workflows: template_pieces for Sales and partner.template_pieces for Partnerships. Both ship switched off, with the agent already filled in.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "While a job is off, reps can still save and publish a step with pieces; the editor warns them. Every message made from such a step is held for the rep on Review & send with the gap showing, to finish by hand.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Each step with pieces is one small agent call per person, made when the step is due within a day. The agent is given the rep's words with the gaps marked, each instruction, the person's name, title and company, the account's research summary, up to 8 recent signals and the writing rules. It is not given the whole context, and it makes no claims about Beacon.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/outreach",
+      "text": "The CRM, not the agent, puts each sentence in its place, so the rep's own words cannot change. A piece that comes back empty, or a failed run, holds the message for the rep with the reason. A message with anything left in double braces cannot be approved, under any setting.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "route": "/sequences",
+      "text": "Limits: 3 pieces a step, in the body or a LinkedIn note only. A preview write of pieces counts against the existing 30 previews an hour per rep. No other cap was added or changed.",
+      "action": "next"
+    }
+  ]
+}

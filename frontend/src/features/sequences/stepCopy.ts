@@ -73,6 +73,20 @@ export const MERGE_FIELDS = [
 ];
 
 const FIELD = /\{\{\s*([a-zA-Z_]+)\s*\}\}/g;
+const PIECE = /\{\{\s*ai\s*:\s*([^{}]*?)\s*\}\}/gi;
+export const MAX_PIECES = 3;
+
+/** The instructions of a text's AI pieces, {{ai: one sentence about their recent work}}, in order (gtm.modules.sequences.merge). */
+export function aiPieces(text: string | null | undefined): string[] {
+  return [...(text ?? "").matchAll(PIECE)].map((match) => match[1]);
+}
+
+function pieceProblems(text: string | null | undefined): string[] {
+  const found = aiPieces(text);
+  const out = found.length > MAX_PIECES ? [`A step can have ${MAX_PIECES} AI pieces at most; this has ${found.length}.`] : [];
+  if (found.some((instruction) => instruction.length < 5 || instruction.length > 200)) out.push("An AI piece needs an instruction of 5 to 200 characters, like {{ai: one sentence about their recent work}}.");
+  return out;
+}
 
 export function unknownFields(...texts: (string | null | undefined)[]): string[] {
   const known = new Set(MERGE_FIELDS.map((field) => field.key));
@@ -162,7 +176,11 @@ export function problemsOf(steps: StepIn[]): string[][] {
       if (!emailed && !step.subject?.trim()) found.push("The first email needs a subject.");
       const bad = unknownFields(step.subject, step.body, step.variant_b?.subject, step.variant_b?.body);
       if (bad.length) found.push(`Unknown field${bad.length > 1 ? "s" : ""}: ${bad.map((key) => `{{${key}}}`).join(", ")}.`);
+      if (aiPieces(step.subject).length || aiPieces(step.variant_b?.subject).length || aiPieces(step.variant_b?.body).length) found.push("An AI piece goes in the body, not in the subject or a test B.");
+      found.push(...pieceProblems(step.body));
       emailed = true;
+    } else if (step.kind === "linkedin" && !step.ai_draft) {
+      found.push(...pieceProblems(step.notes));
     }
     if (step.kind === "instantly" && !step.instantly_campaign_id?.trim()) found.push("Pick the Instantly campaign.");
     return found;

@@ -30,7 +30,7 @@ from gtm.modules.intent import sweep as intent_sweep
 from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.notifications import events as notification_events
-from gtm.modules.outreach import drafter as outreach_drafter, replies as outreach_replies, tick as outreach_tick
+from gtm.modules.outreach import drafter as outreach_drafter, pieces as outreach_pieces, replies as outreach_replies, tick as outreach_tick
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.migration import unknown_domains
 from gtm.modules.prospect_runs import batches as prospect_batches
@@ -157,6 +157,8 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return await template_writer.build(session, run, now)
     if run.job_slot in DRAFTER_SLOTS.values():
         return await outreach_drafter.build(session, run, now)
+    if run.job_slot in outreach_pieces.SLOTS.values():
+        return await outreach_pieces.build(session, run, now)
     if run.job_slot in REPLY_SLOTS.values():
         return await outreach_replies.build(session, run, now)
     if run.job_slot in DEAL_CYCLE_SLOTS:
@@ -237,7 +239,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, qualify.SLOT: qualify.finish, template_writer.SLOT: template_writer.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, qualify.SLOT: qualify.finish, template_writer.SLOT: template_writer.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(outreach_pieces.SLOTS.values(), outreach_pieces.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return

@@ -92,7 +92,7 @@ async def test_a_reply_in_the_thread_and_a_linkedin_note_have_no_subject(db_sess
 @pytest.mark.parametrize("output,why", [
     ({"body": "Hi {{first_name}}, I saw {{recent_news}}."}, "a variable that doesn't exist: {{recent_news}}"),
     ({"body": "Hi [First name], worth a call?"}, "left a gap to fill by hand: [First name]"),
-    ({"body": "Hi {{first_name}}, {{ai: one line about them}}"}, "braces for something that isn't a variable"),
+    ({"body": "Hi {{first_name}}, {{their latest news}}"}, "braces for something that isn't a variable"),
     ({}, "The writer gave no words."),
 ])  # fmt: skip
 async def test_an_answer_that_is_not_a_usable_template_is_refused_with_the_reason(db_session, output, why):

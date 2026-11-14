@@ -12,7 +12,7 @@ from gtm.modules.outreach import message_check
 from gtm.modules.outreach.delivery import DONE_BY_HAND
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
-from gtm.modules.sequences.merge import render
+from gtm.modules.sequences.merge import pieces_in, render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 
@@ -35,21 +35,24 @@ NO_WORDS = "This step has no words: it isn't written by AI and the campaign give
 
 def blank_draft(enrollment: EnrollmentRecord, run: RunRecord, step: StepRecord, contact_id: uuid.UUID, company_id: uuid.UUID | None, *, thread: str | None, values: dict[str, str], conf: dict[str, Any], now: datetime) -> OutreachDraftRecord:
     channel = channel_of(step)
-    subject = body = None
+    subject = body = waiting = None
     if channel != "call_task" and not step.ai_draft:
         words = step.body if step.kind == "email" else step.notes
         body = render(words, values)[0] if words else None
+        if body and pieces_in(body):
+            # Its own words with AI pieces in them: it waits, as a written step does, until the pieces are in place (outreach/pieces.py).
+            waiting, body = {"pieces": {"words": body}}, None
         if body:
             # Whether the inbox signs it isn't known yet, so a sign-off waits for when it's read or approved.
             kind = "email" if channel == "email" else channel
             body = message_check.check(body, kind=kind, first_name=values.get("first_name"), sender_name=values.get("sender_name"), signed=True).text  # type: ignore[arg-type]
         subject = render(step.subject, values)[0] or None if step.kind == "email" and thread == "new" and step.subject else None
     # A step with no words of its own that the AI doesn't write stays empty: nothing will ever fill it, so the card says so (12 Nov).
-    note = NO_WORDS if body is None and not step.ai_draft and channel not in ("call_task", "linkedin_connect") else None
+    note = NO_WORDS if body is None and waiting is None and not step.ai_draft and channel not in ("call_task", "linkedin_connect") else None
     return _d(
         id=uuid.uuid4(), enrollment_id=enrollment.id, workspace=enrollment.workspace, run_id=run.id, contact_id=contact_id, account_company_id=company_id, step_index=run.step_number, channel=channel, thread=thread if channel == "email" else None, subject=subject, body=body,
         ps_line=outreach_settings(conf).get("ps_line") if channel == "email" else None, generated_body=body, generated_at=now if body else None, send_via=step.send_via if channel == "email" else None, status="draft", edited=False, needs_refresh=False,
-        updated_with_signal=False, error=note, created_at=now, updated_at=now,
+        updated_with_signal=False, error=note, inputs=waiting, created_at=now, updated_at=now,
     )  # fmt: skip
 
 

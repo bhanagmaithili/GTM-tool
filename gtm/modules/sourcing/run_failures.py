@@ -9,7 +9,7 @@ from gtm.modules.dealcycle import intake as deal_cycle_intake
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.enrichment import hooks as enrichment_hooks
 from gtm.modules.migration import unknown_domains
-from gtm.modules.outreach import drafter as outreach_drafter
+from gtm.modules.outreach import drafter as outreach_drafter, pieces as outreach_pieces
 from gtm.modules.outreach import replies as outreach_replies
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.prospect_runs import batches as prospect_batches
@@ -37,3 +37,5 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await qualify.note_failure(session, run)
     elif run.job_slot == template_writer.SLOT:
         await template_writer.note_failure(session, run)
+    elif run.job_slot in outreach_pieces.SLOTS.values():
+        await outreach_pieces.note_failure(session, run, now)

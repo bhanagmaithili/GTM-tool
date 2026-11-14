@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts import gone
 from gtm.modules.prospects.designation import clause as designation_clause
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences.merge import unknown_fields
+from gtm.modules.sequences.merge import piece_problems, pieces_in, unknown_fields
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord, VersionRecord
 from gtm.modules.sequences.schemas import (
     PeopleCounts, SequenceDetail, SequenceSettings, SequenceSummary, Step, StepIn, Template, VersionRef,
@@ -81,7 +81,12 @@ def problems(steps: list[Any]) -> list[list[str]]:
                 found.append("The first email needs a subject.")
             if bad := unknown_fields(step.subject, step.body, *((step.variant_b or {}).values() if isinstance(step.variant_b, dict) else ())):
                 found.append(f"Unknown field{'s' if len(bad) > 1 else ''}: {', '.join('{{' + b + '}}' for b in bad)}.")
+            if pieces_in(step.subject) or any(pieces_in(value) for value in (step.variant_b or {}).values() if isinstance(value, str)):
+                found.append("An AI piece goes in the body, not in the subject or a test B.")
+            found.extend(piece_problems(step.body))
             emailed = True
+        elif step.kind == "linkedin" and not getattr(step, "ai_draft", False):
+            found.extend(piece_problems(step.notes))
         if step.kind == "instantly" and not (step.instantly_campaign_id or "").strip():
             found.append("Pick the Instantly campaign.")
         out.append(found)

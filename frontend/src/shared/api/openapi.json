@@ -38889,6 +38889,12 @@
       },
       "PreviewItem": {
         "properties": {
+          "ai_pieces": {
+            "default": 0,
+            "description": "How many {{ai: ...}} pieces the step's own words have: each is written for the person, and Write it fills them for this one.",
+            "title": "Ai Pieces",
+            "type": "integer"
+          },
           "at": {
             "anyOf": [
               {
@@ -56364,6 +56370,27 @@
       },
       "TemplateWriterState": {
         "properties": {
+          "max_pieces": {
+            "default": 3,
+            "title": "Max Pieces",
+            "type": "integer"
+          },
+          "piece_help": {
+            "default": "",
+            "title": "Piece Help",
+            "type": "string"
+          },
+          "piece_syntax": {
+            "default": "{{ai: instruction}}",
+            "title": "Piece Syntax",
+            "type": "string"
+          },
+          "pieces_ready": {
+            "default": false,
+            "description": "The piece writer is switched on for this workspace: {{ai: ...}} pieces in a step's own words are written for each person.",
+            "title": "Pieces Ready",
+            "type": "boolean"
+          },
           "ready": {
             "description": "The template writer is switched on and has its agent.",
             "title": "Ready",

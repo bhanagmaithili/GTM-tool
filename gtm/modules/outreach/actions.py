@@ -55,6 +55,8 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None, past
         return f"A connection note has to be under {CONNECT_NOTE_LIMIT} characters." if len(words) >= CONNECT_NOTE_LIMIT else None
     if not words:
         return "There's nothing to send yet. Regenerate it, or write your own."
+    if "{{" in words or "{{" in (draft.subject or ""):
+        return "It still has a gap in double braces. Write those words yourself or delete them: nothing is sent with a gap."
     if draft.channel in EMAIL_CHANNELS:
         if contact is None or not rules.can_be_emailed(contact, past_optout):
             return "Their email can't be sent to: it isn't graded A or B, it bounced, or it's at another company."

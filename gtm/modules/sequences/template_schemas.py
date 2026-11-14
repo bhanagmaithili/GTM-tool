@@ -29,6 +29,10 @@ class TemplateWriterState(BaseModel):
     why_not: str | None = None
     variables: list[TemplateVariable] = Field(description="The variables a template can use, for the editor's View variables pop-up.")
     when_blank: str
+    pieces_ready: bool = Field(False, description="The piece writer is switched on for this workspace: {{ai: ...}} pieces in a step's own words are written for each person.")
+    max_pieces: int = 3
+    piece_syntax: str = "{{ai: instruction}}"
+    piece_help: str = ""
 
 
 class TemplateDraft(BaseModel):

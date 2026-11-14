@@ -13,6 +13,9 @@ import { KIND_ICON, KIND_LABEL, KIND_TINT } from "./stepCopy";
 const POLL_MS = 5_000;
 
 /** What the writer wrote for this step and this person, or where it stands (Rakesh, 13 Nov: "show what is actually written for that prospect"). */
+/** A step something is written in for each person: the whole of it, or the AI pieces in its own words. */
+const writes = (item: PreviewItem) => item.drafted || (item.ai_pieces ?? 0) > 0;
+
 function Written({ item, name, busy, blocked, left, onWrite, test }: { item: PreviewItem; name: string; busy: boolean; blocked: string | null; left: number; onWrite: () => void; test?: ReactNode }) {
   const written = item.written;
   const cant = blocked ?? (left <= 0 ? "You've used this hour's previews. Try again later." : null);
@@ -23,7 +26,9 @@ function Written({ item, name, busy, blocked, left, onWrite, test }: { item: Pre
   );
   return (
     <div className="mt-1.5 flex flex-col gap-1.5" data-tour="preview-written">
-      <p className="text-xs text-fg-muted">The writer writes this step for each person.{item.goal ? ` Goal: ${item.goal}` : ""}</p>
+      <p className="text-xs text-fg-muted">
+        {item.drafted ? `The writer writes this step for each person.${item.goal ? ` Goal: ${item.goal}` : ""}` : "The parts in {{ai: …}} are written for each person. The rest goes exactly as above."}
+      </p>
       {!written ? (
         <div>{ask(`Write it for ${name}`)}</div>
       ) : written.status === "writing" ? (
@@ -36,6 +41,7 @@ function Written({ item, name, busy, blocked, left, onWrite, test }: { item: Pre
             <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
             {written.note ?? "The writer didn't write this one."}
           </p>
+          {!item.drafted && written.body ? <p className="text-sm whitespace-pre-wrap text-fg-muted">{written.body}</p> : null}
           <div>{ask("Ask again")}</div>
         </>
       ) : (
@@ -147,7 +153,7 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
   const firstName = (data?.person ?? "them").split(" ")[0] || "them";
   const left = data?.writes_left ?? 0;
   const thin = data?.thin ?? [];
-  const toWrite = data?.real ? data.items.filter((item) => item.drafted && !item.skipped && item.written?.status !== "writing") : [];
+  const toWrite = data?.real ? data.items.filter((item) => writes(item) && !item.skipped && item.written?.status !== "writing") : [];
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
@@ -194,11 +200,11 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
         <p className="text-sm text-fg-muted">Add a step to see how it plays out.</p>
       ) : (
         <>
-          {data.real && (data.items.some((item) => item.drafted) || senders.length) ? (
+          {data.real && (data.items.some(writes) || senders.length) ? (
             <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5" data-tour="preview-write">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-fg">See what would really be written for {firstName}.</span>
-                {data.items.some((item) => item.drafted) ? (
+                {data.items.some(writes) ? (
                   <Button size="sm" variant="primary" disabled={asking || !toWrite.length || Boolean(data.write_blocked) || left < toWrite.length} onClick={() => void write(null)}>
                     <Sparkles aria-hidden /> Write all
                   </Button>
@@ -248,14 +254,16 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
                   {item.skipped ? <p className="mt-1 text-sm text-fg-muted">{item.skipped}</p> : null}
                   {item.subject ? <p className="mt-1.5 text-sm font-medium text-fg">{item.subject}</p> : null}
                   {item.body ? <p className="mt-1 line-clamp-[12] text-sm whitespace-pre-wrap text-fg">{item.body}</p> : null}
-                  {item.drafted && !item.skipped ? (
+                  {writes(item) && !item.skipped ? (
                     data.real ? (
                       <Written item={item} name={firstName} busy={asking} blocked={data.write_blocked ?? null} left={left} onWrite={() => void write([item.number])} test={item.kind === "email" ? testButton(item.number) : null} />
                     ) : (
-                      <p className="mt-1.5 text-xs text-fg-muted">The writer writes this step for each person.{item.goal ? ` Goal: ${item.goal}` : ""} Pick a real prospect to see what it would write.</p>
+                      <p className="mt-1.5 text-xs text-fg-muted">
+                        {item.drafted ? `The writer writes this step for each person.${item.goal ? ` Goal: ${item.goal}` : ""}` : "The parts in {{ai: …}} are written for each person."} Pick a real prospect to see what it would write.
+                      </p>
                     )
                   ) : null}
-                  {data.real && item.kind === "email" && !item.drafted && !item.skipped && item.body ? <div className="mt-1.5">{testButton(item.number)}</div> : null}
+                  {data.real && item.kind === "email" && !writes(item) && !item.skipped && item.body ? <div className="mt-1.5">{testButton(item.number)}</div> : null}
                   {item.missing.length ? (
                     <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
                       <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />

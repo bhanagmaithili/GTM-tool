@@ -8,7 +8,7 @@ import { DraftedStepFields } from "./DraftedStepFields";
 import { EmailFields, VariantFields } from "./EmailFields";
 import { MergeChips } from "./MergeFields";
 import { useFieldInsert } from "./useFieldInsert";
-import { ViewVariables, WriteWithAi } from "./WriteWithAi";
+import { AiPieceCount, ViewVariables, WriteWithAi } from "./WriteWithAi";
 import { CONDITIONS, KIND_ICON, KIND_TINT, repliesInThread, typeText, type Condition, type DraftStep } from "./stepCopy";
 
 export interface Campaigns {
@@ -147,7 +147,12 @@ export function StepEditor({ steps, index, problems, editable, reviewed = false,
           ) : (
             <TaskFields step={step} onChange={onChange} />
           )}
-          {reviewed && step.ai_draft === false && (step.kind === "email" || step.kind === "linkedin") ? <ViewVariables /> : null}
+          {reviewed && step.ai_draft === false && (step.kind === "email" || step.kind === "linkedin") ? (
+            <>
+              <AiPieceCount step={step} />
+              <ViewVariables />
+            </>
+          ) : null}
         </Section>
         <Section title="Only if">
           <Select aria-label="Only if" value={step.condition ?? ""} onChange={(event) => onChange({ condition: (event.target.value || null) as Condition | null })}>

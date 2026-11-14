@@ -8,6 +8,11 @@ import type { TemplateVariable } from './templateVariable';
 import type { TemplateWriterStateWhyNot } from './templateWriterStateWhyNot';
 
 export interface TemplateWriterState {
+  max_pieces?: number;
+  piece_help?: string;
+  piece_syntax?: string;
+  /** The piece writer is switched on for this workspace: {{ai: ...}} pieces in a step's own words are written for each person. */
+  pieces_ready?: boolean;
   /** The template writer is switched on and has its agent. */
   ready: boolean;
   /** The variables a template can use, for the editor's View variables pop-up. */

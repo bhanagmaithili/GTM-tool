@@ -46,6 +46,7 @@ class PreviewItem(BaseModel):
     number: int
     kind: str
     drafted: bool = Field(False, description="The writer writes this step for each person, so there are no words of its own to show.")
+    ai_pieces: int = Field(0, description="How many {{ai: ...}} pieces the step's own words have: each is written for the person, and Write it fills them for this one.")
     goal: str | None = Field(None, description="For a step the writer writes: what it's asked to do.")
     written: PreviewWritten | None = None
     summary: str

@@ -1,4 +1,8 @@
-"""Merge fields ({{first_name}} and friends): filled per person, and never sent with one left blank."""
+"""Merge fields ({{first_name}} and friends): filled per person, and never sent with one left blank.
+
+An AI piece, ``{{ai: one sentence about their recent work}}``, is a gap in a step's own words that a Studio agent fills for each person
+(Rakesh, 14 Nov 2026). The words around it go exactly as written. Here they are only found, numbered and put in place: ``outreach/pieces.py``
+asks for them. ``render`` leaves a piece where it is."""
 from __future__ import annotations
 
 import re
@@ -7,6 +11,45 @@ from typing import Any
 from gtm.modules.sequences.vocabulary import MERGE_FIELDS
 
 FIELD = re.compile(r"\{\{\s*([a-zA-Z_]+)\s*\}\}")
+PIECE = re.compile(r"\{\{\s*ai\s*:\s*([^{}]*?)\s*\}\}", re.IGNORECASE)
+MAX_PIECES = 3
+PIECE_WORDS = (5, 200)
+PIECE_SYNTAX = "{{ai: instruction}}"
+
+
+def pieces_in(text: str | None) -> list[tuple[str, str]]:
+    """A text's AI pieces in order, as (id, instruction): p1, p2, p3."""
+    return [(f"p{number}", match.group(1)) for number, match in enumerate(PIECE.finditer(text or ""), start=1)]
+
+
+def piece_problems(text: str | None) -> list[str]:
+    """Why a step's AI pieces can't go live as they are."""
+    found = pieces_in(text)
+    out = [f"A step can have {MAX_PIECES} AI pieces at most; this has {len(found)}."] if len(found) > MAX_PIECES else []
+    if any(not PIECE_WORDS[0] <= len(instruction) <= PIECE_WORDS[1] for _id, instruction in found):
+        out.append(f"An AI piece needs an instruction of {PIECE_WORDS[0]} to {PIECE_WORDS[1]} characters, like {{{{ai: one sentence about their recent work}}}}.")
+    return out
+
+
+def marked(text: str) -> str:
+    """The text as the piece writer is shown it: each gap as {{piece:p1}}, so its instruction isn't read as the rep's words."""
+    numbers = iter(range(1, 1000))
+    return PIECE.sub(lambda _match: f"{{{{piece:p{next(numbers)}}}}}", text)
+
+
+def place(text: str, texts: dict[str, str]) -> tuple[str, list[str]]:
+    """Each piece's text put in its place, by the CRM, so the words around it can't change. The ids left unfilled stay as the rep wrote them."""
+    numbers = iter(range(1, 1000))
+    left: list[str] = []
+
+    def fill(match: re.Match[str]) -> str:
+        key = f"p{next(numbers)}"
+        if value := (texts.get(key) or "").strip():
+            return value
+        left.append(key)
+        return match.group(0)
+
+    return PIECE.sub(fill, text), left
 
 
 def fields_in(*texts: str | None) -> set[str]:

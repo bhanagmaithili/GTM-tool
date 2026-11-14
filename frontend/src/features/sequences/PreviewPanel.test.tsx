@@ -47,6 +47,19 @@ describe("The sequence preview for a real prospect", () => {
     expect(await screen.findByText(/Writing it for Dana/)).toBeTruthy();
   });
 
+  it("offers to write a step's AI pieces for a real prospect, and shows a held one with its gap", async () => {
+    const own = { number: 1, drafted: false, ai_pieces: 1, goal: null, body: "Hi Dana, {{ai: one sentence about their recent work}} Worth a call?" };
+    await pickDana(real({ items: [item(own)], thin: [] }));
+    expect(screen.getByText(/The parts in \{\{ai: …\}\} are written for each person/)).toBeTruthy();
+    api.write.mockResolvedValue(
+      real({ items: [item({ ...own, written: { status: "failed", asked_at: "2026-11-14T10:00:00Z", note: "Not written for this person: nothing recent about this company.", body: "Hi Dana, {{ai: one sentence about their recent work}} Worth a call?" } })], thin: [] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Write it for Dana" }));
+    await waitFor(() => expect(api.write).toHaveBeenCalledWith("s1", { prospect_id: "p1", numbers: [1], draft: true }));
+    expect(await screen.findByText(/Not written for this person: nothing recent about this company/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask again" })).toBeTruthy();
+  });
+
   it("shows the words the writer wrote, as an example", async () => {
     await pickDana(real({ items: [item({ written: { status: "written", subject: "Quick question, Dana", body: "Hi Dana,\n\nSaw the news about Acme.", asked_at: "2026-11-13T10:00:00Z" } })] }));
     expect(screen.getByText("Quick question, Dana")).toBeTruthy();
