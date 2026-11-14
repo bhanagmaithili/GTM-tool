@@ -1,7 +1,7 @@
 """What's new: an Industry filter on Accounts (14 Nov).
 
-Revision ID: 468
-Revises: 467
+Revision ID: 470
+Revises: 469
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 467 is the train head at the time; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "468"
-down_revision = "467"
+revision = "470"
+down_revision = "469"
 branch_labels = None
 depends_on = None
 
