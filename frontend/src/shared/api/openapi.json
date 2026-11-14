@@ -49592,6 +49592,63 @@
         "title": "SalesNavSettings",
         "type": "object"
       },
+      "SampleRead": {
+        "properties": {
+          "campaign": {
+            "title": "Campaign",
+            "type": "string"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "replied_on": {
+            "title": "Replied On",
+            "type": "string"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "sure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sure"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "campaign",
+          "person",
+          "replied_on",
+          "reply",
+          "tone",
+          "sure",
+          "why"
+        ],
+        "title": "SampleRead",
+        "type": "object"
+      },
       "Scorecard": {
         "properties": {
           "ae": {
@@ -58389,6 +58446,59 @@
         "title": "TimelineSummary",
         "type": "object"
       },
+      "ToneBackfillPreview": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "estimated_cost_usd": {
+            "title": "Estimated Cost Usd",
+            "type": "number"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "per_read_usd": {
+            "title": "Per Read Usd",
+            "type": "number"
+          },
+          "read_now": {
+            "title": "Read Now",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SampleRead"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "replies",
+          "read_now",
+          "estimated_cost_usd",
+          "per_read_usd",
+          "samples",
+          "note"
+        ],
+        "title": "ToneBackfillPreview",
+        "type": "object"
+      },
       "ToneChange": {
         "properties": {
           "tone": {
@@ -58447,6 +58557,87 @@
           "ran"
         ],
         "title": "ToneReadResult",
+        "type": "object"
+      },
+      "ToneStatus": {
+        "properties": {
+          "backfill_queued": {
+            "title": "Backfill Queued",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "cap_per_hour": {
+            "title": "Cap Per Hour",
+            "type": "integer"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "per_pass": {
+            "title": "Per Pass",
+            "type": "integer"
+          },
+          "reads_24h": {
+            "title": "Reads 24H",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "can_edit",
+          "cap_per_hour",
+          "per_pass",
+          "reads_24h",
+          "waiting",
+          "last_read_at",
+          "backfill_queued",
+          "note"
+        ],
+        "title": "ToneStatus",
+        "type": "object"
+      },
+      "ToneSwitch": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ToneSwitch",
         "type": "object"
       },
       "ToolView": {
@@ -84312,6 +84503,112 @@
           }
         },
         "summary": "Decide Outreach Reply",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/reply-tone": {
+      "get": {
+        "description": "The switch, and what the read did lately.",
+        "operationId": "get_reply_tone_read",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Reply Tone Read",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "put": {
+        "description": "Switch the read on or off (admins).",
+        "operationId": "switch_reply_tone_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToneSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Reply Tone Read",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/reply-tone/backfill": {
+      "post": {
+        "description": "Queue the last 60 days to be read (admins). Needs the switch on to start.",
+        "operationId": "run_reply_tone_backfill",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Reply Tone Backfill",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/reply-tone/backfill-preview": {
+      "post": {
+        "description": "A dry run of reading the last 60 days: the count, the cost, a sample of real reads. Nothing is stored.",
+        "operationId": "preview_reply_tone_backfill",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneBackfillPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview Reply Tone Backfill",
         "tags": [
           "outreach"
         ]

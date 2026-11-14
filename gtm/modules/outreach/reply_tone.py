@@ -32,6 +32,8 @@ SWITCH = "reply_tone_read"
 HOURLY_CAP = 200
 BATCH = 50
 LOOKBACK_DAYS = 60
+NEW_DAYS = 2  # while the switch is on, replies this recent are read; the 60 days before wait for "Run it" (BACKFILL)
+BACKFILL = "reply_tone_backfill"
 MAX_TRIES = 3
 WAIT = 10.0
 LONGEST_CHARS = 4_000
@@ -130,9 +132,11 @@ async def set_on(session: AsyncSession, on: bool) -> None:
 
 async def run(session: AsyncSession, now: datetime) -> int:
     """Reads the newest unread replies of people in a campaign, a batch a minute, and stores each answer once. Returns how many were read."""
-    if not await is_on(session):
+    state = await outreach_settings.state_of(session)
+    if not state.get(SWITCH):
         return 0
-    rows = (await session.execute(_WAITING, {"since": now - timedelta(days=LOOKBACK_DAYS), "tries": MAX_TRIES, "batch": BATCH})).all()
+    days = LOOKBACK_DAYS if state.get(BACKFILL) else NEW_DAYS
+    rows = (await session.execute(_WAITING, {"since": now - timedelta(days=days), "tries": MAX_TRIES, "batch": BATCH})).all()
     done = 0
     for row in rows:
         found = await read(session, row.content)

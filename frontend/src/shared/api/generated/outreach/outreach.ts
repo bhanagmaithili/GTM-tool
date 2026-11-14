@@ -90,7 +90,10 @@ import type {
   StepsSendNow,
   SwitchChange,
   TestMailSent,
+  ToneBackfillPreview,
   ToneReadResult,
+  ToneStatus,
+  ToneSwitch,
   WaitingItems,
   WaitingResult,
   WritingRulesChange,
@@ -4666,6 +4669,321 @@ export const useDecideOutreachReply = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDecideOutreachReplyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The switch, and what the read did lately.
+ * @summary Get Reply Tone Read
+ */
+export const getGetReplyToneReadUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/reply-tone`
+}
+
+export const getReplyToneRead = async ( options?: RequestInit): Promise<ToneStatus> => {
+  
+  return apiFetch<ToneStatus>(getGetReplyToneReadUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReplyToneReadQueryKey = () => {
+    return [
+    `/api/v2/outreach/reply-tone`
+    ] as const;
+    }
+
+    
+export const getGetReplyToneReadQueryOptions = <TData = Awaited<ReturnType<typeof getReplyToneRead>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReplyToneReadQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReplyToneRead>>> = ({ signal }) => getReplyToneRead({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReplyToneReadQueryResult = NonNullable<Awaited<ReturnType<typeof getReplyToneRead>>>
+export type GetReplyToneReadQueryError = unknown
+
+
+export function useGetReplyToneRead<TData = Awaited<ReturnType<typeof getReplyToneRead>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReplyToneRead>>,
+          TError,
+          Awaited<ReturnType<typeof getReplyToneRead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReplyToneRead<TData = Awaited<ReturnType<typeof getReplyToneRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReplyToneRead>>,
+          TError,
+          Awaited<ReturnType<typeof getReplyToneRead>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReplyToneRead<TData = Awaited<ReturnType<typeof getReplyToneRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Reply Tone Read
+ */
+
+export function useGetReplyToneRead<TData = Awaited<ReturnType<typeof getReplyToneRead>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReplyToneRead>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReplyToneReadQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Switch the read on or off (admins).
+ * @summary Switch Reply Tone Read
+ */
+export const getSwitchReplyToneReadUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/reply-tone`
+}
+
+export const switchReplyToneRead = async (toneSwitch: ToneSwitch, options?: RequestInit): Promise<ToneStatus> => {
+  
+  return apiFetch<ToneStatus>(getSwitchReplyToneReadUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      toneSwitch,)
+  }
+);}
+
+
+
+
+export const getSwitchReplyToneReadMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchReplyToneRead>>, TError,{data: ToneSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchReplyToneRead>>, TError,{data: ToneSwitch}, TContext> => {
+
+const mutationKey = ['switchReplyToneRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchReplyToneRead>>, {data: ToneSwitch}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchReplyToneRead(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchReplyToneReadMutationResult = NonNullable<Awaited<ReturnType<typeof switchReplyToneRead>>>
+    export type SwitchReplyToneReadMutationBody = ToneSwitch
+    export type SwitchReplyToneReadMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Reply Tone Read
+ */
+export const useSwitchReplyToneRead = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchReplyToneRead>>, TError,{data: ToneSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchReplyToneRead>>,
+        TError,
+        {data: ToneSwitch},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchReplyToneReadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Queue the last 60 days to be read (admins). Needs the switch on to start.
+ * @summary Run Reply Tone Backfill
+ */
+export const getRunReplyToneBackfillUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/reply-tone/backfill`
+}
+
+export const runReplyToneBackfill = async ( options?: RequestInit): Promise<ToneStatus> => {
+  
+  return apiFetch<ToneStatus>(getRunReplyToneBackfillUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRunReplyToneBackfillMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runReplyToneBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runReplyToneBackfill>>, TError,void, TContext> => {
+
+const mutationKey = ['runReplyToneBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runReplyToneBackfill>>, void> = () => {
+          
+
+          return  runReplyToneBackfill(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunReplyToneBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof runReplyToneBackfill>>>
+    
+    export type RunReplyToneBackfillMutationError = unknown
+
+    /**
+ * @summary Run Reply Tone Backfill
+ */
+export const useRunReplyToneBackfill = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runReplyToneBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runReplyToneBackfill>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getRunReplyToneBackfillMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A dry run of reading the last 60 days: the count, the cost, a sample of real reads. Nothing is stored.
+ * @summary Preview Reply Tone Backfill
+ */
+export const getPreviewReplyToneBackfillUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/reply-tone/backfill-preview`
+}
+
+export const previewReplyToneBackfill = async ( options?: RequestInit): Promise<ToneBackfillPreview> => {
+  
+  return apiFetch<ToneBackfillPreview>(getPreviewReplyToneBackfillUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPreviewReplyToneBackfillMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewReplyToneBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewReplyToneBackfill>>, TError,void, TContext> => {
+
+const mutationKey = ['previewReplyToneBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewReplyToneBackfill>>, void> = () => {
+          
+
+          return  previewReplyToneBackfill(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewReplyToneBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof previewReplyToneBackfill>>>
+    
+    export type PreviewReplyToneBackfillMutationError = unknown
+
+    /**
+ * @summary Preview Reply Tone Backfill
+ */
+export const usePreviewReplyToneBackfill = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewReplyToneBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewReplyToneBackfill>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewReplyToneBackfillMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

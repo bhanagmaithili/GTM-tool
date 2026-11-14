@@ -14,6 +14,11 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetWritingRules: () => ({ data: undefined, isLoading: true, error: null }),
   getGetWritingRulesQueryKey: () => ["writing"],
   saveWritingRules: vi.fn(),
+  useGetReplyToneRead: () => ({ data: undefined, isLoading: true, error: null }),
+  getGetReplyToneReadQueryKey: () => ["tone"],
+  switchReplyToneRead: vi.fn(),
+  previewReplyToneBackfill: vi.fn(),
+  runReplyToneBackfill: vi.fn(),
 }));
 
 const view = (fields: Partial<OutreachSettingsView> = {}): OutreachSettingsView => ({

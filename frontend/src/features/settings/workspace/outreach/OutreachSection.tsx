@@ -11,6 +11,7 @@ import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { CARD_FIELDS, changedFields, type Field } from "./outreachFields";
+import { ReplyToneCard } from "./ReplyToneCard";
 import { WritingRulesCard } from "./WritingRulesCard";
 
 const toList = (text: string) => text.split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
@@ -107,6 +108,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
         </SettingRow>
       </SettingsCard>
       <WritingRulesCard canEdit={canEdit} />
+      <ReplyToneCard canEdit={canEdit} />
     </div>
   );
 }

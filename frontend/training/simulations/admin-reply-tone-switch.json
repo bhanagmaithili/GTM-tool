@@ -1,0 +1,31 @@
+{
+  "id": "admin-reply-tone-switch",
+  "title": "Reply tone read switch",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.19-tone",
+  "version": "v5.19-tone",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Outreach has a switch for the reply tone read, a status line and a previewed 60-day read.",
+  "learned": [
+    "Where to switch the reply tone read on",
+    "That the 60-day read shows a preview before Run it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings > Outreach now has a 'Reply tone read' card. One switch turns on the read that tells positive from negative campaign replies (off until you turn it on; a rep's own tag always wins). Under it: reads in the last 24 hours and replies waiting. 'Read replies from the last 60 days' shows a preview with the count, cost and a sample first, and only 'Run it' queues them.",
+      "action": "next"
+    }
+  ]
+}
