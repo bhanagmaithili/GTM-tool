@@ -1,7 +1,7 @@
 """What's new: the LinkedIn icon on a prospect and in the lists opens their profile (14 Nov).
 
-Revision ID: 508
-Revises: 507
+Revision ID: 512
+Revises: 511
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 508 is a placeholder; Build renumbers.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "508"
-down_revision = "507"
+revision = "512"
+down_revision = "511"
 branch_labels = None
 depends_on = None
 
