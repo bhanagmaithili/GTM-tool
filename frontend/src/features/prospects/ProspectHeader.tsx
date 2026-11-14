@@ -79,14 +79,6 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
                 </span>
               </>
             ) : null}
-            {linkedin ? (
-              <>
-                <span aria-hidden>·</span>
-                <a href={linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
-                  <Linkedin className="size-3.5" aria-hidden /> LinkedIn profile
-                </a>
-              </>
-            ) : null}
           </p>
           <TagsRow prospectId={p.id} />
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -117,8 +109,10 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
             </Button>
           ) : null}
           {linkedin && !p.do_not_contact ? (
-            <Button size="icon" variant="secondary" aria-label="LinkedIn message" onClick={() => reach.linkedin({ prospectId: p.id, name: p.name })}>
-              <Linkedin />
+            <Button asChild size="icon" variant="secondary">
+              <a href={linkedin} target="_blank" rel="noreferrer" aria-label="Open LinkedIn profile" title="Open LinkedIn profile">
+                <Linkedin />
+              </a>
             </Button>
           ) : null}
           <AskZippy page={{ type: "prospect", id: p.id, label: p.name }} />
