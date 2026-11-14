@@ -8,6 +8,8 @@ import { TooltipProvider } from "@/shared/ui";
 import type { AnalyticsScope } from "../useAnalyticsScope";
 import { MyNumbers } from "./MyNumbers";
 
+vi.mock("../campaigns/CampaignsTab", () => ({ CampaignsTab: () => <p>Funnel here</p> }));
+
 const h = vi.hoisted(() => ({ mine: null as unknown }));
 
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
@@ -34,7 +36,7 @@ describe("every count on My numbers opens what it counts", () => {
   beforeEach(() => {
     h.mine = {
       role: "ae",
-      activity: { reached: 5, responded: 0, positive: 0, negative: 0, calls: 3, connected: 1, emails: 0, new_meetings: 2, booked: 2, demos: 1 },
+      activity: { reached: 5, responded: 0, positive: 0, negative: 0, calls: 3, connected: 1, emails: 0, linkedin: 5, linkedin_connects: 3, linkedin_messages: 2, accepted: 1, new_meetings: 2, booked: 2, demos: 1 },
       targets: {}, waiting: [], deals: [], accounts: 0, accounts_parked: 0, accounts_with_deal: 0, people: 0, people_mailable: 0, people_verified: 0, people_phone: 0,
       steps: [step("reached", "Reached", 4), step("responded", "Responded", 0), step("won", "Won", 1)],
       attainment: { quota: 100, closed: 10, attainment: 10, pipeline: 300, pipeline_goal: 300, coverage: 100 },
@@ -56,9 +58,23 @@ describe("every count on My numbers opens what it counts", () => {
   it("opens the calls behind the Calls tile, and keeps the emails tile plain at zero", async () => {
     show();
     expect(screen.getByText("Emails").closest("button")).toBeNull();
-    const tile = screen.getByText("Calls").closest("div") as HTMLElement;
+    const tile = screen.getByText("Calls", { selector: "span.truncate" }).closest("div") as HTMLElement;
     await userEvent.click(within(tile).getAllByRole("button")[0]); // the figure opens the list; the "connected" line under it opens just the connected ones
     expect(await screen.findByText("Calls · Last 7 days: 1")).toBeInTheDocument();
     expect(screen.getByText("Pat Lee · First Co")).toBeInTheDocument();
+  });
+
+  it("shows LinkedIn connection requests with accepted beneath, and messages, each opening its list", async () => {
+    show();
+    expect(screen.getByText("1 accepted")).toBeInTheDocument();
+    expect(screen.getByText("LinkedIn messages")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("LinkedIn connects").closest("button") as HTMLElement);
+    expect(await screen.findByText(/LinkedIn connection requests · Last 7 days/)).toBeInTheDocument();
+  });
+
+  it("puts the outreach funnel under a Your outreach heading", () => {
+    show();
+    expect(screen.getByRole("heading", { name: /Your outreach/ })).toBeInTheDocument();
+    expect(screen.getByText("Funnel here")).toBeInTheDocument();
   });
 });

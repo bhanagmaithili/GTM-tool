@@ -1,0 +1,38 @@
+{
+  "id": "rep-my-numbers-outreach",
+  "title": "My numbers: LinkedIn and Your outreach",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.23-mynumbers",
+  "version": "v5.23-mynumbers",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "My numbers has LinkedIn connection and message tiles and a funnel for your own campaigns.",
+  "learned": [
+    "What the two LinkedIn tiles count",
+    "Where your own campaign funnel is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics",
+      "text": "Under your numbers are two new tiles: LinkedIn connects, with how many were accepted beneath, and LinkedIn messages. Click either to see the people behind the number.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sales-analytics",
+      "text": "Below the tiles, Your outreach shows your own campaigns: sent, replies, positive, negative and meetings. Open a campaign to see it by step and channel. It shows only what you sent.",
+      "action": "next"
+    }
+  ]
+}

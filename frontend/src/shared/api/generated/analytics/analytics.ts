@@ -1241,7 +1241,7 @@ export function useGetAnalyticsMine<TData = Awaited<ReturnType<typeof getAnalyti
 
 
 /**
- * The calls or emails behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number).
+ * The calls, emails or LinkedIn touches behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number).
  * @summary Get Analytics Mine Activity
  */
 export const getGetAnalyticsMineActivityUrl = (params: GetAnalyticsMineActivityParams,) => {

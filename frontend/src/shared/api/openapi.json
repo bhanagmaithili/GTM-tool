@@ -45077,6 +45077,18 @@
             "title": "Linkedin",
             "type": "integer"
           },
+          "linkedin_connects": {
+            "default": 0,
+            "description": "LinkedIn connection requests sent (Watchtower-confirmed or marked sent by the rep). Part of linkedin.",
+            "title": "Linkedin Connects",
+            "type": "integer"
+          },
+          "linkedin_messages": {
+            "default": 0,
+            "description": "LinkedIn messages sent after a connection, same sources. Part of linkedin.",
+            "title": "Linkedin Messages",
+            "type": "integer"
+          },
           "meetings": {
             "title": "Meetings",
             "type": "integer"
@@ -67369,7 +67381,7 @@
     },
     "/api/v2/analytics/mine/activity-rows": {
       "get": {
-        "description": "The calls or emails behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number).",
+        "description": "The calls, emails or LinkedIn touches behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number).",
         "operationId": "get_analytics_mine_activity",
         "parameters": [
           {
@@ -67379,7 +67391,9 @@
             "schema": {
               "enum": [
                 "calls",
-                "emails"
+                "emails",
+                "linkedin_connects",
+                "linkedin_messages"
               ],
               "title": "Kind",
               "type": "string"

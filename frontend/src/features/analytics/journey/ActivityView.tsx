@@ -28,6 +28,8 @@ function columns(open: Open, ae: boolean, others = false): Column<RepActivity>[]
     { key: "reached", label: "People reached", hint: "Different people they called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
     { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
     { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
+    { key: "connects", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0 },
+    { key: "messages", label: "LinkedIn messages", hint: "LinkedIn messages sent, same sources. Replies that came in are not counted.", value: (r) => r.linkedin_messages ?? 0 },
     { key: "linkedin", label: "LinkedIn", hint: "LinkedIn touches logged; accepted is what the rep logged.", value: (r) => r.linkedin, sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""), open: (r) => open(r, "linkedin_reachouts", "LinkedIn") },
     { key: "voicemails", label: "Voicemails left", hint: "Calls logged with the outcome Left a voicemail. They are also counted in Calls.", value: (r) => r.voicemails ?? 0 },
     { key: "whatsapp", label: "WhatsApp", hint: BY_HAND, value: (r) => r.whatsapp ?? 0 },

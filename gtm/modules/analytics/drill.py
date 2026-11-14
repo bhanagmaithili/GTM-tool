@@ -25,7 +25,8 @@ from gtm.modules.analytics.vocabulary import Stages, geography_of
 from gtm.modules.analytics.window import Window
 
 Kind = Literal["accounts", "people", "deals"]
-ActivityKind = Literal["calls", "emails"]
+ActivityKind = Literal["calls", "emails", "linkedin_connects", "linkedin_messages"]
+_WANTED = {"calls": "call", "emails": "email", "linkedin_connects": "linkedin_connect", "linkedin_messages": "linkedin_message"}
 DEAL_STEPS = ("meeting", "demo_done", "qualified", "poc", "commercial", "won")
 # Each linkable measure and the page it opens: the funnel's steps by their key, and the tiles that count something else.
 KINDS: dict[str, Kind] = {
@@ -105,7 +106,7 @@ async def ids_for(session: AsyncSession, key: str, window: Window, stages: Stage
 
 
 async def events(session: AsyncSession, kind: ActivityKind, window: Window, stages: Stages, *, me: uuid.UUID, connected: bool = False) -> list[reach_rules.Event]:
-    """Every call or email counted for this person in the period, newest first: the Calls and Emails tiles are this list's length."""
+    """Every call, email or LinkedIn touch counted for this person in the period, newest first: the Calls and Emails tiles are this list's length."""
     work = (await reach_rules.load(session, window.start, window.end, stages, keep=me)).by_rep.get(me) or reach_rules.Work()
-    wanted = "call" if kind == "calls" else "email"
+    wanted = _WANTED[kind]
     return sorted((event for event in work.events if event.channel == wanted and (event.connected or not connected)), key=lambda event: event.at, reverse=True)

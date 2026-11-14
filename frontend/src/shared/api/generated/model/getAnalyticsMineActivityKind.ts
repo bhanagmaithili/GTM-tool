@@ -12,4 +12,6 @@ export type GetAnalyticsMineActivityKind = typeof GetAnalyticsMineActivityKind[k
 export const GetAnalyticsMineActivityKind = {
   calls: 'calls',
   emails: 'emails',
+  linkedin_connects: 'linkedin_connects',
+  linkedin_messages: 'linkedin_messages',
 } as const;

@@ -1,0 +1,32 @@
+{
+  "id": "rep-tools-group",
+  "title": "Sidebar: Tools group",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "navigation",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.23-tools",
+  "version": "v5.23-tools",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/data-room"
+  ],
+  "summary": "Data room and Pricing moved out of Engage into their own Tools group.",
+  "learned": [
+    "Where Data room and Pricing are in the sidebar"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/data-room",
+      "text": "Data room and Pricing are no longer under Engage. Find them in the new Tools group in the sidebar, between Engage and Insights. Both open as before, and the group highlights the page you are on.",
+      "action": "next"
+    }
+  ]
+}

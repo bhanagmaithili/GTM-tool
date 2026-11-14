@@ -1,10 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import type { AeCard } from "@/shared/api/generated/model";
-import { useMarkRoiReview } from "@/shared/api/generated/plan/plan";
-import { isApiError } from "@/shared/api/http";
-import { formatDate, formatDay } from "@/shared/lib/format";
+import { formatDay } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { FigureLink } from "@/features/plan/FigureLink";
 import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
@@ -12,7 +9,7 @@ import { MeasureList } from "@/features/plan/MeasureList";
 import { Meter } from "@/features/plan/Meter";
 import { dealsLink, meetingsLink, type PlanPeriod } from "@/features/plan/planFilter";
 import { percentText } from "@/features/plan/planFormat";
-import { Button, Card, CardBody, CardHeader, Tag, Tooltip, toast } from "@/shared/ui";
+import { Card, CardBody, CardHeader, Tag, Tooltip } from "@/shared/ui";
 
 function Line({ label, value, of, percent, to }: { label: string; value: number; of: number; percent: number | null; to?: string }) {
   return (
@@ -30,45 +27,6 @@ function Line({ label, value, of, percent, to }: { label: string; value: number;
       </div>
       <Meter percent={percent} />
     </div>
-  );
-}
-
-function HeldMeetings({ card }: { card: AeCard }) {
-  const queryClient = useQueryClient();
-  const mark = useMarkRoiReview();
-  if (!card.held.length) return null;
-  const toggle = (id: string, roi: boolean) =>
-    mark.mutate(
-      { meetingId: id, data: { roi_review: roi } },
-      {
-        onSuccess: () => void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/v2/plan") }),
-        onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't save that"),
-      },
-    );
-  return (
-    <Card>
-      <CardHeader title="Held meetings: mark an ROI review" />
-      <CardBody>
-        <ul className="flex flex-col divide-y divide-line-subtle">
-          {card.held.slice(0, 12).map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-              <div className="min-w-0 flex-1 basis-56">
-                <Link to={`/meetings/${m.id}`} className="font-medium text-fg hover:underline">
-                  {m.account ?? m.title}
-                </Link>
-                <p className="truncate text-xs text-fg-muted">
-                  {formatDate(m.at)} · {m.title}
-                </p>
-              </div>
-              {m.roi_review ? <Tag color="green">ROI review</Tag> : null}
-              <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => toggle(m.id, !m.roi_review)}>
-                {m.roi_review ? "Not an ROI review" : "This was an ROI review"}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </CardBody>
-    </Card>
   );
 }
 
@@ -173,8 +131,6 @@ export function AeQuota({ card, gateLine, userId }: { card: AeCard; gateLine: nu
           <MeasureList measures={card.activity} line={gateLine} links={links} />
         </CardBody>
       </Card>
-
-      <HeldMeetings card={card} />
     </div>
   );
 }
