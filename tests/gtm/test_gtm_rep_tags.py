@@ -170,7 +170,7 @@ async def test_the_accounts_csv_names_my_tags_and_the_shared_ones_never_someone_
     assert sorted((await tags_in_csv(b)).split("; ")) == ["Bob secret", "Team tag"]
 
 
-async def test_a_deactivated_reps_private_tags_go_after_30_days_and_shared_ones_stay(api, db_session):
+async def test_a_deactivated_reps_private_tags_go_after_30_days_and_shared_ones_stay(api, db_session, monkeypatch):
     from datetime import timedelta
 
     from sqlalchemy import select, update
@@ -179,6 +179,8 @@ async def test_a_deactivated_reps_private_tags_go_after_30_days_and_shared_ones_
     from gtm.modules.rep_tags.models import TagRecord
     from gtm.platform.identity import UserRecord
     from gtm.platform.types import utc_now_naive
+
+    from gtm.platform.config import get_settings
 
     leaver = await make_user(db_session, role="ae", name="Leaver Tag")
     stayer = await make_user(db_session, role="ae", name="Stayer Tag")
@@ -191,6 +193,10 @@ async def test_a_deactivated_reps_private_tags_go_after_30_days_and_shared_ones_
     async def names():
         return {t.name for t in (await db_session.scalars(select(TagRecord))).all() if t.name.endswith(("private", "shared"))}
 
+    # Shipped off: it deletes data, so with the setting off nothing is marked or removed, even long after.
+    assert await sweep.run(db_session, now + timedelta(days=90), every_hour=False) == 0
+    assert "Leaver private" in await names()
+    monkeypatch.setattr(get_settings(), "rep_tags_cleanup_enabled", True)
     assert await sweep.run(db_session, now, every_hour=False) == 0  # first seen deactivated: marked, kept
     assert "Leaver private" in await names()
     assert await sweep.run(db_session, now + timedelta(days=29), every_hour=False) == 0

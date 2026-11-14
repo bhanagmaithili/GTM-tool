@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     studio_results_url: str = ""
     # Off until Studio's research agents ask /api/v1/context/known-companies themselves: then a run carries its criteria only, not the lists of known companies.
     studio_known_lists_by_lookup: bool = False
+    # Off: the 30-day cleanup of a deactivated rep's private tags deletes data, so it waits for Rakesh's typed word (14 Nov 2026). On: it marks and removes them.
+    rep_tags_cleanup_enabled: bool = False
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
     signado_webhook_secret: str = ""
     # Aircall, from the previous CRM version: the fallback until an admin connects it in Settings > Calling (spec 54.2).

@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.rep_tags.models import TagRecord as T
+from gtm.platform.config import get_settings
 from gtm.platform.identity import UserRecord
 
 KEEP = timedelta(days=30)
@@ -16,6 +17,8 @@ async def run(session: AsyncSession, now: datetime, *, every_hour: bool = True) 
     """Marks private tags whose owner is deactivated, unmarks those whose owner came back, and removes those marked for 30 days. Returns how many it removed."""
     if every_hour and now.minute != 7:
         return 0
+    if not get_settings().rep_tags_cleanup_enabled:
+        return 0  # Off until Rakesh says so: it deletes data.
     gone = select(UserRecord.id).where(UserRecord.is_active.is_(False))
     await session.execute(update(T).where(T.shared.is_(False), T.orphaned_at.is_(None), T.owner_id.in_(gone)).values(orphaned_at=now))
     await session.execute(update(T).where(T.orphaned_at.is_not(None), T.owner_id.not_in(gone)).values(orphaned_at=None))
