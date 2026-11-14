@@ -41,7 +41,7 @@ function outcome(lead: InboundLead, now: Date): string | null {
 }
 
 /** One lead: who, from where, what it matches in the CRM, and what to do with it. */
-export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen" | "history") => void }) {
+export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => void }) {
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   return (
@@ -77,6 +77,10 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
                 </Button>
               ) : null}
             </>
+          ) : lead.status === "not_a_fit" ? (
+            <Button size="sm" variant="primary" onClick={() => on("overturn")}>
+              Overturn
+            </Button>
           ) : !["accepted", "marketing_lead", "converted"].includes(lead.status) ? (
             <Button size="sm" variant="ghost" onClick={() => on("reopen")}>
               Back to the inbox

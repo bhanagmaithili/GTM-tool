@@ -20,7 +20,7 @@ from gtm.platform.identity import UserRecord
 log = logging.getLogger(__name__)
 KINDS = (
     "arrived", "qualification_run", "fit", "not_a_fit", "assigned", "research_started", "annie_approved", "annie_overturned", "annie_ignored",
-    "converted", "accepted_by_hand", "rejected", "duplicate", "reopened",
+    "converted", "accepted_by_hand", "rejected", "duplicate", "reopened", "qualification_sent", "location_sent", "location_found", "location_none",
 )  # fmt: skip
 
 

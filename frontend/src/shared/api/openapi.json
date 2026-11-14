@@ -5970,6 +5970,140 @@
         "title": "Attention",
         "type": "object"
       },
+      "AutomationChange": {
+        "properties": {
+          "auto_accept_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Accept On"
+          },
+          "chat_post_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Post On"
+          },
+          "exa_alert_at": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exa Alert At"
+          },
+          "exa_daily_cap": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exa Daily Cap"
+          },
+          "location_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location On"
+          },
+          "qualify_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualify On"
+          }
+        },
+        "title": "AutomationChange",
+        "type": "object"
+      },
+      "AutomationView": {
+        "properties": {
+          "auto_accept_on": {
+            "description": "A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.",
+            "title": "Auto Accept On",
+            "type": "boolean"
+          },
+          "chat_post_on": {
+            "description": "A chat post for a new lead (needs the chat space set in Settings).",
+            "title": "Chat Post On",
+            "type": "boolean"
+          },
+          "exa_alert_at": {
+            "title": "Exa Alert At",
+            "type": "integer"
+          },
+          "exa_daily_cap": {
+            "title": "Exa Daily Cap",
+            "type": "integer"
+          },
+          "exa_today": {
+            "default": 0,
+            "description": "Exa lookups made today for lead locations.",
+            "title": "Exa Today",
+            "type": "integer"
+          },
+          "location_on": {
+            "description": "A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too.",
+            "title": "Location On",
+            "type": "boolean"
+          },
+          "location_slot_ready": {
+            "default": false,
+            "title": "Location Slot Ready",
+            "type": "boolean"
+          },
+          "qualify_on": {
+            "description": "Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too).",
+            "title": "Qualify On",
+            "type": "boolean"
+          },
+          "qualify_slot_ready": {
+            "default": false,
+            "title": "Qualify Slot Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "qualify_on",
+          "location_on",
+          "auto_accept_on",
+          "chat_post_on",
+          "exa_daily_cap",
+          "exa_alert_at"
+        ],
+        "title": "AutomationView",
+        "type": "object"
+      },
       "BackfillPreview": {
         "properties": {
           "accounts": {
@@ -73280,6 +73414,68 @@
         ]
       }
     },
+    "/api/v2/intake/automation": {
+      "get": {
+        "description": "The lead automation switches (all off until an admin turns them on) and whether their agents are set up.",
+        "operationId": "get_lead_automation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Lead Automation",
+        "tags": [
+          "intake"
+        ]
+      },
+      "put": {
+        "description": "Turn lead automation on or off, and set the Exa cap. Turning qualification on never touches leads that arrived before that moment.",
+        "operationId": "save_lead_automation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Lead Automation",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/api/v2/intake/import": {
       "post": {
         "description": "An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows).",
@@ -73733,6 +73929,54 @@
           }
         },
         "summary": "Get Lead History",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/overturn": {
+      "post": {
+        "description": "Overturn a Not a fit: the lead follows the fit path in full (territory, SDR), and its history says who did it.",
+        "operationId": "overturn_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Overturn Not A Fit",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overturn Not A Fit",
         "tags": [
           "intake"
         ]

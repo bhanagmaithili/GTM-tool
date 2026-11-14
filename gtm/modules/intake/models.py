@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,3 +73,20 @@ class LeadActivityRecord(Base):
     actor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     agent: Mapped[str | None] = mapped_column(String(60))
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class LeadAutomationRecord(Base):
+    """One row (migration 488): the switches for lead automation. Every one is OFF until an admin turns it on in Settings."""
+
+    __tablename__ = "lead_automation"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    qualify_on: Mapped[bool] = mapped_column(Boolean, default=False)  # leads are sent to the qualification agent as they arrive
+    location_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the location lookup (MoltSets, then Exa) is asked for a lead with no country
+    auto_accept_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit lead is accepted and given an SDR; a non-fit one is marked Not a fit
+    chat_post_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the chat post for a new lead (release 4); also needs the space set in Settings
+    active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
+    exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
+    exa_alert_at: Mapped[int] = mapped_column(Integer, default=80)
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1,0 +1,52 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Bot } from "lucide-react";
+import { useState } from "react";
+
+import { getGetLeadAutomationQueryKey, saveLeadAutomation, useGetLeadAutomation } from "@/shared/api/generated/intake/intake";
+import type { AutomationChange } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
+import { Input, Switch, toast } from "@/shared/ui";
+import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+
+/** The lead automation switches (admins). Every one is off until an admin turns it on, and each needs its Studio agent set up first. */
+export function LeadAutomationCard() {
+  const queryClient = useQueryClient();
+  const query = useGetLeadAutomation({ query: { retry: false } });
+  const [busy, setBusy] = useState(false);
+  const view = query.data;
+  if (!view) return null;
+  const change = async (body: AutomationChange) => {
+    setBusy(true);
+    try {
+      queryClient.setQueryData(getGetLeadAutomationQueryKey(), await saveLeadAutomation(body));
+      toast.success("Saved");
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "That didn't save");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingsCard
+      title="Lead automation"
+      icon={<Bot aria-hidden className="size-4 text-fg-muted" />}
+      description="New marketing leads can be qualified as they arrive, located, and given to an SDR by territory. Everything here is off until you switch it on. Leads that arrived before you switch qualification on are never touched."
+    >
+      <SettingRow label="Qualify new leads as they arrive" description={view.qualify_slot_ready ? "The qualification agent (sourcing.qualify) is on." : "Needs the sourcing.qualify agent switched on in Agents & Workflows first."}>
+        <Switch label="Qualify new leads" checked={view.qualify_on} disabled={busy} onChange={(on) => void change({ qualify_on: on })} />
+      </SettingRow>
+      <SettingRow label="Find where a lead's person is when the form doesn't say" description={view.location_slot_ready ? "The location lookup (marketing.location) is on. MoltSets first, Exa as the fallback; never Apollo." : "Needs the marketing.location agent set up and switched on in Agents & Workflows first."}>
+        <Switch label="Look up lead locations" checked={view.location_on} disabled={busy} onChange={(on) => void change({ location_on: on })} />
+      </SettingRow>
+      <SettingRow label="Accept qualified leads and give them an SDR" description="A Target lead is accepted and goes round the US or outside-US rotation in Lead routing. A Non-target one is set aside in the inbox (an approver can overturn that). A lead the agent marks Needs review waits for Annie.">
+        <Switch label="Accept qualified leads" checked={view.auto_accept_on} disabled={busy} onChange={(on) => void change({ auto_accept_on: on })} />
+      </SettingRow>
+      <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
+        <div className="flex items-center gap-2">
+          <Input type="number" min={1} aria-label="Exa daily cap" defaultValue={view.exa_daily_cap} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_daily_cap && void change({ exa_daily_cap: Number(event.target.value) })} />
+          <Input type="number" min={1} aria-label="Exa alert level" defaultValue={view.exa_alert_at} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_alert_at && void change({ exa_alert_at: Number(event.target.value) })} />
+        </div>
+      </SettingRow>
+    </SettingsCard>
+  );
+}

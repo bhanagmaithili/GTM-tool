@@ -14,10 +14,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, keys, routing, service
+from gtm.modules.intake import activity, automation, keys, location, routing, service
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+    AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -31,6 +31,11 @@ router = APIRouter(prefix="/intake", tags=["intake"])
 async def _triage(session: DbSession, actor: Actor) -> None:
     if not await routing.is_approver(session, actor):
         raise Forbidden("Only the lead approvers in Settings → Lead routing, and anyone with Approve inbound leads, work the lead inbox.")
+
+
+def _admin_only(actor: Actor, verb: str) -> None:
+    if not actor.is_admin:
+        raise Forbidden(f"Only admins {verb} lead automation.")
 
 
 def _admin(actor: Actor) -> None:
@@ -75,6 +80,39 @@ async def get_lead_history(lead_id: uuid.UUID, session: DbSession, _actor: Curre
     if await session.get(service.Lead, lead_id) is None:
         raise NotFound("That lead isn't in the inbox.")
     return await activity.history(session, lead_id)
+
+
+async def _automation_view(session: DbSession) -> AutomationView:
+    from gtm.modules.sourcing.models import StudioJobSlotRecord
+    from gtm.platform.types import utc_now_naive
+
+    row = await automation.load(session)
+    ready = {key: (slot := await session.get(StudioJobSlotRecord, key)) is not None and slot.ready for key in ("sourcing.qualify", location.SLOT)}
+    return AutomationView(**automation.view(row), exa_today=await location.exa_today(session, utc_now_naive()), qualify_slot_ready=ready["sourcing.qualify"], location_slot_ready=ready[location.SLOT])
+
+
+@router.get("/automation", response_model=AutomationView)
+async def get_lead_automation(session: DbSession, actor: CurrentActor) -> AutomationView:
+    """The lead automation switches (all off until an admin turns them on) and whether their agents are set up."""
+    _admin_only(actor, "see")
+    return await _automation_view(session)
+
+
+@router.put("/automation", response_model=AutomationView)
+async def save_lead_automation(body: AutomationChange, session: DbSession, actor: CurrentActor) -> AutomationView:
+    """Turn lead automation on or off, and set the Exa cap. Turning qualification on never touches leads that arrived before that moment."""
+    _admin_only(actor, "change")
+    await automation.save(session, actor, body)
+    return await _automation_view(session)
+
+
+@router.post("/leads/{lead_id}/overturn", status_code=200)
+async def overturn_not_a_fit(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> dict[str, str]:
+    """Overturn a Not a fit: the lead follows the fit path in full (territory, SDR), and its history says who did it."""
+    from gtm.platform.types import utc_now_naive
+
+    await _triage(session, actor)
+    return {"result": await automation.overturn(session, actor, lead_id, utc_now_naive())}
 
 
 @router.post("/leads/{lead_id}/decision", status_code=204)

@@ -3,7 +3,7 @@ import { Building2, Gauge, Inbox, Upload, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { decideInboundLead, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
+import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
 import type { GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
@@ -49,9 +49,14 @@ export default function LeadInboxPage() {
       return next;
     });
 
-  const act = async (lead: InboundLead, action: "accept" | "reject" | "duplicate" | "reopen" | "history") => {
+  const act = async (lead: InboundLead, action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => {
     if (action === "accept" || action === "reject" || action === "history") return setOpen({ kind: action, lead });
     try {
+      if (action === "overturn") {
+        const outcome = await overturnNotAFit(lead.id);
+        toast.success(outcome.result === "assigned" ? "Overturned: it has an SDR now" : "Overturned: it follows the fit path");
+        return await refresh();
+      }
       await decideInboundLead(
         lead.id,
         action === "duplicate" ? { status: "duplicate", reason: "Already a prospect", prospect_id: lead.prospect?.id ?? null } : { status: "pending" },

@@ -1,0 +1,32 @@
+{
+  "id": "admin-lead-automation",
+  "title": "Lead automation switches",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.21-lead-auto",
+  "version": "v5.21-lead-auto",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Lead automation is off until an admin switches it on.",
+  "learned": [
+    "The three switches",
+    "Overturning a Not a fit"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings has a new Lead automation card with switches for qualifying new leads, looking up where a lead's person is, and accepting fit leads to an SDR by territory. All are OFF; turn them on only after the qualification and location agents are set up. A lead marked Not a fit by the agent can be overturned by an approver, and the lead's history shows who did it.",
+      "action": "next"
+    }
+  ]
+}

@@ -198,3 +198,24 @@ class KeyRead(BaseModel):
 
 class KeyCreated(KeyRead):
     key: str = Field(description="Shown once: copy it into the sender now.")
+
+
+class AutomationView(BaseModel):
+    qualify_on: bool = Field(description="Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too).")
+    location_on: bool = Field(description="A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too.")
+    auto_accept_on: bool = Field(description="A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.")
+    chat_post_on: bool = Field(description="A chat post for a new lead (needs the chat space set in Settings).")
+    exa_daily_cap: int
+    exa_alert_at: int
+    exa_today: int = Field(0, description="Exa lookups made today for lead locations.")
+    qualify_slot_ready: bool = False
+    location_slot_ready: bool = False
+
+
+class AutomationChange(BaseModel):
+    qualify_on: bool | None = None
+    location_on: bool | None = None
+    auto_accept_on: bool | None = None
+    chat_post_on: bool | None = None
+    exa_daily_cap: int | None = Field(None, ge=1, le=10000)
+    exa_alert_at: int | None = Field(None, ge=1, le=10000)
