@@ -1,7 +1,7 @@
 """What's new: A booked partner meeting makes the partner deal (14 Nov).
 
 Revision ID: 519
-Revises: 516
+Revises: 513
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: when a partner account has a meeting booked, its partner deal is made by itself, after checking the account has no open deal in Partnerships. Same one-deal-per-account rule as Sales for the New deal dialog and the import.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "519"
-down_revision = "516"
+down_revision = "513"
 branch_labels = None
 depends_on = None
 
