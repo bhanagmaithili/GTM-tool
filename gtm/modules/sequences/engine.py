@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
@@ -136,7 +137,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
     for index in range(after, len(steps)):
         step, number = steps[index], index + 1
         no_email = reviewed and contact is not None and step.kind == "email" and not rules.can_be_emailed(contact, past)
-        linkedin = await linkedin_rules.decide(session, step, contact.id, enrollment.sender_id, logged_status=contact.linkedin_status) if reviewed and contact is not None and step.kind == "linkedin" else None
+        linkedin = await linkedin_rules.decide(session, step, contact.id, enrollment.sender_id, logged_status=contact.linkedin_status, enrollment_id=enrollment.id) if reviewed and contact is not None and step.kind == "linkedin" else None
         by_hand = linkedin == linkedin_rules.MANUAL
         # What's known about the connection decides a campaign's LinkedIn steps, rather than the step's own condition.
         settled = linkedin in (linkedin_rules.DRAFT, linkedin_rules.MANUAL)
@@ -242,6 +243,9 @@ async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict
             run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
             if run.task_id:
                 await session.execute(update(tasks).where(tasks.c.id == run.task_id).values(due_at=run.due_at))
+    # They accepted while paused: the acceptance only reached campaigns in progress, so the messages that waited on it come back now.
+    if await _accepted(session, enrollment) and not await _message_out(session, enrollment):
+        await bring_back_waiting(session, enrollment, now=now)
 
 
 async def resume_due(session: AsyncSession) -> int:
@@ -274,6 +278,20 @@ async def advance(session: AsyncSession, run: RunRecord, *, status: str, outcome
     await schedule_next(session, enrollment, after=run.step_number, base=at, conf=conf)
 
 
+async def _accepted(session: AsyncSession, enrollment: EnrollmentRecord) -> bool:
+    return await session.scalar(select(_link.id).where(_link.contact_id == enrollment.contact_id, _link.user_id == enrollment.sender_id, _link.status.in_(linkedin_rules.CONNECTED_OR_LATER)).limit(1)) is not None
+
+
+async def _message_out(session: AsyncSession, enrollment: EnrollmentRecord, but: RunRecord | None = None) -> bool:
+    """A LinkedIn message of this campaign is already back with the rep and not sent yet: on Review & send, or as a by-hand task. The next one waits behind it."""
+    r = RunRecord
+    _not = (r.id != but.id,) if but is not None else ()
+    back = select(r.id).where(r.enrollment_id == enrollment.id, r.kind == "linkedin", r.status.in_(OPEN_RUN), r.step_number < (enrollment.current_step or 0), *_not)
+    by_hand = (select(r.id).join(StepRecord, StepRecord.id == r.step_id).join(tasks, tasks.c.id == r.task_id)
+               .where(r.enrollment_id == enrollment.id, r.outcome == MANUAL_TASK, StepRecord.linkedin_category != "connection", tasks.c.status == "open", *_not))  # fmt: skip
+    return await session.scalar(back.limit(1)) is not None or await session.scalar(by_hand.limit(1)) is not None
+
+
 async def bring_back_waiting(session: AsyncSession, enrollment: EnrollmentRecord, *, now: datetime, after: RunRecord | None = None) -> bool:
     """The earliest LinkedIn message of this campaign still waiting on an acceptance comes back as a waiting step with a draft on Review & send.
 
@@ -289,14 +307,19 @@ async def bring_back_waiting(session: AsyncSession, enrollment: EnrollmentRecord
         accepted = await session.scalar(select(_link.id).where(
             _link.contact_id == contact.id, _link.user_id == enrollment.sender_id,
             _link.status.in_(linkedin_rules.CONNECTED_OR_LATER)).limit(1))  # fmt: skip
-        if accepted is None:
+        if accepted is None or await _message_out(session, enrollment, after):
             return False
     conf = await settings(session)
     due = now
     if after is not None:
         sequence = await session.get(SequenceRecord, enrollment.sequence_id)
         due = timing.due_after(now, step.wait_amount, step.wait_unit, timing.zone(enrollment.timezone, conf["workspace_timezone"]), window_of(conf, sequence, enrollment.timezone))
-    run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, due, now
+    if not await sending_on(session, enrollment.sender_id):
+        # For a rep Watchtower doesn't send for it comes back as their LinkedIn steps are: a task beside the campaign, with its note written.
+        run.outcome, run.due_at, run.updated_at = MANUAL_TASK, due, now
+        run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=True)
+    else:
+        run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, due, now
     session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
     return True
 
@@ -318,7 +341,23 @@ async def complete_task(session: AsyncSession, task_id: uuid.UUID, *, contact_id
     beside = (await session.scalars(select(RunRecord).where(RunRecord.task_id == task_id, RunRecord.outcome == MANUAL_TASK))).first()
     if beside is not None:
         await outreach_making.close_for_run(session, beside.id, "done", now)
+        await _by_hand_done(session, beside, now)
     return True
+
+
+async def _by_hand_done(session: AsyncSession, run: RunRecord, now: datetime) -> None:
+    """A by-hand LinkedIn task was ticked done. A connection request is now pending for that rep, so a message waiting on it knows; a message makes the next waiting one due."""
+    from gtm.modules.outreach import linkedin_touch
+
+    step = await session.get(StepRecord, run.step_id) if run.step_id else None
+    enrollment = await session.get(EnrollmentRecord, run.enrollment_id)
+    if step is None or enrollment is None or run.kind != "linkedin":
+        return
+    if step.linkedin_category == "connection":
+        if enrollment.sender_id is not None:
+            await linkedin_touch.set_link(session, enrollment.contact_id, enrollment.sender_id, "pending", now, source="manual_log")
+    elif enrollment.status == "active":
+        await bring_back_waiting(session, enrollment, after=run, now=now)
 
 
 async def skip(session: AsyncSession, run: RunRecord) -> None:

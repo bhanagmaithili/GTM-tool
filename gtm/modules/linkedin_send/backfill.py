@@ -35,6 +35,16 @@ async def first_time(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.
     return bool(added.rowcount)
 
 
+async def _connect_on_file(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, at: datetime) -> bool:
+    """The rep's own connection request to this person in the 30 days before ``at``, however it got on file."""
+    a = linkedin_touch._activities.c
+    found = await session.scalar(select(a.id).where(
+        a.contact_id == contact_id, a.created_by_id == rep_id, a.type == "linkedin", a.created_at >= at - timedelta(days=30), a.created_at < at + timedelta(days=2),
+        (a.metadata["event"].astext == "linkedin_connect") | (a.metadata["linkedin_action"].astext == "sent"),
+    ).limit(1))  # fmt: skip
+    return found is not None
+
+
 async def touch(session: AsyncSession, rep: LinkedInSendRepRecord, contact_id: uuid.UUID, kind: str, day: date | None, key: str, now: datetime, *, words: str | None = None) -> bool:
     """True when it added a touch. ``words``: the rep's own message, kept as the activity's text (a prospect's only, Rakesh 5 Nov)."""
     if day is None or day > now.date() or now - datetime.combine(day, time(12)) > HOW_FAR:
@@ -49,6 +59,8 @@ async def touch(session: AsyncSession, rep: LinkedInSendRepRecord, contact_id: u
     )  # fmt: skip
     if near is not None:
         return False
+    if kind == "connect" and await _connect_on_file(session, rep.user_id, contact_id, at):
+        return False  # the rep already has this request on file (a step marked or ticked by hand, or logged): one invitation, one connect
     await linkedin_touch.log(session, contact_id, rep.user_id, (words or "").strip()[:MAX_TEXT] or WORDS[kind], {"event": "linkedin_connect" if kind == "connect" else "linkedin_message", "via": "watchtower", "marked": "backfilled", "backfilled": True, "approximate": True}, at)
     contact = await session.get(ProspectRecord, contact_id)
     if contact is not None:

@@ -1,0 +1,53 @@
+{
+  "id": "rep-linkedin-wait-by-hand",
+  "title": "A LinkedIn message waits for the request when you send by hand",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.13-li-wait",
+  "version": "v5.13-li-wait",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "What a LinkedIn message does while its connection request is not accepted, when you send by hand.",
+  "learned": [
+    "That only the message waits",
+    "How the CRM learns the request was sent",
+    "How to say they accepted",
+    "What happens after 30 days"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "This is for campaigns where you do LinkedIn yourself rather than through Watchtower. The connection request is a task beside the campaign. The LinkedIn message after it now shows Waiting for acceptance with no date, instead of becoming a task on its own date. Only that step waits: the emails and calls after it go on as planned.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Send the request on LinkedIn and tick its task done. The CRM records the request as sent to that person by you. The message keeps waiting: sent is not accepted.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "When they accept, set their LinkedIn status to Accepted on their page, or let Watchtower read your Connections if you have it. The message comes back as a LinkedIn task with its note written, due now. If the campaign has more messages after it, each one comes back after the one before is done, with its own wait.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "If they have not accepted 30 days after the request, the message is dropped and shows Not accepted after 30 days; the rest of the campaign is untouched. If they accept while their campaign is paused, the message comes back when you resume. Setting the status by hand adds no activity to your count.",
+      "action": "next"
+    }
+  ]
+}

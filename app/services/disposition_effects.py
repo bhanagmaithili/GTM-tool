@@ -696,6 +696,11 @@ async def apply_linkedin_status_effects(
     # the meeting is set, the same awkwardness the call path already guards.
     if linkedin_status in {"meeting_booked", "meeting_rejected"}:
         await _stop_outreach(session, contact, changes, reason=f"linkedin={linkedin_status}")
+    # Accepted, logged by hand: a campaign's LinkedIn messages that waited on the acceptance come back to their rep, as when Watchtower reads it.
+    if linkedin_status in {"accepted", "follow_up"}:
+        from gtm.modules.linkedin_send import events as linkedin_events
+
+        await linkedin_events.accepted_by_hand(session, contact.id, datetime.utcnow())
 
     # A meeting booked over LinkedIn should advance the parent account's status
     # just like the call path does (LogLinkedInDialog writes the activity + the

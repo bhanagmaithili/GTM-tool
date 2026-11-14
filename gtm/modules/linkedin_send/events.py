@@ -48,6 +48,26 @@ async def _accepted(session: AsyncSession, contact: ProspectRecord, rep_id: uuid
     await _next_message_due(session, contact, rep_id, now)
 
 
+async def accepted_by_hand(session: AsyncSession, contact_id: uuid.UUID, now: datetime) -> int:
+    """Someone set the person's LinkedIn status to accepted by hand. For each rep with a message of theirs waiting on that acceptance, they're
+    connected and the waiting messages come back, as when Watchtower reads it. No touch is logged and nothing is counted: it's their move, on a
+    person's word. Returns how many reps it reached."""
+    from gtm.modules.outreach import linkedin_rules
+    from gtm.modules.sequences.models import RunRecord
+
+    contact = await session.get(ProspectRecord, contact_id)
+    if contact is None:
+        return 0
+    reps = (await session.scalars(
+        select(_e.sender_id).join(RunRecord, RunRecord.enrollment_id == _e.id)
+        .where(_e.contact_id == contact_id, _e.sender_id.is_not(None), _e.status.in_(("active", "paused")), RunRecord.status == "skipped", RunRecord.outcome == linkedin_rules.WAITING_ACCEPT).distinct()
+    )).all()  # fmt: skip
+    for rep_id in reps:
+        await linkedin_touch.set_link(session, contact_id, rep_id, "connected", now, source="manual_log")
+        await _next_message_due(session, contact, rep_id, now)
+    return len(reps)
+
+
 async def _reply(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, external_id: str, words: str | None, at: datetime, now: datetime) -> None:
     await linkedin_touch.set_link(session, contact.id, rep_id, "replied", at)
     contact.linkedin_status, contact.linkedin_last_at = "follow_up", at

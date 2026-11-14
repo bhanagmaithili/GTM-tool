@@ -144,3 +144,132 @@ async def test_the_minute_ends_them_and_an_error_there_never_stops_it(db_session
     monkeypatch.setattr(not_accepted, "_expire", boom)
     result = await tick.run(db_session, WORKING + timedelta(days=32), allowed=False)
     assert result["linkedin_not_accepted"] == 0 and "campaigns_released" in result
+
+
+# By hand, the message waits for the campaign's own connection request too (Rakesh, 14 Nov 2026).
+
+
+async def _by_hand(session, steps=None, name="Dana"):
+    from tests.gtm.test_gtm_outreach import connect_step
+
+    return await _scene(session, sending=False, link=None, steps=steps or [connect_step(), message_step(), email_step(1)], name=name)
+
+
+async def _task_of(session, run) -> uuid.UUID:
+    return (await session.get(RunRecord, run.id, populate_existing=True)).task_id
+
+
+async def _task_status(session, task_id) -> str:
+    return await session.scalar(text("SELECT status FROM tasks WHERE id = :id"), {"id": task_id})
+
+
+async def test_by_hand_the_message_waits_for_the_campaign_s_own_request_and_only_that_step_waits(db_session):
+    _rep, _contact, enrollment = await _by_hand(db_session)
+    connect, message, email = await _runs(db_session, enrollment)
+    # The request is a task beside the campaign, the message waits on it, and the email after it is already on its way.
+    assert [(r.status, r.outcome) for r in (connect, message, email)] == [("skipped", "manual_task"), ("skipped", "waiting_accept"), ("waiting", None)]
+    assert message.task_id is None
+    seen = (await sequence_views.enrollment_view(db_session, enrollment)).runs[1]
+    assert (seen.status, seen.status_label, seen.due_at) == ("waiting", "Waiting for acceptance", None)
+
+
+async def test_ticking_the_by_hand_request_done_records_a_pending_invitation(db_session):
+    from gtm.modules.outreach.models import ContactLinkedInLinkRecord as Link
+
+    rep, contact, enrollment = await _by_hand(db_session)
+    connect, message, _email = await _runs(db_session, enrollment)
+    assert await engine.complete_task(db_session, connect.task_id) is True
+    link = await db_session.scalar(select(Link).where(Link.contact_id == contact, Link.user_id == rep.user_id))
+    assert (link.status, link.source) == ("pending", "manual_log")
+    # Still waiting: sent is not accepted.
+    assert (await db_session.get(RunRecord, message.id, populate_existing=True)).outcome == "waiting_accept"
+
+
+async def test_an_acceptance_logged_by_hand_brings_the_messages_back_as_tasks_one_by_one_and_counts_nothing(db_session):
+    from tests.gtm.test_gtm_outreach import connect_step
+
+    rep, contact, enrollment = await _by_hand(db_session, steps=[connect_step(), message_step(), message_step(1), email_step(1)])
+    connect, first, second, _email = await _runs(db_session, enrollment)
+    await engine.complete_task(db_session, connect.task_id)
+    touches = "SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"
+    before = await db_session.scalar(text(touches), {"c": contact})
+
+    assert await events.accepted_by_hand(db_session, contact, WORKING) == 1
+
+    first, second = await db_session.get(RunRecord, first.id, populate_existing=True), await db_session.get(RunRecord, second.id, populate_existing=True)
+    # For a rep Watchtower doesn't send for, it's a task beside the campaign with its note written, due now.
+    assert (first.status, first.outcome, first.due_at) == ("skipped", "manual_task", WORKING) and await _task_status(db_session, first.task_id) == "open"
+    assert await db_session.scalar(select(OutreachDraftRecord.id).where(OutreachDraftRecord.run_id == first.id)) is not None
+    assert second.outcome == "waiting_accept"
+    assert await db_session.scalar(text(touches), {"c": contact}) == before  # their move, on a person's word: no touch, nothing counted
+
+    # The first one done by hand, the next comes back with its own wait.
+    assert await engine.complete_task(db_session, first.task_id) is True
+    second = await db_session.get(RunRecord, second.id, populate_existing=True)
+    assert second.outcome == "manual_task" and await _task_status(db_session, second.task_id) == "open" and second.due_at > WORKING
+
+
+async def test_an_acceptance_logged_by_hand_reaches_nobody_with_nothing_waiting(db_session):
+    _rep, contact, _enrollment = await _scene(db_session, sending=True, link="connected", steps=[email_step(), email_step(1)])
+    assert await events.accepted_by_hand(db_session, contact, WORKING) == 0
+
+
+async def test_accepted_while_paused_the_message_comes_back_on_resume(db_session):
+    rep, contact, enrollment = await _scene(db_session, sending=True, steps=[message_step(), email_step(1)])
+    message = (await _runs(db_session, enrollment))[0]
+    await engine.pause(db_session, enrollment, until=None, reason="Paused by a test")
+    # The acceptance only reaches campaigns in progress.
+    await events.take_in(db_session, rep.user_id, [SendEvent(type="accepted", linkedin_url=URL, at=WORKING.isoformat(), external_id="inv-paused")], WORKING)
+    assert (await db_session.get(RunRecord, message.id, populate_existing=True)).outcome == "waiting_accept"
+
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+
+    back = await db_session.get(RunRecord, message.id, populate_existing=True)
+    assert (back.status, back.outcome) == ("waiting", None)
+    # Resuming again doesn't bring a second one back in front of it.
+    await engine.pause(db_session, enrollment, until=None, reason="Paused by a test")
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+    assert len([r for r in await _runs(db_session, enrollment) if r.kind == "linkedin" and r.status == "waiting"]) == 1
+
+
+async def test_with_no_invitation_date_the_30_days_run_from_when_the_message_started_waiting(db_session):
+    _rep, _contact, enrollment = await _by_hand(db_session)
+    message = (await _runs(db_session, enrollment))[1]
+    started = message.created_at
+    assert await not_accepted.expire_waiting(db_session, started + timedelta(days=29)) == 0
+    assert await not_accepted.expire_waiting(db_session, started + timedelta(days=31)) == 1
+    assert (await db_session.get(RunRecord, message.id, populate_existing=True)).outcome == "not_accepted"
+
+
+async def test_expiry_leaves_someone_logged_as_accepted_by_hand_alone(db_session):
+    from gtm.modules.prospects.models import ProspectRecord
+
+    _rep, contact, _enrollment, run = await _expiry_scene(db_session)
+    (await db_session.get(ProspectRecord, contact)).linkedin_status = "accepted"
+    await db_session.flush()
+    assert await not_accepted.expire_waiting(db_session, WORKING + timedelta(days=90)) == 0
+    assert (await db_session.get(RunRecord, run.id, populate_existing=True)).outcome == "waiting_accept"
+
+
+async def test_a_watchtower_read_of_a_request_already_on_file_by_hand_counts_no_second_connect(db_session):
+    """Tick first, then the read (My Day, 14 Nov): one invitation, one connect."""
+    from gtm.modules.linkedin_send import backfill
+    from gtm.modules.linkedin_send import settings as linkedin_settings
+
+    rep, contact, enrollment = await _by_hand(db_session)
+    connect = (await _runs(db_session, enrollment))[0]
+    now = engine.now_utc()
+    # What the by-hand log saves five days ago, then the task ticked done.
+    await linkedin_touch.log(db_session, contact, rep.user_id, "LinkedIn touch", {"linkedin_action": "sent", "logged_via": "manual"}, now - timedelta(days=5))
+    await engine.complete_task(db_session, connect.task_id)
+    record = await linkedin_settings.rep_of(db_session, rep.user_id)
+    count = "SELECT count(*) FROM activities WHERE contact_id = :c AND type = 'linkedin'"
+    before = await db_session.scalar(text(count), {"c": contact})
+
+    assert await backfill.touch(db_session, record, contact, "connect", now.date(), backfill.key_of(rep.user_id, contact, "invite", None), now) is False
+    assert await db_session.scalar(text(count), {"c": contact}) == before
+
+    # With nothing on file, the same read does add the touch.
+    other_rep, other, _enrollment = await _by_hand(db_session, name="Mo")
+    other_record = await linkedin_settings.rep_of(db_session, other_rep.user_id)
+    assert await backfill.touch(db_session, other_record, other, "connect", now.date(), backfill.key_of(other_rep.user_id, other, "invite", None), now) is True
