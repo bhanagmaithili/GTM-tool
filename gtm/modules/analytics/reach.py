@@ -125,7 +125,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
-        select(touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content)
+        select(touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"))
         .where(channel == "linkedin", touches.c.created_at >= start, touches.c.created_at < end)
     )  # fmt: skip
     for row in logged.all():
@@ -134,6 +134,11 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
         # An old log with nobody on it is the person's owner's.
         person = known.get(row.contact_id) if row.contact_id else None
         work = by_rep[row.created_by_id or (person.ae or person.sdr if person else None)]
+        if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
+            if row.contact_id in known:
+                work.reached.add(row.contact_id)
+                work.responded.add(row.contact_id)
+            continue
         work.linkedin += 1
         work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
         if row.contact_id in known:

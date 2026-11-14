@@ -54,7 +54,7 @@
       "id": "s2",
       "target": "linkedin-history",
       "action": "next",
-      "text": "Import history asks Watchtower to read your latest 100 conversations. It goes slowly, in your working hours, and only from your own LinkedIn.",
+      "text": "Import history works from the conversations you open and scroll in your own LinkedIn: Watchtower no longer scrolls for you, so older conversations are read as you scroll to them, and only from your own LinkedIn.",
       "after": {
         "update_sandbox": {
           "set": {

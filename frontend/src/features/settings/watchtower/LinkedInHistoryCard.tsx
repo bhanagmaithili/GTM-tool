@@ -43,7 +43,7 @@ export function LinkedInHistoryCard({ mineOnly }: { mineOnly?: string }) {
       title="LinkedIn history"
       icon={<History aria-hidden className="size-4" />}
       tour="linkedin-history"
-      description="Watchtower reads the latest 100 conversations once, slowly and in working hours, and keeps only those with people already in the CRM, on their activity. Nothing else is stored, and it creates no tasks or drafts."
+      description="Watchtower reads the LinkedIn conversations you open and scroll yourself, and keeps only those with people already in the CRM, on their activity. It does not scroll LinkedIn for you (since Watchtower 0.4.15), so older conversations are read as you scroll to them. Nothing else is stored, and it creates no tasks or drafts."
       status={view.enabled ? <Tag color="green">On</Tag> : <Tag>Off</Tag>}
     >
       {view.can_manage && !mineOnly ? (

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import intake_log
+from gtm.modules.linkedin_send import intake_log, replies_in
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, REPLY, WITHDRAWN
 from gtm.modules.outreach import linkedin_touch, replies
@@ -68,11 +68,11 @@ async def accepted_by_hand(session: AsyncSession, contact_id: uuid.UUID, now: da
     return len(reps)
 
 
-async def _reply(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, external_id: str, words: str | None, at: datetime, now: datetime) -> None:
+async def _reply(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, external_id: str, words: str | None, at: datetime, now: datetime, *, via: str = "watchtower") -> None:
     await linkedin_touch.set_link(session, contact.id, rep_id, "replied", at)
     contact.linkedin_status, contact.linkedin_last_at = "follow_up", at
     # They wrote it, so it isn't credited to the rep, as with an email reply.
-    activity_id = await linkedin_touch.log(session, contact.id, None, words, {"event": "reply_received", "event_type": "reply_received", "channel": "linkedin", "via": "watchtower", "external_id": external_id, "rep_user_id": str(rep_id)}, at)
+    activity_id = await linkedin_touch.log(session, contact.id, None, words, {"event": "reply_received", "event_type": "reply_received", "channel": "linkedin", "via": via, "external_id": external_id, "rep_user_id": str(rep_id)}, at)
     last = await session.scalar(select(OutreachDraftRecord).where(OutreachDraftRecord.contact_id == contact.id, OutreachDraftRecord.sent_at.is_not(None)).order_by(OutreachDraftRecord.sent_at.desc()).limit(1))
     # With no agent to read it, a reply ends their campaign, as an email reply does.
     if not await replies.received_on_linkedin(session, contact, last, activity_id=activity_id, now=now):
@@ -101,6 +101,9 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, events: list[Any], n
         if event.type == ACCEPTED:
             await _accepted(session, contact, rep_id, at, now)
         elif event.type == REPLY:
+            if await replies_in.already_counted(session, contact.id, event.text, at):  # the Messaging read recorded this reply already: not counted twice
+                tally["duplicates"] += 1
+                continue
             await _reply(session, contact, rep_id, event.external_id, event.text, at, now)
         elif event.type == WITHDRAWN:
             await linkedin_touch.set_link(session, contact.id, rep_id, "none", at)
