@@ -86,7 +86,8 @@ async def close_done(session: AsyncSession, now: datetime) -> int:
         if not ready:
             continue
         # In this rep's own campaign: someone else's doesn't finish their card.
-        joined = set((await session.scalars(select(_e.contact_id).where(_e.contact_id.in_(ready), _e.sender_id == task.assigned_to_id, _e.status.in_(OPEN_ENROLLMENT)))).all())
+        # And in this card's own workspace: a Sales campaign to a shared company's people doesn't finish a Partnerships card, nor the reverse (A7, 14 Nov).
+        joined = set((await session.scalars(select(_e.contact_id).where(_e.contact_id.in_(ready), _e.sender_id == task.assigned_to_id, _e.status.in_(OPEN_ENROLLMENT), _e.workspace == task.workspace))).all())
         if joined >= set(ready):
             await system_tasks.close(session, now=now, status="completed", task_id=task.id)
             closed += 1

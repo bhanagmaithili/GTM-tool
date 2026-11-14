@@ -111,3 +111,88 @@ async def test_a_partner_reps_meeting_on_a_shared_company_stays_in_partnerships_
     assert (await link_resolver.resolve(db_session, emails, owner_id=sales_rep)).workspace == workspace.SALES
     assert (await link_resolver.resolve(db_session, emails, owner_id=stranger)).workspace == workspace.SALES
     assert (await link_resolver.resolve(db_session, emails)).workspace == workspace.SALES
+
+
+# A7 ---------------------------------------------------------------------------------------------------------------------
+
+async def test_a_reply_shows_on_the_my_day_of_the_workspace_of_the_campaign_it_answers(db_session):
+    from gtm.modules.myday import sources
+    from gtm.platform.clock import local_day
+    from tests.gtm.factories import add_activity
+
+    me = await _partner_rep(db_session)
+    company = await _shared(db_session, "Shared", sales_ae=me.user_id, partner_ae=me.user_id)
+    sequence = await sequence_with(db_session, me, [email_step()])
+    sales_person = await person(db_session, me, company, "Sam", sdr_id=me.user_id)
+    partner_person = await person(db_session, me, company, "Pia", sdr_id=me.user_id)
+    await enrolled(db_session, me, sequence, sales_person)
+    await _as_partner(db_session, await enrolled(db_session, me, sequence, partner_person))
+    for contact in (sales_person, partner_person):
+        await add_activity(db_session, type="linkedin", medium="linkedin", contact_id=contact, content="Yes please", metadata={"event_type": "reply_received"})
+    day = local_day(None)
+
+    assert [row.prospect.id for row in await sources.replies(db_session, me.user_id, day)] == [sales_person]
+    workspace.scope(db_session, workspace.PARTNER)
+    assert [row.prospect.id for row in await sources.replies(db_session, me.user_id, day)] == [partner_person]
+
+
+async def test_the_prospect_sequences_card_lists_the_campaigns_of_its_own_workspace(db_session):
+    from gtm.modules.sequences import views
+
+    me = await _partner_rep(db_session)
+    company = await _shared(db_session, "Shared", sales_ae=me.user_id, partner_ae=me.user_id)
+    sales_sequence = await sequence_with(db_session, me, [email_step()], name="Sales one")
+    partner_sequence = await sequence_with(db_session, me, [email_step()], name="Partner one")
+    contact = await person(db_session, me, company, "Sam", sdr_id=me.user_id)
+    first = await enrolled(db_session, me, sales_sequence, contact)
+    first.status = "stopped"
+    await db_session.flush()
+    second = await enrolled(db_session, me, partner_sequence, contact)
+    await _as_partner(db_session, second)
+
+    card = await views.prospect(db_session, me, contact)
+    assert card.current is None and [row.sequence_name for row in card.past] == ["Sales one"]
+    workspace.scope(db_session, workspace.PARTNER)
+    card = await views.prospect(db_session, me, contact)
+    assert card.current.sequence_name == "Partner one" and card.past == []
+
+
+async def test_a_reps_activity_history_keeps_to_the_workspace_it_is_read_in(api, db_session):
+    from tests.gtm.factories import add_activity, bearer, make_prospect, token_for
+
+    me = await _partner_rep(db_session)
+    sales_company = await make_account(db_session, name="Salesco", domain="salesco.example", assigned_to_id=me.user_id)
+    partner_company = await _partner_company(db_session, "Partnerco", ae=me.user_id)
+    sales_person = await make_prospect(db_session, sales_company, first_name="Sam")
+    partner_person = await make_prospect(db_session, partner_company, first_name="Pia")
+    for contact in (sales_person, partner_person):
+        await add_activity(db_session, type="call", medium="call", contact_id=contact, created_by_id=me.user_id)
+    headers = bearer(token_for(me.user_id, "ae"))
+
+    async def names(extra):
+        page = (await api.get(f"/api/v2/timeline/reps/{me.user_id}", params={"last_days": 7}, headers={**headers, **extra})).json()
+        return sorted(item["account"]["name"] for item in page["items"])
+
+    assert await names({}) == ["Salesco"]
+    assert await names({workspace.HEADER: "partner"}) == ["Partnerco"]
+
+
+async def test_a_sales_campaign_to_a_shared_companys_people_does_not_finish_a_partnerships_start_card(db_session):
+    from tests.gtm.test_gtm_partner_start_sweep import NOW as START_NOW, _open, _partner
+    from gtm.modules.outreach import campaign, partner_starts
+    from gtm.modules.sequences.models import EnrollmentRecord
+    from tests.gtm.factories import make_prospect
+
+    ae = await make_user(db_session)
+    company = await _partner(db_session, ae=ae)
+    contact = await make_prospect(db_session, company, prospect_status="ready", do_not_contact=False)
+    assert await partner_starts.sweep(db_session, START_NOW) == 1
+    sequence = await sequence_with(db_session, await rep_actor(db_session), [email_step()], name="Sales")
+    in_sales = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact, sequence_id=sequence, workspace="sales", enrolled_by=ae, sender_id=ae, enrolled_at=START_NOW, status="active")
+    db_session.add(in_sales)
+    await db_session.flush()
+
+    assert await campaign.close_done(db_session, START_NOW) == 0 and len(await _open(db_session)) == 1
+    in_sales.workspace = "partner"
+    await db_session.flush()
+    assert await campaign.close_done(db_session, START_NOW) == 1 and await _open(db_session) == []

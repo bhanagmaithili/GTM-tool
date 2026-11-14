@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, String, Text, and_, column, func, or_, select, table
+from sqlalchemy import Boolean, String, Text, and_, cast, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +44,8 @@ _deals = workspace.table(
     column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"),
     column("company_id", UUID), column("stage", String), column("pipeline_type", String),
 )  # fmt: skip
+_draft_rows = table("outreach_draft", column("id", UUID), column("workspace", String))
+_enrollment_rows = table("enrollments", column("contact_id", UUID), column("workspace", String), column("enrolled_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table(
     "meetings",
@@ -259,12 +261,17 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     """
     act = _activities
     event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
+    # A reply belongs to the workspace of the campaign it answers: its draft's, else the person's latest campaign. One to a Sales campaign on a shared
+    # company isn't on Partnerships' My day, nor the reverse (A7, 14 Nov). A reply to no campaign at all stays with the account's owners as before.
+    sent = select(_draft_rows.c.workspace).where(cast(_draft_rows.c.id, String) == act.c.metadata["draft_id"].astext).scalar_subquery()
+    latest = select(_enrollment_rows.c.workspace).where(_enrollment_rows.c.contact_id == contacts.c.id).order_by(_enrollment_rows.c.enrolled_at.desc()).limit(1).scalar_subquery()
+    campaign = func.coalesce(sent, latest)
     rows = (
         await session.execute(
             select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.email_message_id, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
             # Only replies on email you're on (gtm.modules.mailboxes.privacy).
-            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True),
+            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True), or_(campaign.is_(None), campaign == workspace.current()),
                    privacy.emails_seen(act, await privacy.viewer(session, me)))
             .order_by(act.c.created_at.desc())
             .limit(40)

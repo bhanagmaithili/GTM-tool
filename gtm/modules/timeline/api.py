@@ -60,7 +60,7 @@ _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
     column("scheduled_at"), column("created_at"), column("status", String), column("meeting_type", String),
     column("ai_summary", Text), column("owner_user_id", UUID), column("synced_by_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
-    column("external_source", String), column("is_internal"), column("manually_linked", Boolean),
+    column("external_source", String), column("is_internal"), column("manually_linked", Boolean), column("workspace", String),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
