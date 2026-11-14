@@ -17,6 +17,7 @@ vi.mock("@/shared/api/generated/analytics/analytics", () => ({
 }));
 vi.mock("@/shared/api/legacyDrilldowns", () => ({ activityRows: h.rows }));
 vi.mock("./CampaignCard", () => ({ CampaignCard: () => null }));
+vi.mock("../campaigns/CampaignsTab", () => ({ CampaignsTab: () => null }));
 
 const person = (id: string, name: string, role: string, numbers: Record<string, number> = {}) => ({
   id, name, role, reached: 0, responded: 0, positive: 0, negative: 0, calls: 0, connected: 0, emails: 0, linkedin: 0, accepted: 0, meetings: 0, new_meetings: 0, booked: 0, demos: 0, qualified: 0, overdue: 0, drafts: 0, ...numbers,

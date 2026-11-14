@@ -69,10 +69,15 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Review & send", icon: ClipboardCheck, to: "/review-send", badge: "review" },
       { label: "Sequences", icon: Repeat, to: "/sequences" },
-      // The collateral reps share with buyers belongs with the outreach it goes into, not with the numbers.
+      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
+    ],
+  },
+  {
+    // What reps pull up to share with buyers or to quote from; it sits between the outreach and the numbers.
+    label: "Tools",
+    items: [
       { label: "Data room", icon: Database, to: "/data-room" },
       { label: "Pricing", icon: Calculator, to: "/pricing" },
-      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
     ],
   },
   {

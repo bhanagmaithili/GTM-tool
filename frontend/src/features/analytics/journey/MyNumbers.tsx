@@ -15,11 +15,14 @@ import { stageLabel } from "../labels";
 import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { drillLink } from "./drillFilter";
 import { MineActivityList } from "./MineActivityList";
+import { CampaignsTab } from "../campaigns/CampaignsTab";
 import { CardTitle } from "./CardTitle";
 import { FunnelRows } from "./FunnelRows";
 import { MomentumBar } from "./MomentumBar";
 
 const WEEK = 7;
+const LISTS = ["calls", "emails", "linkedin_connects", "linkedin_messages"] as const;
+type ListKind = (typeof LISTS)[number];
 
 /** One rep's own page: what they did, what came back, what's waiting on them, and where their deals stand. Nobody else's numbers. */
 export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNode }) {
@@ -28,13 +31,14 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
   if (mine.isLoading) return <Skeleton className="h-96" />;
   if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
   const d = mine.data;
-  const me = d.activity;
+  const me = { ...d.activity, linkedin_connects: d.activity.linkedin_connects ?? 0, linkedin_messages: d.activity.linkedin_messages ?? 0 };
   const ae = d.role === "ae";
   // Targets are weekly, so they only sit beside a week's numbers.
   // Calls and emails open their list under the tiles, from the link's ?list=, so it can be shared.
-  const list = params.get("list") === "calls" || params.get("list") === "emails" ? (params.get("list") as "calls" | "emails") : null;
+  const asked = params.get("list");
+  const list = LISTS.includes(asked as ListKind) ? (asked as ListKind) : null;
   const connected = params.get("connected") === "1";
-  const openList = (kind: "calls" | "emails" | null, onlyConnected = false) =>
+  const openList = (kind: ListKind | null, onlyConnected = false) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -60,10 +64,12 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
         </div>
       ) : null}
       {bar ? <div className="-mx-4 md:-mx-6">{bar}</div> : null}
-      <div className={cn("grid grid-cols-2 gap-3", ae ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5")}>
+      <div className={cn("grid grid-cols-2 gap-3", "lg:grid-cols-4")}>
         <StatTile label="People reached" to={drillLink("people_reached", scope, me.reached)} value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} hint="People on your accounts that you called, emailed or messaged on LinkedIn in the period." />
         <StatTile label="Calls" splitLinks onOpen={me.calls > 0 ? () => openList(list === "calls" && !connected ? null : "calls") : undefined} value={formatNumber(me.calls)} detail={me.connected > 0 ? <button type="button" className={linkClass} onClick={(event) => { event.stopPropagation(); openList(list === "calls" && connected ? null : "calls", true); }}>{formatNumber(me.connected)} connected</button> : "0 connected"} hint="Calls you made in the period; connected ones are the calls someone answered." />
         <StatTile label="Emails" onOpen={me.emails > 0 ? () => openList(list === "emails" ? null : "emails") : undefined} value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} hint="Emails you sent in the period, manual and from campaigns." />
+        <StatTile label="LinkedIn connects" onOpen={me.linkedin_connects > 0 ? () => openList(list === "linkedin_connects" ? null : "linkedin_connects") : undefined} value={formatNumber(me.linkedin_connects)} detail={`${formatNumber(me.accepted)} accepted`} hint="LinkedIn connection requests you sent in the period: sent by the Watchtower extension or marked sent by you. Accepted is what the log says came back." />
+        <StatTile label="LinkedIn messages" onOpen={me.linkedin_messages > 0 ? () => openList(list === "linkedin_messages" ? null : "linkedin_messages") : undefined} value={formatNumber(me.linkedin_messages)} hint="LinkedIn messages you sent in the period, same sources as connection requests. A reply that came in is not counted here." />
         <StatTile label="Responded" splitLinks to={drillLink("people_responded", scope, me.responded)} value={formatNumber(me.responded)} detail={<>{drillLink("people_positive", scope, me.positive) ? <Link to={drillLink("people_positive", scope, me.positive) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.positive} positive</Link> : `${me.positive} positive`}{" · "}{drillLink("people_negative", scope, me.negative) ? <Link to={drillLink("people_negative", scope, me.negative) ?? ""} className={linkClass} onClick={(event) => event.stopPropagation()}>{me.negative} negative</Link> : `${me.negative} negative`}</>} hint="People who answered you in the period: a connected call or an email back. LinkedIn replies are not recorded yet." />
         {ae ? (
           <>
@@ -75,6 +81,10 @@ export function MyNumbers({ scope, bar }: { scope: AnalyticsScope; bar?: ReactNo
         )}
       </div>
       {list ? <MineActivityList kind={list} scope={scope} connected={connected && list === "calls"} onClose={() => openList(null)} /> : null}
+      <section aria-label="Your outreach" className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold text-fg">Your outreach · {scopeLabel(scope)}</h2>
+        <CampaignsTab scope={scope} />
+      </section>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="min-w-0">
           <CardHeader title={<CardTitle icon={<Route aria-hidden className="size-4 text-fg-muted" />}>Your accounts · {scopeLabel(scope)}</CardTitle>} />

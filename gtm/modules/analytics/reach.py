@@ -30,7 +30,7 @@ class Event:
     """One call or email behind a count, kept for the person ``load(keep=...)`` names, so a count and the list behind it are one pass."""
 
     at: datetime
-    channel: str  # "call" or "email"
+    channel: str  # "call", "email", "linkedin_connect" or "linkedin_message"
     contact_id: uuid.UUID | None
     deal_id: uuid.UUID | None
     person: str | None = None
@@ -47,6 +47,9 @@ class Work:
     voicemails: int = 0
     emails: int = 0
     linkedin: int = 0
+    # The same LinkedIn touches split: connection requests sent, and every other LinkedIn message. linkedin == connects + messages.
+    connects: int = 0
+    messages: int = 0
     accepted: int = 0
     reached: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
@@ -84,6 +87,7 @@ class Reach:
                 continue
             total.calls, total.connected = total.calls + work.calls, total.connected + work.connected
             total.emails, total.linkedin, total.accepted = total.emails + work.emails, total.linkedin + work.linkedin, total.accepted + work.accepted
+            total.connects, total.messages = total.connects + work.connects, total.messages + work.messages
             total.reached |= work.reached
             total.responded |= work.responded
         return total
@@ -129,7 +133,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
-        select(touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"))
+        select(touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"))
         .where(channel == "linkedin", touches.c.created_at >= start, touches.c.created_at < end)
     )  # fmt: skip
     for row in logged.all():
@@ -137,13 +141,19 @@ async def load(session: AsyncSession, start: datetime, end: datetime, stages: St
             continue
         # An old log with nobody on it is the person's owner's.
         person = known.get(row.contact_id) if row.contact_id else None
-        work = by_rep[row.created_by_id or (person.ae or person.sdr if person else None)]
+        rep = row.created_by_id or (person.ae or person.sdr if person else None)
+        work = by_rep[rep]
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
             if row.contact_id in known:
                 work.reached.add(row.contact_id)
                 work.responded.add(row.contact_id)
             continue
         work.linkedin += 1
+        connect = row.event == "linkedin_connect"
+        work.connects += connect
+        work.messages += not connect
+        if rep is not None and rep == keep:
+            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message"))
         work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
         if row.contact_id in known:
             work.reached.add(row.contact_id)

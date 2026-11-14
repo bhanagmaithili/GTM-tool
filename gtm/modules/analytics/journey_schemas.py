@@ -216,6 +216,8 @@ class RepActivity(BaseModel):
     connected: int
     emails: int
     linkedin: int
+    linkedin_connects: int = Field(0, description="LinkedIn connection requests sent (Watchtower-confirmed or marked sent by the rep). Part of linkedin.")
+    linkedin_messages: int = Field(0, description="LinkedIn messages sent after a connection, same sources. Part of linkedin.")
     accepted: int
     voicemails: int = Field(0, description="Calls logged with the outcome Left a voicemail. They are also in calls.")
     whatsapp: int = Field(0, description="WhatsApp touches the rep logged or marked sent. By hand, not checked, no target.")

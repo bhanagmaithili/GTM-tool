@@ -153,3 +153,25 @@ async def test_the_activity_endpoints_take_a_search_a_channel_and_a_page(api, db
     firm = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", q="first co")
     assert 0 < firm["total"] < everything["total"] and firm["all_total"] == everything["all_total"] and {i["account"] for i in firm["items"]} == {"First Co"}
     assert (await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", channel="email"))["total"] == 0
+
+
+async def test_linkedin_connects_and_messages_are_counted_apart_and_each_opens_its_list(api, db_session):
+    w = await _world(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Li Co", sdr_id=w["sdr_id"], sdr_assigned_at=now - RECENT, prospected_at=now - RECENT)
+    people = [await make_prospect(db_session, account, sdr_id=w["sdr_id"], email=f"li{i}.{uuid.uuid4().hex[:6]}@li.example") for i in range(3)]
+    sent = dict(type="linkedin", medium="linkedin", source="manual", created_by_id=w["sdr_id"], created_at=now - RECENT)
+    await add_activity(db_session, **sent, contact_id=people[0], content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db_session, **sent, contact_id=people[1], content="Hi", metadata={"event": "linkedin_connect"})
+    await add_activity(db_session, **sent, contact_id=people[2], content="Thanks for connecting", metadata={"event": "linkedin_message"})
+    await db_session.commit()
+    body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
+    me = body["activity"]
+    assert (me["linkedin_connects"], me["linkedin_messages"], me["linkedin"]) == (2, 1, 3)
+    for kind, count in (("linkedin_connects", 2), ("linkedin_messages", 1)):
+        listed = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind=kind)
+        assert listed["total"] == len(listed["items"]) == count, kind
+        assert {item["channel"] for item in listed["items"]} == {"linkedin"}
+    team = await _get(api, "/api/v2/analytics/activity", w["admin"])
+    row = next(r for r in team["sdrs"] if r["id"] == str(w["sdr_id"]))
+    assert (row["linkedin_connects"], row["linkedin_messages"]) == (2, 1)

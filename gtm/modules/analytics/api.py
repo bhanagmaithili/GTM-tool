@@ -191,11 +191,11 @@ async def get_analytics_partners(
 
 @router.get("/mine/activity-rows", response_model=QuotaActivityRows)
 async def get_analytics_mine_activity(
-    session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails"], user_id: uuid.UUID | None = None, connected: bool = False,
+    session: DbSession, s: InScope, actor: CurrentActor, kind: Literal["calls", "emails", "linkedin_connects", "linkedin_messages"], user_id: uuid.UUID | None = None, connected: bool = False,
     q: str | None = Query(None, max_length=100, description="Search a person's name or company."), channel: Literal["email", "linkedin", "call", "other"] | None = None,
     offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200),
 ) -> QuotaActivityRows:  # fmt: skip
-    """The calls or emails behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number)."""
+    """The calls, emails or LinkedIn touches behind a tile on My numbers, newest first (the first 200; ``total`` is the tile's number)."""
     return await drill_links.activity_rows(session, actor, kind, user_id, s.window, connected=connected, q=q, channel=channel, offset=offset, limit=limit)
 
 

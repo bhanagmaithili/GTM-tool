@@ -18,6 +18,10 @@ export interface RepActivity {
   /** iMessage steps the rep marked sent. By hand, not checked, no target. */
   imessage?: number;
   linkedin: number;
+  /** LinkedIn connection requests sent (Watchtower-confirmed or marked sent by the rep). Part of linkedin. */
+  linkedin_connects?: number;
+  /** LinkedIn messages sent after a connection, same sources. Part of linkedin. */
+  linkedin_messages?: number;
   meetings: number;
   name: string;
   negative: number;
