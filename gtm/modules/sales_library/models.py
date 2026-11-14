@@ -33,6 +33,14 @@ class LibrarySettingsRecord(Base):
     templates_doc: Mapped[str | None] = mapped_column(Text)
     templates_export_pending: Mapped[bool] = mapped_column(Boolean, default=False)
     templates_exported_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The Partnerships Data room folder (migration 526). Blank means the folder sync is off.
+    partner_folder_link: Mapped[str | None] = mapped_column(Text)
+    partner_folder_reader_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    partner_folder_sync_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
+    partner_folder_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    partner_folder_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    partner_folder_error: Mapped[str | None] = mapped_column(Text)
+    partner_folder_summary: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

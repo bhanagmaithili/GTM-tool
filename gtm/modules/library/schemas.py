@@ -11,6 +11,8 @@ from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
+Scope = Literal["sales", "partner", "shared"]
+Motion = Literal["M1", "M2", "M3", "M4", "M5"]
 Kind = Literal["doc", "slides", "sheet", "form", "pdf", "video", "folder", "file", "link"]
 
 
@@ -27,6 +29,9 @@ class LibraryItem(BaseModel):
     tags: list[str]
     internal: bool = Field(description="Kept out of anything sent to a customer.")
     pinned: bool
+    scope: Scope = Field(description="Who sees it: Sales, Partnerships, or both (shared).")
+    motion: Motion | None = Field(description="The motion it is for. M3 and M5 are Partnerships', the others Sales'.")
+    from_drive: bool = Field(description="Made by the Partnerships folder sync rather than pasted by a person.")
     uses: int = Field(description="Times it was opened or its link copied.")
     last_used_at: UtcDatetime | None
     created_by: PersonRef | None
@@ -58,6 +63,8 @@ class ItemFields(BaseModel):
     internal: bool | None = None
     pinned: bool | None = None
     thumbnail_url: str | None = Field(None, max_length=2000)
+    scope: Scope | None = Field(None, description="Who sees it. A motion, when set, decides the side instead.")
+    motion: Motion | None = Field(None, description="Send null to clear it.")
 
     @field_validator("url")
     @classmethod

@@ -6,7 +6,9 @@
  */
 import type { ItemCreateDescription } from './itemCreateDescription';
 import type { ItemCreateInternal } from './itemCreateInternal';
+import type { ItemCreateMotion } from './itemCreateMotion';
 import type { ItemCreatePinned } from './itemCreatePinned';
+import type { ItemCreateScope } from './itemCreateScope';
 import type { ItemCreateStages } from './itemCreateStages';
 import type { ItemCreateTags } from './itemCreateTags';
 import type { ItemCreateThumbnailUrl } from './itemCreateThumbnailUrl';
@@ -16,7 +18,11 @@ export interface ItemCreate {
   category: string;
   description?: ItemCreateDescription;
   internal?: ItemCreateInternal;
+  /** Send null to clear it. */
+  motion?: ItemCreateMotion;
   pinned?: ItemCreatePinned;
+  /** Who sees it. A motion, when set, decides the side instead. */
+  scope?: ItemCreateScope;
   stages?: ItemCreateStages;
   tags?: ItemCreateTags;
   thumbnail_url?: ItemCreateThumbnailUrl;

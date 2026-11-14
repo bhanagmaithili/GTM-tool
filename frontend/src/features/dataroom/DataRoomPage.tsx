@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import type { LibraryItem } from "@/shared/api/generated/model";
 import { useNow } from "@/shared/lib/useNow";
+import { useMe } from "@/shared/session/me";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { Button, Dialog, EmptyState, ErrorState, IconMark, Page, PageHeader, Tabs, TabsList, TabsTrigger } from "@/shared/ui";
 import { ALL, counts, inTab, PLAYBOOK, refine, sortItems } from "./filters";
 import type { ItemHandlers } from "./ItemActions";
@@ -25,14 +27,19 @@ export default function DataRoomPage() {
   const { query, items, categories, stages, labels } = useLibrary();
   const actions = useLibraryActions();
   const playbook = usePlaybook();
-  const { view, update, previewId, setPreviewId, anchor, showPlaybook } = useDataRoomView(categories);
+  const partner = usePageWorkspace() === "partner";
+  const { data: me } = useMe();
+  const { view: remembered, update, previewId, setPreviewId, anchor, showPlaybook } = useDataRoomView(categories);
+  // The sales playbook, Zippy's reading and the sales pipeline's stages are Sales'; Partnerships opens on the items.
+  const view = partner && remembered.tab === PLAYBOOK ? { ...remembered, tab: ALL } : remembered;
+  const canShare = Boolean(me?.workspaces?.includes("partner"));
   const [editing, setEditing] = useState<LibraryItem | "new" | null>(null);
   const [removing, setRemoving] = useState<LibraryItem | null>(null);
 
   const refined = refine(items, view, labels);
   const perTab = counts(refined);
   const shown = sortItems(inTab(refined, view.tab), view.sort);
-  const matches = playbook.status === "ok" ? playbookMatches(playbook.links, view.q) : [];
+  const matches = !partner && playbook.status === "ok" ? playbookMatches(playbook.links, view.q) : [];
   const preview = previewId ? (items.find((item) => item.id === previewId) ?? null) : null;
   const category = categories.find((option) => option.value === view.tab);
   const filtering = Boolean(view.q || view.stages.length || view.audience !== "all");
@@ -63,7 +70,7 @@ export default function DataRoomPage() {
       : { title: "Nothing in the Data room yet", description: "Add the decks, docs and videos the team sends most, and file them by deal stage.", action: null };
 
   return (
-    <Page>
+    <Page data-tour="data-room-page">
       <PageHeader
         icon={
           <IconMark>
@@ -71,7 +78,7 @@ export default function DataRoomPage() {
           </IconMark>
         }
         title="Data room"
-        description="Decks, docs, videos and recordings for every stage, with the sales playbook beside them."
+        description={partner ? "Collateral for partners, and what Sales shares with you." : "Decks, docs, videos and recordings for every stage, with the sales playbook beside them."}
         actions={
           <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
             <Plus /> Add
@@ -88,17 +95,19 @@ export default function DataRoomPage() {
               {option.label} <Count n={perTab[option.value]} />
             </TabsTrigger>
           ))}
-          <TabsTrigger value={PLAYBOOK}>
-            <BookOpen className="size-3.5" /> Sales playbook
-          </TabsTrigger>
+          {partner ? null : (
+            <TabsTrigger value={PLAYBOOK}>
+              <BookOpen className="size-3.5" /> Sales playbook
+            </TabsTrigger>
+          )}
         </TabsList>
       </Tabs>
-      <LibraryToolbar view={view} update={update} stages={stages} showFilters={view.tab !== PLAYBOOK || Boolean(view.q)} />
+      <LibraryToolbar view={view} update={update} stages={partner ? [] : stages} showFilters={view.tab !== PLAYBOOK || Boolean(view.q)} />
       {view.tab === PLAYBOOK && !view.q ? (
         <Playbook playbook={playbook} anchor={anchor} />
       ) : (
         <div className="flex flex-col gap-5 px-4 py-4 md:px-6">
-          {view.tab === ALL && !view.q ? <ZippyReads /> : null}
+          {view.tab === ALL && !view.q && !partner ? <ZippyReads /> : null}
           {category?.hint && !view.q ? <p className="-mb-1 text-sm text-fg-muted">{category.hint}</p> : null}
           {query.isLoading ? (
             <GridSkeleton />
@@ -117,7 +126,9 @@ export default function DataRoomPage() {
         <ItemForm
           item={editing === "new" ? null : editing}
           categories={categories}
-          stages={stages}
+          stages={partner ? [] : stages}
+          canShare={canShare}
+          workspace={partner ? "partner" : "sales"}
           fallback={{ category: category?.value ?? null, stages: view.stages }}
           save={actions.save}
           onClose={() => setEditing(null)}

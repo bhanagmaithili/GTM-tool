@@ -26,8 +26,9 @@ export function ItemCard({ item, labels, now, on }: { item: LibraryItem; labels:
           </div>
           <h3 className="line-clamp-2 text-sm font-medium text-fg">{item.title}</h3>
           {item.description ? <p className="line-clamp-2 text-xs text-fg-muted">{item.description}</p> : null}
-          {item.internal || item.stages.length ? (
+          {item.internal || item.stages.length || item.scope !== "sales" ? (
             <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              {item.scope === "partner" ? <Badge tone="accent">Partnerships</Badge> : item.scope === "shared" ? <Badge tone="neutral">Both</Badge> : null}
               {item.internal ? <Badge tone="warning">Internal</Badge> : null}
               {item.stages.slice(0, 2).map((stage) => (
                 <Tag key={stage} color="gray">

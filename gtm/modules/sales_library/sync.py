@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_workspace import GoogleError, Workspace, checkable, file_id_of
-from gtm.modules.sales_library import parsing
+from gtm.modules.sales_library import parsing, partner_folder
 from gtm.modules.sales_library.models import LibraryItemRecord, LibraryLogRecord, LibrarySettingsRecord, ProofPointRecord, RoiInputRecord
 
 logger = logging.getLogger(__name__)
@@ -198,6 +198,23 @@ async def check_all_links(session: AsyncSession, google: Workspace, now: datetim
     return broken
 
 
+async def _partner_folder(session: AsyncSession, google: Workspace, settings: LibrarySettingsRecord, now: datetime) -> dict[str, Any]:
+    """The Partnerships Data room folder, when one is set: what's asked for now, else an hourly look. No link, no work."""
+    if not settings.partner_folder_link:
+        return {}
+    asked = settings.partner_folder_sync_requested_at is not None
+    if not asked and settings.partner_folder_checked_at is not None and now - settings.partner_folder_checked_at < HOURLY:
+        return {}
+    settings.partner_folder_sync_requested_at = None
+    try:
+        result = await partner_folder.sync_folder(session, google, settings, now)
+    except GoogleError as error:
+        settings.partner_folder_error = str(error)
+        result = {"error": str(error)}
+    await session.commit()
+    return {"partner_folder": result}
+
+
 async def tick(session: AsyncSession, google: Workspace, now: datetime) -> dict[str, Any]:
     """What's asked for now, an hourly look for changes, and the weekly look at every link."""
     settings = await settings_of(session)
@@ -217,6 +234,7 @@ async def tick(session: AsyncSession, google: Workspace, now: datetime) -> dict[
         await session.commit()
         if changed:
             done["sync"] = await sync(session, google, now)
+    done.update(await _partner_folder(session, google, settings, now))
     if settings.reader_id is not None and (settings.last_link_check_at is None or now - settings.last_link_check_at >= WEEKLY):
         done["links_broken"] = await check_all_links(session, google, now)
     return done

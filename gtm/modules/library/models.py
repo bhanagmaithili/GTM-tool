@@ -27,6 +27,13 @@ class LibraryItemRecord(Base):
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     uses: Mapped[int] = mapped_column(Integer, default=0)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who sees it: 'sales', 'partner' or 'shared' (migration 526). A motion decides the side; see library/scope.py.
+    scope: Mapped[str] = mapped_column(String(8), default="sales", server_default="sales")
+    motion: Mapped[str | None] = mapped_column(String(8))
+    # 'drive' for items the Partnerships folder sync made; null for links people pasted.
+    source: Mapped[str | None] = mapped_column(String(16))
+    drive_file_id: Mapped[str | None] = mapped_column(Text)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     # Naive UTC, as the classic app writes them.
     created_at: Mapped[datetime] = mapped_column(DateTime)

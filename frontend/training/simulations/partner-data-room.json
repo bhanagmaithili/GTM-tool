@@ -1,0 +1,45 @@
+{
+  "id": "partner-data-room",
+  "title": "The Data room in Partnerships",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.3"
+  ],
+  "release": "v5.22-p-dataroom",
+  "version": "v5.22-p-dataroom",
+  "duration_min": 1,
+  "sandbox": "partner_data_room_v1",
+  "routes": [
+    "/partners/data-room"
+  ],
+  "summary": "Partnerships has its own Data room: partner collateral and what Sales shares with you.",
+  "learned": [
+    "Where the Data room is in Partnerships",
+    "What the Partnerships and Both badges mean"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/data-room",
+      "target": "nav-partners-data-room",
+      "text": "The Data room is now in the Partnerships menu, under Tools. It is the same page Sales uses.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "data-room-page",
+      "text": "You see the partner collateral, tagged Partnerships, and the items Sales shares with you, tagged Both. Sales' own collateral and the sales playbook are not here. Open a card to preview it, or copy its link.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "data-room-page",
+      "text": "Add puts a new item on the Partnerships side. If the Partnerships Drive folder is connected, its files appear here on their own, filed by subfolder.",
+      "action": "next"
+    }
+  ]
+}

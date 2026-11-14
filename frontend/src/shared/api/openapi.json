@@ -25323,6 +25323,25 @@
             ],
             "title": "Internal"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send null to clear it.",
+            "title": "Motion"
+          },
           "pinned": {
             "anyOf": [
               {
@@ -25333,6 +25352,23 @@
               }
             ],
             "title": "Pinned"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partner",
+                  "shared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sees it. A motion, when set, decides the side instead.",
+            "title": "Scope"
           },
           "stages": {
             "anyOf": [
@@ -25434,6 +25470,25 @@
             ],
             "title": "Internal"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send null to clear it.",
+            "title": "Motion"
+          },
           "pinned": {
             "anyOf": [
               {
@@ -25444,6 +25499,23 @@
               }
             ],
             "title": "Pinned"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partner",
+                  "shared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sees it. A motion, when set, decides the side instead.",
+            "title": "Scope"
           },
           "stages": {
             "anyOf": [
@@ -27426,6 +27498,11 @@
             ],
             "title": "Description"
           },
+          "from_drive": {
+            "description": "Made by the Partnerships folder sync rather than pasted by a person.",
+            "title": "From Drive",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -27463,6 +27540,25 @@
             ],
             "title": "Last Used At"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The motion it is for. M3 and M5 are Partnerships', the others Sales'.",
+            "title": "Motion"
+          },
           "pinned": {
             "title": "Pinned",
             "type": "boolean"
@@ -27478,6 +27574,16 @@
             ],
             "description": "The embeddable form of the link, or null when it can't be shown in the page.",
             "title": "Preview Url"
+          },
+          "scope": {
+            "description": "Who sees it: Sales, Partnerships, or both (shared).",
+            "enum": [
+              "sales",
+              "partner",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
           },
           "stages": {
             "description": "Pipeline stage ids the item is for.",
@@ -27539,6 +27645,9 @@
           "tags",
           "internal",
           "pinned",
+          "scope",
+          "motion",
+          "from_drive",
           "uses",
           "last_used_at",
           "created_by",
@@ -27713,6 +27822,9 @@
             "title": "Master Link",
             "type": "string"
           },
+          "partner_folder": {
+            "$ref": "#/components/schemas/PartnerFolder"
+          },
           "proof_points": {
             "items": {
               "$ref": "#/components/schemas/ProofRow"
@@ -27780,7 +27892,8 @@
           "roi_inputs",
           "broken",
           "broken_proof",
-          "log"
+          "log",
+          "partner_folder"
         ],
         "title": "LibraryPage",
         "type": "object"
@@ -35922,6 +36035,112 @@
           "ae"
         ],
         "title": "PartnerDealRef",
+        "type": "object"
+      },
+      "PartnerFolder": {
+        "description": "The Partnerships Data room folder. A blank link means the folder sync is off.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "items": {
+            "description": "Items the folder has made that people can see now.",
+            "title": "Items",
+            "type": "integer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
+          "sync_pending": {
+            "title": "Sync Pending",
+            "type": "boolean"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          }
+        },
+        "required": [
+          "link",
+          "reader",
+          "sync_pending",
+          "synced_at",
+          "checked_at",
+          "error",
+          "summary",
+          "items"
+        ],
+        "title": "PartnerFolder",
+        "type": "object"
+      },
+      "PartnerFolderChange": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Google Drive folder link or ID. Blank turns the sync off.",
+            "title": "Link"
+          }
+        },
+        "title": "PartnerFolderChange",
         "type": "object"
       },
       "PartnerImportDryRun": {
@@ -91938,6 +92157,70 @@
           }
         },
         "summary": "Save My Template",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-library/partner-folder": {
+      "put": {
+        "description": "Set the Partnerships Data room folder, or clear it (blank) to turn that sync off. Starts blank.",
+        "operationId": "change_partner_folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerFolderChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Partner Folder",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-library/partner-folder/sync": {
+      "post": {
+        "description": "Sync now for the Partnerships folder: the worker reads it within a minute, with your Google access.",
+        "operationId": "sync_partner_folder",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Partner Folder",
         "tags": [
           "sales-library"
         ]

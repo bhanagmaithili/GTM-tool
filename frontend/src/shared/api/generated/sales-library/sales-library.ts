@@ -29,6 +29,7 @@ import type {
   HTTPValidationError,
   LibraryChange,
   LibraryPage,
+  PartnerFolderChange,
   TemplateChange,
   TemplatesPage
 } from '.././model';
@@ -553,6 +554,149 @@ export const useSaveMyTemplate = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveMyTemplateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Set the Partnerships Data room folder, or clear it (blank) to turn that sync off. Starts blank.
+ * @summary Change Partner Folder
+ */
+export const getChangePartnerFolderUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-library/partner-folder`
+}
+
+export const changePartnerFolder = async (partnerFolderChange: PartnerFolderChange, options?: RequestInit): Promise<LibraryPage> => {
+  
+  return apiFetch<LibraryPage>(getChangePartnerFolderUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerFolderChange,)
+  }
+);}
+
+
+
+
+export const getChangePartnerFolderMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePartnerFolder>>, TError,{data: PartnerFolderChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changePartnerFolder>>, TError,{data: PartnerFolderChange}, TContext> => {
+
+const mutationKey = ['changePartnerFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changePartnerFolder>>, {data: PartnerFolderChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changePartnerFolder(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangePartnerFolderMutationResult = NonNullable<Awaited<ReturnType<typeof changePartnerFolder>>>
+    export type ChangePartnerFolderMutationBody = PartnerFolderChange
+    export type ChangePartnerFolderMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Partner Folder
+ */
+export const useChangePartnerFolder = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePartnerFolder>>, TError,{data: PartnerFolderChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changePartnerFolder>>,
+        TError,
+        {data: PartnerFolderChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangePartnerFolderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Sync now for the Partnerships folder: the worker reads it within a minute, with your Google access.
+ * @summary Sync Partner Folder
+ */
+export const getSyncPartnerFolderUrl = () => {
+
+
+  
+
+  return `/api/v2/sales-library/partner-folder/sync`
+}
+
+export const syncPartnerFolder = async ( options?: RequestInit): Promise<LibraryPage> => {
+  
+  return apiFetch<LibraryPage>(getSyncPartnerFolderUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSyncPartnerFolderMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncPartnerFolder>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncPartnerFolder>>, TError,void, TContext> => {
+
+const mutationKey = ['syncPartnerFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncPartnerFolder>>, void> = () => {
+          
+
+          return  syncPartnerFolder(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncPartnerFolderMutationResult = NonNullable<Awaited<ReturnType<typeof syncPartnerFolder>>>
+    
+    export type SyncPartnerFolderMutationError = unknown
+
+    /**
+ * @summary Sync Partner Folder
+ */
+export const useSyncPartnerFolder = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncPartnerFolder>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof syncPartnerFolder>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getSyncPartnerFolderMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

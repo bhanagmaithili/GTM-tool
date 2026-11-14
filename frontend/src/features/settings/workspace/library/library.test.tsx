@@ -6,11 +6,11 @@ import { PromptLibrary } from "../prompts/PromptLibrary";
 import { BeaconFactsSection } from "./BeaconFactsSection";
 import { SalesLibrarySection } from "./SalesLibrarySection";
 
-const api = vi.hoisted(() => ({ library: null as unknown, facts: null as unknown, prompts: null as unknown, flowcharts: null as unknown, sync: vi.fn(), change: vi.fn(), saveFacts: vi.fn(), saveVersion: vi.fn(), activate: vi.fn() }));
+const api = vi.hoisted(() => ({ library: null as unknown, facts: null as unknown, prompts: null as unknown, flowcharts: null as unknown, sync: vi.fn(), change: vi.fn(), folder: vi.fn(), folderSync: vi.fn(), saveFacts: vi.fn(), saveVersion: vi.fn(), activate: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 vi.mock("@/shared/api/generated/sales-library/sales-library", () => ({
-  useGetSalesLibrary: () => ({ data: api.library, isLoading: false, error: null }), getGetSalesLibraryQueryKey: () => ["library"], syncSalesLibrary: api.sync, changeSalesLibrary: api.change,
+  useGetSalesLibrary: () => ({ data: api.library, isLoading: false, error: null }), getGetSalesLibraryQueryKey: () => ["library"], syncSalesLibrary: api.sync, changeSalesLibrary: api.change, changePartnerFolder: api.folder, syncPartnerFolder: api.folderSync,
   useGetBeaconFacts: () => ({ data: api.facts, isLoading: false, error: null }), getGetBeaconFactsQueryKey: () => ["facts"], saveBeaconFacts: api.saveFacts,
 })); // prettier-ignore
 vi.mock("@/shared/api/generated/prompts/prompts", () => ({ useGetPromptFlowcharts: () => ({ data: api.flowcharts, isLoading: false, error: null }), useGetPromptLibrary: () => ({ data: api.prompts, isLoading: false, error: null }), getGetPromptLibraryQueryKey: () => ["prompts"], savePromptVersion: api.saveVersion, activatePromptVersion: api.activate }));
@@ -24,6 +24,7 @@ beforeEach(() => {
   api.library = {
     can_edit: true, master_link: "https://docs.google.com/spreadsheets/d/master", templates_doc: null, reader: null, sync_pending: false, last_sync_at: "2026-11-03T16:00:00Z", last_sync_by: { id: "u1", name: "Annie" }, last_summary: { added: ["New one"], changed: [], removed: ["Old one"] }, last_error: null, last_checked_at: null, last_link_check_at: null, templates_exported_at: null,
     items: [row], proof_points: [proof], roi_inputs: 12, broken: [{ ...row, id: "r2", name: "ROI Survey", link_ok: false, usable: false }], broken_proof: [], log: [{ id: "l1", kind: "link", by: { id: "u1", name: "Annie" }, old_link: "a", new_link: "b", summary: {}, at: "2026-11-03T16:00:00Z" }],
+    partner_folder: { link: null, reader: null, sync_pending: false, synced_at: null, checked_at: null, error: null, summary: {}, items: 0 },
   }; // prettier-ignore
   api.facts = { can_edit: true, categories: ["security_compliance", "company"], version: 2, facts: [{ category: "security_compliance", claim: "SOC 2 Type II", source: "Profile doc" }], fx: { GBP_USD: 1.34 }, versions: [{ version: 2, note: "First claims", by: { id: "u1", name: "Annie" }, at: "2026-11-03T16:00:00Z", count: 1 }] };
   api.prompts = {
@@ -34,7 +35,7 @@ beforeEach(() => {
     ] }],
   }; // prettier-ignore
   api.flowcharts = { charts: [] };
-  for (const mock of [api.sync, api.change, api.saveFacts, api.saveVersion, api.activate]) mock.mockReset().mockResolvedValue({});
+  for (const mock of [api.sync, api.change, api.folder, api.folderSync, api.saveFacts, api.saveVersion, api.activate]) mock.mockReset().mockResolvedValue({});
 });
 
 describe("Settings → Sales Library", () => {
@@ -47,6 +48,26 @@ describe("Settings → Sales Library", () => {
     expect(screen.getByText("ROI Survey")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
     await waitFor(() => expect(api.sync).toHaveBeenCalled());
+  });
+
+  it("starts with the Partnerships folder off, and saves one when an admin pastes it", async () => {
+    api.folder.mockResolvedValue(api.library);
+    show(<SalesLibrarySection {...props} />);
+    expect(screen.getByText("Off: no folder set.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Folder/), { target: { value: " https://drive.google.com/drive/folders/1PartnersFolderXYZ " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.folder).toHaveBeenCalledWith({ link: "https://drive.google.com/drive/folders/1PartnersFolderXYZ" }));
+  });
+
+  it("says what the Partnerships folder last did, and syncs it on request", async () => {
+    api.library = { ...(api.library as object), partner_folder: { link: "https://drive.google.com/drive/folders/1PartnersFolderXYZ", reader: null, sync_pending: false, synced_at: "2026-11-14T10:00:00Z", checked_at: null, error: "Google wouldn't open the folder", summary: { added: ["Deck"], changed: [], removed: [] }, items: 1 } };
+    api.folderSync.mockResolvedValue(api.library);
+    show(<SalesLibrarySection {...props} />);
+    expect(screen.getByText(/1 items in the Data room/)).toBeInTheDocument();
+    expect(screen.getByText("Google wouldn't open the folder")).toBeInTheDocument();
+    const syncButtons = screen.getAllByRole("button", { name: "Sync now" });
+    fireEvent.click(syncButtons[1]);
+    await waitFor(() => expect(api.folderSync).toHaveBeenCalled());
   });
 
   it("saves a new master link", async () => {

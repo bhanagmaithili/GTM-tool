@@ -119,6 +119,10 @@ export const PARTNER_NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Tools",
+    items: [{ label: "Data room", icon: Database, to: "/partners/data-room" }],
+  },
+  {
     label: "Insights",
     items: [
       { label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" },

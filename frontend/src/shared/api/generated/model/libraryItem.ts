@@ -8,7 +8,9 @@ import type { LibraryItemCreatedBy } from './libraryItemCreatedBy';
 import type { LibraryItemDescription } from './libraryItemDescription';
 import type { LibraryItemKind } from './libraryItemKind';
 import type { LibraryItemLastUsedAt } from './libraryItemLastUsedAt';
+import type { LibraryItemMotion } from './libraryItemMotion';
 import type { LibraryItemPreviewUrl } from './libraryItemPreviewUrl';
+import type { LibraryItemScope } from './libraryItemScope';
 import type { LibraryItemThumbnailUrl } from './libraryItemThumbnailUrl';
 
 export interface LibraryItem {
@@ -16,14 +18,20 @@ export interface LibraryItem {
   created_at: string;
   created_by: LibraryItemCreatedBy;
   description: LibraryItemDescription;
+  /** Made by the Partnerships folder sync rather than pasted by a person. */
+  from_drive: boolean;
   id: string;
   /** Kept out of anything sent to a customer. */
   internal: boolean;
   kind: LibraryItemKind;
   last_used_at: LibraryItemLastUsedAt;
+  /** The motion it is for. M3 and M5 are Partnerships', the others Sales'. */
+  motion: LibraryItemMotion;
   pinned: boolean;
   /** The embeddable form of the link, or null when it can't be shown in the page. */
   preview_url: LibraryItemPreviewUrl;
+  /** Who sees it: Sales, Partnerships, or both (shared). */
+  scope: LibraryItemScope;
   /** Pipeline stage ids the item is for. */
   stages: string[];
   tags: string[];

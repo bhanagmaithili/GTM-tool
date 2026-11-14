@@ -10,6 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_workspace import checkable, file_id_of
+from gtm.modules.library import scope
+from gtm.modules.library.models import LibraryItemRecord as DataRoomItem
 from gtm.modules.sales_library import parsing, sync
 from gtm.modules.sales_library.models import BeaconFactsRecord, LibraryItemRecord, LibraryLogRecord, ProofPointRecord, RoiInputRecord
 from gtm.platform.auth import Actor
@@ -76,6 +78,23 @@ class LibraryLog(BaseModel):
     at: UtcDatetime
 
 
+class PartnerFolder(BaseModel):
+    """The Partnerships Data room folder. A blank link means the folder sync is off."""
+
+    link: str | None
+    reader: PersonRef | None
+    sync_pending: bool
+    synced_at: UtcDatetime | None
+    checked_at: UtcDatetime | None
+    error: str | None
+    summary: dict[str, Any]
+    items: int = Field(description="Items the folder has made that people can see now.")
+
+
+class PartnerFolderChange(BaseModel):
+    link: str | None = Field(default=None, max_length=2000, description="A Google Drive folder link or ID. Blank turns the sync off.")
+
+
 class LibraryPage(BaseModel):
     can_edit: bool
     master_link: str
@@ -95,6 +114,7 @@ class LibraryPage(BaseModel):
     broken: list[LibraryRow]
     broken_proof: list[ProofRow]
     log: list[LibraryLog]
+    partner_folder: PartnerFolder
 
 
 class LibraryChange(BaseModel):
@@ -164,7 +184,7 @@ async def page(session: AsyncSession, actor: Actor) -> LibraryPage:
     items = (await session.scalars(select(_i).order_by(_i.motion, _i.row))).all()
     proof = (await session.scalars(select(_p).where(_p.removed_at.is_(None)).order_by(_p.industry, _p.client))).all()
     log = (await session.scalars(select(LibraryLogRecord).order_by(LibraryLogRecord.created_at.desc()).limit(30))).all()
-    names = await _people(session, {settings.reader_id, settings.last_sync_by_id, *(row.by_id for row in log)})
+    names = await _people(session, {settings.reader_id, settings.partner_folder_reader_id, settings.last_sync_by_id, *(row.by_id for row in log)})
     live = [row for row in items if row.removed_at is None]
     return LibraryPage(
         can_edit=can_edit(actor), master_link=settings.master_link, templates_doc=settings.templates_doc, reader=_ref(settings.reader_id, names), sync_pending=settings.sync_requested_at is not None,
@@ -172,6 +192,11 @@ async def page(session: AsyncSession, actor: Actor) -> LibraryPage:
         last_link_check_at=settings.last_link_check_at, templates_exported_at=settings.templates_exported_at, items=[_row(row) for row in live], proof_points=[_proof(row) for row in proof],
         roi_inputs=await session.scalar(select(func.count()).select_from(RoiInputRecord)) or 0, broken=[_row(row) for row in live if _ok(row.link_ok, row.link) is False], broken_proof=[_proof(row) for row in proof if _ok(row.link_ok, row.video_link) is False],
         log=[LibraryLog(id=str(row.id), kind=row.kind, by=_ref(row.by_id, names), old_link=row.old_link, new_link=row.new_link, summary=row.summary or {}, at=row.created_at) for row in log],
+        partner_folder=PartnerFolder(
+            link=settings.partner_folder_link, reader=_ref(settings.partner_folder_reader_id, names), sync_pending=settings.partner_folder_sync_requested_at is not None,
+            synced_at=settings.partner_folder_synced_at, checked_at=settings.partner_folder_checked_at, error=settings.partner_folder_error, summary=settings.partner_folder_summary or {},
+            items=await session.scalar(select(func.count()).select_from(DataRoomItem).where(DataRoomItem.source == "drive", DataRoomItem.removed_at.is_(None))) or 0,
+        ),
     )  # fmt: skip
 
 
@@ -204,11 +229,37 @@ async def request_sync(session: AsyncSession, actor: Actor, now: datetime) -> Li
     return await page(session, actor)
 
 
+async def change_partner_folder(session: AsyncSession, actor: Actor, body: PartnerFolderChange, now: datetime) -> LibraryPage:
+    """Set, change or clear the Partnerships folder. A new folder is read at once with the editor's Google access; clearing it turns the sync off and leaves the items as they are."""
+    _require(actor)
+    link = (body.link or "").strip() or None
+    if link and file_id_of(link) is None:
+        raise Unprocessable("That isn't a Google Drive folder link or ID.")
+    settings = await sync.settings_of(session)
+    if link != settings.partner_folder_link:
+        session.add(LibraryLogRecord(kind="folder", by_id=actor.user_id, old_link=settings.partner_folder_link, new_link=link, summary={}, created_at=now))
+        settings.partner_folder_link, settings.partner_folder_error, settings.partner_folder_summary = link, None, {}
+        settings.partner_folder_reader_id = actor.user_id if link else None
+        settings.partner_folder_sync_requested_at = now if link else None
+    await session.commit()
+    return await page(session, actor)
+
+
+async def request_partner_folder_sync(session: AsyncSession, actor: Actor, now: datetime) -> LibraryPage:
+    _require(actor)
+    settings = await sync.settings_of(session)
+    if not settings.partner_folder_link:
+        raise Unprocessable("Paste the Partnerships folder first.")
+    settings.partner_folder_sync_requested_at, settings.partner_folder_reader_id = now, actor.user_id
+    await session.commit()
+    return await page(session, actor)
+
+
 # What goes to a run (spec 33.15 and 33.16).
 
 
 # Partnerships' collateral (46.10): the sheet's tab for M3 and M5, or the one named Partners.
-PARTNER_MOTIONS = ("M3", "M5")
+PARTNER_MOTIONS = scope.PARTNER_MOTIONS
 
 
 async def for_run(session: AsyncSession, motion: str | None, *, partner: bool = False) -> list[dict[str, Any]]:

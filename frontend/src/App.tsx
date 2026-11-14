@@ -228,6 +228,7 @@ export default function App() {
                     <Route path="partners/accounts/:id" element={<PartnerPage><PartnerAccountRecordPage /></PartnerPage>} />
                     <Route path="partners/deals" element={<PartnerPage><DealsPage key="partner" /></PartnerPage>} />
                     <Route path="partners/deals/:id" element={<PartnerPage><DealRecordPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/data-room" element={<PartnerPage><DataRoomPage key="partner" /></PartnerPage>} />
                     <Route path="partners/prospects" element={<PartnerPage><ProspectsPage key="partner" /></PartnerPage>} />
                     <Route path="partners/prospects/:id" element={<PartnerPage><ProspectRecordPage key="partner" /></PartnerPage>} />
                     <Route path="partners/review-send" element={<PartnerPage><ReviewSendPage key="partner" /></PartnerPage>} />
@@ -259,7 +260,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
-                    <Route path="data-room" element={<DataRoomPage />} />
+                    <Route path="data-room" element={<SalesPage><DataRoomPage key="sales" /></SalesPage>} />
                     <Route path="pricing" element={<PricingPage />} />
                     <Route
                       path="team"

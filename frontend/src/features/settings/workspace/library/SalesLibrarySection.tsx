@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Library, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { changeSalesLibrary, getGetSalesLibraryQueryKey, syncSalesLibrary, useGetSalesLibrary } from "@/shared/api/generated/sales-library/sales-library";
+import { changePartnerFolder, changeSalesLibrary, getGetSalesLibraryQueryKey, syncPartnerFolder, syncSalesLibrary, useGetSalesLibrary } from "@/shared/api/generated/sales-library/sales-library";
 import type { LibraryPage, LibraryRow, ProofRow } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
@@ -82,6 +82,51 @@ function Summary({ view }: { view: LibraryPage }) {
   );
 }
 
+/** The Partnerships Data room folder: blank until an admin pastes one, and then its files are the Partnerships items in the Data room. */
+function PartnerFolderCard({ view, editable, busy, act }: { view: LibraryPage; editable: boolean; busy: boolean; act: (work: () => Promise<LibraryPage>, done: string) => Promise<void> }) {
+  const folder = view.partner_folder;
+  const [link, setLink] = useState(folder.link ?? "");
+  useEffect(() => setLink(folder.link ?? ""), [folder.link]);
+  const added = names(folder.summary?.added).length;
+  const changed = names(folder.summary?.changed).length;
+  const removed = names(folder.summary?.removed).length;
+  return (
+    <SettingsCard
+      tour="library-partner-folder"
+      title="Partnerships Data room folder"
+      icon={<Library aria-hidden className="size-4 text-fg-muted" />}
+      description="A Google Drive folder for partner collateral. Its files show in the Data room for the Partnerships team, filed by subfolder (Decks, Videos…), and nothing is read until you paste one."
+      actions={
+        editable && folder.link ? (
+          <Button size="sm" disabled={busy || folder.sync_pending} onClick={() => void act(() => syncPartnerFolder(), "It'll sync within a minute")}>
+            <RefreshCw aria-hidden className="size-3.5" /> {folder.sync_pending ? "Syncing…" : "Sync now"}
+          </Button>
+        ) : null
+      }
+    >
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <Field label="Folder" hint="The folder's Google Drive link or ID. Leave it empty to keep this off. Name a folder or file with M3 or M5 to give it that motion.">
+          <Input data-tour="library-partner-link" value={link} disabled={!editable} placeholder="https://drive.google.com/drive/folders/…" onChange={(event) => setLink(event.target.value)} />
+        </Field>
+        {editable && link.trim() !== (folder.link ?? "") ? (
+          <span className="flex justify-end">
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => changePartnerFolder({ link: link.trim() || null }), link.trim() ? "Saved. It'll sync within a minute" : "Turned off")}>
+              Save
+            </Button>
+          </span>
+        ) : null}
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-fg">
+            {folder.link ? (folder.synced_at ? `Last synced ${formatDateTime(folder.synced_at)}. ${folder.items} items in the Data room.` : "Not synced yet.") : "Off: no folder set."}
+          </p>
+          {folder.synced_at ? <p className="text-xs text-fg-muted">{added} added, {changed} changed, {removed} removed.</p> : null}
+          {folder.error ? <p className="break-words rounded-md bg-tag-amber-bg px-3 py-2 text-xs text-tag-amber-fg">{folder.error}</p> : null}
+        </div>
+      </div>
+    </SettingsCard>
+  );
+}
+
 /** The master link, the cached copy agents read, and what's broken (spec 33.15, 33.16). */
 export function SalesLibrarySection({ canEdit, me }: SectionProps) {
   const queryClient = useQueryClient();
@@ -143,6 +188,7 @@ export function SalesLibrarySection({ canEdit, me }: SectionProps) {
           <Summary view={view} />
         </div>
       </SettingsCard>
+      <PartnerFolderCard view={view} editable={editable} busy={busy} act={act} />
       {view.broken.length || view.broken_proof.length ? (
         <SettingsCard tour="library-broken" title="Links to fix" icon={<AlertTriangle aria-hidden className="size-4 text-fg-muted" />} description="These don't open for beacon.li, so they aren't sent. They're in Annie's morning email too.">
           <Items rows={view.broken} />
@@ -174,7 +220,7 @@ export function SalesLibrarySection({ canEdit, me }: SectionProps) {
               {view.log.map((row) => (
                 <li key={row.id} className="break-words px-4 py-2 text-fg">
                   {formatDateTime(row.at)}
-                  {row.by ? `, ${row.by.name}` : ""}: {row.kind === "link" ? `moved from ${row.old_link} to ${row.new_link}` : `synced: ${names(row.summary.added).length} added, ${names(row.summary.changed).length} changed, ${names(row.summary.removed).length} removed`}
+                  {row.by ? `, ${row.by.name}` : ""}: {row.kind === "link" ? `moved from ${row.old_link} to ${row.new_link}` : row.kind === "folder" ? `Partnerships folder ${row.old_link ? `moved from ${row.old_link} to ${row.new_link ?? "off"}` : `set to ${row.new_link}`}` : `synced: ${names(row.summary.added).length} added, ${names(row.summary.changed).length} changed, ${names(row.summary.removed).length} removed`}
                 </li>
               ))}
             </ul>
