@@ -1,0 +1,33 @@
+{
+  "id": "partner-tools-group",
+  "title": "Partnerships sidebar: Tools",
+  "sandbox": "partner_close_date_v1",
+  "routes": [
+    "/partners/analytics"
+  ],
+  "summary": "Data room and Pricing now sit in the Tools group in the Partnerships menu.",
+  "learned": [
+    "Tools group in the Partnerships menu"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/analytics",
+      "target": "partner-close-date",
+      "text": "Partnerships' menu now has a Tools group, between Engage and Insights, with the Data room and Pricing. Open them when you need to share material with a partner or quote.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.30-p-close",
+  "version": "v5.30-p-close",
+  "duration_min": 2
+}

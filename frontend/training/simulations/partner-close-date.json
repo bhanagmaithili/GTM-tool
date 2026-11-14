@@ -1,0 +1,41 @@
+{
+  "id": "partner-close-date",
+  "title": "Partner pipeline by close date",
+  "sandbox": "partner_close_date_v1",
+  "routes": [
+    "/partners/analytics"
+  ],
+  "summary": "See which open partner deals are due to close this week, month or quarter, by stage and by AE.",
+  "learned": [
+    "Open partner deals by close date",
+    "By partner stage and by AE",
+    "Hover texts say how each figure is counted"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/analytics",
+      "target": "partner-close-date",
+      "text": "Pipeline by close date on Partnerships analytics: the open partner deals whose close date falls in the period you pick, by partner stage or by AE. Use the arrows for the next or last period. Hover any figure for how it is counted.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-close-date-deals",
+      "text": "The deals behind the numbers, soonest first. Open one to set or move its close date. Deals with a date already passed, or with no date, are counted above so you can fix them.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.30-p-close",
+  "version": "v5.30-p-close",
+  "duration_min": 2
+}

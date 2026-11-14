@@ -31,7 +31,10 @@ const api = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/shared/api/generated/analytics/analytics", () => ({ useGetAnalyticsPartners: () => ({ data: api.analytics, isLoading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("@/shared/api/generated/analytics/analytics", () => ({
+  useGetAnalyticsPartners: () => ({ data: api.analytics, isLoading: false, error: null, refetch: vi.fn() }),
+  useGetAnalyticsPartnerCloseDate: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
+}));
 vi.mock("@/shared/api/generated/plan/plan", () => ({ useGetPartnerPlan: () => ({ data: api.plan, isLoading: false, error: null, refetch: vi.fn() }) }));
 
 describe("Partnerships analytics and plan (spec 46.9)", () => {

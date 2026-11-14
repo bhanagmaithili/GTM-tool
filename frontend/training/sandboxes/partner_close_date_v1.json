@@ -1,0 +1,262 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/analytics/partners": {
+      "window_days": 90,
+      "sourced": 14,
+      "approved": 6,
+      "stages": [
+        {
+          "stage": "p_identified",
+          "label": "IDENTIFIED",
+          "group": "active",
+          "deals": 3,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_scheduled",
+          "label": "MEETING SCHEDULED",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_done",
+          "label": "MEETING DONE",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_fit_confirmed",
+          "label": "PARTNER FIT CONFIRMED",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_scoping",
+          "label": "PILOT SCOPING",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_live",
+          "label": "PILOT LIVE",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_agreement",
+          "label": "PARTNER AGREEMENT",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_signed",
+          "label": "SIGNED",
+          "group": "active",
+          "deals": 1,
+          "value": 60000.0
+        },
+        {
+          "stage": "p_enabled",
+          "label": "ENABLED",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_active",
+          "label": "ACTIVE",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_not_a_fit",
+          "label": "NOT A FIT",
+          "group": "closed",
+          "deals": 1,
+          "value": 0
+        }
+      ],
+      "milestones": [
+        {
+          "key": "first_meeting",
+          "label": "Meeting done",
+          "reached": 4,
+          "now": 2
+        },
+        {
+          "key": "pilot_live",
+          "label": "Pilot live",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "signed",
+          "label": "Signed",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "enabled",
+          "label": "Enabled",
+          "reached": 0,
+          "now": 0
+        },
+        {
+          "key": "active",
+          "label": "Active",
+          "reached": 0,
+          "now": 0
+        }
+      ],
+      "sales_deals_by_role": [
+        {
+          "role": "sourced",
+          "open_deals": 1,
+          "open_value": 80000.0,
+          "won_deals": 1,
+          "won_value": 100000.0
+        },
+        {
+          "role": "influenced",
+          "open_deals": 0,
+          "open_value": 0.0,
+          "won_deals": 1,
+          "won_value": 40000.0
+        },
+        {
+          "role": "co_sell",
+          "open_deals": 1,
+          "open_value": 50000.0,
+          "won_deals": 0,
+          "won_value": 0.0
+        }
+      ],
+      "by_partner": [
+        {
+          "partner": "Devsinc",
+          "sourced": 1,
+          "influenced": 1,
+          "co_sell": 0,
+          "open_value": 0.0,
+          "won_value": 140000.0
+        },
+        {
+          "partner": "Mako IT Lab",
+          "sourced": 0,
+          "influenced": 0,
+          "co_sell": 2,
+          "open_value": 130000.0,
+          "won_value": 0.0
+        }
+      ],
+      "target": {
+        "target_arr": 1180000.0,
+        "target_deals": 32,
+        "period_start": "2026-11-01",
+        "period_end": "2027-07-31",
+        "attained_arr": 160000.0,
+        "attained_deals": 2,
+        "pace_arr": 21000.0
+      }
+    },
+    "/api/v2/analytics/partners/close-date": {
+      "period": "month",
+      "offset": 0,
+      "label": "November 2026",
+      "start": "2026-11-01",
+      "end": "2026-11-30",
+      "total": {
+        "key": "total",
+        "label": "All",
+        "color": null,
+        "deals": 2,
+        "value": 80000
+      },
+      "by_stage": [
+        {
+          "key": "p_pilot_live",
+          "label": "PILOT LIVE",
+          "color": "#06b6d4",
+          "deals": 1,
+          "value": 50000
+        },
+        {
+          "key": "p_agreement",
+          "label": "PARTNER AGREEMENT",
+          "color": "#f59e0b",
+          "deals": 1,
+          "value": 30000
+        }
+      ],
+      "by_owner": [
+        {
+          "key": "u1",
+          "label": "Shahruk",
+          "color": null,
+          "deals": 2,
+          "value": 80000,
+          "stages": [
+            {
+              "key": "p_pilot_live",
+              "label": "PILOT LIVE",
+              "color": "#06b6d4",
+              "deals": 1,
+              "value": 50000
+            },
+            {
+              "key": "p_agreement",
+              "label": "PARTNER AGREEMENT",
+              "color": "#f59e0b",
+              "deals": 1,
+              "value": 30000
+            }
+          ]
+        }
+      ],
+      "deals": [
+        {
+          "id": "d1",
+          "name": "Devsinc - Partnership",
+          "owner_id": "u1",
+          "owner": "Shahruk",
+          "stage": "p_pilot_live",
+          "stage_label": "PILOT LIVE",
+          "value": 50000,
+          "close_date": "2026-11-20"
+        },
+        {
+          "id": "d2",
+          "name": "Mako IT Lab - Partnership",
+          "owner_id": "u1",
+          "owner": "Shahruk",
+          "stage": "p_agreement",
+          "stage_label": "PARTNER AGREEMENT",
+          "value": 30000,
+          "close_date": "2026-11-27"
+        }
+      ],
+      "overdue": [],
+      "undated": 1
+    }
+  }
+}

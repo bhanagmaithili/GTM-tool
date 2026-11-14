@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { BarList, type BarRow } from "@/features/analytics/charts/BarList";
 import { partnerMoney } from "./partnerMoney";
+import { PartnerCloseDate } from "./PartnerCloseDate";
+import { PARTNER_COUNT } from "./partnerHowWeCount";
 import { StatTile } from "@/features/analytics/charts/StatTile";
 import type { PartnersAnswer } from "@/shared/api/generated/model";
 import { useGetAnalyticsPartners } from "@/shared/api/generated/analytics/analytics";
@@ -30,15 +32,15 @@ function Body({ data }: { data: PartnersAnswer }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-tour="partner-analytics-tiles">
-        <StatTile label="Partners sourced" value={formatNumber(data.sourced)} hint="Partner accounts the research found in this window." />
-        <StatTile label="Approved" value={formatNumber(data.approved)} hint="Of the partner accounts reviewed in this window, the ones approved." />
+        <StatTile label="Partners sourced" value={formatNumber(data.sourced)} hint={PARTNER_COUNT.partnersSourced} />
+        <StatTile label="Approved" value={formatNumber(data.approved)} hint={PARTNER_COUNT.partnersApproved} />
         {data.milestones.slice(0, 2).map((m) => (
-          <StatTile key={m.key} label={m.label} value={formatNumber(m.reached)} detail={`${m.now} there now`} hint="Partner deals that reached it in this window." />
+          <StatTile key={m.key} label={m.label} value={formatNumber(m.reached)} detail={`${m.now} there now`} hint={PARTNER_COUNT.milestone} />
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {data.milestones.slice(2).map((m) => (
-          <StatTile key={m.key} label={m.label} value={formatNumber(m.reached)} detail={`${m.now} there now`} hint="Partner deals that reached it in this window." />
+          <StatTile key={m.key} label={m.label} value={formatNumber(m.reached)} detail={`${m.now} there now`} hint={PARTNER_COUNT.milestone} />
         ))}
       </div>
       <Card>
@@ -57,7 +59,7 @@ function Body({ data }: { data: PartnersAnswer }) {
       <Card>
         <CardHeader title="What partners brought in" />
         <CardBody>
-          <p className="text-xs text-fg-muted">Sales deals a partner sourced, influenced or co-sold. Won is closed won; open is still in the sales pipeline.</p>
+          <p className="text-xs text-fg-muted">{PARTNER_COUNT.brought}</p>
           <table className="w-full text-sm" data-tour="partner-analytics-brought">
             <thead className="text-left text-xs text-fg-muted">
               <tr>
@@ -90,6 +92,7 @@ function Body({ data }: { data: PartnersAnswer }) {
           ) : null}
         </CardBody>
       </Card>
+      <PartnerCloseDate />
       <Card>
         <CardHeader title="Against the team target" />
         <CardBody className="flex flex-wrap items-center justify-between gap-3">
@@ -100,6 +103,7 @@ function Body({ data }: { data: PartnersAnswer }) {
           <Button asChild size="sm" variant="secondary">
             <Link to="/partners/plan">Open Plan</Link>
           </Button>
+          <p className="basis-full text-xs text-fg-muted">{PARTNER_COUNT.target}</p>
         </CardBody>
       </Card>
     </div>

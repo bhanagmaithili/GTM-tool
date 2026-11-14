@@ -29,10 +29,19 @@ describe("shell navigation", () => {
     expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound"]);
   });
 
+  it("gives partner reps the Tools group between Engage and Insights, while Sales keeps its own paths", () => {
+    const groups = navFor(() => true, "partner");
+    const labels = groups.map((group) => group.label);
+    expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
+    expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
+    expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/partners/data-room", "/partners/pricing"]);
+    expect(navFor(() => true).find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
+  });
+
   it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {
     const partner = (capabilities: string[]) => navFor((capability) => capabilities.includes(capability), "partner").flatMap((group) => group.items);
-    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Partner sourcing", "Review & send", "Sequences", "Activity history", "Analytics", "Plan", "Training"]);
-    expect(partner([]).map((item) => item.to)).toEqual(["/partners/my-day", "/partners/deals", "/partners/meetings", "/partners/accounts", "/partners/prospects", "/partners/review-send", "/partners/sequences", "/partners/activity-history", "/partners/analytics", "/partners/plan", "/training"]);
+    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Partner sourcing", "Review & send", "Sequences", "Data room", "Pricing", "Activity history", "Analytics", "Plan", "Training"]);
+    expect(partner([]).map((item) => item.to)).toEqual(["/partners/my-day", "/partners/deals", "/partners/meetings", "/partners/accounts", "/partners/prospects", "/partners/review-send", "/partners/sequences", "/partners/data-room", "/partners/pricing", "/partners/activity-history", "/partners/analytics", "/partners/plan", "/training"]);
     expect(isActive(partner([])[1], `/partners/deals/${ID}`)).toBe(true);
   });
 
