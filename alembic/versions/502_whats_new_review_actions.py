@@ -1,7 +1,7 @@
 """What's new: action items from the weekly review meeting (14 Nov).
 
-Revision ID: 468
-Revises: 467
+Revision ID: 502
+Revises: 501
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number and parent from Build.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "468"
-down_revision = "467"
+revision = "502"
+down_revision = "501"
 branch_labels = None
 depends_on = None
 
