@@ -1,7 +1,7 @@
 """What's new: the work time zone also moves the inbox send counts and the overdue reminder (14 Nov).
 
-Revision ID: 468
-Revises: 467
+Revision ID: 475
+Revises: 474
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number 468 is a placeholder after 467; Build renumbers and re-parents it in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "468"
-down_revision = "467"
+revision = "475"
+down_revision = "474"
 branch_labels = None
 depends_on = None
 
