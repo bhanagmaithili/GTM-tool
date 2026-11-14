@@ -3,7 +3,7 @@
 Everything is worked out once as two lists of facts, the sends and the replies. A number on the page is the length of a filter of
 one of them and the list a click opens is that same filter, so a count is always its list. No opens or clicks, and no winner.
 
-Sent is every touch of the campaign (Rakesh, 15 Nov 2026): emails, calls made, LinkedIn requests and messages (the ones a rep did by hand
+Sent counts every kind of touch (Rakesh, 15 Nov 2026; the one rule is sequences.touch_kinds): emails, calls made, LinkedIn requests and messages (the ones a rep did by hand
 too, once ticked done), WhatsApp, iMessage and video pitch. Each touch has one channel and one rep, so a row opens into lines that add up to it.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ from gtm.modules.analytics import campaign_channels as channels
 from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
 from gtm.modules.analytics.journey_tables import accounts, meetings, users
 from gtm.modules.analytics.window import Window
+from gtm.modules.sequences import touch_kinds
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.platform import workspace
 
@@ -119,7 +120,7 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     for run in runs:
         row = by_id[run.enrollment_id]
         at = run.done_at if run.status in SENT else by_hand.get(run.id)  # a LinkedIn step done by hand went when its task was ticked
-        if at is None:
+        if at is None or not touch_kinds.is_touch(run.kind):  # a to-do or a hand-off is not a touch (sequences.touch_kinds)
             continue
         if run.kind in MESSAGES:
             before.setdefault(run.enrollment_id, []).append((at, run))

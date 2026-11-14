@@ -51,3 +51,21 @@ def test_every_list_of_what_a_touch_is_knows_the_new_kinds_and_the_call_outcome_
         assert {"whatsapp", "imessage", "video_pitch"} <= set(kinds)
     voicemail = next(option for option in OUTCOMES if option.value == "voicemail")
     assert voicemail.label == "Left a voicemail"
+
+
+async def test_people_reached_counts_any_kind_of_touch_and_not_what_came_back_or_what_the_crm_wrote(api, db_session):
+    """Rakesh, 15 Nov: a person reached only on WhatsApp, iMessage or by video pitch is reached. The per-channel columns don't move."""
+    team = await _team(db_session)
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Reach Co")
+    people = [await make_prospect(db_session, account, sdr_id=team["sdr"], email=f"p{n}@reach.example") for n in range(5)]
+    mine = dict(created_at=now - RECENT, created_by_id=team["sdr"], source="campaign")
+    for person, kind in zip(people[:3], ("whatsapp", "imessage", "video_pitch"), strict=True):
+        await add_activity(db_session, type=kind, medium=kind, contact_id=person, **mine)
+    await add_activity(db_session, type="whatsapp", medium="whatsapp", contact_id=people[3], metadata={"event": "reply_received"}, **mine)  # they wrote: not our touch
+    await add_activity(db_session, type="field_change", contact_id=people[4], **mine)  # the CRM wrote it
+
+    body = await _get(api, token_for(team["admin"], role="admin"), "activity", window_days=7)
+
+    sam = next(row for row in body["sdrs"] if row["name"] == "Sam SDR")
+    assert sam["reached"] == 3 and (sam["linkedin"], sam["calls"], sam["emails"]) == (0, 0, 0)

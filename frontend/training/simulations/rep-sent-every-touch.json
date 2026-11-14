@@ -1,0 +1,39 @@
+{
+  "id": "rep-sent-every-touch",
+  "title": "People reached counts every kind of touch",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.22-touches",
+  "version": "v5.22-touches",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/analytics"
+  ],
+  "summary": "Any kind of touch counts as reaching a person.",
+  "learned": [
+    "People reached counts every kind of touch",
+    "What did not change"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/analytics",
+      "text": "People reached on My numbers now counts anyone you reached with any kind of touch: a call, an email, LinkedIn, WhatsApp, iMessage or a video pitch. Before, someone you reached only on WhatsApp, iMessage or by video pitch was left out.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/analytics",
+      "text": "Your Calls, Emails and LinkedIn numbers are unchanged, and so are your quota touches. A reply from the person is a response, not a touch of yours.",
+      "action": "next"
+    }
+  ]
+}
