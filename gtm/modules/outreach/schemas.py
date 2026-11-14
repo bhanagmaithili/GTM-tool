@@ -10,6 +10,7 @@ from gtm.modules.linkedin_send.loop_schemas import LoopState
 from gtm.modules.linkedin_send.tags import WatchtowerTag
 from gtm.modules.outreach.address_schemas import AddressHint
 from gtm.modules.outreach.alias_schemas import FromChoice
+from gtm.modules.outreach.count_schemas import ReviewCount  # noqa: F401  (re-exported)
 from gtm.modules.outreach.hold_schemas import AccountHoldView, FitAccountView, PauseAllResult  # noqa: F401  PauseAllResult stays importable from here
 from gtm.modules.outreach.meeting_note import MeetingNote
 from gtm.modules.outreach.start_schemas import FinishedChoice, StartCampaign, StartResult  # noqa: F401  kept importable from here
@@ -345,10 +346,6 @@ class ConnectLink(BaseModel):
 class ManualSend(BaseModel):
     url: str = Field(description="Opens Gmail's compose window with this email filled in.")
     inbox_email: str | None = Field(description="Which inbox, or None for the rep's main mailbox.")
-
-
-class ReviewCount(BaseModel):
-    count: int
 
 
 class DraftEdit(BaseModel):

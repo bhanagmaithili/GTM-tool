@@ -1,0 +1,33 @@
+{
+  "id": "rep-hand-touches-line",
+  "title": "My Day: touches waiting on Review & send",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.20-handline",
+  "version": "v5.20-handline",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "WhatsApp, iMessage and Video pitch steps wait on Review & send, and My Day says how many in one line.",
+  "learned": [
+    "Where WhatsApp, iMessage and Video pitch steps are now",
+    "What the line under the My Day header means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "WhatsApp, iMessage and Video pitch steps in a campaign you review are cards on Review & send now, not tasks here. When some are waiting, one line under the header says so, for example 3 touches waiting on Review & send. Click Review & send to do them. When none are waiting the line is not there.",
+      "action": "next"
+    }
+  ]
+}
