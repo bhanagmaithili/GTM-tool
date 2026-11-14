@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.21-tag-cuts"
-_NOTE = "Tags have more to them. A Tag filter on Accounts, Prospects, Sequences and a campaign's People tab narrows the list to what carries the tag (on Accounts, accounts that carry it themselves). In the Tag menu, Manage my tags renames, shares or deletes a tag; anyone can put a shared tag on their records, and only its owner changes or deletes it. Exports of Accounts and Prospects get a Tags column with your tags and the shared ones, never anyone's private tag. A tag of a rep who leaves is removed after 30 days; shared tags stay."
+_NOTE = "Tags have more to them. A Tag filter on Accounts, Prospects and a campaign's People tab narrows the list to what carries the tag (on Accounts, accounts that carry it themselves). In the Tag menu, Manage my tags renames, shares or deletes a tag; anyone can put a shared tag on their records, and only its owner changes or deletes it. Exports of Accounts and Prospects get a Tags column with your tags and the shared ones, never anyone's private tag. A tag of a rep who leaves is removed after 30 days; shared tags stay."
 _NOTES = {"ae": _NOTE, "sdr": _NOTE, "partner": _NOTE, "admin": _NOTE}
 _SIMULATIONS = {"rep-tag-cuts": ["ae", "sdr", "partner"], "admin-tag-cuts": ["admin"]}
 

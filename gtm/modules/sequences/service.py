@@ -172,7 +172,7 @@ async def summaries(session: AsyncSession, actor: Actor, sequences: list[Sequenc
     return out
 
 
-async def list_sequences(session: AsyncSession, actor: Actor, scope: str, designation: list[str] | None = None, designation_contains: str | None = None, tag: list[uuid.UUID] | None = None) -> list[SequenceSummary]:
+async def list_sequences(session: AsyncSession, actor: Actor, scope: str, designation: list[str] | None = None, designation_contains: str | None = None) -> list[SequenceSummary]:
     query = select(SequenceRecord).where(visible(actor) if not actor.is_admin else workspace.mine(SequenceRecord.workspace))
     query = query.where(SequenceRecord.status == "archived") if scope == "archived" else query.where(SequenceRecord.status != "archived")
     if scope == "mine":
@@ -180,8 +180,6 @@ async def list_sequences(session: AsyncSession, actor: Actor, scope: str, design
     if (title := designation_clause(ProspectRecord.title, designation or (), designation_contains)) is not None:
         # Sequences that have, or had, at least one person with that job title.
         query = query.where(exists().where(EnrollmentRecord.sequence_id == SequenceRecord.id, ProspectRecord.id == EnrollmentRecord.contact_id, title, gone.not_gone(EnrollmentRecord.contact_id)))
-    if tag:
-        query = query.where(exists().where(EnrollmentRecord.sequence_id == SequenceRecord.id, ProspectRecord.id == EnrollmentRecord.contact_id, person_tagged(actor.user_id, tag, ProspectRecord.id, ProspectRecord.company_id), gone.not_gone(EnrollmentRecord.contact_id)))
     return await summaries(session, actor, list((await session.scalars(query.order_by(SequenceRecord.updated_at.desc()))).all()))
 
 

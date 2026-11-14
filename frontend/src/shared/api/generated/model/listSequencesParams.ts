@@ -16,8 +16,4 @@ designation?: string[] | null;
  * Only sequences with someone whose title has these words.
  */
 designation_contains?: string | null;
-/**
- * Only sequences with someone who carries one of these rep tags.
- */
-tag?: string[] | null;
 };

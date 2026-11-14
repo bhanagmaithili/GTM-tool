@@ -19,7 +19,7 @@
     "/prospects",
     "/sequences"
   ],
-  "summary": "Cut Accounts, Prospects, Sequences and a campaign's People tab by tag, manage your tags, and find tag names in exports.",
+  "summary": "Cut Accounts, Prospects and a campaign's People tab by tag, manage your tags, and find tag names in exports.",
   "learned": [
     "Filter a list by tag",
     "Manage my tags",
@@ -30,7 +30,7 @@
     {
       "id": "s1",
       "route": "/accounts",
-      "text": "Once you have a tag, a Tag filter appears next to the other filters on Accounts, Prospects, Sequences and a campaign's People tab. Pick one or more tags to narrow the list. On Accounts it finds accounts that carry the tag themselves; a person's own tag is found on Prospects.",
+      "text": "Once you have a tag, a Tag filter appears next to the other filters on Accounts, Prospects and a campaign's People tab. Pick one or more tags to narrow the list. On Accounts it finds accounts that carry the tag themselves; a person's own tag is found on Prospects.",
       "action": "next"
     },
     {

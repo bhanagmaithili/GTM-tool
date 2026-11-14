@@ -145,8 +145,6 @@ async def test_lists_cut_by_tag_see_only_tags_the_viewer_may_use(api, db_session
     await db_session.commit()
     page = await views.people(db_session, rep, campaign, None, None, views.whose(rep, tag=[__import__("uuid").UUID(tag)]))
     assert {row.prospect.name.split()[0] for row in page.items} == {"Via", "Own"} and page.total == 2
-    assert [row.name for row in await service.list_sequences(db_session, rep, "all", None, None, [__import__("uuid").UUID(tag)])] == ["Tag list"]
-    assert await service.list_sequences(db_session, rep, "all", None, None, [__import__("uuid").uuid4()]) == []
 
 
 async def test_the_accounts_csv_names_my_tags_and_the_shared_ones_never_someone_elses_private_tag(api, db_session):
