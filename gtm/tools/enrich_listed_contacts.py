@@ -232,7 +232,8 @@ async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: 
         settings = await providers.load_settings(session)
         if not settings.apollo_fill_on:
             raise SystemExit("The Apollo switch is off: turn on 'Apollo fills after Studio runs' on the Contact data providers card first.")
-        slot = await queueing.usable_slot(session)
+        # A partner campaign's Re-enrich tags its runs with the workspace: it uses Partnerships' own slot, never Sales'.
+        slot = await queueing.usable_slot(session, "new", "partner") if (tag or {}).get("workspace") == "partner" else await queueing.usable_slot(session)
         if slot is None and not apollo_only:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
         rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only, no_holds=no_holds)
