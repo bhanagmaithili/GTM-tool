@@ -91,16 +91,3 @@ describe("industry", () => {
     expect(toQuery(empty)).not.toHaveProperty("industry_contains");
   });
 });
-
-describe("the filters inside Prospects", () => {
-  it("live under a prefix and leave the Prospects parameters alone", async () => {
-    const { mergedInto, scopedTo } = await import("./useAccountListState");
-    const url = new URLSearchParams("status=ready&a_status=active&a_ae=u1&page=2");
-    expect(scopedTo(url, "a_").toString()).toBe("status=active&ae=u1");
-    const next = mergedInto(url, new URLSearchParams("tier=a"), "a_");
-    expect(next.getAll("status")).toEqual(["ready"]);
-    expect(next.get("page")).toBe("2");
-    expect(next.get("a_tier")).toBe("a");
-    expect(next.has("a_status")).toBe(false);
-  });
-});

@@ -59,7 +59,7 @@ interface DataTableProps<Row> {
   className?: string;
 }
 
-function Checkbox({ checked, indeterminate, label, onChange }: { checked: boolean; indeterminate?: boolean; label: string; onChange: (checked: boolean) => void }) {
+export function Checkbox({ checked, indeterminate, label, onChange }: { checked: boolean; indeterminate?: boolean; label: string; onChange: (checked: boolean) => void }) {
   return (
     <input
       type="checkbox"

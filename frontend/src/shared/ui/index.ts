@@ -13,7 +13,7 @@ export {
   CommandSeparator,
 } from "./command";
 export { CountUp } from "./count-up";
-export { DataTable, Pagination, type RowSelection } from "./data-table";
+export { Checkbox, DataTable, Pagination, type RowSelection } from "./data-table";
 export { Badge, Beacon, EmptyState, ErrorState, Kbd, Skeleton, Spinner, Tag, type BadgeTone, type TagColor } from "./feedback";
 export { Field, Input, SearchInput, Select, Textarea } from "./form";
 export { MessageEditor, type MessageEditorHandle } from "./MessageEditor";
