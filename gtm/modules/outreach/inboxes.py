@@ -73,7 +73,7 @@ def blocked_reason(actor: Actor, outreach: dict) -> str | None:
     return None
 
 
-def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: date, mains: dict[uuid.UUID, str | None]) -> InboxView:
+def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: "limits.Days | date", mains: dict[uuid.UUID, str | None]) -> InboxView:
     sent, manual = limits.sent_on(inbox, today)
     alias = limits.is_alias(inbox)
     return InboxView(
@@ -86,11 +86,11 @@ def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, 
 async def overview(session: AsyncSession, actor: Actor, now: datetime) -> InboxesOverview:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
-    today = limits.today_of(conf, now)
     query = select(_i, UserRecord.name).join(UserRecord, UserRecord.id == _i.user_id).order_by(func.lower(UserRecord.name), func.lower(_i.email))
     if not actor.is_admin:
         query = query.where(_i.user_id == actor.user_id)
     rows = (await session.execute(query)).all()
+    today = await limits.days_for(session, conf, now, {inbox.user_id for inbox, _ in rows})
     # An alias sends through the mailbox it was found in; one from before that was kept, through the first they connected.
     firsts = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
     parents = await main_mailbox.addresses(session, [inbox.send_via_mailbox_id for inbox, _ in rows if limits.is_alias(inbox)])

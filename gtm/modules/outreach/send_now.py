@@ -79,7 +79,7 @@ async def _email(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord
 
 
 async def _inbox_for(session: AsyncSession, draft: OutreachDraftRecord, enrollment, conf: dict, now: datetime) -> OutreachInboxRecord:
-    outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await limits.days_for(session, conf, now, [enrollment.sender_id])
     sticky = draft.outreach_inbox_id or await sticky_inbox(session, draft.contact_id, enrollment.sender_id)
     if sticky is not None:
         inbox = await session.get(OutreachInboxRecord, sticky)

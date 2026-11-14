@@ -350,7 +350,7 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     if not draft.capacity_wait:
         raise Unprocessable("It can go by hand once its inboxes are full for the day.")
     conf = await engine.settings(session)
-    outreach, today = outreach_settings(conf), inbox_limits.today_of(conf, now)
+    outreach, today = outreach_settings(conf), await inbox_limits.days_for(session, conf, now, [enrollment.sender_id])
     sticky = await sender.sticky_inbox(session, draft.contact_id, enrollment.sender_id) or draft.chosen_inbox_id
     inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.id == sticky if sticky else OutreachInboxRecord.user_id == enrollment.sender_id))).all()
     # A warming inbox can't be sent from by the CRM, but a rep can use it by hand: they've seen the warning on the card.

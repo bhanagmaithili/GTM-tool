@@ -60,41 +60,44 @@ def _wait(draft: OutreachDraftRecord, note: str, now: datetime, *, full: bool = 
 
 
 class _Book:
-    """What each inbox has on each day. A day is the workspace's, as that's how the cap is counted when an email is taken."""
+    """What each inbox has on each day. A day is its owner's (their work zone, else the workspace's), as that's how the cap is counted when an email is taken."""
 
-    def __init__(self, conf: dict[str, Any], outreach: dict[str, Any], now: datetime, inboxes: Iterable[OutreachInboxRecord] = ()) -> None:
+    def __init__(self, conf: dict[str, Any], outreach: dict[str, Any], now: datetime, inboxes: Iterable[OutreachInboxRecord] = (), days: limits.Days | None = None) -> None:
         self.conf, self.outreach, self.now = conf, outreach, now
-        self.today = limits.today_of(conf, now)
+        self.days = days or limits.Days(conf, now)
         self.inboxes = list(inboxes)
         self.taken: dict[uuid.UUID, list[datetime]] = {}
         self.on_day: Counter[tuple[uuid.UUID, date]] = Counter()
         # Aliases share the daily limit of the mailbox they send through (spec 49.4).
         self.on_mailbox: Counter[tuple[Any, date]] = Counter()
 
-    def _day(self, moment: datetime) -> date:
-        return max(limits.today_of(self.conf, moment), self.today)
+    def today(self, inbox: OutreachInboxRecord) -> date:
+        return self.days.of(inbox)
+
+    def _day(self, inbox: OutreachInboxRecord, moment: datetime) -> date:
+        return max(self.days.on(moment, inbox.user_id), self.today(inbox))
 
     def room(self, inbox: OutreachInboxRecord, moment: datetime) -> int:
-        day = self._day(moment)
-        cap = limits.room(inbox, self.outreach, self.now, self.today) if day == self.today else limits.cap_today(inbox, self.outreach, moment)
+        day, today = self._day(inbox, moment), self.today(inbox)
+        cap = limits.room(inbox, self.outreach, self.now, self.days) if day == today else limits.cap_today(inbox, self.outreach, moment)
         left = cap - self.on_day[(inbox.id, day)]
         if (mailbox := limits.mailbox_of(inbox)) is None:
             return left
-        shared = limits.shared_cap(inbox, self.inboxes, self.outreach, self.now if day == self.today else moment) - (limits.mailbox_used(self.inboxes, mailbox, self.today) if day == self.today else 0)
+        shared = limits.shared_cap(inbox, self.inboxes, self.outreach, self.now if day == today else moment) - (limits.mailbox_used(self.inboxes, mailbox, self.days) if day == today else 0)
         return min(left, shared - self.on_mailbox[(mailbox, day)])
 
     def hold(self, inbox: OutreachInboxRecord, moment: datetime) -> None:
         insort(self.taken.setdefault(inbox.id, []), moment)
-        self.on_day[(inbox.id, self._day(moment))] += 1
+        self.on_day[(inbox.id, self._day(inbox, moment))] += 1
         if (mailbox := limits.mailbox_of(inbox)) is not None:
-            self.on_mailbox[(mailbox, self._day(moment))] += 1
+            self.on_mailbox[(mailbox, self._day(inbox, moment))] += 1
 
     def release(self, inbox: OutreachInboxRecord, moment: datetime) -> None:
         """Gives back a place taken by hold."""
         self.taken[inbox.id].remove(moment)
-        self.on_day[(inbox.id, self._day(moment))] -= 1
+        self.on_day[(inbox.id, self._day(inbox, moment))] -= 1
         if (mailbox := limits.mailbox_of(inbox)) is not None:
-            self.on_mailbox[(mailbox, self._day(moment))] -= 1
+            self.on_mailbox[(mailbox, self._day(inbox, moment))] -= 1
 
     def still_good(self, inbox: OutreachInboxRecord, moment: datetime, tz: ZoneInfo, window: timing.Window) -> bool:
         """A time already given holds while it's inside their hours and that day has room. Anything late goes next, so it's judged as of now."""
@@ -109,7 +112,7 @@ class _Book:
             if not timing.in_window(when, tz, window):
                 when = timing.next_open(when, tz, window, 0)
             if self.room(inbox, when) <= 0:
-                when = limits.tomorrow_starts(self.conf, when)
+                when = self.days.tomorrow_starts(when, inbox.user_id)
                 continue
             index = bisect_left(taken, when)
             near = [other for other in taken[max(index - 1, 0):index + 1] if abs(other - when) < _AVERAGE_GAP]
@@ -161,7 +164,7 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
             draft.status, draft.send_now_at, draft.send_now_by, draft.updated_at = "approved", None, None, now
             continue
         book.hold(inbox, max(when, now))
-        if draft.contact_id not in heard and draft.channel != REPLY_EMAIL and not pressed and book._day(max(when, now)) == book.today:
+        if draft.contact_id not in heard and draft.channel != REPLY_EMAIL and not pressed and book._day(inbox, max(when, now)) == book.today(inbox):
             firsts.setdefault(inbox.id, []).append((max(when, now), draft, enrollment, sequence, inbox))
     return firsts
 
@@ -179,7 +182,7 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
-    book = _Book(conf, outreach, now, inboxes.values())
+    book = _Book(conf, outreach, now, inboxes.values(), await limits.days_for(session, conf, now, {inbox.user_id for inbox in inboxes.values()}))
     firsts = await _check_placed(session, book, inboxes, conf, now)
     rows = (await session.execute(
         select(_d, _e, SequenceRecord, RunRecord).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
@@ -231,7 +234,7 @@ async def plan(session: AsyncSession, now: datetime) -> int:
             # When what's full is the limit its main mailbox shares across aliases, the place can be on any alias of that mailbox.
             for slot_taken, other, other_enrollment, other_sequence, other_inbox in places_to_take(firsts, best, inboxes):
                 book.release(other_inbox, slot_taken)
-                if book.room(best, now) > 0 and book._day(book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))) == book.today:
+                if book.room(best, now) > 0 and book._day(best, book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))) == book.today(best):
                     firsts[other_inbox.id].remove((slot_taken, other, other_enrollment, other_sequence, other_inbox))
                     other.status, other.send_now_at, other.send_now_by, other.updated_at = "approved", None, None, now
                     other_run = await session.get(RunRecord, other.run_id) if other.run_id else None
