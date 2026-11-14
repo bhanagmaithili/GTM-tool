@@ -7,15 +7,15 @@ with in the meeting. POC work in progress, POC done, commercial negotiation and 
 """
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import column, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.facts import DealFact
-from gtm.modules.analytics.journey_tables import cycle_state, users
+from gtm.modules.analytics.journey_tables import users
 from gtm.modules.analytics.vocabulary import Stages
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals.models import DealRecord
@@ -23,6 +23,7 @@ from gtm.modules.engagement import service as engagement
 from gtm.modules.salesreview.schemas import LikelyDeal
 from gtm.platform.schemas import PersonRef
 
+cycle_state = table("deal_cycle_state", column("deal_id", UUID), column("momentum"), column("watch_flags", JSONB), column("assessment", JSONB))
 ALWAYS = ("poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop")
 # Points. Stage is worth up to STAGE_MAX across the open stages; the rest add or take away.
 STAGE_MAX = 8.0

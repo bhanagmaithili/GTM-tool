@@ -26838,6 +26838,201 @@
         "title": "LibraryStage",
         "type": "object"
       },
+      "LikelyDeal": {
+        "properties": {
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "always": {
+            "description": "In a stage that is always listed (POC, commercial, workshop/MSA).",
+            "title": "Always",
+            "type": "boolean"
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Date"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Calendar days.",
+            "title": "Days In Stage"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "commit, best_case or pipeline, from the MEDDPICC checks.",
+            "title": "Forecast"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_client_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Client At"
+          },
+          "last_rep_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Rep At"
+          },
+          "momentum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momentum"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "What put it here, in words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentiment"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "state": {
+            "description": "Engagement state.",
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Engagement trend over the last weeks: up, flat or down.",
+            "title": "Trend"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ae",
+          "value",
+          "currency",
+          "stage",
+          "stage_label",
+          "days_in_stage",
+          "state",
+          "state_label",
+          "last_rep_at",
+          "last_client_at",
+          "close_date",
+          "forecast",
+          "momentum",
+          "flags",
+          "sentiment",
+          "score",
+          "reasons",
+          "always"
+        ],
+        "title": "LikelyDeal",
+        "type": "object"
+      },
       "LinkInfo": {
         "properties": {
           "category": {
@@ -43686,6 +43881,11 @@
             "title": "Drafts",
             "type": "integer"
           },
+          "email_replies": {
+            "default": 0,
+            "title": "Email Replies",
+            "type": "integer"
+          },
           "emails": {
             "title": "Emails",
             "type": "integer"
@@ -44198,6 +44398,49 @@
         "title": "RepOption",
         "type": "object"
       },
+      "RepPipeline": {
+        "properties": {
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "moved": {
+            "description": "Stage moves into a stage in the window.",
+            "title": "Moved",
+            "type": "integer"
+          },
+          "past_limit": {
+            "title": "Past Limit",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageCell"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ae",
+          "deals",
+          "past_limit",
+          "moved",
+          "stages"
+        ],
+        "title": "RepPipeline",
+        "type": "object"
+      },
       "RepSheets": {
         "properties": {
           "heyreach_sender_id": {
@@ -44289,6 +44532,49 @@
           "off"
         ],
         "title": "RepStyleSummary",
+        "type": "object"
+      },
+      "RepTarget": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Qualified meetings held in the window, only when the window is a whole Monday-to-Sunday week or month.",
+            "title": "Count"
+          },
+          "per": {
+            "description": "'week' or 'month'.",
+            "title": "Per",
+            "type": "string"
+          },
+          "plan_role": {
+            "title": "Plan Role",
+            "type": "string"
+          },
+          "target": {
+            "description": "Qualified meetings: the plan's weekly target on the weekly tab, its monthly target on the monthly one.",
+            "title": "Target",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "plan_role",
+          "target",
+          "per"
+        ],
+        "title": "RepTarget",
         "type": "object"
       },
       "Reply": {
@@ -45244,6 +45530,59 @@
         "title": "ReturnTag",
         "type": "object"
       },
+      "Review": {
+        "properties": {
+          "likely": {
+            "items": {
+              "$ref": "#/components/schemas/LikelyDeal"
+            },
+            "title": "Likely",
+            "type": "array"
+          },
+          "notes": {
+            "description": "What the screen could not count yet, in words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pipeline": {
+            "items": {
+              "$ref": "#/components/schemas/RepPipeline"
+            },
+            "title": "Pipeline",
+            "type": "array"
+          },
+          "speed": {
+            "items": {
+              "$ref": "#/components/schemas/Speed"
+            },
+            "title": "Speed",
+            "type": "array"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/RepTarget"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/ReviewWindow"
+          }
+        },
+        "required": [
+          "window",
+          "targets",
+          "likely",
+          "pipeline",
+          "speed",
+          "notes"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
       "ReviewComment": {
         "properties": {
           "author": {
@@ -45813,6 +46152,61 @@
           "skipped"
         ],
         "title": "ReviewResult",
+        "type": "object"
+      },
+      "ReviewWindow": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "options": {
+            "description": "The windows this tab offers, as (kind, label).",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "remembered": {
+            "description": "What this person picked last (the default the first time).",
+            "title": "Remembered",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "start",
+          "end",
+          "options",
+          "remembered"
+        ],
+        "title": "ReviewWindow",
         "type": "object"
       },
       "Reviewed": {
@@ -52329,6 +52723,78 @@
         "title": "Speaker",
         "type": "object"
       },
+      "Speed": {
+        "properties": {
+          "from_stage": {
+            "title": "From Stage",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedRow"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "team": {
+            "$ref": "#/components/schemas/SpeedRow"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_stage",
+          "to_stage",
+          "label",
+          "team",
+          "reps"
+        ],
+        "title": "Speed",
+        "type": "object"
+      },
+      "SpeedRow": {
+        "properties": {
+          "median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for the team."
+          }
+        },
+        "required": [
+          "who",
+          "moved",
+          "median_days"
+        ],
+        "title": "SpeedRow",
+        "type": "object"
+      },
       "SpendRow": {
         "properties": {
           "calls": {
@@ -52376,6 +52842,59 @@
           "credits"
         ],
         "title": "SpendRow",
+        "type": "object"
+      },
+      "StageCell": {
+        "properties": {
+          "avg_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stage limit in calendar days (business days x 7/5).",
+            "title": "Limit Days"
+          },
+          "past_limit": {
+            "title": "Past Limit",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "deals",
+          "avg_days",
+          "limit_days",
+          "past_limit"
+        ],
+        "title": "StageCell",
         "type": "object"
       },
       "StageCount": {
@@ -58590,6 +59109,19 @@
           }
         },
         "title": "WhySide",
+        "type": "object"
+      },
+      "WindowChoice": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WindowChoice",
         "type": "object"
       },
       "WindowsChange": {
@@ -87148,6 +87680,128 @@
         "summary": "Sync Sales Library",
         "tags": [
           "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-review/{tab}": {
+      "get": {
+        "description": "The review for a window: each rep's targets, the deals most likely to close, the rest of the pipeline per AE and the speed through it.",
+        "operationId": "get_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tab",
+            "required": true,
+            "schema": {
+              "enum": [
+                "weekly",
+                "monthly"
+              ],
+              "title": "Tab",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the tab's windows; the one this person picked last when left out.",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the tab's windows; the one this person picked last when left out.",
+              "title": "Window"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review",
+        "tags": [
+          "sales-review"
+        ]
+      }
+    },
+    "/api/v2/sales-review/{tab}/window": {
+      "put": {
+        "description": "Remember this person's window choice for the tab.",
+        "operationId": "remember_window",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tab",
+            "required": true,
+            "schema": {
+              "enum": [
+                "weekly",
+                "monthly"
+              ],
+              "title": "Tab",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WindowChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WindowChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remember Window",
+        "tags": [
+          "sales-review"
         ]
       }
     },

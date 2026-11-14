@@ -1,0 +1,187 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "view_sales_review",
+      "view_team_scorecards"
+    ]
+  },
+  "reads": {
+    "/api/v2/sales-review/weekly": {
+      "window": {
+        "kind": "last_week",
+        "label": "Last week (Mon to Sun)",
+        "start": "2026-11-02",
+        "end": "2026-11-08",
+        "options": [
+          [
+            "last_7_days",
+            "Last 7 days"
+          ],
+          [
+            "last_5_business_days",
+            "Last 5 business days"
+          ],
+          [
+            "last_week",
+            "Last week (Mon to Sun)"
+          ]
+        ],
+        "remembered": "last_week"
+      },
+      "targets": [
+        {
+          "user_id": "00000000-0000-4000-8000-000000000011",
+          "plan_role": "ae",
+          "target": 4,
+          "per": "week",
+          "count": 3
+        }
+      ],
+      "likely": [
+        {
+          "id": "00000000-0000-4000-8000-000000000071",
+          "name": "Acme Payroll - Beacon",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Ada Rep"
+          },
+          "value": 48000,
+          "currency": "USD",
+          "stage": "poc_wip",
+          "stage_label": "POC WIP",
+          "days_in_stage": 12,
+          "state": "engaged",
+          "state_label": "Engaged",
+          "trend": "up",
+          "last_rep_at": "2026-11-07T10:00:00Z",
+          "last_client_at": "2026-11-06T10:00:00Z",
+          "close_date": null,
+          "forecast": "commit",
+          "momentum": "on_track",
+          "flags": [],
+          "sentiment": null,
+          "score": 12.5,
+          "reasons": [
+            "+8 stage",
+            "+3 engagement: engaged",
+            "+3 MEDDPICC says commit"
+          ],
+          "always": true
+        }
+      ],
+      "pipeline": [
+        {
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Ada Rep"
+          },
+          "deals": 3,
+          "past_limit": 1,
+          "moved": 2,
+          "stages": [
+            {
+              "stage": "poc_wip",
+              "label": "POC WIP",
+              "deals": 2,
+              "avg_days": 17.0,
+              "limit_days": 20,
+              "past_limit": 1
+            }
+          ]
+        }
+      ],
+      "speed": [
+        {
+          "from_stage": "demo_done",
+          "to_stage": "qualified_lead",
+          "label": "Demo done to qualified lead",
+          "team": {
+            "who": null,
+            "moved": 3,
+            "median_days": 8.0
+          },
+          "reps": [
+            {
+              "who": {
+                "id": "00000000-0000-4000-8000-000000000011",
+                "name": "Ada Rep"
+              },
+              "moved": 3,
+              "median_days": 8.0
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "LinkedIn replies are not recorded yet, so conversations leave them out for now."
+      ]
+    },
+    "/api/v2/analytics/activity": {
+      "sdrs": [
+        {
+          "id": "00000000-0000-4000-8000-000000000013",
+          "name": "Sam SDR",
+          "role": "sdr",
+          "reached": 24,
+          "responded": 6,
+          "email_replies": 4,
+          "positive": 2,
+          "negative": 1,
+          "calls": 80,
+          "connected": 14,
+          "emails": 120,
+          "linkedin": 40,
+          "accepted": 9,
+          "meetings": 4,
+          "new_meetings": 2,
+          "booked": 3,
+          "demos": 2,
+          "qualified": 2,
+          "overdue": 0,
+          "drafts": 0
+        }
+      ],
+      "aes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "name": "Ada Rep",
+          "role": "ae",
+          "reached": 24,
+          "responded": 6,
+          "email_replies": 4,
+          "positive": 2,
+          "negative": 1,
+          "calls": 80,
+          "connected": 14,
+          "emails": 120,
+          "linkedin": 40,
+          "accepted": 9,
+          "meetings": 4,
+          "new_meetings": 2,
+          "booked": 3,
+          "demos": 2,
+          "qualified": 2,
+          "overdue": 0,
+          "drafts": 0
+        }
+      ],
+      "others": [],
+      "no_rep": {
+        "emails": 0,
+        "calls": 0,
+        "linkedin": 0
+      },
+      "sdr_targets": {},
+      "ae_targets": {},
+      "campaign": {
+        "sequences": [],
+        "by_rep": [],
+        "inboxes": 0,
+        "manual_linkedin": 0,
+        "older": []
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "admin-sales-review",
+  "title": "The weekly sales review",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v4.97-review",
+  "version": "v4.97-review",
+  "duration_min": 2,
+  "sandbox": "sales_review_v1",
+  "routes": [
+    "/sales-review"
+  ],
+  "summary": "One screen for the weekly review: each rep's week, the deals most likely to close and how fast the pipeline moves.",
+  "learned": [
+    "Picking the window, which is remembered",
+    "Where the reps' week and targets are",
+    "What puts a deal in Most likely to close"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-review",
+      "target": "review-reps",
+      "text": "Each rep's week: calls, connect rate, emails and replies, LinkedIn, conversations and meetings booked, with the Sales Plan's weekly target beside qualified meetings. These are the numbers Analytics shows for the same days, and each opens its list. Pick the window above (last 7 days, last 5 business days or last week); it is remembered for next time.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "review-likely",
+      "text": "The deals most likely to close, ranked by how each is going: stage, engagement, the last touch on each side, momentum, the MEDDPICC forecast and risk flags. Every row says what put it there. POC, commercial and workshop/MSA deals are always listed.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "review-pipeline",
+      "text": "Then the rest of the pipeline per AE: deals by stage against the stage limit, in calendar days, and what moved in the window.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "review-speed",
+      "text": "And the speed through the pipeline: how many deals moved from demo done to qualified lead, and from qualified lead to POC agreed, and the median days it took.",
+      "action": "next"
+    }
+  ]
+}

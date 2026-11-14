@@ -12,6 +12,7 @@ export interface RepActivity {
   connected: number;
   demos: number;
   drafts: number;
+  email_replies?: number;
   emails: number;
   id: string;
   linkedin: number;

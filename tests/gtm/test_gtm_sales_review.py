@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from gtm.modules.salesreview import likely, pipeline, windows
-from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
 
 @pytest.mark.parametrize(("kind", "today", "start", "end"), [
