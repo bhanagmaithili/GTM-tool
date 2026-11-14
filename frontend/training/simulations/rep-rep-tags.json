@@ -1,0 +1,45 @@
+{
+  "id": "rep-rep-tags",
+  "title": "Tag accounts and people",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.20-rep-tags",
+  "version": "v5.20-rep-tags",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts",
+    "/prospects"
+  ],
+  "summary": "Put your own tags on accounts and people, private to you or shared with the team. A tag on an account reaches everyone there, including people added later.",
+  "learned": [
+    "Tag an account or a person",
+    "Tags are private unless you share them",
+    "Take a tag off one person alone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "text": "On Accounts, select some accounts and use Tag in the bar: pick one of your tags or make a new one. Switch Share with the team on if others should see it; otherwise only you do.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Open an account or a prospect: its tags are under the name. A person shows the tags of their account too, a little lighter; the x on one takes it off just that person.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "If you put a tag back on an account where some people were taken off it before, you are asked once: Add to everyone, or Leave them out.",
+      "action": "next"
+    }
+  ]
+}

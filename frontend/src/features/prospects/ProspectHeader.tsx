@@ -1,3 +1,4 @@
+import { TagsRow } from "@/features/tags/TagsRow";
 import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, History, Linkedin, ListPlus, Mail, MessageCircle, MoreHorizontal, Phone, Trash2, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -87,6 +88,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
               </>
             ) : null}
           </p>
+          <TagsRow prospectId={p.id} />
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {canEdit ? (
               <button type="button" onClick={onChangeStatus} className="rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Change status">

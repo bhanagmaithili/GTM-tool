@@ -1,3 +1,4 @@
+import { TagPicker } from "@/features/tags/TagPicker";
 import { Check, Download, Hand, ListPlus, UserRoundPlus, Wrench, X } from "lucide-react";
 import { useState } from "react";
 
@@ -111,6 +112,7 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"
     >
       <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{label} selected</span>
+      {me?.view_only ? null : <TagPicker bulk targets={async () => ({ prospect_ids: (await selection.resolve()).map((row) => row.id).slice(0, 5000) })} />}
       {me?.view_only ? null : (
         <Button size="sm" onClick={() => setEnrolling(true)}>
           <ListPlus /> Add to a sequence
