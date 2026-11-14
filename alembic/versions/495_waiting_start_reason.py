@@ -1,7 +1,7 @@
 """Why a campaign waits to start: a start reason on enrollments, and Keep waiting (14 Nov).
 
-Revision ID: 488
-Revises: 485
+Revision ID: 495
+Revises: 494
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (W7): every start date shown says why (Nurture, ...), and a rep can hide a line of "Not waiting for room" until its reason changes.
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "488"
-down_revision = "485"
+revision = "495"
+down_revision = "494"
 branch_labels = None
 depends_on = None
 
