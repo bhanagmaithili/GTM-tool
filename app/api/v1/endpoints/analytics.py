@@ -1134,7 +1134,7 @@ async def sales_activity_drilldown(
     metric: Annotated[
         Literal[
             "emails", "manual_emails", "instantly_emails", "email_replies", "calls", "connected_calls", "live_calls",
-            "linkedin_reachouts", "meetings", "total", "demos_scheduled", "demos_done",
+            "linkedin_reachouts", "meetings", "unassigned_meetings", "total", "demos_scheduled", "demos_done",
             "demos_converted", "ae_demos_scheduled", "ae_new_meetings", "ae_demos_done", "ae_demos_converted",
             "either_demos_done", "either_demos_converted",
         ],
@@ -1311,7 +1311,7 @@ async def sales_activity_drilldown(
             )
 
     meeting_has_more = False
-    if metric == "meetings":
+    if metric in ("meetings", "unassigned_meetings"):
         meeting_stmt = select(Meeting).where(
             # The count's own rule: only meetings clearly mapped to an account, so list and number always agree, whoever looks.
             privacy.meeting_mapped(Meeting),
@@ -1398,6 +1398,8 @@ async def sales_activity_drilldown(
                     continue
                 if rep_id and row_rep_id != rep_id:
                     continue
+                if metric == "unassigned_meetings" and row_rep_id is not None:
+                    continue  # the Activity tab's Unassigned line: meetings on a deal and an account nobody owns
                 _meeting_entries.append((meeting, row_rep_id))
         _meeting_entries.sort(
             key=lambda entry: _meeting_reporting_timestamp(entry[0], window_end=window_end),
@@ -1791,7 +1793,7 @@ async def sales_activity_drilldown(
     rows.sort(key=lambda row: row.occurred_at, reverse=True)
     selected_rep_name = _label_for_rep(rep_id, users)[2] if rep_id else None
     # Every list was paginated on its own counted list above.
-    if metric == "meetings":
+    if metric in ("meetings", "unassigned_meetings"):
         has_more = meeting_has_more
     elif metric in {"demos_scheduled", "demos_done", "demos_converted", *_OWNED_DEAL_LISTS}:
         has_more = demo_has_more

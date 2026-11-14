@@ -85,7 +85,11 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         ) : null}
         {noRep.meetings ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
-            Unassigned: {many(noRep.meetings, "meeting")} on accounts and deals nobody owns. A meeting counts for the deal's AE, else the account's AE, never for whoever was invited or owns the calendar, so these count for nobody's row until the account has an AE.
+            Unassigned:{" "}
+            <button type="button" className="text-fg underline" onClick={() => setDrill({ metric: "unassigned_meetings", repId: "", repName: "Unassigned", title: "Unassigned meetings" })}>
+              {many(noRep.meetings, "meeting")}
+            </button>{" "}
+            on accounts and deals nobody owns. A meeting counts for the deal's AE, else the account's AE, never for whoever was invited or owns the calendar, so these count for nobody's row until the account has an AE.
           </p>
         ) : null}
       </Section>

@@ -39,3 +39,19 @@ async def test_cloudpay_is_the_deal_aes_not_the_calendar_owners_or_an_invitees(d
     now = utc_now_naive()
     got = await meeting_counts.counts(db_session, Window(now - timedelta(days=7), now + timedelta(days=1)), await deal_facts(db_session, stages, reps=[], geographies=set()), stages)
     assert (got[bhavya], got[anand], got[sandeep], got[None]) == (1, 1, 0, 1)
+
+
+async def test_the_unassigned_meetings_list_holds_exactly_the_meetings_nobody_owns(db_session):
+    from app.api.v1.endpoints import analytics
+
+    bhavya = await make_user(db_session, role="ae", name="Bhavya")
+    owned = await make_account(db_session, name="Owned", domain="owned.example", assigned_to_id=bhavya)
+    orphan = await make_account(db_session, name="Orphan", domain="orphan.example", assigned_to_id=None)
+    await _meeting(db_session, account=owned, deal=None, owner=bhavya)
+    await _meeting(db_session, account=orphan, deal=None, owner=bhavya)
+    await db_session.commit()
+    kwargs = dict(window_days=7, geography=[], from_date=None, to_date=None, limit=50, offset=0)
+    page = await analytics.sales_activity_drilldown(db_session, None, metric="unassigned_meetings", rep_id=None, **kwargs)
+    assert [row.company_name for row in page.rows] == ["Orphan"] and page.rows[0].credit_reason == "Nobody owns it"
+    mine = await analytics.sales_activity_drilldown(db_session, None, metric="meetings", rep_id=bhavya, **kwargs)
+    assert [row.company_name for row in mine.rows] == ["Owned"]
