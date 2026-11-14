@@ -1,0 +1,51 @@
+{
+  "id": "admin-linkedin-wait-by-hand",
+  "title": "A LinkedIn message waits for the request when you send by hand",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.13-li-wait",
+  "version": "v5.13-li-wait",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "How a campaign's LinkedIn message behaves for reps who send by hand, and what is counted.",
+  "learned": [
+    "That only the message waits",
+    "What records the request and the acceptance",
+    "That a hand-set status counts nothing",
+    "The 30-day rule"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "For a rep Watchtower does not send for, a campaign's connection request is a task beside the campaign. The LinkedIn message after it now waits for that request: on the People tab and the prospect's page it reads Waiting for acceptance with no date. The other steps are not held.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Ticking the request's task done records it as sent for that rep and person. An acceptance is known two ways: Watchtower reads it, or someone sets the person's LinkedIn status to Accepted or Follow-up. Either brings the waiting message back to the rep as a task, and later messages follow one by one.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "A status set by hand marks them connected for the reps with a message waiting, and nothing more: no touch is logged and no connect is counted. If Watchtower later reads a request the rep already has on file, it adds no second connect.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sequences",
+      "text": "A message not accepted 30 days after the request is dropped with the note Not accepted after 30 days. When there is no date for the request, the 30 days run from when the message started waiting. Someone logged as accepted is never dropped this way.",
+      "action": "next"
+    }
+  ]
+}
