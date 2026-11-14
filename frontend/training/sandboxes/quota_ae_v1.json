@@ -118,6 +118,22 @@
         "held": [],
         "waiting": []
       }
+    },
+    "/api/v2/plan/week/me": {
+      "person": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "plan_role": "ae",
+      "week_label": "Week of 9 Nov",
+      "week_start": "2026-11-09",
+      "week_end": "2026-11-15",
+      "count": 2,
+      "target": 4,
+      "remaining": 2,
+      "days_left": 3,
+      "met": false,
+      "list_kind": "qualified"
     }
   }
 }

@@ -10,7 +10,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.plan import activity_rows, attainment, credit, partner_plan, qualify, quotas, roi, rules, service
+from gtm.modules.plan import activity_rows, attainment, credit, partner_plan, qualify, quotas, roi, rules, service, weekly
 from gtm.modules.plan.schemas import (Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, Period, PlanPersonUpdate, PlanQuotaIn, PlanUpdate, PlanView,
                                       QualificationIn, RoiReviewIn, Scorecard, TeamPlan)  # fmt: skip
 from gtm.platform.auth import CurrentActor
@@ -61,6 +61,20 @@ async def update_quota(body: PlanQuotaIn, session: DbSession, actor: CurrentActo
 async def update_people(body: list[PlanPersonUpdate], session: DbSession, actor: CurrentActor) -> PlanView:
     await rules.save_people(session, actor, body)
     return await _view(session, True)
+
+
+@router.get("/week/me", response_model=weekly.WeeklyLine | None)
+async def my_week(session: DbSession, actor: CurrentActor, on: date | None = Query(None, description="A day in the week to show.")) -> weekly.WeeklyLine | None:
+    """Your qualified first meetings this week against the plan's weekly target (monthly over four, rounded up). Empty when the plan doesn't measure you."""
+    return await weekly.weekly_line(session, actor.user_id, on)
+
+
+@router.get("/week/team", response_model=weekly.WeeklyTeam)
+async def team_week(session: DbSession, actor: CurrentActor, on: date | None = Query(None)) -> weekly.WeeklyTeam:
+    """Everyone the plan measures this week, by pod, with pod totals. For admins and whoever sees the team's scorecards."""
+    if not actor.can("view_team_scorecards"):
+        raise Forbidden("Only admins and the Head of Sales see the team's scorecards.")
+    return await weekly.weekly_team(session, on)
 
 
 @router.get("/me", response_model=Scorecard)

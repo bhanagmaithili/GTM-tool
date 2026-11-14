@@ -58535,6 +58535,114 @@
         "title": "WatchtowerTag",
         "type": "object"
       },
+      "WeeklyLine": {
+        "properties": {
+          "count": {
+            "description": "Qualified first meetings held this week: the AE's own for an AE, those the SDR sourced for an SDR.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "days_left": {
+            "description": "Days of the week still to come after today; 0 once the week is over.",
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "list_kind": {
+            "description": "The plan list behind the count, for the Meetings page (plan_period=week).",
+            "title": "List Kind",
+            "type": "string"
+          },
+          "met": {
+            "title": "Met",
+            "type": "boolean"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "plan_role": {
+            "enum": [
+              "sdr",
+              "ae"
+            ],
+            "title": "Plan Role",
+            "type": "string"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "target": {
+            "description": "The plan's monthly target over four, rounded up.",
+            "title": "Target",
+            "type": "integer"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "week_label": {
+            "title": "Week Label",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person",
+          "plan_role",
+          "week_label",
+          "week_start",
+          "week_end",
+          "count",
+          "target",
+          "remaining",
+          "days_left",
+          "met",
+          "list_kind"
+        ],
+        "title": "WeeklyLine",
+        "type": "object"
+      },
+      "WeeklyPod": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "target",
+          "lines"
+        ],
+        "title": "WeeklyPod",
+        "type": "object"
+      },
       "WeeklyTargets": {
         "properties": {
           "calls_connected": {
@@ -58583,6 +58691,51 @@
           }
         },
         "title": "WeeklyTargets",
+        "type": "object"
+      },
+      "WeeklyTeam": {
+        "properties": {
+          "count": {
+            "description": "Every AE's qualified first meetings this week.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyPod"
+            },
+            "title": "Pods",
+            "type": "array"
+          },
+          "target": {
+            "description": "Every AE's weekly target added up. SDRs are listed but add nothing here: delivery is the AE's.",
+            "title": "Target",
+            "type": "integer"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "week_label": {
+            "title": "Week Label",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_label",
+          "week_start",
+          "week_end",
+          "pods",
+          "count",
+          "target"
+        ],
+        "title": "WeeklyTeam",
         "type": "object"
       },
       "WhySide": {
@@ -68588,6 +68741,7 @@
             "schema": {
               "default": "quarter",
               "enum": [
+                "week",
                 "month",
                 "quarter"
               ],
@@ -75901,6 +76055,7 @@
             "schema": {
               "default": "month",
               "enum": [
+                "week",
                 "month",
                 "quarter"
               ],
@@ -83189,6 +83344,118 @@
           }
         },
         "summary": "Team Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/week/me": {
+      "get": {
+        "description": "Your qualified first meetings this week against the plan's weekly target (monthly over four, rounded up). Empty when the plan doesn't measure you.",
+        "operationId": "my_week",
+        "parameters": [
+          {
+            "description": "A day in the week to show.",
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in the week to show.",
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WeeklyLine"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Week"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Week",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/week/team": {
+      "get": {
+        "description": "Everyone the plan measures this week, by pod, with pod totals. For admins and whoever sees the team's scorecards.",
+        "operationId": "team_week",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyTeam"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Team Week",
         "tags": [
           "plan"
         ]

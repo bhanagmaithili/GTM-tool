@@ -1,0 +1,32 @@
+{
+  "id": "admin-weekly-meetings",
+  "title": "The team's week by pod",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v4.96-weekly",
+  "version": "v4.96-weekly",
+  "duration_min": 1,
+  "sandbox": "quota_admin_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Everyone's qualified meetings this week against the weekly target, by pod.",
+  "learned": [
+    "The weekly qualified-meeting target",
+    "What opens the list behind it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-week",
+      "text": "Each pod's week: the AEs' qualified meetings against their weekly targets (monthly over four, rounded up), with each rep's own line below and a link to the meetings behind every figure. SDRs are listed on their own line; the pod total is the AEs', since the AE delivers.",
+      "action": "next"
+    }
+  ]
+}

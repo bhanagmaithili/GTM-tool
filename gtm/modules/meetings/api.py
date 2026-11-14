@@ -66,7 +66,7 @@ async def list_meetings(
     ),
     plan: str | None = Query(None, description="The first meetings behind a Quota figure (counted, pending, qualified, self_sourced, marked, waiting, waiting_all, waiting_no_sdr), or held / roi_review for an AE's held meetings."),
     plan_user: uuid.UUID | None = Query(None, description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard."),
-    plan_period: Literal["month", "quarter"] = "month",
+    plan_period: Literal["week", "month", "quarter"] = "month",
     plan_on: date | None = Query(None, description="A day in the period the figure covers; today when empty."),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),

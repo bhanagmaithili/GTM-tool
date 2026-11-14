@@ -1,5 +1,5 @@
 /** A Quota figure's list on the Meetings and Deals pages: which figure, whose, and the period, all in the URL so it can be shared. */
-export type PlanPeriod = "month" | "quarter";
+export type PlanPeriod = "week" | "month" | "quarter";
 
 export interface PlanFilter {
   plan: string;
@@ -38,7 +38,7 @@ export const DEAL_LISTS: Record<string, string> = {
 export function readPlanFilter(params: URLSearchParams): PlanFilter | null {
   const plan = params.get("plan");
   if (!plan) return null;
-  return { plan, user: params.get("plan_user") ?? "", period: params.get("plan_period") === "quarter" ? "quarter" : "month", on: params.get("plan_on") ?? "" };
+  return { plan, user: params.get("plan_user") ?? "", period: params.get("plan_period") === "quarter" ? "quarter" : params.get("plan_period") === "week" ? "week" : "month", on: params.get("plan_on") ?? "" };
 }
 
 /** The same filter as query parameters for the list endpoints (the quarter is the deals' default, so it is always sent). */
@@ -59,8 +59,8 @@ export function writePlanFilter(params: URLSearchParams, filter: PlanFilter | nu
 }
 
 /** A link to a figure's meetings: Past, the whole team's calendar, because the list is the figure's own and not the viewer's. */
-export function meetingsLink(plan: string, user: string, period: PlanPeriod): string {
-  return `/meetings?${writePlanFilter(new URLSearchParams({ view: "past", scope: "team" }), { plan, user, period, on: "" }).toString()}`;
+export function meetingsLink(plan: string, user: string, period: PlanPeriod, on = ""): string {
+  return `/meetings?${writePlanFilter(new URLSearchParams({ view: "past", scope: "team" }), { plan, user, period, on }).toString()}`;
 }
 
 export function dealsLink(plan: string, user: string, period: PlanPeriod): string {
@@ -69,6 +69,6 @@ export function dealsLink(plan: string, user: string, period: PlanPeriod): strin
 
 export function describePlanFilter(filter: PlanFilter, labels: Record<string, string>, who?: string): string {
   const scope = filter.plan === "waiting_all" || filter.plan === "waiting_no_sdr" ? "" : who ? ` · ${who}` : "";
-  const when = filter.plan.startsWith("waiting") || filter.plan.startsWith("pipeline_") || filter.plan === "open_qualified" ? "" : ` · ${filter.on || (filter.period === "quarter" ? "this quarter" : "this month")}`;
+  const when = filter.plan.startsWith("waiting") || filter.plan.startsWith("pipeline_") || filter.plan === "open_qualified" ? "" : ` · ${filter.on || (filter.period === "quarter" ? "this quarter" : filter.period === "week" ? "this week" : "this month")}`;
   return `${labels[filter.plan] ?? filter.plan}${scope}${when}`;
 }

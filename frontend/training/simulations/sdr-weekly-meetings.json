@@ -1,0 +1,32 @@
+{
+  "id": "sdr-weekly-meetings",
+  "title": "Your week against the weekly target",
+  "personas": [
+    "sdr"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v4.96-weekly",
+  "version": "v4.96-weekly",
+  "duration_min": 1,
+  "sandbox": "quota_sdr_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "The Quota tab shows this week's qualified meetings against the weekly target.",
+  "learned": [
+    "The weekly qualified-meeting target",
+    "What opens the list behind it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-week",
+      "text": "This week's qualified meetings you sourced, against the weekly target: the plan's monthly target over four, rounded up, so 10 a month is 3 a week. The week runs Monday to Sunday, and the figure opens the meetings it counts. The AE delivers the meeting, so it counts once they mark it qualified.",
+      "action": "next"
+    }
+  ]
+}

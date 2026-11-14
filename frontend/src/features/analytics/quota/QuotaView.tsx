@@ -1,7 +1,7 @@
 import { Target } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { useGetPlan, useMyScorecard, usePersonScorecard, useTeamPlan } from "@/shared/api/generated/plan/plan";
+import { useGetPlan, useMyScorecard, useMyWeek, usePersonScorecard, useTeamPlan, useTeamWeek } from "@/shared/api/generated/plan/plan";
 import type { Scorecard } from "@/shared/api/generated/model";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Segmented, Skeleton, Tag } from "@/shared/ui";
@@ -10,6 +10,7 @@ import { AeQuota } from "./AeQuota";
 import { QuotaActivityList } from "./QuotaActivityList";
 import { SdrQuota } from "./SdrQuota";
 import { TeamQuota } from "./TeamQuota";
+import { TeamWeek, WeekStrip } from "./WeekMeetings";
 
 type Period = "month" | "quarter";
 
@@ -48,6 +49,9 @@ export function QuotaView() {
   const mine = useMyScorecard({ period: asked }, { query: { enabled: !manager || Boolean(me) } });
   const person = usePersonScorecard(personId ?? "", { period: asked }, { query: { enabled: Boolean(personId) } });
   const team = useTeamPlan({ period: asked ?? "month" }, { query: { enabled: manager && !personId, refetchInterval: 5 * 60_000 } });
+
+  const myWeek = useMyWeek(undefined, { query: { enabled: !manager || Boolean(me), staleTime: 60_000 } });
+  const teamWeek = useTeamWeek(undefined, { query: { enabled: manager && !personId, staleTime: 60_000 } });
 
   const setPeriod = (next: Period) => {
     const copy = new URLSearchParams(params);
@@ -114,16 +118,21 @@ export function QuotaView() {
         <ErrorState title="Couldn't load the quota view" action={<Button onClick={retry}>Try again</Button>} />
       ) : teamView && team.data ? (
         <>
+          {teamWeek.data ? <TeamWeek team={teamWeek.data} /> : null}
           <TeamQuota team={team.data} settings={plan.data?.settings} search={search.toString()} canEdit={Boolean(plan.data?.can_edit)} />
           {own?.plan_role ? (
             <div className="flex flex-col gap-3">
               <h3 className="text-sm font-semibold text-fg">Your own numbers</h3>
+              {myWeek.data ? <WeekStrip line={myWeek.data} /> : null}
               <CardView card={own} self canEdit={Boolean(plan.data?.can_edit)} />
             </div>
           ) : null}
         </>
       ) : shown ? (
-        <CardView card={shown} self={!personId} canEdit={Boolean(plan.data?.can_edit)} />
+        <>
+          {!personId && myWeek.data ? <WeekStrip line={myWeek.data} /> : null}
+          <CardView card={shown} self={!personId} canEdit={Boolean(plan.data?.can_edit)} />
+        </>
       ) : null}
     </section>
   );

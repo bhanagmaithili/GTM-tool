@@ -10,6 +10,7 @@ export type ListMeetingsPlanPeriod = typeof ListMeetingsPlanPeriod[keyof typeof 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const ListMeetingsPlanPeriod = {
+  week: 'week',
   month: 'month',
   quarter: 'quarter',
 } as const;
