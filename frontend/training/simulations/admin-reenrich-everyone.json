@@ -1,0 +1,31 @@
+{
+  "id": "admin-reenrich-everyone",
+  "title": "Re-enrich asks everyone",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.18-reenrich",
+  "version": "v5.18-reenrich",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Campaign Re-enrich asks everyone selected and shows the cost.",
+  "learned": [
+    "What Re-enrich now asks for",
+    "The cost estimate in credits and dollars"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Re-enrich on a campaign now looks up everyone you selected for a phone, LinkedIn and email. It no longer leaves out people below Director, people looked up in the last day, or people tried with nothing found, and the Try again anyway box is gone. The estimate now also shows about what it could cost in dollars (up to 6 Apollo credits a person, about 6 cents). Someone another admin is already looking up is still skipped so nobody is asked twice at once.",
+      "action": "next"
+    }
+  ]
+}

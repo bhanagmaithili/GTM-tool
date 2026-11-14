@@ -82,8 +82,8 @@ class Row:
 # --- the plan ---------------------------------------------------------------------------------------------------------------
 
 
-async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False, phone_budget: int | None = None, apollo_only: bool = False) -> list[Row]:
-    """What each person would be asked for, of whom, and the most it could cost. Reads only."""
+async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False, phone_budget: int | None = None, apollo_only: bool = False, no_holds: bool = False) -> list[Row]:
+    """What each person would be asked for, of whom, and the most it could cost. Reads only. ``no_holds`` (an admin's Re-enrich click): a phone is asked below Director too, and a recent answer doesn't hold it back."""
     settings = await providers.load_settings(session)
     serve = await providers.availability(session, now)
     out = []
@@ -105,7 +105,7 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
         blank = providers.blank_fields(person, phone=True)
         needed = {FIELD_OF.get(name.lower(), name.lower()) for name in entry.needs} if entry.needs else set(blank)
         row.wanted = sorted(field_ for field_ in needed if field_ in blank)
-        if "phone" in row.wanted and not row.director:
+        if "phone" in row.wanted and not row.director and not no_holds:
             if phone_for_listed and entry.needs and any(FIELD_OF.get(name.lower(), name.lower()) == "phone" for name in entry.needs):
                 # Only for a person this list says needs a phone for their call step, and only with the option: Rakesh, 10 Nov.
                 row.phone_listed, row.note = True, "listed by Rakesh: a phone is asked although below Director"
@@ -127,7 +127,7 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
                 row.studio.remove("phone")
             else:
                 phones_to_studio += 1
-        row.recent = [field_ for field_ in row.wanted if await providers.asked_recently(session, entry.contact_id, field_, now)]  # Apollo answered it within RECHECK: it isn't asked again
+        row.recent = [] if no_holds else [field_ for field_ in row.wanted if await providers.asked_recently(session, entry.contact_id, field_, now)]  # Apollo answered it within RECHECK: it isn't asked again
         row.apollo = [field_ for field_ in row.wanted if providers.apollo_may_fill(settings.order, field_) and field_ not in row.recent]
         row.no_studio_phone = "phone" in row.wanted and "phone" not in row.studio  # for whatever reason: tokens at the floor, the budget used up, the order: Apollo has it alone
         row.records = len(row.studio)
@@ -207,11 +207,11 @@ def stop_reason(done: dict[str, Any], accounts_in_batch: int) -> str | None:
     return None
 
 
-async def _ask_apollo_directly(rows: list[Row], user_id: uuid.UUID, number: int, journal: str | None) -> None:
+async def _ask_apollo_directly(rows: list[Row], user_id: uuid.UUID, number: int, journal: str | None, force: bool = False) -> None:
     """Apollo for the people nothing could be asked of MoltSets for: the same fill, the same identity check and spend rows, one person at a time."""
     for row in rows:
         async with get_session_factory()() as session:
-            changed = await providers.apollo_fill(session, row.entry.contact_id, set(row.apollo), utc_now_naive(), by=user_id, reason="MoltSets can't serve it right now; listed by Rakesh", rest=False)
+            changed = await providers.apollo_fill(session, row.entry.contact_id, set(row.apollo), utc_now_naive(), by=user_id, reason="MoltSets can't serve it right now; listed by Rakesh", force=force, rest=False)
             await session.commit()
         _journal(journal, {"event": "apollo direct", "batch": number, "contact": str(row.entry.contact_id), "asked": sorted(row.apollo), "written": sorted(changed)})
         await asyncio.sleep(0.5)
@@ -222,7 +222,9 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
 
 
 async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False, apollo_only: bool = False, tag: dict[str, Any] | None = None) -> int:
-    """Run a list of people through the batches. ``tag`` is added to every Studio run's request: a campaign's Re-enrich marks its runs with its sequence so the page can show progress."""
+    """Run a list of people through the batches. ``tag`` is added to every Studio run's request: a campaign's Re-enrich marks its runs with its sequence so the page can show progress.
+    ``tag["no_holds"]`` (an admin's Re-enrich) lifts the below-Director and recent-answer holds, here and in the Apollo fill after each run."""
+    no_holds = bool((tag or {}).get("no_holds"))
     async with get_session_factory()() as session:
         user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == started_by.lower()))
         if user is None:
@@ -233,7 +235,7 @@ async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: 
         slot = await queueing.usable_slot(session)
         if slot is None and not apollo_only:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
-        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only)
+        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only, no_holds=no_holds)
         todo = chunks(rows, size)
         _journal(journal, {"event": "availability", "lines": await availability_lines(session, utc_now_naive(), apollo_only)})
         _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed, "apollo_only": apollo_only})
@@ -262,7 +264,7 @@ async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: 
         # The snapshot is old: look at each person again now, and ask only those who still need something.
         async with get_session_factory()() as session:
             # MoltSets' phone tokens are counted again before every batch (the last batch's run reported its count): phones go to it while tokens stay above the floor, and to Apollo alone after.
-            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only)
+            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only, no_holds=no_holds)
             batch = [row for row in again if row.verdict == "asked"]
             if not batch:
                 _journal(journal, {"event": "skipped", "batch": number, "why": "everyone in it was filled or changed since the snapshot"})
@@ -311,7 +313,7 @@ async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: 
         else:
             done = {"run": None, "status": "succeeded", "error": None, "accounts_failed": {}, "usage": {}, "fallback": None, "apollo_calls": 0, "apollo_credits": 0, "outcomes": {}, "errors": 0, "mismatches": 0}
         if direct:
-            await _ask_apollo_directly(direct, user.id, number, journal)
+            await _ask_apollo_directly(direct, user.id, number, journal, force=no_holds)
             async with get_session_factory()() as session:
                 every = await _after(session, run_id or uuid.uuid4(), [row.entry.contact_id for row in batch], started)
             done = {**done, "apollo_calls": every["apollo_calls"], "apollo_credits": every["apollo_credits"], "outcomes": every["outcomes"], "errors": every["errors"], "mismatches": every["mismatches"]}

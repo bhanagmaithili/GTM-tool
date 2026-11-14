@@ -50,17 +50,15 @@ describe("people missing a phone or LinkedIn on a campaign", () => {
     expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: false } }, expect.anything());
   });
 
-  it("says who is left out and who started the last one, and Try again anyway asks the plan again with it on", () => {
+  it("says who started the last one and what it could cost in credits and dollars, and has no Try again checkbox: nobody is held back for a recent answer", () => {
     api.counts.mockReturnValue({ data: { people: 10, phone: 4, linkedin: 2, can_re_enrich: true } });
     show();
     fireEvent.click(screen.getByRole("button", { name: /Re-enrich/ }));
-    expect(screen.getByText(/Dana Lee: looked up by Bo Admin/)).toBeTruthy();
     expect(screen.getByText(/Last started by Bo Admin/)).toBeTruthy();
-    expect(screen.getByText("Charges nothing for people left out.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Try again anyway/ }));
-    expect(api.plan).toHaveBeenLastCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: true } });
+    expect(screen.getByText(/up to 5 credits at most, about \$0 /)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Try again anyway/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Look up 3" }));
-    expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: true } }, expect.anything());
+    expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: false } }, expect.anything());
   });
 
   it("reports what a finished job found and what is still missing", () => {

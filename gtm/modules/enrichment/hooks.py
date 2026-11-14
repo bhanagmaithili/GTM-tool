@@ -93,7 +93,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     for person in await _people_for(session, run):
         if listed and str(person.id) not in listed:
             continue
-        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed) if providers.apollo_may_fill(settings.order, field)}
+        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed or bool((run.request or {}).get("no_holds"))) if providers.apollo_may_fill(settings.order, field)}
         if listed:
             # A run for a list of people names what each needs: Apollo fills only that, for only them.
             fields &= set(listed.get(str(person.id), []))
@@ -133,7 +133,7 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
             fields = {field for field in people.pop(person_id) if providers.apollo_may_fill(settings.order, field)}
             if not fields:
                 continue
-            changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason="MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run")
+            changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason="MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run", force=bool((run.request or {}).get("no_holds")))
             ref = (run.request or {}).get("enrichment_run")
             held = await providers.pending_reveal(session, uuid.UUID(person_id)) if ref and "phone" in fields else None
             if held is not None:
