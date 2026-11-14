@@ -1,7 +1,7 @@
 """Lead history (R21 release 2, 14 Nov 2026): the lead_activity table, three new lead statuses, and a What's new row.
 
-Revision ID: 487
-Revises: 486
+Revision ID: 505
+Revises: 504
 Create Date: 2026-11-14
 
 New table only; the status check gains marketing_lead, converted and not_a_fit. No lead is changed and nothing is backfilled (history starts empty).
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "487"
-down_revision = "486"
+revision = "505"
+down_revision = "504"
 branch_labels = None
 depends_on = None
 
