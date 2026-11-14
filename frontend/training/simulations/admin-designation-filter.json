@@ -17,28 +17,22 @@
     "/accounts",
     "/sequences"
   ],
-  "summary": "A Designation filter on Prospects, Accounts, Sequences and a campaign's People tab: type a title like vice president, tick the titles, or Select all.",
+  "summary": "A Designation filter on Prospects, Accounts and a campaign's People tab: a text box, Designation contains vice president.",
   "learned": [
-    "Find a job title by typing",
-    "Select all keeps the words as a rule",
+    "Type the words of a title",
+    "VP and SVP count as vice president",
     "Same filter on every list of people"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/prospects",
-      "text": "On Prospects, open the new Designation filter and type vice president. It lists every title with those words and how many people have each; VP and SVP count as vice president.",
+      "text": "On Prospects, open the Designation filter, type vice president and press Enter. The list narrows to people whose job title contains those words; VP and SVP count as vice president.",
       "action": "next"
     },
     {
       "id": "s2",
-      "text": "Tick the titles you want, or use Select all to keep the words as one rule, so new people with a matching title are included too. The list narrows to those people.",
-      "action": "next"
-    },
-    {
-      "id": "s3",
-      "route": "/accounts",
-      "text": "The same filter is on Accounts (accounts that have such a person), on Sequences (the sequences that have at least one such person in them) and on a campaign's People tab, where the counts follow.",
+      "text": "The filter shows as the chip Designation contains vice president; click the x to clear it. The same box is on Accounts (accounts that have such a person) and a campaign's People tab.",
       "action": "next"
     }
   ]

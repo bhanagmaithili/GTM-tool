@@ -15,22 +15,16 @@
   "routes": [
     "/accounts"
   ],
-  "summary": "An Industry filter on Accounts: type a word like software, tick the industries, or Select all to keep the words as a rule.",
+  "summary": "An Industry filter on Accounts: a text box, Industry contains software.",
   "learned": [
-    "Find an industry by typing",
-    "Select all keeps the words as a rule",
-    "Accounts with no industry are their own choice"
+    "Type the words of an industry",
+    "Clear it with the x"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/accounts",
-      "text": "On Accounts, open the new Industry filter and type software. It lists every industry with those words and how many accounts have each.",
-      "action": "next"
-    },
-    {
-      "id": "s2",
-      "text": "Tick the industries you want, or use Select all to keep the words as one rule, shown as the chip Industry contains software. Accounts with no industry listed are their own choice, (No industry).",
+      "text": "On Accounts, open the Industry filter, type software and press Enter. The list narrows to accounts whose industry contains that word, shown as the chip Industry contains software.",
       "action": "next"
     }
   ]

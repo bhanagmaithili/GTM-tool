@@ -24,7 +24,6 @@ const LIST_FIELDS = [
   "sdr",
   "owner",
   "channel",
-  "designation",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 

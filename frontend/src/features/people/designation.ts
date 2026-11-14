@@ -1,18 +1,9 @@
-import type { ListDesignationsParams } from "@/shared/api/generated/model";
+/** The Designation filter is the words a job title must have; "" is off. */
+export const blankDesignation = "";
 
-/** What the Designation filter holds: job titles picked one by one, and/or one "has these words" rule. */
-export interface DesignationValue {
-  titles: string[];
-  contains: string;
+export const hasDesignation = (value: string) => value.trim() !== "";
+
+/** The list endpoints' parameter for it, left out when empty. */
+export function designationParams(value: string): { designation_contains?: string } {
+  return value.trim() ? { designation_contains: value.trim() } : {};
 }
-
-export const blankDesignation: DesignationValue = { titles: [], contains: "" };
-
-export const hasDesignation = (value: DesignationValue) => value.titles.length > 0 || value.contains.trim() !== "";
-
-/** The list endpoints' parameters for it, left out when nothing is picked. */
-export function designationParams(value: DesignationValue): { designation?: string[]; designation_contains?: string } {
-  return { ...(value.titles.length ? { designation: value.titles } : {}), ...(value.contains.trim() ? { designation_contains: value.contains.trim() } : {}) };
-}
-
-export type DesignationScope = Pick<ListDesignationsParams, "sequence_id">;
