@@ -9,7 +9,7 @@ import { Button, toast } from "@/shared/ui";
 
 const TRAININGS = [
   { id: "rep-watchtower", title: "Set up Watchtower" },
-  { id: "rep-linkedin-sending", title: "Send your LinkedIn steps with Watchtower" },
+  { id: "rep-linkedin-sending", title: "Send your LinkedIn steps and let Watchtower check them" },
 ];
 
 /** One line on how it's doing, in words. */
@@ -25,9 +25,9 @@ function statusLine(card: WatchtowerCard): string {
     case "not_running":
       return `${seen}. Open Chrome, then the pinned Watchtower tab, and keep the window open.`;
     case "resting":
-      return `${seen} · ${card.version}. It sends ${card.hours} on weekdays.`;
+      return `${seen} · ${card.version}. It checks ${card.hours} on weekdays.`;
     default:
-      return `${seen} · ${card.version} · sending ${card.hours} · ${card.connects_today} of ${card.connect_cap} invitations today`;
+      return `${seen} · ${card.version} · checking ${card.hours} · ${card.connects_today} of ${card.connect_cap} invitations today`;
   }
 }
 
@@ -83,7 +83,7 @@ export function WatchtowerDetails({ card, oldExtension }: { card: WatchtowerCard
         <li>Download Watchtower, above.</li>
         <li>Unzip it to a folder you'll keep. In Chrome open chrome://extensions, turn on Developer mode, click Load unpacked and choose the folder. Pin Watchtower.</li>
         <li>Open the CRM once, signed in as yourself (not in View as), so Watchtower connects.</li>
-        <li>LinkedIn sending: click Turn on in Watchtower, choose your working time zone, keep the pinned tab open and the window not minimised.</li>
+        <li>LinkedIn checking: click Turn on in Watchtower, choose your working time zone, keep the pinned tab open and the window not minimised.</li>
         <li>Sales Navigator: open Sales Navigator Home (Watchtower makes the "Beacon Watch" lead list if it's missing), click First run: Calibrate, then Sync now each morning.</li>
         <li>To update: download the new version, replace the folder's contents, then click the reload arrow on Watchtower in chrome://extensions.</li>
       </ol>

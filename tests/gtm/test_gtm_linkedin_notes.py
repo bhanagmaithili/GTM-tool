@@ -231,7 +231,7 @@ async def test_a_typed_message_someone_opted_out_of_after_sending_is_held_back(d
     assert await queue.next_items(db_session, rep.user_id, 5, WORKING) == []
 
 
-@pytest.mark.parametrize(("status", "words"), [("not_connected", "aren't connected"), ("profile_not_found", "couldn't find"), ("blocked", "couldn't send")])
+@pytest.mark.parametrize(("status", "words"), [("not_connected", "aren't connected"), ("profile_not_found", "couldn't find"), ("blocked", "didn't go")])
 async def test_a_typed_message_that_doesnt_go_tells_the_rep_in_their_own_words(db_session, status, words):
     rep = await rep_actor(db_session)
     await sends_through_watchtower(db_session, rep.user_id)
@@ -250,7 +250,7 @@ async def test_the_route_sends_as_the_rep_and_refuses_while_viewing_as_them(api,
     viewing = await api.post(f"/api/v2/linkedin-send/contacts/{contact.id}/send", json={"kind": "message", "text": "Hi"}, headers=bearer(token_for(rep.user_id, "ae", impersonated_by=rep.user_id)))
     assert viewing.status_code == 403
     sent = await api.post(f"/api/v2/linkedin-send/contacts/{contact.id}/send", json={"kind": "message", "text": "Hi"}, headers=bearer(token_for(rep.user_id, "ae")))
-    assert sent.status_code == 200 and "Watchtower will send" in sent.json()["note"]
+    assert sent.status_code == 200 and "Watchtower only reads LinkedIn" in sent.json()["note"]
 
 
 @pytest.mark.parametrize(("words", "says"), [("x " * 250, "one long block"), ("Hi {{first_name}}, good to meet you.", "placeholder")])

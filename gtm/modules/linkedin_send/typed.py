@@ -1,4 +1,4 @@
-"""A LinkedIn message a rep typed in the window and pressed Send on. Watchtower sends it from their own LinkedIn, inside their limits, with no campaign behind it."""
+"""A LinkedIn message a rep typed in the window and pressed Send on. Only a Watchtower that still sends (0.3.8 or older) sends it; 0.3.9 and later only reads, so the rep sends by hand and presses Mark sent."""
 from __future__ import annotations
 
 import uuid
@@ -17,7 +17,7 @@ from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
 CONNECT_LIMIT = 300
-WAITING = "Watchtower will send it from your LinkedIn, in your working hours and inside your daily limits."
+WAITING = "Watchtower only reads LinkedIn. Copy it across, send it on LinkedIn yourself, then press Mark sent."
 NOT_SENT_ACTION = "linkedin_not_sent"
 _WHY = {
     ALREADY_CONNECTED: "You're already connected, so send it as a message.",
@@ -73,7 +73,7 @@ async def record_sent(session: AsyncSession, item: LinkedInSendItemRecord, rep_i
 async def did_not_go(session: AsyncSession, item: LinkedInSendItemRecord, status: str, now: datetime) -> None:
     """Nobody's watching a card for this one, so the rep gets a task with their own words in it."""
     contact = await session.get(ProspectRecord, item.contact_id)
-    why = _WHY.get(status, "Watchtower couldn't send it.")
+    why = _WHY.get(status, "It didn't go.")
     await system_tasks.add(
         session, action=NOT_SENT_ACTION, title=f"LinkedIn message to {contact.name if contact else 'them'} didn't go", description=f"{why}\n\nYou wrote: {item.text}", entity_type="contact", entity_id=item.contact_id,
         assigned_to=item.rep_user_id, payload={}, system_key=f"linkedin_typed:{item.id}", now=now,

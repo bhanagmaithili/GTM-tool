@@ -124,13 +124,13 @@ describe("a row waiting for Watchtower", () => {
       </MemoryRouter>,
     );
 
-  it("shows when Watchtower plans to send it", () => {
+  it("shows when the rep should send it on LinkedIn", () => {
     // The next weekday: a Saturday or Sunday is outside anyone's working days, which made this fail every Friday evening UTC.
     const tomorrow = new Date(Date.now() + 86_400_000);
     while ([0, 6].includes(tomorrow.getUTCDay())) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     // That day, 15:00 UTC: 10:00 in New York, inside their hours whenever this runs.
     row(waiting({ watchtower_planned_at: new Date(Date.UTC(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth(), tomorrow.getUTCDate(), 15)).toISOString() }));
-    expect(screen.getByText(/Watchtower sends it (today|tomorrow|\w{3},? \w+ \w+), about .* \(your time\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Send it on LinkedIn (today|tomorrow|\w{3},? \w+ \w+), about .* \(your time\)/)).toBeInTheDocument();
     expect(screen.queryByText("After their hours")).toBeNull(); // 10:00 in New York.
   });
 
@@ -147,13 +147,13 @@ describe("a row waiting for Watchtower", () => {
   });
 });
 
-describe("Watchtower's planned time", () => {
+describe("The time to send on LinkedIn", () => {
   const now = new Date(2026, 10, 4, 17, 5);
   it("always says the day, never a bare time already past today", () => {
-    expect(plannedWhen(new Date(2026, 10, 4, 18, 30).toISOString(), now)).toMatch(/^Watchtower sends it today, about 6:30 pm/);
-    expect(plannedWhen(new Date(2026, 10, 5, 12, 19).toISOString(), now)).toMatch(/^Watchtower sends it tomorrow, about 12:19 pm \(your time\)$/);
+    expect(plannedWhen(new Date(2026, 10, 4, 18, 30).toISOString(), now)).toMatch(/^Send it on LinkedIn today, about 6:30 pm/);
+    expect(plannedWhen(new Date(2026, 10, 5, 12, 19).toISOString(), now)).toMatch(/^Send it on LinkedIn tomorrow, about 12:19 pm \(your time\)$/);
     expect(plannedWhen(new Date(2026, 10, 9, 9, 0).toISOString(), now)).not.toMatch(/today|tomorrow/);
-    expect(plannedWhen(new Date(2026, 10, 4, 12, 19).toISOString(), now)).toBe("Watchtower sends it as soon as your LinkedIn tab is open");
+    expect(plannedWhen(new Date(2026, 10, 4, 12, 19).toISOString(), now)).toBe("Send it on LinkedIn now, then press Mark sent");
   });
 });
 
@@ -173,7 +173,7 @@ describe("Approve and open link", () => {
     api.opened.mockResolvedValue(undefined);
     const done = vi.fn();
     const changed = show(card(), vi.fn(), false, done);
-    expect(screen.queryByRole("button", { name: /Watchtower sends it/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Watchtower sends/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Open link/ })).toBeNull(); // Approve and open link already does it: no second button
     fireEvent.click(screen.getByRole("button", { name: /Approve and open link/ }));
     await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
@@ -184,14 +184,15 @@ describe("Approve and open link", () => {
     expect(changed).toBeDefined();
   });
 
-  it("when Watchtower sends for the rep (or the CRM does not say) the button is as before (12 Nov 2026)", async () => {
+  it("when the page says an older Watchtower still sends, the button never claims Watchtower sends: it is Approve & next, with Open link beside it", () => {
     show(card(), vi.fn(), true);
-    expect(screen.getByRole("button", { name: /^Open link/ })).toBeTruthy(); // still there when Watchtower sends
-    expect(screen.getByRole("button", { name: /Approve: Watchtower sends it from your LinkedIn/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Open link/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Approve & next/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Watchtower sends/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Approve and open link/ })).toBeNull();
     cleanup();
     show(card());
-    expect(screen.getByRole("button", { name: /Approve: Watchtower sends it from your LinkedIn/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Approve & next/ })).toBeTruthy();
   });
 
   it("a message step opens the conversation, not the profile, when the CRM has seen it (12 Nov 2026)", async () => {

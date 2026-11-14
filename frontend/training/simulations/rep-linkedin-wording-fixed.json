@@ -1,0 +1,45 @@
+{
+  "id": "rep-linkedin-wording-fixed",
+  "title": "Watchtower reads, you send: the wording is corrected",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "linkedin",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.14-li-words",
+  "version": "v5.14-li-words",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Watchtower only reads LinkedIn. You copy the message, send it on LinkedIn and press Mark sent.",
+  "learned": [
+    "That Watchtower never sends",
+    "Copy, send on LinkedIn, Mark sent",
+    "That Watchtower checks it went"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "Watchtower only reads your LinkedIn. It never sends, types or clicks for you. Some screens and notes used to say it did; that wording is now corrected.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "For every LinkedIn step, do the same three things: copy the message (Approve and open link or Open link does it), send it on LinkedIn yourself, then press Mark sent.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Watchtower then checks from your own LinkedIn screen that it went. The LinkedIn window on a person has no Send through Watchtower button now: use Copy and open in LinkedIn, send it there, and press Mark sent.",
+      "action": "next"
+    }
+  ]
+}

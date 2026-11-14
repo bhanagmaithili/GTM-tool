@@ -43,14 +43,14 @@ export interface ReviewPage {
   verify_mark_sent?: boolean;
   /** People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it. */
   waiting_for_room: number;
-  /** Approved LinkedIn steps Watchtower hasn't sent yet. */
+  /** Approved LinkedIn steps the rep has not sent yet, or Watchtower has not confirmed. */
   waiting_for_watchtower?: DraftCard[];
   /** Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep. */
   waiting_held?: WaitingHeld[];
   /** What the room comes to and about how long the line takes to clear. */
   waiting_summary?: ReviewPageWaitingSummary;
-  /** Watchtower sends this rep's LinkedIn steps once they're approved. */
+  /** Watchtower is on for this rep: it reads their LinkedIn to confirm what they send. It sends nothing. */
   watchtower_on?: boolean;
-  /** Watchtower will itself send this rep's LinkedIn steps (sending is on and their Watchtower is 0.3.8 or older). False with watchtower_on true: it only reads, so the rep sends by hand. */
+  /** Only a Watchtower of 0.3.8 or older sends this rep's LinkedIn steps. False with watchtower_on true: it only reads, so the rep sends by hand. */
   watchtower_sends?: boolean;
 }

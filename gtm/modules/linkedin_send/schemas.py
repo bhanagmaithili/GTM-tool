@@ -239,7 +239,7 @@ class SendForMe(BaseModel):
     """What My day needs."""
 
     on: bool
-    connected: bool = Field(description="Watchtower has checked in from this rep's browser at least once, so it can send for them.")
+    connected: bool = Field(description="Watchtower has checked in from this rep's browser at least once, so it can read for them.")
     mode: Mode
     approved: int
     open_linkedin: bool = Field(description="Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour.")
@@ -249,7 +249,7 @@ class SendForMe(BaseModel):
     download_url: str | None = Field(None, description="Downloads the Watchtower zip straight to their computer.")
     latest_version: str | None = Field(None, description="The version the admin's file is.")
     whats_new: str | None = None
-    update_available: bool = Field(False, description="A newer file than theirs is there, though theirs still sends.")
+    update_available: bool = Field(False, description="A newer file than theirs is there, though theirs is an older one.")
 
 
 class SalesNavLine(BaseModel):
@@ -268,10 +268,10 @@ class WatchtowerCard(BaseModel):
     version: str | None
     min_version: str
     checked_in_at: UtcDatetime | None
-    hours: str = Field(description="When it sends: \"8 am to 6 pm US Eastern\", or \"any time\".")
+    hours: str = Field(description="When it checks: \"8 am to 6 pm US Eastern\", or \"any time\".")
     connects_today: int
     connect_cap: int
-    off_reason: str | None = Field(None, description="Who turned LinkedIn sending off, when it's off.")
+    off_reason: str | None = Field(None, description="Who turned LinkedIn checking off, when it's off.")
     download_url: str | None
     latest_version: str | None
     whats_new: str | None

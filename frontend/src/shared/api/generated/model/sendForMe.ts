@@ -15,7 +15,7 @@ import type { SendForMeWhatsNew } from './sendForMeWhatsNew';
  */
 export interface SendForMe {
   approved: number;
-  /** Watchtower has checked in from this rep's browser at least once, so it can send for them. */
+  /** Watchtower has checked in from this rep's browser at least once, so it can read for them. */
   connected: boolean;
   /** Downloads the Watchtower zip straight to their computer. */
   download_url?: SendForMeDownloadUrl;
@@ -27,7 +27,7 @@ export interface SendForMe {
   on: boolean;
   /** Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour. */
   open_linkedin: boolean;
-  /** A newer file than theirs is there, though theirs still sends. */
+  /** A newer file than theirs is there, though theirs is an older one. */
   update_available?: boolean;
   /** Their Watchtower is older than the minimum, so nothing goes out until they update it. */
   update_required?: boolean;

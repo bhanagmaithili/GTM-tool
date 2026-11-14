@@ -28,7 +28,7 @@
     {
       "id": "s1",
       "route": "/sequences",
-      "text": "This is for campaigns where you do LinkedIn yourself rather than through Watchtower. The connection request is a task beside the campaign. The LinkedIn message after it now shows Waiting for acceptance with no date, instead of becoming a task on its own date. Only that step waits: the emails and calls after it go on as planned.",
+      "text": "This is for campaigns where you do LinkedIn yourself rather than relying on Watchtower to confirm it. The connection request is a task beside the campaign. The LinkedIn message after it now shows Waiting for acceptance with no date, instead of becoming a task on its own date. Only that step waits: the emails and calls after it go on as planned.",
       "action": "next"
     },
     {

@@ -32,7 +32,7 @@ export function useSendNow(onDone: () => void) {
     try {
       await sendOutreachStepNow(step.id, { approve, after_hours_ok: afterHoursOk });
       setAsking(null);
-      toast.success("Going now", { description: isEmail(step.channel) ? "It goes from your outreach inbox within a minute." : "It's first on Watchtower's queue." });
+      toast.success("Going now", { description: isEmail(step.channel) ? "It goes from your outreach inbox within a minute." : "It's first on your list: open it on LinkedIn, send it, then press Mark sent." });
       onDone();
     } catch (error) {
       const words = isApiError(error) ? error.message : "It didn't go";

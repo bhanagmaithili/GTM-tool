@@ -27,7 +27,7 @@ export function LinkedInRepStats({ person }: { person: SendRepView }) {
           CRM took in {last.received ?? 0} rows: {last.matched ?? 0} matched, {last.dropped ?? 0} dropped, {last.suggested ?? 0} suggested, {last.duplicate ?? 0} duplicates.
         </li>
         <li>
-          Settled: {last.settled_watchtower ?? 0} through Watchtower, {last.settled_unchecked ?? 0} on the rep&apos;s word.
+          Settled: {last.settled_watchtower ?? 0} confirmed by Watchtower, {last.settled_unchecked ?? 0} on the rep&apos;s word.
         </li>
         {ext ? (
           <>

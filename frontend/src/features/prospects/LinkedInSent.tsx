@@ -6,7 +6,7 @@ import { Tag } from "@/shared/ui";
 
 const KIND: Record<string, string> = { connect: "Request", message: "Message" };
 
-/** The exact words Watchtower sent or has waiting, in its own row, and "Replied" once they have. Nothing at all until there's something to show. */
+/** The exact words the rep sent or has waiting to send, in its own row, and "Replied" once they have. Nothing at all until there's something to show. */
 export function LinkedInSent({ prospectId, row }: { prospectId: string; row: (words: ReactNode) => ReactNode }) {
   const query = useGetContactLinkedinSend(prospectId, { query: { staleTime: 60_000 } });
   const view = query.data;

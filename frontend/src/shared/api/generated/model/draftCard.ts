@@ -110,7 +110,7 @@ export interface DraftCard {
   watchtower?: DraftCardWatchtower;
   /** Why it failed. */
   watchtower_detail?: DraftCardWatchtowerDetail;
-  /** Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open. */
+  /** Waiting for Watchtower: when the rep is next due to send it on LinkedIn, inside their working hours. An estimate. */
   watchtower_planned_at?: DraftCardWatchtowerPlannedAt;
   /** A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened. */
   watchtower_tag?: DraftCardWatchtowerTag;

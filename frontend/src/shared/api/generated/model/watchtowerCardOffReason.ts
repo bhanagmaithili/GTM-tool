@@ -6,6 +6,6 @@
  */
 
 /**
- * Who turned LinkedIn sending off, when it's off.
+ * Who turned LinkedIn checking off, when it's off.
  */
 export type WatchtowerCardOffReason = string | null;

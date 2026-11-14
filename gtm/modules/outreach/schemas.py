@@ -106,7 +106,7 @@ class DraftCard(BaseModel):
     bounced: bool = False
     watchtower: str | None = Field(None, description="Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.")
     watchtower_detail: str | None = Field(None, description="Why it failed.")
-    watchtower_planned_at: UtcDatetime | None = Field(None, description="Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.")
+    watchtower_planned_at: UtcDatetime | None = Field(None, description="Waiting for Watchtower: when the rep is next due to send it on LinkedIn, inside their working hours. An estimate.")
     linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise.")
     watchtower_tag: WatchtowerTag | None = Field(None, description="A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened.")
     loop: LoopState | None = Field(None, description="A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation.")
@@ -278,9 +278,9 @@ class ReviewPage(BaseModel):
     upcoming: list[DraftCard]
     sent_today: list[DraftCard]
     needs_you: list[DraftCard] = Field(default_factory=list, description="Approved steps that can't go without the rep: Retry, Do it by hand or Skip.")
-    waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps Watchtower hasn't sent yet.")
-    watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
-    watchtower_sends: bool = Field(False, description="Watchtower will itself send this rep's LinkedIn steps (sending is on and their Watchtower is 0.3.8 or older). False with watchtower_on true: it only reads, so the rep sends by hand.")
+    waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps the rep has not sent yet, or Watchtower has not confirmed.")
+    watchtower_on: bool = Field(False, description="Watchtower is on for this rep: it reads their LinkedIn to confirm what they send. It sends nothing.")
+    watchtower_sends: bool = Field(False, description="Only a Watchtower of 0.3.8 or older sends this rep's LinkedIn steps. False with watchtower_on true: it only reads, so the rep sends by hand.")
     verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).")
     waiting_for_room: int = Field(description="People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it.")
     waiting_summary: WaitingSummary | None = Field(None, description="What the room comes to and about how long the line takes to clear.")

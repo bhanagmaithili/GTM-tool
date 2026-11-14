@@ -116,7 +116,7 @@ async def get_contact_linkedin_send(contact_id: uuid.UUID, session: DbSession, a
 
 @router.post("/contacts/{contact_id}/send", response_model=SentTyped)
 async def send_typed_linkedin(contact_id: uuid.UUID, body: SendTyped, session: DbSession, actor: CurrentActor) -> SentTyped:
-    """Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits."""
+    """Queues these words for a Watchtower that still sends (0.3.8 or older). From 0.3.9 Watchtower only reads: the rep sends by hand and presses Mark sent."""
     item = await typed.send(session, actor.user_id, contact_id, body.kind, body.text, utc_now_naive())
     await session.commit()
     return SentTyped(id=item.id, note=typed.WAITING)

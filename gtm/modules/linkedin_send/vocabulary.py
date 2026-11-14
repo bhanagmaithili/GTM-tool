@@ -58,7 +58,7 @@ OLD_NOTES = {
     "Not sent yet: Watchtower hasn't sent this in 3 working days. Approve it again, or skip it.": NOT_SENT_NOTE,
     "They have no LinkedIn profile on file, so Watchtower can't send this. Send it by hand, or skip it.": NO_PROFILE_NOTE,
 }
-BLOCKED_NOTE = "Not queued: outside production, Watchtower only sends to listed test addresses."
+BLOCKED_NOTE = "Not queued: outside production, LinkedIn steps go only to listed test addresses."
 RETRIED_NOTE = "Retried after a Watchtower fix."
 
 
