@@ -14,7 +14,8 @@ from gtm.modules.analytics.accounts_view import accounts_view
 from gtm.modules.analytics.activity_view import activity_view
 from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
-from gtm.modules.analytics import drill_links
+from gtm.modules.analytics import campaign_funnel, drill_links
+from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, FunnelPeople, Measure
 from gtm.modules.analytics.forecast import forecast
 from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
@@ -31,7 +32,7 @@ from gtm.modules.analytics.vocabulary import Stages, load_stages, wanted_geograp
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Forbidden
+from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -141,6 +142,34 @@ async def get_analytics_activity(session: DbSession, s: InScope, _viewer: TeamVi
     """What each SDR and AE did in the period and what came back, then the campaigns."""
     facts = await deal_facts(session, s.stages, reps=[], geographies=s.geographies)
     return await activity_view(session, facts, s.window, s.stages, reps=s.reps, geographies=s.geographies)
+
+
+def _own_or_all(actor: Actor, s: Scope) -> list[uuid.UUID]:
+    """An AE or SDR without everyone's scorecards sees the campaigns they send; the rest see who they pick."""
+    return [actor.user_id] if actor.role in {"ae", "sdr", "agency"} and not actor.can("view_team_scorecards") else s.reps
+
+
+@router.get("/campaigns/funnel", response_model=CampaignFunnel)
+async def get_analytics_campaign_funnel(session: DbSession, s: InScope, actor: CurrentActor) -> CampaignFunnel:
+    """Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks."""
+    return await campaign_funnel.funnel(session, s.window, _own_or_all(actor, s))
+
+
+@router.get("/campaigns/{sequence_id}/funnel", response_model=CampaignDetail)
+async def get_analytics_campaign_detail(session: DbSession, s: InScope, actor: CurrentActor, sequence_id: uuid.UUID) -> CampaignDetail:
+    """One campaign by step and by rep with channel, in the same columns."""
+    found = await campaign_funnel.detail(session, s.window, _own_or_all(actor, s), sequence_id)
+    if found is None:
+        raise NotFound("That campaign isn't in this workspace.")
+    return found
+
+
+@router.get("/campaigns/{sequence_id}/people", response_model=FunnelPeople)
+async def get_analytics_campaign_people(
+    session: DbSession, s: InScope, actor: CurrentActor, sequence_id: uuid.UUID, measure: Measure, key: Annotated[str | None, Query(max_length=80, description="A row's key from the funnel.")] = None,
+) -> FunnelPeople:  # fmt: skip
+    """The people behind a number on the funnel: the same set the number counts."""
+    return await campaign_funnel.people(session, s.window, _own_or_all(actor, s), sequence_id, measure, key)
 
 
 @router.get("/deals", response_model=DealsAnswer)

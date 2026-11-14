@@ -1,0 +1,270 @@
+"""The campaign funnel: sent, replies, positive, negative and meetings, the same for every campaign, step, and rep with channel.
+
+Everything is worked out once as two lists of facts, the sends and the replies. A number on the page is the length of a filter of
+one of them and the list a click opens is that same filter, so a count is always its list. No opens or clicks, and no winner.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from dataclasses import dataclass, field
+
+from sqlalchemy import Integer, String, column, func, select, table
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
+from gtm.modules.analytics.journey_tables import accounts, meetings, users
+from gtm.modules.analytics.window import Window
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
+from gtm.platform import workspace
+
+SENT = ("sent", "done")
+MESSAGES = ("email", "linkedin")
+# A meeting counts for a reply when it was booked this many days after it (Rakesh, 14 Nov 2026).
+MEETING_WITHIN_DAYS = 60
+# Under this many in the column to its left, the page greys a rate rather than hiding it: 1 of 2 is not 50%.
+MIN_FOR_A_RATE = 20
+POSITIVE, NEGATIVE, OTHER = "positive", "negative", "other"
+# Facts that are not tone: an opt-out or "not interested" is negative, a booked meeting is positive.
+NEGATIVE_STOPS = frozenset({"unsubscribed", "do_not_contact", "not_interested"})
+
+_sequences = table("sequences", column("id", UUID), column("name", String), column("workspace", String))
+_enrollments = table(
+    "enrollments",
+    column("id", UUID), column("sequence_id", UUID), column("contact_id", UUID), column("sender_id", UUID), column("status", String),
+    column("replied_at"), column("reply_tone", String), column("stop_reason", String), column("workspace", String),
+)  # fmt: skip
+_runs = table(
+    "sequence_step_runs",
+    column("enrollment_id", UUID), column("step_number", Integer), column("kind", String), column("status", String), column("done_at"), column("variant", String),
+    column("outcome", String),
+)  # fmt: skip
+_contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("email", String), column("company_id", UUID))
+
+
+def reply_outcome(tone: str | None, stop_reason: str | None) -> str:
+    """Positive, negative or other for a reply. A rep's own tag wins, then the facts that are not tone. The one place that decides."""
+    if tone in (POSITIVE, NEGATIVE):
+        return tone
+    if stop_reason == "meeting_booked":
+        return POSITIVE
+    return NEGATIVE if stop_reason in NEGATIVE_STOPS else OTHER
+
+
+@dataclass
+class Send:
+    enrollment_id: uuid.UUID
+    sequence_id: uuid.UUID
+    rep_id: uuid.UUID | None
+    kind: str
+    step: int
+    variant: str | None
+    at: dt.datetime | None
+    dial: bool = False
+    connected: bool = False
+
+
+@dataclass
+class Reply:
+    enrollment_id: uuid.UUID
+    sequence_id: uuid.UUID
+    contact_id: uuid.UUID
+    rep_id: uuid.UUID | None
+    at: dt.datetime
+    outcome: str
+    step: int | None = None
+    kind: str | None = None
+    variant: str | None = None
+    meeting: bool = False
+    at_account: bool = False
+
+
+@dataclass
+class Facts:
+    names: dict[uuid.UUID, str]
+    active: dict[uuid.UUID, int]
+    sends: list[Send] = field(default_factory=list)
+    replies: list[Reply] = field(default_factory=list)
+
+
+def step_label(step: int | None, kind: str | None, variant: str | None) -> str:
+    return "Not matched to a step" if step is None else f"Step {step} · {(kind or '').title()}" + (f" · {variant}" if variant else "")
+
+
+async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) -> Facts:
+    """The campaigns of the workspace the session works in, with what was sent and answered in the window."""
+    names = dict((await session.execute(select(_sequences.c.id, _sequences.c.name).where(workspace.mine(_sequences.c.workspace, session)))).all())
+    people = (await session.execute(
+        select(_enrollments).where(_enrollments.c.sequence_id.in_(list(names)), *([_enrollments.c.sender_id.in_(reps)] if reps else []))
+    )).all() if names else []  # fmt: skip
+    by_id = {row.id: row for row in people}
+    found = Facts(names, {})
+    for row in people:
+        found.active[row.sequence_id] = found.active.get(row.sequence_id, 0) + (row.status in OPEN_ENROLLMENT)
+    runs = (await session.execute(select(_runs).where(_runs.c.enrollment_id.in_(list(by_id))))).all() if by_id else []
+    before: dict[uuid.UUID, list] = {}
+    for run in runs:
+        row = by_id[run.enrollment_id]
+        if run.status in SENT and run.kind in MESSAGES:
+            before.setdefault(run.enrollment_id, []).append(run)
+        if run.done_at in window and run.status in SENT:
+            found.sends.append(Send(
+                run.enrollment_id, row.sequence_id, row.sender_id, run.kind, run.step_number, run.variant, run.done_at,
+                dial=run.kind == "call", connected=run.kind == "call" and (run.outcome or "") in ("connected", "answered", "callback"),
+            ))  # fmt: skip
+    for row in people:
+        if row.replied_at not in window:
+            continue
+        reply = Reply(row.id, row.sequence_id, row.contact_id, row.sender_id, row.replied_at, reply_outcome(row.reply_tone, row.stop_reason))
+        answered = [run for run in before.get(row.id, []) if run.done_at and run.done_at <= row.replied_at]
+        if answered:
+            last = max(answered, key=lambda run: run.done_at)
+            reply.step, reply.kind, reply.variant = last.step_number, last.kind, last.variant
+        found.replies.append(reply)
+    await _meetings(session, found.replies)
+    return found
+
+
+async def _meetings(session: AsyncSession, replies: list[Reply]) -> None:
+    """Marks each positive reply whose person has a meeting booked within the window after it: by their own email, else at their account."""
+    positive = [reply for reply in replies if reply.outcome == POSITIVE]
+    if not positive:
+        return
+    contacts = {row.id: row for row in (await session.execute(select(_contacts).where(_contacts.c.id.in_([reply.contact_id for reply in positive])))).all()}
+    first = min(reply.at for reply in positive)
+    booked = (await session.execute(
+        select(meetings.c.company_id, meetings.c.created_at, meetings.c.attendees).where(
+            meetings.c.created_at >= first, meetings.c.is_internal.isnot(True), func.coalesce(meetings.c.status, "") != "cancelled"
+        )
+    )).all()  # fmt: skip
+    within = dt.timedelta(days=MEETING_WITHIN_DAYS)
+    for reply in positive:
+        person = contacts.get(reply.contact_id)
+        email = (person.email or "").strip().lower() if person else ""
+        for meeting in booked:
+            if not reply.at <= meeting.created_at <= reply.at + within:
+                continue
+            attendees = {str(a.get("email") or "").strip().lower() for a in (meeting.attendees if isinstance(meeting.attendees, list) else []) if isinstance(a, dict)}
+            if email and email in attendees:
+                reply.meeting = True
+                break
+            if person and person.company_id and meeting.company_id == person.company_id:
+                reply.at_account = True
+        reply.at_account = reply.at_account and not reply.meeting
+
+
+def _row(key: str, label: str, sends: list[Send], replies: list[Reply], detail: str | None = None) -> FunnelRow:
+    messages = [send for send in sends if not send.dial]
+    dials = [send for send in sends if send.dial]
+    counts = {name: sum(reply.outcome == name for reply in replies) for name in (POSITIVE, NEGATIVE, OTHER)}
+    return FunnelRow(
+        key=key, label=label, detail=detail, sent=len(messages), replies=len(replies), positive=counts[POSITIVE], negative=counts[NEGATIVE], other=counts[OTHER],
+        meetings=sum(reply.meeting for reply in replies), meetings_at_account=sum(reply.at_account for reply in replies), dials=len(dials),
+        connected=sum(send.connected for send in dials), uses_calls=bool(dials),
+    )  # fmt: skip
+
+
+def _note(found: Facts, replies: list[Reply]) -> FunnelNote:
+    return FunnelNote(
+        replies=len(replies), classified=sum(reply.outcome != OTHER for reply in replies), meeting_window_days=MEETING_WITHIN_DAYS, min_for_a_rate=MIN_FOR_A_RATE
+    )  # fmt: skip
+
+
+async def funnel(session: AsyncSession, window: Window, reps: list[uuid.UUID]) -> CampaignFunnel:
+    """Every campaign with something in the window, side by side."""
+    found = await facts(session, window, reps)
+    rows = []
+    for sequence, name in found.names.items():
+        sends = [send for send in found.sends if send.sequence_id == sequence]
+        replies = [reply for reply in found.replies if reply.sequence_id == sequence]
+        if not sends and not replies and not found.active.get(sequence):
+            continue
+        rows.append(CampaignFunnelRow(**_row(str(sequence), name, sends, replies).model_dump(), id=sequence, active=found.active.get(sequence, 0)))
+    rows.sort(key=lambda row: (-row.sent, row.label))
+    return CampaignFunnel(campaigns=rows, total=_row("all", "All campaigns", found.sends, found.replies), note=_note(found, found.replies))
+
+
+async def detail(session: AsyncSession, window: Window, reps: list[uuid.UUID], sequence_id: uuid.UUID) -> CampaignDetail | None:
+    """One campaign by step and by rep with channel, in the same columns."""
+    found = await facts(session, window, reps)
+    if sequence_id not in found.names:
+        return None
+    sends = [send for send in found.sends if send.sequence_id == sequence_id]
+    replies = [reply for reply in found.replies if reply.sequence_id == sequence_id]
+    steps = sorted({(s.step, s.kind, s.variant) for s in sends if not s.dial} | {(r.step, r.kind, r.variant) for r in replies}, key=lambda s: (s[0] is None, s[0] or 0, s[1] or "", s[2] or ""))
+    rep_names = await _rep_names(session, {x.rep_id for x in (*sends, *replies)})
+    channels = sorted({(x.rep_id, x.kind) for x in (*sends, *replies) if x.kind}, key=lambda c: (rep_names.get(c[0], "~"), c[1]))
+    return CampaignDetail(
+        id=sequence_id, name=found.names[sequence_id], total=_row("all", found.names[sequence_id], sends, replies),
+        steps=[
+            _row(f"step:{s[0] or 0}:{s[1] or ''}:{s[2] or ''}", step_label(*s), [x for x in sends if (x.step, x.kind, x.variant) == s and not x.dial], [r for r in replies if (r.step, r.kind, r.variant) == s])
+            for s in steps
+        ],
+        reps=[
+            _row(f"rep:{rep or 'none'}:{kind}", rep_names.get(rep, "No rep"), [x for x in sends if x.rep_id == rep and x.kind == kind], [r for r in replies if r.rep_id == rep and r.kind == kind], kind.title())
+            for rep, kind in channels
+        ],
+        note=_note(found, replies),
+    )  # fmt: skip
+
+
+async def _rep_names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID | None, str]:
+    wanted = [i for i in ids if i]
+    return dict((await session.execute(select(users.c.id, users.c.name).where(users.c.id.in_(wanted)))).all()) if wanted else {}
+
+
+def _matches(item: Reply | Send, key: str | None) -> bool:
+    """Whether a send or a reply belongs to a row of the tables: the step, or the rep with a channel."""
+    if not key or key == "all":
+        return True
+    kind, _, rest = key.partition(":")
+    if kind == "step":
+        step, channel, variant = rest.split(":")
+        return (item.step or 0) == int(step) and (item.kind or "") == channel and (item.variant or "") == variant
+    rep, _, channel = rest.partition(":")
+    return (str(item.rep_id) if item.rep_id else "none") == rep and item.kind == channel
+
+
+async def people(
+    session: AsyncSession, window: Window, reps: list[uuid.UUID], sequence_id: uuid.UUID, measure: Measure, key: str | None = None, limit: int = 200,
+) -> FunnelPeople:  # fmt: skip
+    """The people behind a number on the funnel: the same filter of the same facts."""
+    found = await facts(session, window, reps)
+    if measure == "sent":
+        wanted = [s for s in found.sends if s.sequence_id == sequence_id and not s.dial and _matches(s, key)]
+        rows = {s.enrollment_id: (s.at, s.step, s.kind, s.variant, s.rep_id, None) for s in sorted(wanted, key=lambda s: s.at or dt.datetime.min)}
+        contacts = await _contacts_of(session, list(rows))
+        listing = [(eid, contacts.get(eid), *rows[eid]) for eid in rows]
+    else:
+        chosen = [r for r in found.replies if r.sequence_id == sequence_id and _matches(r, key) and _in_measure(r, measure)]
+        contacts = await _contacts_of(session, [r.enrollment_id for r in chosen])
+        listing = [(r.enrollment_id, contacts.get(r.enrollment_id), r.at, r.step, r.kind, r.variant, r.rep_id, r.outcome) for r in chosen]
+    names = await _rep_names(session, {item[6] for item in listing})
+    out = [
+        FunnelPerson(
+            enrollment_id=eid, contact_id=who[0], name=who[1], account_id=who[2], account=who[3], rep=names.get(rep), step=step_label(step, kind, variant) if step else None, at=at, outcome=outcome
+        )
+        for eid, who, at, step, kind, variant, rep, outcome in listing
+        if who
+    ]  # fmt: skip
+    out.sort(key=lambda p: p.at or dt.datetime.min, reverse=True)
+    return FunnelPeople(total=len(out), people=out[:limit])
+
+
+def _in_measure(reply: Reply, measure: str) -> bool:
+    return {
+        "replies": True, "positive": reply.outcome == POSITIVE, "negative": reply.outcome == NEGATIVE, "other": reply.outcome == OTHER,
+        "meetings": reply.meeting, "meetings_at_account": reply.at_account,
+    }.get(measure, False)  # fmt: skip
+
+
+async def _contacts_of(session: AsyncSession, enrollment_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str, uuid.UUID | None, str | None]]:
+    if not enrollment_ids:
+        return {}
+    rows = (await session.execute(
+        select(_enrollments.c.id, _contacts.c.id, _contacts.c.first_name, _contacts.c.last_name, accounts.c.id, accounts.c.name)
+        .select_from(_enrollments.join(_contacts, _contacts.c.id == _enrollments.c.contact_id).outerjoin(accounts, accounts.c.id == _contacts.c.company_id))
+        .where(_enrollments.c.id.in_(enrollment_ids))
+    )).all()  # fmt: skip
+    return {row[0]: (row[1], f"{row[2] or ''} {row[3] or ''}".strip() or "Unnamed", row[4], row[5]) for row in rows}
