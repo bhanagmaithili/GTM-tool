@@ -1,7 +1,7 @@
 """What's new: Partnerships analytics covers the whole partner funnel (Rakesh, 14 Nov).
 
-Revision ID: 521
-Revises: 508
+Revision ID: 517
+Revises: 516
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. Group C's range is 521-522; Deploy renumbers in landing order, and this branch chains from the
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "521"
-down_revision = "508"
+revision = "517"
+down_revision = "516"
 branch_labels = None
 depends_on = None
 
