@@ -1,0 +1,37 @@
+{
+  "id": "admin-by-account-checkboxes",
+  "title": "Tick people by account on Prospects",
+  "personas": [
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.22-acct-ticks",
+  "version": "v5.22-acct-ticks",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "By account on Prospects has checkboxes, one per person and one per account, feeding the same bulk bar including Add to sequence.",
+  "learned": [
+    "Checkboxes on By account",
+    "One tick on an account row ticks everyone there",
+    "The Accounts choice in Group is gone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "On Prospects, set Group to By account. Each person has a checkbox, and each account row has one that ticks everyone at that account. The Accounts choice in the Group switch is gone.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Tick people or whole accounts: the same bar as the People view appears, with Add to sequence. The Designation filter and the other filters work here too.",
+      "action": "next"
+    }
+  ]
+}

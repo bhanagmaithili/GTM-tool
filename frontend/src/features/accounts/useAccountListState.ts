@@ -216,37 +216,12 @@ export function toQuery(
   };
 }
 
-/** The parameters that start with a prefix, without it. */
-export function scopedTo(params: URLSearchParams, prefix: string): URLSearchParams {
-  const own = new URLSearchParams();
-  params.forEach((value, key) => {
-    if (key.startsWith(prefix)) own.append(key.slice(prefix.length), value);
-  });
-  return own;
-}
-
-/** The URL with its prefixed parameters replaced by these, every other parameter left alone. */
-export function mergedInto(current: URLSearchParams, own: URLSearchParams, prefix: string): URLSearchParams {
-  const next = new URLSearchParams();
-  current.forEach((value, key) => {
-    if (!key.startsWith(prefix)) next.append(key, value);
-  });
-  own.forEach((value, key) => next.append(`${prefix}${key}`, value));
-  return next;
-}
-
 /**
  * List filters, sort and page, kept in the URL so every list is a shareable
  * link. Reps start on their own accounts; anyone can switch to all of them.
  */
-export function useAccountListState({ defaultMine, prefix }: { defaultMine: boolean; prefix?: string }) {
-  const [raw, setRaw] = useSearchParams();
-  // Inside Prospects the accounts' filters live under a prefix (a_status=...), so they never clash with the prospects' own.
-  const params = useMemo(() => (prefix ? scopedTo(raw, prefix) : raw), [raw, prefix]);
-  const setParams = useCallback(
-    (next: URLSearchParams, options: { replace: boolean }) => setRaw((current) => (prefix ? mergedInto(current, next, prefix) : next), options),
-    [prefix, setRaw],
-  );
+export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
+  const [params, setParams] = useSearchParams();
   const state = useMemo(
     () => parse(params, defaultMine),
     [params, defaultMine],
