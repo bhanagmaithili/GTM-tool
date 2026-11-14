@@ -1,7 +1,7 @@
 """What's new: an admin's campaign Re-enrich asks everyone selected, with a dollar estimate (14 Nov, R22).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 504
+Revises: 503
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number and parent from CRM Agent/Build.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "504"
+down_revision = "503"
 branch_labels = None
 depends_on = None
 
