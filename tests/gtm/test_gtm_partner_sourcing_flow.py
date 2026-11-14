@@ -84,8 +84,10 @@ async def test_a_sales_ae_on_a_partner_row_moves_it_only_when_confirmed_and_a_pa
     sales_ae = await make_user(db_session, role="ae", name="Sandeep")
     shahruk = await make_user(db_session, role="ae", name="Shahruk")
     await _grant(db_session, shahruk, "partner_workspace")
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    await _grant(db_session, partner_sdr, "partner_workspace")
     company = await make_account(db_session, name="Northwind", domain="northwind.com")
-    row = await _row(db_session, "northwind.com", company_id=company)
+    row = await _row(db_session, "northwind.com", company_id=company, assigned_sdr_id=partner_sdr)
     sales_row = await _row(db_session, "plainsales.com", section="sales", company_id=await make_account(db_session, name="Plain", domain="plainsales.com"))
     for allowed in ({"partner"}, {"partner", "sales"}):
         with pytest.raises(Exception, match="needs your confirmation"):
