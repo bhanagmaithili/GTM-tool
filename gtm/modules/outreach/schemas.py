@@ -18,7 +18,6 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 from gtm.modules.outreach.waiting_schemas import StartsLater, WaitingHeld, WaitingSummary  # noqa: F401  (re-exported)
 
-
 class DraftContact(BaseModel):
     id: uuid.UUID
     name: str
