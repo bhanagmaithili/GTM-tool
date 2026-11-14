@@ -1,7 +1,7 @@
 """What's new: LinkedIn never pauses anyone (14 Nov).
 
-Revision ID: 476
-Revises: 475
+Revision ID: 480
+Revises: 479
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: no LinkedIn pause for anyone, ever. A What's new row only: no schema change, no row rewritten. The two LinkedIn pause and resume
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "476"
-down_revision = "475"
+revision = "480"
+down_revision = "479"
 branch_labels = None
 depends_on = None
 
