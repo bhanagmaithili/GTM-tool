@@ -95,6 +95,12 @@ def channel_label(value: str | None, options: list[PicklistOption]) -> str | Non
     return f"{labels.get(kind, kind.title())} · {detail}" if detail else labels.get(value, value)
 
 
+def _origin(record: Lead) -> str:
+    """Where a lead came from, for its history line: never raises, whatever the lead is missing."""
+    base = (f"the list {record.form}" if record.form else "an imported list") if record.source == "import" else (f"the form {record.form}" if record.form else "a sender")
+    return base + (f" ({record.channel})" if record.channel else "")
+
+
 async def receive(session: AsyncSession, leads: list[LeadIn], *, key: IntegrationKeyRecord | None = None, form: str | None = None,
                   channel: str | None = None, imported_by: uuid.UUID | None = None) -> IntakeResult:  # fmt: skip
     options, internal = await sources(session), await internal_domains(session)
@@ -123,9 +129,10 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         )  # fmt: skip
         session.add(record)
         await session.flush()
-        origin = f"the list {record.form}" if record.source == "import" and record.form else "an imported list" if record.source == "import" else f"the form {record.form}" if record.form else "a sender"
-        where = origin + (f" ({record.channel})" if record.channel else "")
-        await activity.record(session, record.id, "arrived", f"Arrived from {where}" + (", kept aside as a test" if test else ""), detail={"source": record.source, "channel": record.channel, "form": record.form})
+        await activity.record(
+            session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", kept aside as a test" if test else ""),
+            detail={"source": record.source, "channel": record.channel, "form": record.form},
+        )  # fmt: skip
         result.ids.append(record.id)
         if test:
             result.tests += 1

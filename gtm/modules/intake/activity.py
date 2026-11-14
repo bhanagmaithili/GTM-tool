@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -37,11 +38,11 @@ async def history(session: AsyncSession, lead_id: uuid.UUID) -> list[LeadEvent]:
     return [LeadEvent(id=r.id, at=r.at, kind=r.kind, summary=r.summary, by=names.get(r.actor_id) if r.actor_id else None, agent=r.agent, detail=r.detail or {}) for r in rows]
 
 
-async def record(session: AsyncSession, lead_id: uuid.UUID, kind: str, summary: str, **fields: Any) -> bool:
+async def record(session: AsyncSession, lead_id: uuid.UUID, kind: str, summary: str | Callable[[], str], **fields: Any) -> bool:
     """``add`` inside a savepoint: a history line that can't be written is logged and skipped, and never costs a lead or a decision (CRM Agent's rule: never lose a lead)."""
     try:
         async with session.begin_nested():
-            add(session, lead_id, kind, summary, **fields)
+            add(session, lead_id, kind, summary() if callable(summary) else summary, **fields)  # the wording is built inside the guard too
             await session.flush()
         return True
     except Exception:  # noqa: BLE001
