@@ -1,7 +1,7 @@
 """What's new: Partnerships and Sales numbers stay apart (audit 14 Nov, group A).
 
-Revision ID: 517
-Revises: 513
+Revision ID: 521
+Revises: 520
 Create Date: 2026-11-15
 
 No schema change: a What's new row only.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "517"
-down_revision = "513"
+revision = "521"
+down_revision = "520"
 branch_labels = None
 depends_on = None
 
