@@ -283,6 +283,7 @@ class PersonRow(BaseModel):
     next_at: UtcDatetime | None
     sender: PersonRef | None
     stop_label: str | None
+    moved_note: str | None = Field(None, description="Moved here from another sequence, or taken out of this one to another: which.")
     replied_at: UtcDatetime | None
     reply_tone: str | None
     enrolled_at: UtcDatetime

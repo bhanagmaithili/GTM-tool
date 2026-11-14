@@ -37,6 +37,9 @@ import type {
   LeftOutIn,
   ListSequencePeopleParams,
   ListSequencesParams,
+  PeopleBulkIn,
+  PeopleBulkResult,
+  PeopleMoveIn,
   PeoplePage,
   Preview,
   PreviewIn,
@@ -2184,6 +2187,225 @@ export function useListSequencePeople<TData = Awaited<ReturnType<typeof listSequ
 
 
 /**
+ * Move several people to another sequence: taken out here, and started at step 1 there with the same rep sending.
+ * @summary Move People
+ */
+export const getMovePeopleUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/people/move`
+}
+
+export const movePeople = async (sequenceId: string,
+    peopleMoveIn: PeopleMoveIn, options?: RequestInit): Promise<PeopleBulkResult> => {
+  
+  return apiFetch<PeopleBulkResult>(getMovePeopleUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      peopleMoveIn,)
+  }
+);}
+
+
+
+
+export const getMovePeopleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof movePeople>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof movePeople>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext> => {
+
+const mutationKey = ['movePeople'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof movePeople>>, {sequenceId: string;data: PeopleMoveIn}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  movePeople(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MovePeopleMutationResult = NonNullable<Awaited<ReturnType<typeof movePeople>>>
+    export type MovePeopleMutationBody = PeopleMoveIn
+    export type MovePeopleMutationError = HTTPValidationError
+
+    /**
+ * @summary Move People
+ */
+export const useMovePeople = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof movePeople>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof movePeople>>,
+        TError,
+        {sequenceId: string;data: PeopleMoveIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMovePeopleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Who would move to the other sequence and who would stay, and why. Changes nothing.
+ * @summary Check People Move
+ */
+export const getCheckPeopleMoveUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/people/move/check`
+}
+
+export const checkPeopleMove = async (sequenceId: string,
+    peopleMoveIn: PeopleMoveIn, options?: RequestInit): Promise<PeopleBulkResult> => {
+  
+  return apiFetch<PeopleBulkResult>(getCheckPeopleMoveUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      peopleMoveIn,)
+  }
+);}
+
+
+
+
+export const getCheckPeopleMoveMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPeopleMove>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkPeopleMove>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext> => {
+
+const mutationKey = ['checkPeopleMove'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkPeopleMove>>, {sequenceId: string;data: PeopleMoveIn}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  checkPeopleMove(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckPeopleMoveMutationResult = NonNullable<Awaited<ReturnType<typeof checkPeopleMove>>>
+    export type CheckPeopleMoveMutationBody = PeopleMoveIn
+    export type CheckPeopleMoveMutationError = HTTPValidationError
+
+    /**
+ * @summary Check People Move
+ */
+export const useCheckPeopleMove = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPeopleMove>>, TError,{sequenceId: string;data: PeopleMoveIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkPeopleMove>>,
+        TError,
+        {sequenceId: string;data: PeopleMoveIn},
+        TContext
+      > => {
+
+      const mutationOptions = getCheckPeopleMoveMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Several people taken out of the sequence at once. Those you may not change are left, and listed.
+ * @summary Take People Out
+ */
+export const getTakePeopleOutUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/people/take-out`
+}
+
+export const takePeopleOut = async (sequenceId: string,
+    peopleBulkIn: PeopleBulkIn, options?: RequestInit): Promise<PeopleBulkResult> => {
+  
+  return apiFetch<PeopleBulkResult>(getTakePeopleOutUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      peopleBulkIn,)
+  }
+);}
+
+
+
+
+export const getTakePeopleOutMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takePeopleOut>>, TError,{sequenceId: string;data: PeopleBulkIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof takePeopleOut>>, TError,{sequenceId: string;data: PeopleBulkIn}, TContext> => {
+
+const mutationKey = ['takePeopleOut'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof takePeopleOut>>, {sequenceId: string;data: PeopleBulkIn}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  takePeopleOut(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TakePeopleOutMutationResult = NonNullable<Awaited<ReturnType<typeof takePeopleOut>>>
+    export type TakePeopleOutMutationBody = PeopleBulkIn
+    export type TakePeopleOutMutationError = HTTPValidationError
+
+    /**
+ * @summary Take People Out
+ */
+export const useTakePeopleOut = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof takePeopleOut>>, TError,{sequenceId: string;data: PeopleBulkIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof takePeopleOut>>,
+        TError,
+        {sequenceId: string;data: PeopleBulkIn},
+        TContext
+      > => {
+
+      const mutationOptions = getTakePeopleOutMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * How it plays out for one person (or an example), in their time zone.
  * @summary Preview Sequence
  */

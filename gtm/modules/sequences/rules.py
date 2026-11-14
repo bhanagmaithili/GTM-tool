@@ -48,6 +48,10 @@ MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
 TOUCHES = ("email", "call", "linkedin", "whatsapp")
 # An AE or admin chose to add someone past a blocker: the word on their timeline and in the access log.
 OVERRIDE = stops.OVERRIDE
+# What doesn't hold someone who is only being moved from one sequence to another by the rep already working them: a cool-down and a teammate's
+# recent touch (Rakesh's yes, 14 Nov 2026, relayed by CRM Agent). Everything else that holds a new enrolment holds a move. Empty turns it off.
+MOVE_PASSES_PROPOSED = frozenset({"cooldown", "teammate"})
+MOVE_PASSES: frozenset[str] = MOVE_PASSES_PROPOSED
 SET_ASIDE = "set_aside"
 COOLDOWN = "cooldown"
 # A whole account that shouldn't be contacted. Set aside like not a fit, but nobody can override it, as with a person marked do not contact.
@@ -212,12 +216,16 @@ def history_hold(contact: Any, now: datetime) -> str | None:
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool, settings: dict, send_as: str | None = None,
-                 reviewed: bool = False, everyone: bool = False, automatic: bool = False, role: str | None = None, overriding: Collection[uuid.UUID] = ()) -> list[Check]:  # fmt: skip
+                 reviewed: bool = False, everyone: bool = False, automatic: bool = False, role: str | None = None, overriding: Collection[uuid.UUID] = (),
+                 leaving: Collection[uuid.UUID] = (), as_sender: uuid.UUID | None = None) -> list[Check]:  # fmt: skip
     """Whether each person can join a sequence now, and if not, why, in plain words. A teammate's recent touch blocks
     them; the touches of whoever would send (the actor, or the SDR or AE an admin sends as) don't. Adding everyone at
     an account leaves out people on its open deals, and nothing automatic takes a customer's people. Those judgement
     calls can be overridden, for the people in ``overriding``, by whoever may_override says. The rest are the person's
-    own wishes, a dead address, or something that can't work, and nobody can."""
+    own wishes, a dead address, or something that can't work, and nobody can.
+
+    ``leaving``: the enrollments these people are being moved out of (sequences.bulk). Those don't count as a campaign they're in, the rep who
+    sent there (``as_sender``) sends here, and whatever is in MOVE_PASSES doesn't hold them."""
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
     account_ids = {c.company_id for c in contacts.values() if c.company_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
@@ -226,7 +234,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     for row in (await session.execute(
         select(EnrollmentRecord.contact_id, EnrollmentRecord.workspace, EnrollmentRecord.sender_id, SequenceRecord.name, UserRecord.name.label("sender"))
         .join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id).outerjoin(UserRecord, UserRecord.id == EnrollmentRecord.sender_id)
-        .where(EnrollmentRecord.contact_id.in_(prospect_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
+        .where(EnrollmentRecord.contact_id.in_(prospect_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT), EnrollmentRecord.id.not_in(list(leaving)))
     )).all():  # fmt: skip
         busy.setdefault(row.contact_id, []).append(row)
     here = workspace.current(session)
@@ -273,7 +281,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         account = accounts.get(contact.company_id) if contact.company_id else None
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
         who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account)
-        sender = sender_for(actor_id, is_admin, send_as, *who)
+        sender = as_sender or sender_for(actor_id, is_admin, send_as, *who)
         # Their own AE and SDR working their own prospect are one team: when the sender is one of them too, the other's outreach isn't someone
         # cutting across it (5 Nov 2026). Someone outside the team sending as themselves still is cutting across it.
         team = set(owners_of(*who))
@@ -338,6 +346,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             # The account's own AE and SDR aren't held back by what a teammate did, unless a deal there is at demo done or later (5 Nov 2026).
             if touched and not (stops.on_the_account(actor_id, who[1]) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)):
                 judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} {touches.VERBS[touched[0].kind]} on {touched[0].at:%d %b}."))
+            judged = [held for held in judged if held[0] not in MOVE_PASSES] if leaving else judged
             reason = judged[0][1] if judged else None
         blockers = [key for key, _ in judged]
         also = [words for _, words in judged[1:]]
