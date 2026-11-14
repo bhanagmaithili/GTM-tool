@@ -1,7 +1,7 @@
 """What's new: Find their LinkedIn on every card without an address (14 Nov).
 
-Revision ID: 487
-Revises: 485
+Revision ID: 490
+Revises: 489
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: Find their LinkedIn shows wherever a LinkedIn step has no address (row and card, any group), a found page stays until the rep answers (Accept, Reject, Could not find them), and the daily caps are gone.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "487"
-down_revision = "485"
+revision = "490"
+down_revision = "489"
 branch_labels = None
 depends_on = None
 
