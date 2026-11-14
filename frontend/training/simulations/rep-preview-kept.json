@@ -1,0 +1,46 @@
+{
+  "id": "rep-preview-kept",
+  "title": "Previews are kept for you to come back to",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.14-prev-kept",
+  "version": "v5.14-prev-kept",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "A sequence's Preview keeps what was written for real prospects for 14 days.",
+  "learned": [
+    "That previews are kept for 14 days",
+    "How to switch between recent prospects",
+    "What a preview from before a save looks like"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "When you have a step written for a real prospect in a sequence's Preview, that text is now kept for you for 14 days. Close the panel, come back later, and Preview opens on the last prospect you tried, with what was written, with no need to run it again.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Recent previews, under the search box, lists the other prospects you tried in this sequence. Click a name to see what was written for them. The X still takes you back to the example person.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Previews also stay after you save changes to the sequence. One that was written before the step was last saved says so; Write again refreshes it with your changes and uses one of your 30 an hour. The line at the top naming the example person and time zone has been removed.",
+      "action": "next"
+    }
+  ]
+}

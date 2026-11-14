@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import SequenceRecord, StepRecord
+from gtm.modules.sequences.preview_schemas import PreviewRecent
 from gtm.modules.sequences.schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten
 from gtm.modules.sequences.service import get, summarize
 from gtm.modules.sequences.vocabulary import CONDITIONS
@@ -80,14 +82,14 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     values = _values(contact, account, actor)
     base = (body.start_at.astimezone(timing.UTC).replace(tzinfo=None) if body.start_at and body.start_at.tzinfo else body.start_at) or engine.now_utc()
     # What the writer wrote for them when this rep asked, for the steps it writes.
-    wrote = await draft_preview.for_steps(session, actor.user_id, contact.id, [step.id for step in steps], now) if real else {}
+    wrote = await draft_preview.for_steps(session, actor.user_id, contact.id, sequence.id, [(number, step.id) for number, step in enumerate(steps, start=1)], now) if real else {}
     items, thread_subject = [], None
     for number, step in enumerate(steps, start=1):
         summary = summarize(step, number == 1)
         is_drafted = draft_preview.drafted(sequence, step)
-        row = wrote.get(step.id) if is_drafted else None
+        row, earlier = wrote.get(step.id, (None, False)) if is_drafted else (None, False)
         state = draft_preview.state_of(row, now) if row is not None else None
-        written = PreviewWritten(status=state[0], subject=row.subject, body=row.body, note=state[1], asked_at=row.asked_at) if row is not None and state is not None else None
+        written = PreviewWritten(status=state[0], subject=row.subject, body=row.body, note=state[1], asked_at=row.asked_at, earlier=earlier) if row is not None and state is not None else None
         if contact is not None and not engine.condition_holds(step, contact):
             items.append(PreviewItem(number=number, kind=step.kind, drafted=is_drafted, summary=summary, at=None, local=None, subject=None, body=None,
                                      skipped=f"Skipped for them: only if {CONDITIONS.get(step.condition or '', step.condition)}.", missing=[]))  # fmt: skip
@@ -113,13 +115,23 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
         items.append(PreviewItem(number=number, kind=step.kind, drafted=is_drafted, goal=step.goal if is_drafted else None, written=written, summary=summary, at=base, local=local,
                                  subject=subject or None, body=text or None, skipped=None, missing=missing))  # fmt: skip
     person = " ".join(p for p in (values["first_name"], values["last_name"]) if p)
+    recent = await _recent(session, actor, sequence, now)
     if not real:
-        return Preview(person=person + ("" if contact else " (an example)"), timezone=tz_name, items=items)
+        return Preview(person=person + ("" if contact else " (an example)"), timezone=tz_name, items=items, recent=recent)
     thin = draft_preview.thin(contact, account, await context_service.for_contact(session, contact.id, now)) if any(item.drafted for item in items) else []
     return Preview(
-        person=person, timezone=tz_name, items=items, real=True, thin=thin, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
+        person=person, timezone=tz_name, items=items, real=True, thin=thin, recent=recent, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
         test_from=await preview_test.choices(session, actor) if any(item.kind == "email" and not item.skipped for item in items) else [],
     )  # fmt: skip
+
+
+async def _recent(session: AsyncSession, actor: Actor, sequence: SequenceRecord, now: datetime) -> list[PreviewRecent]:
+    people = await draft_preview.recent_people(session, actor.user_id, sequence.id, now)
+    if not people:
+        return []
+    contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_([contact_id for contact_id, _at in people])))).all()}
+    return [PreviewRecent(prospect_id=contact_id, name=" ".join(p for p in (contacts[contact_id].first_name, contacts[contact_id].last_name) if p) or contacts[contact_id].email or "Prospect", asked_at=at)
+            for contact_id, at in people if contact_id in contacts]  # fmt: skip
 
 
 async def test_email(session: AsyncSession, actor: Actor, gmail: Gmail, sequence_id: uuid.UUID, body: PreviewTestIn) -> preview_test.TestSent:

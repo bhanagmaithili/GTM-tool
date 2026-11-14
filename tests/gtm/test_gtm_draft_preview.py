@@ -133,3 +133,44 @@ async def test_the_writer_cant_be_asked_while_it_is_off_or_while_viewing_as_some
     with pytest.raises(Conflict, match="viewing as someone else"):
         await sequence_preview.write(db_session, viewing, sequence, PreviewWriteIn(prospect_id=contact))
     assert await runs(db_session) == []
+
+
+async def test_previews_are_kept_through_a_save_of_the_draft_and_listed_as_recent(db_session):
+    """Rakesh, 14 Nov: coming back later shows them. Saving a draft gives its steps new ids, which is what blanked the panel."""
+    from gtm.modules.sequences import service
+    from gtm.modules.sequences.schemas import StepIn as Step
+
+    rep, contact, sequence = await scene(db_session)
+    await sequence_preview.write(db_session, rep, sequence, PreviewWriteIn(prospect_id=contact, numbers=[1], draft=False))
+    row = await db_session.scalar(select(_p))
+    row.status, row.subject, row.body = "written", "Quick question", "Hi Dana, saw the news."
+    assert row.step_number == 1
+    await db_session.commit()
+
+    # The rep edits the sequence: a draft copy, saved, so every step has a new id.
+    await service.start_draft(db_session, rep, sequence)
+    await service.save_draft(db_session, rep, sequence, [Step(kind="email", wait_amount=0, goal="Say hello, shorter", thread_reply=False), Step(kind="email", wait_amount=2, thread_reply=True, goal="Follow up on the first"), OWN_WORDS])
+
+    seen = await sequence_preview.preview(db_session, rep, sequence, PreviewIn(prospect_id=contact, draft=True))
+    first = seen.items[0].written
+    assert (first.status, first.body, first.earlier) == ("written", "Hi Dana, saw the news.", True)
+    assert seen.items[1].written is None
+    # The live version still has its own step ids: not marked as earlier there.
+    assert (await sequence_preview.preview(db_session, rep, sequence, PreviewIn(prospect_id=contact, draft=False))).items[0].written.earlier is False
+    # With nobody picked, the panel is told who to come back to.
+    blank = await sequence_preview.preview(db_session, rep, sequence, PreviewIn(prospect_id=None, draft=True))
+    assert [(one.prospect_id, one.name) for one in blank.recent] == [(contact, "Dana Lee")]
+
+
+async def test_a_preview_older_than_14_days_or_someone_else_s_is_not_shown(db_session):
+    rep, contact, sequence = await scene(db_session)
+    await sequence_preview.write(db_session, rep, sequence, PreviewWriteIn(prospect_id=contact, numbers=[1], draft=False))
+    row = await db_session.scalar(select(_p))
+    row.status, row.body = "written", "Hi Dana."
+    other = await rep_actor(db_session)
+    assert (await sequence_preview.preview(db_session, other, sequence, PreviewIn(prospect_id=contact, draft=False))).items[0].written is None
+    assert (await sequence_preview.preview(db_session, other, sequence, PreviewIn(prospect_id=None, draft=False))).recent == []
+    row.asked_at = row.asked_at - timedelta(days=15)
+    await db_session.flush()
+    old = await sequence_preview.preview(db_session, rep, sequence, PreviewIn(prospect_id=contact, draft=False))
+    assert old.items[0].written is None and old.recent == []

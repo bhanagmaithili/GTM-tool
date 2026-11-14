@@ -232,6 +232,8 @@ class DraftPreviewRecord(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     sequence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     step_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    # Where the step sat in the sequence when asked. Saving a draft gives its steps new ids, so this is what finds the preview again afterwards.
+    step_number: Mapped[int | None] = mapped_column(Integer)
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     # writing, written, or failed (the writer declined or the run failed: ``note`` says why).
     status: Mapped[str] = mapped_column(String(10), default="writing")

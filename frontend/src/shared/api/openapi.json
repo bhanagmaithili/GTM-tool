@@ -38573,6 +38573,14 @@
             "title": "Real",
             "type": "boolean"
           },
+          "recent": {
+            "description": "The people this rep had previews written for here in the last 14 days, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PreviewRecent"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
           "test_from": {
             "description": "Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.",
             "items": {
@@ -38778,6 +38786,32 @@
         "title": "PreviewItem",
         "type": "object"
       },
+      "PreviewRecent": {
+        "description": "Someone this rep had previews written for in this sequence lately, to come back to.",
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "asked_at"
+        ],
+        "title": "PreviewRecent",
+        "type": "object"
+      },
       "PreviewTestIn": {
         "description": "Send test email: the step as written for this prospect, to the rep's own address. There is no recipient to give.",
         "properties": {
@@ -38872,6 +38906,12 @@
               }
             ],
             "title": "Body"
+          },
+          "earlier": {
+            "default": false,
+            "description": "Written before this step was last saved, so the step may have changed since.",
+            "title": "Earlier",
+            "type": "boolean"
           },
           "note": {
             "anyOf": [

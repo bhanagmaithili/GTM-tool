@@ -55,6 +55,34 @@ describe("The sequence preview for a real prospect", () => {
     expect(screen.getByRole("button", { name: "Write again" })).toBeTruthy();
   });
 
+  it("reopens on the last prospect previews were written for, and lists the others to switch to", async () => {
+    const recent = [
+      { prospect_id: "p1", name: "Dana Lee", asked_at: "2026-11-13T10:00:00Z" },
+      { prospect_id: "p2", name: "Mo Lee", asked_at: "2026-11-12T10:00:00Z" },
+    ];
+    api.preview.mockImplementation(async (_id: string, body: { prospect_id: string | null }) =>
+      body.prospect_id ? real({ recent, items: [item({ written: { status: "written", body: "Hi Dana, saw the news.", asked_at: "2026-11-13T10:00:00Z", earlier: true } })] }) : { ...example, recent },
+    );
+    render(<PreviewPanel sequenceId="s1" savedAt="t0" />);
+    expect(await screen.findByText("Hi Dana, saw the news.")).toBeTruthy();
+    expect(api.preview).toHaveBeenLastCalledWith("s1", { prospect_id: "p1", start_at: null, draft: true });
+    expect(screen.getByText(/before this step was last saved/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mo Lee" }));
+    await waitFor(() => expect(api.preview).toHaveBeenLastCalledWith("s1", { prospect_id: "p2", start_at: null, draft: true }));
+    // Clearing the person is the rep's choice: it doesn't jump back to the last one.
+    fireEvent.click(screen.getByRole("button", { name: "Use the example person instead" }));
+    await waitFor(() => expect(api.preview).toHaveBeenLastCalledWith("s1", { prospect_id: null, start_at: null, draft: true }));
+    expect(screen.getByRole("button", { name: "Dana Lee" })).toBeTruthy();
+  });
+
+  it("no longer says who the example is or their time zone above the steps", async () => {
+    api.preview.mockResolvedValue(example);
+    render(<PreviewPanel sequenceId="s1" savedAt="t0" />);
+    await screen.findByText(/Pick a real prospect to see what it would write/);
+    expect(screen.queryByText(/Ada Example/)).toBeNull();
+    expect(screen.queryByText(/UTC time/)).toBeNull();
+  });
+
   it("shows the writer's own reason in orange when it declines", async () => {
     await pickDana(real({ items: [item({ written: { status: "failed", note: "Not written: nothing known about their role.", asked_at: "2026-11-13T10:00:00Z" } })] }));
     expect(screen.getByText("Not written: nothing known about their role.")).toBeTruthy();

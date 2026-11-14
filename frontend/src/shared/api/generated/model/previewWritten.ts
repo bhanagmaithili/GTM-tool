@@ -15,6 +15,8 @@ import type { PreviewWrittenSubject } from './previewWrittenSubject';
 export interface PreviewWritten {
   asked_at: string;
   body?: PreviewWrittenBody;
+  /** Written before this step was last saved, so the step may have changed since. */
+  earlier?: boolean;
   /** Why there's nothing: the writer's own reason, or that it didn't answer. */
   note?: PreviewWrittenNote;
   status: PreviewWrittenStatus;

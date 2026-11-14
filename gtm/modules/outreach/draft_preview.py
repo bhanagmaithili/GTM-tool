@@ -32,6 +32,9 @@ WRITING, WRITTEN, FAILED = "writing", "written", "failed"
 GIVE_UP_AFTER = timedelta(minutes=10)
 NO_ANSWER = "The writer didn't answer. Ask again."
 DIDNT_WRITE = "The writer didn't write this one."
+# How long a preview stays on the panel for the rep who asked (Rakesh, 14 Nov: coming back later shows them, not a blank).
+KEEP_FOR = timedelta(days=14)
+RECENT_PEOPLE = 8
 
 
 def drafted(sequence: SequenceRecord, step: StepRecord) -> bool:
@@ -74,6 +77,7 @@ async def ask(session: AsyncSession, actor: Actor, sequence: SequenceRecord, ste
         if row is None:
             row = _p(id=uuid.uuid4(), user_id=actor.user_id, sequence_id=sequence.id, step_id=step.id, contact_id=contact.id, asked_at=now, updated_at=now)
             session.add(row)
+        row.step_number = number
         run = StudioRunRecord(
             id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=actor.user_id, queued_at=now, counts={"drafts": 1}, skipped=[],
             request={"mode": drafter.PREVIEW, "rep_id": str(actor.user_id), "preview_ids": [str(row.id)], "thread": thread, "step_index": number},
@@ -135,12 +139,37 @@ async def take_in(session: AsyncSession, run: StudioRunRecord, output: dict[str,
         row.subject = _text(item.get("subject")) if item and channel == "email" and thread != "reply" else None
 
 
-async def for_steps(session: AsyncSession, user_id: uuid.UUID, contact_id: uuid.UUID, step_ids: list[uuid.UUID], now: datetime) -> dict[uuid.UUID, DraftPreviewRecord]:
-    """This rep's previews for this person, by step. One the writer never answered reads as failed."""
-    if not step_ids:
+async def for_steps(session: AsyncSession, user_id: uuid.UUID, contact_id: uuid.UUID, sequence_id: uuid.UUID, steps: list[tuple[int, uuid.UUID]], now: datetime) -> dict[uuid.UUID, tuple[DraftPreviewRecord, bool]]:
+    """This rep's kept previews for this person, by step id, each with whether it was written before the step was last saved.
+
+    ``steps``: (number, id) of the steps shown. A preview is found by its step's id, or, once a save has given the steps new ids, by the
+    place the step had in the sequence: the newest one kept for that place."""
+    if not steps:
         return {}
-    rows = (await session.scalars(select(_p).where(_p.user_id == user_id, _p.contact_id == contact_id, _p.step_id.in_(step_ids)))).all()
-    return {row.step_id: row for row in rows}
+    rows = (await session.scalars(
+        select(_p).where(_p.user_id == user_id, _p.contact_id == contact_id, _p.sequence_id == sequence_id, _p.asked_at > now - KEEP_FOR).order_by(_p.asked_at.desc())
+    )).all()  # fmt: skip
+    by_id = {row.step_id: row for row in reversed(rows)}
+    by_number: dict[int, DraftPreviewRecord] = {}
+    for row in rows:
+        if row.step_number is not None:
+            by_number.setdefault(row.step_number, row)
+    found: dict[uuid.UUID, tuple[DraftPreviewRecord, bool]] = {}
+    for number, step_id in steps:
+        if step_id in by_id:
+            found[step_id] = (by_id[step_id], False)
+        elif number in by_number:
+            found[step_id] = (by_number[number], True)
+    return found
+
+
+async def recent_people(session: AsyncSession, user_id: uuid.UUID, sequence_id: uuid.UUID, now: datetime) -> list[tuple[uuid.UUID, datetime]]:
+    """The people this rep had previews written for in this sequence lately, newest first: (prospect, when)."""
+    rows = (await session.execute(
+        select(_p.contact_id, func.max(_p.asked_at).label("at")).where(_p.user_id == user_id, _p.sequence_id == sequence_id, _p.asked_at > now - KEEP_FOR)
+        .group_by(_p.contact_id).order_by(func.max(_p.asked_at).desc()).limit(RECENT_PEOPLE)
+    )).all()  # fmt: skip
+    return [(row.contact_id, row.at) for row in rows]
 
 
 def state_of(row: DraftPreviewRecord, now: datetime) -> tuple[str, str | None]:
