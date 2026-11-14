@@ -1,7 +1,7 @@
 """What's new: Campaigns tab in Sales analytics, the same funnel for every campaign (14 Nov).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 493
+Revises: 492
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: for every campaign the same funnel (sent, replies, positive, negative, meetings booked from positive replies), side by side, and the
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "493"
+down_revision = "492"
 branch_labels = None
 depends_on = None
 
