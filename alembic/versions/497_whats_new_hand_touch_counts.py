@@ -1,7 +1,7 @@
 """What's new: WhatsApp, iMessage, video pitch and voicemails left, in Analytics and the Team activity report (14 Nov).
 
-Revision ID: 487
-Revises: 486
+Revision ID: 497
+Revises: 496
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R15, part two): the by-hand touches are shown in the Analytics activity view, with no targets. No schema change and no row
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "487"
-down_revision = "486"
+revision = "497"
+down_revision = "496"
 branch_labels = None
 depends_on = None
 
