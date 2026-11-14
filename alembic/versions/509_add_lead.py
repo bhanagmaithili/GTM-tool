@@ -1,7 +1,7 @@
 """Add lead (14 Nov 2026): a What's new row for the lead inbox's Add lead button and the LinkedIn URL lead field. No table changes.
 
-Revision ID: 490
-Revises: 489
+Revision ID: 509
+Revises: 508
 Create Date: 2026-11-14
 """
 import json
@@ -11,8 +11,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "490"
-down_revision = "489"
+revision = "509"
+down_revision = "508"
 branch_labels = None
 depends_on = None
 
