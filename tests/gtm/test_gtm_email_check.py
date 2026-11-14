@@ -485,3 +485,24 @@ async def test_only_open_campaigns_count_for_who_can_be_checked(db_session):
     with pytest.raises(Forbidden):
         await email_check.view(db_session, plain, found.id, NOW)
     assert (await db_session.scalar(select(EnrollmentRecord.status).where(EnrollmentRecord.id == enrollment.id))) == "stopped"
+
+
+async def test_an_admin_viewing_as_a_rep_can_validate_that_reps_flagged_emails_in_the_admins_name(db_session):
+    """Rakesh, 14 Nov: it changes no campaign. One card's check and its answers stay the rep's."""
+    from sqlalchemy import text
+
+    from tests.gtm.factories import make_user
+
+    rep, found = await setup(db_session, email="dana@globex.com", grade="B")
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    await enrolled(db_session, rep, sequence, found.id)
+    admin = await make_user(db_session, role="admin", name="Ann Admin")
+    viewing = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, impersonated_by=admin)
+    started = await email_check.check_flagged(db_session, viewing, sequence, NOW)
+    assert started.started == 1
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.request["contact_id"].astext == str(found.id)))
+    assert run.started_by_id == admin
+    logged = (await db_session.execute(text("SELECT summary, impersonated_by FROM access_events WHERE action = 'validate_flagged_emails'"))).one()
+    assert logged[0] == f"Started 1 email checks while viewing as {rep.name}" and logged[1] == admin
+    with pytest.raises(Forbidden):
+        await email_check.send_anyway(db_session, viewing, found.id, NOW)

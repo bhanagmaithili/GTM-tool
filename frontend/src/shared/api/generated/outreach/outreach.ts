@@ -1028,6 +1028,7 @@ export const useDiscardOutreachDraft = <TError = HTTPValidationError,
     }
     /**
  * The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.
+An admin viewing as the rep can press it too: it changes no campaign or prospect, and the search is booked to the admin. Accept and Reject stay the rep's.
  * @summary Outreach Draft Find Linkedin
  */
 export const getOutreachDraftFindLinkedinUrl = (draftId: string,) => {

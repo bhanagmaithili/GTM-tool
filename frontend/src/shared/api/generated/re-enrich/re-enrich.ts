@@ -242,7 +242,7 @@ export function useGetReEnrich<TData = Awaited<ReturnType<typeof getReEnrich>>, 
 
 
 /**
- * Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only.
+ * Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only, including an admin viewing as a rep (booked to the admin).
  * @summary Start Re Enrich
  */
 export const getStartReEnrichUrl = (sequenceId: string,) => {
