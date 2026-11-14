@@ -16,7 +16,7 @@ from gtm.modules.outreach.schemas import (
     BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ResumeBody, ReviewCount, ReviewPage, SendBackResult, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.platform.auth import CurrentActor
+from gtm.platform.auth import CurrentActor, CurrentActorMayWriteWhileViewingAs
 from gtm.platform.db import DbSession
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
@@ -140,8 +140,9 @@ async def outreach_draft_linkedin_address(draft_id: uuid.UUID, body: LinkedInAdd
 
 
 @router.post("/drafts/{draft_id}/find-linkedin", response_model=AddressFinding)
-async def outreach_draft_find_linkedin(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> AddressFinding:
-    """The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap."""
+async def outreach_draft_find_linkedin(draft_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs) -> AddressFinding:
+    """The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.
+    An admin viewing as the rep can press it too: it changes no campaign or prospect, and the search is booked to the admin. Accept and Reject stay the rep's."""
     return await address_finder.find(session, actor, draft_id, utc_now_naive())
 
 

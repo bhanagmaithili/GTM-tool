@@ -195,7 +195,6 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "outreach", kind: "row", title: "Send window", anchor: "send-window", card: "Sending", cardAnchor: "sending", help: "Monday to Friday." },
   { section: "outreach", kind: "row", title: "New people a day, per rep", anchor: "new-people-a-day-per-rep", card: "Sending", cardAnchor: "sending", help: "Empty: whatever their inboxes can carry after follow-ups." },
   { section: "outreach", kind: "row", title: "Reps can send now outside the person's hours", anchor: "reps-can-send-now-outside-the-person-s-hours", card: "Sending", cardAnchor: "sending", help: "Send now asks first when it's after hours for them. Off, it only sends now inside their hours." },
-  { section: "outreach", kind: "row", title: "Email checks a day, per rep", anchor: "email-checks-a-day-per-rep", card: "Sending", cardAnchor: "sending", help: "Validate email on a card. Each one is a MoltSets lookup." },
   { section: "outreach", kind: "card", title: "Outreach inboxes", anchor: "outreach-inboxes", help: "The domains reps' outreach inboxes live on, and how hard each one works." },
   { section: "outreach", kind: "row", title: "Outreach domains", anchor: "outreach-domains", card: "Outreach inboxes", cardAnchor: "outreach-inboxes", help: "Counted as warmed: a new inbox or alias on one sends from day one, climbing the ramp to its cap. Never beacon.li." },
   { section: "outreach", kind: "row", title: "Emails a day, per inbox", anchor: "emails-a-day-per-inbox", card: "Outreach inboxes", cardAnchor: "outreach-inboxes" },

@@ -238,3 +238,27 @@ async def test_review_and_send_carries_the_kept_suggestion_on_every_card_with_on
     assert cards[drafts[0].id].address_hint.suggestion_id == found.suggestion_id and cards[drafts[0].id].address_hint.url == DANA
     assert cards[drafts[1].id].address_hint.not_found is True
     assert cards[drafts[2].id].address_hint is None
+
+
+async def test_an_admin_viewing_as_the_rep_can_find_and_it_is_booked_and_logged_against_the_admin(db_session):
+    """Rakesh, 14 Nov: the Find press changes no campaign or prospect, so it works while viewing as. Accept, Reject and Could not find them stay the rep's."""
+    from gtm.platform.auth import Actor
+    from tests.gtm.factories import make_user
+
+    rep = await rep_actor(db_session)
+    draft, contact = await _prospect(db_session, rep)
+    admin = await make_user(db_session, role="admin", name="Ann Admin")
+    viewing = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, impersonated_by=admin)
+    found = await address_finder.find(db_session, viewing, draft.id, WORKING, fake([], **{"serper.web.search": billed(1000, organic=[GOOD])}))
+    assert (found.state, found.url) == ("found", DANA)
+    (kept,) = await _rows(db_session)
+    assert kept.requested_by == admin and kept.status == "open"
+    assert [row[0] for row in (await db_session.execute(text("SELECT user_id FROM ai_calls WHERE feature = 'draft_profile'"))).all()] == [admin]
+    logged = (await db_session.execute(text("SELECT summary, actor_id, impersonated_by FROM access_events WHERE action = 'find_linkedin'"))).one()
+    assert logged[0] == f"Found LinkedIn for Dana Lee while viewing as {rep.name}" and (logged[1], logged[2]) == (rep.user_id, admin)
+    await db_session.refresh(contact)
+    assert contact.linkedin_url is None  # nothing on the prospect changed
+    with pytest.raises(Forbidden):
+        await address_finder.answer(db_session, viewing, draft.id, kept.id, True, WORKING)
+    with pytest.raises(Forbidden):
+        await address_finder.not_found(db_session, viewing, draft.id, WORKING)

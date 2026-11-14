@@ -80,7 +80,7 @@ export function ViewAsChip() {
                 <Undo2 aria-hidden /> Back to me
               </button>
             ) : null}
-            <p className="px-2 text-xs text-pretty text-fg-muted">See every page as a teammate for an hour. It's read-only, and their private Zippy chats and inbox stay private.</p>
+            <p className="px-2 text-xs text-pretty text-fg-muted">See every page as a teammate for an hour. It's read-only, apart from lookups that change no campaign (Find their LinkedIn, Re-enrich, Validate flagged emails), which are booked to you. Their private Zippy chats and inbox stay private.</p>
             {monitor ? null : <Input aria-label="Why are you viewing as them?" placeholder="Why? (for the audit log)" value={reason} onChange={(event) => setReason(event.target.value)} autoFocus />}
             <SearchInput value={query} onChange={setQuery} aria-label="Find a teammate" placeholder="Find a teammate" autoFocus={monitor} />
             <div className="max-h-72 overflow-y-auto">

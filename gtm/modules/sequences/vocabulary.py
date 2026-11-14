@@ -123,7 +123,6 @@ DEFAULT_OUTREACH: dict = {
     # Sends in the week before the bounce rate can pause an inbox (outreach.vocabulary.HEALTH_MIN_SENDS).
     "bounce_min_sends": 50,
     "new_per_day": None,
-    "email_checks_per_day": 40,
     "send_now_outside_hours": True,
     "late_stages": ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"],
 }

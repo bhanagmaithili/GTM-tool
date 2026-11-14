@@ -5,7 +5,7 @@ Nothing here sends. A check costs one MoltSets lookup, so one address is checked
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
@@ -26,11 +26,15 @@ from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.account_check import real_domains
+from gtm.platform import view_as
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 
-MOST_AT_ONCE = 50
+# No limit on how many (Rakesh, 14 Nov): everyone flagged is checked, a batch at a time so the lookups don't all start in one minute.
+BATCH = 50
+BATCH_EVERY = timedelta(minutes=3)
+LISTED = 50
 _e = EnrollmentRecord
 _VERDICTS = frozenset({doubts.VERIFIED, doubts.DIFFERENT, doubts.MOVED, doubts.UNVERIFIED})
 _HELD_BY_THE_ADDRESS = (BOUNCE_HOLD, ELSEWHERE_HOLD, GRADE_HOLD)
@@ -67,7 +71,7 @@ async def view(session: AsyncSession, actor: Actor, contact_id: uuid.UUID, now: 
     return await email_views.for_person(session, contact, account, now, actor.user_id)
 
 
-async def _line_up(session: AsyncSession, actor: Actor, contact: ProspectRecord, now: datetime) -> StudioRunRecord | None:
+async def _line_up(session: AsyncSession, actor: Actor, contact: ProspectRecord, now: datetime, *, due: datetime | None = None, extra: dict[str, str] | None = None, by: uuid.UUID | None = None) -> StudioRunRecord | None:
     """One run for one person's address. None if it's already being checked."""
     last = (await email_views.last_runs(session, [contact.id])).get(contact.id)
     if last is not None and email_views.running_too_long(last, now):
@@ -76,7 +80,7 @@ async def _line_up(session: AsyncSession, actor: Actor, contact: ProspectRecord,
     slot = await queueing.usable_slot(session, VERIFY_EMAIL)
     if slot is None:
         raise Conflict("The Contact Fixer isn't switched on. An admin can set it up in Settings → Agents & Workflows.")
-    run = await queueing.queue_run(session, slot, contact.company_id, VERIFY_EMAIL, now, contact_id=contact.id, started_by=actor.user_id)
+    run = await queueing.queue_run(session, slot, contact.company_id, VERIFY_EMAIL, now, contact_id=contact.id, started_by=by or actor.user_id, due=due, extra=extra)
     if run is not None:
         run.request = {**run.request, "email": (contact.email or "").strip()}
     return run
@@ -91,8 +95,6 @@ async def start(session: AsyncSession, actor: Actor, contact_id: uuid.UUID, now:
         raise Unprocessable("They aren't on an account yet, so there's nothing to check their address against.")
     if doubts.recent(contact, now) is not None:
         return None
-    if await email_views.checks_left(session, actor.user_id, now) <= 0:
-        raise Conflict("You've used today's email checks. You get more tomorrow.")
     run = await _line_up(session, actor, contact, now)
     await session.commit()
     return run
@@ -250,18 +252,21 @@ async def _flagged_in(session: AsyncSession, actor: Actor, sequence_id: uuid.UUI
 
 async def flagged(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, now: datetime) -> FlaggedPeople:
     found = await _flagged_in(session, actor, sequence_id, now)
-    return FlaggedPeople(total=len(found), people=[FlaggedPerson(id=contact.id, name=contact.name, reason=reason) for contact, reason in found[:MOST_AT_ONCE]], checks_left=await email_views.checks_left(session, actor.user_id, now), most_at_once=MOST_AT_ONCE)
+    of, going = await email_views.progress(session, sequence_id, now)
+    return FlaggedPeople(total=len(found), people=[FlaggedPerson(id=contact.id, name=contact.name, reason=reason) for contact, reason in found[:LISTED]], checking=going, checked=of - going, of=of)
 
 
 async def check_flagged(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, now: datetime) -> FlaggedStarted:
-    """At most 50 at a time, and no more than the day's checks. The tick starts them, and each result lands on its card."""
-    if actor.impersonated_by:
-        raise Forbidden("You're viewing as someone else, so switch back to do this.")
+    """Everyone flagged, with no limit: 50 now and each further 50 a few minutes later. The tick starts them, and each result lands on its card.
+    An admin viewing as a rep can press it for that rep's people (Rakesh, 14 Nov): it changes no campaign, and the lookups are in the admin's name."""
     found = await _flagged_in(session, actor, sequence_id, now)
-    left = await email_views.checks_left(session, actor.user_id, now)
+    by, _, _ = await view_as.real_person(session, actor)
+    tag = {"flagged_sequence": str(sequence_id), "flagged_job": uuid.uuid4().hex}
     started = 0
-    for contact, _ in found[:min(MOST_AT_ONCE, left)]:
-        started += await _line_up(session, actor, contact, now) is not None
+    for place, (contact, _) in enumerate(found):
+        started += await _line_up(session, actor, contact, now, due=now + BATCH_EVERY * (place // BATCH), extra=tag, by=by) is not None
+    if started:
+        await view_as.note_lookup(session, actor, "validate_flagged_emails", f"Started {started} email checks", target_type="sequence", target_id=sequence_id)
     await session.commit()
-    return FlaggedStarted(started=started, left_out=len(found) - started, checks_left=max(0, left - started))
+    return FlaggedStarted(started=started, batches=-(-started // BATCH))
 

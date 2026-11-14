@@ -15855,18 +15855,6 @@
             ],
             "title": "Checked At"
           },
-          "checks_left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How many checks this person has left today.",
-            "title": "Checks Left"
-          },
           "decision": {
             "anyOf": [
               {
@@ -21094,15 +21082,26 @@
       "FlaggedPeople": {
         "description": "Who in a campaign has an address that looks wrong and hasn't been checked lately.",
         "properties": {
-          "checks_left": {
-            "title": "Checks Left",
+          "checked": {
+            "default": 0,
+            "description": "Of the last press here, how many have come back. Only while it's still going.",
+            "title": "Checked",
             "type": "integer"
           },
-          "most_at_once": {
-            "title": "Most At Once",
+          "checking": {
+            "default": 0,
+            "description": "Of the last press here, how many are still to come back.",
+            "title": "Checking",
+            "type": "integer"
+          },
+          "of": {
+            "default": 0,
+            "description": "How many the last press started. Only while it's still going.",
+            "title": "Of",
             "type": "integer"
           },
           "people": {
+            "description": "The first of them, for the list.",
             "items": {
               "$ref": "#/components/schemas/FlaggedPerson"
             },
@@ -21110,15 +21109,14 @@
             "type": "array"
           },
           "total": {
+            "description": "Everyone flagged who can be checked now. There is no limit on how many.",
             "title": "Total",
             "type": "integer"
           }
         },
         "required": [
           "total",
-          "people",
-          "checks_left",
-          "most_at_once"
+          "people"
         ],
         "title": "FlaggedPeople",
         "type": "object"
@@ -21149,24 +21147,19 @@
       },
       "FlaggedStarted": {
         "properties": {
-          "checks_left": {
-            "title": "Checks Left",
-            "type": "integer"
-          },
-          "left_out": {
-            "description": "Flagged people not started this time: over the 50 at a time, or today's limit.",
-            "title": "Left Out",
+          "batches": {
+            "title": "Batches",
             "type": "integer"
           },
           "started": {
+            "description": "Everyone flagged, lined up in batches of 50 a few minutes apart.",
             "title": "Started",
             "type": "integer"
           }
         },
         "required": [
           "started",
-          "left_out",
-          "checks_left"
+          "batches"
         ],
         "title": "FlaggedStarted",
         "type": "object"
@@ -34390,19 +34383,6 @@
             ],
             "title": "Domains"
           },
-          "email_checks_per_day": {
-            "anyOf": [
-              {
-                "maximum": 500.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email Checks Per Day"
-          },
           "inbox_cap": {
             "anyOf": [
               {
@@ -34586,14 +34566,6 @@
             "maxItems": 50,
             "title": "Domains",
             "type": "array"
-          },
-          "email_checks_per_day": {
-            "default": 40,
-            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
-            "maximum": 500.0,
-            "minimum": 0.0,
-            "title": "Email Checks Per Day",
-            "type": "integer"
           },
           "inbox_cap": {
             "maximum": 200.0,
@@ -72815,7 +72787,7 @@
         ]
       },
       "post": {
-        "description": "Validate flagged emails: the flagged people only, at most 50 at a time.",
+        "description": "Validate flagged emails: everyone flagged, with no limit, in batches of 50 behind the scenes.",
         "operationId": "check_flagged_emails",
         "parameters": [
           {
@@ -82128,7 +82100,7 @@
     },
     "/api/v2/outreach/drafts/{draft_id}/find-linkedin": {
       "post": {
-        "description": "The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.",
+        "description": "The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.\nAn admin viewing as the rep can press it too: it changes no campaign or prospect, and the search is booked to the admin. Accept and Reject stay the rep's.",
         "operationId": "outreach_draft_find_linkedin",
         "parameters": [
           {
@@ -93539,7 +93511,7 @@
         ]
       },
       "post": {
-        "description": "Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only.",
+        "description": "Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only, including an admin viewing as a rep (booked to the admin).",
         "operationId": "start_re_enrich",
         "parameters": [
           {

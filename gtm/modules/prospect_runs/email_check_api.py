@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 from gtm.modules.prospect_runs import email_check
 from gtm.modules.prospect_runs.email_schemas import EmailCheck, FlaggedPeople, FlaggedStarted
 from gtm.modules.sourcing import runs
-from gtm.platform.auth import CurrentActor
+from gtm.platform.auth import CurrentActor, CurrentActorMayWriteWhileViewingAs
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
 
@@ -58,6 +58,6 @@ async def get_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: 
 
 
 @router.post("/sequences/{sequence_id}", response_model=FlaggedStarted, status_code=status.HTTP_202_ACCEPTED)
-async def check_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FlaggedStarted:
-    """Validate flagged emails: the flagged people only, at most 50 at a time."""
+async def check_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs) -> FlaggedStarted:
+    """Validate flagged emails: everyone flagged, with no limit, in batches of 50 behind the scenes."""
     return await email_check.check_flagged(session, actor, sequence_id, utc_now_naive())

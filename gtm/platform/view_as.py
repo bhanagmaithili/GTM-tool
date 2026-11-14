@@ -36,6 +36,22 @@ async def may_write(session: AsyncSession, impersonator_id: uuid.UUID | None) ->
     return bool(found)
 
 
+async def real_person(session: AsyncSession, actor: Any) -> tuple[uuid.UUID, str, str]:
+    """Who is really at the keyboard (id, name, email): the admin behind a view-as, else the actor. What a lookup costs is booked to them, never to the one being viewed."""
+    if actor.impersonated_by is None:
+        return actor.user_id, actor.name, actor.email
+    from gtm.platform.identity import UserRecord
+
+    admin = await session.get(UserRecord, actor.impersonated_by)
+    return (admin.id, admin.name, admin.email) if admin is not None else (actor.impersonated_by, "An admin", "")
+
+
+async def note_lookup(session: AsyncSession, actor: Any, action: str, what: str, *, target_type: str, target_id: object) -> None:
+    """The access-log line for a lookup an admin ran while viewing as someone ("Found LinkedIn while viewing as Bhavya"). Nothing when nobody is being viewed. The caller commits."""
+    if actor.impersonated_by is not None:
+        await access_log.record(session, actor_id=actor.user_id, impersonated_by=actor.impersonated_by, action=action, summary=f"{what} while viewing as {actor.name}", target_type=target_type, target_id=target_id)
+
+
 def _claims(request: Request) -> dict[str, Any] | None:
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token.strip():

@@ -294,7 +294,7 @@ async def _claim(session: AsyncSession, run_id: uuid.UUID, status: str) -> Studi
 
 async def _each(session: AsyncSession, status: str, work: Any, *, due_by: datetime) -> int:
     # A backfill's runs are queued for later, so one big one doesn't start all at once.
-    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status, or_(StudioRunRecord.next_attempt_at.is_(None), StudioRunRecord.next_attempt_at <= due_by), or_(StudioRunRecord.job_slot != PROSPECT_SLOT, StudioRunRecord.queued_at <= due_by)).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
+    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status, or_(StudioRunRecord.next_attempt_at.is_(None), StudioRunRecord.next_attempt_at <= due_by), or_(StudioRunRecord.job_slot.not_in(PROSPECT_SLOTS), StudioRunRecord.queued_at <= due_by)).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
     await session.commit()
     done = 0
     for run_id in ids:

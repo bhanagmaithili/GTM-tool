@@ -6,8 +6,7 @@
  */
 
 export interface FlaggedStarted {
-  checks_left: number;
-  /** Flagged people not started this time: over the 50 at a time, or today's limit. */
-  left_out: number;
+  batches: number;
+  /** Everyone flagged, lined up in batches of 50 a few minutes apart. */
   started: number;
 }
