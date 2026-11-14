@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.facts import DealFact
 from gtm.modules.analytics.journey_tables import accounts, meetings as m
+from gtm.platform import workspace
 from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.mailboxes import privacy
@@ -56,7 +57,7 @@ async def counts(session: AsyncSession, window: Window, facts: list[DealFact], s
             m.c.is_internal.is_(False), or_(m.c.company_id.is_not(None), m.c.deal_id.is_not(None)), m.c.scheduled_at >= window.start, m.c.scheduled_at < window.end,
             or_(m.c.status.is_(None), m.c.status != "cancelled"), m.c.id.not_in(hidden_ids()),
             # A sales meeting has someone from the account in it; the classic count and the list use the same rule (gtm.modules.mailboxes.privacy).
-            privacy.meeting_mapped(m),
+            privacy.meeting_mapped(m), workspace.mine(m.c.workspace),
         )
     )).all()  # fmt: skip
 

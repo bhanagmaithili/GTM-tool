@@ -200,36 +200,58 @@ async def test_a_sales_campaign_to_a_shared_companys_people_does_not_finish_a_pa
 
 # A10 --------------------------------------------------------------------------------------------------------------------
 
-async def test_the_legacy_company_and_contact_lists_keep_to_their_workspace(api, db_session):
-    from tests.gtm.factories import bearer, make_prospect, token_for
+async def test_the_legacy_company_and_contact_lists_keep_to_their_workspace(db_session):
+    from sqlalchemy import select
+
+    from app.api.v1.endpoints.companies import list_companies
+    from app.core.dependencies import PaginationParams
+    from app.models.user import User
+    from app.repositories.contact import ContactRepository
+    from tests.gtm.factories import make_prospect
 
     admin = await make_user(db_session, role="admin")
-    headers = bearer(token_for(admin, "admin"))
+    user = await db_session.scalar(select(User).where(User.id == admin))
     sales_company = await make_account(db_session, name="Salesco", domain="salesco-v1.example", assigned_to_id=admin)
     partner_company = await _partner_company(db_session, "Partnerco")
     await make_prospect(db_session, sales_company, first_name="Sam", last_name="Seller")
     await make_prospect(db_session, partner_company, first_name="Pia", last_name="Partner")
 
-    async def listed(path, extra=None):
-        response = await api.get(path, params={"limit": 100}, headers={**headers, **(extra or {})})
-        assert response.status_code == 200, response.text
-        return response.json()["items"]
+    async def companies() -> list[str]:
+        page = await list_companies(db_session, user, PaginationParams(skip=0, limit=100), None, None)
+        return [row.name for row in page.items]
 
-    partner = {workspace.HEADER: "partner"}
-    assert [row["name"] for row in await listed("/api/v1/companies/")] == ["Salesco"]
-    assert [row["name"] for row in await listed("/api/v1/companies/", partner)] == ["Partnerco"]
-    assert [row["first_name"] for row in await listed("/api/v1/contacts/")] == ["Sam"]
-    assert [row["first_name"] for row in await listed("/api/v1/contacts/", partner)] == ["Pia"]
+    async def people() -> list[str]:
+        rows, _total = await ContactRepository(db_session).list_with_company_name(restrict_to_role="admin", restrict_to_owner_id=None, skip=0, limit=100)
+        return [row.first_name for row in rows]
+
+    assert await companies() == ["Salesco"] and await people() == ["Sam"]
+    workspace.scope(db_session, workspace.PARTNER)
+    assert await companies() == ["Partnerco"] and await people() == ["Pia"]
 
 
-async def test_partner_sourcing_known_domains_and_voice_comments_need_working_in_partnerships(api, db_session):
-    from tests.gtm.factories import bearer, token_for
+async def test_partner_sourcing_known_domains_and_voice_comments_need_working_in_partnerships(db_session):
+    from fastapi import HTTPException
+    from sqlalchemy import select
+
+    from app.api.v1.endpoints.sourcing import known_domains
+    from app.models.user import User
 
     reviewer = await make_user(db_session, role="sdr")
     await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'review_partner_sourcing', true)"), {"id": reviewer})
     both = await make_user(db_session, role="sdr")
     await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'review_partner_sourcing', true), (:id, 'partner_workspace', true)"), {"id": both})
-    asking = lambda user: api.get("/api/v1/sourcing/known-domains", params={"section": "partner"}, headers=bearer(token_for(user, "sdr")))
+    sales_only = await make_user(db_session, role="sdr")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'review_sales_sourcing', true)"), {"id": sales_only})
 
-    assert (await asking(reviewer)).status_code == 403
-    assert (await asking(both)).status_code == 200
+    async def asking(user_id, section):
+        user = await db_session.scalar(select(User).where(User.id == user_id))
+        try:
+            await known_domains(section, db_session, user)
+        except HTTPException as refused:
+            return refused.status_code
+        return 200
+
+    assert await asking(reviewer, "partner") == 403
+    assert await asking(both, "partner") == 200
+    assert await asking(sales_only, "sales") == 200  # Sales unchanged
+    assert await asking(both, "sales") == 403

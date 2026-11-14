@@ -108,3 +108,23 @@ async def test_touches_follow_their_contact_company(db_session):
     assert await db_session.scalar(count) == 1
     await _in(db_session, workspace.PARTNER)
     assert await db_session.scalar(count) == 1
+
+
+async def test_overdue_tasks_and_waiting_drafts_in_activity_split_by_workspace(db_session):
+    from gtm.modules.analytics.activity_view import overdue_tasks, waiting_drafts
+
+    rep = await rep_actor(db_session)
+    company = await company_for(db_session, rep, "Salesco")
+    for ws in ("sales", "partner"):
+        await insert_row(db_session, "tasks", title=ws, status="open", due_at=NOW - timedelta(days=1), assigned_to_id=rep.user_id, workspace=ws, created_at=NOW, updated_at=NOW, entity_type="company", entity_id=company, task_type="todo", priority="medium")
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    for first in ("Sam", "Pia"):
+        await enrolled(db_session, rep, sequence, await person(db_session, rep, company, first))
+    ids = (await db_session.execute(text("SELECT id FROM enrollments ORDER BY enrolled_at"))).scalars().all()
+    await db_session.execute(text("UPDATE enrollments SET workspace='partner' WHERE id=:i"), {"i": ids[-1]})
+    await db_session.execute(text("UPDATE outreach_draft SET workspace='partner' WHERE enrollment_id=:i"), {"i": ids[-1]})
+    await db_session.execute(text("UPDATE outreach_draft SET status='draft'"))
+
+    assert (await overdue_tasks(db_session))[rep.user_id] == 1 and (await waiting_drafts(db_session))[rep.user_id] == 1
+    await _in(db_session, workspace.PARTNER)
+    assert (await overdue_tasks(db_session))[rep.user_id] == 1 and (await waiting_drafts(db_session))[rep.user_id] == 1

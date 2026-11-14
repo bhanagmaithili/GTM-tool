@@ -46,7 +46,7 @@ plan_people = table("sales_plan_people", column("user_id", UUID), column("plan_r
 meetings = table(
     "meetings",
     column("id", UUID), column("deal_id", UUID), column("company_id", UUID), column("owner_user_id", UUID), column("scheduled_at"),
-    column("created_at"), column("status", String), column("external_source", String), column("attendees", JSONB), column("is_internal", Boolean),
+    column("created_at"), column("status", String), column("external_source", String), column("attendees", JSONB), column("is_internal", Boolean), column("workspace", String),
 )  # fmt: skip
 qualifications = table("meeting_qualifications", column("id", UUID))
 cycle_state = table("deal_cycle_state", column("deal_id", UUID), column("momentum", String))
