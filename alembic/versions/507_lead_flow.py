@@ -1,7 +1,7 @@
 """Lead flow (R21 release 4, 14 Nov 2026): the Marketing leads chat space (off, no webhook) and a What's new row.
 
-Revision ID: 489
-Revises: 488
+Revision ID: 507
+Revises: 506
 Create Date: 2026-11-14
 
 Nothing posts until an admin pastes the space's webhook, enables it, and switches the chat post on. No lead or account is touched.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "489"
-down_revision = "488"
+revision = "507"
+down_revision = "506"
 branch_labels = None
 depends_on = None
 
