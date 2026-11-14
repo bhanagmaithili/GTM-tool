@@ -4,7 +4,7 @@ Studio agent, and everything around it goes exactly as the rep wrote it.
 A draft made from such a step waits with no body (``making.blank_draft`` keeps its words, merge fields filled, in ``inputs["pieces"]``). Here
 it is sent to the piece writer when it is due within a day, and the CRM, not the agent, puts each answer in its place. A piece that comes back
 empty, a failed run, or the job being switched off leaves the draft **held for the rep**: the words as they wrote them, the gap still showing,
-and a note saying why. Nothing with a gap can be approved (``actions._approvable``).
+and a note saying why. Nothing with a gap can be approved: the message check's placeholder stop covers the body, ``actions._approvable`` the subject.
 
 The agent is given only what a piece needs: the person's name, title and company, the account's research summary and recent signals. The
 contract is the agent's prompt, /data/handover/studio-changes/template-piece-writer.md.

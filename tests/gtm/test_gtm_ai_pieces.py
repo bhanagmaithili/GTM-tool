@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from gtm.modules.outreach import actions, draft_preview, pieces
+from gtm.modules.outreach import actions, draft_preview, page, pieces
 from gtm.modules.outreach.models import DraftPreviewRecord
 from gtm.modules.sequences import merge, template_writer
 from gtm.modules.sequences import preview as sequence_preview
@@ -100,7 +100,7 @@ async def test_the_crm_places_the_text_and_the_reps_words_do_not_change(db_sessi
     await db_session.refresh(draft)
     assert draft.body == draft.generated_body == "Hi Dana,\n\nAcme opened a second delivery centre in March. We help teams like Acme go live faster.\n\nWorth a call?"
     assert draft.error is None and draft.drafting_run_id is None and draft.inputs["pieces"]["filled"] == {"p1": "Acme opened a second delivery centre in March."}
-    assert actions._approvable(draft, None) != "It still has a gap in double braces. Write those words yourself or delete them: nothing is sent with a gap."
+    assert (await page.card_of(db_session, draft.id)).message_check.stops == []
 
 
 @pytest.mark.parametrize("output,error,why", [
@@ -119,10 +119,14 @@ async def test_an_empty_piece_or_a_failed_run_holds_the_draft_with_the_gap_showi
     await db_session.refresh(draft)
     assert draft.error.startswith(why) and "Write the sentence yourself" in draft.error and draft.drafting_run_id is None
     assert "{{ai: one sentence about their company's recent work}}" in draft.body and draft.body.startswith("Hi Dana,")
-    # Held means held: it can't be approved with the gap in it, and it isn't asked for again.
-    assert "gap in double braces" in actions._approvable(draft, None)
-    with pytest.raises(Unprocessable):
+    # Held means held: the card's own check names the gap, approve refuses it in the same words, and it isn't asked for again.
+    assert "placeholder" in (await page.card_of(db_session, draft.id)).message_check.stops[0]
+    with pytest.raises(Unprocessable, match="placeholder"):
         await actions.approve(db_session, rep, draft.id, soon())
+    draft.subject, kept = "{{title}} and go-lives", draft.body
+    draft.body = "Hi Dana, worth a call?"
+    assert "subject still has a placeholder" in actions._approvable(draft, None)
+    draft.subject, draft.body = "Acme and go-lives", kept
     assert await pieces.plan(db_session, soon(), allowed=True) == 0
 
 
