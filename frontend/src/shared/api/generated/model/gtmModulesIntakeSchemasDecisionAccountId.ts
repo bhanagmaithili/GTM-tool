@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type DecisionProspectId = string | null;
+export type GtmModulesIntakeSchemasDecisionAccountId = string | null;

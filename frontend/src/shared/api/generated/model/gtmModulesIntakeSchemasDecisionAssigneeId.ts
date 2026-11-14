@@ -8,4 +8,4 @@
 /**
  * Who the accepted lead went to.
  */
-export type DecisionAssigneeId = string | null;
+export type GtmModulesIntakeSchemasDecisionAssigneeId = string | null;

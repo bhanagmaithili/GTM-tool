@@ -8,4 +8,4 @@
 /**
  * The rotation it came from, so the next lead goes to the next rep.
  */
-export type DecisionTerritory = 'us' | 'outside_us' | null;
+export type GtmModulesIntakeSchemasDecisionTerritory = 'us' | 'outside_us' | null;
