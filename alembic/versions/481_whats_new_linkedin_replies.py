@@ -1,7 +1,7 @@
 """What's new: LinkedIn replies you get are recorded on the person's timeline (14 Nov).
 
-Revision ID: 474
-Revises: 473
+Revision ID: 481
+Revises: 480
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 473 is the train head at the time (placeholder number); Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "474"
-down_revision = "473"
+revision = "481"
+down_revision = "480"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Held text for a by-name match: what they wrote waits for the rep's answer to "Is this them?" (R20, 14 Nov).
 
-Revision ID: 475
-Revises: 474
+Revision ID: 482
+Revises: 481
 Create Date: 2026-11-14
 
 One row per held message, tied to the open suggestion (delete cascade), with the rep, created_at and expires_at. Placeholder number: Build renumbers in landing order.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "475"
-down_revision = "474"
+revision = "482"
+down_revision = "481"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: what a not-yet-confirmed LinkedIn person wrote waits on the Is this them? card, up to 14 days (14 Nov).
 
-Revision ID: 476
-Revises: 475
+Revision ID: 483
+Revises: 482
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 475 (the held-text table) is the previous placeholder number; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "476"
-down_revision = "475"
+revision = "483"
+down_revision = "482"
 branch_labels = None
 depends_on = None
 
