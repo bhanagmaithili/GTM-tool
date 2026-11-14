@@ -1,0 +1,44 @@
+{
+  "id": "admin-hand-touch-counts",
+  "title": "By-hand touches in Analytics and the Team activity report",
+  "personas": [
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.19-hand-count",
+  "version": "v5.19-hand-count",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/analytics"
+  ],
+  "summary": "What the new columns count and what they do not.",
+  "learned": [
+    "The new columns in two places",
+    "That they are unverified",
+    "The call outcome label"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/analytics",
+      "text": "The Analytics activity view shows WhatsApp, iMessage, Video pitch and Voicemails left for each person. The Team activity report has iMessage and Video pitch beside WhatsApp.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/analytics",
+      "text": "The three by-hand columns count activities of those types credited to the rep, whatever their outcome. They are the rep's word: nothing verifies them, they have no target, and they are kept out of calls, emails and LinkedIn. They are not filtered by region.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/analytics",
+      "text": "Voicemails left counts calls with the outcome Left a voicemail; each is still one call. The outcome used to read Voicemail. If your workspace saved its own list of call outcomes, rename it in Settings > Fields, because a saved list keeps its own labels.",
+      "action": "next"
+    }
+  ]
+}

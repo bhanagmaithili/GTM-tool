@@ -17,10 +17,12 @@ from gtm.modules.analytics.journey_tables import drafts, enrollments, tasks
 from gtm.modules.analytics.reach import Reach
 from gtm.modules.analytics.vocabulary import Stages
 from gtm.modules.analytics.window import Window
+from gtm.modules.reports import activity_report
 from gtm.modules.reports import settings as report_settings
 from gtm.platform.types import utc_now_naive
 
 METRICS = ("emails_sent", "calls_connected", "demos_booked", "demos_done")
+BY_HAND = ("whatsapp", "imessage", "video_pitch")
 
 
 async def weekly_targets(session: AsyncSession) -> dict[str, WeeklyTargets]:
@@ -41,12 +43,14 @@ async def waiting_drafts(session: AsyncSession) -> Counter[uuid.UUID]:
     return Counter(dict(rows.all()))
 
 
-def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone], window: Window, meetings: Counter, overdue: Counter, waiting: Counter) -> RepActivity:
+def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone], window: Window, meetings: Counter, overdue: Counter, waiting: Counter, by_hand: Counter | None = None) -> RepActivity:
     work = reach.by_rep.get(member.id) or reach_rules.Work()
     one = [(member.id, member.role)]
     return RepActivity(
         id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), email_replies=len(work.email_replied), positive=reach.positive(work.responded),
         negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, accepted=work.accepted,
+        # Sent by the rep by hand and taken on their word (Rakesh, 14 Nov): shown on their own, never added into calls, emails or LinkedIn, and with no target.
+        voicemails=work.voicemails, **{kind: (by_hand or Counter())[(member.id, kind)] for kind in BY_HAND},
         meetings=meetings[member.id], new_meetings=steps.new_for(items, "meeting", window, member.id, member.role), booked=steps.count(items, "meeting", window, one), demos=steps.count(items, "demo_done", window, one),
         qualified=steps.count(items, "qualified", window, one), overdue=overdue[member.id], drafts=waiting[member.id],
     )  # fmt: skip
@@ -58,10 +62,11 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
     items = await steps.milestones(session, facts)
     meetings = await meeting_counts.counts(session, window, facts, stages)
     overdue, waiting = await overdue_tasks(session), await waiting_drafts(session)
+    by_hand = await activity_report.touches(session, window.start, window.end, BY_HAND)
 
     def rows(members: list[team.Member]) -> list[RepActivity]:
         chosen = [member for member in members if not reps or member.id in reps]
-        return sorted((activity_row(member, reach, items, window, meetings, overdue, waiting) for member in chosen), key=lambda row: (-row.reached, row.name))
+        return sorted((activity_row(member, reach, items, window, meetings, overdue, waiting, by_hand) for member in chosen), key=lambda row: (-row.reached, row.name))
 
     gone = [work for rep, work in reach.by_rep.items() if rep is None or rep in roster.inactive]
     targets = await weekly_targets(session)

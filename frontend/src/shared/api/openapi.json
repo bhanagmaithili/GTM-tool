@@ -3056,6 +3056,11 @@
             "title": "Flags",
             "type": "array"
           },
+          "imessage": {
+            "default": 0,
+            "title": "Imessage",
+            "type": "integer"
+          },
           "instantly_emails": {
             "title": "Instantly Emails",
             "type": "integer"
@@ -3084,6 +3089,11 @@
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "video_pitch": {
+            "default": 0,
+            "title": "Video Pitch",
+            "type": "integer"
           },
           "whatsapp": {
             "title": "Whatsapp",
@@ -3141,6 +3151,11 @@
             "title": "Emails Sent",
             "type": "integer"
           },
+          "imessage": {
+            "default": 0,
+            "title": "Imessage",
+            "type": "integer"
+          },
           "instantly_emails": {
             "title": "Instantly Emails",
             "type": "integer"
@@ -3160,6 +3175,11 @@
           "unattributed_emails": {
             "description": "Sends from our domains no user is mapped to; not in any row.",
             "title": "Unattributed Emails",
+            "type": "integer"
+          },
+          "video_pitch": {
+            "default": 0,
+            "title": "Video Pitch",
             "type": "integer"
           },
           "whatsapp": {
@@ -44802,6 +44822,12 @@
             "title": "Id",
             "type": "string"
           },
+          "imessage": {
+            "default": 0,
+            "description": "iMessage steps the rep marked sent. By hand, not checked, no target.",
+            "title": "Imessage",
+            "type": "integer"
+          },
           "linkedin": {
             "title": "Linkedin",
             "type": "integer"
@@ -44845,6 +44871,24 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "video_pitch": {
+            "default": 0,
+            "description": "Video pitch steps the rep marked sent. By hand, not checked, no target.",
+            "title": "Video Pitch",
+            "type": "integer"
+          },
+          "voicemails": {
+            "default": 0,
+            "description": "Calls logged with the outcome Left a voicemail. They are also in calls.",
+            "title": "Voicemails",
+            "type": "integer"
+          },
+          "whatsapp": {
+            "default": 0,
+            "description": "WhatsApp touches the rep logged or marked sent. By hand, not checked, no target.",
+            "title": "Whatsapp",
+            "type": "integer"
           }
         },
         "required": [

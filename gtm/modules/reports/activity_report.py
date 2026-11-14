@@ -74,6 +74,10 @@ async def people(session: AsyncSession) -> list[UserRecord]:
     return sorted(users, key=lambda u: (order.get(u.role, len(order)), (u.name or u.email or "").lower()))
 
 
+# What a rep logs or marks sent by hand, whatever the outcome: LinkedIn, WhatsApp, and the iMessage and video pitch steps (14 Nov 2026).
+HAND_LOGGED = ("linkedin", "whatsapp", "imessage", "video_pitch")
+
+
 def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")):
     """(channel, where) for the LinkedIn and WhatsApp touches a rep logged in [start, end): the one rule ``touches`` counts and ``touch_rows`` lists."""
     a = _activities
@@ -125,7 +129,7 @@ async def build(session: AsyncSession, start: date, end: date, tz: ZoneInfo) -> 
             by_rep[call.rep_id].append(call)
     booked = Counter(c.rep_id for c in first_bookings(calls).values())
     emails = await mail.counts(session, lo, hi)
-    logged = await touches(session, lo, hi)
+    logged = await touches(session, lo, hi, HAND_LOGGED)
     targets = await report_settings.targets(session)
 
     rows = []
@@ -133,12 +137,12 @@ async def build(session: AsyncSession, start: date, end: date, tz: ZoneInfo) -> 
         mine = by_rep.get(user.id, [])
         connected = sum(c.connected for c in mine)
         sent = emails.get(user.id) or mail.EmailCounts()
-        linkedin, whatsapp = logged[(user.id, "linkedin")], logged[(user.id, "whatsapp")]
-        quiet = bool(period.weekdays) and not (mine or sent.sent or linkedin or whatsapp)
+        linkedin, whatsapp, imessage, video_pitch = (logged[(user.id, kind)] for kind in HAND_LOGGED)
+        quiet = bool(period.weekdays) and not (mine or sent.sent or linkedin or whatsapp or imessage or video_pitch)
         rows.append(ActivityRow(
             user_id=user.id, name=user.name or user.email, role=user.role, calls=len(mine), connected=connected,
             connect_rate=connected / len(mine) if mine else None, booked=booked[user.id], emails_sent=sent.sent,
-            manual_emails=sent.manual, instantly_emails=sent.instantly, replies=sent.replied, linkedin=linkedin, whatsapp=whatsapp,
+            manual_emails=sent.manual, instantly_emails=sent.instantly, replies=sent.replied, linkedin=linkedin, whatsapp=whatsapp, imessage=imessage, video_pitch=video_pitch,
             connected_goal=_goal(targets, user, "calls_connected", connected, period.weekdays),
             emails_goal=_goal(targets, user, "emails_sent", sent.sent, period.weekdays),
             booked_goal=_goal(targets, user, "demos_booked", booked[user.id], period.weekdays),
@@ -152,7 +156,7 @@ async def build(session: AsyncSession, start: date, end: date, tz: ZoneInfo) -> 
     totals = ActivityTotals(
         calls=calls_total, connected=connected_total, connect_rate=connected_total / calls_total if calls_total else None,
         booked=total("booked"), emails_sent=total("emails_sent"), manual_emails=total("manual_emails"),
-        instantly_emails=total("instantly_emails"), replies=total("replies"), linkedin=total("linkedin"), whatsapp=total("whatsapp"),
+        instantly_emails=total("instantly_emails"), replies=total("replies"), linkedin=total("linkedin"), whatsapp=total("whatsapp"), imessage=total("imessage"), video_pitch=total("video_pitch"),
         unattributed_emails=(emails.get(None) or mail.EmailCounts()).sent,
     )  # fmt: skip
     return ActivityReport(

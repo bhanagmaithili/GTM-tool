@@ -15,6 +15,8 @@ export interface RepActivity {
   email_replies?: number;
   emails: number;
   id: string;
+  /** iMessage steps the rep marked sent. By hand, not checked, no target. */
+  imessage?: number;
   linkedin: number;
   meetings: number;
   name: string;
@@ -26,4 +28,10 @@ export interface RepActivity {
   reached: number;
   responded: number;
   role: string;
+  /** Video pitch steps the rep marked sent. By hand, not checked, no target. */
+  video_pitch?: number;
+  /** Calls logged with the outcome Left a voicemail. They are also in calls. */
+  voicemails?: number;
+  /** WhatsApp touches the rep logged or marked sent. By hand, not checked, no target. */
+  whatsapp?: number;
 }

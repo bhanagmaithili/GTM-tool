@@ -16,7 +16,7 @@ ENTITY = "call"
 # The classic order; "default" marks the outcome a new call starts on.
 OUTCOMES = register(ENTITY, "outcome", [
     O(value="connected", label="Connected", color="green", hint="You spoke with them"),
-    O(value="voicemail", label="Voicemail", color="purple", hint="You left a message"),
+    O(value="voicemail", label="Left a voicemail", color="purple", hint="You left a message. Put what you said in the notes."),
     O(value="callback", label="Callback", color="amber", hint="They asked you to call back"),
     O(value="attempted", label="No answer", color="gray", hint="Nobody picked up", flags={"default": True}),
 ], FieldMeta(title="Call outcomes", description="What a rep picks after a call. Call stats count connected calls from these, so they can be renamed and reordered but not added to.", fixed=True, groups=(FlagGroup("Starts selected", {"default": "New calls start on this outcome"}, one_option=True),)))  # fmt: skip

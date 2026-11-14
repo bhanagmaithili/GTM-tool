@@ -153,11 +153,11 @@ def activity_email(report: ActivityReport, targets: Targets, *, notes: bool) -> 
     rows = [[
         Cell(r.name, note=r.role.upper() if r.role in ("sdr", "ae") else r.role.title()), r.calls,
         _goal(r.connected, r.connected_goal, percent(r.connect_rate)), _goal(r.booked, r.booked_goal),
-        _goal(r.emails_sent, r.emails_goal, f"{r.manual_emails} manual · {r.instantly_emails} Instantly"), r.replies, r.linkedin, r.whatsapp,
+        _goal(r.emails_sent, r.emails_goal, f"{r.manual_emails} manual · {r.instantly_emails} Instantly"), r.replies, r.linkedin, r.whatsapp, r.imessage, r.video_pitch,
     ] for r in report.rows]  # fmt: skip
     total = [Cell("Team"), t.calls, Cell(number(t.connected), note=percent(t.connect_rate)), t.booked,
-             Cell(number(t.emails_sent), note=f"{t.manual_emails} manual · {t.instantly_emails} Instantly"), t.replies, t.linkedin, t.whatsapp]  # fmt: skip
-    headers = ["Rep", "Calls", "Connected", "Booked", "Emails sent", "Replies", "LinkedIn", "WhatsApp"]
+             Cell(number(t.emails_sent), note=f"{t.manual_emails} manual · {t.instantly_emails} Instantly"), t.replies, t.linkedin, t.whatsapp, t.imessage, t.video_pitch]  # fmt: skip
+    headers = ["Rep", "Calls", "Connected", "Booked", "Emails sent", "Replies", "LinkedIn", "WhatsApp", "iMessage", "Video pitch"]
     parts: list = [Table(headers, rows, frozenset(range(1, len(headers))), total=total, empty="No SDRs or AEs are active.")]
     if t.unattributed_emails:
         parts.append(f"{number(t.unattributed_emails)} more emails went out from our domains from addresses that aren't linked to anyone, so no row includes them.")
@@ -166,14 +166,14 @@ def activity_email(report: ActivityReport, targets: Targets, *, notes: bool) -> 
     if attention:
         sections.append(Section("Needs attention", attention, count=len(attention)))
     tiles = [("Calls", number(t.calls), f"{number(t.connected)} connected"), ("Emails sent", number(t.emails_sent), f"{number(t.replies)} replies"),
-             ("LinkedIn and WhatsApp", number(t.linkedin + t.whatsapp), None), ("Prospects booked", number(t.booked), "on a call")]  # fmt: skip
+             ("LinkedIn and by hand", number(t.linkedin + t.whatsapp + t.imessage + t.video_pitch), "LinkedIn, WhatsApp, iMessage, video pitch"), ("Prospects booked", number(t.booked), "on a call")]  # fmt: skip
     how = [
         "Calls, connected and booked follow the pod reports' rule: one Aircall call or one call logged by hand, credited to whoever made it; "
         "connected means the rep spoke to someone; booked counts prospects booked on a call, each once.",
         "Emails sent: emails that went out from the rep's own mailbox or alias, each email once. Manual: sent by hand (logged, synced from "
         "a mailbox, or copied to Zippy). Instantly: sent by an Instantly campaign.",
         "Replies: replies to the rep's outreach; a reply that names no mailbox goes to the deal's owner, then the prospect's.",
-        "LinkedIn and WhatsApp: touches the rep logged, whatever the outcome.",
+        "LinkedIn, WhatsApp, iMessage and Video pitch: touches the rep logged or marked sent by hand, whatever the outcome. They are not checked.",
         f"Targets: the weekly targets in Settings → Targets, for the period's weekdays; {bands(targets)}.",
         f"The week runs Monday to Sunday in {report.timezone} time.",
     ]

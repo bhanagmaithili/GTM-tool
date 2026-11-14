@@ -34,7 +34,7 @@ _contacts = table(
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID), column("created_by_id", UUID), column("created_at"))
 
-TOUCHES = ("call", "email", "linkedin", "meeting", "whatsapp")
+TOUCHES = ("call", "email", "linkedin", "meeting", "whatsapp", "imessage", "video_pitch")
 RECENT, WINDOW = timedelta(days=14), timedelta(days=90)
 UNKNOWN = "unknown"
 # Every account needs these two (spec 20). Other roles show once someone's in them.

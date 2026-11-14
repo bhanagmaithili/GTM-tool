@@ -15,6 +15,7 @@ import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
 import { many, share } from "./share";
 
+const BY_HAND = "Touches the rep logged or marked sent themselves. By hand: nothing checks them, they have no target, and they are never added into calls, emails or LinkedIn.";
 type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
 
 /** Whose deals a person's number counts: an AE's own, an SDR's sourced, anyone else's either. */
@@ -28,6 +29,10 @@ function columns(open: Open, ae: boolean, others = false): Column<RepActivity>[]
     { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
     { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
     { key: "linkedin", label: "LinkedIn", hint: "LinkedIn touches logged; accepted is what the rep logged.", value: (r) => r.linkedin, sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""), open: (r) => open(r, "linkedin_reachouts", "LinkedIn") },
+    { key: "voicemails", label: "Voicemails left", hint: "Calls logged with the outcome Left a voicemail. They are also counted in Calls.", value: (r) => r.voicemails ?? 0 },
+    { key: "whatsapp", label: "WhatsApp", hint: BY_HAND, value: (r) => r.whatsapp ?? 0 },
+    { key: "imessage", label: "iMessage", hint: BY_HAND, value: (r) => r.imessage ?? 0 },
+    { key: "video_pitch", label: "Video pitch", hint: BY_HAND, value: (r) => r.video_pitch ?? 0 },
     { key: "responded", label: "Responded", hint: "Different people whose call connected or who emailed back. Positive and negative are their latest outcome.", value: (r) => r.responded, sub: (r) => (r.responded ? `${r.positive} pos · ${r.negative} neg` : "") },
     ...(ae && !others ? [{ key: "new_meetings", label: "New meetings", hint: "Deals they own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting, or a deal coming back to Demo scheduled, isn't new.", value: (r: RepActivity) => r.new_meetings, open: (r: RepActivity) => open(r, "ae_new_meetings", "New meetings") }] : []),
     ae

@@ -20,6 +20,7 @@ export interface ActivityRow {
   emails_goal: ActivityRowEmailsGoal;
   emails_sent: number;
   flags: string[];
+  imessage?: number;
   instantly_emails: number;
   linkedin: number;
   manual_emails: number;
@@ -27,5 +28,6 @@ export interface ActivityRow {
   replies: number;
   role: string;
   user_id: string;
+  video_pitch?: number;
   whatsapp: number;
 }

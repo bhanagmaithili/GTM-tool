@@ -47,7 +47,7 @@ async def engagement(session: AsyncSession, contact: ProspectRecord) -> Engageme
                 func.count().filter(a.c.type == "call", a.c.call_outcome == "connected"),
                 func.count().filter((a.c.type == "linkedin") | (a.c.medium == "linkedin")),
                 func.count().filter(a.c.type == "whatsapp"),
-                func.max(a.c.created_at).filter(a.c.type.in_(("call", "email", "linkedin", "whatsapp"))),
+                func.max(a.c.created_at).filter(a.c.type.in_(("call", "email", "linkedin", "whatsapp", "imessage", "video_pitch"))),
             ).where(a.c.contact_id == contact.id, ~privacy.unsynced_email(a))  # nothing read from a not-synced mailbox counts
         )
     ).one()
