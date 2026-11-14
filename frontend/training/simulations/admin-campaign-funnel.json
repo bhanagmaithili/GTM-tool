@@ -1,0 +1,33 @@
+{
+  "id": "admin-campaign-funnel",
+  "title": "Compare campaigns",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.17-funnel",
+  "version": "v5.17-funnel",
+  "duration_min": 2,
+  "sandbox": "campaign_funnel_v1",
+  "routes": [
+    "/sales-analytics/campaigns"
+  ],
+  "summary": "Every campaign side by side with the same funnel: sent, replies, positive, negative and meetings.",
+  "learned": [
+    "Reading the funnel across campaigns",
+    "Opening a campaign for its steps and reps",
+    "Why a small rate is marked few"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/campaigns",
+      "target": "analytics-campaign-funnel",
+      "text": "Every campaign has the same funnel: sent, replies, how many of those were positive and negative, and how many positive replies led to a meeting within 60 days. A rate under 20 is marked few, because one reply moves it a lot. Click any number to see the people behind it, or a campaign's name to see its steps and which rep sent on which channel.",
+      "action": "next"
+    }
+  ]
+}

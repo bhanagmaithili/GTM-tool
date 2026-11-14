@@ -8882,6 +8882,168 @@
         "title": "CallingSettingsChange",
         "type": "object"
       },
+      "CampaignDetail": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "$ref": "#/components/schemas/FunnelNote"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelRow"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelRow"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/FunnelRow"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "total",
+          "steps",
+          "reps",
+          "note"
+        ],
+        "title": "CampaignDetail",
+        "type": "object"
+      },
+      "CampaignFunnel": {
+        "properties": {
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignFunnelRow"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
+          "note": {
+            "$ref": "#/components/schemas/FunnelNote"
+          },
+          "total": {
+            "$ref": "#/components/schemas/FunnelRow"
+          }
+        },
+        "required": [
+          "campaigns",
+          "total",
+          "note"
+        ],
+        "title": "CampaignFunnel",
+        "type": "object"
+      },
+      "CampaignFunnelRow": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "dials": {
+            "title": "Dials",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "description": "What a click on a number sends back to the people list: the step or the rep and channel of this row.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "meetings": {
+            "description": "Positive replies whose person has a meeting booked within the window after the reply.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "meetings_at_account": {
+            "description": "Positive replies with no meeting for them, but one created at their account.",
+            "title": "Meetings At Account",
+            "type": "integer"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "sent": {
+            "description": "Emails and LinkedIn messages sent in the period.",
+            "title": "Sent",
+            "type": "integer"
+          },
+          "uses_calls": {
+            "description": "False for a rep or step that never dials: shown as 'no calls', not a zero rate.",
+            "title": "Uses Calls",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "sent",
+          "replies",
+          "positive",
+          "negative",
+          "other",
+          "meetings",
+          "meetings_at_account",
+          "dials",
+          "connected",
+          "uses_calls",
+          "id",
+          "active"
+        ],
+        "title": "CampaignFunnelRow",
+        "type": "object"
+      },
       "CampaignPeople": {
         "properties": {
           "accounts": {
@@ -21483,6 +21645,240 @@
           "weighted"
         ],
         "title": "FunnelBucket",
+        "type": "object"
+      },
+      "FunnelNote": {
+        "properties": {
+          "classified": {
+            "description": "Replies that came out positive or negative; the rest are other or not read yet.",
+            "title": "Classified",
+            "type": "integer"
+          },
+          "meeting_window_days": {
+            "title": "Meeting Window Days",
+            "type": "integer"
+          },
+          "min_for_a_rate": {
+            "title": "Min For A Rate",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "replies",
+          "classified",
+          "meeting_window_days",
+          "min_for_a_rate"
+        ],
+        "title": "FunnelNote",
+        "type": "object"
+      },
+      "FunnelPeople": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "people"
+        ],
+        "title": "FunnelPeople",
+        "type": "object"
+      },
+      "FunnelPerson": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "contact_id",
+          "name",
+          "account_id",
+          "account",
+          "rep",
+          "step",
+          "at",
+          "outcome"
+        ],
+        "title": "FunnelPerson",
+        "type": "object"
+      },
+      "FunnelRow": {
+        "description": "One line of the funnel. Replies split into positive, negative and other, so the three add up to replies.",
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "dials": {
+            "title": "Dials",
+            "type": "integer"
+          },
+          "key": {
+            "description": "What a click on a number sends back to the people list: the step or the rep and channel of this row.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "meetings": {
+            "description": "Positive replies whose person has a meeting booked within the window after the reply.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "meetings_at_account": {
+            "description": "Positive replies with no meeting for them, but one created at their account.",
+            "title": "Meetings At Account",
+            "type": "integer"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "sent": {
+            "description": "Emails and LinkedIn messages sent in the period.",
+            "title": "Sent",
+            "type": "integer"
+          },
+          "uses_calls": {
+            "description": "False for a rep or step that never dials: shown as 'no calls', not a zero rate.",
+            "title": "Uses Calls",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "sent",
+          "replies",
+          "positive",
+          "negative",
+          "other",
+          "meetings",
+          "meetings_at_account",
+          "dials",
+          "connected",
+          "uses_calls"
+        ],
+        "title": "FunnelRow",
         "type": "object"
       },
       "FunnelStep": {
@@ -65044,6 +65440,402 @@
           }
         },
         "summary": "Get Analytics Activity",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/campaigns/funnel": {
+      "get": {
+        "description": "Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks.",
+        "operationId": "get_analytics_campaign_funnel",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignFunnel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Campaign Funnel",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/campaigns/{sequence_id}/funnel": {
+      "get": {
+        "description": "One campaign by step and by rep with channel, in the same columns.",
+        "operationId": "get_analytics_campaign_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Campaign Detail",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/campaigns/{sequence_id}/people": {
+      "get": {
+        "description": "The people behind a number on the funnel: the same set the number counts.",
+        "operationId": "get_analytics_campaign_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "measure",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sent",
+                "replies",
+                "positive",
+                "negative",
+                "other",
+                "meetings",
+                "meetings_at_account"
+              ],
+              "title": "Measure",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A row's key from the funnel.",
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A row's key from the funnel.",
+              "title": "Key"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunnelPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Campaign People",
         "tags": [
           "analytics"
         ]

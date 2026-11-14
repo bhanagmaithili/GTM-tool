@@ -1,0 +1,189 @@
+"""The campaign funnel: sent, replies, positive, negative and meetings, the same for every campaign, step and rep with channel."""
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from gtm.modules.analytics.campaign_funnel import MEETING_WITHIN_DAYS, reply_outcome
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import bearer, insert_row, make_user, token_for
+from tests.gtm.test_gtm_outreach import call_step, company_for, email_step, enrolled, person, rep_actor, sequence_with
+
+BASE = "/api/v2/analytics/campaigns"
+ADMIN: list = []
+
+
+async def an_admin(session) -> None:
+    ADMIN[:] = [await make_user(session, role="admin", name="Head")]
+
+
+async def campaign(session, rep, name: str, steps: int = 2):
+    sequence = await sequence_with(session, rep, [email_step(index) for index in range(steps)], name=f"{name} {uuid.uuid4().hex[:4]}")
+    return sequence
+
+
+async def contact_in(session, rep, sequence: uuid.UUID, first: str, *, company: uuid.UUID | None = None):
+    company = company or await company_for(session, rep, name=first)
+    contact = await person(session, rep, company, first)
+    enrollment = await enrolled(session, rep, sequence, contact)
+    enrollment.sender_id = rep.user_id
+    await session.flush()
+    return contact, company, enrollment
+
+
+async def sent(session, enrollment: EnrollmentRecord, step: int, ago_hours: float, *, kind: str = "email", variant: str | None = None, status: str = "sent", outcome: str | None = None):
+    at = utc_now_naive() - timedelta(hours=ago_hours)
+    existing = await session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.step_number == step).execution_options(populate_existing=True))
+    if existing is None:
+        existing = RunRecord(enrollment_id=enrollment.id, step_number=step, kind=kind, status=status, created_at=at, updated_at=at)
+        session.add(existing)
+    existing.kind, existing.status, existing.done_at, existing.variant, existing.outcome = kind, status, at, variant, outcome
+    await session.flush()
+
+
+async def replied(session, enrollment: EnrollmentRecord, ago_hours: float, *, tone: str | None = None, stop: str | None = None) -> None:
+    enrollment.replied_at = utc_now_naive() - timedelta(hours=ago_hours)
+    enrollment.reply_tone, enrollment.stop_reason = tone, stop
+    await session.flush()
+
+
+async def meeting(session, title: str, company: uuid.UUID, rep, created, attendees: list[dict]) -> None:
+    await insert_row(
+        session, "meetings", title=title, company_id=company, owner_user_id=rep.user_id, scheduled_at=created + timedelta(days=3), created_at=created, updated_at=created,
+        attendees=attendees, is_internal=False, status="scheduled", meeting_type="discovery", manually_linked=False, external_source="google_calendar",
+    )  # fmt: skip
+
+
+async def get(api, rep_or_user, path: str, role: str = "admin", **params):
+    token = token_for(rep_or_user, role) if role != "admin" else token_for(ADMIN[0], "admin")
+    response = await api.get(f"{BASE}{path}", params={"window_days": 7, **params}, headers=bearer(token))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_a_reps_tag_wins_then_the_facts_that_are_not_tone():
+    assert reply_outcome("positive", "not_interested") == "positive"
+    assert reply_outcome("negative", None) == "negative"
+    assert reply_outcome(None, "meeting_booked") == "positive"
+    assert reply_outcome(None, "unsubscribed") == "negative"
+    assert reply_outcome(None, "not_interested") == "negative"
+    assert reply_outcome("neutral", "replied") == "other"
+    assert reply_outcome(None, None) == "other"
+
+
+async def test_every_campaign_shows_the_same_funnel_and_replies_add_up(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Funnel")
+    for first, tone, stop in (("Ann", "positive", None), ("Bob", "negative", None), ("Cy", None, "unsubscribed"), ("Di", None, None)):
+        _, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        await replied(db_session, enrollment, 10, tone=tone, stop=stop)
+    _, _, quiet = await contact_in(db_session, rep, sequence, "Eve")
+    await sent(db_session, quiet, 1, 20)
+    await db_session.commit()
+    body = await get(api, rep.user_id, "/funnel")
+    row = next(r for r in body["campaigns"] if r["id"] == str(sequence))
+    assert (row["sent"], row["replies"], row["positive"], row["negative"], row["other"]) == (5, 4, 1, 2, 1)
+    assert row["positive"] + row["negative"] + row["other"] == row["replies"]
+    assert body["total"]["sent"] >= 5
+    assert body["note"]["meeting_window_days"] == MEETING_WITHIN_DAYS
+
+
+async def test_a_reply_counts_at_the_last_step_sent_before_it_and_by_variant(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Steps", steps=3)
+    _, _, enrollment = await contact_in(db_session, rep, sequence, "Ann")
+    await sent(db_session, enrollment, 1, 60, variant="A")
+    await sent(db_session, enrollment, 2, 40, variant="B")
+    await sent(db_session, enrollment, 3, 5)
+    await replied(db_session, enrollment, 20, tone="positive")
+    await db_session.commit()
+    detail = await get(api, rep.user_id, f"/{sequence}/funnel")
+    by_key = {r["key"]: r for r in detail["steps"]}
+    assert by_key["step:2:email:B"]["replies"] == 1 and by_key["step:2:email:B"]["positive"] == 1
+    assert by_key["step:3:email:"]["replies"] == 0 and by_key["step:3:email:"]["sent"] == 1
+    assert by_key["step:1:email:A"]["sent"] == 1
+
+
+async def test_rep_and_channel_rows_show_who_dials_and_who_does_not(api, db_session):
+    await an_admin(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    sequence = await sequence_with(db_session, rep, [email_step(0), call_step(0)], name=f"Mixed {uuid.uuid4().hex[:4]}")
+    _, _, mine = await contact_in(db_session, rep, sequence, "Ann")
+    await sent(db_session, mine, 1, 10)
+    await sent(db_session, mine, 2, 9, kind="call", status="done", outcome="connected")
+    _, _, theirs = await contact_in(db_session, other, sequence, "Bob")
+    await sent(db_session, theirs, 1, 10)
+    await db_session.commit()
+    rows = (await get(api, rep.user_id, f"/{sequence}/funnel"))["reps"]
+    calls = [r for r in rows if r["detail"] == "Call"]
+    assert len(calls) == 1 and calls[0]["dials"] == 1 and calls[0]["connected"] == 1 and calls[0]["uses_calls"]
+    emails = [r for r in rows if r["detail"] == "Email"]
+    assert len(emails) == 2 and all(not r["uses_calls"] for r in emails)
+
+
+async def test_a_meeting_counts_only_from_a_positive_reply_by_the_person_or_else_their_account(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Meetings")
+    ann_contact, ann_company, ann = await contact_in(db_session, rep, sequence, "Ann")
+    bob_contact, bob_company, bob = await contact_in(db_session, rep, sequence, "Bob")
+    cy_contact, cy_company, cy = await contact_in(db_session, rep, sequence, "Cy")
+    for enrollment, tone in ((ann, "positive"), (bob, "positive"), (cy, "negative")):
+        await sent(db_session, enrollment, 1, 30)
+        await replied(db_session, enrollment, 10, tone=tone)
+    from app.models.contact import Contact
+
+    ann_email = (await db_session.scalar(select(Contact.email).where(Contact.id == ann_contact))).lower()
+    when = utc_now_naive() - timedelta(hours=5)
+    await meeting(db_session, "Intro", ann_company, rep, when, [{"email": ann_email}])
+    await meeting(db_session, "Other", bob_company, rep, when, [{"email": "someone@else.example"}])
+    await meeting(db_session, "Cy's", cy_company, rep, when, [])
+    await db_session.commit()
+    row = next(r for r in (await get(api, rep.user_id, "/funnel"))["campaigns"] if r["id"] == str(sequence))
+    assert (row["positive"], row["meetings"], row["meetings_at_account"]) == (2, 1, 1)
+    assert row["meetings"] <= row["positive"]
+
+
+async def test_a_click_opens_the_same_people_the_number_counts(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Lists")
+    for first, tone in (("Ann", "positive"), ("Bob", "positive"), ("Cy", "negative")):
+        _, _, enrollment = await contact_in(db_session, rep, sequence, first)
+        await sent(db_session, enrollment, 1, 30)
+        await replied(db_session, enrollment, 10, tone=tone)
+    await db_session.commit()
+    row = next(r for r in (await get(api, rep.user_id, "/funnel"))["campaigns"] if r["id"] == str(sequence))
+    for measure in ("sent", "replies", "positive", "negative", "other", "meetings"):
+        listed = await get(api, rep.user_id, f"/{sequence}/people", measure=measure)
+        expected = {"sent": row["sent"], "replies": row["replies"], "positive": row["positive"], "negative": row["negative"], "other": row["other"], "meetings": row["meetings"]}[measure]
+        assert listed["total"] == len(listed["people"]) == expected, measure
+    step_list = await get(api, rep.user_id, f"/{sequence}/people", measure="positive", key="step:1:email:")
+    assert step_list["total"] == 2
+
+
+async def test_a_rep_without_scorecards_sees_only_their_own_campaigns(api, db_session):
+    await an_admin(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    sequence = await campaign(db_session, rep, "Shared")
+    _, _, mine = await contact_in(db_session, rep, sequence, "Ann")
+    _, _, theirs = await contact_in(db_session, other, sequence, "Bob")
+    await sent(db_session, mine, 1, 5)
+    await sent(db_session, theirs, 1, 5)
+    await db_session.commit()
+    own = next(r for r in (await get(api, rep.user_id, "/funnel", role="ae"))["campaigns"] if r["id"] == str(sequence))
+    everyone = next(r for r in (await get(api, rep.user_id, "/funnel"))["campaigns"] if r["id"] == str(sequence))
+    assert (own["sent"], everyone["sent"]) == (1, 2)
+
+
+async def test_an_unknown_campaign_is_not_found(api, db_session):
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    response = await api.get(f"{BASE}/{uuid.uuid4()}/funnel", headers=bearer(token_for(ADMIN[0], "admin")))
+    assert response.status_code == 404

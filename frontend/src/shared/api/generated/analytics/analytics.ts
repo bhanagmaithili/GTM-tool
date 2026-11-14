@@ -22,12 +22,18 @@ import type {
 import type {
   AccountsAnswer,
   ActivityAnswer,
+  CampaignDetail,
+  CampaignFunnel,
   Cohorts,
   DealsAnswer,
   Forecast,
   FunnelAnswer,
+  FunnelPeople,
   GetAnalyticsAccountsParams,
   GetAnalyticsActivityParams,
+  GetAnalyticsCampaignDetailParams,
+  GetAnalyticsCampaignFunnelParams,
+  GetAnalyticsCampaignPeopleParams,
   GetAnalyticsCohortsParams,
   GetAnalyticsDealsParams,
   GetAnalyticsForecastParams,
@@ -279,6 +285,370 @@ export function useGetAnalyticsActivity<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Every campaign side by side: sent, replies, positive, negative and the meetings booked from positive replies. No opens or clicks.
+ * @summary Get Analytics Campaign Funnel
+ */
+export const getGetAnalyticsCampaignFunnelUrl = (params?: GetAnalyticsCampaignFunnelParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/campaigns/funnel?${stringifiedParams}` : `/api/v2/analytics/campaigns/funnel`
+}
+
+export const getAnalyticsCampaignFunnel = async (params?: GetAnalyticsCampaignFunnelParams, options?: RequestInit): Promise<CampaignFunnel> => {
+  
+  return apiFetch<CampaignFunnel>(getGetAnalyticsCampaignFunnelUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsCampaignFunnelQueryKey = (params?: GetAnalyticsCampaignFunnelParams,) => {
+    return [
+    `/api/v2/analytics/campaigns/funnel`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsCampaignFunnelQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError = HTTPValidationError>(params?: GetAnalyticsCampaignFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsCampaignFunnelQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>> = ({ signal }) => getAnalyticsCampaignFunnel(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsCampaignFunnelQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>>
+export type GetAnalyticsCampaignFunnelQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsCampaignFunnel<TData = Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnalyticsCampaignFunnelParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignFunnel<TData = Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsCampaignFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignFunnel<TData = Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsCampaignFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Campaign Funnel
+ */
+
+export function useGetAnalyticsCampaignFunnel<TData = Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsCampaignFunnelParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignFunnel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsCampaignFunnelQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * One campaign by step and by rep with channel, in the same columns.
+ * @summary Get Analytics Campaign Detail
+ */
+export const getGetAnalyticsCampaignDetailUrl = (sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/campaigns/${sequenceId}/funnel?${stringifiedParams}` : `/api/v2/analytics/campaigns/${sequenceId}/funnel`
+}
+
+export const getAnalyticsCampaignDetail = async (sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams, options?: RequestInit): Promise<CampaignDetail> => {
+  
+  return apiFetch<CampaignDetail>(getGetAnalyticsCampaignDetailUrl(sequenceId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsCampaignDetailQueryKey = (sequenceId?: string,
+    params?: GetAnalyticsCampaignDetailParams,) => {
+    return [
+    `/api/v2/analytics/campaigns/${sequenceId}/funnel`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsCampaignDetailQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError = HTTPValidationError>(sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsCampaignDetailQueryKey(sequenceId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>> = ({ signal }) => getAnalyticsCampaignDetail(sequenceId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(sequenceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsCampaignDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>>
+export type GetAnalyticsCampaignDetailQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsCampaignDetail<TData = Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params: undefined |  GetAnalyticsCampaignDetailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignDetail<TData = Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignDetail<TData = Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Campaign Detail
+ */
+
+export function useGetAnalyticsCampaignDetail<TData = Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params?: GetAnalyticsCampaignDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsCampaignDetailQueryOptions(sequenceId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The people behind a number on the funnel: the same set the number counts.
+ * @summary Get Analytics Campaign People
+ */
+export const getGetAnalyticsCampaignPeopleUrl = (sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/campaigns/${sequenceId}/people?${stringifiedParams}` : `/api/v2/analytics/campaigns/${sequenceId}/people`
+}
+
+export const getAnalyticsCampaignPeople = async (sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options?: RequestInit): Promise<FunnelPeople> => {
+  
+  return apiFetch<FunnelPeople>(getGetAnalyticsCampaignPeopleUrl(sequenceId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsCampaignPeopleQueryKey = (sequenceId?: string,
+    params?: GetAnalyticsCampaignPeopleParams,) => {
+    return [
+    `/api/v2/analytics/campaigns/${sequenceId}/people`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsCampaignPeopleQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError = HTTPValidationError>(sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsCampaignPeopleQueryKey(sequenceId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>> = ({ signal }) => getAnalyticsCampaignPeople(sequenceId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(sequenceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsCampaignPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>>
+export type GetAnalyticsCampaignPeopleQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsCampaignPeople<TData = Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignPeople<TData = Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsCampaignPeople<TData = Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Campaign People
+ */
+
+export function useGetAnalyticsCampaignPeople<TData = Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError = HTTPValidationError>(
+ sequenceId: string,
+    params: GetAnalyticsCampaignPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsCampaignPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsCampaignPeopleQueryOptions(sequenceId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

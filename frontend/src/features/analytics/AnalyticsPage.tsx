@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { useMe } from "@/shared/session/me";
 import { IconMark, Page, PageHeader } from "@/shared/ui";
 import { HowWeCount } from "./HowWeCount";
+import { CampaignsTab } from "./campaigns/CampaignsTab";
 import { AccountsView } from "./journey/AccountsView";
 import { ActivityView } from "./journey/ActivityView";
 import { DealsView } from "./journey/DealsView";
@@ -25,6 +26,7 @@ const TABS = [
   { key: "accounts", label: "Accounts" },
   { key: "prospecting", label: "Prospecting" },
   { key: "activity", label: "Activity" },
+  { key: "campaigns", label: "Campaigns" },
   { key: "deals", label: "Deals" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -113,6 +115,7 @@ export function AnalyticsPage() {
         {!repOnly && me && tab === "accounts" ? <AccountsView scope={scope} /> : null}
         {!repOnly && me && tab === "prospecting" ? <ProspectingView scope={scope} /> : null}
         {!repOnly && me && tab === "activity" ? <ActivityView scope={scope} /> : null}
+        {!repOnly && me && tab === "campaigns" ? <CampaignsTab scope={scope} /> : null}
         {!repOnly && me && tab === "deals" ? <DealsView scope={scope} /> : null}
       </div>
     </Page>
