@@ -60,3 +60,16 @@ describe("PersonLink", () => {
     expect(publicLinkedIn(undefined)).toBeNull();
   });
 });
+
+describe("PersonLink in Partnerships", () => {
+  it("opens the Partnerships person page from a Partnerships page, and Sales stays as it is", () => {
+    window.history.pushState({}, "", "/partners/review-send");
+    const { unmount } = render(<MemoryRouter><PersonLink id="c1" name="Dana Reyes" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Dana Reyes" })).toHaveAttribute("href", "/partners/prospects/c1");
+    unmount();
+    window.history.pushState({}, "", "/review-send");
+    render(<MemoryRouter><PersonLink id="c1" name="Dana Reyes" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Dana Reyes" })).toHaveAttribute("href", "/prospects/c1");
+    window.history.pushState({}, "", "/");
+  });
+});

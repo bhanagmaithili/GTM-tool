@@ -19,8 +19,11 @@ function localClock(timezone: string | null, now: Date): { time: string; working
 
 const ICON = "grid size-6 shrink-0 place-items-center rounded hover:bg-surface-overlay";
 
+/** The fields the cell reads, so a Partnerships person (the partner People card) shows the same icons as a Sales row. */
+export type ReachPerson = Pick<ProspectListItem, "id" | "name" | "email" | "email_grade" | "email_status" | "email_sendable" | "do_not_contact" | "linkedin_url" | "phone" | "phone_type" | "phone_status" | "timezone" | "timezone_source">;
+
 /** Can I reach them, and how: one cell in place of the phone, email and local-time columns. */
-export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: Date; onCall?: (p: ProspectListItem) => void; tour?: string }) {
+export function ReachCell<P extends ReachPerson = ProspectListItem>({ p, now, onCall, tour }: { p: P; now: Date; onCall?: (p: P) => void; tour?: string }) {
   const reach = useReach();
   if (p.do_not_contact) return <span className="text-sm whitespace-nowrap text-danger">Do not contact</span>;
   const email = emailState(p);

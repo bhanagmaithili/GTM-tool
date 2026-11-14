@@ -35804,6 +35804,44 @@
       },
       "PartnerContact": {
         "properties": {
+          "do_not_contact": {
+            "default": false,
+            "title": "Do Not Contact",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Grade"
+          },
+          "email_sendable": {
+            "default": false,
+            "description": "A campaign may email this address (same rule as the Sales People list).",
+            "title": "Email Sendable",
+            "type": "boolean"
+          },
+          "email_status": {
+            "default": "unknown",
+            "title": "Email Status",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -35833,9 +35871,47 @@
             ],
             "title": "Linkedin Status"
           },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phone_status": {
+            "default": "unknown",
+            "title": "Phone Status",
+            "type": "string"
+          },
+          "phone_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Type"
           },
           "status": {
             "anyOf": [
@@ -35848,6 +35924,28 @@
             ],
             "description": "The prospect's own status (pending_review, ready, rejected...).",
             "title": "Status"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "timezone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone Source"
           },
           "title": {
             "anyOf": [

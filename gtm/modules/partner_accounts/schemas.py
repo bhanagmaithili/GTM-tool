@@ -120,6 +120,17 @@ class PartnerContact(BaseModel):
     status: str | None = Field(description="The prospect's own status (pending_review, ready, rejected...).")
     linkedin_status: str | None
     last_contact_at: UtcDatetime | None = Field(description="Their last LinkedIn touch.")
+    linkedin_url: str | None = None
+    email: str | None = None
+    email_status: str = "unknown"
+    email_grade: str | None = None
+    email_sendable: bool = Field(False, description="A campaign may email this address (same rule as the Sales People list).")
+    phone: str | None = None
+    phone_type: str | None = None
+    phone_status: str = "unknown"
+    do_not_contact: bool = False
+    timezone: str | None = None
+    timezone_source: str | None = None
 
 
 class PartnerActivityLine(BaseModel):

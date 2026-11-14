@@ -9,6 +9,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { Button, Card, Select, Tag, Tooltip, toast } from "@/shared/ui";
 import { PersonLink } from "./PersonLink";
 import { roleLabel } from "./roleLabel";
+import { personHref } from "@/shared/session/workspaceHref";
 
 function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => void }) {
   const [ticked, setTicked] = useState(() => new Set(start.contacts.filter((person) => person.ticked).map((person) => person.id)));
@@ -53,7 +54,7 @@ function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => vo
                 />
                 {/* Whoever isn't startable says why (replied, already in a campaign), and their name goes to what happened (5 Nov 2026). */}
                 {person.reason ? (
-                  <Link to={`/prospects/${person.id}?tab=activity`} target="_blank" rel="noopener noreferrer" className="break-words font-medium underline decoration-line underline-offset-2 hover:text-accent">
+                  <Link to={personHref(person.id, "activity")} target="_blank" rel="noopener noreferrer" className="break-words font-medium underline decoration-line underline-offset-2 hover:text-accent">
                     {person.name}
                   </Link>
                 ) : (

@@ -6,6 +6,7 @@ import type { PauseView } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
 import { ResumeCampaignDialog } from "./PauseDialogs";
+import { personHref } from "@/shared/session/workspaceHref";
 
 /** Campaigns this rep has paused, and why. Their held steps wait here rather than among what's due. */
 export function PausedCampaigns({ paused, onChanged }: { paused: PauseView[]; onChanged: () => void }) {
@@ -20,7 +21,7 @@ export function PausedCampaigns({ paused, onChanged }: { paused: PauseView[]; on
         {paused.map((item, index) => (
           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1 basis-56">
-              <Link to={`/prospects/${item.contact_id}`} className="font-medium break-words text-fg hover:underline" target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+              <Link to={personHref(item.contact_id)} className="font-medium break-words text-fg hover:underline" target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
                 {item.contact_name}
               </Link>
               {item.company_name ? <span className="text-fg-muted"> at {item.company_name}</span> : null}

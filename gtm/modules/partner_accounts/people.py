@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.partner_accounts.schemas import PartnerActivityLine, PartnerContact
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.rules import can_be_emailed
 
 _activities = table("activities", column("contact_id", UUID), column("type", String), column("content", Text), column("created_at"), column("subject", String))
 SHOWN = 25
@@ -16,7 +17,14 @@ SHOWN = 25
 
 async def people(session: AsyncSession, company_id: uuid.UUID) -> list[PartnerContact]:
     rows = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company_id).order_by(func.lower(ProspectRecord.first_name), ProspectRecord.id).limit(100))).all()
-    return [PartnerContact(id=row.id, name=row.name or "No name", title=row.title, status=row.prospect_status, linkedin_status=row.linkedin_status, last_contact_at=row.linkedin_last_at) for row in rows]
+    return [
+        PartnerContact(
+            id=row.id, name=row.name or "No name", title=row.title, status=row.prospect_status, linkedin_status=row.linkedin_status, last_contact_at=row.linkedin_last_at,
+            linkedin_url=row.linkedin_url, email=row.email, email_status=row.email_status or "unknown", email_grade=row.email_grade, email_sendable=can_be_emailed(row),
+            phone=row.phone, phone_type=row.phone_type, phone_status=row.phone_status or "unknown", do_not_contact=bool(row.do_not_contact), timezone=row.timezone, timezone_source=row.timezone_source,
+        )
+        for row in rows
+    ]  # fmt: skip
 
 
 async def activity(session: AsyncSession, company_id: uuid.UUID) -> list[PartnerActivityLine]:

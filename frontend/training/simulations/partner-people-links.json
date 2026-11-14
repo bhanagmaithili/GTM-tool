@@ -1,0 +1,38 @@
+{
+  "id": "partner-people-links",
+  "title": "Reaching the people at a partner account",
+  "routes": [
+    "/partners/accounts/12000000-0000-4000-8000-000000000101"
+  ],
+  "summary": "The People card on a partner account now has each person's LinkedIn link and email and phone icons, and person links opened in a new tab stay in Partnerships.",
+  "learned": [
+    "LinkedIn, email and phone on the People card",
+    "A person opened in a new tab stays in Partnerships"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts/12000000-0000-4000-8000-000000000101",
+      "target": "partner-people",
+      "text": "Each person at the account now has the same contact icons as on a Sales account: the LinkedIn profile, their email and their phone. A person marked Do not contact shows that instead, so nobody reaches out by mistake.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-people",
+      "text": "Names in Review & send, Replies, Paused and Waiting open the person in a new tab, and that tab now stays in Partnerships with the Partnerships menu. Sales pages are unchanged.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4"
+  ],
+  "release": "v4.99-pplinks",
+  "version": "v4.99-pplinks",
+  "duration_min": 2,
+  "sandbox": "partner_accounts_status_v1"
+}

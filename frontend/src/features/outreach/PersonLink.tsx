@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { cn } from "@/shared/lib/cn";
 import { Tooltip, TooltipProvider } from "@/shared/ui";
 import { publicLinkedIn } from "./publicLinkedIn";
+import { personHref } from "@/shared/session/workspaceHref";
 
 const stop = (event: MouseEvent) => event.stopPropagation();
 
@@ -32,7 +33,7 @@ export function LinkedInIcon({ url, name }: { url: string | null | undefined; na
 /** A person's name as a link to their page (opens in a new tab), with a small LinkedIn icon beside it when the caller passes `linkedinUrl`. Inside a row that opens on click, neither click also opens the row. */
 export function PersonLink({ id, name, className, linkedinUrl }: { id: string | null | undefined; name: string; className?: string; linkedinUrl?: string | null }) {
   const label = id ? (
-    <Link to={`/prospects/${id}`} target="_blank" rel="noopener noreferrer" className={cn("hover:underline", className)} onClick={stop}>
+    <Link to={personHref(id)} target="_blank" rel="noopener noreferrer" className={cn("hover:underline", className)} onClick={stop}>
       {name}
     </Link>
   ) : (

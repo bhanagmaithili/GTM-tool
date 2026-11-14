@@ -8,6 +8,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { Button } from "@/shared/ui";
 import { EndCampaignsDialog } from "./EndCampaignsDialog";
 import { useWaitingActions } from "./waitingActions";
+import { personHref } from "@/shared/session/workspaceHref";
 
 export { WaitingUpcoming } from "./WaitingUpcoming";
 
@@ -52,7 +53,7 @@ export function WaitingHeldList({ held, onChanged = () => undefined }: { held?: 
                 {group.people.map((one) => (
                   <li key={one.enrollment_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span>
-                      <Link className="font-medium underline-offset-2 hover:underline" to={`/prospects/${one.contact_id}`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+                      <Link className="font-medium underline-offset-2 hover:underline" to={personHref(one.contact_id)} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
                         {one.name ?? "Someone"}
                       </Link>
                       {one.account ? <span className="text-fg-muted"> at {one.account}</span> : null}: {one.note}
