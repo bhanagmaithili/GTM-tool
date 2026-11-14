@@ -31,6 +31,7 @@ const LIST_FIELDS = [
   "journey",
   "hq",
   "channel",
+  "tag",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 

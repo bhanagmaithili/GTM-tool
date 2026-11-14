@@ -30,6 +30,7 @@ import { AccountGroups } from "./AccountGroups";
 import { AddProspectDialog } from "./AddProspectDialog";
 import { ConfirmCallRun } from "./ConfirmCallRun";
 import { useCallRun } from "./useCallRun";
+import { tagNamesFor } from "@/features/tags/tagNames";
 import { prospectsCsv } from "./exportCsv";
 import { UploadProspectsDialog } from "./UploadProspectsDialog";
 import { columnsForPersona, prospectColumns } from "./prospectColumns";
@@ -163,7 +164,7 @@ export function ProspectsPage() {
     setExporting(true);
     try {
       const rows = await fetchMatching(filters);
-      if (await downloadCsv(datedFilename("prospects"), prospectsCsv(rows, options))) toast.success(`Exported ${formatNumber(rows.length)} prospects`);
+      if (await downloadCsv(datedFilename("prospects"), prospectsCsv(rows, options, await tagNamesFor(rows.map((row) => row.id))))) toast.success(`Exported ${formatNumber(rows.length)} prospects`);
     } catch {
       toast.error("Couldn't export the list. Try again in a moment.");
     } finally {

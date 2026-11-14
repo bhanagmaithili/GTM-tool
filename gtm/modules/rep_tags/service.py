@@ -6,6 +6,7 @@ carries its tags at once, and taking the tag off the account takes it off everyo
 from __future__ import annotations
 
 import uuid
+from typing import NamedTuple
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -87,7 +88,7 @@ def _people_of(company_ids: list[uuid.UUID]):
 
 
 async def preview(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: Targets) -> ApplyPreview:
-    tag = await _tag(session, actor, tag_id, edit=True)
+    tag = await _tag(session, actor, tag_id)
     ids = list(dict.fromkeys(body.account_ids))
     if not ids:
         return ApplyPreview(accounts=0, already_tagged=0, people_excluded=0)
@@ -97,7 +98,7 @@ async def preview(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: 
 
 
 async def apply(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: ApplyIn) -> Applied:
-    tag = await _tag(session, actor, tag_id, edit=True)
+    tag = await _tag(session, actor, tag_id)  # a shared tag is the team's to put on records; only its owner renames or deletes it
     accounts, people = list(dict.fromkeys(body.account_ids)), list(dict.fromkeys(body.prospect_ids))
     added = already = cleared = 0
     if accounts:
@@ -121,7 +122,7 @@ async def apply(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: Ap
 
 
 async def remove(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: Targets) -> Removed:
-    tag = await _tag(session, actor, tag_id, edit=True)
+    tag = await _tag(session, actor, tag_id)
     accounts, people = list(dict.fromkeys(body.account_ids)), list(dict.fromkeys(body.prospect_ids))
     removed = excluded = 0
     if accounts:
@@ -137,6 +138,18 @@ async def remove(session: AsyncSession, actor: Actor, tag_id: uuid.UUID, body: T
             excluded = result.rowcount or 0
     await session.commit()
     return Removed(removed=removed, excluded=excluded)
+
+
+class Viewer(NamedTuple):
+    """Just who is looking: all a tag's visibility needs."""
+
+    user_id: uuid.UUID
+
+
+async def names_on(session: AsyncSession, viewer: uuid.UUID, account_ids=(), prospect_ids=()) -> tuple[dict[uuid.UUID, str], dict[uuid.UUID, str]]:
+    """For an export: each account's and person's tag names, "; " apart, only tags the viewer may see (their own, or shared)."""
+    on = await tags_on(session, Viewer(viewer), Targets(account_ids=list(account_ids), prospect_ids=list(prospect_ids)))  # type: ignore[arg-type]
+    return ({uuid.UUID(k): "; ".join(t.name for t in v) for k, v in on.accounts.items()}, {uuid.UUID(k): "; ".join(t.name for t in v) for k, v in on.prospects.items()})
 
 
 async def tags_on(session: AsyncSession, actor: Actor, body: Targets) -> TagsOn:

@@ -11,6 +11,7 @@ import { AccountSearchTerms } from "./AccountSearchTerms";
 import { INTENT_LABELS, coloured, intentColor, statusColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
 import { DesignationFilter } from "@/features/people/DesignationFilter";
+import { TagFilter } from "@/features/tags/TagFilter";
 import { IndustryFilter } from "./IndustryFilter";
 import { OUTREACH_FILTERS, SET_ASIDE_FILTERS } from "./outreach";
 import type { AccountListState } from "./useAccountListState";
@@ -82,6 +83,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <MultiSelect label="Status" options={[...coloured(options?.statuses, statusColor), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="Intent" options={AGENT_INTENTS} value={state.agent_intent} onChange={(agent_intent) => update({ agent_intent })} />
       <SelectChip label="Last touch" options={touches} value={state.touched} onChange={(touched) => update({ touched: touched as AccountListState["touched"] })} />
+      <TagFilter value={state.tag} onChange={(tag) => update({ tag })} />
       <IndustryFilter value={state.industry_contains} onChange={(industry_contains) => update({ industry_contains })} />
       <DesignationFilter value={state.designation_contains} onChange={(designation_contains) => update({ designation_contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />

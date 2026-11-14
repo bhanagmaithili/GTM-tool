@@ -9,6 +9,7 @@ import { blankListState, type AccountListState } from "./useAccountListState";
 
 vi.mock("@/shared/api/generated/accounts/accounts", () => ({ useGetAccountSearchTerms: () => ({ data: undefined }) }));
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [] }));
+vi.mock("@/features/tags/TagFilter", () => ({ TagFilter: () => null }));
 vi.mock("@/features/people/DesignationFilter", () => ({ DesignationFilter: () => null }));
 vi.mock("./IndustryFilter", () => ({ IndustryFilter: () => null }));
 

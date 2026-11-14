@@ -11,6 +11,7 @@ import type { Selection } from "@/shared/lib/useRowSelection";
 import { adminHere } from "@/shared/session/marketing";
 import { Button, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { EnrollDialog } from "@/features/sequences/EnrollDialog";
+import { tagNamesFor } from "@/features/tags/tagNames";
 import { prospectsCsv } from "./exportCsv";
 import { ProspectBulkMore } from "./ProspectBulkMore";
 import { FixContactDialog } from "./FixContactDialog";
@@ -85,7 +86,7 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
   const exportRows = () =>
     run("export", async () => {
       const rows = await selection.resolve();
-      downloadCsv(datedFilename("prospects-selected"), prospectsCsv(rows, options));
+      downloadCsv(datedFilename("prospects-selected"), prospectsCsv(rows, options, await tagNamesFor(rows.map((row) => row.id))));
     });
 
   const decide = (decision: "approve" | "reject") =>

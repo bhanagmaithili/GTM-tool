@@ -15,6 +15,7 @@ from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView
 from gtm.modules.accounts.customers import customer_accounts, is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.industry import clause as industry_clause
+from gtm.modules.rep_tags.filters import account_tagged
 from gtm.modules.accounts.outreach_filter import has_person_titled, outreach_clause
 from gtm.modules.accounts.lifecycle import deals as _deals
 from gtm.modules.accounts.names import account_named, terms_of
@@ -86,6 +87,8 @@ class AccountFilters:
     open_deal: bool | None = None
     # How its campaigns are going: late, on_time, not_started, finished, or none.
     outreach: str | None = None
+    tags: tuple[uuid.UUID, ...] = ()  # rep tags on the account itself (rep_tags/filters.py)
+    viewer_id: uuid.UUID | None = None
     designations: tuple[str, ...] = ()  # accounts with a person whose title is one of these, or has these words
     designation_contains: str | None = None
     industries: tuple[str, ...] = ()  # the account's own industry text, exactly, or "(No industry)"
@@ -251,6 +254,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(outreach_clause(filters.outreach))
     if (industry := industry_clause(a.industry, filters.industries, filters.industry_contains)) is not None:
         stmt = stmt.where(industry)
+    if filters.tags and filters.viewer_id:
+        stmt = stmt.where(account_tagged(filters.viewer_id, filters.tags, a.id))
     if filters.designations or filters.designation_contains:
         stmt = stmt.where(has_person_titled(a.id, filters.designations, filters.designation_contains))
     if filters.set_aside:

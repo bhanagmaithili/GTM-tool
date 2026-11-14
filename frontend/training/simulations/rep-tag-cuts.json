@@ -1,0 +1,47 @@
+{
+  "id": "rep-tag-cuts",
+  "title": "Filter by tag, manage tags, tags in exports",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.21-tag-cuts",
+  "version": "v5.21-tag-cuts",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts",
+    "/prospects",
+    "/sequences"
+  ],
+  "summary": "Cut Accounts, Prospects, Sequences and a campaign's People tab by tag, manage your tags, and find tag names in exports.",
+  "learned": [
+    "Filter a list by tag",
+    "Manage my tags",
+    "Shared tags are the team's to use",
+    "Tags in exports"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "text": "Once you have a tag, a Tag filter appears next to the other filters on Accounts, Prospects, Sequences and a campaign's People tab. Pick one or more tags to narrow the list. On Accounts it finds accounts that carry the tag themselves; a person's own tag is found on Prospects.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "In the Tag menu, Manage my tags lets you rename a tag, switch Share with the team on or off, or delete it. Anyone can put a shared tag on their records; only its owner changes or deletes it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Exports of Accounts and Prospects now have a Tags column with your tags and the team's shared ones, never anyone's private tag.",
+      "action": "next"
+    }
+  ]
+}

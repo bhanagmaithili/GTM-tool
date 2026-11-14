@@ -24,6 +24,7 @@ from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.prospects.ceo import is_ceo_sql
 from gtm.modules.prospects import deciders, followups, lifecycle, zone_trust
 from gtm.modules.prospects.designation import clause as designation_clause
+from gtm.modules.rep_tags.filters import person_tagged
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.search import search as _search
 from gtm.modules.prospects.vocabulary import (
@@ -67,6 +68,7 @@ class ProspectFilters:
     account_statuses: tuple[str, ...] = ()  # the account's status
     personas: tuple[str, ...] = ()
     designations: tuple[str, ...] = ()  # job titles, exactly
+    tags: tuple[uuid.UUID, ...] = ()  # rep tags (rep_tags/filters.py): they carry one, their own or their account's
     designation_contains: str | None = None  # or a title with these words (designation.py)
     buying_roles: tuple[str, ...] = ()
     prospect_statuses: tuple[str, ...] = ()
@@ -261,6 +263,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         # Search is global so a rep can find any prospect before claiming it.
         stmt = stmt.where(_owned_by([f.mine_for]))
 
+    if f.tags and f.viewer:
+        stmt = stmt.where(person_tagged(f.viewer.user_id, f.tags, P.id, P.company_id))
     if (title := designation_clause(P.title, f.designations, f.designation_contains)) is not None:
         stmt = stmt.where(title)
     for values, col, empty, empties in (
