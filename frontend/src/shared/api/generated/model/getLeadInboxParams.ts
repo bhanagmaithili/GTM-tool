@@ -10,6 +10,22 @@ export type GetLeadInboxParams = {
 status?: GetLeadInboxStatus;
 q?: string | null;
 /**
+ * Part of the company name or domain.
+ */
+company?: string | null;
+/**
+ * Part of the lead's title.
+ */
+designation?: string | null;
+/**
+ * Arrived on or after this day.
+ */
+date_from?: string | null;
+/**
+ * Arrived on or before this day.
+ */
+date_to?: string | null;
+/**
  * @minimum 1
  * @maximum 200
  */

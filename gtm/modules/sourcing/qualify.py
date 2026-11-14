@@ -76,6 +76,10 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
 
 
 async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
+    if (run.request or {}).get("lead_ids"):  # a marketing lead's qualification (intake/qualify_leads.py)
+        from gtm.modules.intake import qualify_leads
+
+        return await qualify_leads.build(session, run)
     ids = [uuid.UUID(str(value)) for value in (run.request or {}).get("company_ids") or []]
     accounts = (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(ids), AccountRecord.deleted_at.is_(None)))).all() if ids else []
     if not accounts:
@@ -111,6 +115,12 @@ async def note_failure(session: AsyncSession, run: StudioRunRecord) -> None:
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     run.status, run.ended_at, run.error = status, now, error
+    if (run.request or {}).get("lead_ids"):
+        from gtm.modules.intake import qualify_leads
+
+        run.counts = {**(run.counts or {}), "answered": await qualify_leads.finish(session, run, output=output, now=now)}
+        run.ingested_at = now
+        return
     found: dict[str, dict[str, Any]] = {}
     # The qualified ones come back in "accounts", with a tier; the rest in "others" (Needs review, Non-target), with a verdict but no tier.
     # Both carry a verdict, so both are read (Claude, 5 Nov); "results" is how an older answer was spelled.

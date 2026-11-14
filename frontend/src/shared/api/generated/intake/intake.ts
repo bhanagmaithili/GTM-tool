@@ -24,9 +24,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AutomationChange,
+  AutomationView,
+  Decision,
   GetLeadInboxParams,
   GetLeadRoutingParams,
-  GtmModulesIntakeSchemasDecision,
   HTTPValidationError,
   ImportRequest,
   Inbox,
@@ -34,6 +36,8 @@ import type {
   KeyCreate,
   KeyCreated,
   KeyRead,
+  LeadEvent,
+  OverturnNotAFit200,
   PicklistOption,
   ReceiveLeadsBody,
   RoutingSettings,
@@ -49,6 +53,179 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * The lead automation switches (all off until an admin turns them on) and whether their agents are set up.
+ * @summary Get Lead Automation
+ */
+export const getGetLeadAutomationUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/automation`
+}
+
+export const getLeadAutomation = async ( options?: RequestInit): Promise<AutomationView> => {
+  
+  return apiFetch<AutomationView>(getGetLeadAutomationUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadAutomationQueryKey = () => {
+    return [
+    `/api/v2/intake/automation`
+    ] as const;
+    }
+
+    
+export const getGetLeadAutomationQueryOptions = <TData = Awaited<ReturnType<typeof getLeadAutomation>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadAutomationQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadAutomation>>> = ({ signal }) => getLeadAutomation({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadAutomationQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadAutomation>>>
+export type GetLeadAutomationQueryError = unknown
+
+
+export function useGetLeadAutomation<TData = Awaited<ReturnType<typeof getLeadAutomation>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadAutomation<TData = Awaited<ReturnType<typeof getLeadAutomation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadAutomation<TData = Awaited<ReturnType<typeof getLeadAutomation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead Automation
+ */
+
+export function useGetLeadAutomation<TData = Awaited<ReturnType<typeof getLeadAutomation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadAutomation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadAutomationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Turn lead automation on or off, and set the Exa cap. Turning qualification on never touches leads that arrived before that moment.
+ * @summary Save Lead Automation
+ */
+export const getSaveLeadAutomationUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/automation`
+}
+
+export const saveLeadAutomation = async (automationChange: AutomationChange, options?: RequestInit): Promise<AutomationView> => {
+  
+  return apiFetch<AutomationView>(getSaveLeadAutomationUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      automationChange,)
+  }
+);}
+
+
+
+
+export const getSaveLeadAutomationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLeadAutomation>>, TError,{data: AutomationChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLeadAutomation>>, TError,{data: AutomationChange}, TContext> => {
+
+const mutationKey = ['saveLeadAutomation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLeadAutomation>>, {data: AutomationChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLeadAutomation(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLeadAutomationMutationResult = NonNullable<Awaited<ReturnType<typeof saveLeadAutomation>>>
+    export type SaveLeadAutomationMutationBody = AutomationChange
+    export type SaveLeadAutomationMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Lead Automation
+ */
+export const useSaveLeadAutomation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLeadAutomation>>, TError,{data: AutomationChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLeadAutomation>>,
+        TError,
+        {data: AutomationChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveLeadAutomationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows).
  * @summary Import Leads
  */
@@ -559,7 +736,7 @@ export const getDecideInboundLeadUrl = (leadId: string,) => {
 }
 
 export const decideInboundLead = async (leadId: string,
-    gtmModulesIntakeSchemasDecision: GtmModulesIntakeSchemasDecision, options?: RequestInit): Promise<void> => {
+    decision: Decision, options?: RequestInit): Promise<void> => {
   
   return apiFetch<void>(getDecideInboundLeadUrl(leadId),
   {      
@@ -567,7 +744,7 @@ export const decideInboundLead = async (leadId: string,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      gtmModulesIntakeSchemasDecision,)
+      decision,)
   }
 );}
 
@@ -575,8 +752,8 @@ export const decideInboundLead = async (leadId: string,
 
 
 export const getDecideInboundLeadMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext> => {
 
 const mutationKey = ['decideInboundLead'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -588,7 +765,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideInboundLead>>, {leadId: string;data: GtmModulesIntakeSchemasDecision}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideInboundLead>>, {leadId: string;data: Decision}> = (props) => {
           const {leadId,data} = props ?? {};
 
           return  decideInboundLead(leadId,data,requestOptions)
@@ -600,22 +777,194 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type DecideInboundLeadMutationResult = NonNullable<Awaited<ReturnType<typeof decideInboundLead>>>
-    export type DecideInboundLeadMutationBody = GtmModulesIntakeSchemasDecision
+    export type DecideInboundLeadMutationBody = Decision
     export type DecideInboundLeadMutationError = HTTPValidationError
 
     /**
  * @summary Decide Inbound Lead
  */
 export const useDecideInboundLead = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof decideInboundLead>>,
         TError,
-        {leadId: string;data: GtmModulesIntakeSchemasDecision},
+        {leadId: string;data: Decision},
         TContext
       > => {
 
       const mutationOptions = getDecideInboundLeadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What happened to a lead, oldest first: when it arrived, what qualified it, who it went to and how, and every decision.
+ * @summary Get Lead History
+ */
+export const getGetLeadHistoryUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/history`
+}
+
+export const getLeadHistory = async (leadId: string, options?: RequestInit): Promise<LeadEvent[]> => {
+  
+  return apiFetch<LeadEvent[]>(getGetLeadHistoryUrl(leadId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadHistoryQueryKey = (leadId?: string,) => {
+    return [
+    `/api/v2/intake/leads/${leadId}/history`
+    ] as const;
+    }
+
+    
+export const getGetLeadHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadHistoryQueryKey(leadId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadHistory>>> = ({ signal }) => getLeadHistory(leadId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(leadId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadHistory>>>
+export type GetLeadHistoryQueryError = HTTPValidationError
+
+
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead History
+ */
+
+export function useGetLeadHistory<TData = Awaited<ReturnType<typeof getLeadHistory>>, TError = HTTPValidationError>(
+ leadId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadHistoryQueryOptions(leadId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Overturn a Not a fit: the lead follows the fit path in full (territory, SDR), and its history says who did it.
+ * @summary Overturn Not A Fit
+ */
+export const getOverturnNotAFitUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/overturn`
+}
+
+export const overturnNotAFit = async (leadId: string, options?: RequestInit): Promise<OverturnNotAFit200> => {
+  
+  return apiFetch<OverturnNotAFit200>(getOverturnNotAFitUrl(leadId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getOverturnNotAFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof overturnNotAFit>>, TError,{leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof overturnNotAFit>>, TError,{leadId: string}, TContext> => {
+
+const mutationKey = ['overturnNotAFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof overturnNotAFit>>, {leadId: string}> = (props) => {
+          const {leadId} = props ?? {};
+
+          return  overturnNotAFit(leadId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OverturnNotAFitMutationResult = NonNullable<Awaited<ReturnType<typeof overturnNotAFit>>>
+    
+    export type OverturnNotAFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Overturn Not A Fit
+ */
+export const useOverturnNotAFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof overturnNotAFit>>, TError,{leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof overturnNotAFit>>,
+        TError,
+        {leadId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getOverturnNotAFitMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

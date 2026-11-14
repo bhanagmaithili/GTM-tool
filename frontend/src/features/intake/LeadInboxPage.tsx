@@ -3,19 +3,23 @@ import { Building2, Gauge, Inbox, Upload, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { decideInboundLead, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
+import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
 import type { GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, SearchInput, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
+import { LeadHistoryDialog } from "./LeadHistoryDialog";
 import { LeadRow } from "./LeadRow";
 import { RejectLeadDialog } from "./RejectLeadDialog";
 import { useInboxAccess, useRefreshInbox } from "./useInbox";
 
 const STATUSES: { value: GetLeadInboxStatus; label: string }[] = [
   { value: "pending", label: "Waiting" },
+  { value: "marketing_lead", label: "Marketing leads" },
+  { value: "converted", label: "Converted" },
+  { value: "not_a_fit", label: "Not a fit" },
   { value: "accepted", label: "Accepted" },
   { value: "rejected", label: "Rejected" },
   { value: "duplicate", label: "Duplicates" },
@@ -28,10 +32,14 @@ export default function LeadInboxPage() {
   const [params, setParams] = useSearchParams();
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "pending") as GetLeadInboxStatus;
   const q = params.get("q") ?? "";
-  const inbox = useGetLeadInbox({ status, q: q || undefined, limit: 100 }, { query: { placeholderData: keepPreviousData } });
+  const company = params.get("company") ?? "";
+  const designation = params.get("designation") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
+  const inbox = useGetLeadInbox({ status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 }, { query: { placeholderData: keepPreviousData } });
   const { admin, addsMarketingLeads, triage } = useInboxAccess(inbox.data);
   const refresh = useRefreshInbox();
-  const [open, setOpen] = useState<{ kind: "accept" | "reject"; lead: InboundLead } | null>(null);
+  const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
   const set = (key: string, value: string | null) =>
     setParams((current) => {
@@ -41,9 +49,14 @@ export default function LeadInboxPage() {
       return next;
     });
 
-  const act = async (lead: InboundLead, action: "accept" | "reject" | "duplicate" | "reopen") => {
-    if (action === "accept" || action === "reject") return setOpen({ kind: action, lead });
+  const act = async (lead: InboundLead, action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => {
+    if (action === "accept" || action === "reject" || action === "history") return setOpen({ kind: action, lead });
     try {
+      if (action === "overturn") {
+        const outcome = await overturnNotAFit(lead.id);
+        toast.success(outcome.result === "assigned" ? "Overturned: it has an SDR now" : "Overturned: it follows the fit path");
+        return await refresh();
+      }
       await decideInboundLead(
         lead.id,
         action === "duplicate" ? { status: "duplicate", reason: "Already a prospect", prospect_id: lead.prospect?.id ?? null } : { status: "pending" },
@@ -114,6 +127,10 @@ export default function LeadInboxPage() {
           aria-label="Search the inbox"
           className="w-full sm:w-80"
         />
+        <Input value={company} onChange={(event) => set("company", event.target.value || null)} placeholder="Company" aria-label="Filter by company" className="w-full sm:w-44" />
+        <Input value={designation} onChange={(event) => set("designation", event.target.value || null)} placeholder="Designation" aria-label="Filter by designation" className="w-full sm:w-44" />
+        <Input type="date" value={from} onChange={(event) => set("from", event.target.value || null)} aria-label="Arrived from" className="w-full sm:w-40" />
+        <Input type="date" value={to} onChange={(event) => set("to", event.target.value || null)} aria-label="Arrived until" className="w-full sm:w-40" />
       </Toolbar>
       <div className="px-4 py-4 md:px-6">
         {inbox.isLoading ? (
@@ -123,9 +140,9 @@ export default function LeadInboxPage() {
         ) : !items.length ? (
           <EmptyState
             icon={Inbox}
-            title={q ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
+            title={q || company || designation || from || to ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
             description={
-              status === "pending" && !q
+              status === "pending" && !q && !company && !designation
                 ? admin
                   ? "Connect the website forms and LinkedIn lead forms with a key from Settings → Integrations, or import an event list."
                   : "New leads from the website, LinkedIn and events show up here."
@@ -148,6 +165,7 @@ export default function LeadInboxPage() {
         )}
       </div>
       {open?.kind === "accept" ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "history" ? <LeadHistoryDialog lead={open.lead} onClose={() => setOpen(null)} /> : null}
       {open?.kind === "reject" ? <RejectLeadDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {importing ? <ImportListDialog onClose={() => setImporting(false)} onDone={() => void done()} /> : null}
     </Page>

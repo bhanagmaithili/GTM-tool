@@ -34,11 +34,14 @@ function outcome(lead: InboundLead, now: Date): string | null {
   if (lead.status === "rejected") return `Rejected${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   if (lead.status === "duplicate") return `Duplicate${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   if (lead.status === "test") return "A test entry from the workspace's own domain";
+  if (lead.status === "marketing_lead") return `Accepted as a marketing lead${when}`;
+  if (lead.status === "converted") return `Converted to a sales account${when}`;
+  if (lead.status === "not_a_fit") return `Not a fit${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   return null;
 }
 
 /** One lead: who, from where, what it matches in the CRM, and what to do with it. */
-export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen") => void }) {
+export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => void }) {
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   return (
@@ -54,8 +57,12 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
         {lead.message ? <p className="line-clamp-2 text-xs text-fg">“{lead.message}”</p> : null}
         {result ? <p className="text-xs text-fg-muted">{result}</p> : null}
       </div>
-      {canTriage ? (
-        <div className="flex shrink-0 flex-wrap gap-1.5">
+      <div className="flex shrink-0 flex-wrap gap-1.5">
+        <Button size="sm" variant="ghost" onClick={() => on("history")}>
+          History
+        </Button>
+        {canTriage ? (
+          <>
           {lead.status === "pending" ? (
             <>
               <Button size="sm" variant="primary" onClick={() => on("accept")}>
@@ -70,13 +77,18 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
                 </Button>
               ) : null}
             </>
-          ) : lead.status !== "accepted" ? (
+          ) : lead.status === "not_a_fit" ? (
+            <Button size="sm" variant="primary" onClick={() => on("overturn")}>
+              Overturn
+            </Button>
+          ) : !["accepted", "marketing_lead", "converted"].includes(lead.status) ? (
             <Button size="sm" variant="ghost" onClick={() => on("reopen")}>
               Back to the inbox
             </Button>
           ) : null}
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </div>
     </li>
   );
 }

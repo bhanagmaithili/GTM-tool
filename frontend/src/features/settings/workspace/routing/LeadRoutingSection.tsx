@@ -11,6 +11,7 @@ import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { HoursFields } from "./HoursFields";
+import { LeadAutomationCard } from "./LeadAutomationCard";
 import { RoutingMembers } from "./RoutingMembers";
 
 const settingsOf = (view: RoutingView): RoutingSettings => ({
@@ -180,6 +181,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
           <HoursFields label="Team" value={d.default_hours} disabled={!canEdit} onChange={(default_hours) => draft.patch({ default_hours })} />
         </SettingRow>
       </SettingsCard>
+      <LeadAutomationCard />
       {view.updated_by ? <p className="px-1 text-xs text-fg-subtle">Last changed by {view.updated_by.name}.</p> : null}
     </div>
   );

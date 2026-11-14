@@ -1,0 +1,117 @@
+"""Qualification on arrival (R21 release 3): a new marketing lead is sent to the same Sourcing 3 qualifier the accounts use, by its company web address.
+
+No account is written for it: the answer (Target, Needs review or Non-target, with a reason) goes into the lead's history. Fit means Target. With the
+auto-accept switch on, a fit lead is taken on (intake/automation.py) and a Non-target one is marked Not a fit; "Needs review" waits for Annie with no label.
+A lead with no company web address can't be qualified and waits for a person. Never lost: an unanswered lead is sent again (up to 3 tries) and is
+in the inbox, acceptable by hand, the whole time.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations.studio import StudioError
+from gtm.modules.accounts import icp_verdict
+from gtm.modules.intake import activity, automation
+from gtm.modules.intake.models import InboundLeadRecord as Lead
+from gtm.modules.intake.models import LeadActivityRecord as Event
+from gtm.modules.intake.models import LeadAutomationRecord
+from gtm.modules.prospecting.sources import normalize_domain
+from gtm.modules.sourcing import qualify
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+
+BATCH = qualify.BATCH
+RETRY_AFTER = timedelta(minutes=15)
+TRIES = 3
+AGENT = "Qualification agent"
+
+
+def _domain(lead: Lead) -> str | None:
+    return normalize_domain(lead.domain or "") or None
+
+
+async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
+    """One run for the next leads waiting on a verdict. Needs the qualify switch and the sourcing.qualify slot on."""
+    slot = await session.get(StudioJobSlotRecord, qualify.SLOT)
+    if slot is None or not slot.ready or cfg.active_since is None:
+        return 0
+    answered = select(Event.lead_id).where(Event.kind.in_(("qualification_run", "fit", "not_a_fit")))
+    leads = (await session.scalars(
+        select(Lead).where(Lead.status == "pending", Lead.source.in_(("api", "import")), Lead.received_at >= cfg.active_since, Lead.id.not_in(answered)).order_by(Lead.received_at).limit(200).with_for_update(skip_locked=True)
+    )).all()  # fmt: skip
+    events = await automation.events_of(session, [lead.id for lead in leads])
+    send: list[Lead] = []
+    for lead in leads:
+        if _domain(lead) is None:
+            activity.add(session, lead.id, "qualification_run", "No company web address on the lead, so it can't be qualified: it waits for a person.", agent=AGENT, detail={"verdict": None, "why": "no_domain"})
+            continue
+        tries = [event for event in events[lead.id] if event.kind == "qualification_sent"]
+        if len(tries) >= TRIES:
+            if len(tries) == TRIES and not any(e.kind == "qualification_run" for e in events[lead.id]):
+                activity.add(session, lead.id, "qualification_run", f"The qualification agent gave no answer after {TRIES} tries: it waits for a person.", agent=AGENT, detail={"verdict": None, "why": "no_answer"})
+            continue
+        if tries and now.replace(tzinfo=UTC) - tries[-1].at.astimezone(UTC) < RETRY_AFTER:
+            continue
+        send.append(lead)
+        if len(send) == BATCH:
+            break
+    if send:
+        session.add(StudioRunRecord(
+            id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={"leads": len(send)}, skipped=[],
+            request={"run_type": qualify.RUN_TYPE, "lead_ids": [str(lead.id) for lead in send]},
+        ))  # fmt: skip
+        for lead in send:
+            activity.add(session, lead.id, "qualification_sent", f"Sent to the qualification agent ({_domain(lead)}).", agent=AGENT, detail={"domain": _domain(lead)}, at=now.replace(tzinfo=UTC))
+    await session.commit()
+    return len(send)
+
+
+async def _leads(session: AsyncSession, run: StudioRunRecord) -> list[Lead]:
+    ids = [uuid.UUID(str(value)) for value in (run.request or {}).get("lead_ids") or []]
+    return list((await session.scalars(select(Lead).where(Lead.id.in_(ids)).with_for_update())).all()) if ids else []
+
+
+async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
+    items: dict[str, dict[str, Any]] = {}
+    for lead in await _leads(session, run):
+        domain = _domain(lead)
+        if domain and domain not in items:
+            items[domain] = {"domain": domain, "company_name": lead.company_name or domain, "signals": [], "past_context": {"lead": {"title": lead.title, "country": lead.country, "form": lead.form, "channel": lead.channel, "source": "marketing"}}}
+    if not items:
+        raise StudioError("Those leads have gone since this was queued.")
+    return {"run_type": qualify.RUN_TYPE, "accounts": list(items.values())[: BATCH]}
+
+
+async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[str, Any] | None, now: datetime) -> int:
+    """Read the answers. Without the auto-accept switch they are only written to each lead's history."""
+    cfg = await automation.load(session)
+    found: dict[str, dict[str, Any]] = {}
+    for key in ("accounts", "others", "results"):
+        raw = (output or {}).get(key) or []
+        for item in raw if isinstance(raw, list) else []:
+            domain = normalize_domain(qualify._text(item.get("domain")) or "") if isinstance(item, dict) else None
+            if domain and domain not in found:
+                found[domain] = item
+    answered = 0
+    for lead in await _leads(session, run):
+        if lead.status != "pending":
+            continue  # a person decided it meanwhile
+        item = found.get(_domain(lead) or "")
+        verdict = qualify._verdict(item.get("verdict")) if item else None
+        if verdict is None:
+            continue  # no answer: it is sent again by the next tick, up to 3 tries
+        reason = qualify._text(item.get("reason")) if item else None
+        tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
+        activity.add(session, lead.id, "qualification_run", f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}" if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else ""),
+                     agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": str(run.id), "domain": _domain(lead)})  # fmt: skip
+        answered += 1
+        if verdict == "Target":
+            activity.add(session, lead.id, "fit", "Fit: a Target account.", agent=AGENT)
+        elif verdict == "Non-target" and cfg.auto_accept_on:
+            lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
+            activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
+    return answered

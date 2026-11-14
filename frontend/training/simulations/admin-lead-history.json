@@ -1,0 +1,32 @@
+{
+  "id": "admin-lead-history",
+  "title": "A lead's history and the new filters",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.20-lead-hist",
+  "version": "v5.20-lead-hist",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Each lead shows its history; the inbox filters by company, designation and date.",
+  "learned": [
+    "Where a lead's history is",
+    "The new filters and tabs"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Click a lead in Marketing inbound to see its history, in order: when it arrived, and every decision since. The inbox also filters by company, designation and date, and has tabs for Marketing leads, Converted and Not a fit (they fill as lead automation is switched on).",
+      "action": "next"
+    }
+  ]
+}

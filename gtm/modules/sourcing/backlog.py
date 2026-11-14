@@ -263,7 +263,10 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
+        from gtm.modules.intake import follow_up as lead_follow_up
         from gtm.modules.sourcing import returning
+
+        await lead_follow_up.converted(session, row, actor.user_id, now)
 
         await returning.annie_approved(session, [row.company_id] if row.company_id else [], actor.user_id, now)
         outcome.changed += 1
