@@ -124,7 +124,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         session.add(record)
         await session.flush()
         where = f"{'the list ' + record.form if record.source == 'import' else 'the form ' + record.form if record.form else 'a sender'}" + (f" ({record.channel})" if record.channel else "")
-        activity.add(session, record.id, "arrived", f"Arrived from {where}" + (", kept aside as a test" if test else ""), detail={"source": record.source, "channel": record.channel, "form": record.form})
+        await activity.record(session, record.id, "arrived", f"Arrived from {where}" + (", kept aside as a test" if test else ""), detail={"source": record.source, "channel": record.channel, "form": record.form})
         result.ids.append(record.id)
         if test:
             result.tests += 1
@@ -209,6 +209,6 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
     elif pending:
         lead.assigned_to_id = lead.routing_reason = None
     said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
-    activity.add(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
+    await activity.record(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
                  f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip
     await session.commit()

@@ -5,6 +5,7 @@ territory was found), research started, a person decided. Nothing is edited or d
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -16,6 +17,7 @@ from gtm.modules.intake.models import LeadActivityRecord as Event
 from gtm.modules.intake.schemas import LeadEvent
 from gtm.platform.identity import UserRecord
 
+log = logging.getLogger(__name__)
 KINDS = (
     "arrived", "qualification_run", "fit", "not_a_fit", "assigned", "research_started", "annie_approved", "annie_overturned", "annie_ignored",
     "converted", "accepted_by_hand", "rejected", "duplicate", "reopened",
@@ -33,3 +35,15 @@ async def history(session: AsyncSession, lead_id: uuid.UUID) -> list[LeadEvent]:
     rows = (await session.scalars(select(Event).where(Event.lead_id == lead_id).order_by(Event.at, Event.id))).all()
     names = {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({r.actor_id for r in rows if r.actor_id})))} if any(r.actor_id for r in rows) else {}
     return [LeadEvent(id=r.id, at=r.at, kind=r.kind, summary=r.summary, by=names.get(r.actor_id) if r.actor_id else None, agent=r.agent, detail=r.detail or {}) for r in rows]
+
+
+async def record(session: AsyncSession, lead_id: uuid.UUID, kind: str, summary: str, **fields: Any) -> bool:
+    """``add`` inside a savepoint: a history line that can't be written is logged and skipped, and never costs a lead or a decision (CRM Agent's rule: never lose a lead)."""
+    try:
+        async with session.begin_nested():
+            add(session, lead_id, kind, summary, **fields)
+            await session.flush()
+        return True
+    except Exception:  # noqa: BLE001
+        log.exception("lead %s: the history line %r was not written", lead_id, kind)
+        return False

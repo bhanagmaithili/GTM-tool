@@ -132,3 +132,24 @@ async def test_a_lead_keeps_its_history_in_order_and_the_inbox_filters_by_compan
     assert len((await found(date_from="2000-01-01", date_to="2999-01-01")).json()["items"]) == 2
     assert (await found(date_to="2000-01-01")).json()["counts"] == {}
     assert (await found(status="not_a_fit")).status_code == 200
+
+
+async def test_a_history_line_that_cannot_be_written_never_loses_a_lead_or_a_decision(api, db_session, monkeypatch):
+    from gtm.modules.intake import activity
+    from gtm.modules.intake.models import InboundLeadRecord
+    from sqlalchemy import func, select
+
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    key = (await _key(api, admin))["key"]
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("history is down")
+
+    monkeypatch.setattr(activity, "add", broken)
+    sent = await api.post("/api/v2/intake/leads", json={"email": "cy@northwind.example", "name": "Cy Foe", "company": "Northwind"}, headers={"X-Beacon-Key": key})
+    assert sent.status_code == 202 and sent.json()["pending"] == 1
+    assert await db_session.scalar(select(func.count()).select_from(InboundLeadRecord).where(InboundLeadRecord.email == "cy@northwind.example")) == 1
+    lead = (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()["items"][0]
+    decided = await api.post(f"/api/v2/intake/leads/{lead['id']}/decision", json={"status": "rejected", "reason": "Spam"}, headers=bearer(admin))
+    assert decided.status_code == 204
+    assert (await api.get("/api/v2/intake/leads", params={"status": "rejected"}, headers=bearer(admin))).json()["total"] == 1
