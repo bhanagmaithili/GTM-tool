@@ -1,7 +1,7 @@
 """What's new: the Ctrl+K box hints at the settings search (14 Nov).
 
-Revision ID: 486
-Revises: 485
+Revision ID: 488
+Revises: 487
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number from CRM Agent; Build renumbers on assembly.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "486"
-down_revision = "485"
+revision = "488"
+down_revision = "487"
 branch_labels = None
 depends_on = None
 
