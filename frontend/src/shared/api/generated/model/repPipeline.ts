@@ -5,13 +5,17 @@
  * OpenAPI spec version: 2
  */
 import type { RepPipelineAe } from './repPipelineAe';
+import type { PipelineDeal } from './pipelineDeal';
 import type { StageCell } from './stageCell';
 
 export interface RepPipeline {
   ae: RepPipelineAe;
   deals: number;
+  /** The AE's deals behind the numbers, largest first. */
+  items?: PipelineDeal[];
   /** Stage moves into a stage in the window. */
   moved: number;
   past_limit: number;
   stages: StageCell[];
+  value?: number;
 }

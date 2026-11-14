@@ -1,0 +1,47 @@
+{
+  "id": "admin-review-tools",
+  "title": "Review pipeline table, the right calls and your own action items",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.21-review2",
+  "version": "v5.21-review2",
+  "duration_min": 3,
+  "sandbox": "review_actions_v1",
+  "routes": [
+    "/sales-review"
+  ],
+  "summary": "The rest of the pipeline is one table per AE, the picker lists only calls you were in, and you can add action items yourself any time.",
+  "learned": [
+    "How to read the pipeline table and open an AE's deals",
+    "Which calls the picker offers and how to remember yours",
+    "How to add an action item and what it sends"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-review",
+      "target": "review-pipeline",
+      "text": "The rest of the pipeline is one table: a row per AE with open deals, value, a column for each stage and the deals past their limit, and totals at the bottom. Press + on a row, or any number, to see the deals behind it: account, stage, value, days in stage and next step.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sales-review",
+      "target": "review-actions-button",
+      "text": "Show review meeting summary now lists only calls you were in. Ones that look like your review come first, then the other calls you were in, and any note whose guests aren't known sits under Not sure whose. After you pick your review, Use meetings like this every week puts the matching call on top next time.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sales-review",
+      "target": "review-add-item-button",
+      "text": "Add action item: type it, pick who it is for and an optional due date. With a person it is approved at once, a task on their My Day and a bell. With nobody it is only saved as no owner yet. Past reviews at the bottom of the page lets you reopen last week's review and add to it.",
+      "action": "next"
+    }
+  ]
+}

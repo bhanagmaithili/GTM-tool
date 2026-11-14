@@ -56,14 +56,30 @@ class StageCell(BaseModel):
     avg_days: float | None
     limit_days: int | None = Field(description="The stage limit in calendar days (business days x 7/5).")
     past_limit: int
+    value: float = 0
+
+
+class PipelineDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    account: str | None
+    stage: str
+    stage_label: str
+    value: float | None
+    currency: str
+    days_in_stage: int | None
+    past_limit: bool
+    next_step: str | None
 
 
 class RepPipeline(BaseModel):
     ae: PersonRef | None
     deals: int
+    value: float = 0
     past_limit: int
     moved: int = Field(description="Stage moves into a stage in the window.")
     stages: list[StageCell]
+    items: list[PipelineDeal] = Field(default_factory=list, description="The AE's deals behind the numbers, largest first.")
 
 
 class SpeedRow(BaseModel):

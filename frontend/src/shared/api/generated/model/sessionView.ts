@@ -5,12 +5,15 @@
  * OpenAPI spec version: 2
  */
 import type { ItemView } from './itemView';
+import type { SessionViewNoteId } from './sessionViewNoteId';
 import type { PersonChoice } from './personChoice';
 
 export interface SessionView {
   id: string;
   items: ItemView[];
+  note_id?: SessionViewNoteId;
   people: PersonChoice[];
+  source?: string;
   taken_on: string;
   title: string;
 }

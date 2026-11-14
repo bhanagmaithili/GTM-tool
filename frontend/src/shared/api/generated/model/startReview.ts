@@ -9,6 +9,7 @@ import type { StartReviewPasted } from './startReviewPasted';
 import type { StartReviewTitle } from './startReviewTitle';
 
 export interface StartReview {
+  blank?: boolean;
   note_id?: StartReviewNoteId;
   pasted?: StartReviewPasted;
   title?: StartReviewTitle;

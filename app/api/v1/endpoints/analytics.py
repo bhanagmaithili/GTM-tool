@@ -1511,6 +1511,7 @@ async def sales_activity_drilldown(
                         company_id=str(dr.company_id) if dr.company_id else None,
                         ae_name=users.get(ae_uid_dd) if ae_uid_dd else None,
                         sdr_name=users.get(sdr_uid_dd) if sdr_uid_dd else None,
+                        credit_reason="SDR set on the deal" if dr.sdr_id else "Deal has no SDR; the account's SDR is credited",
                     )
                 )
 
