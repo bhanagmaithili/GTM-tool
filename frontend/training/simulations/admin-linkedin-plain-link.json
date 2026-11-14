@@ -1,0 +1,37 @@
+{
+  "id": "admin-linkedin-plain-link",
+  "title": "The LinkedIn icon opens their profile",
+  "personas": [
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.23-li-link",
+  "version": "v5.23-li-link",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "The LinkedIn icon on a prospect and in the Prospects list opens their LinkedIn profile in a new tab; no message box.",
+  "learned": [
+    "The LinkedIn icon opens the profile",
+    "Review & send keeps its LinkedIn message",
+    "Log a LinkedIn touch is unchanged"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "In the Prospects list, the LinkedIn icon beside the phone and email icons now opens that person's LinkedIn profile in a new tab. On a person's page, the LinkedIn icon next to Call and Email does the same, and the link under their name is gone.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "To record a LinkedIn message you sent yourself, use More actions, Log a LinkedIn touch. Messages from Review & send, or from a task, work exactly as before.",
+      "action": "next"
+    }
+  ]
+}

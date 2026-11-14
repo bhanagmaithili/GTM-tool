@@ -49,10 +49,10 @@ export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: 
         <span className="size-6 shrink-0" />
       )}
       {linkedin ? (
-        <Tooltip content="LinkedIn message">
-          <button type="button" onClick={() => reach.linkedin({ prospectId: p.id, name: p.name })} aria-label="LinkedIn message" className={cn(ICON, "text-fg-muted")}>
+        <Tooltip content="Open LinkedIn profile">
+          <a href={linkedin} target="_blank" rel="noreferrer" aria-label="Open LinkedIn profile" className={cn(ICON, "text-fg-muted")}>
             <Linkedin aria-hidden className="size-3.5" />
-          </button>
+          </a>
         </Tooltip>
       ) : (
         <span className="size-6 shrink-0" />
