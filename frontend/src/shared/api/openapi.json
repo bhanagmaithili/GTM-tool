@@ -61033,7 +61033,6 @@
         "operationId": "list_industries",
         "parameters": [
           {
-            "description": "Words in the industry.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -61047,7 +61046,6 @@
                   "type": "null"
                 }
               ],
-              "description": "Words in the industry.",
               "title": "Q"
             }
           },

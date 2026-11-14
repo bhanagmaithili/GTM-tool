@@ -6,9 +6,6 @@
  */
 
 export type ListIndustriesParams = {
-/**
- * Words in the industry.
- */
 q?: string | null;
 /**
  * @minimum 1
