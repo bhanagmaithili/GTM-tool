@@ -41,7 +41,7 @@ def test_the_score_names_what_put_a_deal_where_it_is():
 
 
 async def _world(db):
-    admin = await make_user(db, role="admin", name="Rakesh")
+    admin = await make_user(db, role="ceo", name="Rakesh")
     head = await make_user(db, role="sales_head", name="John")
     ae = await make_user(db, role="ae", name="Ada")
     ae2 = await make_user(db, role="ae", name="Bo")
@@ -64,8 +64,13 @@ async def test_only_those_with_the_review_right_open_it(api, db_session):
     admin, head, ae, _, sdr = await _world(db_session)
     for user, role in ((ae, "ae"), (sdr, "sdr")):
         assert (await api.get("/api/v2/sales-review/weekly", headers=bearer(token_for(user, role)))).status_code == 403
-    for user, role in ((admin, "admin"), (head, "sales_head")):
+    for user, role in ((admin, "ceo"), (head, "sales_head")):
         assert (await api.get("/api/v2/sales-review/weekly", headers=bearer(token_for(user, role)))).status_code == 200
+
+
+async def test_other_admins_do_not_get_the_review(api, db_session):
+    other = await make_user(db_session, role="admin", name="Other admin")
+    assert (await api.get("/api/v2/sales-review/weekly", headers=bearer(token_for(other, "admin")))).status_code == 403
 
 
 async def test_the_deals_most_likely_to_close_are_ranked_with_their_reasons_and_late_stages_are_always_listed(api, db_session):
@@ -75,7 +80,7 @@ async def test_the_deals_most_likely_to_close_are_ranked_with_their_reasons_and_
     early = await _deal(db_session, ae, "Early Co", "demo_scheduled")
     await db_session.execute(text("INSERT INTO deal_cycle_state (deal_id, momentum, watch_flags) VALUES (:d, 'on_track', '[]'::jsonb), (:q, 'stalled', CAST(:f AS jsonb))"), {"d": poc, "q": quiet, "f": '["no buyer"]'})
     await db_session.commit()
-    body = await _get(api, token_for(admin, "admin"), "/api/v2/sales-review/weekly")
+    body = await _get(api, token_for(admin, "ceo"), "/api/v2/sales-review/weekly")
     names = [deal["name"] for deal in body["likely"]]
     assert names[:2] == ["Poc Co - Beacon", "Quiet Co - Beacon"] and "Early Co - Beacon" not in names  # a later-stage engaged deal first; the early one isn't there
     quiet_row = next(deal for deal in body["likely"] if deal["id"] == str(quiet))
@@ -87,7 +92,7 @@ async def test_the_pipeline_per_ae_counts_deals_past_the_stage_limit_in_calendar
     admin, _, ae, _, _ = await _world(db_session)
     await _deal(db_session, ae, "Late Co", "poc_wip", entered_days=30)  # the stage limit is 14 business days, 20 calendar
     await _deal(db_session, ae, "Fresh Co", "poc_wip", entered_days=3)
-    body = await _get(api, token_for(admin, "admin"), "/api/v2/sales-review/weekly")
+    body = await _get(api, token_for(admin, "ceo"), "/api/v2/sales-review/weekly")
     row = next(r for r in body["pipeline"] if r["ae"]["name"] == "Ada")
     cell = next(c for c in row["stages"] if c["stage"] == "poc_wip")
     assert (cell["deals"], cell["limit_days"], cell["past_limit"], row["past_limit"]) == (2, 20, 1, 1)
@@ -101,14 +106,14 @@ async def test_speed_is_the_median_days_between_two_stages_for_deals_that_moved_
         await db_session.execute(text("INSERT INTO deal_stage_history (id, deal_id, from_stage, to_stage, changed_at) VALUES (gen_random_uuid(), :d, NULL, 'demo_done', :a), (gen_random_uuid(), :d, 'demo_done', 'qualified_lead', :b)"),
                                  {"d": deal, "a": now - timedelta(days=1 + days), "b": now - timedelta(days=1)})
     await db_session.commit()
-    body = await _get(api, token_for(admin, "admin"), "/api/v2/sales-review/weekly", window="last_7_days")
+    body = await _get(api, token_for(admin, "ceo"), "/api/v2/sales-review/weekly", window="last_7_days")
     step = next(s for s in body["speed"] if s["to_stage"] == "qualified_lead")
     assert (step["team"]["moved"], step["team"]["median_days"]) == (3, 8.0) and step["reps"][0]["who"]["name"] == "Ada"
 
 
 async def test_each_reps_target_comes_from_the_plan_weekly_or_monthly_and_the_window_is_remembered_per_person(api, db_session):
     admin, head, ae, _, sdr = await _world(db_session)
-    token = token_for(admin, "admin")
+    token = token_for(admin, "ceo")
     resp = await api.put("/api/v2/plan/people", json=[{"user_id": str(ae), "plan_role": "ae", "starts_on": "2025-01-01"}, {"user_id": str(sdr), "plan_role": "sdr", "starts_on": "2025-01-01"}], headers=bearer(token))
     assert resp.status_code == 200
     weekly = {t["user_id"]: t for t in (await _get(api, token, "/api/v2/sales-review/weekly", window="last_week"))["targets"]}
@@ -124,5 +129,5 @@ async def test_each_reps_target_comes_from_the_plan_weekly_or_monthly_and_the_wi
 
 async def test_email_replies_are_counted_apart_from_conversations_in_the_analytics_activity(api, db_session):
     admin, _, ae, _, _ = await _world(db_session)
-    body = await _get(api, token_for(admin, "admin"), "/api/v2/analytics/activity")
+    body = await _get(api, token_for(admin, "ceo"), "/api/v2/analytics/activity")
     assert all("email_replies" in rep for rep in [*body["sdrs"], *body["aes"], *body["others"]])

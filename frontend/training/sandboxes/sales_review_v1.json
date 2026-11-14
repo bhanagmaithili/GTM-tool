@@ -1,6 +1,6 @@
 {
   "me": {
-    "role": "admin",
+    "role": "ceo",
     "is_admin": true,
     "capabilities": [
       "view_sales_review",

@@ -1,4 +1,4 @@
-"""The Weekly Sales Review: for Rakesh and John (the view_sales_review right; admins and the Head of Sales have it)."""
+"""The Weekly Sales Review: for Rakesh and John (the view_sales_review right: the CEO, the developers and the Head of Sales, not other admins)."""
 from __future__ import annotations
 
 from typing import Annotated, Literal
@@ -11,13 +11,14 @@ from gtm.modules.salesreview.schemas import Review
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
+from gtm.platform.identity import LEADERS_ONLY
 
 router = APIRouter(prefix="/sales-review", tags=["sales-review"])
 Tab = Literal["weekly", "monthly"]
 
 
 async def reviewer(actor: CurrentActor) -> Actor:
-    if not actor.can("view_sales_review"):
+    if actor.role not in LEADERS_ONLY["view_sales_review"]:
         raise Forbidden("The weekly sales review is for Rakesh and John for now.")
     return actor
 

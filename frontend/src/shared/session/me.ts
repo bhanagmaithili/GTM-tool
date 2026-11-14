@@ -1,4 +1,5 @@
 import { useGetMe } from "@/shared/api/generated/me/me";
+import { meCan } from "./can";
 
 const FIVE_MINUTES = 5 * 60_000;
 
@@ -16,5 +17,5 @@ export function useFlag(flag: string): boolean {
 /** Fail-safe: false while loading or on error. Admins can do everything. */
 export function useCan(capability: string): boolean {
   const { data } = useMe();
-  return Boolean(data && (data.is_admin || data.capabilities.includes(capability)));
+  return meCan(data, capability);
 }

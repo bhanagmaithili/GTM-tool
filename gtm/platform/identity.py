@@ -24,6 +24,8 @@ ROLES = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_hea
 OWNER_ROLES = frozenset({"ceo", "superadmin"})
 # Admin-level: every setting and permission. The sales head runs the team, so he's admin-level too (owner, 2026-10-29).
 ADMIN_ROLES = frozenset({"admin", "sales_head", *OWNER_ROLES})
+# Rights kept for the leaders: other admins don't get them (owner, 2026-11-14: the weekly sales review is for Rakesh and John only).
+LEADERS_ONLY: dict[str, frozenset[str]] = {"view_sales_review": frozenset({*OWNER_ROLES, "sales_head"})}
 MARKETING_ROLES = frozenset({"marketing", "marketing_head"})
 # Who sees the whole team's work (the leaders' home, their Zippy): admins and the marketing head.
 LEADER_ROLES = frozenset({*ADMIN_ROLES, "marketing_head"})
@@ -54,7 +56,7 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("view_team_scorecards", "See everyone's scorecard", "Read every person's sales-plan points and attainment, and get alerts that quote them.",
                "Team", ("marketing_head",)),
     Permission("view_sales_review", "See the weekly sales review", "Open the Weekly Sales Review: every rep's week, the deals most likely to close and how fast the pipeline moves. "
-               "Admins and the Head of Sales have it.", "Team"),
+               "Only the CEO and the Head of Sales have it.", "Team"),
     Permission("manage_plan", "Run the sales plan", "Change the plan's numbers and who it covers, mark any first meeting, set the CEO's part in a deal.",
                "Team"),
     Permission("manage_alerts", "Set alert rules", "Turn alert rules on and choose who hears and who it goes to next.", "Team"),

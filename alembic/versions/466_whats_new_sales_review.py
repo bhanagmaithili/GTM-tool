@@ -20,7 +20,7 @@ depends_on = None
 
 VERSION = "v4.97-review"
 _ADMIN = (
-    "New in Insights: Sales review, for Rakesh and John (the right to open it is 'See the weekly sales review' in Settings, held by admins and the Head of Sales). It has a Weekly and a Monthly view and a "
+    "New in Insights: Sales review, for Rakesh and John (the right to open it is 'See the weekly sales review' in Settings, held only by the CEO and the Head of Sales). It has a Weekly and a Monthly view and a "
     "window you pick once and it remembers: last 7 days, last 5 business days or last week (Monday to Sunday). It shows each rep's week (calls and connect rate, emails and replies, LinkedIn, conversations, meetings booked) "
     "with the Sales Plan's weekly qualified-meeting target beside it, then the deals most likely to close, ranked by how each is going with the reasons on every row, the rest of the pipeline per AE against the stage limits "
     "(in calendar days), and how fast deals move from demo done to qualified lead and on to POC agreed. The rep numbers are the ones Analytics shows for the same days, and each opens its list. LinkedIn replies are not recorded yet, "
