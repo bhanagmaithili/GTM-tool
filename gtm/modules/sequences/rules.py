@@ -36,6 +36,7 @@ from gtm.platform import workspace
 # Suppression is global (46.4): a deal in either workspace stops or holds outreach to its people in both.
 _deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("workspace", String),
                column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
+_partner_rows = table("company_workspace", column("company_id", UUID), column("workspace", String), column("status", String))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),
                   column("is_internal", Boolean))  # fmt: skip
@@ -59,6 +60,14 @@ ACCOUNT_DND = "dnd"
 # Beacon doesn't target finance (Rakesh, 5 Nov 2026): nobody can add them, automatically or past an override.
 FINANCE = "Finance titles aren't targeted."
 GONE = "Their account was deleted."
+
+
+async def _partner_statuses(session: AsyncSession, account_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Each company's status in Partnerships (``company_workspace.status``), lowercased."""
+    if not account_ids:
+        return {}
+    rows = await session.execute(select(_partner_rows.c.company_id, _partner_rows.c.status).where(_partner_rows.c.company_id.in_(list(account_ids)), _partner_rows.c.workspace == workspace.PARTNER))
+    return {company_id: (status or "").lower() for company_id, status in rows}
 
 
 def never(contact: Any, account: Any) -> str | None:
@@ -241,6 +250,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     # An account a rep has put on hold (outreach/holds.py): nothing new is started for them from that account until they resume.
     on_hold = await account_holds.active(session, account_ids, datetime.utcnow().date())
     partners = await partner_owners(session, account_ids) if here == workspace.PARTNER else {}
+    partner_status = await _partner_statuses(session, account_ids) if here == workspace.PARTNER else {}
     closed = await stages.closed_in_either(session)
     open_deals = (await session.execute(
         select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name, _deals.c.stage, _deals.c.workspace).where(
@@ -296,7 +306,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             if (contact.email or "").strip() and not can_be_emailed(contact) or not (contact.email or "").strip():
                 note = "No A or B email, so the email steps are skipped."
         late = next((deal for deal in deals if deal.stage in late_stages), None) if reviewed else None
-        status = (account.account_status or "").lower() if account is not None else ""
+        sales_status = (account.account_status or "").lower() if account is not None else ""
+        # Not a fit is each workspace's own: a Partnerships campaign reads the company's Partnerships status, never its Sales one (A6, 14 Nov).
+        # A Sales do not contact still holds a Partnerships campaign too, as suppression looks across both.
+        status = partner_status.get(contact.company_id, "") if here == workspace.PARTNER else sales_status
+        dnd = ACCOUNT_DND in (status, sales_status)
         # The account's own AE and SDR (and admins) can add past a do not contact, an opt-out or a no, in a campaign where a rep approves each email.
         let_stop = reviewed and stops.may_let_past(actor_id, is_admin, who[1])
         if let_stop and stop in stops.LET_PAST:
@@ -315,12 +329,12 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
         # Instantly's "pushed" no longer holds anyone back: we don't send through it any more (Rakesh, 5 Nov 2026).
-        elif status == ACCOUNT_DND and not let_stop:
+        elif dnd and not let_stop:
             reason = stops.REASONS[stops.ACCOUNT_DND]
         else:
             # All of them, as an override has to last past each one.
             judged = [(stop, stops.stop_words(contact, stop))] if stop else []
-            judged += [(stops.ACCOUNT_DND, stops.REASONS[stops.ACCOUNT_DND])] if status == ACCOUNT_DND else []
+            judged += [(stops.ACCOUNT_DND, stops.REASONS[stops.ACCOUNT_DND])] if dnd else []
             judged += history_holds(contact, datetime.utcnow())
             if status in INACTIVE_STATUSES:
                 judged.append((SET_ASIDE, "Their account is set aside."))
