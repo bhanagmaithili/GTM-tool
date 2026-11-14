@@ -4,7 +4,9 @@ A company can be worked by both Sales and Partnerships. What the mailbox and cal
 
 1. the workspace with an open deal that has one of the people on it;
 2. else the workspace whose owner is on it: the deal's AE or SDR, or for Partnerships the company's partner owners;
-3. else Sales, as before Partnerships, unless only Partnerships works the company.
+3. else the workspace of the person whose calendar or mailbox it's in, when they're on the partnerships team and aren't a Sales owner of
+   this company (so a partner rep's meeting on a shared company stays in Partnerships, A5, 14 Nov);
+4. else Sales, as before Partnerships, unless only Partnerships works the company.
 """
 from __future__ import annotations
 
@@ -49,6 +51,10 @@ async def side_for(session: AsyncSession, company_id: uuid.UUID | None, deals: S
         theirs = [side for side, people in owners.items() if owner_id in people]
         if len(theirs) == 1:
             return theirs[0]
+    # Someone on the partnerships team who holds none of the company's Sales slots: their meeting is Partnerships'. Conservative: Sales leads and
+    # anyone who owns the account or a deal on the Sales side keep today's answer, and so does anyone who isn't on the partnerships team.
+    if owner_id is not None and owner_id not in owners[workspace.SALES] and owner_id in await workspace.partnerships_team(session):
+        return workspace.PARTNER
     if sides == {workspace.PARTNER}:
         return workspace.PARTNER
     # Only Partnerships works it: no sales owner and no sales deal.
