@@ -1,6 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,37 +7,36 @@ import { TooltipProvider } from "@/shared/ui";
 import { AccountGroups } from "./AccountGroups";
 
 vi.mock("@/shared/api/generated/timeline/timeline", () => ({ useGetCampaignTimelineSummaries: () => ({ data: undefined }) }));
+vi.mock("./useRefreshProspects", () => ({ useRefreshProspects: () => vi.fn() }));
+vi.mock("./ProspectFlags", () => ({ TopFlag: () => null, BuyingRoleTag: () => null }));
+vi.mock("./ReachCell", () => ({ ReachCell: () => null }));
+vi.mock("./ProspectReviewActions", () => ({ ProspectReviewActions: () => null }));
+vi.mock("@/features/sequences/EnrollDialog", () => ({ EnrollDialog: ({ account }: { account: { name: string } }) => <p>Adding everyone at {account.name}</p> }));
 
-const person = (id: string, name: string, account: { id: string; name: string } | null) => ({ id, name, title: "VP", account, buying_role: null, campaign: null, call_disposition: null, last_touch_at: null, calls: 0 }) as unknown as ProspectListItem;
-const rows = [person("p1", "Ann", { id: "a1", name: "Acme" }), person("p2", "Bob", { id: "a1", name: "Acme" }), person("p3", "Cy", { id: "a2", name: "Beta" })];
+const row = { id: "p1", name: "Pat Lee", title: "VP", account: { id: "a1", name: "Acme" }, calls: 0, last_touch_at: null, call_disposition: null, buying_role: null, campaign: null } as unknown as ProspectListItem;
 
-function show(selected: string[]) {
-  const onChange = vi.fn();
+function show(canEnroll: boolean) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TooltipProvider>
-        <MemoryRouter>
-          <AccountGroups rows={rows} options={undefined} now={new Date()} linkState={{}} selection={{ selected: new Set(selected), onChange }} />
-        </MemoryRouter>
-      </TooltipProvider>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <MemoryRouter>
+        <AccountGroups rows={[row]} options={undefined} now={new Date("2026-11-01T12:00:00Z")} linkState={{}} canEnroll={canEnroll} />
+      </MemoryRouter>
+    </TooltipProvider>,
   );
-  return onChange;
 }
 
-describe("AccountGroups checkboxes", () => {
-  it("one box per person, and one on each account that ticks everyone there", async () => {
-    const onChange = show(["p3"]);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select everyone at Acme" }));
-    expect([...onChange.mock.calls[0][0]].sort()).toEqual(["p1", "p2", "p3"]);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select Bob" }));
-    expect([...onChange.mock.calls[1][0]].sort()).toEqual(["p2", "p3"]);
+describe("By account", () => {
+  it("adds everyone at an account from its header", () => {
+    show(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add everyone" }));
+
+    expect(screen.getByText("Adding everyone at Acme")).toBeInTheDocument();
   });
 
-  it("an account whose people are all ticked shows ticked, and unticking clears just them", async () => {
-    const onChange = show(["p1", "p2", "p3"]);
-    expect(screen.getByRole("checkbox", { name: "Select everyone at Acme" })).toBeChecked();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select everyone at Acme" }));
-    expect([...onChange.mock.calls[0][0]]).toEqual(["p3"]);
+  it("doesn't offer it to someone who can't add people", () => {
+    show(false);
+
+    expect(screen.queryByRole("button", { name: "Add everyone" })).not.toBeInTheDocument();
   });
 });
