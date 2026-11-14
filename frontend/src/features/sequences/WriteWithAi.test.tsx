@@ -90,6 +90,21 @@ describe("Write with AI in the step editor", () => {
     expect(screen.getByRole("button", { name: /Write again/ })).toBeTruthy();
   });
 
+  it("a decline says what is missing, with a box to add it and ask again", async () => {
+    api.write.mockResolvedValueOnce({ id: "t1", channel: "email", status: "declined", note: "What Beacon helps teams do.", asked_at: "2026-11-14T10:00:00Z" });
+    api.write.mockResolvedValueOnce({ id: "t2", channel: "email", status: "written", subject: "Hello", body: "Hi {{first_name}}.", note: "It has no research on each person: a template is the same for everyone.", asked_at: "2026-11-14T10:01:00Z" });
+    show(email);
+    await describeIt();
+    expect(await screen.findByText("What Beacon helps teams do.")).toBeTruthy();
+    expect(screen.queryByText(/Please provide/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Add what's missing"), { target: { value: "Beacon cuts implementation time." } });
+    fireEvent.click(screen.getByRole("button", { name: /Ask again/ }));
+    await waitFor(() => expect(api.write).toHaveBeenLastCalledWith("s1", expect.objectContaining({ description: `${WORDS}\n\nBeacon cuts implementation time.` })));
+    // What the writer says beside a template it did write is shown under it.
+    expect(await screen.findByText(/It has no research on each person/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Convert to template" })).toBeTruthy();
+  });
+
   it("View variables opens a small pop-up with what each one fills and what happens when blank", async () => {
     render(<ViewVariables />);
     expect(screen.queryByText("the prospect's company")).toBeNull();

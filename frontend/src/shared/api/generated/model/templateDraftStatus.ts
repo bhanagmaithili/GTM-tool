@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * declined: the writer answered that it needs more from the rep; note says what.
+ */
 export type TemplateDraftStatus = typeof TemplateDraftStatus[keyof typeof TemplateDraftStatus];
 
 
@@ -13,4 +16,5 @@ export const TemplateDraftStatus = {
   writing: 'writing',
   written: 'written',
   failed: 'failed',
+  declined: 'declined',
 } as const;

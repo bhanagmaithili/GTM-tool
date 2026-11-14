@@ -1,8 +1,10 @@
 """Write the template with AI (Rakesh, 14 Nov 2026): in the step editor the rep describes the template they want, a Studio agent writes it with
 the merge fields in place, and Convert to template puts it into the step, where it is edited like any other.
 
-The agent gets the description, the channel, the fields and the team's voice. It gets nothing about any prospect or account. Its answer is
-checked here before the rep sees it: only known fields, no bracket placeholders, within length. Nothing is saved to the sequence by this module."""
+The agent gets the description, the channel, the fields, the team's voice and what the message writer is given about Beacon (the sales
+library's facts and proof points, the writing rules), so it can say what Beacon does. It gets nothing about any prospect or account. Its
+answer is checked here before the rep sees it: only known fields, no bracket placeholders, within length. When it declines, the rep is told
+what it needs in plain words and can add that and ask again. Nothing is saved to the sequence by this module."""
 from __future__ import annotations
 
 import re
@@ -13,22 +15,25 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.outreach import draft_check, drafter, writing_store
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, VOICE
 from gtm.modules.sequences.merge import unknown_fields
-from gtm.modules.sequences.models import TemplateDraftRecord
+from gtm.modules.sequences.models import SequenceRecord, TemplateDraftRecord
 from gtm.modules.sequences.service import get
 from gtm.modules.sequences.template_schemas import TemplateAsk, TemplateDraft, TemplateVariable, TemplateWriterState
 from gtm.modules.sequences.vocabulary import MERGE_FIELDS
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.integrations.studio import StudioError
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict, NotFound
 
 _t = TemplateDraftRecord
 SLOT = "template_writer"
 MODE = "template"
-WRITING, WRITTEN, FAILED = "writing", "written", "failed"
+# declined: the writer answered that it can't write this from what it was told. The rep adds what's missing and asks again; nothing broke.
+WRITING, WRITTEN, FAILED, DECLINED = "writing", "written", "failed", "declined"
 GIVE_UP_AFTER = timedelta(minutes=10)
 OFF = "The template writer is switched off or has no agent yet. An admin can set it in Settings > Agents & Workflows."
 NO_ANSWER = "The writer didn't answer. Ask again."
@@ -42,6 +47,9 @@ LIMITS = {"subject_max_chars": 120, "body_max_words": 150, "linkedin_connect_max
 _PROMPT_KEY = {"linkedin_connect": LINKEDIN_CONNECT, "linkedin_message": LINKEDIN_MESSAGE}
 # [First name], [Company], [your topic]: a gap the agent left for a person to fill, which a template must not have.
 _BRACKET = re.compile(r"\[[A-Za-z][^\]\n]{0,40}\]")
+# "Please provide what Beacon helps teams do." reads as an order with nowhere to answer it. Shown as what's missing, beside a box to add it.
+_ASKING = re.compile(r"^\s*(?:please\s+)?(?:provide|add|include|share|specify|supply|describe|tell (?:me|us)|give (?:me|us))(?:\s+|$)(?:with\s+)?", re.IGNORECASE)
+NO_REASON = "It didn't say what it needs. Say more about who the template is for and what it should get across."
 
 
 def variables() -> list[TemplateVariable]:
@@ -99,7 +107,11 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         raise StudioError("That template request has gone since it was asked for.")
     written = await prompts.load_all(session)
     kind = written[_PROMPT_KEY.get(row.channel, EMAIL_REPLY if row.in_thread else EMAIL_NEW)]
+    sequence = await session.get(SequenceRecord, row.sequence_id)
+    of = sequence.workspace if sequence is not None else workspace.SALES
     return {
+        # The same Beacon context the message writer has, so a template can say what Beacon does. Still nothing about any prospect.
+        **await drafter.library_for(session, of), "workspace": of, "writing_rules": writing_store.for_agent(await writing_store.load(session), draft_check.kind_of(row.channel), of),
         "mode": MODE, "request_id": str(row.id), "channel": row.channel, "description": row.description, "step_number": row.step_number, "is_reply_in_thread": row.in_thread,
         "variables": [{"key": one.key, "fills": one.fills} for one in variables()], "variable_syntax": "{{key}}", "team_prompt": prompts.compose(written[VOICE], kind), "limits": LIMITS,
     }  # fmt: skip
@@ -107,6 +119,12 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
 
 def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
+
+
+def needs(said: str | None) -> str:
+    """The writer's reason for declining, as what is missing rather than an order: "what Beacon helps teams do", not "Please provide what..."."""
+    plain = _ASKING.sub("", said or "").strip()
+    return (plain[0].upper() + plain[1:]) if plain else NO_REASON
 
 
 def check(channel: str, subject: str | None, body: str | None) -> str | None:
@@ -137,11 +155,16 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     body = _text(found.get("body"))
     row.updated_at = now
     said = _text(found.get("note")) or _text(found.get("reason"))
-    why = error or (f"Not written: {said}" if said and not body else None) or check(row.channel, subject, body)
+    if said and not body and not error:
+        # It answered, and the answer is that it can't write this yet: not a failure, something for the rep to add to.
+        row.status, row.note = DECLINED, needs(said)
+        return
+    why = error or check(row.channel, subject, body)
     if why:
         row.status, row.note = FAILED, why
         return
-    row.status, row.subject, row.body, row.note = WRITTEN, subject, body, None
+    # What it says beside a template it did write (what it left out and why) is kept for the rep to read.
+    row.status, row.subject, row.body, row.note = WRITTEN, subject, body, said
 
 
 async def note_failure(session: AsyncSession, run: StudioRunRecord) -> None:

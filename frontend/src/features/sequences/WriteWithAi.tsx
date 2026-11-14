@@ -8,6 +8,7 @@ import { Button, Popover, PopoverContent, PopoverTrigger, Textarea, toast } from
 import type { DraftStep } from "./stepCopy";
 
 const POLL_MS = 5_000;
+const MAX_WORDS = 2_000;
 
 /** A small link under a step's own words: what each variable fills, in a pop-up that stays out of the way (Rakesh, 14 Nov). */
 export function ViewVariables() {
@@ -52,10 +53,13 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
   const state = useGetTemplateWriter({ query: { staleTime: 60_000 } }).data;
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
+  // What the rep adds when the writer says it needs more: it joins the description on the next ask.
+  const [more, setMore] = useState("");
   const [asking, setAsking] = useState(false);
   const [draft, setDraft] = useState<TemplateDraft | null>(null);
   const channel = step.kind === "email" ? "email" : step.linkedin_category === "connection" ? "linkedin_connect" : "linkedin_message";
   const writing = draft?.status === "writing";
+  const declined = draft?.status === "declined";
   const draftId = draft?.id;
 
   // While the writer is at work, look again every few seconds until it has answered.
@@ -72,9 +76,12 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
   if (!state?.ready) return null;
 
   const ask = async () => {
+    const words = (declined && more.trim() ? `${description.trim()}\n\n${more.trim()}` : description.trim()).slice(0, MAX_WORDS);
     setAsking(true);
     try {
-      setDraft(await writeTemplate(sequenceId, { channel, description: description.trim(), step_number: number, in_thread: inThread && channel === "email" }));
+      setDraft(await writeTemplate(sequenceId, { channel, description: words, step_number: number, in_thread: inThread && channel === "email" }));
+      setDescription(words);
+      setMore("");
     } catch (failed) {
       toast.error(isApiError(failed) ? failed.message : "The template writer couldn't be asked");
     } finally {
@@ -103,13 +110,16 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
         Describe the template you want
         <Textarea
           rows={3}
-          maxLength={1000}
+          maxLength={1400}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="For example: a short second follow-up for operations leaders who went quiet, friendly, ending with a question."
         />
       </label>
-      <p className="text-xs text-fg-muted">It writes a template with variables like first name and company in place. It is told nothing about any prospect.</p>
+      <p className="text-xs text-fg-muted">
+        It writes a template with variables like first name and company in place, and knows what Beacon does from the Sales Library. It is told nothing about any prospect, so it can't
+        research each person.
+      </p>
       {writing ? (
         <p role="status" className="text-sm text-fg-muted">
           Writing it… This takes up to a minute.
@@ -119,10 +129,20 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
           <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
           {draft.note ?? "The writer didn't write this one."}
         </p>
+      ) : declined ? (
+        <div className="flex flex-col gap-2 rounded-md bg-surface-subtle px-2.5 py-2">
+          <p className="text-sm text-fg">It hasn't written this yet. It needs more to go on:</p>
+          <p className="text-sm font-medium text-fg">{draft?.note}</p>
+          <label className="flex flex-col gap-1 text-sm text-fg">
+            Add what's missing
+            <Textarea rows={2} maxLength={600} value={more} onChange={(event) => setMore(event.target.value)} placeholder="Type it here, then Ask again. It is added to your description above." />
+          </label>
+        </div>
       ) : draft?.status === "written" ? (
         <div className="flex flex-col gap-1 rounded-md bg-surface-subtle px-2.5 py-2" aria-label="What the writer wrote">
           {draft.subject ? <p className="text-sm font-medium text-fg">{draft.subject}</p> : null}
           <p className="text-sm whitespace-pre-wrap text-fg">{draft.body}</p>
+          {draft.note ? <p className="mt-1 border-t border-line-subtle pt-1.5 text-xs text-fg-muted">The writer's note: {draft.note}</p> : null}
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -137,7 +157,7 @@ export function WriteWithAi({ sequenceId, step, number, inThread, onChange }: Pr
           {draft?.status === "written" ? "Discard" : "Cancel"}
         </Button>
         <Button size="sm" variant={draft?.status === "written" ? "secondary" : "primary"} loading={asking} disabled={writing || description.trim().length < 10} onClick={() => void ask()}>
-          <Sparkles aria-hidden /> {draft && !writing ? "Write again" : "Write it"}
+          <Sparkles aria-hidden /> {declined ? "Ask again" : draft && !writing ? "Write again" : "Write it"}
         </Button>
         {draft?.status === "written" ? (
           <Button size="sm" variant="primary" onClick={convert}>

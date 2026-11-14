@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from gtm.modules.outreach import drafter
 from gtm.modules.sequences import engine, template_writer
 from gtm.modules.sequences.models import StepRecord, TemplateDraftRecord
 from gtm.modules.sequences.template_schemas import TemplateAsk
@@ -61,7 +62,10 @@ async def test_asking_queues_one_run_and_the_agent_is_given_no_prospect(db_sessi
     assert payload["description"] == ASK.description and payload["channel"] == "email" and payload["step_number"] == 2 and payload["is_reply_in_thread"] is False
     assert [one["key"] for one in payload["variables"]] == ["first_name", "last_name", "company", "title", "sender_first_name", "sender_name"]
     assert payload["variable_syntax"] == "{{key}}" and payload["team_prompt"].strip() and payload["limits"]["body_max_words"] == 150
-    assert set(payload) == {"mode", "request_id", "channel", "description", "step_number", "is_reply_in_thread", "variables", "variable_syntax", "team_prompt", "limits"}
+    assert set(payload) == {"mode", "request_id", "channel", "description", "step_number", "is_reply_in_thread", "variables", "variable_syntax", "team_prompt", "limits", "beacon_facts", "proof_points", "workspace", "writing_rules"}
+    # What Beacon does comes from the same place the message writer's does (14 Nov): the sales library and the writing rules.
+    assert payload["workspace"] == "sales" and payload["beacon_facts"] == (await drafter.library_for(db_session, "sales"))["beacon_facts"]
+    assert payload["writing_rules"]["plain_rules"] and "banned_phrases" in payload["writing_rules"]
     assert not any(word in json.dumps(payload).lower() for word in ("contact_id", "account_id", "prospect_id", "context", "signals"))
 
 
@@ -89,7 +93,6 @@ async def test_a_reply_in_the_thread_and_a_linkedin_note_have_no_subject(db_sess
     ({"body": "Hi {{first_name}}, I saw {{recent_news}}."}, "a variable that doesn't exist: {{recent_news}}"),
     ({"body": "Hi [First name], worth a call?"}, "left a gap to fill by hand: [First name]"),
     ({"body": "Hi {{first_name}}, {{ai: one line about them}}"}, "braces for something that isn't a variable"),
-    ({"body": "", "note": "The description doesn't say who it is for."}, "Not written: The description doesn't say who it is for."),
     ({}, "The writer gave no words."),
 ])  # fmt: skip
 async def test_an_answer_that_is_not_a_usable_template_is_refused_with_the_reason(db_session, output, why):
@@ -97,6 +100,29 @@ async def test_an_answer_that_is_not_a_usable_template_is_refused_with_the_reaso
     await template_writer.finish(db_session, run, status="succeeded", output=output, error=None, now=now)
     seen = await template_writer.read(db_session, rep, draft.id, now)
     assert seen.status == "failed" and seen.body is None and why in seen.note
+
+
+@pytest.mark.parametrize("said,shown", [
+    ("Please provide a credible prospect-specific angle and what Beacon helps teams do.", "A credible prospect-specific angle and what Beacon helps teams do."),
+    ("The description doesn't say who it is for.", "The description doesn't say who it is for."),
+    ("Please tell me who the audience is", "Who the audience is"),
+    ("Please provide", template_writer.NO_REASON),
+])  # fmt: skip
+async def test_a_decline_is_not_a_failure_and_says_what_is_missing_not_please_provide(db_session, said, shown):
+    rep, sequence, draft, run, now = await asked(db_session)
+    await template_writer.finish(db_session, run, status="succeeded", output={"body": "", "note": said}, error=None, now=now)
+    seen = await template_writer.read(db_session, rep, draft.id, now)
+    assert (seen.status, seen.body, seen.note) == ("declined", None, shown)
+    # The rep adds what was missing and asks again: a new request with both, up to 2,000 characters.
+    again = await template_writer.ask(db_session, rep, sequence, TemplateAsk(channel="email", description=f"{ASK.description}\n\nMore detail: Beacon cuts implementation time for PS teams.", step_number=2), now)
+    assert again.status == "writing" and again.id != draft.id
+
+
+async def test_what_the_writer_says_beside_a_template_it_wrote_is_kept(db_session):
+    rep, _sequence, draft, run, now = await asked(db_session)
+    await template_writer.finish(db_session, run, status="succeeded", output={"body": "Hi {{first_name}}, worth a look?", "note": "A template is the same for everyone, so it has no research on each person."}, error=None, now=now)
+    seen = await template_writer.read(db_session, rep, draft.id, now)
+    assert (seen.status, seen.note) == ("written", "A template is the same for everyone, so it has no research on each person.")
 
 
 async def test_a_connection_note_over_300_characters_is_refused(db_session):

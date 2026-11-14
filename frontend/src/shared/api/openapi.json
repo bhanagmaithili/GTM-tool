@@ -56149,8 +56149,8 @@
             "type": "string"
           },
           "description": {
-            "description": "What the rep wants the template to say, in their own words.",
-            "maxLength": 1000,
+            "description": "What the rep wants the template to say, in their own words, with anything they added after the writer asked for more.",
+            "maxLength": 2000,
             "minLength": 10,
             "title": "Description",
             "type": "string"
@@ -56237,14 +56237,16 @@
                 "type": "null"
               }
             ],
-            "description": "Why there's nothing usable: the writer's reason, what failed the check, or that it didn't answer.",
+            "description": "Declined: what the writer needs. Failed: what failed the check, or that it didn't answer. Written: anything it left out and why.",
             "title": "Note"
           },
           "status": {
+            "description": "declined: the writer answered that it needs more from the rep; note says what.",
             "enum": [
               "writing",
               "written",
-              "failed"
+              "failed",
+              "declined"
             ],
             "title": "Status",
             "type": "string"

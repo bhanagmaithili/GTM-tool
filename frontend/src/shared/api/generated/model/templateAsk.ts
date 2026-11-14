@@ -9,9 +9,9 @@ import type { TemplateAskChannel } from './templateAskChannel';
 export interface TemplateAsk {
   channel: TemplateAskChannel;
   /**
-   * What the rep wants the template to say, in their own words.
+   * What the rep wants the template to say, in their own words, with anything they added after the writer asked for more.
    * @minLength 10
-   * @maxLength 1000
+   * @maxLength 2000
    */
   description: string;
   /** An email sent as a reply in the earlier thread: it has no subject of its own. */

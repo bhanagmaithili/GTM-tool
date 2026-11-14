@@ -15,8 +15,9 @@ export interface TemplateDraft {
   body?: TemplateDraftBody;
   channel: TemplateDraftChannel;
   id: string;
-  /** Why there's nothing usable: the writer's reason, what failed the check, or that it didn't answer. */
+  /** Declined: what the writer needs. Failed: what failed the check, or that it didn't answer. Written: anything it left out and why. */
   note?: TemplateDraftNote;
+  /** declined: the writer answered that it needs more from the rep; note says what. */
   status: TemplateDraftStatus;
   subject?: TemplateDraftSubject;
 }

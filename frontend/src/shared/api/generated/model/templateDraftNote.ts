@@ -6,6 +6,6 @@
  */
 
 /**
- * Why there's nothing usable: the writer's reason, what failed the check, or that it didn't answer.
+ * Declined: what the writer needs. Failed: what failed the check, or that it didn't answer. Written: anything it left out and why.
  */
 export type TemplateDraftNote = string | null;

@@ -10,8 +10,8 @@
   "spec_sections": [
     "14 Nov"
   ],
-  "release": "v5.15-tmpl-ai",
-  "version": "v5.15-tmpl-ai",
+  "release": "v5.16-tmpl-ctx",
+  "version": "v5.16-tmpl-ctx",
   "duration_min": 1,
   "sandbox": "alias_send_v1",
   "routes": [
@@ -22,7 +22,8 @@
     "Where Write with AI is",
     "What to put in the description",
     "What Convert to template does",
-    "Where View variables is"
+    "Where View variables is",
+    "What to do when it needs more from you"
   ],
   "steps": [
     {
@@ -34,13 +35,19 @@
     {
       "id": "s2",
       "route": "/sequences",
-      "text": "Describe the template you want in a sentence or two: who it is for, what it should say, the tone, how it should end. Press Write it. In about a minute a draft comes back with variables such as first name and company already in place. It is told nothing about any prospect: it writes a template, not a message to one person.",
+      "text": "Describe the template you want in a sentence or two: who it is for, what it should say, the tone, how it should end. Press Write it. In about a minute a draft comes back with variables such as first name and company already in place. It knows what Beacon does from the Sales Library, so you can ask for Beacon's proposition without typing it out. It is told nothing about any prospect, so it cannot research each person: it writes a template, not a message to one person.",
       "action": "next"
     },
     {
       "id": "s3",
       "route": "/sequences",
       "text": "Convert to template puts the draft into the step as its own words, and the step stops being written per person by Studio. Edit it like any template. Discard leaves your step exactly as it was, and Write again asks for another version. Nothing is saved to the sequence until you save it.",
+      "action": "next"
+    },
+    {
+      "id": "s3b",
+      "route": "/sequences",
+      "text": "If it needs more to go on, it says what is missing in plain words, with a box under it: Add what's missing. Type the detail and press Ask again; it is added to your description and the writer tries again. If it wrote the template but left something out, its note under the draft says what and why.",
       "action": "next"
     },
     {

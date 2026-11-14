@@ -13,7 +13,7 @@ Channel = Literal["email", "linkedin_connect", "linkedin_message"]
 
 class TemplateAsk(BaseModel):
     channel: Channel
-    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1000)] = Field(description="What the rep wants the template to say, in their own words.")
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)] = Field(description="What the rep wants the template to say, in their own words, with anything they added after the writer asked for more.")
     step_number: int = Field(1, ge=1, le=50, description="Where the step sits in the sequence, so a first touch and a follow-up read differently.")
     in_thread: bool = Field(False, description="An email sent as a reply in the earlier thread: it has no subject of its own.")
 
@@ -34,8 +34,8 @@ class TemplateWriterState(BaseModel):
 class TemplateDraft(BaseModel):
     id: uuid.UUID
     channel: Channel
-    status: Literal["writing", "written", "failed"]
+    status: Literal["writing", "written", "failed", "declined"] = Field(description="declined: the writer answered that it needs more from the rep; note says what.")
     subject: str | None = None
     body: str | None = None
-    note: str | None = Field(None, description="Why there's nothing usable: the writer's reason, what failed the check, or that it didn't answer.")
+    note: str | None = Field(None, description="Declined: what the writer needs. Failed: what failed the check, or that it didn't answer. Written: anything it left out and why.")
     asked_at: UtcDatetime

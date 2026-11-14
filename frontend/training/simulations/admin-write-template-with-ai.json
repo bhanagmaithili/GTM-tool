@@ -8,8 +8,8 @@
   "spec_sections": [
     "14 Nov"
   ],
-  "release": "v5.15-tmpl-ai",
-  "version": "v5.15-tmpl-ai",
+  "release": "v5.16-tmpl-ctx",
+  "version": "v5.16-tmpl-ctx",
   "duration_min": 1,
   "sandbox": "alias_send_v1",
   "routes": [
@@ -19,7 +19,8 @@
   "learned": [
     "Where the switch is",
     "What the agent is and is not given",
-    "What is checked before a rep sees it"
+    "What is checked before a rep sees it",
+    "What a decline looks like to a rep"
   ],
   "steps": [
     {
@@ -31,7 +32,13 @@
     {
       "id": "s2",
       "route": "/sequences",
-      "text": "Each use is one small agent call. The agent is given the rep's description, the channel, the step's place in the sequence, the list of variables and the team's writing voice. It is given no prospect and no account.",
+      "text": "Each use is one small agent call. The agent is given the rep's description, the channel, the step's place in the sequence, the list of variables, the team's writing voice and writing rules, and the Sales Library's facts and proof points (a Partnerships sequence gets the Partnerships tab instead), the same as the message writer. It is given no prospect and no account.",
+      "action": "next"
+    },
+    {
+      "id": "s2b",
+      "route": "/sequences",
+      "text": "When the agent declines, the rep sees what it needs in plain words and a box to add it and ask again. Nothing failed: no retry is queued, and each Ask again is one more small agent call.",
       "action": "next"
     },
     {
