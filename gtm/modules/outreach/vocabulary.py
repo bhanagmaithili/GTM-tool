@@ -8,10 +8,13 @@ DRAFTER_SLOT = "outreach_drafter"
 # Partnerships' own drafter (46.7, 46.12): partner drafts wait for it, and never go to the sales one (Rakesh, 3 Nov).
 PARTNER_DRAFTER_SLOT = "partner.outreach_drafter"
 DRAFTER_SLOTS = {"sales": DRAFTER_SLOT, "partner": PARTNER_DRAFTER_SLOT}
-Channel = Literal["email", "linkedin_connect", "linkedin_message", "call_task", "reply_email", "reply_linkedin"]
+Channel = Literal["email", "linkedin_connect", "linkedin_message", "call_task", "reply_email", "reply_linkedin", "whatsapp", "imessage", "video_pitch"]
 CHANNEL_LABELS: dict[str, str] = {
     "email": "Email", "linkedin_connect": "LinkedIn connect", "linkedin_message": "LinkedIn message", "call_task": "Call", "reply_email": "Email reply", "reply_linkedin": "LinkedIn reply",
+    "whatsapp": "WhatsApp", "imessage": "iMessage", "video_pitch": "Video pitch",
 }  # fmt: skip
+# Sent by the rep by hand from their own phone or app: a card with the message to copy and Mark sent. Never approved, never sent by the CRM, never checked.
+HAND_CHANNELS = ("whatsapp", "imessage", "video_pitch")
 # The channels Studio writes words for. A call is a task with a button.
 WRITTEN_CHANNELS = ("email", "linkedin_connect", "linkedin_message", "reply_email", "reply_linkedin")
 LINKEDIN_CHANNELS = ("linkedin_connect", "linkedin_message", "reply_linkedin")

@@ -31,7 +31,7 @@ SPOKE_TO_PREFIXES = (
 IMPORTED_HISTORY = "instantly_history"
 VERBS = {
     "email": "emailed them", "reply": "had a reply from them", "call": "spoke to them", "voicemail": "left them a voicemail",
-    "linkedin": "messaged them on LinkedIn", "whatsapp": "messaged them on WhatsApp", "meeting": "met them",
+    "linkedin": "messaged them on LinkedIn", "whatsapp": "messaged them on WhatsApp", "imessage": "sent them an iMessage", "video_pitch": "sent them a video pitch", "meeting": "met them",
 }  # fmt: skip
 
 
@@ -56,7 +56,7 @@ def kind() -> Any:
         (and_(mail, event.in_(SENT_EVENTS), manual_send), "email"),
         (and_(_is("call"), spoke), "call"),
         (and_(_is("call"), outcome.in_(VOICEMAIL_OUTCOMES)), "voicemail"),
-        (_is("linkedin"), "linkedin"), (_is("whatsapp"), "whatsapp"), (_is("meeting"), "meeting"),
+        (_is("linkedin"), "linkedin"), (_is("whatsapp"), "whatsapp"), (_is("imessage"), "imessage"), (_is("video_pitch"), "video_pitch"), (_is("meeting"), "meeting"),
         else_=None,
     )  # fmt: skip
 

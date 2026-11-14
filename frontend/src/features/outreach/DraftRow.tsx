@@ -1,4 +1,4 @@
-import { ChevronDown, Linkedin, Mail, Phone } from "lucide-react";
+import { ChevronDown, Linkedin, Mail, MessageCircle, MessageSquare, Phone, Video } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { DraftCard } from "@/shared/api/generated/model";
@@ -9,12 +9,14 @@ import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
+import { HandTouchPanel } from "./HandTouchPanel";
+import { isHandTouch } from "./handTouch";
 import { WatchtowerTagBadge } from "./WatchtowerTagBadge";
 import { isHeld } from "./held";
 import { useExpectClosed } from "./loop/useExpectClosed";
 import { clockTime, goesOut, plannedWhen } from "./goesOut";
 
-const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
+const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone, whatsapp: MessageCircle, imessage: MessageSquare, video_pitch: Video };
 const WATCHTOWER_TONE: Record<string, "neutral" | "info" | "success" | "danger"> = { Waiting: "neutral", Sent: "info", Accepted: "success", Failed: "danger" };
 
 function whenText(card: DraftCard, now: Date): string | null {
@@ -61,11 +63,12 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   const noAddress = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && !card.contact.linkedin_url && !card.contact.thread_url;
   // A Sales Navigator address can't be matched to a public profile; Watchtower links it when the rep opens the profile once.
   const salesNav = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && /\/sales\//.test(card.contact.linkedin_url ?? "") && !/\/in\//.test(card.contact.linkedin_url ?? "");
-  const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
+  const byHand = isHandTouch(card.channel); // sent by the rep themselves: never approved, so never ticked
+  const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && !byHand && card.opened && !card.drafting && card.body !== null;
   return (
     <li ref={row}>
       <div className={cn("flex items-center gap-2 px-3 py-2.5", open && "bg-surface-overlay")}>
-        {!readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" ? (
+        {!readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && !byHand ? (
           <Tooltip content={card.opened ? "Select to approve together" : "Open it first"}>
             <input type="checkbox" aria-label={`Select ${card.contact.name}`} className="size-3.5 shrink-0 accent-accent" checked={selected} disabled={!canTick} onChange={(event) => onTick(event.target.checked)} />
           </Tooltip>
@@ -138,7 +141,8 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
         </div>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
       </div>
-      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} watchtowerSends={watchtowerSends} verifyMarkSent={verifyMarkSent} /> : null}
+      {open && byHand ? <HandTouchPanel card={card} readOnly={readOnly} onDone={onDone} /> : null}
+      {open && !byHand ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} watchtowerSends={watchtowerSends} verifyMarkSent={verifyMarkSent} /> : null}
     </li>
   );
 }

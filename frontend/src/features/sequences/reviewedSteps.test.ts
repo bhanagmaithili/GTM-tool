@@ -4,7 +4,7 @@ import { newStep, REVIEWED_CHOICES, typeText } from "./stepCopy";
 
 describe("a reviewed campaign's steps", () => {
   it("offers nothing that sends on its own or hands off to Instantly", () => {
-    expect(REVIEWED_CHOICES.map((choice) => choice.id)).toEqual(["email", "call", "connect", "linkedin", "whatsapp", "task"]);
+    expect(REVIEWED_CHOICES.map((choice) => choice.id)).toEqual(["email", "call", "connect", "linkedin", "whatsapp", "imessage", "video_pitch", "task"]);
   });
 
   it("drafts an email for the rep to check, from an outreach inbox", () => {

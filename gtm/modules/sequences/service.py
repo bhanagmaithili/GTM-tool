@@ -20,7 +20,7 @@ from gtm.modules.sequences.schemas import (
     PeopleCounts, SequenceDetail, SequenceSettings, SequenceSummary, Step, StepIn, Template, VersionRef,
 )  # fmt: skip
 from gtm.modules.sequences.templates import TEMPLATES
-from gtm.modules.sequences.vocabulary import CONDITIONS, EMAIL_MODES, KINDS, SEQUENCE_STATUSES, WAIT_UNITS
+from gtm.modules.sequences.vocabulary import CONDITIONS, EMAIL_MODES, HAND_TOUCH_KINDS, KINDS, SEQUENCE_STATUSES, WAIT_UNITS
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -87,6 +87,8 @@ def problems(steps: list[Any]) -> list[list[str]]:
             emailed = True
         elif step.kind == "linkedin" and not getattr(step, "ai_draft", False):
             found.extend(piece_problems(step.notes))
+        elif step.kind in HAND_TOUCH_KINDS and pieces_in(step.notes):
+            found.append(f"An AI piece can't go in a {KINDS[step.kind]} step: you send it yourself, so write the whole message.")
         if step.kind == "instantly" and not (step.instantly_campaign_id or "").strip():
             found.append("Pick the Instantly campaign.")
         out.append(found)

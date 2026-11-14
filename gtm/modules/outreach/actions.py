@@ -13,10 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
 from gtm.modules.linkedin_send import verify
-from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, main_mailbox, making, own_mailbox, page, rep_learning, send_later, sender, system_tasks, tone_read, touches
+from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, hand_touch, inbox_limits, linkedin_touch, main_mailbox, making, own_mailbox, page, rep_learning, send_later, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
-from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
+from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, HAND_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
 from gtm.modules.sequences import engine, rules, stops
@@ -46,6 +46,8 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None, past
     """Why this can't be approved yet, or None. ``past_optout``: their account's AE or SDR started the campaign past a do not contact."""
     if draft.channel == "call_task":
         return "A call is done from the call screen."
+    if draft.channel in HAND_CHANNELS:
+        return "You send this one yourself. Mark it sent once it has gone."
     if draft.status != "draft":
         return "It isn't waiting for review."
     if draft.drafting_run_id:
@@ -135,6 +137,10 @@ async def read_tone(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
 
 async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: DraftEdit, now: datetime) -> DraftCard:
     draft, _ = await _draft(session, actor, draft_id)
+    if draft.status == "draft" and draft.channel in HAND_CHANNELS:  # the rep's own message, changed before they copy it: nothing to check or learn from
+        draft.body, draft.edited, draft.updated_at, draft.error = body.body, body.body != draft.generated_body, now, None
+        await session.commit()
+        return await page.card_of(session, draft.id)
     if draft.status != "draft" or draft.channel not in WRITTEN_CHANNELS:
         raise Unprocessable("Only a draft waiting for review can change.")
     draft.subject = None if draft.thread == "reply" else (body.subject or "").strip() or None
@@ -259,6 +265,10 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     draft, _ = await _draft(session, actor, draft_id)
     if draft.channel in LINKEDIN_CHANNELS and (held := await fit_hold.note_of(session, draft.enrollment_id)):
         raise Unprocessable(held)  # Not a fit or rejected: nothing goes to them, so it can't be marked sent either.
+    if draft.channel in HAND_CHANNELS:
+        await hand_touch.mark_sent(session, draft, actor.user_id, now)
+        await session.commit()
+        return
     personal_email = draft.channel == "email" and draft.send_via == sender.PERSONAL
     if draft.channel not in LINKEDIN_CHANNELS and not personal_email:
         raise Unprocessable("Only a step sent by hand is marked sent.")

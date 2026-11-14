@@ -35,6 +35,8 @@ const TASK_COPY: Record<string, { title: string; notes: string; placeholder: str
   call: { title: "Task name", notes: "Talking points", placeholder: "Mention the email. Ask how they roll out new tools today." },
   linkedin: { title: "Task name", notes: "Message to copy", placeholder: "Hi {{first_name}}, …" },
   whatsapp: { title: "Task name", notes: "Message", placeholder: "Hi {{first_name}}, …" },
+  imessage: { title: "Task name", notes: "Message", placeholder: "Hi {{first_name}}, …" },
+  video_pitch: { title: "Task name", notes: "Talking points and the message to send with it", placeholder: "Cover: how {{company}} could go live faster. Then: Hi {{first_name}}, I recorded a short video for you…" },
   task: { title: "What to do", notes: "Instructions", placeholder: "Record a 60-second video for {{first_name}} about {{company}}." },
 };
 

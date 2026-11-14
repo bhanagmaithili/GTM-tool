@@ -14,6 +14,8 @@ export const StepKind = {
   call: 'call',
   linkedin: 'linkedin',
   whatsapp: 'whatsapp',
+  imessage: 'imessage',
+  video_pitch: 'video_pitch',
   task: 'task',
   instantly: 'instantly',
 } as const;

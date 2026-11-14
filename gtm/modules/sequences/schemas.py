@@ -11,7 +11,7 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 from gtm.modules.sequences.preview_schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten  # noqa: F401  (they lived here)
 
-Kind = Literal["email", "call", "linkedin", "whatsapp", "task", "instantly"]
+Kind = Literal["email", "call", "linkedin", "whatsapp", "imessage", "video_pitch", "task", "instantly"]
 WaitUnit = Literal["business_days", "days", "hours"]
 Condition = Literal["has_phone", "has_linkedin", "linkedin_connected", "no_linkedin_connection"]
 

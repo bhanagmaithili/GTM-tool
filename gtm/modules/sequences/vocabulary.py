@@ -6,11 +6,18 @@ KINDS: dict[str, str] = {
     "call": "Call",
     "linkedin": "LinkedIn",
     "whatsapp": "WhatsApp",
+    "imessage": "iMessage",
+    "video_pitch": "Video pitch",
     "task": "Task",
     "instantly": "Instantly campaign",
 }
 # Done by a person: each becomes a task on the sender's My day when it's due.
-MANUAL_KINDS = frozenset({"call", "linkedin", "whatsapp", "task"})
+MANUAL_KINDS = frozenset({"call", "linkedin", "whatsapp", "imessage", "video_pitch", "task"})
+# Sent by the rep from their own phone or app (Rakesh, 14 Nov 2026): the CRM shows the message to copy and takes the rep's word that it went.
+# In a campaign you review each is a card on Review & send with Mark sent; in an older sequence it stays a task on My day.
+HAND_TOUCH_KINDS = frozenset({"whatsapp", "imessage", "video_pitch"})
+# The ones that go to a phone number: skipped for someone who has none.
+PHONE_TOUCH_KINDS = frozenset({"whatsapp", "imessage"})
 # Done by the engine when due (an email it sends itself, or a hand-off to Instantly).
 AUTOMATIC_KINDS = frozenset({"instantly"})
 

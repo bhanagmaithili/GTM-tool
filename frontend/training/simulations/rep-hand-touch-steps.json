@@ -1,0 +1,60 @@
+{
+  "id": "rep-hand-touch-steps",
+  "title": "WhatsApp, iMessage and video pitch steps, on Review & send",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "outreach",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.18-hand-touch",
+  "version": "v5.18-hand-touch",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/sequences",
+    "/outreach"
+  ],
+  "summary": "Add a step you send yourself and work it from Review & send.",
+  "learned": [
+    "The three steps you send yourself",
+    "Where the card is when it is due",
+    "What Copy, Open WhatsApp and Mark sent do",
+    "Where the old My Day task went"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "In a sequence, the Add step menu has WhatsApp, iMessage and Video pitch under Tasks for you. Each is a step like any other, with its own wait after the step before it. Write the message in the step, with variables such as first name and company; for a video pitch, write your talking points and the message that goes with the video.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/outreach",
+      "text": "When the step is due for someone in a campaign you review, it shows on Review & send as a card, in the same list as your emails and LinkedIn steps. Open it to see their phone number and the message with their name and company filled in. You can change the words before you send.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/outreach",
+      "text": "Copy message puts the text on your clipboard. On a WhatsApp card, Open WhatsApp opens WhatsApp Web with their number and the message ready; pressing it again reuses that same tab. The CRM sends nothing itself.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/outreach",
+      "text": "When it has gone, press Mark sent. That is your word: nothing is checked. It is logged on their timeline as a WhatsApp, an iMessage or a video pitch, and the campaign moves to its next step. Skip moves on without logging anything.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "route": "/outreach",
+      "text": "Moved, not removed: the Log WhatsApp task for these campaigns is no longer on My Day; it is this card. WhatsApp tasks already open on My Day stay there until you finish them, and older sequences that send without review still use My Day. A WhatsApp or iMessage step is skipped for someone with no phone number.",
+      "action": "next"
+    }
+  ]
+}

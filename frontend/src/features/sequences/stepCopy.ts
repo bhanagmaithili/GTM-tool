@@ -1,4 +1,4 @@
-import { ClipboardList, Linkedin, Mail, MailCheck, MessageCircle, Phone, Send, type LucideIcon } from "lucide-react";
+import { ClipboardList, Linkedin, Mail, MailCheck, MessageCircle, MessageSquare, Phone, Send, Video, type LucideIcon } from "lucide-react";
 
 import type { StepIn, StepInCondition, StepInKind } from "@/shared/api/generated/model";
 import type { TagColor } from "@/shared/ui";
@@ -6,7 +6,7 @@ import type { TagColor } from "@/shared/ui";
 /** A step being edited: what's saved, plus a key that stays with it when it moves. */
 export type DraftStep = StepIn & { key: string };
 
-export type ChoiceId = "email" | "review" | "call" | "linkedin" | "connect" | "whatsapp" | "task" | "instantly";
+export type ChoiceId = "email" | "review" | "call" | "linkedin" | "connect" | "whatsapp" | "imessage" | "video_pitch" | "task" | "instantly";
 
 /** What the "+" offers: seven kinds of step in three groups. Email comes twice: on its own, or checked first. */
 export interface Choice {
@@ -34,22 +34,26 @@ export const REVIEWED_CHOICES: Choice[] = [
   { id: "call", kind: "call", label: "Call", hint: "A call on your My day and Review & send.", group: "Tasks for you", icon: Phone },
   { id: "connect", kind: "linkedin", label: "LinkedIn connect", hint: "A connection request, with a short note you check.", group: "Tasks for you", icon: Linkedin },
   { id: "linkedin", kind: "linkedin", label: "LinkedIn message", hint: "A message you check, usually once they've accepted.", group: "Tasks for you", icon: Linkedin },
-  { id: "whatsapp", kind: "whatsapp", label: "WhatsApp", hint: "A message you send from your phone, then log.", group: "Tasks for you", icon: MessageCircle },
+  { id: "whatsapp", kind: "whatsapp", label: "WhatsApp", hint: "A message you send yourself. Review & send shows it to copy, then Mark sent.", group: "Tasks for you", icon: MessageCircle },
+  { id: "imessage", kind: "imessage", label: "iMessage", hint: "A text you send from your own phone. Review & send shows it to copy, then Mark sent.", group: "Tasks for you", icon: MessageSquare },
+  { id: "video_pitch", kind: "video_pitch", label: "Video pitch", hint: "A short video you record and send yourself, with the message that goes with it.", group: "Tasks for you", icon: Video },
   { id: "task", kind: "task", label: "Other task", hint: "Anything else: research, a video, a gift.", group: "Tasks for you", icon: ClipboardList },
 ];
 
-export const KIND_ICON: Record<string, LucideIcon> = { email: Mail, call: Phone, linkedin: Linkedin, whatsapp: MessageCircle, task: ClipboardList, instantly: Send };
-export const KIND_COLOR: Record<string, TagColor> = { email: "blue", call: "green", linkedin: "purple", whatsapp: "teal", task: "gray", instantly: "orange" };
+export const KIND_ICON: Record<string, LucideIcon> = { email: Mail, call: Phone, linkedin: Linkedin, whatsapp: MessageCircle, imessage: MessageSquare, video_pitch: Video, task: ClipboardList, instantly: Send };
+export const KIND_COLOR: Record<string, TagColor> = { email: "blue", call: "green", linkedin: "purple", whatsapp: "teal", imessage: "teal", video_pitch: "orange", task: "gray", instantly: "orange" };
 /** The icon chip on a step, in the kind's tag colour. */
 export const KIND_TINT: Record<string, string> = {
   email: "bg-tag-blue-bg text-tag-blue-fg",
   call: "bg-tag-green-bg text-tag-green-fg",
   linkedin: "bg-tag-purple-bg text-tag-purple-fg",
   whatsapp: "bg-tag-teal-bg text-tag-teal-fg",
+  imessage: "bg-tag-teal-bg text-tag-teal-fg",
+  video_pitch: "bg-tag-orange-bg text-tag-orange-fg",
   task: "bg-tag-gray-bg text-tag-gray-fg",
   instantly: "bg-tag-orange-bg text-tag-orange-fg",
 };
-export const KIND_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", task: "Task", instantly: "Instantly" };
+export const KIND_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", imessage: "iMessage", video_pitch: "Video pitch", task: "Task", instantly: "Instantly" };
 
 export type Condition = NonNullable<StepInCondition>;
 
@@ -127,6 +131,8 @@ export function typeText(step: StepIn): string {
   if (step.kind === "email") return step.email_mode === "review" ? "Email you check before it sends" : "Email from your Gmail · sends on its own";
   if (step.kind === "instantly") return "Hand off to Instantly";
   if (step.kind === "whatsapp") return "WhatsApp message";
+  if (step.kind === "imessage") return "iMessage";
+  if (step.kind === "video_pitch") return "Video pitch";
   if (step.kind === "task") return "Task";
   return KIND_LABEL[step.kind];
 }
@@ -202,10 +208,12 @@ export function newStep(choice: ChoiceId, index: number, reviewed = false): Draf
     return step;
   }
   if (kind === "email") Object.assign(step, { email_mode: reviewed || choice === "review" ? "review" : "auto", subject: "", body: "" });
-  if (kind === "call" || kind === "whatsapp") step.condition = "has_phone";
+  if (kind === "call" || kind === "whatsapp" || kind === "imessage") step.condition = "has_phone";
   if (kind === "call") step.title = "Call {{first_name}}";
   if (kind === "linkedin") step.title = "Connect with {{first_name}} on LinkedIn";
   if (kind === "whatsapp") step.title = "WhatsApp {{first_name}}";
+  if (kind === "imessage") step.title = "iMessage {{first_name}}";
+  if (kind === "video_pitch") step.title = "Video pitch for {{first_name}}";
   if (kind === "task") step.title = "";
   return step;
 }
