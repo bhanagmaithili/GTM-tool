@@ -1,7 +1,7 @@
 """What's new: My Day says how many WhatsApp, iMessage and Video pitch touches wait on Review & send (14 Nov).
 
-Revision ID: 491
-Revises: 490
+Revision ID: 500
+Revises: 499
 Create Date: 2026-11-14
 
 A What's new row only. The number is a placeholder: Build renumbers on landing.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "491"
-down_revision = "490"
+revision = "500"
+down_revision = "499"
 branch_labels = None
 depends_on = None
 
