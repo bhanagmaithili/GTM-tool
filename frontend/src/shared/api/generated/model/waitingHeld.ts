@@ -13,6 +13,11 @@ import type { WaitingHeldName } from './waitingHeldName';
 export interface WaitingHeld {
   account: WaitingHeldAccount;
   contact_id: string;
+  enrollment_id: string;
+  /** The reason as it reads now. Sent back with End campaign so a stale page can't end someone whose reason changed. */
+  key: string;
+  /** not_a_fit, account_hold, campaign_off or other: what kind of reason it is, for grouping. */
+  kind: string;
   name: WaitingHeldName;
   /** Why it won't start, in the rep's words. */
   note: string;

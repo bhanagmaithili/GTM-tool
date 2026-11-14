@@ -87,6 +87,8 @@ class EnrollmentRecord(Base):
     enrolled_at: Mapped[datetime] = mapped_column(DateTime)
     # A waiting enrollment doesn't start before this (a nurture coming back).
     start_after: Mapped[datetime | None] = mapped_column(DateTime)
+    # Why it waits for start_after, set when it's made: "nurture" (a finished campaign the rep chose to bring back). None on older rows, which read as a plain start date.
+    start_reason: Mapped[str | None] = mapped_column(String(16))
     current_step: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String, default="active")
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)

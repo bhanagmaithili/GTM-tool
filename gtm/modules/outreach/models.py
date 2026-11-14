@@ -261,3 +261,14 @@ class AddressSuggestionRecord(Base):
     status: Mapped[str] = mapped_column(String(8), default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class WaitingAckRecord(Base):
+    """Keep waiting (Rakesh, 14 Nov): a rep hid one line of "Not waiting for room" until its reason changes. ``reason_key`` is the reason as it read; when the reason is different the line comes back."""
+
+    __tablename__ = "outreach_waiting_ack"
+
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    reason_key: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime)

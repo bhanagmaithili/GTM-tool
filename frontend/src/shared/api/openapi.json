@@ -46951,6 +46951,14 @@
             "title": "Sent Today",
             "type": "array"
           },
+          "starting_later": {
+            "description": "People only scheduled to start later (a start date, nothing else holding them), each with why. Shown in Upcoming, not a to-do.",
+            "items": {
+              "$ref": "#/components/schemas/StartsLater"
+            },
+            "title": "Starting Later",
+            "type": "array"
+          },
           "starts": {
             "items": {
               "$ref": "#/components/schemas/CampaignStart"
@@ -46991,7 +46999,7 @@
             "type": "array"
           },
           "waiting_held": {
-            "description": "Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep.",
+            "description": "Campaigns that haven't started for a reason other than room or a start date, each with it. The rep ends them or keeps waiting; nothing ends one for them.",
             "items": {
               "$ref": "#/components/schemas/WaitingHeld"
             },
@@ -54737,6 +54745,68 @@
         "title": "Starter",
         "type": "object"
       },
+      "StartsLater": {
+        "description": "Someone only scheduled to start later (a start date, nothing else holding them): not a to-do, shown in Upcoming.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "description": "Why they start then, in the rep's words.",
+            "title": "Note",
+            "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "contact_id",
+          "name",
+          "account",
+          "starts_on",
+          "key",
+          "note"
+        ],
+        "title": "StartsLater",
+        "type": "object"
+      },
       "StatusChange": {
         "properties": {
           "status": {
@@ -59279,6 +59349,21 @@
             "title": "Contact Id",
             "type": "string"
           },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "key": {
+            "description": "The reason as it reads now. Sent back with End campaign so a stale page can't end someone whose reason changed.",
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "not_a_fit, account_hold, campaign_off or other: what kind of reason it is, for grouping.",
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "anyOf": [
               {
@@ -59297,12 +59382,74 @@
           }
         },
         "required": [
+          "enrollment_id",
           "contact_id",
           "name",
           "account",
+          "kind",
+          "key",
           "note"
         ],
         "title": "WaitingHeld",
+        "type": "object"
+      },
+      "WaitingItem": {
+        "properties": {
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "key": {
+            "description": "The reason as the page showed it. If it reads differently now, nothing is done for this person.",
+            "maxLength": 80,
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "key"
+        ],
+        "title": "WaitingItem",
+        "type": "object"
+      },
+      "WaitingItems": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingItem"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WaitingItems",
+        "type": "object"
+      },
+      "WaitingResult": {
+        "properties": {
+          "done": {
+            "description": "How many were ended, or kept waiting.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Left alone: not this rep's, no longer waiting to start, or the reason had changed since the page was read.",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "skipped"
+        ],
+        "title": "WaitingResult",
         "type": "object"
       },
       "WaitingSummary": {
@@ -83817,6 +83964,90 @@
           }
         },
         "summary": "Skip Outreach Task",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/waiting/end": {
+      "post": {
+        "description": "End campaigns on people who haven't started, as the rep's own click (one, or a whole group after a count confirm). Anyone whose reason has changed since the page was read is left alone.",
+        "operationId": "outreach_waiting_end",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitingItems"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Waiting End",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/waiting/keep": {
+      "post": {
+        "description": "Keep waiting: hide these lines until their reason changes.",
+        "operationId": "outreach_waiting_keep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitingItems"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Waiting Keep",
         "tags": [
           "outreach"
         ]

@@ -207,7 +207,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
         StepRecord.version_id.in_({e.version_id for e, _c, _a in rows if e.version_id})).group_by(StepRecord.version_id))).all()) if rows else {}  # fmt: skip
     senders = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({e.sender_id for e, _c, _a in rows if e.sender_id})))).all()) if rows else {}
     # Why each person on this page who hasn't started hasn't, when it isn't room: the same rule as Review & send, for the page's queued rows only.
-    why = await waiting.reasons(session, utc_now_naive(), [(e.id, a.name if a else None, c.company_id, sequence.status, sequence.name, e.start_after) for e, c, a in rows if e.status == "queued"], actor.user_id)
+    why = await waiting.reasons(session, utc_now_naive(), [(e.id, a.name if a else None, c.company_id, sequence.status, sequence.name, e.start_after, e.start_reason, e.enrolled_at, e.enrolled_by) for e, c, a in rows if e.status == "queued"], actor.user_id)
     counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id, who)).items() if k in PeopleCounts.model_fields})
     moves = await _moves(session, [e for e, _c, _a in rows])
     items = []

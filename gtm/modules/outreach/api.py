@@ -6,7 +6,7 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach import waiting_actions, actions, address_finder, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
 from gtm.modules.outreach.address_schemas import AddressAnswer, AddressFinding
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
@@ -226,3 +226,15 @@ async def retry_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: C
 async def choose_outreach_draft_from(draft_id: uuid.UUID, body: FromChange, session: DbSession, actor: CurrentActor) -> DraftCard:
     """Override the From rotation picked (spec 49.6): this card, and later emails to someone with no earlier thread."""
     return await from_choice.choose(session, actor, draft_id, body.inbox_id, utc_now_naive())
+
+
+@router.post("/waiting/end", response_model=waiting_actions.WaitingResult)
+async def outreach_waiting_end(body: waiting_actions.WaitingItems, session: DbSession, actor: CurrentActor) -> waiting_actions.WaitingResult:
+    """End campaigns on people who haven't started, as the rep's own click (one, or a whole group after a count confirm). Anyone whose reason has changed since the page was read is left alone."""
+    return await waiting_actions.end(session, actor, body, utc_now_naive())
+
+
+@router.post("/waiting/keep", response_model=waiting_actions.WaitingResult)
+async def outreach_waiting_keep(body: waiting_actions.WaitingItems, session: DbSession, actor: CurrentActor) -> waiting_actions.WaitingResult:
+    """Keep waiting: hide these lines until their reason changes."""
+    return await waiting_actions.keep(session, actor, body, utc_now_naive())

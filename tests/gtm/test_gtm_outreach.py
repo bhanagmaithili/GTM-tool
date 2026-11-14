@@ -347,7 +347,7 @@ async def test_waiting_for_room_only_means_room_and_the_rest_say_why(db_session)
     queued[0].start_after = now() + timedelta(days=3)  # one is waiting for a date, not for room
     await db_session.flush()
     shown = await page.build(db_session, rep, None, None, now())
-    assert shown.waiting_for_room == 2 and [one.note for one in shown.waiting_held] == [f"Starts on {now() + timedelta(days=3):%d %b}."]
+    assert shown.waiting_for_room == 2 and shown.waiting_held == [] and [one.note for one in shown.starting_later] == [f"Starts on {now() + timedelta(days=3):%d %b}."]  # a start date is Upcoming, not a to-do
 
     await db_session.execute(text("UPDATE sequences SET status = 'paused'"))  # and with the campaign not live, nobody is waiting for room
     shown = await page.build(db_session, rep, None, None, now())

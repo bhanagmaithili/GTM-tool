@@ -149,7 +149,7 @@ async def decide_finished(session: AsyncSession, actor: Actor, task_id: uuid.UUI
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             session.add(_e(
                 id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id, enrolled_by=actor.user_id, sender_id=task.assigned_to_id or actor.user_id, enrolled_at=now, current_step=0, status="queued",
-                start_after=now + timedelta(days=REENROLL_AFTER_DAYS), timezone=capacity.timezone_for(contact, account),
+                start_after=now + timedelta(days=REENROLL_AFTER_DAYS), start_reason="nurture", timezone=capacity.timezone_for(contact, account),
             ))  # fmt: skip
     await system_tasks.close(session, now=now, status="completed", task_id=task.id)
     await session.commit()

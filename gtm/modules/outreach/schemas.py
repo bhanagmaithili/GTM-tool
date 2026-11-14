@@ -16,7 +16,7 @@ from gtm.modules.outreach.start_schemas import FinishedChoice, StartCampaign, St
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
-from gtm.modules.outreach.waiting_schemas import WaitingHeld, WaitingSummary  # noqa: F401  (re-exported)
+from gtm.modules.outreach.waiting_schemas import StartsLater, WaitingHeld, WaitingSummary  # noqa: F401  (re-exported)
 
 
 class DraftContact(BaseModel):
@@ -286,7 +286,8 @@ class ReviewPage(BaseModel):
     verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).")
     waiting_for_room: int = Field(description="People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it.")
     waiting_summary: WaitingSummary | None = Field(None, description="What the room comes to and about how long the line takes to clear.")
-    waiting_held: list[WaitingHeld] = Field(default_factory=list, description="Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep.")
+    waiting_held: list[WaitingHeld] = Field(default_factory=list, description="Campaigns that haven't started for a reason other than room or a start date, each with it. The rep ends them or keeps waiting; nothing ends one for them.")
+    starting_later: list[StartsLater] = Field(default_factory=list, description="People only scheduled to start later (a start date, nothing else holding them), each with why. Shown in Upcoming, not a to-do.")
     inbox_note: str | None = Field(None, description="Why this rep's campaign email can't go, when none of their inboxes can send.")
 
 
