@@ -26,9 +26,9 @@ import type {
 import type {
   AutomationChange,
   AutomationView,
-  Decision,
   GetLeadInboxParams,
   GetLeadRoutingParams,
+  GtmModulesIntakeSchemasDecision,
   HTTPValidationError,
   ImportRequest,
   Inbox,
@@ -736,7 +736,7 @@ export const getDecideInboundLeadUrl = (leadId: string,) => {
 }
 
 export const decideInboundLead = async (leadId: string,
-    decision: Decision, options?: RequestInit): Promise<void> => {
+    gtmModulesIntakeSchemasDecision: GtmModulesIntakeSchemasDecision, options?: RequestInit): Promise<void> => {
   
   return apiFetch<void>(getDecideInboundLeadUrl(leadId),
   {      
@@ -744,7 +744,7 @@ export const decideInboundLead = async (leadId: string,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      decision,)
+      gtmModulesIntakeSchemasDecision,)
   }
 );}
 
@@ -752,8 +752,8 @@ export const decideInboundLead = async (leadId: string,
 
 
 export const getDecideInboundLeadMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext> => {
 
 const mutationKey = ['decideInboundLead'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -765,7 +765,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideInboundLead>>, {leadId: string;data: Decision}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideInboundLead>>, {leadId: string;data: GtmModulesIntakeSchemasDecision}> = (props) => {
           const {leadId,data} = props ?? {};
 
           return  decideInboundLead(leadId,data,requestOptions)
@@ -777,18 +777,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type DecideInboundLeadMutationResult = NonNullable<Awaited<ReturnType<typeof decideInboundLead>>>
-    export type DecideInboundLeadMutationBody = Decision
+    export type DecideInboundLeadMutationBody = GtmModulesIntakeSchemasDecision
     export type DecideInboundLeadMutationError = HTTPValidationError
 
     /**
  * @summary Decide Inbound Lead
  */
 export const useDecideInboundLead = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: Decision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideInboundLead>>, TError,{leadId: string;data: GtmModulesIntakeSchemasDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof decideInboundLead>>,
         TError,
-        {leadId: string;data: Decision},
+        {leadId: string;data: GtmModulesIntakeSchemasDecision},
         TContext
       > => {
 
