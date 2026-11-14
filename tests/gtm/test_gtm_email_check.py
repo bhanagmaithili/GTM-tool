@@ -334,16 +334,14 @@ async def test_a_check_that_never_answers_gives_up_and_can_be_tried_again(db_ses
     assert await email_check.start(db_session, rep, found.id, later) is not None
 
 
-async def test_each_rep_has_a_daily_limit_an_admin_can_change(db_session):
+async def test_there_is_no_daily_limit_on_email_checks(db_session):
+    """Rakesh, 14 Nov: no caps. A stored limit from before is ignored, not obeyed."""
     rep, found = await setup(db_session, grade="A")
     await _store(db_session, rep, {"outreach": {"email_checks_per_day": 1}})
-    assert await email_views.checks_left(db_session, rep.user_id, NOW) == 1
     await check(db_session, FakeStudio(), rep, found)
-    assert await email_views.checks_left(db_session, rep.user_id, NOW) == 0
     other = await person(db_session, rep, found.company_id, "Sam")
-    with pytest.raises(Conflict, match="today's email checks"):
-        await email_check.start(db_session, rep, other, NOW)
-    assert await email_check.start(db_session, rep, other, NOW + timedelta(days=1)) is not None
+    assert await email_check.start(db_session, rep, other, NOW) is not None
+    assert not hasattr(email_views, "checks_left")
 
 
 async def test_only_their_people_and_nobody_viewing_as_someone_else_can_spend_a_check(db_session):
@@ -405,37 +403,60 @@ async def test_the_review_page_says_what_each_person_needs(db_session):
     await written(db_session, found.id)
     built = await page.build(db_session, rep, None, None, utc_now_naive())
     cards = [*built.due_today, *built.overdue, *built.upcoming]
-    assert cards and cards[0].contact.email_check.doubts and cards[0].contact.email_check.checks_left == 40
+    assert cards and cards[0].contact.email_check.doubts and "checks_left" not in cards[0].contact.email_check.model_dump()
 
 
-async def test_validate_flagged_emails_takes_the_flagged_people_only_and_50_at_a_time(db_session):
+async def test_validate_flagged_emails_takes_the_flagged_people_only(db_session):
     rep, found = await setup(db_session, email="dana@globex.com", grade="B")
     sequence = await sequence_with(db_session, rep, [email_step()])
     await enrolled(db_session, rep, sequence, found.id)
     clean = await person(db_session, rep, found.company_id, "Clean", email=f"clean.{uuid.uuid4().hex[:4]}@x.acme.com")
     await enrolled(db_session, rep, sequence, clean)
     listed = await email_check.flagged(db_session, rep, sequence, NOW)
-    assert listed.total == 1 and listed.people[0].id == found.id and "globex.com" in listed.people[0].reason and listed.most_at_once == 50
+    assert listed.total == 1 and listed.people[0].id == found.id and "globex.com" in listed.people[0].reason
 
     started = await email_check.check_flagged(db_session, rep, sequence, NOW)
-    assert (started.started, started.left_out, started.checks_left) == (1, 0, 39)
+    assert (started.started, started.batches) == (1, 1)
     # Started by the tick, within a minute. It isn't offered twice.
     assert (await email_check.flagged(db_session, rep, sequence, NOW)).total == 0
     run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.request["contact_id"].astext == str(found.id)))
     assert run.status == "queued" and run.request["mode"] == "verify_email"
 
 
-async def test_flagged_people_stop_at_the_limit_and_someone_elses_arent_listed(db_session):
+async def test_validate_flagged_checks_everyone_in_batches_of_50_and_someone_elses_arent_listed(db_session):
     rep, found = await setup(db_session, email="dana@globex.com", grade="B")
     sequence = await sequence_with(db_session, rep, [email_step()])
     await enrolled(db_session, rep, sequence, found.id)
-    second = await person(db_session, rep, found.company_id, "Sam", email="sam@globex.com")
-    await enrolled(db_session, rep, sequence, second)
+    for n in range(email_check.BATCH + 1):
+        await enrolled(db_session, rep, sequence, await person(db_session, rep, found.company_id, f"Sam{n}", email=f"sam{n}@globex.com"))
     await _store(db_session, rep, {"outreach": {"email_checks_per_day": 1}})
     stranger = await rep_actor(db_session)
     assert (await email_check.flagged(db_session, stranger, sequence, NOW)).total == 0
+    listed = await email_check.flagged(db_session, rep, sequence, NOW)
+    assert listed.total == 52 and len(listed.people) == email_check.LISTED and listed.checking == 0
+
     started = await email_check.check_flagged(db_session, rep, sequence, NOW)
-    assert (started.started, started.left_out, started.checks_left) == (1, 1, 0)
+    assert (started.started, started.batches) == (52, 2)
+    queued = (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["flagged_sequence"].astext == str(sequence)).order_by(StudioRunRecord.queued_at))).all()
+    assert [run.queued_at for run in queued].count(NOW) == 50 and queued[-1].queued_at == NOW + email_check.BATCH_EVERY
+    # The second 50 wait their turn: the tick starts only what is due.
+    studio = FakeStudio()
+    assert await runs._each(db_session, "queued", lambda row: runs._start(db_session, row, studio, NOW), due_by=NOW) == runs._BATCH
+    waiting = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.id == queued[-1].id))
+    assert waiting.status == "queued"
+
+    going = await email_check.flagged(db_session, rep, sequence, NOW)
+    assert (going.total, going.checking, going.checked, going.of) == (0, 52, 0, 52)
+    for run in queued[:10]:
+        run.status, run.ended_at = "succeeded", NOW
+    await db_session.flush()
+    going = await email_check.flagged(db_session, rep, sequence, NOW)
+    assert (going.checking, going.checked, going.of) == (42, 10, 52)
+    for run in queued[10:]:
+        run.status, run.ended_at = "no_result", NOW
+    await db_session.flush()
+    done = await email_check.flagged(db_session, rep, sequence, NOW)
+    assert (done.checking, done.checked, done.of) == (0, 0, 0)
 
 
 async def test_the_button_starts_the_check_straight_away_and_the_result_comes_back_through_the_endpoint(api, db_session, monkeypatch):

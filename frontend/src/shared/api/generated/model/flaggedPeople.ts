@@ -10,8 +10,14 @@ import type { FlaggedPerson } from './flaggedPerson';
  * Who in a campaign has an address that looks wrong and hasn't been checked lately.
  */
 export interface FlaggedPeople {
-  checks_left: number;
-  most_at_once: number;
+  /** Of the last press here, how many have come back. Only while it's still going. */
+  checked?: number;
+  /** Of the last press here, how many are still to come back. */
+  checking?: number;
+  /** How many the last press started. Only while it's still going. */
+  of?: number;
+  /** The first of them, for the list. */
   people: FlaggedPerson[];
+  /** Everyone flagged who can be checked now. There is no limit on how many. */
   total: number;
 }

@@ -590,7 +590,7 @@ export function useGetFlaggedEmails<TData = Awaited<ReturnType<typeof getFlagged
 
 
 /**
- * Validate flagged emails: the flagged people only, at most 50 at a time.
+ * Validate flagged emails: everyone flagged, with no limit, in batches of 50 behind the scenes.
  * @summary Check Flagged Emails
  */
 export const getCheckFlaggedEmailsUrl = (sequenceId: string,) => {

@@ -385,7 +385,6 @@ class OutreachSettings(BaseModel):
     bounce_min_sends: int = Field(50, ge=10, le=200, description="Sends in the last 7 days before the bounce rate can pause an inbox. Fewer than this and it is never paused for bounces.")
     new_per_day: int | None = Field(None, ge=0, le=500, description="The most new people a rep starts in a day. Empty: whatever their inboxes can carry.")
     send_now_outside_hours: bool = Field(True, description="Reps can send now outside the person's hours (spec 43.3).")
-    email_checks_per_day: int = Field(40, ge=0, le=500, description="How many emails a rep can check in a day. Each one is a MoltSets lookup.")
     late_stages: list[str] = Field(default_factory=list, description="Someone whose account has an open deal in one of these can't join a campaign.")
     alias_mailbox_cap: int = Field(40, ge=1, le=500, description="The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.")
     aliases_in_partnerships: bool = Field(False, description="Partnerships can use send-as aliases too. Off until Rakesh says.")

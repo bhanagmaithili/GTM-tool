@@ -5,7 +5,6 @@
  * OpenAPI spec version: 2
  */
 import type { EmailCheckCheckedAt } from './emailCheckCheckedAt';
-import type { EmailCheckChecksLeft } from './emailCheckChecksLeft';
 import type { EmailCheckDecision } from './emailCheckDecision';
 import type { EmailCheckGrade } from './emailCheckGrade';
 import type { EmailCheckNote } from './emailCheckNote';
@@ -18,8 +17,6 @@ export interface EmailCheck {
   /** The last check couldn't settle it, and the rep may still choose to send. Never for a bounce. */
   can_send_anyway?: boolean;
   checked_at?: EmailCheckCheckedAt;
-  /** How many checks this person has left today. */
-  checks_left?: EmailCheckChecksLeft;
   decision?: EmailCheckDecision;
   /** Why the address looks wrong, in plain words. Empty: nothing does, so no flag. */
   doubts?: string[];

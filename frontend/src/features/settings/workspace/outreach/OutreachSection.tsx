@@ -82,9 +82,6 @@ export function OutreachSection({ canEdit }: SectionProps) {
         <SettingRow label="Reps can send now outside the person's hours" description="Send now asks first when it's after hours for them. Off, it only sends now inside their hours.">
           <Switch checked={draft.send_now_outside_hours ?? true} disabled={!editable} label={draft.send_now_outside_hours === false ? "Only inside their hours" : "Outside their hours too"} onChange={(send_now_outside_hours) => patch({ send_now_outside_hours })} />
         </SettingRow>
-        <SettingRow label="Email checks a day, per rep" description="Validate email on a card. Each one is a MoltSets lookup.">
-          <Input type="number" min={0} max={500} aria-label="Email checks a day, per rep" value={draft.email_checks_per_day ?? 40} disabled={!editable} onChange={(event) => patch({ email_checks_per_day: Number(event.target.value) })} className="w-24" />
-        </SettingRow>
       </SettingsCard>
       <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={barFor(CARD_FIELDS.inboxes)}>
         <SettingRow label="Outreach domains" description="Counted as warmed: a new inbox or alias on one sends from day one, climbing the ramp to its cap. Never beacon.li." stacked>

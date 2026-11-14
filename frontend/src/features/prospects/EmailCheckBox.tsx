@@ -55,8 +55,7 @@ export function EmailCheckBox({ contactId, check, sendable, readOnly, onChanged,
     }
   };
   const validate = () => void act(() => startEmailCheck(contactId), "The check didn't start");
-  const outOfChecks = live.checks_left === 0 && live.can_check;
-  const canValidate = !readOnly && live.can_check && !outOfChecks;
+  const canValidate = !readOnly && live.can_check;
   const sendAnyway = (
     <Button size="xs" disabled={busy} onClick={() => void act(() => sendToEmailAnyway(contactId), "That didn't work")}>
       Send anyway
@@ -145,7 +144,6 @@ export function EmailCheckBox({ contactId, check, sendable, readOnly, onChanged,
 
       {live.decision === "kept_old" ? <p className="text-fg-muted">You kept this address.</p> : null}
       {live.decision === "send_anyway" ? <p className="text-fg-muted">You chose to send anyway.</p> : null}
-      {outOfChecks && !readOnly ? <p className="text-fg-muted">You've used today's email checks. You get more tomorrow.</p> : null}
     </div>
   );
 }
