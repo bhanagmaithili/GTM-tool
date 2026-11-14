@@ -1,7 +1,7 @@
 """What's new: the Tools sidebar group, and My numbers' LinkedIn tiles and outreach funnel (14 Nov).
 
-Revision ID: 508
-Revises: 507
+Revision ID: 511
+Revises: 510
 Create Date: 2026-11-14
 
 No schema change: two What's new rows only. Number and parent are placeholders for Build to renumber on landing.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "508"
-down_revision = "507"
+revision = "511"
+down_revision = "510"
 branch_labels = None
 depends_on = None
 
