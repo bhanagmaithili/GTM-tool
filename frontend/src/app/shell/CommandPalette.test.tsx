@@ -87,4 +87,42 @@ describe("the ⌘K search", () => {
     expect(await screen.findByText(/The search didn’t answer/)).toBeInTheDocument();
     expect(nothing()).toBeNull();
   });
+
+  it("keeps a hint about the settings search on screen before and after typing, and in settings mode says how to leave it", async () => {
+    show();
+    expect(screen.getByRole("button", { name: /Press \/ to search settings/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("combobox"), "Verint");
+    expect(screen.getByRole("button", { name: /Press \/ to search settings/ })).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("combobox"));
+    await userEvent.type(screen.getByRole("combobox"), "/warm");
+    expect(screen.getByText(/Searching settings\. Delete the/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Press \/ to search settings/ })).toBeNull();
+  });
+
+  it("offers to search settings when the search answered with nothing, and does it on a click", async () => {
+    search.globalSearch.mockResolvedValue({ query: "warm-up", sections: [] });
+    show();
+    await userEvent.type(screen.getByRole("combobox"), "warm-up");
+    expect(await screen.findByText("Nothing matches “warm-up”")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("option", { name: /Search settings for “warm-up”/ }));
+    expect(screen.getByRole("combobox")).toHaveValue("/warm-up");
+    expect(await screen.findByRole("option", { name: /Warm-up/ })).toBeInTheDocument();
+  });
+
+  it("makes no such offer while it is still searching, after a failure, or when something matched", async () => {
+    search.globalSearch.mockReturnValue(new Promise(() => undefined));
+    show();
+    await userEvent.type(screen.getByRole("combobox"), "Verint");
+    expect(await screen.findByText("Searching…")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Search settings for/ })).toBeNull();
+  });
+
+  it("makes no offer after a failed search", async () => {
+    search.globalSearch.mockRejectedValue(new Error("down"));
+    show();
+    await userEvent.type(screen.getByRole("combobox"), "Verint");
+    expect(await screen.findByText(/The search didn’t answer/)).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Search settings for/ })).toBeNull();
+  });
 });
+

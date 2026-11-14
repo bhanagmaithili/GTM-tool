@@ -7,6 +7,7 @@ import {
   FileText,
   Moon,
   Repeat,
+  Search,
   Sparkles,
   Sun,
   User,
@@ -94,8 +95,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   // Searching until the answer for what's typed has arrived: while the pause after typing runs, while a request is out, and
   // after a failed one nothing is claimed either way. "Nothing matches" only follows an answer (P0, 5 Nov: it showed beside
   // "Searching…" for ten seconds).
+  const askZippy = matches("Ask Zippy dark light theme", q);
   const waiting = !slash && q.length >= 2 && (term !== q || search.isFetching);
+  // Nothing at all matched what was typed, and the server has answered: offer the settings search instead of a dead end.
+  const toSettings = (text: string) => setQuery(`/${text}`);
   const sections = !slash && term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
+
+  const offer = !slash && q !== "" && !waiting && !search.isError && !sections.length && !pages.length && !creates.length && !askZippy;
 
   return (
     <CommandDialog open={open} onOpenChange={close} label="Search and commands" shouldFilter={false}>
@@ -108,7 +114,18 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <CommandList>
         {waiting ? <CommandLoading className="px-3 py-2 text-sm text-fg-muted">Searching…</CommandLoading> : null}
         {!waiting && search.isError ? <p className="px-3 py-2 text-sm text-fg-muted">The search didn’t answer. Type again to retry.</p> : null}
-        {waiting || search.isError ? null : <CommandEmpty>{slash ? `No setting matches “${settingsQuery}”` : q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>}
+        {waiting || search.isError ? null : offer ? (
+          <p className="px-3 pt-6 pb-2 text-center text-sm text-fg-muted">{`Nothing matches “${q}”`}</p>
+        ) : (
+          <CommandEmpty>{slash ? `No setting matches “${settingsQuery}”` : q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>
+        )}
+        {offer ? (
+          <CommandGroup>
+            <CommandItem value="offer:settings" onSelect={() => toSettings(q)}>
+              <Search /> Search settings for “{q}”
+            </CommandItem>
+          </CommandGroup>
+        ) : null}
         {slash && settingHits.length ? (
           <CommandGroup heading="Settings">
             {settingHits.map((hit) => (
@@ -156,7 +173,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             ))}
           </CommandGroup>
         ) : null}
-        {!slash && matches("Ask Zippy dark light theme", q) ? (
+        {!slash && askZippy ? (
           <CommandGroup heading="Actions">
             {matches("Ask Zippy", q) ? (
               <CommandItem
@@ -177,6 +194,17 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           </CommandGroup>
         ) : null}
       </CommandList>
+      <div className="flex items-center gap-1.5 border-t border-line px-3.5 py-2 text-xs text-fg-muted">
+        {slash ? (
+          <span>
+            Searching settings. Delete the <Kbd>/</Kbd> to search everything.
+          </span>
+        ) : (
+          <button type="button" onClick={() => toSettings(q)} className="inline-flex items-center gap-1.5 rounded text-left hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            Press <Kbd>/</Kbd> to search settings
+          </button>
+        )}
+      </div>
     </CommandDialog>
   );
 }
