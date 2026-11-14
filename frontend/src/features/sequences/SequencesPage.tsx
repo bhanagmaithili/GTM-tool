@@ -1,5 +1,5 @@
 import { DesignationFilter } from "@/features/people/DesignationFilter";
-import { blankDesignation, designationParams, type DesignationValue } from "@/features/people/designation";
+import { blankDesignation, designationParams } from "@/features/people/designation";
 import { Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -68,7 +68,7 @@ export default function SequencesPage() {
   const now = useNow();
   const { scope, setScope, query, setQuery } = useListFilters();
   const [creating, setCreating] = useState<string | null>(null);
-  const [designation, setDesignation] = useState<DesignationValue>(blankDesignation);
+  const [designation, setDesignation] = useState(blankDesignation);
   const sequences = useListSequences({ scope, ...designationParams(designation) });
   const templates = useListSequenceTemplates({ query: { staleTime: Infinity } });
   const needle = query.trim().toLowerCase();

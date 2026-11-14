@@ -16,9 +16,7 @@ const empty: AccountListState = {
   journey: [],
   hq: [],
   channel: [],
-  designation: [],
   designation_contains: "",
-  industry: [],
   industry_contains: "",
   q: "",
   broad: false,
@@ -79,15 +77,15 @@ describe("what a saved view keeps", () => {
 
 describe("designation", () => {
   it("goes to the list as the picked titles and the words rule, and counts as one filter", () => {
-    const query = toQuery({ ...empty, designation: ["VP Sales"], designation_contains: "vice president" });
-    expect(query).toMatchObject({ designation: ["VP Sales"], designation_contains: "vice president" });
+    const query = toQuery({ ...empty, designation_contains: "vice president" });
+    expect(query).toMatchObject({ designation_contains: "vice president" });
     expect(toQuery(empty)).not.toHaveProperty("designation_contains");
   });
 });
 
 describe("industry", () => {
   it("goes to the list as the picked industries and the words rule", () => {
-    expect(toQuery({ ...empty, industry: ["Software"], industry_contains: "bank" })).toMatchObject({ industry: ["Software"], industry_contains: "bank" });
+    expect(toQuery({ ...empty, industry_contains: "bank" })).toMatchObject({ industry_contains: "bank" });
     expect(toQuery(empty)).not.toHaveProperty("industry_contains");
   });
 });

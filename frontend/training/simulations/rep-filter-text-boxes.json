@@ -1,0 +1,40 @@
+{
+  "id": "rep-filter-text-boxes",
+  "title": "Designation and Industry are text boxes",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.15-text-boxes",
+  "version": "v5.15-text-boxes",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/prospects",
+    "/accounts"
+  ],
+  "summary": "Designation and Industry are plain text boxes: type words, press Enter, and the list narrows to what contains them.",
+  "learned": [
+    "Type words in the box",
+    "Press Enter to apply",
+    "Clear with the x"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "The Designation and Industry filters are now a text box each, not a pick list. Type words such as vice president, press Enter, and the list narrows to titles that contain them. VP and SVP count as vice president.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The active filter shows as a chip such as Designation contains vice president. There is no list of titles and no Select all; click the x on the chip to clear it.",
+      "action": "next"
+    }
+  ]
+}

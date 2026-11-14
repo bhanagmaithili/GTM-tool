@@ -118,7 +118,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <MultiSelect label="Status" options={[...filterOptions(options?.statuses), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="Buying role" options={ROLES} value={state.role} onChange={(role) => update({ role })} />
       {marketing ? null : lastCall}
-      <DesignationFilter value={{ titles: state.designation, contains: state.designation_contains }} onChange={(value) => update({ designation: value.titles, designation_contains: value.contains })} />
+      <DesignationFilter value={state.designation_contains} onChange={(designation_contains) => update({ designation_contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       {origin}

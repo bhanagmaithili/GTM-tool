@@ -82,8 +82,8 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <MultiSelect label="Status" options={[...coloured(options?.statuses, statusColor), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="Intent" options={AGENT_INTENTS} value={state.agent_intent} onChange={(agent_intent) => update({ agent_intent })} />
       <SelectChip label="Last touch" options={touches} value={state.touched} onChange={(touched) => update({ touched: touched as AccountListState["touched"] })} />
-      <IndustryFilter value={{ titles: state.industry, contains: state.industry_contains }} onChange={(value) => update({ industry: value.titles, industry_contains: value.contains })} />
-      <DesignationFilter value={{ titles: state.designation, contains: state.designation_contains }} onChange={(value) => update({ designation: value.titles, designation_contains: value.contains })} />
+      <IndustryFilter value={state.industry_contains} onChange={(industry_contains) => update({ industry_contains })} />
+      <DesignationFilter value={state.designation_contains} onChange={(designation_contains) => update({ designation_contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       {showFit ? fit : null}
