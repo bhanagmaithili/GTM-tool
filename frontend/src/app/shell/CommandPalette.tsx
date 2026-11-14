@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 
 import { globalSearch } from "@/shared/api/legacy";
 import { useDebounced } from "@/shared/lib/useDebounced";
+import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
 import { useWorkingIn } from "@/shared/session/workspace";
 import { useTheme } from "@/shared/session/theme";
@@ -88,7 +89,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const openSections = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
   const dataSettings = useDataSettings(openSections, slash);
   const settingHits = slash && me ? searchSettings(openSections, settingsQuery, 30, dataSettings, Boolean(me.is_admin && !me.view_only)) : [];
-  const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
+  const visible = navFor((capability) => meCan(me, capability), workspace);
   const pages = slash ? [] : [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = slash ? [] : createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   // Searching until the answer for what's typed has arrived: while the pause after typing runs, while a request is out, and

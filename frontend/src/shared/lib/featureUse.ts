@@ -20,6 +20,7 @@ const ROUTES: [RegExp, FeatureOpenedFeature][] = [
   [/^\/inbox/, "inbox"],
   [/^\/sequences/, "sequences"],
   [/^\/sales-analytics/, "analytics"],
+  [/^\/sales-review/, "analytics"],
   [/^\/plan/, "plan"],
   [/^\/marketing-inbound/, "marketing"],
   [/^\/data-room/, "data_room"],

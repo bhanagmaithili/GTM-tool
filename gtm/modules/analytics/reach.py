@@ -48,6 +48,7 @@ class Work:
     accepted: int = 0
     reached: set[uuid.UUID] = field(default_factory=set)
     responded: set[uuid.UUID] = field(default_factory=set)
+    email_replied: set[uuid.UUID] = field(default_factory=set)
     events: list[Event] = field(default_factory=list)
 
 
@@ -167,4 +168,6 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
                     by_rep[rep].reached.add(row.contact_id)
         elif row.contact_id in known and (kind == "reply" or mail.received(row)):
             person = known[row.contact_id]
-            by_rep[mail.reply_rep(row, index) or person.sdr or person.ae].responded.add(row.contact_id)
+            replier = by_rep[mail.reply_rep(row, index) or person.sdr or person.ae]
+            replier.responded.add(row.contact_id)
+            replier.email_replied.add(row.contact_id)

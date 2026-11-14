@@ -45,7 +45,7 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
     work = reach.by_rep.get(member.id) or reach_rules.Work()
     one = [(member.id, member.role)]
     return RepActivity(
-        id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), positive=reach.positive(work.responded),
+        id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), email_replies=len(work.email_replied), positive=reach.positive(work.responded),
         negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, accepted=work.accepted,
         meetings=meetings[member.id], new_meetings=steps.new_for(items, "meeting", window, member.id, member.role), booked=steps.count(items, "meeting", window, one), demos=steps.count(items, "demo_done", window, one),
         qualified=steps.count(items, "qualified", window, one), overdue=overdue[member.id], drafts=waiting[member.id],
