@@ -209,6 +209,7 @@ class RepActivity(BaseModel):
     role: str
     reached: int
     responded: int
+    email_replies: int = 0
     positive: int
     negative: int
     calls: int

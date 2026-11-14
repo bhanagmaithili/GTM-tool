@@ -53,6 +53,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("manage_users", "Manage teammates", "Add teammates, change their role and deactivate them. Only admins make admins.", "Team"),
     Permission("view_team_scorecards", "See everyone's scorecard", "Read every person's sales-plan points and attainment, and get alerts that quote them.",
                "Team", ("marketing_head",)),
+    Permission("view_sales_review", "See the weekly sales review", "Open the Weekly Sales Review: every rep's week, the deals most likely to close and how fast the pipeline moves. "
+               "Admins and the Head of Sales have it.", "Team"),
     Permission("manage_plan", "Run the sales plan", "Change the plan's numbers and who it covers, mark any first meeting, set the CEO's part in a deal.",
                "Team"),
     Permission("manage_alerts", "Set alert rules", "Turn alert rules on and choose who hears and who it goes to next.", "Team"),
