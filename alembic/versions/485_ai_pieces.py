@@ -30,7 +30,8 @@ _REP = (
     "about the person and their company. Up to 3 in a step. Write with AI uses them too when you ask for something about each prospect, and tells you "
     "which parts are fixed. In Preview, pick a real prospect and press Write it to see the pieces filled for them. If nothing credible is known for "
     "someone, their message is held for you on Review & send with the gap showing and a note; write the sentence or delete it. Nothing is sent with a "
-    "gap. AI pieces are written once an admin has switched them on; until then every message from such a step is held for you to finish."
+    "gap: from now on a message with anything left in double braces, an unwritten AI piece or a variable that was blank for them, cannot be approved "
+    "until you write or delete it. AI pieces are written once an admin has switched them on; until then every message from such a step is held for you to finish."
 )
 _ADMIN = _REP + (
     " The switches are the jobs template_pieces (Sales) and partner.template_pieces (Partnerships) in Settings > Agents & Workflows: both ship off, with "
