@@ -57,6 +57,9 @@ import type {
   SequenceSummary,
   StatusChange,
   Template,
+  TemplateAsk,
+  TemplateDraft,
+  TemplateWriterState,
   TestSent,
   ToneChange
 } from '.././model';
@@ -1372,6 +1375,208 @@ export const useResumeMailbox = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Whether "Write with AI" can be used in the step editor, and the variables a template can hold.
+ * @summary Get Template Writer
+ */
+export const getGetTemplateWriterUrl = () => {
+
+
+  
+
+  return `/api/v2/sequences/template-writer`
+}
+
+export const getTemplateWriter = async ( options?: RequestInit): Promise<TemplateWriterState> => {
+  
+  return apiFetch<TemplateWriterState>(getGetTemplateWriterUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTemplateWriterQueryKey = () => {
+    return [
+    `/api/v2/sequences/template-writer`
+    ] as const;
+    }
+
+    
+export const getGetTemplateWriterQueryOptions = <TData = Awaited<ReturnType<typeof getTemplateWriter>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTemplateWriterQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplateWriter>>> = ({ signal }) => getTemplateWriter({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTemplateWriterQueryResult = NonNullable<Awaited<ReturnType<typeof getTemplateWriter>>>
+export type GetTemplateWriterQueryError = unknown
+
+
+export function useGetTemplateWriter<TData = Awaited<ReturnType<typeof getTemplateWriter>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateWriter>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateWriter>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateWriter<TData = Awaited<ReturnType<typeof getTemplateWriter>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateWriter>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateWriter>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateWriter<TData = Awaited<ReturnType<typeof getTemplateWriter>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Template Writer
+ */
+
+export function useGetTemplateWriter<TData = Awaited<ReturnType<typeof getTemplateWriter>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateWriter>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTemplateWriterQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Where a template the writer was asked for stands: writing, written, or why not.
+ * @summary Read Written Template
+ */
+export const getReadWrittenTemplateUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/template-writer/${draftId}`
+}
+
+export const readWrittenTemplate = async (draftId: string, options?: RequestInit): Promise<TemplateDraft> => {
+  
+  return apiFetch<TemplateDraft>(getReadWrittenTemplateUrl(draftId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getReadWrittenTemplateQueryKey = (draftId?: string,) => {
+    return [
+    `/api/v2/sequences/template-writer/${draftId}`
+    ] as const;
+    }
+
+    
+export const getReadWrittenTemplateQueryOptions = <TData = Awaited<ReturnType<typeof readWrittenTemplate>>, TError = HTTPValidationError>(draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadWrittenTemplateQueryKey(draftId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readWrittenTemplate>>> = ({ signal }) => readWrittenTemplate(draftId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(draftId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReadWrittenTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof readWrittenTemplate>>>
+export type ReadWrittenTemplateQueryError = HTTPValidationError
+
+
+export function useReadWrittenTemplate<TData = Awaited<ReturnType<typeof readWrittenTemplate>>, TError = HTTPValidationError>(
+ draftId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readWrittenTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof readWrittenTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadWrittenTemplate<TData = Awaited<ReturnType<typeof readWrittenTemplate>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readWrittenTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof readWrittenTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadWrittenTemplate<TData = Awaited<ReturnType<typeof readWrittenTemplate>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read Written Template
+ */
+
+export function useReadWrittenTemplate<TData = Awaited<ReturnType<typeof readWrittenTemplate>>, TError = HTTPValidationError>(
+ draftId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readWrittenTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReadWrittenTemplateQueryOptions(draftId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary List Sequence Templates
  */
 export const getListSequenceTemplatesUrl = () => {
@@ -2866,6 +3071,79 @@ export const useSetSequenceStatus = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSetSequenceStatusMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask the template writer for a step's words from the rep's description. Nothing is saved to the sequence.
+ * @summary Write Template
+ */
+export const getWriteTemplateUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/sequences/${sequenceId}/template-writer`
+}
+
+export const writeTemplate = async (sequenceId: string,
+    templateAsk: TemplateAsk, options?: RequestInit): Promise<TemplateDraft> => {
+  
+  return apiFetch<TemplateDraft>(getWriteTemplateUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      templateAsk,)
+  }
+);}
+
+
+
+
+export const getWriteTemplateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeTemplate>>, TError,{sequenceId: string;data: TemplateAsk}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeTemplate>>, TError,{sequenceId: string;data: TemplateAsk}, TContext> => {
+
+const mutationKey = ['writeTemplate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeTemplate>>, {sequenceId: string;data: TemplateAsk}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  writeTemplate(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof writeTemplate>>>
+    export type WriteTemplateMutationBody = TemplateAsk
+    export type WriteTemplateMutationError = HTTPValidationError
+
+    /**
+ * @summary Write Template
+ */
+export const useWriteTemplate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeTemplate>>, TError,{sequenceId: string;data: TemplateAsk}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeTemplate>>,
+        TError,
+        {sequenceId: string;data: TemplateAsk},
+        TContext
+      > => {
+
+      const mutationOptions = getWriteTemplateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
