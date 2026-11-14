@@ -1,7 +1,7 @@
 """How the model read a reply: enrollments.reply_outcome (14 Nov).
 
-Revision ID: 487
-Revises: 486
+Revision ID: 494
+Revises: 493
 Create Date: 2026-11-14
 
 One nullable column, empty for every row. It is filled only when the reply tone read (outreach/reply_tone.py) is switched on and reads a new reply; nothing
@@ -10,8 +10,8 @@ is backfilled by this migration. A rep's own reply_tone outranks it, and the cam
 import sqlalchemy as sa
 from alembic import op
 
-revision = "487"
-down_revision = "486"
+revision = "494"
+down_revision = "493"
 branch_labels = None
 depends_on = None
 
