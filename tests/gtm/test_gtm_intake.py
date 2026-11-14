@@ -164,3 +164,16 @@ async def test_an_imported_lead_with_no_form_or_channel_is_stored_and_its_histor
     assert result.pending == 1 and not result.errors
     events = await activity.history(db_session, result.ids[0])
     assert [event.kind for event in events] == ["arrived"] and events[0].summary == "Arrived from an imported list"
+
+
+async def test_wording_a_history_line_can_fail_too_and_the_lead_is_still_saved(db_session, monkeypatch):
+    from gtm.modules.intake import service
+    from gtm.modules.intake.schemas import LeadIn
+
+    def broken(record):
+        raise TypeError("cannot word this")
+
+    monkeypatch.setattr(service, "_origin", broken)
+    admin = await make_user(db_session, role="admin")
+    result = await service.receive(db_session, [LeadIn(email="cy@northwind.example", name="Cy Foe", company="Northwind")], imported_by=admin)
+    assert result.pending == 1 and len(result.ids) == 1
