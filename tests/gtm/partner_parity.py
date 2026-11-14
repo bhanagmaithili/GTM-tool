@@ -11,7 +11,7 @@ from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from tests.gtm.factories import make_account
 from tests.gtm.test_gtm_outreach import email_step, enrolled, person, rep_actor, sequence_with
-from tests.gtm.test_gtm_partner_outreach import _partner_company, _partner_rep
+from tests.gtm.test_gtm_partner_outreach import _grant, _partner_company
 
 
 @dataclass
@@ -23,8 +23,10 @@ class Side:
     enrollment: EnrollmentRecord
 
 
-async def partner_rep(session, **kwargs) -> Actor:
-    return await _partner_rep(session)
+async def partner_rep(session, *, inboxes: int = 2) -> Actor:
+    rep = await rep_actor(session, inboxes=inboxes)
+    await _grant(session, rep.user_id)
+    return Actor(user_id=rep.user_id, email=rep.email, name="Shahruk", role="ae", capabilities=frozenset({workspace.CAPABILITY}))
 
 
 async def partner_side(session, rep: Actor, name: str = "Pia", *, steps: list[StepIn] | None = None, company: uuid.UUID | None = None, enroll: bool = True, **who) -> Side:
