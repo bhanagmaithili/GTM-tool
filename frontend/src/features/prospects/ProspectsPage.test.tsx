@@ -11,7 +11,7 @@ import { ProspectsPage } from "./ProspectsPage";
 
 const TOTAL = 120;
 const listed = vi.fn();
-const session = vi.hoisted(() => ({ role: "admin", grouped: false }));
+const session = vi.hoisted(() => ({ role: "admin", grouped: false, group: null as string | null }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/prospects/prospects")>()),
@@ -27,7 +27,16 @@ vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => 
 vi.mock("@/shared/lib/csv", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/shared/lib/csv")>()), downloadCsv: vi.fn().mockResolvedValue(false) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/shared/session/me", () => ({ useCan: () => false, useMe: () => ({ data: { id: "u1", name: "Ada", role: session.role, is_admin: true, capabilities: [], flags: [] } }) }));
-vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(key: string, fallback: T) => [key === "prospects.group_by_account" ? session.grouped : fallback, () => undefined, true] }));
+vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(key: string, fallback: T) => [key === "prospects.group_by_account" ? session.grouped : key === "prospects.group" ? session.group : fallback, () => undefined, true] }));
+
+vi.mock("@/features/accounts/AccountsPage", () => ({
+  AccountsPage: ({ inProspects }: { inProspects?: { title: string; groupSwitch: React.ReactNode } }) => (
+    <div>
+      <h1>{inProspects?.title}</h1>
+      {inProspects?.groupSwitch}
+    </div>
+  ),
+}));
 
 function open(at: string) {
   render(
@@ -45,6 +54,17 @@ describe("ProspectsPage", () => {
   afterEach(() => {
     session.role = "admin";
     session.grouped = false;
+    session.group = null;
+  });
+
+  it("shows the Accounts list, under the Prospects title and with the Group switch, when Group is Accounts", () => {
+    session.group = "accounts";
+    listed.mockClear();
+    open("/prospects");
+    expect(screen.getByRole("heading", { name: "Prospects" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Accounts" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "By account" })).toBeInTheDocument();
+    expect(listed).not.toHaveBeenCalled();
   });
 
   it.each(["ceo", "sales_head", "admin", "ae", "sdr", "marketing"])("offers By account to a %s", (role) => {

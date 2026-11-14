@@ -1,0 +1,37 @@
+{
+  "id": "admin-prospects-accounts-tab",
+  "title": "Accounts on the Prospects page",
+  "personas": [
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "14 Nov"
+  ],
+  "release": "v5.13-accts-tab",
+  "version": "v5.13-accts-tab",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Prospects has a third way to look: Group by Accounts, the Accounts list with all its filters, checkboxes and actions, including Add to sequence.",
+  "learned": [
+    "Group by Accounts on Prospects",
+    "Same filters and actions as the Accounts page",
+    "People and By account are unchanged"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "On Prospects, use the Group switch and pick Accounts. The list becomes accounts, with the same filters (including Designation and Industry), checkboxes and bulk actions as the Accounts page.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Filter accounts, filter people by designation, select accounts and use Add to sequence: it adds the people at those accounts, with the same checks and reasons as before. Switch back to People or By account any time; each keeps its own filters.",
+      "action": "next"
+    }
+  ]
+}

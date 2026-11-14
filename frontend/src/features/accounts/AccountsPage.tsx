@@ -2,7 +2,7 @@ import { DrillFilterChip } from "@/features/analytics/journey/DrillFilterChip";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
 import { BarChart3, Building2, Download } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
@@ -53,12 +53,13 @@ const COLUMN_FOR_SORT: Partial<Record<ListAccountsSort, { id: string; desc: bool
 
 const FIVE_MINUTES = 5 * 60_000;
 
-export function AccountsPage() {
+/** The Accounts list. Inside Prospects (Group: Accounts) it keeps its filters under a URL prefix and takes the page's title and Group switch. */
+export function AccountsPage({ inProspects }: { inProspects?: { title: string; groupSwitch: ReactNode } } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: me } = useMe();
   const isRep = me?.role === "ae" || me?.role === "sdr";
-  const { state, update, query, filters, hasFilters } = useAccountListState({ defaultMine: isRep });
+  const { state, update, query, filters, hasFilters } = useAccountListState({ defaultMine: isRep, prefix: inProspects ? "a_" : undefined });
   const persona = accountsPersona(me?.role);
   const canSales = useCan("review_sales_sourcing");
   const canPartner = useCan("review_partner_sourcing");
@@ -156,7 +157,7 @@ export function AccountsPage() {
             <Building2 />
           </IconMark>
         }
-        title="Accounts"
+        title={inProspects?.title ?? "Accounts"}
         meta={accounts.data ? formatNumber(total) : undefined}
         actions={
           <>
@@ -196,6 +197,7 @@ export function AccountsPage() {
         update={update}
         actions={
           <div className="flex items-center gap-1">
+            {inProspects?.groupSwitch}
             <ColumnChooser columns={resolved} onChange={setLayout} />
             <SortMenu options={ACCOUNT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />
           </div>
