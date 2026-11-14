@@ -1,7 +1,7 @@
 """Rep tags belong to a workspace, and What's new for Partnerships' tags and account filters (14 Nov, partnerships end-to-end, group D).
 
-Revision ID: 523
-Revises: 508
+Revision ID: 518
+Revises: 517
 Create Date: 2026-11-14
 
 rep_tags.workspace: 'sales' for every tag that exists, so Sales sees exactly what it saw. A tag made while working in Partnerships is a
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "523"
-down_revision = "508"
+revision = "518"
+down_revision = "517"
 branch_labels = None
 depends_on = None
 
