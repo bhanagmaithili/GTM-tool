@@ -153,3 +153,14 @@ async def test_a_history_line_that_cannot_be_written_never_loses_a_lead_or_a_dec
     decided = await api.post(f"/api/v2/intake/leads/{lead['id']}/decision", json={"status": "rejected", "reason": "Spam"}, headers=bearer(admin))
     assert decided.status_code == 204
     assert (await api.get("/api/v2/intake/leads", params={"status": "rejected"}, headers=bearer(admin))).json()["total"] == 1
+
+
+async def test_an_imported_lead_with_no_form_or_channel_is_stored_and_its_history_still_says_where_it_came_from(db_session):
+    from gtm.modules.intake import activity, service
+    from gtm.modules.intake.schemas import LeadIn
+
+    admin = await make_user(db_session, role="admin")
+    result = await service.receive(db_session, [LeadIn(email="cy@northwind.example", name="Cy Foe", company="Northwind")], imported_by=admin)
+    assert result.pending == 1 and not result.errors
+    events = await activity.history(db_session, result.ids[0])
+    assert [event.kind for event in events] == ["arrived"] and events[0].summary == "Arrived from an imported list"

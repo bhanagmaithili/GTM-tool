@@ -123,7 +123,8 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         )  # fmt: skip
         session.add(record)
         await session.flush()
-        where = f"{'the list ' + record.form if record.source == 'import' else 'the form ' + record.form if record.form else 'a sender'}" + (f" ({record.channel})" if record.channel else "")
+        origin = f"the list {record.form}" if record.source == "import" and record.form else "an imported list" if record.source == "import" else f"the form {record.form}" if record.form else "a sender"
+        where = origin + (f" ({record.channel})" if record.channel else "")
         await activity.record(session, record.id, "arrived", f"Arrived from {where}" + (", kept aside as a test" if test else ""), detail={"source": record.source, "channel": record.channel, "form": record.form})
         result.ids.append(record.id)
         if test:
