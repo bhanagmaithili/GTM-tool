@@ -82,14 +82,15 @@ async def _planned(session: AsyncSession, sequence_id: uuid.UUID, fields: list[s
 
     ids = await _missing_ids(session, sequence_id, fields)
     needs = [NEEDS[name] for name in fields]
-    return await tool.plan(session, [Entry(contact_id=one, needs=list(needs)) for one in ids], now, phone_budget=await tool.phone_budget(session, now))
+    return await tool.plan(session, [Entry(contact_id=one, needs=list(needs)) for one in ids], now, phone_budget=await tool.phone_budget(session, now), no_holds=True)
 
 
 async def _split(session: AsyncSession, rows: list[Any], fields: list[str], try_again: bool, now: datetime) -> tuple[list[Any], dict[uuid.UUID, claims.Standing]]:
-    """Of the people the enricher would ask, those left out because someone is on them, they were looked up lately, or the providers already said no. Nothing is charged for those."""
+    """Of the people the enricher would ask, only those someone is on right now are left out (nobody is asked twice at once). An admin's click holds nobody back for a recent
+    or not-found answer (R22, 14 Nov); ``try_again`` is kept for older clients and changes nothing."""
     asked = [row for row in rows if row.verdict == "asked"]
     held = await claims.standing(session, [row.entry.contact_id for row in asked], fields, now)
-    left_out = {one: why for one, why in held.items() if why.kind == claims.RUNNING or not try_again}
+    left_out = {one: why for one, why in held.items() if why.kind == claims.RUNNING}
     return [row for row in asked if row.entry.contact_id not in left_out], left_out
 
 
@@ -104,7 +105,7 @@ async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fiel
     for row in rows:
         if row.verdict != "asked":
             why[row.verdict.replace("not asked: ", "")] = why.get(row.verdict.replace("not asked: ", ""), 0) + 1
-    for kind, words in ((claims.RUNNING, "being looked up now by someone"), ("recent", "looked up in the last 24 hours"), ("not_found", "tried lately, nothing found (Try again anyway to ask again)")):
+    for kind, words in ((claims.RUNNING, "being looked up now by someone"),):
         n = sum(1 for one in left_out.values() if one.kind == kind)
         if n:
             why[words] = n
@@ -131,12 +132,12 @@ async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fie
         raise Unprocessable("The prospecting workflow isn't ready right now, so nothing can be looked up.")
     rows, _left = await _split(session, await _planned(session, sequence_id, fields, now), fields, try_again, now)
     if not rows:
-        raise Unprocessable("Nobody here can be looked up for that right now: they are already being looked up, were looked up lately, or were tried with nothing found. Try again anyway asks again for the ones tried.")
+        raise Unprocessable("Nobody here can be looked up for that right now: everyone who could be is already being looked up by someone.")
     job = uuid.uuid4().hex
     # The claim is per person: only those this press wins are asked, so two admins at once never ask the same person twice.
     from gtm.modules.prospect_runs import missing_notice
 
-    won = set(await claims.claim(session, [row.entry.contact_id for row in rows], job_id=job, sequence_id=sequence_id, by_id=actor.user_id, by_name=actor.name, fields=fields, forced=try_again, now=now))
+    won = set(await claims.claim(session, [row.entry.contact_id for row in rows], job_id=job, sequence_id=sequence_id, by_id=actor.user_id, by_name=actor.name, fields=fields, forced=True, now=now))
     await missing_notice.resolve(session, sequence_id, now)  # an admin is on it: the notices for this campaign close
     await session.commit()
     rows = [row for row in rows if row.entry.contact_id in won]
@@ -144,7 +145,7 @@ async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fie
         raise Unprocessable("Someone else just started looking them up, so there is nothing left for you to ask.")
     batches = -(-len(rows) // BATCH)
     present = await counts(session, actor, sequence_id)
-    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": actor.name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin}
+    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": actor.name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin, "no_holds": True}
     background.add_task(_run, [row.entry for row in rows], tag, actor.email, sum(row.credits for row in rows))
     return ReEnrichStarted(job_id=job, asked=len(rows), batches=batches)
 

@@ -23,7 +23,6 @@ const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n
 export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string; picked: Missing; onPick: (value: Missing) => void }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [again, setAgain] = useState(false);
   const counts = useGetMissingData(sequenceId);
   const progress = useGetReEnrich(sequenceId, { query: { refetchInterval: (query) => (query.state.data?.running ? 15_000 : false) } });
   const plan = usePlanReEnrich();
@@ -60,7 +59,7 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
           open={open}
           onOpenChange={(next) => {
             setOpen(next);
-            if (next) plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: again } });
+            if (next) plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: false } });
           }}
         >
           <PopoverTrigger asChild>
@@ -79,7 +78,7 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
                 </p>
                 <ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
                   <li>{plural(asked.phones, "phone", "phones")} · {plural(asked.linkedins, "LinkedIn address", "LinkedIn addresses")}{asked.emails ? ` · ${plural(asked.emails, "email", "emails")} (blank)` : ""}</li>
-                  <li>Apollo: up to {formatNumber(asked.apollo_credits_worst_case)} credits at most (an estimate)</li>
+                  <li>Apollo: up to {formatNumber(asked.apollo_credits_worst_case)} credits at most, about ${formatNumber(Math.round(asked.apollo_credits_worst_case * 0.01))} (an estimate)</li>
                   {asked.not_asked ? (
                     <li>
                       {plural(asked.not_asked, "person is", "people are")} left out: {Object.entries(asked.not_asked_why ?? {}).map(([why, n]) => `${why.replace(/: not asked$/, "")} (${n})`).join("; ")}
@@ -95,26 +94,13 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
                     ))}
                   </ul>
                 ) : null}
-                {asked.recent || asked.not_found ? (
-                  <label className="flex items-center gap-2 text-xs text-fg">
-                    <input
-                      type="checkbox"
-                      checked={again}
-                      onChange={(event) => {
-                        setAgain(event.target.checked);
-                        plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: event.target.checked } });
-                      }}
-                    />
-                    Try again anyway (asks the providers again, and spends credits)
-                  </label>
-                ) : null}
                 {!asked.apollo_on ? <p className="text-xs text-danger">Apollo is switched off in Settings, so this can't run yet.</p> : null}
                 {!asked.studio_ready ? <p className="text-xs text-danger">The prospecting workflow isn't ready right now.</p> : null}
                 <Button
                   size="sm"
                   variant="primary"
                   disabled={!asked.asked || !asked.apollo_on || !asked.studio_ready || start.isPending}
-                  onClick={() => start.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: again } }, { onSettled: refresh })}
+                  onClick={() => start.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: false } }, { onSettled: refresh })}
                 >
                   Look up {asked.asked}
                 </Button>

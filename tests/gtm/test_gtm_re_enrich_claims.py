@@ -37,9 +37,9 @@ async def test_a_second_admin_skips_people_already_claimed_and_is_charged_nothin
     await _ready(db_session, monkeypatch)
     first, second = await _admin(db_session), await _admin(db_session)
     started = await re_enrich.start(db_session, first, sequence, ["phone", "linkedin"], now(), _Background())
-    assert started.asked == 2
+    assert started.asked == 3
     shown = await re_enrich.plan(db_session, second, sequence, ["phone", "linkedin"], now())
-    assert (shown.asked, shown.running, shown.apollo_credits_worst_case) == (0, 2, 0) and shown.last_by == first.name
+    assert (shown.asked, shown.running, shown.apollo_credits_worst_case) == (0, 3, 0) and shown.last_by == first.name
     assert any("being looked up now by Ann Admin" in line for line in shown.skipped)
     with pytest.raises(Unprocessable, match="already being looked up"):
         await re_enrich.start(db_session, second, sequence, ["phone", "linkedin"], now(), _Background())
@@ -48,39 +48,22 @@ async def test_a_second_admin_skips_people_already_claimed_and_is_charged_nothin
         await re_enrich.start(db_session, second, sequence, ["phone", "linkedin"], now(), _Background(), try_again=True)
 
 
-async def test_someone_looked_up_lately_or_tried_with_nothing_found_is_skipped_until_try_again_anyway(db_session, monkeypatch):
+async def test_nobody_is_held_back_for_a_recent_or_not_found_answer_only_for_a_lookup_running_now(db_session, monkeypatch):
+    """R22 (14 Nov): an admin's click asks everyone selected again; the one hold left is someone being looked up right now."""
     rep, sequence, ids = await _campaign(db_session)
     await _ready(db_session, monkeypatch)
     admin = await _admin(db_session)
     task = _Background()
     await re_enrich.start(db_session, admin, sequence, ["phone", "linkedin"], now(), task)
     job = task.tasks[0][1][1]["job_id"]
-    # The job ends with a LinkedIn found for one and nothing found for the other.
     (await db_session.get(ProspectRecord, ids["no_linkedin"])).linkedin_url = "https://www.linkedin.com/in/found"
     await db_session.commit()
-    assert await claims.finish(db_session, job, now()) == 2
+    assert await claims.finish(db_session, job, now()) == 3
+    # An hour later: the one found is no longer missing; the two still missing something are asked again, with no "recent" or "tried, not found" hold.
     shown = await re_enrich.plan(db_session, admin, sequence, ["phone", "linkedin"], now() + timedelta(hours=1))
-    assert (shown.people, shown.asked, shown.running, shown.recent, shown.not_found) == (2, 0, 0, 0, 1)  # the one found is no longer missing; the analyst missing only a phone is the tool's own left-out
-    assert any("tried, not found" in line for line in shown.skipped)
-    forced = await re_enrich.plan(db_session, admin, sequence, ["phone", "linkedin"], now() + timedelta(hours=1), try_again=True)
-    assert forced.asked == 1
-    # 15 days on, nothing holds either of them back.
-    later = await re_enrich.plan(db_session, admin, sequence, ["phone", "linkedin"], now() + timedelta(days=15))
-    assert later.asked == 1
-    state = await re_enrich.status(db_session, admin, sequence, now() + timedelta(hours=1))
-    assert state.tried_not_found == 1
-
-
-async def test_someone_looked_up_in_the_last_day_for_another_field_is_skipped_as_recent(db_session, monkeypatch):
-    rep, sequence, ids = await _campaign(db_session)
-    await _ready(db_session, monkeypatch)
-    admin = await _admin(db_session)
-    when = now()
-    db_session.add(ReEnrichClaimRecord(id=uuid.uuid4(), contact_id=ids["no_linkedin"], sequence_id=sequence, job_id="old", claimed_by_name="Bo Admin", claimed_at=when, status="done", asked=["phone"], finished_at=when, found=["phone"], still_missing=[]))
-    await db_session.commit()
-    shown = await re_enrich.plan(db_session, admin, sequence, ["linkedin"], when + timedelta(hours=2))
-    assert (shown.recent, shown.asked) == (1, 1) and any("looked up by Bo Admin" in line for line in shown.skipped)
-    assert (await re_enrich.plan(db_session, admin, sequence, ["linkedin"], when + timedelta(hours=30))).recent == 0
+    assert (shown.people, shown.asked, shown.running, shown.recent, shown.not_found) == (2, 2, 0, 0, 0) and shown.skipped == []
+    again = await re_enrich.start(db_session, admin, sequence, ["phone", "linkedin"], now() + timedelta(hours=1), _Background())
+    assert again.asked == 2
 
 
 async def test_a_claim_that_never_finishes_expires_so_nobody_stays_locked(db_session):

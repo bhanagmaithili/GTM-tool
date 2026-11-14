@@ -51,12 +51,12 @@ async def test_the_people_list_filters_to_those_missing_a_phone_or_linkedin(db_s
     assert len((await views.people(db_session, rep, sequence, None, None, None, None)).items) == 4
 
 
-async def test_the_confirm_step_counts_who_is_asked_for_what_and_never_for_a_phone_below_director(db_session):
+async def test_the_confirm_step_counts_who_is_asked_for_what_and_asks_a_phone_below_director_too(db_session):
     rep, sequence, ids = await _campaign(db_session)
     admin = await _admin(db_session)
     shown = await re_enrich.plan(db_session, admin, sequence, ["phone", "linkedin"], now())
-    assert (shown.people, shown.asked, shown.not_asked, shown.phones) == (3, 2, 1, 1)  # only the VP is asked for a phone; the analyst missing only a phone is left out
-    assert shown.linkedins == 2 and shown.apollo_credits_worst_case == 5 and shown.batches == 1 and "below Director" in (shown.note or "") and sum(shown.not_asked_why.values()) == 1
+    assert (shown.people, shown.asked, shown.not_asked, shown.phones) == (3, 3, 0, 2)  # an admin's click asks a phone below Director too (R22, 14 Nov)
+    assert shown.linkedins == 2 and shown.apollo_credits_worst_case == 10 and shown.batches == 1 and shown.note is None and shown.not_asked_why == {}
     only_phone = await re_enrich.plan(db_session, admin, sequence, ["phone"], now())
     assert only_phone.people == 2
 
@@ -96,10 +96,10 @@ async def test_start_hands_the_asked_people_to_the_existing_enricher_in_the_back
     monkeypatch.setattr(queueing, "usable_slot", usable)
     background = _Background()
     started = await re_enrich.start(db_session, admin, sequence, ["phone", "linkedin"], now(), background)
-    assert (started.asked, started.batches) == (2, 1) and len(background.tasks) == 1
+    assert (started.asked, started.batches) == (3, 1) and len(background.tasks) == 1
     _, (entries, tag, by, worst) = background.tasks[0]
-    assert sorted(entry.contact_id for entry in entries) == sorted([ids["no_linkedin"], ids["neither"]]) and by == admin.email and worst == 5
-    assert tag["sequence_id"] == str(sequence) and tag["job_phone_missing"] == 2 and tag["job_linkedin_missing"] == 2
+    assert sorted(entry.contact_id for entry in entries) == sorted(one for name, one in ids.items() if name != "both") and by == admin.email and worst == 10
+    assert tag["sequence_id"] == str(sequence) and tag["job_phone_missing"] == 2 and tag["job_linkedin_missing"] == 2 and tag["no_holds"] is True
 
     # The enricher tags the runs it queues with this: status reads them, and found is what is no longer missing.
     from gtm.modules.prospect_runs import batches

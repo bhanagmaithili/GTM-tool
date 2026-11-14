@@ -294,4 +294,7 @@ async def test_apollo_already_asked_within_30_days_is_counted_and_not_asked_agai
     assert other.verdict == "asked" and other.recent == []
     lines = tool.summary(rows, 25, await providers.load_settings(db_session))
     assert any("within 30 days (not asked again): 1 people, 3 fields; 1 of them have nothing left to ask" in line for line in lines)
+    # An admin's Re-enrich click (no_holds, R22) asks again regardless of the 30 days.
+    again = await tool.plan(db_session, [tool.Entry(found["vp_phone"])], NOW, apollo_only=True, no_holds=True)
+    assert again[0].recent == [] and again[0].verdict == "asked" and again[0].credits > 0
     assert "nothing: --apollo-only" in (await tool.availability_lines(db_session, NOW, True))[2] and "nothing: --apollo-only" not in (await tool.availability_lines(db_session, NOW))[2]
