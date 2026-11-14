@@ -1,7 +1,7 @@
 """What's new: Designation and Industry are plain text boxes (14 Nov).
 
-Revision ID: 473
-Revises: 472
+Revision ID: 492
+Revises: 491
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 472 is the train head at the time; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "473"
-down_revision = "472"
+revision = "492"
+down_revision = "491"
 branch_labels = None
 depends_on = None
 
