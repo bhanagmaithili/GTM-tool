@@ -3300,13 +3300,13 @@
             "type": "string"
           },
           "state": {
-            "description": "found: a profile to check (url). none: nothing sure turned up. limit: today's finds are used up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one.",
+            "description": "found: a profile to check (url). none: nothing sure turned up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one. nofind: the rep said they can't be found.",
             "enum": [
               "found",
               "none",
-              "limit",
               "unavailable",
-              "has_address"
+              "has_address",
+              "nofind"
             ],
             "title": "State",
             "type": "string"
@@ -3360,6 +3360,54 @@
           "company"
         ],
         "title": "AddressFinding",
+        "type": "object"
+      },
+      "AddressHint": {
+        "description": "On a card whose LinkedIn step has no address: the suggestion kept for that prospect, or that the rep said they can't be found.",
+        "properties": {
+          "not_found": {
+            "default": false,
+            "description": "The rep said they can't be found; no card asks again.",
+            "title": "Not Found",
+            "type": "boolean"
+          },
+          "suggestion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A kept suggestion waiting for Accept or Reject.",
+            "title": "Url"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "title": "AddressHint",
         "type": "object"
       },
       "AdoptionReport": {
@@ -14749,6 +14797,17 @@
                 "type": "null"
               }
             ]
+          },
+          "address_hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddressHint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step with no address: the suggestion kept for them (Accept or Reject), or that the rep said they can't be found. None when there's nothing kept."
           },
           "approved_at": {
             "anyOf": [
@@ -80342,7 +80401,7 @@
     },
     "/api/v2/outreach/drafts/{draft_id}/find-linkedin": {
       "post": {
-        "description": "The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again.",
+        "description": "The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap.",
         "operationId": "outreach_draft_find_linkedin",
         "parameters": [
           {
@@ -80379,6 +80438,50 @@
           }
         },
         "summary": "Outreach Draft Find Linkedin",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/find-linkedin/not-found": {
+      "post": {
+        "description": "The rep says they can't find this person: remembered, so no card asks again (the paste box stays).",
+        "operationId": "outreach_draft_find_linkedin_not_found",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Draft Find Linkedin Not Found",
         "tags": [
           "outreach"
         ]

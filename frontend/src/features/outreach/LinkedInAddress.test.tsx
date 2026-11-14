@@ -8,7 +8,7 @@ import { LinkedInAddress, searchLine } from "./LinkedInAddress";
 import { OpenLink } from "./OpenLink";
 
 const api = vi.hoisted(() => ({ save: vi.fn(), find: vi.fn(), answer: vi.fn() }));
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ outreachDraftLinkedinAddress: api.save, outreachDraftLinkedinOpened: vi.fn(), outreachDraftFindLinkedin: api.find, outreachDraftFindLinkedinAnswer: api.answer }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ outreachDraftLinkedinAddress: api.save, outreachDraftLinkedinOpened: vi.fn(), outreachDraftFindLinkedin: api.find, outreachDraftFindLinkedinAnswer: api.answer, outreachDraftFindLinkedinNotFound: vi.fn() }));
 vi.mock("@/shared/api/http", async (load) => ({ ...(await load<object>()), isApiError: (error: unknown) => Boolean((error as { isApi?: boolean })?.isApi) }));
 
 const card = (contact: object = {}): DraftCard =>
@@ -91,7 +91,6 @@ describe("LinkedIn address on a card", () => {
 });
 
 const found = { state: "found", suggestion_id: "s1", url: "https://www.linkedin.com/in/dana-smith", via: "google", name: "Dana Smith", company: "Acme Corp", message: null };
-const LIMIT = "Daily limit reached, paste the address instead.";
 
 describe("Find their LinkedIn", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -110,23 +109,23 @@ describe("Find their LinkedIn", () => {
     expect(screen.getByRole("button", { name: /Search web/ })).toBeInTheDocument(); // still there as the fallback
   });
 
-  it("Yes saves it and reads the card again", async () => {
+  it("Accept saves it and reads the card again", async () => {
     api.find.mockResolvedValue(found);
     api.answer.mockResolvedValue({});
     const onSaved = show(card());
     fireEvent.click(screen.getByRole("button", { name: /Find their LinkedIn/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Yes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
 
     await waitFor(() => expect(api.answer).toHaveBeenCalledWith("d1", "s1", { answer: "yes" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 
-  it("No takes the suggestion away and leaves the paste box", async () => {
+  it("Reject takes the suggestion away and leaves the paste box", async () => {
     api.find.mockResolvedValue(found);
     api.answer.mockResolvedValue({});
     const onSaved = show(card());
     fireEvent.click(screen.getByRole("button", { name: /Find their LinkedIn/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(api.answer).toHaveBeenCalledWith("d1", "s1", { answer: "no" }));
     await waitFor(() => expect(screen.queryByTestId("address-suggestion")).toBeNull());
@@ -135,7 +134,6 @@ describe("Find their LinkedIn", () => {
   });
 
   it.each([
-    ["the daily limit is reached", { state: "limit", name: "Dana Smith", company: "Acme Corp", message: LIMIT }, LIMIT],
     ["nothing sure turns up", { state: "none", name: "Dana Smith", company: "Acme Corp", message: "Nothing sure turned up for them. Paste the address instead." }, "Nothing sure turned up"],
     ["the search isn't available", { state: "unavailable", name: "Dana Smith", company: "Acme Corp", message: "Finding it isn't available right now, paste the address instead." }, "isn't available"],
   ])("says so in plain words when %s, with no card to answer", async (_when, reply, words) => {
@@ -160,7 +158,7 @@ describe("Find their LinkedIn", () => {
     api.answer.mockRejectedValue(Object.assign(new Error("Only whoever sends this step can add it."), { isApi: true }));
     show(card());
     fireEvent.click(screen.getByRole("button", { name: /Find their LinkedIn/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Yes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Only whoever sends this step");
     expect(screen.getByTestId("address-suggestion")).toBeInTheDocument();

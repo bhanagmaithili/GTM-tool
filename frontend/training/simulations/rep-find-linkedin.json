@@ -17,11 +17,11 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "On a LinkedIn step with no address, Find their LinkedIn searches the web when you press it and asks you to confirm the page with Yes or No.",
+  "summary": "On a LinkedIn step with no address, Find their LinkedIn searches the web when you press it and asks you to confirm the page with Accept or Reject.",
   "learned": [
     "What Find their LinkedIn does and when it searches",
-    "How to check the page and say Yes or No",
-    "What to do when nothing is found or the daily limit is reached"
+    "How to check the page and say Accept or Reject",
+    "What to do when nothing is found"
   ],
   "steps": [
     {
@@ -40,12 +40,12 @@
     {
       "id": "s3",
       "target": "draft-linkedin-address",
-      "text": "If it finds a page, a card shows their name, their company and a link to the profile, which opens in a new tab so you can check it. Press Yes to save it as their address: Open link then works, the same as if you had pasted it. Press No and that page is never suggested for them again.",
+      "text": "If it finds a page, a card shows their name, their company and a link to the profile, which opens in a new tab so you can check it. Press Accept to save it as their address: Open link then works, the same as if you had pasted it. Press Reject and that page is never suggested for them again.",
       "action": "next"
     },
     {
       "id": "s4",
-      "text": "When nothing sure turns up, or the daily limit is reached (25 finds a day for you, 300 for the whole workspace), the card says so in plain words. Paste the address into the box as before. It never replaces an address they already have.",
+      "text": "When nothing sure turns up, the card says so in plain words. Paste the address into the box as before. It never replaces an address they already have.",
       "action": "next"
     }
   ]

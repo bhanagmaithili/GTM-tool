@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 
 
 class AddressFinding(BaseModel):
-    state: Literal["found", "none", "limit", "unavailable", "has_address"] = Field(
-        description="found: a profile to check (url). none: nothing sure turned up. limit: today's finds are used up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one."
+    state: Literal["found", "none", "unavailable", "has_address", "nofind"] = Field(
+        description="found: a profile to check (url). none: nothing sure turned up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one. nofind: the rep said they can't be found."
     )
     suggestion_id: uuid.UUID | None = Field(None, description="What to answer Yes or No to, when state is found.")
     url: str | None = Field(None, description="The suggested public profile, linkedin.com/in/<name>.")
@@ -21,3 +21,12 @@ class AddressFinding(BaseModel):
 
 class AddressAnswer(BaseModel):
     answer: Literal["yes", "no"] = Field(description="yes saves the suggested address on the prospect. no remembers that page isn't them.")
+
+
+class AddressHint(BaseModel):
+    """On a card whose LinkedIn step has no address: the suggestion kept for that prospect, or that the rep said they can't be found."""
+
+    suggestion_id: uuid.UUID | None = None
+    url: str | None = Field(None, description="A kept suggestion waiting for Accept or Reject.")
+    via: str | None = None
+    not_found: bool = Field(False, description="The rep said they can't be found; no card asks again.")

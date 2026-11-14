@@ -8,9 +8,11 @@ import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
+import { AddressNeeded } from "./AddressNeeded";
 import { DraftPanel } from "./DraftPanel";
 import { HandTouchPanel } from "./HandTouchPanel";
 import { isHandTouch } from "./handTouch";
+import { lacksAddress } from "./cardFacts";
 import { WatchtowerTagBadge } from "./WatchtowerTagBadge";
 import { isHeld } from "./held";
 import { useExpectClosed } from "./loop/useExpectClosed";
@@ -60,7 +62,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   // A step held for Not a fit or a rejected person can't be approved, alone or together (4 Nov 2026).
   const fitHeld = isHeld(card);
   // A LinkedIn step for someone with no profile address can't be opened or matched: say so on the row, where the name link goes to their page to add it.
-  const noAddress = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && !card.contact.linkedin_url && !card.contact.thread_url;
+  const noAddress = lacksAddress(card) && card.status !== "sent";
   // A Sales Navigator address can't be matched to a public profile; Watchtower links it when the rep opens the profile once.
   const salesNav = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && /\/sales\//.test(card.contact.linkedin_url ?? "") && !/\/in\//.test(card.contact.linkedin_url ?? "");
   const byHand = isHandTouch(card.channel); // sent by the rep themselves: never approved, so never ticked
@@ -103,7 +105,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {fitHeld ? <Badge tone="warning">Held</Badge> : null}
             {noAddress ? (
-              <Tooltip content="There's no LinkedIn profile on file for them, so Open link has nothing to open. Open their page and add it.">
+              <Tooltip content="There's no LinkedIn profile on file for them, so Open link has nothing to open. Find it here, or open the card to paste it.">
                 <Badge tone="warning">No LinkedIn address: add it</Badge>
               </Tooltip>
             ) : null}
@@ -141,6 +143,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
         </div>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
       </div>
+      {!open && !readOnly ? <div className="px-3 pb-2 pl-9 empty:hidden"><AddressNeeded card={card} onChanged={onChanged} /></div> : null}
       {open && byHand ? <HandTouchPanel card={card} readOnly={readOnly} onDone={onDone} /> : null}
       {open && !byHand ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} watchtowerSends={watchtowerSends} verifyMarkSent={verifyMarkSent} /> : null}
     </li>

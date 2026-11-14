@@ -140,8 +140,14 @@ async def outreach_draft_linkedin_address(draft_id: uuid.UUID, body: LinkedInAdd
 
 @router.post("/drafts/{draft_id}/find-linkedin", response_model=AddressFinding)
 async def outreach_draft_find_linkedin(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> AddressFinding:
-    """The rep presses Find their LinkedIn on a step with no address: one web search for their profile (25 a rep and 300 a workspace a day), kept so pressing again isn't billed again."""
+    """The rep presses Find their LinkedIn on a step with no address: one web search for their profile, kept so pressing again isn't billed again. No daily cap."""
     return await address_finder.find(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/find-linkedin/not-found", response_model=DraftCard)
+async def outreach_draft_find_linkedin_not_found(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """The rep says they can't find this person: remembered, so no card asks again (the paste box stays)."""
+    return await address_finder.not_found(session, actor, draft_id, utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/find-linkedin/{suggestion_id}/answer", response_model=DraftCard)

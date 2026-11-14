@@ -6,7 +6,7 @@
  */
 
 /**
- * found: a profile to check (url). none: nothing sure turned up. limit: today's finds are used up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one.
+ * found: a profile to check (url). none: nothing sure turned up. unavailable: the web search isn't switched on or didn't answer. has_address: the prospect already has one. nofind: the rep said they can't be found.
  */
 export type AddressFindingState = typeof AddressFindingState[keyof typeof AddressFindingState];
 
@@ -15,7 +15,7 @@ export type AddressFindingState = typeof AddressFindingState[keyof typeof Addres
 export const AddressFindingState = {
   found: 'found',
   none: 'none',
-  limit: 'limit',
   unavailable: 'unavailable',
   has_address: 'has_address',
+  nofind: 'nofind',
 } as const;

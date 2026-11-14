@@ -2,7 +2,7 @@
 
 Only when a rep presses the button: never a background pass. It reuses the Sales Navigator profile finder as it is (Google through treg, then Exa; the same strict name and
 company match) on the prospect's name and account. The result is kept as a suggestion, so pressing again isn't billed again, and each call is logged in ai_calls (feature
-draft_profile). A rep has 25 finds in 24 hours and the workspace 300, counted from the suggestion rows. The rep's Yes saves the address through the same save as a pasted one and never replaces
+draft_profile). There is no daily cap (Rakesh, 14 Nov: a rep's outreach for the day is already planned, so it's already limited); only a repeat press reuses the stored answer. The rep's Yes saves the address through the same save as a pasted one and never replaces
 an address the prospect has; a No is kept for that prospect and page. Nothing runs unless TREG_TOKEN is set; if Exa fails the answer is Google's alone.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import treg
@@ -29,10 +29,7 @@ from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
 log = logging.getLogger(__name__)
 FEATURE = "draft_profile"
-REP_DAILY_CAP = 25
-WORKSPACE_DAILY_CAP = 300
 _s = AddressSuggestionRecord
-_BILLED = ("google", "exa", "none")
 
 
 async def _sender_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID):
@@ -60,25 +57,21 @@ def _finding(contact: ProspectRecord, company: str, state: str, row: _s | None =
     )  # fmt: skip
 
 
-async def _used(session: AsyncSession, now: datetime, rep: uuid.UUID | None = None) -> int:
-    query = select(func.count()).select_from(_s).where(_s.created_at >= now - timedelta(days=1), _s.via.in_(_BILLED))
-    if rep is not None:
-        query = query.where(_s.requested_by == rep)
-    return await session.scalar(query) or 0
-
-
 async def find(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime, web: treg.TregClient | None = None) -> AddressFinding:
     draft, contact = await _sender_draft(session, actor, draft_id)
     company = (await session.scalar(select(AccountRecord.name).where(AccountRecord.id == contact.company_id))) or ""
     if contact.linkedin_url:
         return _finding(contact, company, "has_address", message="They already have a LinkedIn address.")
     earlier = (await session.scalars(select(_s).where(_s.contact_id == contact.id).order_by(_s.created_at.desc()))).all()
-    # Pressing again within a day shows the same answer and bills nothing; after that a new search is allowed.
+    if any(row.status == "nofind" for row in earlier):
+        return _finding(contact, company, "nofind", message="You said they can't be found. Paste the address if you get it.")
+    # A stored suggestion still waiting for an answer is shown again, never searched again. After a miss, pressing again within a day shows the same answer and bills nothing.
+    waiting = next((row for row in earlier if row.status == "open" and row.url), None)
+    if waiting is not None:
+        return _finding(contact, company, "none", waiting)
     recent = next((row for row in earlier if row.created_at >= now - timedelta(days=1) and row.status != "kept"), None)
     if recent is not None:
         return _finding(contact, company, "none", recent, "Nothing sure turned up for them. Paste the address instead.")
-    if await _used(session, now, actor.user_id) >= REP_DAILY_CAP or await _used(session, now) >= WORKSPACE_DAILY_CAP:
-        return _finding(contact, company, "limit", message="Daily limit reached, paste the address instead.")
     name = _name(contact)
     if web is None:
         from gtm.modules.research import web as research_web
@@ -123,5 +116,18 @@ async def answer(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, sugge
             row.status = "yes"
             await session.commit()
             return card
+        await session.commit()
+    return await actions._card(session, draft)
+
+
+async def not_found(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
+    """The rep says they can't be found: remembered for that prospect, so no card asks again. The paste box stays."""
+    draft, contact = await _sender_draft(session, actor, draft_id)
+    if not contact.linkedin_url:
+        rows = (await session.scalars(select(_s).where(_s.contact_id == contact.id, _s.status.in_(("open", "none"))))).all()
+        for row in rows:
+            row.status, row.answered_at = "nofind", now
+        if not rows:
+            session.add(_s(id=uuid.uuid4(), contact_id=contact.id, requested_by=actor.user_id, url=None, via="none", status="nofind", created_at=now, answered_at=now))
         await session.commit()
     return await actions._card(session, draft)

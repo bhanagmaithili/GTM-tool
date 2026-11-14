@@ -2,10 +2,11 @@ import { ExternalLink, Search, UserSearch } from "lucide-react";
 import { useState } from "react";
 
 import type { AddressFinding, DraftCard } from "@/shared/api/generated/model";
-import { outreachDraftFindLinkedin, outreachDraftLinkedinAddress } from "@/shared/api/generated/outreach/outreach";
+import { outreachDraftFindLinkedin, outreachDraftFindLinkedinNotFound, outreachDraftLinkedinAddress } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, Input, Tooltip, toast } from "@/shared/ui";
 import { AddressSuggestion } from "./AddressSuggestion";
+import { keptFinding } from "./cardFacts";
 
 /** What to search for: the person's name, their company and their title, as one line to paste. */
 export const searchLine = (card: DraftCard): string => [card.contact.name, card.account?.name, card.contact.title].filter(Boolean).join(" ");
@@ -18,14 +19,27 @@ export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: 
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [finding, setFinding] = useState<AddressFinding | null>(null);
+  const [finding, setFinding] = useState<AddressFinding | null>(() => keptFinding(card));
   const [searching, setSearching] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const [notFound, setNotFound] = useState(Boolean(card.address_hint?.not_found));
+  const couldNot = async () => {
+    try {
+      await outreachDraftFindLinkedinNotFound(card.id);
+      setNotFound(true);
+      setRefused(false);
+      onSaved?.();
+    } catch (failed) {
+      setError(isApiError(failed) ? failed.message : "That wasn't saved");
+    }
+  };
   const find = async () => {
     setSearching(true);
     setError(null);
     try {
       const found = await outreachDraftFindLinkedin(card.id);
       setFinding(found);
+      if (found.state === "nofind") setNotFound(true);
       if (found.state === "has_address") onSaved?.();
     } catch (failed) {
       setError(isApiError(failed) ? failed.message : "The search didn't run. Paste the address instead.");
@@ -68,15 +82,24 @@ export function LinkedInAddress({ card, onSaved }: { card: DraftCard; onSaved?: 
             </Button>
           </span>
         </Tooltip>
-        <Button size="sm" variant="primary" loading={searching} onClick={() => void find()}>
-          <UserSearch aria-hidden className="size-3.5" /> Find their LinkedIn
-        </Button>
+        {notFound ? null : (
+          <Button size="sm" variant="primary" loading={searching} onClick={() => void find()}>
+            <UserSearch aria-hidden className="size-3.5" /> Find their LinkedIn
+          </Button>
+        )}
         <Button size="xs" variant="ghost" onClick={search}>
           <Search aria-hidden className="size-3" /> Search web
         </Button>
       </div>
-      {finding?.state === "found" ? <AddressSuggestion draftId={card.id} finding={finding} onSaved={onSaved} onRefused={() => setFinding({ ...finding, state: "none", url: null, suggestion_id: null, message: "Okay, not them. Paste their address if you find it." })} /> : null}
-      {finding && finding.state !== "found" && finding.message ? <p className="text-xs text-fg-muted">{finding.message}</p> : null}
+      {finding?.state === "found" ? <AddressSuggestion draftId={card.id} finding={finding} onSaved={onSaved} onRefused={() => { setFinding({ ...finding, state: "none", url: null, suggestion_id: null, message: null }); setRefused(true); }} /> : null}
+      {refused ? (
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+          Okay, not them. Type the right address below, or
+          <Button size="xs" variant="ghost" onClick={() => void couldNot()}>Could not find them</Button>
+        </p>
+      ) : null}
+      {notFound ? <p className="text-xs text-fg-muted">You said they can't be found. Paste their address if you get it.</p> : null}
+      {finding && finding.state !== "found" && finding.message && !refused ? <p className="text-xs text-fg-muted">{finding.message}</p> : null}
       <form
         className="flex w-full flex-wrap items-center gap-1.5"
         onSubmit={(event) => {

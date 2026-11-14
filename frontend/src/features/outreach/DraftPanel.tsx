@@ -27,6 +27,7 @@ import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { isHeld } from "./held";
 import { LinkedInProgressLine } from "./LinkedInProgressLine";
+import { isLinkedIn, lacksAddress, typing } from "./cardFacts";
 import { OpenLink } from "./OpenLink";
 import { openTheirLinkedIn } from "./openLinkedIn";
 import { SendLater } from "./SendLater";
@@ -34,8 +35,6 @@ import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
 import { goesOut } from "./goesOut";
 
-const isLinkedIn = (channel: string) => channel === "linkedin_connect" || channel === "linkedin_message" || channel === "reply_linkedin";
-const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 interface Props {
   card: DraftCard;
@@ -99,9 +98,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       setBusy(false);
     }
   };
-  const save = async () => {
-    if (dirty && editable) await editOutreachDraft(card.id, { subject, body });
-  };
+  const save = async () => void (dirty && editable && (await editOutreachDraft(card.id, { subject, body })));
   // Send later: the same approval, with the time the rep picked. Every check runs when it's due.
   const approveFor = (at: Date) =>
     act(
@@ -117,6 +114,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     );
   // Watchtower reads the rep's screen and never sends: approving also copies the words and opens their LinkedIn for the rep to send; the step settles from what Watchtower reads.
   const sendYourself = isLinkedIn(card.channel) && watchtowerSends === false;
+  const noOpen = sendYourself && lacksAddress(card); // no address: the card shows Find their LinkedIn and the paste box, and nothing "opens" until there is one
   const approve = () =>
     act(
       async () => {
@@ -138,7 +136,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       const saveAndNext = event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey;
       const plainA = event.key.toLowerCase() === "a" && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target);
       if (!(saveAndNext || plainA) || document.querySelector('[role="dialog"]')) return;
-      if (approvable && !busy) {
+      if (approvable && !busy && !noOpen) {
         event.preventDefault();
         void approve();
       }
@@ -146,7 +144,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [approvable, busy, subject, body]);
+  }, [approvable, busy, subject, body, noOpen]);
 
   return (
     <div className="flex flex-col gap-4 border-t border-line-subtle bg-surface px-4 py-3 md:flex-row">
@@ -229,10 +227,11 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
               <>
                 {(() => {
                   const approveButton = (
-                    <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
+                    <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable || noOpen} onClick={() => void approve()}>
                       {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : "Approve & next"} <Kbd>A</Kbd>
                     </Button>
                   );
+                  if (noOpen) return <Tooltip content="There's no LinkedIn address to open yet. Find it or paste it below, then approve."><span>{approveButton}</span></Tooltip>;
                   return sendYourself && !gate.anyway(body) ? <Tooltip content="Approves this step, copies the message and opens their LinkedIn. The card says Waiting for Watchtower to confirm until Watchtower confirms it was sent.">{approveButton}</Tooltip> : approveButton;
                 })()}
                 {card.channel === "email" || card.channel === "reply_email" ? (
@@ -244,7 +243,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
-                {isLinkedIn(card.channel) && !sendYourself ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}  {/* Approve and open link already does it */}
+                {isLinkedIn(card.channel) && (!sendYourself || noOpen) ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}  {/* Approve and open link already does it */}
               </>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && !isLinkedIn(card.channel) && card.send_via !== "personal" ? (

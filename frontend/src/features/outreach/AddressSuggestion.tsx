@@ -17,8 +17,8 @@ interface Props {
 }
 
 /**
- * The profile Find their LinkedIn turned up (Rakesh, 14 Nov 2026): who it searched for, a link to the page to check in a new tab, and Yes or No. Yes saves it on the prospect
- * the same way a pasted address is saved. No is remembered for that person and page.
+ * The profile Find their LinkedIn turned up (Rakesh, 14 Nov 2026): who it searched for, a link to the page to check in a new tab, and Accept or Reject. Accept saves it on the prospect
+ * the same way a pasted address is saved. Reject is remembered for that person and page.
  */
 export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Props) {
   const [busy, setBusy] = useState<"yes" | "no" | null>(null);
@@ -52,10 +52,10 @@ export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Prop
       </a>
       <div className="flex items-center gap-1.5">
         <Button size="sm" variant="primary" loading={busy === "yes"} disabled={busy !== null} onClick={() => void answer("yes")}>
-          Yes
+          Accept
         </Button>
         <Button size="sm" variant="secondary" loading={busy === "no"} disabled={busy !== null} onClick={() => void answer("no")}>
-          No
+          Reject
         </Button>
       </div>
       {error ? (
