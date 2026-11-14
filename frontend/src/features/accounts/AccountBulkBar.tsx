@@ -13,6 +13,7 @@ import { useMe } from "@/shared/session/me";
 import { EventPicker } from "./EventPicker";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import { canMarkNotAFit, NotAFitDialog } from "./NotAFitDialog";
+import { TagPicker } from "@/features/tags/TagPicker";
 import { AccountsEnrollDialog } from "./AccountsEnrollDialog";
 import { RepNotAFitDialog } from "./RepNotAFitDialog";
 import { downloadAccountsCsv } from "./exportAccounts";
@@ -145,6 +146,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
+      {me?.view_only ? null : <TagPicker bulk targets={async () => ({ account_ids: (await selection.resolve()).map((row) => row.id).slice(0, 5000) })} />}
       {me?.view_only ? null : (
         <Button
           size="sm"

@@ -5358,6 +5358,86 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "Applied": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "cleared_exclusions": {
+            "title": "Cleared Exclusions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "already",
+          "cleared_exclusions"
+        ],
+        "title": "Applied",
+        "type": "object"
+      },
+      "ApplyIn": {
+        "properties": {
+          "account_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "include_excluded": {
+            "default": false,
+            "description": "On accounts: also put the tag back on people who were taken off it before. Otherwise they stay off.",
+            "title": "Include Excluded",
+            "type": "boolean"
+          },
+          "prospect_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "title": "ApplyIn",
+        "type": "object"
+      },
+      "ApplyPreview": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "already_tagged": {
+            "description": "Of the accounts, how many already carry it.",
+            "title": "Already Tagged",
+            "type": "integer"
+          },
+          "people_excluded": {
+            "description": "People at these accounts who were taken off this tag before.",
+            "title": "People Excluded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts",
+          "already_tagged",
+          "people_excluded"
+        ],
+        "title": "ApplyPreview",
+        "type": "object"
+      },
       "ApproveLater": {
         "properties": {
           "send_after": {
@@ -43987,6 +44067,25 @@
         "title": "ReleaseView",
         "type": "object"
       },
+      "Removed": {
+        "properties": {
+          "excluded": {
+            "description": "People who carried it through their account and were taken off it alone.",
+            "title": "Excluded",
+            "type": "integer"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "removed",
+          "excluded"
+        ],
+        "title": "Removed",
+        "type": "object"
+      },
       "RepActivity": {
         "properties": {
           "accepted": {
@@ -54959,6 +55058,202 @@
         "title": "TabPreview",
         "type": "object"
       },
+      "TagIn": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TagIn",
+        "type": "object"
+      },
+      "TagOn": {
+        "properties": {
+          "inherited": {
+            "description": "A person carries it through their account.",
+            "title": "Inherited",
+            "type": "boolean"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "tag_id": {
+            "format": "uuid",
+            "title": "Tag Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id",
+          "name",
+          "shared",
+          "mine",
+          "inherited"
+        ],
+        "title": "TagOn",
+        "type": "object"
+      },
+      "TagPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shared": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared"
+          }
+        },
+        "title": "TagPatch",
+        "type": "object"
+      },
+      "TagRead": {
+        "properties": {
+          "accounts": {
+            "description": "Accounts it is on.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose tag, for a shared one that isn't yours.",
+            "title": "Owner"
+          },
+          "people": {
+            "description": "People it is on directly (not counting those who carry their account's).",
+            "title": "People",
+            "type": "integer"
+          },
+          "shared": {
+            "description": "Everyone sees it and can filter by it; only its owner (and admins) change it.",
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "mine",
+          "owner",
+          "accounts",
+          "people"
+        ],
+        "title": "TagRead",
+        "type": "object"
+      },
+      "TagsOn": {
+        "properties": {
+          "accounts": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TagOn"
+              },
+              "type": "array"
+            },
+            "title": "Accounts",
+            "type": "object"
+          },
+          "prospects": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TagOn"
+              },
+              "type": "array"
+            },
+            "title": "Prospects",
+            "type": "object"
+          }
+        },
+        "required": [
+          "accounts",
+          "prospects"
+        ],
+        "title": "TagsOn",
+        "type": "object"
+      },
+      "TagsOnIn": {
+        "properties": {
+          "account_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "prospect_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "title": "TagsOnIn",
+        "type": "object"
+      },
       "TalkingPoint": {
         "properties": {
           "cites": {
@@ -55032,6 +55327,32 @@
           "pace_arr"
         ],
         "title": "TargetProgress",
+        "type": "object"
+      },
+      "Targets": {
+        "properties": {
+          "account_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "prospect_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "title": "Targets",
         "type": "object"
       },
       "TaskComment": {
@@ -94328,6 +94649,361 @@
         "summary": "Generate Studio Token",
         "tags": [
           "sourcing"
+        ]
+      }
+    },
+    "/api/v2/tags": {
+      "get": {
+        "description": "My tags and the team's shared ones. Someone else's private tag is never here.",
+        "operationId": "list_tags",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagRead"
+                  },
+                  "title": "Response List Tags",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tags",
+        "tags": [
+          "tags"
+        ]
+      },
+      "post": {
+        "operationId": "create_tag",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tag",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v2/tags/on": {
+      "post": {
+        "description": "The tags the picked accounts and people carry (a person also carries their account's, marked inherited), as far as the viewer may see them.",
+        "operationId": "get_tags_on",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsOnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsOn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tags On",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v2/tags/{tag_id}": {
+      "delete": {
+        "operationId": "delete_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tag",
+        "tags": [
+          "tags"
+        ]
+      },
+      "patch": {
+        "operationId": "update_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Tag",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v2/tags/{tag_id}/apply": {
+      "post": {
+        "operationId": "apply_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Tag",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v2/tags/{tag_id}/preview": {
+      "post": {
+        "description": "Before tagging accounts: how many already carry it, and how many people were taken off it before (so the rep can choose).",
+        "operationId": "preview_apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Targets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Apply",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v2/tags/{tag_id}/remove": {
+      "post": {
+        "description": "Off accounts (and so everyone carrying it through them), or off people: one who only carried it through their account comes off it alone.",
+        "operationId": "remove_tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Targets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Tag",
+        "tags": [
+          "tags"
         ]
       }
     },

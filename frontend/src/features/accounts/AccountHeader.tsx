@@ -16,6 +16,7 @@ import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
+import { TagsRow } from "@/features/tags/TagsRow";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import type { AccountDialog } from "./AccountDialogs";
 import { labelFor, statusColor } from "./labels";
@@ -83,6 +84,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
             )}
           </h1>
           {facts ? <p className="mt-0.5 truncate text-sm text-fg-muted">{facts}</p> : null}
+          <TagsRow accountId={account.id} />
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {canEdit ? (
               <button type="button" onClick={onChangeStatus} className="rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Change status">

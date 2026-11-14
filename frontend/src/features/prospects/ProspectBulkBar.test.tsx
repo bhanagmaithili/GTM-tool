@@ -5,6 +5,7 @@ import type { MeRead, ProspectListItem } from "@/shared/api/generated/model";
 import type { Selection } from "@/shared/lib/useRowSelection";
 import { ProspectBulkBar } from "./ProspectBulkBar";
 
+vi.mock("@/features/tags/TagPicker", () => ({ TagPicker: () => null }));
 vi.mock("./useRefreshProspects", () => ({ useRefreshProspects: () => vi.fn() }));
 vi.mock("./ProspectBulkMore", () => ({ ProspectBulkMore: () => null }));
 vi.mock("@/features/sequences/EnrollDialog", () => ({
