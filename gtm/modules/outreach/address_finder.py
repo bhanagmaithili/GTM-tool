@@ -19,11 +19,12 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_watch import profile_finder
 from gtm.modules.outreach import actions, linkedin_address
 from gtm.modules.outreach.address_schemas import AddressFinding
-from gtm.modules.outreach.models import AddressSuggestionRecord
+from gtm.modules.outreach.models import AddressSuggestionRecord, OutreachDraftRecord
 from gtm.modules.outreach.schemas import DraftCard
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.platform import ai
+from gtm.modules.sequences.models import EnrollmentRecord
+from gtm.platform import ai, view_as
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
@@ -32,11 +33,19 @@ FEATURE = "draft_profile"
 _s = AddressSuggestionRecord
 
 
-async def _sender_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID):
-    draft, enrollment = await actions._draft(session, actor, draft_id)
+async def _sender_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, *, searching: bool = False):
+    """``searching``: the Find press alone, which an admin viewing as a rep may make (Rakesh, 14 Nov). It keeps a suggestion and changes no campaign or prospect; the answer stays the rep's."""
+    viewing = searching and actor.impersonated_by is not None
+    if viewing:
+        draft = await session.get(OutreachDraftRecord, draft_id)
+        enrollment = await session.get(EnrollmentRecord, draft.enrollment_id) if draft is not None else None
+        if draft is None or enrollment is None:
+            raise NotFound("That draft isn't there any more.")
+    else:
+        draft, enrollment = await actions._draft(session, actor, draft_id)
     if draft.channel not in LINKEDIN_CHANNELS:
         raise Unprocessable("Only a LinkedIn step needs a LinkedIn address.")
-    if not (actor.is_admin or actor.user_id == enrollment.sender_id):
+    if not (viewing or actor.is_admin or actor.user_id == enrollment.sender_id):
         raise Forbidden("Only whoever sends this step, or an admin, can find their LinkedIn address.")
     contact = await session.get(ProspectRecord, draft.contact_id)
     if contact is None:
@@ -58,7 +67,8 @@ def _finding(contact: ProspectRecord, company: str, state: str, row: _s | None =
 
 
 async def find(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime, web: treg.TregClient | None = None) -> AddressFinding:
-    draft, contact = await _sender_draft(session, actor, draft_id)
+    draft, contact = await _sender_draft(session, actor, draft_id, searching=True)
+    by, _, _ = await view_as.real_person(session, actor)  # the search is booked to whoever pressed, not to the rep being viewed
     company = (await session.scalar(select(AccountRecord.name).where(AccountRecord.id == contact.company_id))) or ""
     if contact.linkedin_url:
         return _finding(contact, company, "has_address", message="They already have a LinkedIn address.")
@@ -87,14 +97,15 @@ async def find(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
         log.exception("address finder: the search failed")
         return _finding(contact, company, "unavailable", message="The search didn't answer, paste the address instead.")
     for call in calls:
-        ai.log_spend(session, user_id=actor.user_id, feature=FEATURE, service=f"treg:{call.endpoint}", cost=call.cost, latency_ms=call.latency_ms, outcome="ok" if call.ok else "error")
+        ai.log_spend(session, user_id=by, feature=FEATURE, service=f"treg:{call.endpoint}", cost=call.cost, latency_ms=call.latency_ms, outcome="ok" if call.ok else "error")
+    await view_as.note_lookup(session, actor, "find_linkedin", f"Found LinkedIn for {name}", target_type="outreach_draft", target_id=draft.id)
     if calls and not any(call.ok for call in calls):
         await session.commit()  # the spend log, nothing else; nothing is kept, so trying again later asks again
         return _finding(contact, company, "unavailable", message="The search didn't answer, paste the address instead.")
     rejected = {row.url for row in earlier if row.status == "no"}
     if url in rejected:
         url, via = None, "none"  # They said no to this page before.
-    row = _s(id=uuid.uuid4(), contact_id=contact.id, requested_by=actor.user_id, url=url, via=via, status="open" if url else "none", created_at=now)
+    row = _s(id=uuid.uuid4(), contact_id=contact.id, requested_by=by, url=url, via=via, status="open" if url else "none", created_at=now)
     session.add(row)
     await session.commit()
     return _finding(contact, company, "none", row, "Nothing sure turned up for them. Paste the address instead.")

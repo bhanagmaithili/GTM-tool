@@ -5,6 +5,7 @@ import { safeLinkedIn } from "@/features/prospects/links";
 import type { AddressFinding } from "@/shared/api/generated/model";
 import { outreachDraftFindLinkedinAnswer } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
+import { useAuth } from "@/shared/session/auth";
 import { Button, toast } from "@/shared/ui";
 
 interface Props {
@@ -18,11 +19,12 @@ interface Props {
 
 /**
  * The profile Find their LinkedIn turned up (Rakesh, 14 Nov 2026): who it searched for, a link to the page to check in a new tab, and Accept or Reject. Accept saves it on the prospect
- * the same way a pasted address is saved. Reject is remembered for that person and page.
+ * the same way a pasted address is saved. Reject is remembered for that person and page. An admin viewing as the rep can find and check the page, but the answer stays the rep's.
  */
 export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Props) {
   const [busy, setBusy] = useState<"yes" | "no" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { isImpersonating, user } = useAuth();
   const page = safeLinkedIn(finding.url ?? null);
   if (!page || !finding.suggestion_id) return null;
   const answer = async (choice: "yes" | "no") => {
@@ -50,14 +52,18 @@ export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Prop
       <a className="inline-flex w-fit items-center gap-1 break-all text-accent underline-offset-2 hover:underline" href={page} target="_blank" rel="noopener noreferrer">
         {page.replace(/^https?:\/\/(www\.)?/, "")} <ExternalLink aria-hidden className="size-3 shrink-0" />
       </a>
-      <div className="flex items-center gap-1.5">
-        <Button size="sm" variant="primary" loading={busy === "yes"} disabled={busy !== null} onClick={() => void answer("yes")}>
-          Accept
-        </Button>
-        <Button size="sm" variant="secondary" loading={busy === "no"} disabled={busy !== null} onClick={() => void answer("no")}>
-          Reject
-        </Button>
-      </div>
+      {isImpersonating ? (
+        <p className="text-xs text-fg-muted">Accept or reject is for {user?.name?.split(" ")[0] || "the rep"}.</p>
+      ) : (
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="primary" loading={busy === "yes"} disabled={busy !== null} onClick={() => void answer("yes")}>
+            Accept
+          </Button>
+          <Button size="sm" variant="secondary" loading={busy === "no"} disabled={busy !== null} onClick={() => void answer("no")}>
+            Reject
+          </Button>
+        </div>
+      )}
       {error ? (
         <p role="alert" className="text-xs text-danger">
           {error}

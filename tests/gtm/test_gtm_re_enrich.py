@@ -114,3 +114,32 @@ async def test_start_hands_the_asked_people_to_the_existing_enricher_in_the_back
     await db_session.commit()
     state = await re_enrich.status(db_session, admin, sequence, now())
     assert (state.job_id, state.batches, state.batches_done, state.linkedin_found, state.linkedin_missing, state.phone_found) == (tag["job_id"], 1, 1, 1, 1, 0)
+
+
+async def test_an_admin_viewing_as_a_rep_can_re_enrich_and_it_is_booked_to_the_admin(db_session, monkeypatch):
+    """Rakesh, 14 Nov: only admins can view as someone, it changes no campaign, and the job is in the admin's name."""
+    from sqlalchemy import text
+
+    from gtm.modules.prospect_runs import queueing
+    from gtm.modules.sourcing.models import StudioJobSlotRecord
+    from gtm.platform.identity import UserRecord
+
+    rep, sequence, _ = await _campaign(db_session)
+    admin = await _admin(db_session)
+    real = await db_session.get(UserRecord, admin.user_id)
+    viewing = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role=rep.role, impersonated_by=admin.user_id)
+    assert (await re_enrich.counts(db_session, viewing, sequence)).can_re_enrich and not (await re_enrich.counts(db_session, rep, sequence)).can_re_enrich
+    assert (await re_enrich.plan(db_session, viewing, sequence, ["phone"], now())).people
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, now(), apollo_fill_on=True)
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+
+    async def usable(_session):
+        return slot
+
+    monkeypatch.setattr(queueing, "usable_slot", usable)
+    background = _Background()
+    await re_enrich.start(db_session, viewing, sequence, ["phone", "linkedin"], now(), background)
+    _, (_entries, tag, by, _worst) = background.tasks[0]
+    assert by == real.email and tag["job_by"] == real.name
+    logged = (await db_session.execute(text("SELECT summary, impersonated_by FROM access_events WHERE action = 're_enrich'"))).one()
+    assert logged[0] == f"Started a campaign re-enrich while viewing as {rep.name}" and logged[1] == admin.user_id

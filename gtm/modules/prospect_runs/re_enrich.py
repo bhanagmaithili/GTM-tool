@@ -22,6 +22,7 @@ from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform import view_as
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
@@ -60,7 +61,7 @@ async def counts(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) ->
         select(func.count(func.distinct(_p.id)), func.count(func.distinct(_p.id)).filter(no_phone()), func.count(func.distinct(_p.id)).filter(no_linkedin()))
         .select_from(EnrollmentRecord).join(_p, _p.id == EnrollmentRecord.contact_id).where(_in_play(sequence_id))
     )).one()  # fmt: skip
-    return MissingData(people=row[0], phone=row[1], linkedin=row[2], can_re_enrich=actor.is_admin)
+    return MissingData(people=row[0], phone=row[1], linkedin=row[2], can_re_enrich=_is_admin(actor))
 
 
 async def _missing_ids(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str]) -> list[uuid.UUID]:
@@ -69,11 +70,14 @@ async def _missing_ids(session: AsyncSession, sequence_id: uuid.UUID, fields: li
     return list(rows.all())
 
 
+def _is_admin(actor: Actor) -> bool:
+    """An admin, or an admin viewing as a rep (only admins can view as someone). It changes no campaign, and it is booked to the admin (Rakesh, 14 Nov)."""
+    return actor.is_admin or actor.impersonated_by is not None
+
+
 def _admin(actor: Actor) -> None:
-    if not actor.is_admin:
+    if not _is_admin(actor):
         raise Forbidden("Re-enriching is for admins.")
-    if actor.impersonated_by:
-        raise Forbidden("You're viewing as someone else, so switch back to do this.")
 
 
 async def _planned(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str], now: datetime) -> list[Any]:
@@ -134,19 +138,21 @@ async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fie
     if not rows:
         raise Unprocessable("Nobody here can be looked up for that right now: everyone who could be is already being looked up by someone.")
     job = uuid.uuid4().hex
+    by_id, by_name, by_email = await view_as.real_person(session, actor)
     # The claim is per person: only those this press wins are asked, so two admins at once never ask the same person twice.
     from gtm.modules.prospect_runs import missing_notice
 
-    won = set(await claims.claim(session, [row.entry.contact_id for row in rows], job_id=job, sequence_id=sequence_id, by_id=actor.user_id, by_name=actor.name, fields=fields, forced=True, now=now))
+    won = set(await claims.claim(session, [row.entry.contact_id for row in rows], job_id=job, sequence_id=sequence_id, by_id=by_id, by_name=by_name, fields=fields, forced=True, now=now))
     await missing_notice.resolve(session, sequence_id, now)  # an admin is on it: the notices for this campaign close
+    await view_as.note_lookup(session, actor, "re_enrich", "Started a campaign re-enrich", target_type="sequence", target_id=sequence_id)
     await session.commit()
     rows = [row for row in rows if row.entry.contact_id in won]
     if not rows:
         raise Unprocessable("Someone else just started looking them up, so there is nothing left for you to ask.")
     batches = -(-len(rows) // BATCH)
     present = await counts(session, actor, sequence_id)
-    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": actor.name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin, "no_holds": True}
-    background.add_task(_run, [row.entry for row in rows], tag, actor.email, sum(row.credits for row in rows))
+    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": by_name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin, "no_holds": True}
+    background.add_task(_run, [row.entry for row in rows], tag, by_email, sum(row.credits for row in rows))
     return ReEnrichStarted(job_id=job, asked=len(rows), batches=batches)
 
 
