@@ -1,7 +1,7 @@
 """Rep tags: a rep's own labels on accounts and people, private or shared with the team (R13, 14 Nov).
 
-Revision ID: 474
-Revises: 472
+Revision ID: 477
+Revises: 476
 Create Date: 2026-11-14
 
 A tag on an account reaches its people by lookup, nothing is copied: ``rep_tag_links`` rows hold the account or the person; ``rep_tag_exclusions``
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "474"
-down_revision = "472"
+revision = "477"
+down_revision = "476"
 branch_labels = None
 depends_on = None
 

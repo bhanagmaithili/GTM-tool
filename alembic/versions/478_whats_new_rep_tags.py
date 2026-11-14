@@ -1,7 +1,7 @@
 """What's new: rep tags on accounts and people (14 Nov).
 
-Revision ID: 475
-Revises: 474
+Revision ID: 478
+Revises: 477
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. 474 (the tag tables) is a placeholder; Build renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "475"
-down_revision = "474"
+revision = "478"
+down_revision = "477"
 branch_labels = None
 depends_on = None
 
