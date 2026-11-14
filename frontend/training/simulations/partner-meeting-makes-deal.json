@@ -8,8 +8,8 @@
   "spec_sections": [
     "46.8"
   ],
-  "release": "v5.22-p-deals",
-  "version": "v5.22-p-deals",
+  "release": "v5.24-p-deals",
+  "version": "v5.24-p-deals",
   "duration_min": 2,
   "sandbox": "partner_pipeline_v1",
   "routes": [

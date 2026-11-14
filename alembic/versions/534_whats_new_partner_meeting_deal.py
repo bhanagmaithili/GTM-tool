@@ -1,7 +1,7 @@
 """What's new: A booked partner meeting makes the partner deal (14 Nov).
 
-Revision ID: 519
-Revises: 513
+Revision ID: 534
+Revises: 533
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov: when a partner account has a meeting booked, its partner deal is made by itself, after checking the account has no open deal in Partnerships. Same one-deal-per-account rule as Sales for the New deal dialog and the import.
@@ -14,12 +14,12 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "519"
-down_revision = "513"
+revision = "534"
+down_revision = "533"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.22-p-deals"
+VERSION = "v5.24-p-deals"
 _REP = (
     "When a meeting is booked with a partner account, its partner deal is now made for you, in Meeting scheduled. The AE and SDR on it are the account's partner AE and SDR, never its Sales owners. "
     "If the account already has an open partner deal, the meeting is added to it and no second deal is made. When the meeting has been held, the deal moves to Meeting done by itself. "

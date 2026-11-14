@@ -8,8 +8,8 @@
   "spec_sections": [
     "46.8"
   ],
-  "release": "v5.23-p-moves",
-  "version": "v5.23-p-moves",
+  "release": "v5.25-p-moves",
+  "version": "v5.25-p-moves",
   "duration_min": 2,
   "sandbox": "partner_pipeline_v1",
   "routes": [
