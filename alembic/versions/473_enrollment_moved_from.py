@@ -1,7 +1,7 @@
 """Take out or move several people at once on a sequence's People tab (14 Nov).
 
-Revision ID: 468
-Revises: 467
+Revision ID: 473
+Revises: 472
 Create Date: 2026-11-14
 
 Rakesh, 14 Nov (R5): on the People tab select several people; Take out, or Move to another sequence; moved people start the new sequence at
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "468"
-down_revision = "467"
+revision = "473"
+down_revision = "472"
 branch_labels = None
 depends_on = None
 
