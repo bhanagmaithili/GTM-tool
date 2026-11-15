@@ -66,7 +66,9 @@ async def default_sequence(session: AsyncSession, actor: Actor) -> SequenceRecor
     Each workspace has its own (46.4): Partnerships' is chosen and seeded in Partnerships."""
     outreach = outreach_settings(await engine.settings(session))
     here = workspace.current(session)
-    key = DEFAULT_KEY[here]
+    key = DEFAULT_KEY.get(here)
+    if key is None:  # a workspace with no campaign template of its own never borrows Sales'
+        raise Unprocessable(f"{workspace.LABELS.get(here, here)} has no outreach campaigns yet.")
     chosen = outreach.get(key)
     sequence = await session.get(SequenceRecord, uuid.UUID(str(chosen))) if chosen else None
     if sequence is not None and sequence.reviewed and sequence.status == "active" and sequence.workspace == here:

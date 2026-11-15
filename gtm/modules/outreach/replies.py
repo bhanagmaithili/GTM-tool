@@ -106,7 +106,7 @@ async def reply_slot(session: AsyncSession, enrollment_id: uuid.UUID | None) -> 
     """The reply agent for the campaign's workspace, once it's on. A partner campaign's replies wait for Partnerships' own
     agent and never go to the sales one (46.7, Rakesh 3 Nov); until it's on, the rep reads them, as with no agent."""
     enrollment = await session.get(EnrollmentRecord, enrollment_id) if enrollment_id else None
-    slot = await session.get(StudioJobSlotRecord, REPLY_SLOTS.get(enrollment.workspace if enrollment else "sales", REPLY_SLOT))
+    slot = await session.get(StudioJobSlotRecord, name) if (name := REPLY_SLOTS.get(enrollment.workspace if enrollment else "sales")) else None
     return slot if slot is not None and slot.ready else None
 
 
