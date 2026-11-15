@@ -73,7 +73,8 @@ async def archive_old(session: AsyncSession, now: datetime) -> int:
 
 async def _archive_batch(session: AsyncSession, now: datetime) -> int:
     cutoff = now - timedelta(days=ARCHIVE_AFTER_DAYS)
-    rep_id = await session.scalar(select(_L.rep_user_id).where(_L.received_at < cutoff).limit(1))
+    # The rep with the oldest row goes first (ties by rep id): with no ORDER BY, Postgres picks whichever row it meets first, which changes from run to run.
+    rep_id = await session.scalar(select(_L.rep_user_id).where(_L.received_at < cutoff).order_by(_L.received_at, _L.rep_user_id).limit(1))
     if rep_id is None:
         return 0
     # Locked, skipping what another tick holds, so two overlapping ticks never archive the same rows; and the archive is kept only if every row was really deleted by this tick.
