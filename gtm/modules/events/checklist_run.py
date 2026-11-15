@@ -1,7 +1,7 @@
 """Studio slot ``events.checklist`` (OFF): an agent that tailors a checklist to an event's package. Never needed: the checklist is built from the
 template in the service layer. The slot ships disabled with no agent ID, so nothing starts until an admin sets it up.
 
-In:  {event{name,type,date_start,city,region}, template_key, package{covers[]}, owners{}, event_id}
+In:  {event{name,type,date_start,date_end,city,region}, template_key, template_items[{key,stage,label,required}], package{covers[]}, owners{}, event_id}
 Out: {items[{key,stage,title,owner_function,due_date,required,state open|covered_by_package}]}
 """
 from __future__ import annotations
@@ -48,8 +48,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         raise StudioError("That event was deleted before its checklist run started.")
     data = {
         "event_id": str(event.id),
-        "event": {"name": event.name, "type": event.type, "date_start": event.date_start.isoformat() if event.date_start else None, "city": event.city, "region": event.location},
-        "template_key": event.type, "package": {"covers": (run.request or {}).get("covers") or []}, "owners": {"owner_id": str(event.owner_id) if event.owner_id else None},
+        "event": {"name": event.name, "type": event.type, "date_start": event.date_start.isoformat() if event.date_start else None, "date_end": event.date_end.isoformat() if event.date_end else None, "city": event.city, "region": event.location},
+        "template_key": event.type,
+        "template_items": [{"key": t["key"], "stage": t["stage"], "label": t["label"], "required": t["required"]} for t in await checklist.template_for(session, event.type)], "package": {"covers": (run.request or {}).get("covers") or []}, "owners": {"owner_id": str(event.owner_id) if event.owner_id else None},
     }
     return {"data": json.dumps(data, default=str)}
 

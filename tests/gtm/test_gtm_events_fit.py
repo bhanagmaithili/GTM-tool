@@ -52,6 +52,7 @@ async def test_fit_and_rank_results_are_kept_and_never_change_owners(db_session)
     await fit.finish_fit(db_session, run, status="succeeded", output=out, error=None, now=NOW)
     saved = (await db_session.scalars(select(EventFitRecord))).one()
     assert saved.summary == {"icp_accounts": 1} and saved.recommendation == "go" and saved.workspace == "sales"
+    assert fit._persona_text(True) == "true" and fit._persona_text(False) == "false" and fit._persona_text("champion") == "champion" and fit._persona_text(None) is None
     rank = StudioRunRecord(id=uuid.uuid4(), job_slot=fit.RANK_SLOT, status="running", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"event_id": str(row.id)})
     db_session.add(rank)
     await db_session.flush()
@@ -60,3 +61,13 @@ async def test_fit_and_rank_results_are_kept_and_never_change_owners(db_session)
     assert (item.attending, item.rank_score, item.offer_ticket, item.owner_ae_id) == (False, 80, True, ae)
     await fit.finish_rank(db_session, rank, status="succeeded", output={"ranked": []}, error=None, now=NOW)  # twice changes nothing
     assert json.dumps(1) and insert_row and datetime
+
+
+async def test_the_rank_input_carries_todays_date(db_session):
+    admin = await make_user(db_session, role="admin")
+    row = await event(db_session, admin, name="Today Summit")
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=fit.RANK_SLOT, status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"event_id": str(row.id)})
+    db_session.add(run)
+    await db_session.flush()
+    sent = json.loads((await fit.build_rank(db_session, run, NOW))["data"])
+    assert sent["today"] == NOW.date().isoformat()

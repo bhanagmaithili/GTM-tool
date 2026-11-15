@@ -73,6 +73,13 @@ async def build_fit(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     return {"data": json.dumps(data), "event_id": str(event.id)}
 
 
+def _persona_text(value: Any) -> str | None:
+    """Persona match as text: a word or \"true\"/\"false\"; a JSON boolean from the agent is kept as that text, not dropped."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value[:40] or None if isinstance(value, str) else None
+
+
 async def finish_fit(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """Keep the summary and the per-account answers, once, and tag each participation with the motion and persona Studio named."""
     if output and run.ingested_at is None:
@@ -91,7 +98,7 @@ async def finish_fit(session: AsyncSession, run: StudioRunRecord, *, status: str
                     company_id = uuid.UUID(str(item.get("company_id")))
                 except ValueError:
                     continue
-                motion, persona = str(item.get("motion") or "")[:8] or None, item.get("persona_match") if isinstance(item.get("persona_match"), str) else None
+                motion, persona = str(item.get("motion") or "")[:8] or None, _persona_text(item.get("persona_match"))
                 for p in (await session.scalars(select(EventParticipationRecord).where(EventParticipationRecord.event_id == event_id, EventParticipationRecord.company_id == company_id))).all():
                     p.motion, p.persona = motion or p.motion, persona or p.persona
         run.ingested_at = now
@@ -118,7 +125,7 @@ async def build_rank(session: AsyncSession, run: StudioRunRecord, now: datetime)
     chosen = [x for x in accounts if states[x.id].group != v.NEW][:CANDIDATES]
     touched = dict((await session.execute(select(AccountRecord.id, last_touch_subquery(AccountRecord.id)).where(AccountRecord.id.in_([x.id for x in chosen])))).tuples().all()) if chosen else {}
     candidates = [{"company_id": str(x.id), "owner_id": str(x.assigned_to_id), "stage": states[x.id].deal_stage or states[x.id].status or states[x.id].group, "last_touch": touched[x.id].isoformat() if touched.get(x.id) else None, "persona": None} for x in chosen]
-    data = {"event": _event_view(event), "region": region, "attending_company_ids": [str(i) for i in going], "candidates": candidates, "passes_left": request.get("passes_left")}
+    data = {"event": _event_view(event), "region": region, "today": now.date().isoformat(), "attending_company_ids": [str(i) for i in going], "candidates": candidates, "passes_left": request.get("passes_left")}
     return {"data": json.dumps(data), "event_id": str(event.id)}
 
 
