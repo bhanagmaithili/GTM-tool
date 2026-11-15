@@ -262,3 +262,17 @@ async def test_who_may_use_it_and_today_defaults_to_the_events_on(api, db_sessio
     assert [e["name"] for e in today] == ["Gainsight Pulse London"]
     rep = await make_user(db_session, role="ae")
     assert (await api.put(f"{V1}/during/settings", json={"owner_routing_on": True}, headers=bearer(token_for(rep, "ae")))).status_code == 403
+
+
+async def test_the_leads_tab_reads_this_events_leads_for_anyone_signed_in_but_not_partnerships(api, db_session):
+    rep = await make_user(db_session, role="ae", name="Rae")
+    reader = await make_user(db_session, role="marketing")
+    event, other = await an_event(db_session), await an_event(db_session, name="Other")
+    await api.post(f"{V1}/{event.id}/leads", json=body(rating="warm"), headers=bearer(token_for(rep, "ae")))
+    await api.post(f"{V1}/{other.id}/leads", json=body(name="Else", email="else@example.com"), headers=bearer(token_for(rep, "ae")))
+    seen = await api.get(f"{V1}/{event.id}/captured-leads", headers=bearer(token_for(reader, "marketing")))
+    assert seen.status_code == 200
+    assert [(x["name"], x["rating"], x["captured_by"]) for x in seen.json()] == [("Cy Foe", "warm", "Rae")]
+    assert (await api.get(f"{V1}/{event.id}/captured-leads", headers={**bearer(token_for(reader, "marketing")), "X-Workspace": "partner"})).status_code in (403, 404)
+    assert (await api.get(f"{V1}/{uuid.uuid4()}/captured-leads", headers=bearer(token_for(reader, "marketing")))).status_code == 404
+    assert (await api.get(f"{V1}/{event.id}/captured-leads")).status_code == 401
