@@ -53,12 +53,14 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const to = params.get("to") ?? "";
   const queue = !partner && params.get("side") === "unclear" ? "unclear" : "sales";
   const side: InboxSide = partner ? "partnership" : queue;
-  const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts.pending ?? 0;
+  const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts?.pending ?? 0;
   const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const links = useMarketingLinks();
   const access = useInboxAccess(inbox.data);
   // The Marketing workspace only looks (the server refuses its writes), so nothing here offers one; the side shows as a tag.
   const { admin, addsMarketingLeads, triage } = links.readOnly ? { admin: false, addsMarketingLeads: false, triage: false } : access;
+  // Adding one lead by hand is open to whoever the server lets work the inbox, in Marketing too (it runs as Sales); deciding on leads and importing stay Sales-only.
+  const canAdd = !partner && access.triage;
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history" | "side"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -139,15 +141,15 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
                 </Button>
               </>
             )}
+            {canAdd ? (
+              <Button size="sm" onClick={() => setAdding(true)}>
+                <UserPlus /> Add lead
+              </Button>
+            ) : null}
             {triage && !partner ? (
-              <>
-                <Button size="sm" onClick={() => setAdding(true)}>
-                  <UserPlus /> Add lead
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => setImporting(true)}>
-                  <Upload /> Import a list
-                </Button>
-              </>
+              <Button size="sm" variant="primary" onClick={() => setImporting(true)}>
+                <Upload /> Import a list
+              </Button>
             ) : null}
           </>
         }

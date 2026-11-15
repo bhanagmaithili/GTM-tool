@@ -1,8 +1,9 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Gauge, Inbox, Plus } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
+import { AddLeadDialog } from "@/features/intake/AddLeadDialog";
 import { AddProspectDialog } from "@/features/prospects/AddProspectDialog";
 import { useGetLeadInbox } from "@/shared/api/generated/intake/intake";
 import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketing";
@@ -35,7 +36,11 @@ export function MarketingPage() {
   const [drill, setDrill] = useState<Drill | null>(null);
   const [adding, setAdding] = useState(false);
   const s = summary.data;
-  const waiting = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data?.counts.pending ?? 0;
+  const inbox = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data;
+  const waiting = inbox?.counts?.pending ?? 0;
+  // One lead typed in by hand, for whoever the server lets work the lead inbox; it runs as Sales, so nothing is tagged Marketing.
+  const addsLead = Boolean(inbox?.can_approve) && !me?.view_only;
+  const navigate = useNavigate();
 
   return (
     <Page>
@@ -55,7 +60,7 @@ export function MarketingPage() {
                 <Inbox /> Lead inbox {waiting ? <span className="rounded-full bg-brand-soft px-1.5 text-xs text-fg tabular-nums">{waiting}</span> : null}
               </Link>
             </Button>
-            {manages ? (
+            {manages || addsLead ? (
               <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
                 <Plus /> Add lead
               </Button>
@@ -102,7 +107,20 @@ export function MarketingPage() {
         )}
       </div>
       {drill ? <MarketingDrill drill={drill} days={range.days} onClose={() => setDrill(null)} /> : null}
-      {adding ? <AddProspectDialog origin="marketing" allowNewAccount onAdded={refresh} onClose={() => setAdding(false)} /> : null}
+      {adding && manages ? <AddProspectDialog origin="marketing" allowNewAccount onAdded={refresh} onClose={() => setAdding(false)} /> : null}
+      {adding && !manages ? (
+        <AddLeadDialog
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            refresh();
+          }}
+          onExisting={(found) => {
+            setAdding(false);
+            void navigate(`${links.inbound}?q=${encodeURIComponent(found.email)}`);
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

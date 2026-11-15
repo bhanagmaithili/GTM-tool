@@ -101,3 +101,15 @@ async def test_marketing_lead_inbox_writes_run_as_sales_whatever_the_header_says
     workspace.scope(session, workspace.MARKETING)
     await workspace.acts_in_sales(session)
     assert workspace.current(session) == workspace.SALES  # a row made now is Sales', never tagged Marketing
+
+
+@pytest.mark.asyncio
+async def test_adding_a_lead_by_hand_from_marketing_follows_who_may_work_the_inbox(api, db_session):
+    """The marketing head (Approve inbound leads) adds a lead under the marketing header, as Sales; the plain marketing role is refused as in Sales."""
+    body = {"email": "mk@northwind.example", "first_name": "Mia", "company": "Northwind"}
+    head = bearer(token_for(await make_user(db_session, role="marketing_head"), "marketing_head"))
+    made = await api.post("/api/v2/intake/leads/add", json=body, headers={**head, workspace.HEADER: "marketing"})
+    assert made.status_code == 200 and made.json()["existing"] is False
+    plain = bearer(token_for(await make_user(db_session, role="marketing"), "marketing"))
+    refused = await api.post("/api/v2/intake/leads/add", json={**body, "email": "mk2@northwind.example"}, headers={**plain, workspace.HEADER: "marketing"})
+    assert refused.status_code == 403
