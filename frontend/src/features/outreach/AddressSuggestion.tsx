@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { safeLinkedIn } from "@/features/prospects/links";
 import type { AddressFinding } from "@/shared/api/generated/model";
-import { outreachDraftFindLinkedinAnswer } from "@/shared/api/generated/outreach/outreach";
+import { outreachDraftFindLinkedinAnswer, outreachDraftLinkedinAddress } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { useAuth } from "@/shared/session/auth";
 import { Button, toast } from "@/shared/ui";
@@ -26,12 +26,16 @@ export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Prop
   const [error, setError] = useState<string | null>(null);
   const { isImpersonating, user } = useAuth();
   const page = safeLinkedIn(finding.url ?? null);
-  if (!page || !finding.suggestion_id) return null;
+  const known = finding.via === "crm";
+  if (!page || (!known && !finding.suggestion_id)) return null;
   const answer = async (choice: "yes" | "no") => {
     setBusy(choice);
     setError(null);
     try {
-      await outreachDraftFindLinkedinAnswer(draftId, finding.suggestion_id as string, { answer: choice });
+      // Another record of them holds it: nothing is stored for a No (it is only hidden here), a Yes saves it like a pasted address, and never over one they already have.
+      if (known) {
+        if (choice === "yes") await outreachDraftLinkedinAddress(draftId, { linkedin_url: page });
+      } else await outreachDraftFindLinkedinAnswer(draftId, finding.suggestion_id as string, { answer: choice });
       if (choice === "yes") {
         toast.success("LinkedIn address saved", { description: "Open link works now." });
         onSaved?.();
@@ -47,7 +51,9 @@ export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Prop
   return (
     <div className="flex w-full flex-col gap-1.5 rounded-md border border-line bg-surface p-2 text-sm" data-testid="address-suggestion">
       <p>
-        Is this <span className="font-medium">{finding.name}</span> at <span className="font-medium">{finding.company}</span>?
+        {known ? <>Another record of </> : <>Is this </>}
+        <span className="font-medium">{finding.name}</span> at <span className="font-medium">{finding.company}</span>
+        {known ? " has this address. Use it here?" : "?"}
       </p>
       <a className="inline-flex w-fit items-center gap-1 break-all text-accent underline-offset-2 hover:underline" href={page} target="_blank" rel="noopener noreferrer">
         {page.replace(/^https?:\/\/(www\.)?/, "")} <ExternalLink aria-hidden className="size-3 shrink-0" />
@@ -57,10 +63,10 @@ export function AddressSuggestion({ draftId, finding, onSaved, onRefused }: Prop
       ) : (
         <div className="flex items-center gap-1.5">
           <Button size="sm" variant="primary" loading={busy === "yes"} disabled={busy !== null} onClick={() => void answer("yes")}>
-            Accept
+            {known ? "Use it" : "Accept"}
           </Button>
           <Button size="sm" variant="secondary" loading={busy === "no"} disabled={busy !== null} onClick={() => void answer("no")}>
-            Reject
+            {known ? "Not them" : "Reject"}
           </Button>
         </div>
       )}

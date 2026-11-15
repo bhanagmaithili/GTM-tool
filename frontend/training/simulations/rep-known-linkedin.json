@@ -1,0 +1,39 @@
+{
+  "id": "rep-known-linkedin",
+  "title": "Review & send: a known LinkedIn address",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-known-li",
+  "version": "v5.24-known-li",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A LinkedIn step offers an address another record of the person holds, before saying there is none.",
+  "learned": [
+    "What Use it and Not them do",
+    "What the grey LinkedIn icon means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "When a LinkedIn step's person has no address but another record of them at the same account has one, the row says so: Another record of them has this address. Use it here? Use it saves it like a pasted address. Not them hides it and you can Find or paste instead. Nothing is saved until you press Use it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/review-send",
+      "text": "The small LinkedIn icon beside a name now says Has a LinkedIn link (not a public profile) for a Sales Navigator or member-id address, and still opens it. It says No LinkedIn address only when there really is none.",
+      "action": "next"
+    }
+  ]
+}

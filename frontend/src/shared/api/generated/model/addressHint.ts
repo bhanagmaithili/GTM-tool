@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AddressHintKnownUrl } from './addressHintKnownUrl';
 import type { AddressHintSuggestionId } from './addressHintSuggestionId';
 import type { AddressHintUrl } from './addressHintUrl';
 import type { AddressHintVia } from './addressHintVia';
@@ -12,6 +13,8 @@ import type { AddressHintVia } from './addressHintVia';
  * On a card whose LinkedIn step has no address: the suggestion kept for that prospect, or that the rep said they can't be found.
  */
 export interface AddressHint {
+  /** Another record of them at the same account holds this public page; Use it saves it on this prospect, only if it still has none. */
+  known_url?: AddressHintKnownUrl;
   /** The rep said they can't be found; no card asks again. */
   not_found?: boolean;
   suggestion_id?: AddressHintSuggestionId;

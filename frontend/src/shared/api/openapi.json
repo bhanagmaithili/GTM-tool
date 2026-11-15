@@ -3703,7 +3703,8 @@
                 "enum": [
                   "google",
                   "exa",
-                  "none"
+                  "none",
+                  "crm"
                 ],
                 "type": "string"
               },
@@ -3711,7 +3712,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which search found it.",
+            "description": "Which search found it, or crm when another record of them at the account already holds it (nothing was searched or billed).",
             "title": "Via"
           }
         },
@@ -3726,6 +3727,18 @@
       "AddressHint": {
         "description": "On a card whose LinkedIn step has no address: the suggestion kept for that prospect, or that the rep said they can't be found.",
         "properties": {
+          "known_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another record of them at the same account holds this public page; Use it saves it on this prospect, only if it still has none.",
+            "title": "Known Url"
+          },
           "not_found": {
             "default": false,
             "description": "The rep said they can't be found; no card asks again.",

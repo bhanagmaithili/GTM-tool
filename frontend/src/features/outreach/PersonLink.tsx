@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/shared/lib/cn";
 import { Tooltip, TooltipProvider } from "@/shared/ui";
+import { safeLinkedIn } from "@/features/prospects/links";
 import { publicLinkedIn } from "./publicLinkedIn";
 import { personHref } from "@/shared/session/workspaceHref";
 
@@ -19,9 +20,22 @@ export function LinkedInIcon({ url, name }: { url: string | null | undefined; na
       </a>
     );
   }
+  // A stored address that is not a public profile (Sales Navigator, a member id): it is there and it opens, so never "No LinkedIn address".
+  const other = safeLinkedIn(url);
+  if (other) {
+    return (
+      <TooltipProvider>
+        <Tooltip content="Has a LinkedIn link (not a public profile)">
+          <a href={other} target="_blank" rel="noopener noreferrer" aria-label={`LinkedIn link for ${name} (not a public profile)`} onClick={stop} className="inline-flex align-middle text-fg-muted opacity-70 hover:text-accent">
+            <Linkedin aria-hidden className="size-3.5" />
+          </a>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
   return (
     <TooltipProvider>
-      <Tooltip content="No LinkedIn address">
+      <Tooltip content={url ? "The saved LinkedIn address isn't a link that opens" : "No LinkedIn address"}>
         <span role="img" aria-disabled="true" aria-label={`No LinkedIn address for ${name}`} onClick={stop} className="inline-flex cursor-not-allowed align-middle text-fg-muted opacity-40">
           <Linkedin aria-hidden className="size-3.5" />
         </span>

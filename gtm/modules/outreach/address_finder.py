@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations import treg
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_watch import profile_finder
-from gtm.modules.outreach import actions, linkedin_address
+from gtm.modules.outreach import actions, known_address, linkedin_address
 from gtm.modules.outreach.address_schemas import AddressFinding
 from gtm.modules.outreach.models import AddressSuggestionRecord, OutreachDraftRecord
 from gtm.modules.outreach.schemas import DraftCard
@@ -75,6 +75,9 @@ async def find(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
     earlier = (await session.scalars(select(_s).where(_s.contact_id == contact.id).order_by(_s.created_at.desc()))).all()
     if any(row.status == "nofind" for row in earlier):
         return _finding(contact, company, "nofind", message="You said they can't be found. Paste the address if you get it.")
+    known = (await known_address.for_contacts(session, [contact.id])).get(contact.id)
+    if known:  # Another record of them already has it: no search, no bill, and nothing saved until the rep says so.
+        return AddressFinding(state="found", url=known, via="crm", name=_name(contact), company=company)
     # A stored suggestion still waiting for an answer is shown again, never searched again. After a miss, pressing again within a day shows the same answer and bills nothing.
     waiting = next((row for row in earlier if row.status == "open" and row.url), None)
     if waiting is not None:
