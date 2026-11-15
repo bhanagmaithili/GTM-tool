@@ -4,21 +4,31 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ChecklistItemViewBucket } from './checklistItemViewBucket';
+import type { ChecklistItemViewDoneAt } from './checklistItemViewDoneAt';
+import type { ChecklistItemViewDoneBy } from './checklistItemViewDoneBy';
 import type { ChecklistItemViewDueDate } from './checklistItemViewDueDate';
 import type { ChecklistItemViewGroup } from './checklistItemViewGroup';
+import type { ItemHistoryView } from './itemHistoryView';
 import type { ChecklistItemViewOrganiserDeadline } from './checklistItemViewOrganiserDeadline';
 import type { ChecklistItemViewOwner } from './checklistItemViewOwner';
+import type { ChecklistItemViewOwnerFunction } from './checklistItemViewOwnerFunction';
 import type { ChecklistItemViewOwnerKind } from './checklistItemViewOwnerKind';
 import type { ChecklistItemViewTemplateKey } from './checklistItemViewTemplateKey';
 
 export interface ChecklistItemView {
+  bucket?: ChecklistItemViewBucket;
+  done_at?: ChecklistItemViewDoneAt;
+  done_by?: ChecklistItemViewDoneBy;
   due_date?: ChecklistItemViewDueDate;
   group?: ChecklistItemViewGroup;
+  history?: ItemHistoryView[];
   id: string;
   label: string;
   organiser_deadline?: ChecklistItemViewOrganiserDeadline;
   overdue?: boolean;
   owner?: ChecklistItemViewOwner;
+  owner_function?: ChecklistItemViewOwnerFunction;
   owner_kind?: ChecklistItemViewOwnerKind;
   required: boolean;
   stage: string;

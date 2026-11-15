@@ -347,3 +347,82 @@ async def test_no_secrets_or_event_data_are_in_the_migration_or_code():
     text_ = (root / "alembic/versions/560_events_foundation.py").read_text() + (root / "gtm/modules/events/vocabulary.py").read_text()
     for banned in ("London", "Raghav", "Rakesh", "Satish", "Encore", "InterContinental"):
         assert banned not in text_
+
+
+async def test_item_history_is_kept_with_comments_reopens_reassignments_and_handoffs(db_session):
+    from gtm.modules.events.models import EventChecklistItemHistoryRecord as H
+
+    owner, other = await make_user(db_session, role="admin"), await make_user(db_session, role="marketing")
+    event = await new_event(db_session, owner)
+    await checklist.generate(db_session, event, NOW)
+    item = next(i for i in await checklist.items(db_session, event.id) if i.template_key == "shipping")
+    await checklist.change(db_session, event, item.id, {"status": "done"}, NOW, actor_id=owner, comment="Sent by courier")
+    await checklist.change(db_session, event, item.id, {"status": "pending"}, NOW + timedelta(hours=1), actor_id=owner)
+    await checklist.change(db_session, event, item.id, {"owner_id": other, "owner_kind": "sales"}, NOW + timedelta(hours=2), actor_id=owner)
+    await checklist.comment(db_session, event, item.id, "Waiting on the organiser", other, NOW + timedelta(hours=3))
+    rows = (await db_session.scalars(select(H).where(H.item_id == item.id).order_by(H.at))).all()
+    assert [r.kind for r in rows] == ["status", "reopened", "reassigned", "handoff", "comment"]
+    assert rows[0].comment == "Sent by courier" and rows[0].actor_id == owner  # who, when and the comment stay on the done entry
+    assert (rows[3].from_value, rows[3].to_value, rows[3].comment) == ("marketing", "sales", "state: pending")
+    assert item.done_at is None and item.done_by_id is None  # reopened
+    with pytest.raises(Unprocessable):
+        await checklist.comment(db_session, event, item.id, " ", other, NOW)
+
+
+async def test_progress_overall_by_stage_and_by_area_and_the_list_line(db_session):
+    owner = await make_user(db_session, role="admin")
+    event = await new_event(db_session, owner)
+    await checklist.generate(db_session, event, NOW)
+    items = {i.template_key: i for i in await checklist.items(db_session, event.id)}
+    await checklist.change(db_session, event, items["travellers"].id, {"status": "done"}, NOW)
+    await checklist.change(db_session, event, items["contract_vat"].id, {"status": "covered_by_package"}, NOW)
+    out = checklist.progress(await checklist.items(db_session, event.id))
+    assert out["overall"]["done"] == 2 and out["overall"]["total"] == len(v.DEFAULT_TEMPLATE)
+    assert out["by_stage"]["Quoted"] == {"done": 1, "total": 5, "percent": 20}
+    assert out["by_area"]["finance"]["done"] == 1 and out["by_area"]["events"]["done"] == 1
+    row = next(r for r in await service.list_events(db_session) if r.id == event.id)
+    assert (row.progress_done, row.progress_total) == (2, len(v.DEFAULT_TEMPLATE))
+
+
+async def test_a_task_completed_from_my_day_shows_on_the_event_with_who_and_when(db_session):
+    owner = await make_user(db_session, role="marketing")
+    await db_session.execute(text("UPDATE users SET function = '[\"events\"]'::jsonb WHERE id = :id"), {"id": owner})
+    event = await new_event(db_session, owner)
+    await config.save(db_session, owner, approval_chain=None, tasks_enabled=True, now=NOW)
+    await checklist.generate(db_session, event, NOW)
+    item = next(i for i in await checklist.items(db_session, event.id) if i.template_key == "gifts")
+    key = checklist.task_key(item.id)
+    await db_session.execute(text("UPDATE tasks SET status = 'completed', completed_at = :at WHERE system_key = :key"), {"at": NOW + timedelta(days=1), "key": key})
+    assert await checklist.reconcile_from_tasks(db_session, event, NOW + timedelta(days=2)) == 1
+    assert (item.status, item.done_by_id, item.done_at) == ("done", owner, NOW + timedelta(days=1))
+    assert await checklist.reconcile_from_tasks(db_session, event, NOW + timedelta(days=2)) == 0
+    views = await detail_views(db_session, event)
+    mine = next(v_ for v_ in views if v_.id == item.id)
+    assert mine.bucket == "done" and mine.history[-1].source == "task" and mine.done_by.id == owner
+
+
+async def detail_views(session, event):
+    from gtm.modules.events import detail
+
+    return await detail.checklist_views(session, event, date.today())
+
+
+async def test_buckets_split_due_overdue_and_not_ready_and_alerts_are_written_on_the_item(db_session, api):
+    from gtm.modules.events.models import EventChecklistItemHistoryRecord as H
+
+    owner, head = await make_user(db_session, role="marketing"), await make_user(db_session, role="marketing_head")
+    admin_id = await make_user(db_session, role="admin")
+    event = await new_event(db_session, owner, date_start=date.today() + timedelta(days=90), date_end=date.today() + timedelta(days=91))
+    await checklist.generate(db_session, event, datetime.utcnow())
+    views = {x.template_key: x for x in await detail_views(db_session, event)}
+    assert views["fit_summary"].bucket == "due" and views["travellers"].bucket == "not_ready"
+    item = next(i for i in await checklist.items(db_session, event.id) if i.template_key == "fit_summary")
+    await checklist.change(db_session, event, item.id, {"due_date": date.today() - timedelta(days=4)}, datetime.utcnow())
+    assert {x.template_key: x for x in await detail_views(db_session, event)}["fit_summary"].bucket == "overdue"
+    headers = bearer(token_for(admin_id, role="admin"))
+    rule = {"enabled": True, "settings": {"owner_after_days": 1, "first_after_days": 3, "first_notify": [str(head)], "last_after_days": 7, "last_notify": []}}
+    assert (await api.put("/api/v2/alerts/rules/checklist_overdue", json=rule, headers=headers)).status_code == 200
+    await due_alerts(db_session)
+    await due_alerts(db_session)  # run again: each nudge is written once
+    rows = (await db_session.scalars(select(H).where(H.item_id == item.id, H.source == "alert"))).all()
+    assert sorted(r.kind for r in rows) == ["escalation", "nudge"]

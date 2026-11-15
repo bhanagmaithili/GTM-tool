@@ -68,6 +68,7 @@ export default function EventsPage() {
                       </div>
                       <div className="flex items-center gap-2 text-xs text-fg-muted">
                         <Badge>{TYPE_LABELS[item.type ?? "tradeshow"]}</Badge>
+                        {item.progress_total ? <span>{item.progress_done} of {item.progress_total} done</span> : null}
                         {item.expected_cost_cents != null ? <span>{money(item.expected_cost_cents, item.currency ?? "USD")}</span> : null}
                         {item.owner ? <span>{item.owner.name}</span> : null}
                       </div>

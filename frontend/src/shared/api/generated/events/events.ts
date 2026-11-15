@@ -43,6 +43,7 @@ import type {
   EventStatusSummary,
   EventsOverview,
   HTTPValidationError,
+  ItemComment,
   ListEventDocumentsParams,
   MemberFunction,
   Participant,
@@ -1629,6 +1630,81 @@ export const useChangeEventChecklistItem = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getChangeEventChecklistItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Anyone who can work on events can comment; it's kept on the item with who and when.
+ * @summary Comment On Event Checklist Item
+ */
+export const getCommentOnEventChecklistItemUrl = (eventId: string,
+    itemId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist/${itemId}/comments`
+}
+
+export const commentOnEventChecklistItem = async (eventId: string,
+    itemId: string,
+    itemComment: ItemComment, options?: RequestInit): Promise<ChecklistItemView[]> => {
+  
+  return apiFetch<ChecklistItemView[]>(getCommentOnEventChecklistItemUrl(eventId,itemId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      itemComment,)
+  }
+);}
+
+
+
+
+export const getCommentOnEventChecklistItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ItemComment}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentOnEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ItemComment}, TContext> => {
+
+const mutationKey = ['commentOnEventChecklistItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnEventChecklistItem>>, {eventId: string;itemId: string;data: ItemComment}> = (props) => {
+          const {eventId,itemId,data} = props ?? {};
+
+          return  commentOnEventChecklistItem(eventId,itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentOnEventChecklistItemMutationResult = NonNullable<Awaited<ReturnType<typeof commentOnEventChecklistItem>>>
+    export type CommentOnEventChecklistItemMutationBody = ItemComment
+    export type CommentOnEventChecklistItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Comment On Event Checklist Item
+ */
+export const useCommentOnEventChecklistItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ItemComment}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentOnEventChecklistItem>>,
+        TError,
+        {eventId: string;itemId: string;data: ItemComment},
+        TContext
+      > => {
+
+      const mutationOptions = getCommentOnEventChecklistItemMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

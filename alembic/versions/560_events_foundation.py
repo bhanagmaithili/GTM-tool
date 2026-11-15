@@ -84,8 +84,11 @@ def upgrade() -> None:
            sa.Column("sort", sa.Integer, nullable=False, server_default="0"), _ws())
     _table("event_checklist_items", _uuid_pk(), _fk_event(), sa.Column("stage", sa.String(16), nullable=False), sa.Column("group", sa.String), sa.Column("label", sa.Text, nullable=False),
            sa.Column("status", sa.String(20), nullable=False, server_default="pending"), sa.Column("required", sa.Boolean, nullable=False, server_default="false"), _user("owner_id"),
-           sa.Column("due_date", sa.Date), sa.Column("organiser_deadline", sa.Date), sa.Column("template_key", sa.String(64)), sa.Column("owner_kind", sa.String(10), nullable=False, server_default="marketing"), sa.Column("sort", sa.Integer, nullable=False, server_default="0"),
-           sa.Column("done_at", sa.DateTime), sa.Column("created_at", sa.DateTime, nullable=False, server_default=sa.func.now()), _ws())
+           sa.Column("due_date", sa.Date), sa.Column("organiser_deadline", sa.Date), sa.Column("template_key", sa.String(64)), sa.Column("owner_kind", sa.String(10), nullable=False, server_default="marketing"), sa.Column("owner_function", sa.String(24)),
+           sa.Column("sort", sa.Integer, nullable=False, server_default="0"), _user("done_by_id"), sa.Column("done_at", sa.DateTime), sa.Column("created_at", sa.DateTime, nullable=False, server_default=sa.func.now()), _ws())
+    _table("event_checklist_item_history", _uuid_pk(), sa.Column("item_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("event_checklist_items.id", ondelete="CASCADE"), nullable=False, index=True), _fk_event(),
+           sa.Column("kind", sa.String(16), nullable=False), sa.Column("from_value", sa.String), sa.Column("to_value", sa.String), sa.Column("comment", sa.Text), _user("actor_id"), sa.Column("source", sa.String(16)),
+           sa.Column("ref", sa.String), sa.Column("at", sa.DateTime, nullable=False, server_default=sa.func.now()), _ws())
     bind.execute(sa.text("CREATE UNIQUE INDEX IF NOT EXISTS ux_event_checklist_item_key ON event_checklist_items (event_id, template_key) WHERE template_key IS NOT NULL"))
     _table("event_payables", _uuid_pk(), _fk_event(), sa.Column("amount_cents", sa.BigInteger, nullable=False), sa.Column("currency", sa.String(3), nullable=False, server_default="USD"),
            sa.Column("due_date", sa.Date), sa.Column("agreement_doc_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("event_documents.id", ondelete="SET NULL")), sa.Column("external_ref", sa.String),
@@ -105,7 +108,7 @@ def downgrade() -> None:
     bind = op.get_bind()
     bind.execute(sa.text("DELETE FROM release WHERE version = :version"), {"version": VERSION})
     bind.execute(sa.text("DELETE FROM studio_job_slots WHERE key = 'events.checklist'"))
-    for table in ("event_payables", "event_checklist_items", "event_checklist_templates", "event_documents", "event_approval_decisions", "event_approvals", "event_status_history"):
+    for table in ("event_payables", "event_checklist_item_history", "event_checklist_items", "event_checklist_templates", "event_documents", "event_approval_decisions", "event_approvals", "event_status_history"):
         bind.execute(sa.text(f"DROP TABLE IF EXISTS {table}"))
     for column in ("type", "status", "organiser", "city", "booth_options", "expected_cost_cents", "currency", "owner_id", "workspace"):
         bind.execute(sa.text(f"ALTER TABLE events DROP COLUMN IF EXISTS {column}"))

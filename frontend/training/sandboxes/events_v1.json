@@ -35,7 +35,9 @@
           "booth_options": null,
           "expected_cost_cents": 3350000,
           "currency": "USD",
-          "owner": null
+          "owner": null,
+          "progress_done": 3,
+          "progress_total": 16
         }
       ]
     },
@@ -123,7 +125,10 @@
           "organiser_deadline": null,
           "overdue": false,
           "owner_kind": "marketing",
-          "template_key": "contract_vat"
+          "template_key": "contract_vat",
+          "bucket": "due",
+          "history": [],
+          "owner_function": "finance"
         }
       ],
       "tabs": [
@@ -148,7 +153,43 @@
           "ready": false
         }
       ],
-      "fit_summary": null
+      "fit_summary": null,
+      "progress": {
+        "overall": {
+          "done": 3,
+          "total": 16,
+          "percent": 19
+        },
+        "by_stage": {
+          "Proposed": {
+            "done": 2,
+            "total": 2,
+            "percent": 100
+          },
+          "Qualified": {
+            "done": 1,
+            "total": 1,
+            "percent": 100
+          },
+          "Quoted": {
+            "done": 0,
+            "total": 5,
+            "percent": 0
+          }
+        },
+        "by_area": {
+          "events": {
+            "done": 3,
+            "total": 12,
+            "percent": 25
+          },
+          "finance": {
+            "done": 0,
+            "total": 2,
+            "percent": 0
+          }
+        }
+      }
     }
   }
 }

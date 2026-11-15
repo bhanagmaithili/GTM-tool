@@ -10,6 +10,7 @@ import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
+import { ProgressPanel } from "./ProgressPanel";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { money, TYPE_LABELS } from "./labels";
 import { Stepper } from "./Stepper";
@@ -61,9 +62,10 @@ export default function EventDetailPage() {
             <CardHeader title="Fit summary" />
             <CardBody className="text-sm text-fg-muted">{detail.fit_summary ? JSON.stringify(detail.fit_summary) : "The fit summary (how many of our accounts and the right people attend) will show here once it is built."}</CardBody>
           </Card>
+          {detail.progress ? <ProgressPanel progress={detail.progress} /> : null}
           <ApprovalsPanel eventId={id} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} />
           <DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} />
-          <ChecklistPanel eventId={id} canEdit={detail.can_edit} items={detail.checklist ?? []} stages={detail.stages} onChange={refresh} />
+          <ChecklistPanel eventId={id} canEdit={detail.can_edit} items={detail.checklist ?? []} onChange={refresh} />
         </div>
       ) : (
         TAB_SLOTS[tab]?.render(id)

@@ -41,6 +41,12 @@
       "action": "next"
     },
     {
+      "id": "s2b",
+      "target": "event-progress",
+      "text": "Progress shows how far along the event is: overall, by stage and by area. Each item on the checklist keeps its history and comments, and a task you finish on My day shows here too.",
+      "action": "next"
+    },
+    {
       "id": "s3",
       "target": "event-approvals",
       "text": "Ask for an approval here: a gate, or a small request like booth, shipping, gifts or travel, with an amount and a note. It records who answered and why. Nothing is sent.",

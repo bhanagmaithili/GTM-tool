@@ -78,6 +78,8 @@ class EventRow(BaseModel):
     expected_cost_cents: int | None = None
     currency: str = "USD"
     owner: PersonRef | None = None
+    progress_done: int = 0
+    progress_total: int = 0
 
 
 class EventsOverview(BaseModel):
@@ -230,6 +232,17 @@ class DocumentLink(BaseModel):
     content_type: str | None = Field(default=None, max_length=200)
 
 
+class ItemHistoryView(BaseModel):
+    id: uuid.UUID
+    kind: str
+    from_value: str | None = None
+    to_value: str | None = None
+    comment: str | None = None
+    actor: PersonRef | None = None
+    source: str | None = None
+    at: UtcDatetime
+
+
 class ChecklistItemView(BaseModel):
     id: uuid.UUID
     stage: str
@@ -242,16 +255,26 @@ class ChecklistItemView(BaseModel):
     organiser_deadline: date | None = None
     overdue: bool = False
     owner_kind: Literal["marketing", "sales"] = "marketing"
+    owner_function: str | None = None
+    bucket: Literal["done", "overdue", "due", "not_ready"] = "due"
+    done_by: PersonRef | None = None
+    done_at: UtcDatetime | None = None
+    history: list[ItemHistoryView] = []
     template_key: str | None = None
 
 
 class ChecklistItemChange(BaseModel):
+    comment: str | None = Field(default=None, max_length=5000)
     status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship"] | None = None
     owner_id: uuid.UUID | None = None
     due_date: date | None = None
     organiser_deadline: date | None = None
     label: str | None = Field(default=None, max_length=1000)
     owner_kind: Literal["marketing", "sales"] | None = None
+
+
+class ItemComment(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
 
 
 class ChecklistItemNew(BaseModel):
@@ -283,7 +306,20 @@ class EventTab(BaseModel):
     ready: bool = Field(description="False for a slot a later phase fills in.")
 
 
+class Progress(BaseModel):
+    done: int
+    total: int
+    percent: int
+
+
+class EventProgress(BaseModel):
+    overall: Progress
+    by_stage: dict[str, Progress]
+    by_area: dict[str, Progress]
+
+
 class EventDetail(BaseModel):
+    progress: EventProgress | None = None
     event: EventRow
     can_edit: bool
     stages: list[str]

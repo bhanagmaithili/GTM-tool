@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ChecklistItemChangeComment } from './checklistItemChangeComment';
 import type { ChecklistItemChangeDueDate } from './checklistItemChangeDueDate';
 import type { ChecklistItemChangeLabel } from './checklistItemChangeLabel';
 import type { ChecklistItemChangeOrganiserDeadline } from './checklistItemChangeOrganiserDeadline';
@@ -12,6 +13,7 @@ import type { ChecklistItemChangeOwnerKind } from './checklistItemChangeOwnerKin
 import type { ChecklistItemChangeStatus } from './checklistItemChangeStatus';
 
 export interface ChecklistItemChange {
+  comment?: ChecklistItemChangeComment;
   due_date?: ChecklistItemChangeDueDate;
   label?: ChecklistItemChangeLabel;
   organiser_deadline?: ChecklistItemChangeOrganiserDeadline;

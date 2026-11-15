@@ -130,8 +130,9 @@ async def approval_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
 
 
 async def checklist_overdue(run: Run, s: dict[str, Any]) -> list[Alert]:
+    from gtm.modules.events import checklist
     from gtm.modules.events import vocabulary as ev
-    from gtm.modules.events.models import EventChecklistItemRecord, EventRecord
+    from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventChecklistItemRecord, EventRecord
 
     today = run.naive_now.date()
     rows = (await run.session.execute(
@@ -153,6 +154,10 @@ async def checklist_overdue(run: Run, s: dict[str, Any]) -> list[Alert]:
             to = _to(run, [item.owner_id] if rung == "owner" else people or [])
             body = f"\"{item.label}\" was due {item.due_date:%d %b} ({late} day{'' if late == 1 else 's'} ago)."
             out += [Alert(user, "checklist_overdue", f"Event item overdue: {event_name}", body, f"alert:checklist_overdue:{item.id}:{rung}", {"url": f"/events/{item.event_id}"}) for user in to]
+            if to:
+                ref = f"alert:checklist_overdue:{item.id}:{rung}"
+                if not await run.session.scalar(select(EventChecklistItemHistoryRecord.id).where(EventChecklistItemHistoryRecord.ref == ref).limit(1)):
+                    checklist.log(run.session, item, "nudge" if rung == "owner" else "escalation", run.naive_now, to=rung, comment=f"{late} day{'' if late == 1 else 's'} overdue", source="alert", ref=ref)
     return out
 
 

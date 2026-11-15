@@ -10237,6 +10237,18 @@
       },
       "ChecklistItemChange": {
         "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
           "due_date": {
             "anyOf": [
               {
@@ -10402,6 +10414,39 @@
       },
       "ChecklistItemView": {
         "properties": {
+          "bucket": {
+            "default": "due",
+            "enum": [
+              "done",
+              "overdue",
+              "due",
+              "not_ready"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "done_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "due_date": {
             "anyOf": [
               {
@@ -10424,6 +10469,14 @@
               }
             ],
             "title": "Group"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ItemHistoryView"
+            },
+            "title": "History",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -10460,6 +10513,17 @@
                 "type": "null"
               }
             ]
+          },
+          "owner_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Function"
           },
           "owner_kind": {
             "default": "marketing",
@@ -19615,6 +19679,16 @@
             ],
             "title": "Next Status"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stages": {
             "items": {
               "type": "string"
@@ -19637,6 +19711,34 @@
           "stages"
         ],
         "title": "EventDetail",
+        "type": "object"
+      },
+      "EventProgress": {
+        "properties": {
+          "by_area": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Progress"
+            },
+            "title": "By Area",
+            "type": "object"
+          },
+          "by_stage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Progress"
+            },
+            "title": "By Stage",
+            "type": "object"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/Progress"
+          }
+        },
+        "required": [
+          "overall",
+          "by_stage",
+          "by_area"
+        ],
+        "title": "EventProgress",
         "type": "object"
       },
       "EventRow": {
@@ -19817,6 +19919,16 @@
                 "type": "null"
               }
             ]
+          },
+          "progress_done": {
+            "default": 0,
+            "title": "Progress Done",
+            "type": "integer"
+          },
+          "progress_total": {
+            "default": 0,
+            "title": "Progress Total",
+            "type": "integer"
           },
           "status": {
             "default": "Proposed",
@@ -26760,6 +26872,21 @@
         "title": "ItemCheck",
         "type": "object"
       },
+      "ItemComment": {
+        "properties": {
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ItemComment",
+        "type": "object"
+      },
       "ItemCreate": {
         "properties": {
           "category": {
@@ -26981,6 +27108,85 @@
           }
         },
         "title": "ItemFields",
+        "type": "object"
+      },
+      "ItemHistoryView": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "from_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Value"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "to_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Value"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at"
+        ],
+        "title": "ItemHistoryView",
         "type": "object"
       },
       "ItemRename": {
@@ -42634,6 +42840,29 @@
           "asked_at"
         ],
         "title": "PreviewWritten",
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "percent"
+        ],
+        "title": "Progress",
         "type": "object"
       },
       "ProgressBody": {
@@ -77243,6 +77472,74 @@
           }
         },
         "summary": "Change Event Checklist Item",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/checklist/{item_id}/comments": {
+      "post": {
+        "description": "Anyone who can work on events can comment; it's kept on the item with who and when.",
+        "operationId": "comment_on_event_checklist_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChecklistItemView"
+                  },
+                  "title": "Response Comment On Event Checklist Item",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment On Event Checklist Item",
         "tags": [
           "events"
         ]

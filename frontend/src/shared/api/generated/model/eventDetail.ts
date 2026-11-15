@@ -11,6 +11,7 @@ import type { EventRow } from './eventRow';
 import type { EventDetailFitSummary } from './eventDetailFitSummary';
 import type { EventStatusChange } from './eventStatusChange';
 import type { EventDetailNextStatus } from './eventDetailNextStatus';
+import type { EventDetailProgress } from './eventDetailProgress';
 import type { EventTab } from './eventTab';
 
 export interface EventDetail {
@@ -25,6 +26,7 @@ export interface EventDetail {
   fit_summary?: EventDetailFitSummary;
   history?: EventStatusChange[];
   next_status?: EventDetailNextStatus;
+  progress?: EventDetailProgress;
   stages: string[];
   tabs?: EventTab[];
 }

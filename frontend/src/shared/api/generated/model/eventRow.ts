@@ -40,6 +40,8 @@ export interface EventRow {
   notes?: EventRowNotes;
   organiser?: EventRowOrganiser;
   owner?: EventRowOwner;
+  progress_done?: number;
+  progress_total?: number;
   status?: string;
   sweeping?: boolean;
   type?: string;

@@ -151,9 +151,31 @@ class EventChecklistItemRecord(Base):
     organiser_deadline: Mapped[date | None] = mapped_column(Date)
     template_key: Mapped[str | None] = mapped_column(String(64))
     owner_kind: Mapped[str] = mapped_column(String(10), server_default="marketing", default="marketing")
+    owner_function: Mapped[str | None] = mapped_column(String(24))
     sort: Mapped[int] = mapped_column(Integer, default=0)
+    done_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventChecklistItemHistoryRecord(Base):
+    """Append-only: every status change, reassignment, reopen, comment, nudge and escalation on a checklist item. A handoff between Sales and
+    Marketing is one ``handoff`` entry per step (from/to owner_kind and owner, with the state), so a later handoff model reuses this."""
+
+    __tablename__ = "event_checklist_item_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_checklist_items.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # status | reassigned | reopened | comment | nudge | escalation | handoff
+    from_value: Mapped[str | None] = mapped_column(String)
+    to_value: Mapped[str | None] = mapped_column(String)
+    comment: Mapped[str | None] = mapped_column(Text)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    source: Mapped[str | None] = mapped_column(String(16))  # user | task | alert | system
+    ref: Mapped[str | None] = mapped_column(String)  # an alert's dedup key, so a nudge is written once
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
 
 

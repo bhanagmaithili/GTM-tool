@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import approvals, checklist, documents, service, stages
 from gtm.modules.events import vocabulary as v
-from gtm.modules.events.models import EventApprovalDecisionRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
-from gtm.modules.events.schemas import ApprovalView, ChecklistItemView, DecisionView, DocumentView, EventDetail, EventTab, PayableView, EventStatusChange
+from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventApprovalDecisionRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
+from gtm.modules.events.schemas import ApprovalView, ChecklistItemView, EventProgress, ItemHistoryView, DecisionView, DocumentView, EventDetail, EventTab, PayableView, EventStatusChange
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
@@ -29,11 +29,37 @@ def _person(names: dict[uuid.UUID, str], user_id: uuid.UUID | None) -> PersonRef
     return PersonRef(id=user_id, name=names.get(user_id, "Someone")) if user_id else None
 
 
-def checklist_view(item: EventChecklistItemRecord, names: dict[uuid.UUID, str], today: date) -> ChecklistItemView:
+def checklist_view(item: EventChecklistItemRecord, names: dict[uuid.UUID, str], today: date, current: str = "Proposed", history: list[EventChecklistItemHistoryRecord] | None = None) -> ChecklistItemView:
+    closed = item.status in v.CLOSED_ITEM
+    late = bool(item.due_date and item.due_date < today and not closed)
+    ahead = item.stage in v.STATUSES and v.rank(item.stage) > v.rank(current)
     return ChecklistItemView(
         id=item.id, stage=item.stage, group=item.group, label=item.label, status=item.status, required=item.required, owner=_person(names, item.owner_id), due_date=item.due_date,
-        organiser_deadline=item.organiser_deadline, overdue=bool(item.due_date and item.due_date < today and item.status not in v.CLOSED_ITEM), template_key=item.template_key, owner_kind=item.owner_kind,
+        organiser_deadline=item.organiser_deadline, overdue=late, template_key=item.template_key, owner_kind=item.owner_kind, owner_function=item.owner_function,  # type: ignore[arg-type]
+        bucket="done" if closed else "overdue" if late else "not_ready" if ahead else "due", done_by=_person(names, item.done_by_id), done_at=item.done_at,
+        history=[ItemHistoryView(id=h.id, kind=h.kind, from_value=_label(h, names, h.from_value), to_value=_label(h, names, h.to_value), comment=h.comment, actor=_person(names, h.actor_id), source=h.source, at=h.at) for h in history or []],
     )  # fmt: skip
+
+
+def _label(entry: EventChecklistItemHistoryRecord, names: dict[uuid.UUID, str], value: str | None) -> str | None:
+    """A reassignment's from/to are user ids; show the names."""
+    if entry.kind == "reassigned" and value:
+        try:
+            return names.get(uuid.UUID(value), "Someone")
+        except ValueError:
+            return value
+    return value
+
+
+async def checklist_views(session: AsyncSession, event: EventRecord, today: date) -> list[ChecklistItemView]:
+    items = await checklist.items(session, event.id)
+    histories = list((await session.scalars(select(EventChecklistItemHistoryRecord).where(EventChecklistItemHistoryRecord.event_id == event.id).order_by(EventChecklistItemHistoryRecord.at))).all())
+    ids: set[uuid.UUID | None] = {i.owner_id for i in items} | {i.done_by_id for i in items} | {h.actor_id for h in histories}
+    for h in histories:
+        if h.kind == "reassigned":
+            ids |= {uuid.UUID(x) for x in (h.from_value, h.to_value) if x}
+    names = await names_of(session, ids)
+    return [checklist_view(i, names, today, event.status or v.STATUSES[0], [h for h in histories if h.item_id == i.id]) for i in items]
 
 
 async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord], actor: Actor) -> list[ApprovalView]:
@@ -70,7 +96,8 @@ async def build(session: AsyncSession, event_id: uuid.UUID, actor: Actor, today:
     history = list((await session.scalars(select(EventStatusHistoryRecord).where(EventStatusHistoryRecord.event_id == event_id).order_by(EventStatusHistoryRecord.changed_at))).all())
     approval_rows = list((await session.scalars(select(EventApprovalRecord).where(EventApprovalRecord.event_id == event_id).order_by(EventApprovalRecord.created_at))).all())
     items = await checklist.items(session, event_id)
-    names = await names_of(session, {h.changed_by_id for h in history} | {i.owner_id for i in items})
+    names = await names_of(session, {h.changed_by_id for h in history})
+    done = checklist.progress(items)
     current = record.status or v.STATUSES[0]
     following = v.STATUSES[v.rank(current) + 1] if current != v.STATUSES[-1] else None
     return EventDetail(
@@ -78,5 +105,5 @@ async def build(session: AsyncSession, event_id: uuid.UUID, actor: Actor, today:
         confirm_blockers=await stages.confirmed_gate(session, record) if current != v.CONFIRMED and current != v.STATUSES[-1] else [],
         history=[EventStatusChange(id=h.id, from_status=h.from_status, to_status=h.to_status, changed_by=_person(names, h.changed_by_id), changed_at=h.changed_at, reason=h.reason) for h in history],
         approvals=await approval_views(session, approval_rows, actor), documents=[document_view(d) for d in await documents.listing(session, event_id)],
-        checklist=[checklist_view(i, names, today) for i in items], tabs=TABS, fit_summary=None,
+        checklist=await checklist_views(session, record, today), tabs=TABS, fit_summary=None, progress=EventProgress(**done),
     )  # fmt: skip

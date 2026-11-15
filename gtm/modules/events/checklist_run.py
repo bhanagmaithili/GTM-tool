@@ -83,7 +83,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         owner = await checklist.owner_for(session, event, raw.get("owner_function"))
         session.add(EventChecklistItemRecord(
             id=uuid.uuid4(), event_id=event.id, stage=raw["stage"], label=str(raw["title"]), status="covered_by_package" if done else "pending", required=bool(raw.get("required")),
-            owner_id=owner, due_date=_day(raw.get("due_date")), template_key=key, sort=1000 + added, done_at=at if done else None, created_at=at, workspace=event.workspace,
+            owner_id=owner, owner_function=raw.get("owner_function"), due_date=_day(raw.get("due_date")), template_key=key, sort=1000 + added, done_at=at if done else None, created_at=at, workspace=event.workspace,
         ))  # fmt: skip
         added += 1
     await session.flush()

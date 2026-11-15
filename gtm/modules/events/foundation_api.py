@@ -9,7 +9,7 @@ from gtm.modules.events import approvals, checklist, config, detail, documents, 
 from gtm.modules.events import stages as stage_rules
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.schemas import (
-    ApprovalAnswer, ApprovalAsk, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
+    ApprovalAnswer, ApprovalAsk, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ItemComment, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
     EventStatusSummary, MemberFunction, PayableView, StatusMove,
 )  # fmt: skip
 from gtm.platform.auth import Actor, CurrentActor
@@ -34,6 +34,9 @@ async def _event(session: DbSession, event_id: uuid.UUID) -> EventRecord:
 
 
 async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> EventDetail:
+    # An item completed from a My day task is done here too, before it's read.
+    if await checklist.reconcile_from_tasks(session, await _event(session, event_id), utc_now_naive()):
+        await session.commit()
     return await detail.build(session, event_id, actor, utc_now_naive().date())
 
 
@@ -163,10 +166,7 @@ async def restore_event_document(event_id: uuid.UUID, document_id: uuid.UUID, se
 
 
 async def _checklist(session: DbSession, event_id: uuid.UUID) -> list[ChecklistItemView]:
-    items = await checklist.items(session, event_id)
-    names = await detail.names_of(session, {i.owner_id for i in items})
-    today = utc_now_naive().date()
-    return [detail.checklist_view(i, names, today) for i in items]
+    return await detail.checklist_views(session, await _event(session, event_id), utc_now_naive().date())
 
 
 @router.get("/{event_id}/checklist", response_model=list[ChecklistItemView])
@@ -195,7 +195,16 @@ async def add_event_checklist_item(event_id: uuid.UUID, body: ChecklistItemNew, 
 @router.patch("/{event_id}/checklist/{item_id}", response_model=list[ChecklistItemView])
 async def change_event_checklist_item(event_id: uuid.UUID, item_id: uuid.UUID, body: ChecklistItemChange, session: DbSession, actor: CurrentActor) -> list[ChecklistItemView]:
     _may_edit(actor)
-    await checklist.change(session, await _event(session, event_id), item_id, body.model_dump(exclude_unset=True), utc_now_naive())
+    await checklist.change(session, await _event(session, event_id), item_id, body.model_dump(exclude_unset=True, exclude={"comment"}), utc_now_naive(), actor_id=actor.user_id, comment=body.comment)
+    await session.commit()
+    return await _checklist(session, event_id)
+
+
+@router.post("/{event_id}/checklist/{item_id}/comments", response_model=list[ChecklistItemView], status_code=status.HTTP_201_CREATED)
+async def comment_on_event_checklist_item(event_id: uuid.UUID, item_id: uuid.UUID, body: ItemComment, session: DbSession, actor: CurrentActor) -> list[ChecklistItemView]:
+    """Anyone who can work on events can comment; it's kept on the item with who and when."""
+    _may_edit(actor)
+    await checklist.comment(session, await _event(session, event_id), item_id, body.text, actor.user_id, utc_now_naive())
     await session.commit()
     return await _checklist(session, event_id)
 
