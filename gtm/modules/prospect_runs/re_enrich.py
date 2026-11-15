@@ -24,7 +24,7 @@ from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform import view_as, workspace
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from gtm.platform.errors import NotFound, Unprocessable
 
 log = logging.getLogger(__name__)
 BATCH = 25
@@ -69,7 +69,7 @@ async def counts(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) ->
         select(func.count(func.distinct(_p.id)), func.count(func.distinct(_p.id)).filter(no_phone()), func.count(func.distinct(_p.id)).filter(no_linkedin()))
         .select_from(EnrollmentRecord).join(_p, _p.id == EnrollmentRecord.contact_id).where(_in_play(sequence_id))
     )).one()  # fmt: skip
-    return MissingData(people=row[0], phone=row[1], linkedin=row[2], can_re_enrich=_is_admin(actor))
+    return MissingData(people=row[0], phone=row[1], linkedin=row[2], can_re_enrich=view_as.admin_at_keyboard(actor))
 
 
 async def _missing_ids(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str]) -> list[uuid.UUID]:
@@ -78,14 +78,9 @@ async def _missing_ids(session: AsyncSession, sequence_id: uuid.UUID, fields: li
     return list(rows.all())
 
 
-def _is_admin(actor: Actor) -> bool:
-    """An admin, or an admin viewing as a rep (only admins can view as someone). It changes no campaign, and it is booked to the admin (Rakesh, 14 Nov)."""
-    return actor.is_admin or actor.impersonated_by is not None
-
-
 def _admin(actor: Actor) -> None:
-    if not _is_admin(actor):
-        raise Forbidden("Re-enriching is for admins.")
+    """An admin, or an admin viewing as a rep. It changes no campaign, and it is booked to the admin (Rakesh, 14 Nov)."""
+    view_as.admin_only(actor, view_as.RE_ENRICH_ADMINS)
 
 
 async def _planned(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str], now: datetime) -> list[Any]:

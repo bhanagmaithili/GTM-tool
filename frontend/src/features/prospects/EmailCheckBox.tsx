@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getEmailCheck, keepOldEmail, sendToEmailAnyway, skipMovedPerson, startEmailCheck, takeSuggestedEmail } from "@/shared/api/generated/email-check/email-check";
 import type { EmailCheck } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { useCanLookUp } from "@/shared/session/canLookUp";
 import { Button, Spinner, toast } from "@/shared/ui";
 
 const POLL_MS = 2000;
@@ -16,10 +17,14 @@ interface Props {
   onSkipped?: () => void;
 }
 
-/** "Email may be wrong" when the address looks it, a way to check, and what the check found. It never stops the rep from approving a good address. */
+/**
+ * "Email may be wrong" when the address looks it, a way to check (admins only), and what the check found. It never stops the rep from
+ * approving a good address, and what to do with a flagged one (send anyway, skip, keep, take the new one) stays the rep's to decide.
+ */
 export function EmailCheckBox({ contactId, check, sendable, readOnly, onChanged, onSkipped }: Props) {
   const [live, setLive] = useState(check);
   const [busy, setBusy] = useState(false);
+  const canLookUp = useCanLookUp();
   const doubts = live.doubts ?? [];
   const state = live.state ?? "none";
   const open = !readOnly && !live.decision;
@@ -55,7 +60,7 @@ export function EmailCheckBox({ contactId, check, sendable, readOnly, onChanged,
     }
   };
   const validate = () => void act(() => startEmailCheck(contactId), "The check didn't start");
-  const canValidate = !readOnly && live.can_check;
+  const canValidate = !readOnly && canLookUp && live.can_check;
   const sendAnyway = (
     <Button size="xs" disabled={busy} onClick={() => void act(() => sendToEmailAnyway(contactId), "That didn't work")}>
       Send anyway

@@ -4,11 +4,11 @@ from collections import defaultdict
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from sqlalchemy import and_, case, delete, func, or_, select, text
 
 from app.config import settings
-from app.core.dependencies import CurrentUser, DBSession
+from app.core.dependencies import CurrentUser, DBSession, lookup_admin_only
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.database import AsyncSessionLocal
 from app.models.company import Company
@@ -663,8 +663,12 @@ async def add_task_comment(task_id: UUID, payload: TaskCommentCreate, session: D
     return read
 
 
+# A suggested task whose one click starts a lookup: for admins, like every other Re-enrich (Rakesh, 15 Nov).
+RE_ENRICH_ACTIONS = frozenset({"re_enrich_contact", "re_enrich_company"})
+
+
 @router.post("/{task_id}/accept", response_model=TaskRead)
-async def accept_task(task_id: UUID, session: DBSession, current_user: CurrentUser):
+async def accept_task(task_id: UUID, request: Request, session: DBSession, current_user: CurrentUser):
     task = await session.get(Task, task_id)
     if not task:
         raise NotFoundError("Task not found")
@@ -672,6 +676,10 @@ async def accept_task(task_id: UUID, session: DBSession, current_user: CurrentUs
         raise ValidationError("Only system tasks can be accepted")
     if task.source == "outreach":
         raise ValidationError("Open Review & send to do this.")
+    if task.recommended_action in RE_ENRICH_ACTIONS:
+        from gtm.platform.view_as import RE_ENRICH_ADMINS
+
+        lookup_admin_only(request, current_user, RE_ENRICH_ADMINS)
     if not _can_manage_task(task, current_user):
         raise ForbiddenError("Only the assigned user or an admin can act on this task")
     await _visible_entity_or_raise(

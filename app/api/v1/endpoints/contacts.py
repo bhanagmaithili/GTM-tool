@@ -5,13 +5,13 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_
 from sqlmodel import SQLModel, select
 
 from app.services.record_access import can_edit_record, authorize_prospect_delete
-from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator, lookup_admin_only
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.services.auth import OWNER_ROLES
 from app.models.company import Company
@@ -919,7 +919,11 @@ async def get_precall_brief(contact_id: UUID, session: DBSession, _user: Current
 
 
 @router.post("/{contact_id}/enrich")
-async def enrich_contact(contact_id: UUID, session: DBSession, _user: CurrentUser):
+async def enrich_contact(contact_id: UUID, request: Request, session: DBSession, _user: CurrentUser):
+    # Checks the address with Hunter (a paid lookup), so it is for admins like every other Validate email (15 Nov).
+    from gtm.platform.view_as import VALIDATE_ADMINS
+
+    lookup_admin_only(request, _user, VALIDATE_ADMINS)
     repo = ContactRepository(session)
     contact = await get_visible_contact(session, _user, contact_id)
     await authorize_contact_edit(session, _user, contact)

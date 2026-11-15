@@ -72,7 +72,9 @@ async def test_enrichment_fills_blanks_and_keeps_a_reps_edits(api, db_session):
     token = token_for(sdr, "sdr")
     await api.patch(f"/api/v2/prospects/{prospect}", json={"version": 1, "seniority": "manager"}, headers=bearer(token))
 
-    run = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token))
+    # Looking someone up is for admins (Rakesh, 15 Nov): the rep's own click is refused, like anyone else's.
+    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    run = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=admin)
     refused = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(other, "sdr")))
 
     assert run.status_code == 202 and refused.status_code == 403
@@ -94,7 +96,7 @@ async def test_enriching_again_while_a_run_is_under_way_spends_no_second_credit(
     db_session.add(under_way)
     await db_session.flush()
 
-    again = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
+    again = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(await make_user(db_session, role="admin"), "admin")))
 
     assert again.status_code == 202 and again.json()["id"] == str(under_way.id)
     runs = await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE prospect_id = :p"), {"p": prospect})
@@ -108,7 +110,7 @@ async def test_a_run_stuck_for_hours_doesnt_block_enriching_again(api, db_sessio
     db_session.add(EnrichmentRun(prospect_id=prospect, status="queued", source="demo", fields_updated=[], created_at=datetime.now(timezone.utc) - timedelta(hours=3)))
     await db_session.flush()
 
-    fresh = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
+    fresh = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(await make_user(db_session, role="admin"), "admin")))
 
     assert fresh.status_code == 202
     status = await db_session.scalar(text("SELECT status FROM enrichment_runs WHERE id = :r"), {"r": fresh.json()["id"]})
@@ -116,7 +118,10 @@ async def test_a_run_stuck_for_hours_doesnt_block_enriching_again(api, db_sessio
 
 
 async def test_bulk_prospect_enrichment_queues_only_prospects_you_can_edit(api, db_session):
+    """Only an admin can press it now (Rakesh, 15 Nov). Viewing as a rep, it still takes only that rep's people."""
     sdr = await make_user(db_session, role="sdr")
+    admin = await make_user(db_session, role="admin")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'view_as_write', true)"), {"u": admin})
     account = await make_account(db_session, domain="bulkpeople.example")
     mine = await make_prospect(db_session, account, sdr_id=sdr)
     theirs = await make_prospect(db_session, account)
@@ -124,7 +129,7 @@ async def test_bulk_prospect_enrichment_queues_only_prospects_you_can_edit(api, 
     response = await api.post(
         "/api/v2/prospecting/prospect-enrichment-runs",
         json={"prospect_ids": [str(mine), str(theirs)]},
-        headers=bearer(token_for(sdr, "sdr")),
+        headers=bearer(token_for(sdr, "sdr", impersonated_by=admin)),
     )
 
     assert response.status_code == 202

@@ -88,7 +88,7 @@ async def test_the_inbox_limit_still_holds(db_session, gmail):
     assert (await tick(db_session, gmail, at))["sent"] == 0
 
 
-@pytest.mark.parametrize(("fields", "words"), [({"do_not_contact": True}, "do not contact"), ({"email_status": "bounced"}, "Validate it first")])
+@pytest.mark.parametrize(("fields", "words"), [({"do_not_contact": True}, "do not contact"), ({"email_status": "bounced"}, "ask an admin to validate it")])
 async def test_do_not_contact_and_a_bounce_cant_be_sent_now(db_session, gmail, fields, words):
     rep, contact, _ = await _in_new_york(db_session, None)
     at = moment(hour=15)

@@ -8,6 +8,7 @@ from fastapi import APIRouter, status
 from gtm.modules.prospect_runs import email_check
 from gtm.modules.prospect_runs.email_schemas import EmailCheck, FlaggedPeople, FlaggedStarted
 from gtm.modules.sourcing import runs
+from gtm.platform import view_as
 from gtm.platform.auth import CurrentActor, CurrentActorMayWriteWhileViewingAs
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -23,6 +24,7 @@ async def get_email_check(contact_id: uuid.UUID, session: DbSession, actor: Curr
 @router.post("/contacts/{contact_id}", response_model=EmailCheck, status_code=status.HTTP_202_ACCEPTED)
 async def start_email_check(contact_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EmailCheck:
     """Look the address up now, in seconds rather than at the next tick. An address checked in the last 90 days gets that answer again, and costs nothing."""
+    view_as.admin_only(actor, view_as.VALIDATE_ADMINS)  # Admins only, and an admin viewing as a rep (15 Nov).
     now = utc_now_naive()
     run = await email_check.start(session, actor, contact_id, now)
     if run is not None and (claimed := await runs._claim(session, run.id, "queued")) is not None:
@@ -60,4 +62,5 @@ async def get_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: 
 @router.post("/sequences/{sequence_id}", response_model=FlaggedStarted, status_code=status.HTTP_202_ACCEPTED)
 async def check_flagged_emails(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs) -> FlaggedStarted:
     """Validate flagged emails: everyone flagged, with no limit, in batches of 50 behind the scenes."""
+    view_as.admin_only(actor, view_as.VALIDATE_ADMINS)  # Admins only, and an admin viewing as a rep (15 Nov).
     return await email_check.check_flagged(session, actor, sequence_id, utc_now_naive())

@@ -7,17 +7,40 @@ import type { EmailCheck } from "@/shared/api/generated/model";
 import { EmailCheckBox } from "./EmailCheckBox";
 
 vi.mock("@/shared/api/generated/email-check/email-check");
+const who = vi.hoisted(() => ({ canLookUp: true }));
+vi.mock("@/shared/session/canLookUp", () => ({ useCanLookUp: () => who.canLookUp }));
 
 function show(check: EmailCheck, props: { sendable?: boolean; readOnly?: boolean } = {}) {
   const onChanged = vi.fn();
   const onSkipped = vi.fn();
-  render(<EmailCheckBox contactId="c1" check={check} sendable={props.sendable ?? true} readOnly={props.readOnly} onChanged={onChanged} onSkipped={onSkipped} />);
-  return { onChanged, onSkipped };
+  const { unmount } = render(<EmailCheckBox contactId="c1" check={check} sendable={props.sendable ?? true} readOnly={props.readOnly} onChanged={onChanged} onSkipped={onSkipped} />);
+  return { onChanged, onSkipped, unmount };
 }
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  who.canLookUp = true;
+});
 
 describe("EmailCheckBox", () => {
+  it("shows a rep the flag and the result but no Validate email, and they can still send anyway or skip", async () => {
+    who.canLookUp = false;
+    vi.mocked(api.sendToEmailAnyway).mockResolvedValue({ doubts: [], state: "moved", decision: "send_anyway" });
+    const first = show({ doubts: ["It bounced before."], state: "none", can_check: true }, { sendable: false });
+    expect(screen.getByText("Email may be wrong")).toBeTruthy();
+    expect(screen.getByText("Campaigns won't send to it as it stands.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Validate email" })).toBeNull();
+    first.unmount();
+    const failed = show({ doubts: [], state: "failed", can_check: true });
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    failed.unmount();
+    show({ doubts: ["They may have left."], state: "moved", note: "Now at Initech.", can_send_anyway: true }, { sendable: false });
+    expect(screen.getByRole("button", { name: "Skip this person" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Send anyway" }));
+    await waitFor(() => expect(api.sendToEmailAnyway).toHaveBeenCalledWith("c1"));
+    expect(api.startEmailCheck).not.toHaveBeenCalled();
+  });
+
   it("shows no flag on a good address, only the small link", () => {
     show({ doubts: [], state: "none", can_check: true });
     expect(screen.queryByText("Email may be wrong")).toBeNull();

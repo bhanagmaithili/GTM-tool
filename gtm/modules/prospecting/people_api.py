@@ -20,6 +20,7 @@ from gtm.modules.prospecting.schemas import (
     PhoneNotFound,
 )
 from gtm.modules.prospecting.service import run_read
+from gtm.platform import view_as
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import Forbidden
@@ -61,6 +62,7 @@ async def enrich_prospect(
     sessions: BackgroundSessions,
 ) -> EnrichmentRunRead:
     """Find the prospect's work email, phone, title and LinkedIn; manual edits are never overwritten."""
+    view_as.admin_only(actor, view_as.RE_ENRICH_ADMINS)  # Admins only, and an admin viewing as a rep (15 Nov).
     run, new = await people.queue_prospect_enrichment(session, actor, prospect_id, source)
     if new:
         background.add_task(people.run_prospect_enrichment, sessions, run.id, source)
@@ -82,6 +84,7 @@ async def enrich_prospects(
     sessions: BackgroundSessions,
 ) -> BulkEnrichResult:
     """Enrich a selection: every prospect you may edit that isn't already enriching."""
+    view_as.admin_only(actor, view_as.RE_ENRICH_ADMINS)  # Admins only, and an admin viewing as a rep (15 Nov).
     runs, skipped = await people.queue_bulk_prospect_enrichment(session, actor, request.prospect_ids, source)
     if runs:
         background.add_task(people.run_prospect_batch, sessions, [run.id for run in runs], source)

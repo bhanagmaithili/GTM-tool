@@ -4,14 +4,16 @@ import { useState } from "react";
 
 import { getGetFlaggedEmailsQueryKey, useCheckFlaggedEmails, useGetFlaggedEmails } from "@/shared/api/generated/email-check/email-check";
 import { isApiError } from "@/shared/api/http";
+import { useCanLookUp } from "@/shared/session/canLookUp";
 import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, toast } from "@/shared/ui";
 
 const PROGRESS_MS = 5000;
 
-/** Validate flagged emails: everyone whose address looks wrong, with no limit. They go in batches of 50 behind the scenes, and results land on each person's card. */
+/** Validate flagged emails, for admins: everyone whose address looks wrong, with no limit. They go in batches of 50 behind the scenes, and results land on each person's card. A rep sees the progress of a check an admin started, and no button. */
 export function ValidateFlagged({ sequenceId }: { sequenceId: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const canLookUp = useCanLookUp();
   const flagged = useGetFlaggedEmails(sequenceId, { query: { refetchInterval: (query) => (query.state.data?.checking ? PROGRESS_MS : false) } });
   const check = useCheckFlaggedEmails({
     mutation: {
@@ -31,7 +33,7 @@ export function ValidateFlagged({ sequenceId }: { sequenceId: string }) {
       </p>
     );
   }
-  if (!found?.total) return null;
+  if (!found?.total || !canLookUp) return null;
   const more = found.total - found.people.length;
   return (
     <Popover open={open} onOpenChange={setOpen}>
