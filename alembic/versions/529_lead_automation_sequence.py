@@ -1,7 +1,7 @@
 """Lead automation: marketing sequence rules and the switches (M1 lead flow, 15 Nov 2026).
 
-Revision ID: 521
-Revises: 520
+Revision ID: 529
+Revises: 528
 Create Date: 2026-11-15
 
 Two OFF switches on lead_automation (sequence_on, unassigned_notice_on) and the lead_sequence_rules table, empty: the first active rule, in position
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "521"
-down_revision = "520"
+revision = "529"
+down_revision = "528"
 branch_labels = None
 depends_on = None
 
