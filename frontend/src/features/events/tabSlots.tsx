@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { EmptyState } from "@/shared/ui";
+import { LogisticsTab } from "./logistics/LogisticsTab";
 
 /** The event page's tabs that later phases fill in. A phase registers its panel here; until then the tab says what is coming. */
 export type TabSlot = { key: string; label: string; render: (eventId: string) => ReactNode };
@@ -19,3 +20,5 @@ export const TAB_SLOTS: Record<string, TabSlot> = Object.fromEntries(
 export function registerTab(slot: TabSlot) {
   TAB_SLOTS[slot.key] = slot;
 }
+
+registerTab({ key: "logistics", label: "Logistics", render: (eventId) => <LogisticsTab eventId={eventId} /> });

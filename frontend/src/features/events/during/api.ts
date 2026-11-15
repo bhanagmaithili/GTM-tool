@@ -135,3 +135,13 @@ export function useEditGuest(eventId: string) {
 export function useLogTouch(eventId: string) {
   return useMutation({ mutationFn: ({ leadId, kind }: { leadId: string; kind: "dinner" | "lunch" | "coffee" }) => apiFetch<void>(`${BASE}/${eventId}/leads/${leadId}/touches`, { method: "POST", ...json({ kind }) }) });
 }
+
+export function useRoutingSetting() {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: [BASE, "settings"], queryFn: () => apiFetch<{ owner_routing_on: boolean }>(`${BASE}/during/settings`) });
+  const save = useMutation({
+    mutationFn: (owner_routing_on: boolean) => apiFetch<{ owner_routing_on: boolean }>(`${BASE}/during/settings`, { method: "PUT", ...json({ owner_routing_on }) }),
+    onSuccess: (data) => queryClient.setQueryData([BASE, "settings"], data),
+  });
+  return { query, save };
+}

@@ -43,7 +43,12 @@ export default function EventDetailPage() {
         eyebrow={<Link to="/events" className="hover:underline">Events</Link>}
         title={event.name}
         description={[TYPE_LABELS[event.type ?? "tradeshow"], event.city ?? event.location, event.organiser, event.date_start ? formatDay(event.date_start) : null, event.expected_cost_cents != null ? money(event.expected_cost_cents, event.currency ?? "USD") : null].filter(Boolean).join(" · ")}
-        actions={detail.can_edit && detail.next_status ? <Button size="sm" variant="primary" onClick={advance}>Move to {detail.next_status}</Button> : undefined}
+        actions={
+          <div className="flex gap-2">
+            <Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>
+            {detail.can_edit && detail.next_status ? <Button size="sm" variant="primary" onClick={advance}>Move to {detail.next_status}</Button> : null}
+          </div>
+        }
       />
       <div className="mb-4 space-y-2">
         <Stepper stages={detail.stages} current={event.status ?? "Proposed"} />

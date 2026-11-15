@@ -24,6 +24,7 @@ vi.mock("@/shared/api/generated/events/events", () => ({
   confirmEventParticipation: api.confirm,
   rejectEventParticipation: api.reject,
 }));
+vi.mock("@/features/events/during/api", () => ({ useRoutingSetting: () => ({ query: { data: { owner_routing_on: false }, isLoading: false }, save: { mutate: vi.fn(), isPending: false } }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada" }] }) }));
 
 const row = (fields: object = {}) => ({ id: "e1", name: "TSIA World", website: "https://tsia.example", location: "Las Vegas", date_start: "2026-11-20", date_end: "2026-11-22", edition_year: 2026, beacon_attending: true, beacon_people: [{ id: "u1", name: "Ada" }], notes: null, last_swept_at: null, last_run_status: null, last_run_error: null, sweeping: false, confirmed_count: 3, unconfirmed_count: 1, ...fields });

@@ -35,6 +35,7 @@ KINDS: dict[str, Kind] = {
     "lead_waiting": Kind("Lead waiting", "action", "urgent"),
     "approval_waiting": Kind("Event approval", "action", "urgent"),
     "checklist_overdue": Kind("Event item overdue", "action"),
+    "goodies_shortfall": Kind("Event goodies short", "action"),
     "first_meeting_unmarked": Kind("Mark a first meeting", "action", "urgent"),
     "meeting_follow_up_missing": Kind("Update the deal", "action"),
     "deal_review_due": Kind("Deal review", "action"),

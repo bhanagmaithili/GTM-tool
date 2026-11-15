@@ -1,12 +1,12 @@
 """Event foundation (Events P1, 15 Nov 2026): event type, stage and cost, stage history, approvals, documents, checklists, payables (provision only).
 
-Revision ID: 560
-Revises: 558
+Revision ID: 532
+Revises: 531
 Create Date: 2026-11-15
 
 Provisional number: Build renumbers it in landing order. Nothing runs after this migration: the events.checklist slot is off, every event
 switch lives in event settings and defaults off, no payable is ever created by code, and no event or lead is touched (existing events
-become type tradeshow, status Proposed). Needs 558 (users.function, a list of a member's functions). Idempotent: every statement tolerates a second run.
+become type tradeshow, status Proposed). Needs 531 (users.function, a list of a member's functions). Idempotent: every statement tolerates a second run.
 """
 import json
 import uuid
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "560"
-down_revision = "558"
+revision = "532"
+down_revision = "531"
 branch_labels = None
 depends_on = None
 

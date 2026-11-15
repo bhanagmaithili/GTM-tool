@@ -1,7 +1,7 @@
 """Event logistics: travellers, booth checklist, goodies inventory and allocations, shipments, promotion, on-site tests (15 Nov).
 
-Revision ID: 562
-Revises: 520
+Revision ID: 533
+Revises: 532
 Create Date: 2026-11-15
 
 Seven new tables that point at events(id), each with a ``workspace`` column (default Sales) for Partnerships later. The default lists
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "562"
-down_revision = "520"
+revision = "533"
+down_revision = "532"
 branch_labels = None
 depends_on = None
 

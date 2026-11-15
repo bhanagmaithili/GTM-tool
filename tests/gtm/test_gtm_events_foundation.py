@@ -344,7 +344,7 @@ async def test_no_secrets_or_event_data_are_in_the_migration_or_code():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
-    text_ = (root / "alembic/versions/560_events_foundation.py").read_text() + (root / "gtm/modules/events/vocabulary.py").read_text()
+    text_ = (root / "alembic/versions/532_events_foundation.py").read_text() + (root / "gtm/modules/events/vocabulary.py").read_text()
     for banned in ("London", "Raghav", "Rakesh", "Satish", "Encore", "InterContinental"):
         assert banned not in text_
 

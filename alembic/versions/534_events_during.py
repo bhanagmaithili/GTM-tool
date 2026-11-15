@@ -1,7 +1,7 @@
 """Events during the event (Events P5, 15 Nov 2026): event leads, expected guests, debrief suggestions, brief drafts.
 
-Revision ID: 563
-Revises: 520
+Revision ID: 534
+Revises: 533
 Create Date: 2026-11-15
 
 Provisional number: Build renumbers it in landing order. New tables only, plus two Studio slots that ship DISABLED (events.debrief and
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "563"
-down_revision = "520"
+revision = "534"
+down_revision = "533"
 branch_labels = None
 depends_on = None
 
