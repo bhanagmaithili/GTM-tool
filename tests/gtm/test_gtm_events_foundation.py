@@ -265,6 +265,9 @@ async def test_the_studio_slot_is_registered_off_and_a_run_only_adds_what_the_ev
     db_session.add(run)
     payload = await checklist_run.build(db_session, run, NOW)
     assert '"template_key": "tradeshow"' in payload["data"] and str(event.id) in payload["data"]
+    sent = __import__("json").loads(payload["data"])
+    assert {i["key"] for i in sent["template_items"]} == {i["key"] for i in v.DEFAULT_TEMPLATE} and set(sent["template_items"][0]) == {"key", "stage", "label", "required"}
+    assert "date_end" in sent["event"]
     out = {"items": [{"key": "booth_plan", "stage": "Confirmed", "title": "x", "state": "covered_by_package"}, {"key": "badges", "stage": "Confirmed", "title": "Print badges", "owner_function": "events", "due_date": "2026-11-27", "required": False, "state": "open"}, {"key": "junk", "stage": "Nope", "title": "x"}]}
     await checklist_run.finish(db_session, run, status="succeeded", output=out, error=None, now=NOW)
     items = {i.template_key: i for i in await checklist.items(db_session, event.id)}
