@@ -26,7 +26,7 @@ describe("shell navigation", () => {
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
     expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
-    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound"]);
+    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events"]);
   });
 
   it("gives partner reps the Tools group between Engage and Insights, while Sales keeps its own paths", () => {

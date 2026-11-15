@@ -1,0 +1,136 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BoothChecklist, GoodiesAndShipments, OnsiteChecks, PromotionList, TravelGrid } from ".";
+
+const api = vi.hoisted(() => ({ view: null as unknown, stock: [] as unknown[], setData: vi.fn(), calls: {} as Record<string, ReturnType<typeof vi.fn>> }));
+const fn = (name: string, result?: () => unknown): ((...a: unknown[]) => Promise<unknown>) => ((api.calls[name] ??= vi.fn(async () => (result ? result() : api.view))) as never);
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setData, invalidateQueries: vi.fn(async () => undefined) }) }));
+vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada" }] }) }));
+vi.mock("@/shared/api/generated/event-logistics/event-logistics", () => ({
+  useEventLogisticsReadLogistics: () => ({ data: api.view, isLoading: false }),
+  getEventLogisticsReadLogisticsQueryKey: () => ["logistics"],
+  useEventGoodsListGoodiesInventory: () => ({ data: api.stock, isLoading: false }),
+  getEventGoodsListGoodiesInventoryQueryKey: () => ["stock"],
+  eventLogisticsAddTraveller: (...a: unknown[]) => fn("addTraveller")(...a),
+  eventLogisticsChangeTraveller: (...a: unknown[]) => fn("changeTraveller")(...a),
+  eventLogisticsRemoveTraveller: (...a: unknown[]) => fn("removeTraveller")(...a),
+  eventLogisticsGenerateBooth: (...a: unknown[]) => fn("generateBooth")(...a),
+  eventLogisticsChangeBoothItem: (...a: unknown[]) => fn("changeBooth")(...a),
+  eventLogisticsAllocateGoodies: (...a: unknown[]) => fn("allocate")(...a),
+  eventLogisticsChangeAllocation: (...a: unknown[]) => fn("changeAllocation")(...a),
+  eventLogisticsRemoveAllocation: (...a: unknown[]) => fn("removeAllocation")(...a),
+  eventLogisticsAddShipment: (...a: unknown[]) => fn("addShipment")(...a),
+  eventLogisticsChangeShipment: (...a: unknown[]) => fn("changeShipment")(...a),
+  eventLogisticsRemoveShipment: (...a: unknown[]) => fn("removeShipment")(...a),
+  eventLogisticsAddPromotion: (...a: unknown[]) => fn("addPromotion")(...a),
+  eventLogisticsChangePromotion: (...a: unknown[]) => fn("changePromotion")(...a),
+  eventLogisticsRemovePromotion: (...a: unknown[]) => fn("removePromotion")(...a),
+  eventLogisticsGenerateOnsite: (...a: unknown[]) => fn("generateOnsite")(...a),
+  eventLogisticsChangeOnsiteCheck: (...a: unknown[]) => fn("changeOnsite")(...a),
+  eventGoodsAddGoodiesItem: (...a: unknown[]) => fn("addItem", () => [])(...a),
+  eventGoodsChangeGoodiesItem: (...a: unknown[]) => fn("changeItem", () => [])(...a),
+  eventGoodsListGoodiesInventory: vi.fn(),
+}));
+
+const base = (fields: object = {}) => ({
+  can_edit: true,
+  summary: { travel_items_total: 4, travel_items_done: 1, booth_total: 2, booth_decided: 1, booth_covered: 1, goodies_short: 1, shipments_open: 1, promotion_done: 0, promotion_total: 1, onsite_done: 0, onsite_total: 1 },
+  travellers: [{ id: "t1", event_id: "e1", user: { id: "u1", name: "Ada" }, international: true, region: "london", items: [
+    { key: "flights", label: "Flights booked", status: "done", note: null, amount: "412.50", currency: "USD", vat_included: false },
+    { key: "transport", label: "Local transport", status: "pending", note: null, suggestion: "public transport" },
+  ] }],
+  booth: [
+    { id: "b1", group: "Structure", key: "backdrop_frame", name: "Backdrop frame", status: "covered_by_package", qty: 1, amount: "1128.00", currency: "GBP", vat_included: true },
+    { id: "b2", group: "Furniture", key: "table", name: "6-foot table", status: null, qty: 2, amount: null, currency: null, vat_included: null },
+  ],
+  goodies: [{ id: "g1", event_id: "e1", item_id: "i1", item: "Notebook", qty: 2, assigned_guest: "Dana Reed", given_at: null, on_hand: 1, shortfall: 1 }],
+  shipments: [{ id: "s1", event_id: "e1", from_place: "SF office", to_place: "Venue", carrier: "DHL", tracking: null, eta: "2026-12-01", status: "planned", items: "Backdrop", return_label: true, amount: "90.00", currency: "GBP", vat_included: false }],
+  promotions: [{ id: "p1", event_id: "e1", type: "email", title: "What to expect", link: null, status: "planned", owner: { id: "u1", name: "Ada" }, due_at: null }],
+  onsite: [{ id: "o1", event_id: "e1", key: "meeting_qr", name: "Meeting QR code works", status: "pending", tested_at: null, tested_by: null, note: null }],
+  ...fields,
+});
+
+beforeEach(() => {
+  api.view = base();
+  api.stock = [{ id: "i1", item: "Notebook", kind: "premium", quantity: 1, location: "sf_office", condition: "new", reusable: false, allocated_to_upcoming: 2 }];
+  api.setData.mockClear();
+  for (const call of Object.values(api.calls)) call.mockClear();
+});
+
+describe("event logistics", () => {
+  it("shows a traveller's items, the transport suggestion and the cost with its currency", () => {
+    render(<TravelGrid eventId="e1" />);
+    expect(screen.getByText("Suggested: public transport")).toBeTruthy();
+    expect(screen.getByText("USD 412.5 (no VAT)")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Ada Flights booked"), { target: { value: "pending" } });
+    expect(api.calls.changeTraveller).toHaveBeenCalledWith("e1", "t1", { items: { flights: { status: "pending" } } });
+  });
+
+  it("adds a traveller", async () => {
+    render(<TravelGrid eventId="e1" />);
+    fireEvent.change(screen.getByLabelText("Traveller"), { target: { value: "u1" } });
+    fireEvent.change(screen.getByLabelText("Region"), { target: { value: "london" } });
+    fireEvent.click(screen.getByLabelText("International"));
+    fireEvent.click(screen.getByText("Add traveller"));
+    await waitFor(() => expect(api.calls.addTraveller).toHaveBeenCalledWith("e1", { user_id: "u1", international: true, region: "london" }));
+  });
+
+  it("lists every booth item, covered ones included, and marks one", () => {
+    render(<BoothChecklist eventId="e1" />);
+    expect(screen.getByText("Backdrop frame")).toBeTruthy();
+    expect(screen.getByText("1 of 2 decided · 1 covered by the package")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("6-foot table status"), { target: { value: "to_ship" } });
+    expect(api.calls.changeBooth).toHaveBeenCalledWith("e1", "b2", { status: "to_ship" });
+  });
+
+  it("offers to start the checklist when there is none", () => {
+    api.view = base({ booth: [], summary: { ...base().summary, booth_total: 0 } });
+    render(<BoothChecklist eventId="e1" />);
+    fireEvent.click(screen.getByText("Start the booth checklist"));
+    expect(api.calls.generateBooth).toHaveBeenCalledWith("e1");
+  });
+
+  it("shows a shortfall and allocates for a named guest", async () => {
+    render(<GoodiesAndShipments eventId="e1" />);
+    expect(screen.getAllByText("Short by 1").length).toBeGreaterThan(0);
+    expect(screen.getByText(/for Dana Reed/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Goodie"), { target: { value: "i1" } });
+    fireEvent.change(screen.getByLabelText("Guest it is for"), { target: { value: "Lee" } });
+    fireEvent.click(screen.getByText("Allocate"));
+    await waitFor(() => expect(api.calls.allocate).toHaveBeenCalledWith("e1", { item_id: "i1", qty: 1, assigned_guest: "Lee" }));
+  });
+
+  it("ticks a gift as given", () => {
+    render(<GoodiesAndShipments eventId="e1" />);
+    fireEvent.click(screen.getByLabelText("Given"));
+    expect(api.calls.changeAllocation).toHaveBeenCalledWith("e1", "g1", { given: true });
+  });
+
+  it("adds a shipment with a return label and a cost in its own currency", async () => {
+    render(<GoodiesAndShipments eventId="e1" />);
+    fireEvent.change(screen.getByLabelText("Ship from"), { target: { value: "India office" } });
+    fireEvent.click(screen.getByLabelText("Return label"));
+    fireEvent.change(screen.getByLabelText("Shipping amount"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Shipping currency"), { target: { value: "INR" } });
+    fireEvent.click(screen.getByText("Add shipment"));
+    await waitFor(() => expect(api.calls.addShipment).toHaveBeenCalledWith("e1", expect.objectContaining({ from_place: "India office", return_label: true, amount: "50", currency: "INR", vat_included: null })));
+  });
+
+  it("lists promotion and on-site tests, and ticks a test", () => {
+    render(<><PromotionList eventId="e1" /><OnsiteChecks eventId="e1" /></>);
+    expect(screen.getByText("What to expect")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Meeting QR code works"));
+    expect(api.calls.changeOnsite).toHaveBeenCalledWith("e1", "o1", { status: "done" });
+  });
+
+  it("is read-only without the permission", () => {
+    api.view = base({ can_edit: false });
+    render(<><TravelGrid eventId="e1" /><BoothChecklist eventId="e1" /><GoodiesAndShipments eventId="e1" /></>);
+    expect(screen.queryByText("Add traveller")).toBeNull();
+    expect(screen.queryByText("Allocate")).toBeNull();
+    expect(screen.queryByLabelText("6-foot table status")).toBeNull();
+    expect(screen.getByText("Covered by the package")).toBeTruthy();
+  });
+});

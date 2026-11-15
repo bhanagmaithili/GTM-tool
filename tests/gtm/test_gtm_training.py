@@ -63,7 +63,8 @@ def test_who_is_which_persona():
     assert service.personas_of(role="ae", email="ada@beacon.li") == {"ae"}
     assert service.personas_of(role="sdr", email="sam@beacon.li") == {"sdr"}
     assert service.personas_of(role="admin", email="annie@beacon.li") == {"admin", "annie"}
-    assert service.personas_of(role="marketing", email="m@beacon.li") == set()
+    assert service.personas_of(role="marketing", email="m@beacon.li") == {"marketing"}  # Events (P1) gave marketing its own persona, so a note can reach it
+    assert service.personas_of(role="agency", email="a@beacon.li") == set()
     # An admin who works in Partnerships (46.14) is both: the admin note and the partner simulations.
     assert service.personas_of(role="admin", email="shahruk@beacon.li", partner=True) == {"admin", "partner"}
 

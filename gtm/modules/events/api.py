@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.events import brief, service, sweeps
+from gtm.modules.events import brief, foundation_api, service, sweeps
 from gtm.modules.events.schemas import AccountEvent, EventChange, EventCreate, EventSettingsChange, EventsOverview, Participant, SweepStarted
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor, CurrentActor
@@ -16,6 +16,12 @@ from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["events"])
+router.include_router(foundation_api.router)
+
+
+def _require_edit(actor: Actor) -> None:
+    if not (actor.can("manage_sourcing") or actor.can("manage_events")):
+        raise Forbidden("Working on events isn't part of your role.")
 
 
 def _require_set_up(actor: Actor) -> None:
@@ -26,7 +32,7 @@ def _require_set_up(actor: Actor) -> None:
 async def _overview(session: DbSession, actor: Actor) -> EventsOverview:
     settings = get_settings()
     return EventsOverview(
-        can_edit=actor.can("manage_sourcing"), weekly_enabled=sweeps.settings_of(await load_settings(session))["weekly_enabled"], schedule_allowed=settings.is_production or settings.sourcing_enable_nonprod_schedule,
+        can_edit=actor.can("manage_sourcing") or actor.can("manage_events"), weekly_enabled=sweeps.settings_of(await load_settings(session))["weekly_enabled"], schedule_allowed=settings.is_production or settings.sourcing_enable_nonprod_schedule,
         slot_ready=await sweeps.usable_slot(session) is not None, connected=await sweeps.usable_slot(session) is not None, items=await service.list_events(session),
     )  # fmt: skip
 
@@ -39,8 +45,8 @@ async def list_crm_events(session: DbSession, actor: CurrentActor) -> EventsOver
 
 @router.post("", response_model=EventsOverview, status_code=status.HTTP_201_CREATED)
 async def create_crm_event(body: EventCreate, session: DbSession, actor: CurrentActor) -> EventsOverview:
-    _require_set_up(actor)
-    await service.create(session, actor.user_id, body, utc_now_naive())
+    _require_edit(actor)
+    await service.create(session, actor.user_id, body, utc_now_naive(), sweep=actor.can("manage_sourcing"))
     return await _overview(session, actor)
 
 
@@ -53,7 +59,7 @@ async def save_event_settings(body: EventSettingsChange, session: DbSession, act
 
 @router.patch("/{event_id}", response_model=EventsOverview)
 async def update_crm_event(event_id: uuid.UUID, body: EventChange, session: DbSession, actor: CurrentActor) -> EventsOverview:
-    _require_set_up(actor)
+    _require_edit(actor)
     await service.change(session, event_id, body, utc_now_naive())
     return await _overview(session, actor)
 

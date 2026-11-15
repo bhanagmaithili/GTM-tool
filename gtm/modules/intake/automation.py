@@ -72,10 +72,20 @@ async def _slot_ready(session: AsyncSession, key: str) -> bool:
 
 async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: LeadAutomationRecord, now: datetime, *, by: uuid.UUID | None = None) -> str:
     """Give a fit lead its SDR. Returns "waiting" (a location lookup is out), "assigned", or "nobody" (no one in that rotation: it waits for a person)."""
-    from gtm.modules.intake import location
+    from gtm.modules.events import during_capture
+    from gtm.modules.intake import follow_up, location
 
     if lead.side == "partnership":
         return await side.route_partner(session, lead, cfg, now, by=by)  # the Sales territories and rotation never see a partnership lead
+    event_route = await during_capture.settle(session, lead, now, by=by)  # an event lead goes to its account's owner or the event's owner, never the rotation (switch OFF by default)
+    if event_route is not None:
+        result, person, account = event_route
+        if person is not None:
+            if account is None:
+                await _follow_up(session, lead, person, cfg, now)  # a new company is researched as before; a company we already have is not
+            else:
+                await follow_up.chat_post(session, lead, person, cfg, now)
+        return result
     row, settings = await routing.load(session)
     found = territory.from_form(lead.country, lead.raw, settings.us_countries)
     if found is None:

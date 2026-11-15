@@ -1,0 +1,66 @@
+import { useState } from "react";
+
+import { eventLogisticsChangeBoothItem, eventLogisticsGenerateBooth } from "@/shared/api/generated/event-logistics/event-logistics";
+import type { BoothItem } from "@/shared/api/generated/model";
+import { Button, Card, CardBody, CardHeader, EmptyState, Select, Skeleton, Tag } from "@/shared/ui";
+import { CostFields } from "./CostFields";
+import { BOOTH_STATUS, costBody, emptyCost, money, useLogistics } from "./shared";
+
+const GROUPS = ["Structure", "Furniture", "Power and screens", "Engagement", "Small items", "Organiser services"];
+
+function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: boolean; busy: boolean; onChange: (fields: object) => void }) {
+  const [cost, setCost] = useState(item.amount ? { amount: item.amount, currency: item.currency ?? "USD", vat: item.vat_included == null ? ("" as const) : item.vat_included ? ("yes" as const) : ("no" as const) } : emptyCost());
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
+      <span className="min-w-52 flex-1">{item.name}{item.qty > 1 ? <span className="text-fg-muted"> × {item.qty}</span> : null}</span>
+      {editable ? (
+        <>
+          <Select aria-label={`${item.name} status`} className="w-52" value={item.status ?? ""} disabled={busy} onChange={(e) => onChange({ status: e.target.value || undefined })}>
+            <option value="" disabled>Not decided</option>
+            {Object.entries(BOOTH_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+          <span onBlur={() => { const next = costBody(cost); if (next.amount !== (item.amount ?? null) || next.currency !== (item.currency ?? null)) onChange(next); }}>
+            <CostFields label={item.name} value={cost} onChange={setCost} />
+          </span>
+        </>
+      ) : (
+        <>
+          {item.status ? <Tag color={item.status === "covered_by_package" ? "blue" : "gray"}>{BOOTH_STATUS[item.status]}</Tag> : <span className="text-xs text-fg-subtle">Not decided</span>}
+          <span className="text-xs text-fg-muted">{money(item.amount, item.currency, item.vat_included)}</span>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** Every item a booth needs. What the organiser's package covers is ticked, never hidden. */
+export function BoothChecklist({ eventId }: { eventId: string }) {
+  const { data, query, busy, change } = useLogistics(eventId);
+  if (query.isLoading) return <Skeleton className="h-40" />;
+  if (!data) return null;
+  const { booth_decided: decided, booth_total: total, booth_covered: covered } = data.summary;
+  return (
+    <Card data-tour="event-booth">
+      <CardHeader title="Booth" actions={<span className="text-xs text-fg-muted">{decided} of {total} decided{covered ? ` · ${covered} covered by the package` : ""}</span>} />
+      <CardBody className="flex flex-col gap-4">
+        {total === 0 ? (
+          <EmptyState title="No booth checklist yet" action={data.can_edit ? <Button size="sm" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateBooth(eventId))}>Start the booth checklist</Button> : undefined} />
+        ) : (
+          GROUPS.map((group) => {
+            const items = data.booth.filter((i) => i.group === group);
+            return items.length ? (
+              <section key={group}>
+                <h3 className="mb-1 text-xs font-medium text-fg-muted">{group}</h3>
+                <ul className="divide-y divide-line-subtle">
+                  {items.map((i) => <Row key={`${i.id}:${i.status}:${i.amount}`} item={i} editable={data.can_edit} busy={busy} onChange={(fields) => void change(() => eventLogisticsChangeBoothItem(eventId, i.id, fields))} />)}
+                </ul>
+              </section>
+            ) : null;
+          })
+        )}
+        {total > 0 && data.can_edit ? <div><Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateBooth(eventId))}>Add any missing standard items</Button></div> : null}
+      </CardBody>
+    </Card>
+  );
+}
+

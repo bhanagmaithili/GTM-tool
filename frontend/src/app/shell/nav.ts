@@ -70,6 +70,7 @@ export const NAV: NavGroup[] = [
       { label: "Review & send", icon: ClipboardCheck, to: "/review-send", badge: "review" },
       { label: "Sequences", icon: Repeat, to: "/sequences" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
+      { label: "Events", icon: CalendarRange, to: "/events" },
     ],
   },
   {

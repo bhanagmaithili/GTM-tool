@@ -1,0 +1,56 @@
+{
+  "id": "admin-event-logistics",
+  "title": "Run an event's travel, booth, goodies and shipping",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.30-evlogist",
+  "version": "v5.30-evlogist",
+  "duration_min": 2,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "Add travellers, tick the booth checklist, keep the goodies inventory and track shipments.",
+  "learned": [
+    "How to add a traveller and tick each travel item",
+    "How the booth checklist and covered-by-package items work",
+    "Where the goodies inventory, shipments, promotion and on-site tests are",
+    "What the shortfall alert does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "text": "Under Travel, add each traveller and say whether the trip is international and where it is. Visa and forex start as not needed for a domestic trip. Mark each item pending, done or not needed, with a note and a cost. Local transport shows a suggestion (a car for California and the central US, public transport for the East Coast and London); it is only a suggestion.",
+      "action": "next",
+      "target": "event-travel"
+    },
+    {
+      "id": "s2",
+      "route": "/events",
+      "text": "Booth starts from the standard checklist: structure, furniture, power and screens, engagement, small items and organiser services. Mark each item as have, covered by the package, to buy or to ship, with a quantity and a cost in its own currency (GBP, USD or INR) and whether VAT is in it. Items the package covers stay visible.",
+      "action": "next",
+      "target": "event-booth"
+    },
+    {
+      "id": "s3",
+      "route": "/events",
+      "text": "Goodies keeps one inventory of what we own and where it is (SF or India office), apart from what each event takes. Allocate items to an event, and name the guest for each premium gift. A red badge means the upcoming events take more than the inventory holds; an alert, off until switched on in Settings > Alerts, says so four weeks before an event.",
+      "action": "next",
+      "target": "event-goodies"
+    },
+    {
+      "id": "s4",
+      "route": "/events",
+      "text": "Shipments record where each box goes, the carrier, tracking and arrival, with return labels. Promotion lists the posts, ads, emails, landing page, website tag and signatures. On-site tools records that the meeting QR code, scanner licences and phone capture were tried. Do not put payment links or bank details in notes. Nothing here sends anything.",
+      "action": "next",
+      "target": "event-shipments"
+    }
+  ]
+}
