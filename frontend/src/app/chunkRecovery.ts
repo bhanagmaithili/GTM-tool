@@ -31,10 +31,10 @@ export function installChunkRecovery(
 // A reload asked for this recently is still loading the new version, not a failure of it.
 const IN_FLIGHT_MS = 5_000;
 
-/** A page's code file is gone: a deploy replaced it while this tab was open (each browser words it differently). */
+/** A page's code file is gone: a deploy replaced it while this tab was open (each browser words it differently). The last pattern is a lazy page whose old chunk was answered with something that isn't a module, so React finds no default export. */
 export function isStaleChunkError(error: unknown): boolean {
   const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Unable to preload CSS/i.test(text);
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Unable to preload CSS|Cannot read propert(?:y|ies) of undefined \(reading 'default'\)/i.test(text);
 }
 
 /** The page's own reload, swappable in tests (jsdom can't spy on location.reload). */

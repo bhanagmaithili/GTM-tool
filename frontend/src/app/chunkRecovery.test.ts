@@ -39,6 +39,8 @@ describe("chunk recovery", () => {
     expect(isStaleChunkError(new TypeError("Importing a module script failed."))).toBe(true);
     expect(isStaleChunkError(new Error("error loading dynamically imported module"))).toBe(true);
     expect(isStaleChunkError(new Error("Cannot read properties of undefined (reading 'label')"))).toBe(false);
+    // A lazy page whose old chunk no longer exists after a deploy: React finds no default export.
+    expect(isStaleChunkError(new TypeError("Cannot read properties of undefined (reading 'default')"))).toBe(true);
   });
 
   it("reloads once, counts a reload just started as under way, and gives up on a file that's still missing", () => {
