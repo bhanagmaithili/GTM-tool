@@ -16,7 +16,7 @@ from tests.gtm.test_analytics_journey import RECENT, _get, _team
 async def test_the_activity_view_shows_each_by_hand_touch_on_its_own_and_voicemails_left(api, db_session):
     team = await _team(db_session)
     now = utc_now_naive()
-    person = await make_prospect(db_session, await make_account(db_session, name="Touch Co"), sdr_id=team["sdr"], email="p@touch.example")
+    person = await make_prospect(db_session, await make_account(db_session, name="Touch Co", sdr_id=team["sdr"]), sdr_id=team["sdr"], email="p@touch.example")
     mine = dict(created_at=now - RECENT, contact_id=person, created_by_id=team["sdr"])
     await add_activity(db_session, type="whatsapp", medium="whatsapp", source="campaign", metadata={"marked_by_hand": True}, **mine)
     for _ in range(2):
@@ -38,8 +38,9 @@ async def test_the_activity_view_shows_each_by_hand_touch_on_its_own_and_voicema
 async def test_the_team_report_counts_imessage_and_video_pitch_beside_whatsapp(db_session):
     team = await _team(db_session)
     now = utc_now_naive()
+    person = await make_prospect(db_session, await make_account(db_session, name="Hand Co", sdr_id=team["sdr"]), email="p@hand.example")
     for kind in ("linkedin", "whatsapp", "imessage", "imessage", "video_pitch"):
-        await add_activity(db_session, type=kind, medium=kind, source="campaign", created_by_id=team["sdr"], created_at=now - timedelta(hours=1))
+        await add_activity(db_session, type=kind, medium=kind, source="campaign", created_by_id=team["sdr"], contact_id=person, created_at=now - timedelta(hours=1))
     counted = await activity_report.touches(db_session, now - timedelta(days=1), now, activity_report.HAND_LOGGED)
     assert [counted[(team["sdr"], kind)] for kind in activity_report.HAND_LOGGED] == [1, 1, 2, 1]
     # The lists behind a rep's LinkedIn and WhatsApp numbers are unchanged: they ask for those two alone.
@@ -57,7 +58,7 @@ async def test_people_reached_counts_any_kind_of_touch_and_not_what_came_back_or
     """Rakesh, 15 Nov: a person reached only on WhatsApp, iMessage or by video pitch is reached. The per-channel columns don't move."""
     team = await _team(db_session)
     now = utc_now_naive()
-    account = await make_account(db_session, name="Reach Co")
+    account = await make_account(db_session, name="Reach Co", sdr_id=team["sdr"])
     people = [await make_prospect(db_session, account, sdr_id=team["sdr"], email=f"p{n}@reach.example") for n in range(5)]
     mine = dict(created_at=now - RECENT, created_by_id=team["sdr"], source="campaign")
     for person, kind in zip(people[:3], ("whatsapp", "imessage", "video_pitch"), strict=True):

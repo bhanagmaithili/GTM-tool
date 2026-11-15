@@ -25,7 +25,7 @@ async def test_emails_count_once_for_the_mailbox_that_sent_them(db_session):
     await insert_row(db_session, "user_aliases", user_id=bhavya, google_id="g-bhavya-alias", email="bm@beaconli.com")
     when = ist(20)
     # Every send is to a prospect, as real ones are: that maps it to the account (gtm.modules.mailboxes.privacy).
-    buyer = await make_prospect(db_session, await make_account(db_session, domain="acme.example"), email="buyer@acme.example")
+    buyer = await make_prospect(db_session, await make_account(db_session, domain="acme.example", sdr_id=sipra, assigned_to_id=bhavya), email="buyer@acme.example")
     to = {"email_to": "buyer@acme.example", "contact_id": buyer}
     # An Instantly send from Sipra's cold-outreach domain: hers, though the row has no creator.
     await add_activity(db_session, type="email", source="instantly", email_from="sipra.r@beaconli.co", email_message_id="m1", created_at=when, **to)
@@ -37,8 +37,8 @@ async def test_emails_count_once_for_the_mailbox_that_sent_them(db_session):
     await add_activity(db_session, type="email", source="personal_email_sync", created_by_id=sipra, email_from="bhavya.r@beacon.li", email_message_id="m4", created_at=when, **to)
     # Bhavya's alias mailbox, a logged email that records an outcome (not a send), and one that records a send.
     await add_activity(db_session, type="email", source="instantly", email_from="bm@beaconli.com", email_message_id="m5", created_at=when, **to)
-    await add_activity(db_session, type="email", source="manual", created_by_id=bhavya, metadata={"event_type": "manual_email_logged", "email_status": "replied"}, created_at=when)
-    await add_activity(db_session, type="email", source="manual", created_by_id=bhavya, metadata={"event_type": "manual_email_logged", "email_status": "sent"}, created_at=when)
+    await add_activity(db_session, type="email", source="manual", created_by_id=bhavya, contact_id=buyer, metadata={"event_type": "manual_email_logged", "email_status": "replied"}, created_at=when)
+    await add_activity(db_session, type="email", source="manual", created_by_id=bhavya, contact_id=buyer, metadata={"event_type": "manual_email_logged", "email_status": "sent"}, created_at=when)
     # A reply to Sipra, and a send from one of our domains that nobody is linked to.
     await add_activity(db_session, type="email", source="email_reply", email_from="buyer@acme.example", email_to="sipra.r@beacon.li", created_at=when, contact_id=buyer)
     await add_activity(db_session, type="email", source="instantly", email_from="ghost@beaconli.com", email_message_id="m6", created_at=when, **to)
@@ -59,15 +59,15 @@ async def test_the_team_activity_report_counts_aircall_calls_touches_and_targets
     settings = {"weekly_targets": {"sdr": {"calls_connected": 4, "emails_sent": 2, "demos_booked": 1}}, "rag_bands": {"green_min": 1, "amber_min": 0.7}}
     await db_session.execute(text("INSERT INTO workspace_settings (id, analytics_settings) VALUES (1, CAST(:s AS json)) "
                                   "ON CONFLICT (id) DO UPDATE SET analytics_settings = CAST(:s AS json)"), {"s": json.dumps(settings)})  # fmt: skip
-    prospect = await make_prospect(db_session, await make_account(db_session), email="lead@reportco.example")
+    prospect = await make_prospect(db_session, await make_account(db_session, sdr_id=dyuthith), email="lead@reportco.example")
     # Aircall calls carry no creator: the classic report never counted them.
     for n in range(3):
-        await add_activity(db_session, type="call", source="aircall", call_id=f"ac-{n}", aircall_user_name="Dyuthith Din", call_outcome="answered", created_at=ist(20 + n))
+        await add_activity(db_session, type="call", source="aircall", call_id=f"ac-{n}", aircall_user_name="Dyuthith Din", call_outcome="answered", contact_id=prospect, created_at=ist(20 + n))
     await add_activity(db_session, type="call", source="manual", created_by_id=dyuthith, contact_id=prospect, metadata={"call_disposition": "demo_scheduled_booked"},
                        created_at=ist(21))  # fmt: skip
     await add_activity(db_session, type="email", source="instantly", email_from="dyuthith.r@beaconli.com", email_to="lead@reportco.example", contact_id=prospect, email_message_id="d1", created_at=ist(21))
-    await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", created_by_id=dyuthith, created_at=ist(22))
-    await add_activity(db_session, type="whatsapp", medium="whatsapp", source="manual", created_by_id=dyuthith, created_at=ist(22))
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", created_by_id=dyuthith, contact_id=prospect, created_at=ist(22))
+    await add_activity(db_session, type="whatsapp", medium="whatsapp", source="manual", created_by_id=dyuthith, contact_id=prospect, created_at=ist(22))
     await add_activity(db_session, type="call", source="manual", created_by_id=dyuthith, call_outcome="connected", created_at=ist(27))  # the next week
 
     response = await api.get("/api/v2/reports/activity/preview", params=WEEK, headers=bearer(admin))

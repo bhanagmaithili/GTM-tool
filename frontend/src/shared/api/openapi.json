@@ -52224,6 +52224,18 @@
             ],
             "title": "Account"
           },
+          "account_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns the account now (AE and SDR).",
+            "title": "Account Owner"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -52269,6 +52281,18 @@
               }
             ],
             "title": "Subject"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this counts for the person: 'Account's AE', 'Account's SDR', 'Nobody owns the account'.",
+            "title": "Why"
           }
         },
         "required": [

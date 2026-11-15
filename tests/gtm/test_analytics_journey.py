@@ -43,7 +43,7 @@ async def _email(db_session, **columns):
 async def test_imported_history_counts_in_nobodys_emails(db_session):
     """M4's rows keep their event under another key, so their opens and bounces read as sends until they're left out."""
     team = await _team(db_session)
-    account = await make_account(db_session, name="History Co")
+    account = await make_account(db_session, name="History Co", sdr_id=team["sdr"])
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], email=f"lead.{team['tag']}@history.example")
     # Instantly writes the lead's address as email_to, which maps the send to the prospect (gtm.modules.mailboxes.privacy).
     live = dict(source="instantly", external_source="instantly", contact_id=person, email_from=team["sam"], email_to=f"lead.{team['tag']}@history.example")
@@ -102,13 +102,15 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     now = utc_now_naive()
     gone = await make_user(db_session, role="ae", name="Left Long Ago", email=f"gone.{team['tag']}@beacon.li", is_active=False)
     selling = await make_user(db_session, role="admin", name="Also Sells", email=f"sells.{team['tag']}@beacon.li")
-    account = await make_account(db_session, name="Activity Co")
+    account = await make_account(db_session, name="Activity Co", sdr_id=team["sdr"], assigned_to_id=team["ae"])
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], email="p@activity.example")
     owned = await make_prospect(db_session, account, assigned_to_id=team["ae"], email="o@activity.example")
     call = dict(type="call", medium="call", source="manual", created_at=now - RECENT, contact_id=person)
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="connected")
-    await add_activity(db_session, **call, created_by_id=gone, call_outcome="attempted")
-    await add_activity(db_session, **call, created_by_id=selling, call_outcome="attempted")
+    gone_person = await make_prospect(db_session, await make_account(db_session, name="Gone Co", sdr_id=gone), email="g@gone.example")
+    await add_activity(db_session, **{**call, "contact_id": gone_person}, created_by_id=gone, call_outcome="attempted")
+    sells_person = await make_prospect(db_session, await make_account(db_session, name="Sells Co", sdr_id=selling), email="s@sells.example")
+    await add_activity(db_session, **{**call, "contact_id": sells_person}, created_by_id=selling, call_outcome="attempted")
     # A call on a deal past the demo is the AE working it, not prospecting.
     late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)

@@ -1,0 +1,32 @@
+{
+  "id": "admin-touch-owners",
+  "title": "Touches follow the account's current owner",
+  "personas": [
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-touchowner",
+  "version": "v5.24-touchowner",
+  "duration_min": 1,
+  "sandbox": "review_actions_v1",
+  "routes": [
+    "/analytics"
+  ],
+  "summary": "Activity, targets and reports credit a touch to the account's current AE or SDR; Unassigned shows the rest.",
+  "learned": [
+    "Whose touch it is",
+    "What Unassigned means",
+    "Why past totals move"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/analytics",
+      "text": "Activity, My numbers, the funnel, the weekly review, the plan's SDR and AE targets and the activity reports credit a touch only to the account's current AE or SDR. Touches on accounts nobody owns, or with no account, show as Unassigned. Past periods recompute against today's owners, so the quarter's totals move. Lists show the account owner and why a row counts.",
+      "action": "next"
+    }
+  ]
+}

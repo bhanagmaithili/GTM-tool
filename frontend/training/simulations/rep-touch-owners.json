@@ -1,0 +1,33 @@
+{
+  "id": "rep-touch-owners",
+  "title": "Your touches count on accounts you own",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-touchowner",
+  "version": "v5.24-touchowner",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Calls, emails and LinkedIn touches count only on accounts where you are the AE or SDR today.",
+  "learned": [
+    "Whose touches count for you",
+    "Why a number can drop for past weeks",
+    "Where the account owner is shown"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Your calls, emails, LinkedIn touches and people reached now count only on accounts where you are the account's AE or SDR today. A touch on someone else's account counts for nobody, and one on an account nobody owns shows as Unassigned. Past weeks follow today's owners, so older numbers can go down. Each list now shows the account owner and why a row counts.",
+      "action": "next"
+    }
+  ]
+}

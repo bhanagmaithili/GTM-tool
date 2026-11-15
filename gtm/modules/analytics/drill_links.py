@@ -43,7 +43,7 @@ async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.Activit
                         channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
     who = allowed(actor, user_id)
     found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected)
-    raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome) for e in found]
+    raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
 

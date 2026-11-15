@@ -134,8 +134,8 @@ async def test_a_partner_reps_numbers_count_only_the_partner_workspace(api, db_s
     me, headers = await _mine_world(db_session)
     sales = (await api.get("/api/v2/analytics/mine", params={"window_days": 7}, headers=headers)).json()
     mine = (await api.get("/api/v2/analytics/partners/mine", params={"window_days": 7}, headers={**headers, **PARTNER})).json()
-    # The Sales page still counts every call the rep made; the partner page counts the one at a partner account.
-    assert sales["activity"]["calls"] == 3
+    # The Sales page counts the calls at Sales accounts, the partner page the one at a partner account: each dashboard its own owners.
+    assert sales["activity"]["calls"] == 2
     assert (mine["activity"]["calls"], mine["activity"]["connected"], mine["activity"]["reached"], mine["activity"]["linkedin"]) == (1, 1, 1, 1)
     assert mine["activity"]["meetings_held"] == 1 and mine["activity"]["meetings_booked"] == 1  # the Sales meeting is not counted
     assert mine["role"] == "ae" and mine["accounts"] == 1 and mine["people"] == 1

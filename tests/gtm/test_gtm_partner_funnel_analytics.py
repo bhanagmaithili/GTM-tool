@@ -67,9 +67,11 @@ async def test_prospecting_counts_people_at_partner_accounts_and_ignores_a_sales
 async def test_outreach_is_the_partner_campaigns_by_channel_and_rep_and_ignores_a_sales_campaign(db_session):
     rep = await rep_actor(db_session)
     partner_seq, sales_seq = await campaign(db_session, rep, "Partner"), await campaign(db_session, rep, "Sales")
-    _, _, first = await contact_in(db_session, rep, partner_seq, "Dana")
-    _, _, second = await contact_in(db_session, rep, partner_seq, "Eli")
+    _, dana_co, first = await contact_in(db_session, rep, partner_seq, "Dana")
+    _, eli_co, second = await contact_in(db_session, rep, partner_seq, "Eli")
     _, _, other = await contact_in(db_session, rep, sales_seq, "Sales")
+    for company in (dana_co, eli_co):  # the rep is the partner AE of both accounts: that is what credits them
+        await insert_row(db_session, "company_workspace", company_id=company, workspace="partner", ae_id=rep.user_id, created_at=NOW, updated_at=NOW)
     await db_session.execute(text("UPDATE sequences SET workspace = 'partner' WHERE id = :id"), {"id": partner_seq})
     await sent(db_session, first, 0, 5)
     await sent(db_session, second, 0, 4, kind="call", outcome="connected")
