@@ -14,10 +14,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, keys, location, routing, service
+from gtm.modules.intake import activity, automation, keys, location, routing, service, side as lead_side
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -65,11 +65,12 @@ async def get_lead_inbox(
     designation: Annotated[str | None, Query(max_length=200, description="Part of the lead's title.")] = None,
     date_from: Annotated[date | None, Query(description="Arrived on or after this day.")] = None,
     date_to: Annotated[date | None, Query(description="Arrived on or before this day.")] = None,
+    side: Annotated[Literal["sales", "partnership", "unclear"] | None, Query(description="sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Inbox:
     """The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it."""
-    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to)
+    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
     return page
 
@@ -113,6 +114,14 @@ async def overturn_not_a_fit(lead_id: uuid.UUID, session: DbSession, actor: Curr
 
     await _triage(session, actor)
     return {"result": await automation.overturn(session, actor, lead_id, utc_now_naive())}
+
+
+@router.post("/leads/{lead_id}/side", status_code=204)
+async def set_lead_side(lead_id: uuid.UUID, body: SideChange, session: DbSession, actor: CurrentActor) -> Response:
+    """Which side a lead is on (Sales or Partnership, with its motion), until it is accepted. Every move is in its history."""
+    await _triage(session, actor)
+    await lead_side.set_by_person(session, actor, lead_id, body.side, body.motion)
+    return Response(status_code=204)
 
 
 @router.post("/leads/{lead_id}/decision", status_code=204)

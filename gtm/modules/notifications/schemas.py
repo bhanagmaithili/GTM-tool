@@ -73,6 +73,7 @@ class SpaceBody(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     enabled: bool = True
     webhook_url: str | None = Field(None, max_length=1000, description="Left out, the saved one stays. It's never read back.")
+    late_alert_emails: list[str] | None = Field(None, max_length=10, description="Partnership leads space only: who its 24-hour alert tags. Left out, the saved list stays.")
 
 
 class SpaceView(BaseModel):
@@ -83,6 +84,7 @@ class SpaceView(BaseModel):
     has_webhook: bool
     uses_server_webhook: bool = Field(description="Still on the server's GOOGLE_CHAT_WEBHOOK_URL, until one's pasted here.")
     allowed_here: bool = Field(description="Whether this environment may post to it.")
+    late_alert_emails: list[str] = Field(default_factory=list, description="Who the Partnership leads 24-hour alert tags; empty = the partner SDR and the partner reviewers.")
 
 
 class SpaceTest(BaseModel):
