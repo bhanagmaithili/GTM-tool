@@ -1,0 +1,32 @@
+{
+  "id": "marketing-events-menu",
+  "title": "Events in the Marketing menu",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.34-mktevents",
+  "version": "v5.34-mktevents",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing",
+    "/events"
+  ],
+  "summary": "Events is in the Marketing menu, under Marketing inbound.",
+  "learned": [
+    "Where Events is in the Marketing workspace"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "target": "nav-events",
+      "text": "Events now sits in the Marketing menu, under Marketing inbound. Open it to see every event and what has been found for it.",
+      "action": "next"
+    }
+  ]
+}
