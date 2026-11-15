@@ -1,7 +1,7 @@
 """What's new: Re-enrich and Validate email are for admins; reps can still accept or skip a flagged address (Rakesh, 15 Nov).
 
-Revision ID: 521
-Revises: 520
+Revision ID: 530
+Revises: 529
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Deploy renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "521"
-down_revision = "520"
+revision = "530"
+down_revision = "529"
 branch_labels = None
 depends_on = None
 
