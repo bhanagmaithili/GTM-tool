@@ -118,6 +118,8 @@ class Company(CompanyBase, table=True):
     # channel they came from (Google Ads, Webinar, Events, ...).
     lead_origin: Optional[str] = Field(default=None, index=True)
     marketing_channel: Optional[str] = None
+    # First-touch campaign / asset / UTM fields of the lead that brought the account in (migration 521); never overwritten.
+    marketing_attribution: Optional[dict] = Field(default=None, sa_column=Column(JSONB, nullable=True))
     marketing_added_at: Optional[datetime] = None
     marketing_moved_at: Optional[datetime] = None
     # Shared accounts (regular Account Sourcing accounts that also have a
@@ -275,6 +277,7 @@ class CompanyRead(CompanyBase):
     account_status_reason: Optional[str] = None
     lead_origin: Optional[str] = None
     marketing_channel: Optional[str] = None
+    marketing_attribution: Optional[dict] = None
     marketing_shared_at: Optional[datetime] = None
     marketing_ae_id: Optional[UUID] = None
     marketing_ae_name: Optional[str] = None

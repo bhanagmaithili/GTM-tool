@@ -25,6 +25,14 @@ describe("LeadHistoryDialog", () => {
     expect(items[1]).toContain("Qualification agent");
   });
 
+  it("shows the lead's attribution when present", () => {
+    api.history.mockReturnValue({ isLoading: false, data: [] });
+    const tagged = { ...lead, attribution: { utm_source: "linkedin", campaign: "Q4 launch" } } as InboundLead;
+    render(<LeadHistoryDialog lead={tagged} onClose={vi.fn()} />);
+    expect(screen.getByText("linkedin")).toBeTruthy();
+    expect(screen.getByText("Q4 launch")).toBeTruthy();
+  });
+
   it("says history starts from now when a lead has none", () => {
     api.history.mockReturnValue({ isLoading: false, data: [] });
     render(<LeadHistoryDialog lead={lead} onClose={vi.fn()} />);

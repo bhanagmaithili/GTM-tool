@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing
+from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
-from gtm.modules.intake.schemas import AddLeadResult, Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
+from gtm.modules.intake.schemas import AddLeadResult, Attribution, Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import picklists
 from gtm.platform.auth import Actor
@@ -112,7 +113,8 @@ def _origin(record: Lead) -> str:
 
 
 async def receive(session: AsyncSession, leads: list[LeadIn], *, key: IntegrationKeyRecord | None = None, form: str | None = None,
-                  channel: str | None = None, imported_by: uuid.UUID | None = None) -> IntakeResult:  # fmt: skip
+                  channel: str | None = None, imported_by: uuid.UUID | None = None,
+                  attribution: dict[str, str] | None = None) -> IntakeResult:  # fmt: skip
     options, internal = await sources(session), await internal_domains(session)
     since = datetime.now(UTC) - REPEAT_WINDOW
     result = IntakeResult(received=len(leads), pending=0, duplicates=0, tests=0)
@@ -133,18 +135,21 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
             result.duplicates += 1
             continue
         raw = lead.model_dump(mode="json", exclude_none=True)
+        tracked = merge(normalise(lead.model_dump()), attribution or {})
+        if attribution:  # the list's defaults fill what the row lacks, and the filled fields are normalised with the landing page last
+            tracked = normalise(tracked)
         if lead.linkedin_url:
             raw["linkedin_url"] = linkedin(lead.linkedin_url) or lead.linkedin_url.strip()
         record = Lead(
             id=uuid.uuid4(), source="api" if key else "import", channel=serialize_channel(lead.channel, options) or channel or (key.channel if key else None),
             form=" ".join((lead.form or "").split()) or form, external_id=lead.external_id if key else None, key_id=key.id if key else None,
-            imported_by_id=imported_by, status="test" if test else "pending", raw=raw, **fields,
+            imported_by_id=imported_by, status="test" if test else "pending", raw=raw, attribution=tracked, **fields,
         )  # fmt: skip
         session.add(record)
         await session.flush()
         await activity.record(
             session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", kept aside as a test" if test else ""),
-            detail={"source": record.source, "channel": record.channel, "form": record.form}, actor_id=imported_by,
+            detail={"source": record.source, "channel": record.channel, "form": record.form, **({"attribution": tracked} if tracked else {})}, actor_id=imported_by,
         )  # fmt: skip
         result.ids.append(record.id)
         if test:
@@ -157,7 +162,8 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
 
 async def import_rows(session: AsyncSession, actor: Actor, body: ImportRequest) -> IntakeResult:
     channel = serialize_channel(body.channel, await sources(session)) or f"events:{' '.join(body.form.split())}"
-    return await receive(session, body.rows, form=" ".join(body.form.split()), channel=channel, imported_by=actor.user_id)
+    return await receive(session, body.rows, form=" ".join(body.form.split()), channel=channel, imported_by=actor.user_id,
+                         attribution=normalise(body.attribution.model_dump()) if body.attribution else None)
 
 
 async def add_one(session: AsyncSession, actor: Actor, lead: LeadIn) -> AddLeadResult:
@@ -230,7 +236,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
     items = [InboundLead(
         id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
         channel_label=channel_label(r.channel, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
-        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), message=r.message, status=r.status, reason=r.reason,
+        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
     ) for r in rows]  # fmt: skip

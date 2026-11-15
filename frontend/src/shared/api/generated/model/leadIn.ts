@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { LeadInAsset } from './leadInAsset';
+import type { LeadInCampaign } from './leadInCampaign';
 import type { LeadInChannel } from './leadInChannel';
 import type { LeadInCompany } from './leadInCompany';
 import type { LeadInCountry } from './leadInCountry';
@@ -11,18 +13,28 @@ import type { LeadInEmail } from './leadInEmail';
 import type { LeadInExternalId } from './leadInExternalId';
 import type { LeadInFirstName } from './leadInFirstName';
 import type { LeadInForm } from './leadInForm';
+import type { LeadInLandingPageUrl } from './leadInLandingPageUrl';
 import type { LeadInLastName } from './leadInLastName';
 import type { LeadInLinkedinUrl } from './leadInLinkedinUrl';
 import type { LeadInMessage } from './leadInMessage';
 import type { LeadInName } from './leadInName';
 import type { LeadInPhone } from './leadInPhone';
 import type { LeadInTitle } from './leadInTitle';
+import type { LeadInUtmCampaign } from './leadInUtmCampaign';
+import type { LeadInUtmContent } from './leadInUtmContent';
+import type { LeadInUtmMedium } from './leadInUtmMedium';
+import type { LeadInUtmSource } from './leadInUtmSource';
+import type { LeadInUtmTerm } from './leadInUtmTerm';
 import type { LeadInWebsite } from './leadInWebsite';
 
 /**
  * One form submission or list row. Anything else sent with it is kept as received.
  */
 export interface LeadIn {
+  /** Attribution: the content piece, form or ad. */
+  asset?: LeadInAsset;
+  /** Attribution: the campaign's human name. */
+  campaign?: LeadInCampaign;
   /** A marketing source to file it under instead of the key's. */
   channel?: LeadInChannel;
   company?: LeadInCompany;
@@ -33,6 +45,8 @@ export interface LeadIn {
   first_name?: LeadInFirstName;
   /** Which form, campaign or event it came from. */
   form?: LeadInForm;
+  /** Attribution: the landing page; missing utm_* fields are read from its query string. */
+  landing_page_url?: LeadInLandingPageUrl;
   last_name?: LeadInLastName;
   /** The person's LinkedIn profile. */
   linkedin_url?: LeadInLinkedinUrl;
@@ -41,6 +55,16 @@ export interface LeadIn {
   name?: LeadInName;
   phone?: LeadInPhone;
   title?: LeadInTitle;
+  /** Attribution: utm_campaign (kept lower-case). */
+  utm_campaign?: LeadInUtmCampaign;
+  /** Attribution: utm_content. */
+  utm_content?: LeadInUtmContent;
+  /** Attribution: utm_medium (kept lower-case). */
+  utm_medium?: LeadInUtmMedium;
+  /** Attribution: utm_source (kept lower-case). */
+  utm_source?: LeadInUtmSource;
+  /** Attribution: utm_term. */
+  utm_term?: LeadInUtmTerm;
   /** The company's site or domain. */
   website?: LeadInWebsite;
   [key: string]: unknown;

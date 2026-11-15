@@ -1,11 +1,13 @@
 import { useState } from "react";
 
 import { importLeads, useGetLeadSources } from "@/shared/api/generated/intake/intake";
+import type { ImportRequest } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { secondChoices, secondKind } from "@/shared/lib/channels";
 import { parseCsv } from "@/shared/lib/csv";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
-import { LEAD_FIELDS, suggestMapping, toLeads, type LeadField } from "./mapping";
+import { ATTRIBUTION_LABELS, filledAttribution, type Attribution } from "./attribution";
+import { ATTRIBUTION_FIELDS, LEAD_FIELDS, isAttributionField, suggestMapping, toLeads, type LeadField } from "./mapping";
 
 const MAX_ROWS = 2000;
 
@@ -23,6 +25,7 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
   const [name, setName] = useState("");
   const [channel, setChannel] = useState("");
   const [item, setItem] = useState("");
+  const [defaults, setDefaults] = useState<Attribution>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +41,7 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
 
   const leads = sheet ? toLeads(sheet.rows, sheet.headers, sheet.mapping) : [];
   const mapped = sheet?.mapping.some((field) => field === "email" || field === "name" || field === "first_name") ?? false;
+  const mappedAttribution = (sheet?.mapping ?? []).filter(isAttributionField).map((key) => ATTRIBUTION_LABELS[key]);
   const plain = (sources.data ?? []).filter((option) => !option.flags?.needs_detail && !option.flags?.needs_event);
   // A channel with options files the list under one of them, as marketing leads need.
   const filed = plain.find((option) => option.value === channel);
@@ -46,7 +50,11 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
   const submit = async () => {
     setBusy(true);
     try {
-      const result = await importLeads({ form: name.trim(), channel: channel ? (pickItem ? `${channel}:${item}` : channel) : null, rows: leads });
+      // `attribution` (list-level defaults) is not in the generated request type until the client is regenerated.
+      const request: ImportRequest & { attribution?: Attribution } = { form: name.trim(), channel: channel ? (pickItem ? `${channel}:${item}` : channel) : null, rows: leads };
+      const applied = filledAttribution(defaults);
+      if (applied) request.attribution = applied;
+      const result = await importLeads(request);
       const skipped = result.errors?.length ?? 0;
       toast.success(`${result.pending} added to the inbox`, {
         description:
@@ -138,7 +146,21 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
                 ))}
               </div>
               {!mapped ? <p className="text-xs text-danger">Map at least an Email or a Name column.</p> : null}
+              {mappedAttribution.length ? (
+                <p className="text-xs text-fg-muted">Attribution read from the list: {mappedAttribution.join(", ")}.</p>
+              ) : null}
             </div>
+            <details className="rounded-md border border-line-subtle px-3 py-2">
+              <summary className="cursor-pointer text-sm font-medium text-fg">Apply to every row (optional)</summary>
+              <p className="mt-2 text-xs text-fg-muted">Used for rows that have no value of their own in the list.</p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {ATTRIBUTION_FIELDS.map((key) => (
+                  <Field key={key} label={ATTRIBUTION_LABELS[key]} className={key === "landing_page_url" ? "sm:col-span-2" : undefined}>
+                    <Input value={defaults[key] ?? ""} onChange={(event) => setDefaults((current) => ({ ...current, [key]: event.target.value }))} />
+                  </Field>
+                ))}
+              </div>
+            </details>
           </>
         ) : null}
       </div>

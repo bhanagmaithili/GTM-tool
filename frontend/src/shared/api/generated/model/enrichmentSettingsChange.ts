@@ -6,8 +6,12 @@
  */
 import type { EnrichmentSettingsChangeApolloDailyAlert } from './enrichmentSettingsChangeApolloDailyAlert';
 import type { EnrichmentSettingsChangeApolloFillOn } from './enrichmentSettingsChangeApolloFillOn';
+import type { EnrichmentSettingsChangeExaLowAt } from './enrichmentSettingsChangeExaLowAt';
+import type { EnrichmentSettingsChangeMoltsetsLowAt } from './enrichmentSettingsChangeMoltsetsLowAt';
+import type { EnrichmentSettingsChangeNoSuccessRuns } from './enrichmentSettingsChangeNoSuccessRuns';
 import type { ProviderOrder } from './providerOrder';
 import type { EnrichmentSettingsChangePhoneTokensNow } from './enrichmentSettingsChangePhoneTokensNow';
+import type { EnrichmentSettingsChangeProviderAlertsOn } from './enrichmentSettingsChangeProviderAlertsOn';
 import type { EnrichmentSettingsChangeTokensStaleHours } from './enrichmentSettingsChangeTokensStaleHours';
 
 export interface EnrichmentSettingsChange {
@@ -16,11 +20,19 @@ export interface EnrichmentSettingsChange {
   apollo_daily_alert?: EnrichmentSettingsChangeApolloDailyAlert;
   /** Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is. */
   apollo_fill_on?: EnrichmentSettingsChangeApolloFillOn;
+  /** Exa low-balance level, in credits. Left out, it stays as it is. */
+  exa_low_at?: EnrichmentSettingsChangeExaLowAt;
+  /** MoltSets low-balance level, in phone tokens. Left out, it stays as it is. */
+  moltsets_low_at?: EnrichmentSettingsChangeMoltsetsLowAt;
+  /** How many finished runs in a row with nothing found raise the heads-up. Left out, it stays as it is. */
+  no_success_runs?: EnrichmentSettingsChangeNoSuccessRuns;
   order: ProviderOrder;
   /** @minimum 0 */
   phone_token_floor: number;
   /** The count MoltSets shows now; it stands until Studio reports a newer one. */
   phone_tokens_now?: EnrichmentSettingsChangePhoneTokensNow;
+  /** Turn the low-balance and no-success heads-ups on or off. Left out, it stays as it is. */
+  provider_alerts_on?: EnrichmentSettingsChangeProviderAlertsOn;
   /** @minimum 1 */
   records_per_hour: number;
   /** A Studio count older than this is unknown. */

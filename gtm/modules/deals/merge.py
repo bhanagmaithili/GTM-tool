@@ -42,7 +42,7 @@ STAYS = {
 # The survivor takes these from the other deal only when its own is empty.
 FILL = (
     "description", "geography", "value", "currency_code", "first_year_acv", "close_date_est", "close_date", "meeting_booked_with", "meeting_booked_from", "source",
-    "tags", "use_case", "is_marketing_lead", "marketing_source", "intent_score", "intent_trend", "high_intent", "high_intent_payload", "motion_fit",
+    "tags", "use_case", "is_marketing_lead", "marketing_source", "marketing_attribution", "intent_score", "intent_trend", "high_intent", "high_intent_payload", "motion_fit",
     "mql_qualified_at", "mql_reason", "last_activity_at", "qualification",
 )  # fmt: skip
 _TASKS = table("tasks", c("id", UUID), c("entity_type"), c("entity_id", UUID))

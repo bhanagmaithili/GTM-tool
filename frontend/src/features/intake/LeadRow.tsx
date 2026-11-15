@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
+import { attributionChips, attributionOf } from "./attribution";
 import { leadName, leadOrigin } from "./leads";
 
 function Match({ lead }: { lead: InboundLead }) {
@@ -44,6 +45,7 @@ function outcome(lead: InboundLead, now: Date): string | null {
 export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => void }) {
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
+  const chips = attributionChips(attributionOf(lead));
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -54,6 +56,15 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
         </div>
         <p className="truncate text-xs text-fg-muted">{[lead.email, lead.company_name ?? lead.domain, lead.phone, lead.country].filter(Boolean).join(" · ")}</p>
         <p className="truncate text-xs text-fg-subtle">{from.filter(Boolean).join(" · ")}</p>
+        {chips.length ? (
+          <div className="flex flex-wrap items-center gap-1" aria-label="Attribution">
+            {chips.map((chip, index) => (
+              <Tag key={`${chip}-${index}`} color="gray">
+                {chip}
+              </Tag>
+            ))}
+          </div>
+        ) : null}
         {lead.message ? <p className="line-clamp-2 text-xs text-fg">“{lead.message}”</p> : null}
         {result ? <p className="text-xs text-fg-muted">{result}</p> : null}
       </div>

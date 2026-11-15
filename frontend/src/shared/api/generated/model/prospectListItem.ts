@@ -15,6 +15,7 @@ import type { ProspectListItemLastTouchAt } from './prospectListItemLastTouchAt'
 import type { ProspectListItemLeadOrigin } from './prospectListItemLeadOrigin';
 import type { ProspectListItemLinkedinStatus } from './prospectListItemLinkedinStatus';
 import type { ProspectListItemLinkedinUrl } from './prospectListItemLinkedinUrl';
+import type { ProspectListItemMarketingAttribution } from './prospectListItemMarketingAttribution';
 import type { ProspectListItemMarketingChannel } from './prospectListItemMarketingChannel';
 import type { ProspectListItemNextFollowupAt } from './prospectListItemNextFollowupAt';
 import type { ProspectListItemOwner } from './prospectListItemOwner';
@@ -59,6 +60,8 @@ export interface ProspectListItem {
   lead_origin: ProspectListItemLeadOrigin;
   linkedin_status: ProspectListItemLinkedinStatus;
   linkedin_url: ProspectListItemLinkedinUrl;
+  /** Campaign, asset and UTM fields of the lead they came from. */
+  marketing_attribution?: ProspectListItemMarketingAttribution;
   /** The marketing channel they came from, as stored: a key, or key:option. */
   marketing_channel: ProspectListItemMarketingChannel;
   name: string;

@@ -27,6 +27,23 @@ describe("suggestMapping LinkedIn", () => {
   });
 });
 
+describe("suggestMapping attribution", () => {
+  it("maps UTM and campaign columns without stealing name, source-less or website columns", () => {
+    expect(
+      suggestMapping(["Email", "Full Name", "utm_source", "utm_medium", "Campaign Name", "utm_campaign", "utm_content", "utm_term", "Asset", "Landing Page URL", "Company website"]),
+    ).toEqual(["email", "name", "utm_source", "utm_medium", "campaign", "utm_campaign", "utm_content", "utm_term", "asset", "landing_page_url", "website"]);
+  });
+
+  it("takes bare Source, Medium, Content, Keyword headers whole, but not inside longer ones", () => {
+    expect(suggestMapping(["Source", "Medium", "Content", "Keyword"])).toEqual(["utm_source", "utm_medium", "utm_content", "utm_term"]);
+    expect(suggestMapping(["Page content", "Data source"])).toEqual([null, null]);
+  });
+
+  it("keeps a bare URL column as the website", () => {
+    expect(suggestMapping(["Email", "URL"])).toEqual(["email", "website"]);
+  });
+});
+
 describe("toLeads", () => {
   it("keeps unmapped columns under their headers and skips empty rows", () => {
     const headers = ["Name", "Email", "Ticket type"];

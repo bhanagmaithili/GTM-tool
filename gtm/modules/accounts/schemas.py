@@ -43,6 +43,7 @@ class AccountListItem(BaseModel):
     events: list[str]
     lead_origin: str | None
     marketing_channel: str | None = Field(description="The marketing channel it came from, as stored: a key, or key:option.")
+    marketing_attribution: dict[str, str] | None = Field(None, description="Campaign, asset and UTM fields of the first lead that brought it in.")
     shared: bool = Field(description="A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it.")
     owner: PersonRef | None = Field(description="The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE.")
     sdr: PersonRef | None = Field(description="The SDR; in the Marketing Inbound list, a shared account's marketing SDR.")

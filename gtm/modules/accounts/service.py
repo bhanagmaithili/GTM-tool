@@ -77,6 +77,7 @@ def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountL
         events=list(account.events or []),
         lead_origin=account.lead_origin,
         marketing_channel=account.marketing_channel,
+        marketing_attribution=account.marketing_attribution or None,
         shared=is_shared(account),
         owner=_owner(row.owner),
         sdr=_owner(row.sdr),

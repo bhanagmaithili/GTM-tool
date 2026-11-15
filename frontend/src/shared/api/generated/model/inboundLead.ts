@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { InboundLeadAccount } from './inboundLeadAccount';
+import type { InboundLeadAttribution } from './inboundLeadAttribution';
 import type { InboundLeadChannel } from './inboundLeadChannel';
 import type { InboundLeadChannelLabel } from './inboundLeadChannelLabel';
 import type { InboundLeadCompanyName } from './inboundLeadCompanyName';
@@ -29,6 +30,8 @@ import type { InboundLeadTitle } from './inboundLeadTitle';
 export interface InboundLead {
   /** The account it went to, or the one its domain matches while pending. */
   account: InboundLeadAccount;
+  /** Campaign, asset and UTM fields, when the sender gave them. */
+  attribution?: InboundLeadAttribution;
   channel: InboundLeadChannel;
   channel_label: InboundLeadChannelLabel;
   company_name: InboundLeadCompanyName;

@@ -1,17 +1,32 @@
 import { useState } from "react";
 
+import type { LeadIn } from "@/shared/api/generated/model";
 import { addLead } from "@/shared/api/generated/intake/intake";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+import { ATTRIBUTION_LABELS } from "./attribution";
+import { ATTRIBUTION_FIELDS } from "./mapping";
 
-const EMPTY = { email: "", first_name: "", last_name: "", company: "", website: "", title: "", phone: "", country: "", linkedin_url: "", message: "" };
+const EMPTY: Record<string, string> = {
+  email: "",
+  first_name: "",
+  last_name: "",
+  company: "",
+  website: "",
+  title: "",
+  phone: "",
+  country: "",
+  linkedin_url: "",
+  message: "",
+  ...Object.fromEntries(ATTRIBUTION_FIELDS.map((key) => [key, ""])),
+};
 
 /** One lead typed in by hand, through the same path as an imported row; the same person already in the inbox is opened instead. */
 export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => void; onDone: () => void; onExisting: (lead: { email: string; status: string | null | undefined }) => void }) {
   const [draft, setDraft] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (key: keyof typeof EMPTY) => (event: { target: { value: string } }) => setDraft((current) => ({ ...current, [key]: event.target.value }));
+  const set = (key: string) => (event: { target: { value: string } }) => setDraft((current) => ({ ...current, [key]: event.target.value }));
   const ready = draft.email.trim() && (draft.first_name.trim() || draft.last_name.trim());
 
   const submit = async () => {
@@ -19,7 +34,7 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
     setError(null);
     try {
       const body = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim() || null]));
-      const result = await addLead(body);
+      const result = await addLead(body as LeadIn); // the attribution keys ride along; the generated type lists them once the API client is regenerated
       if (result.existing) {
         toast.info("That person is already in the inbox", { description: "Opening their lead instead of adding a second." });
         onExisting({ email: draft.email.trim(), status: result.status });
@@ -84,6 +99,16 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
         <Field label="Notes">
           <Textarea value={draft.message} onChange={set("message")} rows={3} />
         </Field>
+        <details className="rounded-md border border-line-subtle px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-fg">Attribution (optional)</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {ATTRIBUTION_FIELDS.map((key) => (
+              <Field key={key} label={ATTRIBUTION_LABELS[key]} className={key === "landing_page_url" ? "sm:col-span-2" : undefined}>
+                <Input value={draft[key]} onChange={set(key)} />
+              </Field>
+            ))}
+          </div>
+        </details>
       </div>
     </Dialog>
   );

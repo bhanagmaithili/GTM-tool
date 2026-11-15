@@ -49,6 +49,30 @@ def marketing_owner_names(company: Company) -> tuple[Optional[str], Optional[str
     return company.marketing_ae_name, company.marketing_sdr_name
 
 
+ATTRIBUTION_KEYS = ("campaign", "asset", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page_url")
+
+
+def clean_attribution(value: object) -> Optional[dict]:
+    """A lead's campaign / asset / UTM fields as stored: only the known keys, as short text; None when nothing is left. Never raises."""
+    if not isinstance(value, dict):
+        return None
+    found = {}
+    for key in ATTRIBUTION_KEYS:
+        text = " ".join(str(value.get(key) or "").split())[: 2000 if key == "landing_page_url" else 200]
+        if text:
+            found[key] = text
+    return found or None
+
+
+def carry_attribution(record: object, value: object) -> bool:
+    """Give a company, contact or deal the lead's attribution when it has none: the first touch wins and is never overwritten."""
+    incoming = clean_attribution(value)
+    if incoming is None or getattr(record, "marketing_attribution", None):
+        return False
+    record.marketing_attribution = incoming  # type: ignore[attr-defined]
+    return True
+
+
 def mark_company_shared(company: Company, channel: Optional[str]) -> bool:
     """Flag a regular account as also being in Marketing Inbound. Returns True if newly shared."""
     if company.lead_origin == "marketing" or company.marketing_shared_at is not None:

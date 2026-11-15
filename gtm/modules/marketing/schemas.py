@@ -39,6 +39,25 @@ class ChannelRow(BaseModel):
     to_demo_pct: float | None
 
 
+AttributionBy = Literal["source", "medium", "campaign", "content"]
+
+
+class AttributionRow(BaseModel):
+    value: str = Field(description='The UTM value, lower-cased and trimmed; "" is the "Not tracked" row (leads that came in without it).')
+    label: str
+    leads: int
+    assigned: int
+    first_touch: int
+    demos: int = Field(description="Demo scheduled or later.")
+    converted: int = Field(description="Won.")
+
+
+class MarketingAttribution(BaseModel):
+    days: int
+    by: AttributionBy
+    rows: list[AttributionRow]
+
+
 class PickupCounts(BaseModel):
     unassigned: int
     waiting: int = Field(description="Assigned within the pickup window; nobody has touched them yet.")

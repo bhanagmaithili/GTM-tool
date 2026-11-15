@@ -60,6 +60,7 @@ class DealRecord(Base):
     source: Mapped[str | None] = mapped_column(String)
     is_marketing_lead: Mapped[bool] = mapped_column(Boolean, default=False)
     marketing_source: Mapped[str | None] = mapped_column(String)
+    marketing_attribution: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # copied from the account at creation (migration 521)
     commit_to_deal: Mapped[bool] = mapped_column(Boolean, default=False)
     meeting_booked_with: Mapped[str | None] = mapped_column(String)
     meeting_booked_from: Mapped[str | None] = mapped_column(String)

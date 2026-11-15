@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ImportRequestAttribution } from './importRequestAttribution';
 import type { ImportRequestChannel } from './importRequestChannel';
 import type { LeadIn } from './leadIn';
 
 export interface ImportRequest {
+  /** List-level attribution, used for rows that don't carry the value. */
+  attribution?: ImportRequestAttribution;
   /** Defaults to Events, under this list's name. */
   channel?: ImportRequestChannel;
   /**

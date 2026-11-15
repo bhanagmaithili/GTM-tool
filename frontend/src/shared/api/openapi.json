@@ -547,6 +547,21 @@
             ],
             "title": "Lead Origin"
           },
+          "marketing_attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign, asset and UTM fields of the first lead that brought it in.",
+            "title": "Marketing Attribution"
+          },
           "marketing_channel": {
             "anyOf": [
               {
@@ -1367,6 +1382,21 @@
               }
             ],
             "title": "Lead Origin"
+          },
+          "marketing_attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign, asset and UTM fields of the first lead that brought it in.",
+            "title": "Marketing Attribution"
           },
           "marketing_channel": {
             "anyOf": [
@@ -6179,6 +6209,158 @@
           "to"
         ],
         "title": "Attention",
+        "type": "object"
+      },
+      "Attribution": {
+        "description": "Where a lead came from. Every field is optional text.",
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The content piece, form or ad.",
+            "title": "Asset"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The campaign's human name.",
+            "title": "Campaign"
+          },
+          "landing_page_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page the person landed on; missing utm_* fields are read from its query string.",
+            "title": "Landing Page Url"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_term": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Term"
+          }
+        },
+        "title": "Attribution",
+        "type": "object"
+      },
+      "AttributionRow": {
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "converted": {
+            "description": "Won.",
+            "title": "Converted",
+            "type": "integer"
+          },
+          "demos": {
+            "description": "Demo scheduled or later.",
+            "title": "Demos",
+            "type": "integer"
+          },
+          "first_touch": {
+            "title": "First Touch",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "value": {
+            "description": "The UTM value, lower-cased and trimmed; \"\" is the \"Not tracked\" row (leads that came in without it).",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "leads",
+          "assigned",
+          "first_touch",
+          "demos",
+          "converted"
+        ],
+        "title": "AttributionRow",
         "type": "object"
       },
       "AutomationChange": {
@@ -17650,6 +17832,33 @@
             "title": "Apollo Fill On",
             "type": "boolean"
           },
+          "exa_credits_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last Exa credit count Studio reported, None when it never has.",
+            "title": "Exa Credits Left"
+          },
+          "exa_low_at": {
+            "description": "Heads-up when Studio reports Exa credits left at or below this. Needs Studio to report exa_credits_left.",
+            "title": "Exa Low At",
+            "type": "integer"
+          },
+          "moltsets_low_at": {
+            "description": "Heads-up when MoltSets phone tokens are at or below this (and above the floor). Default 3 x the floor.",
+            "title": "Moltsets Low At",
+            "type": "integer"
+          },
+          "no_success_runs": {
+            "description": "Heads-up when the last this-many finished runs of a provider's jobs all failed or found nothing.",
+            "title": "No Success Runs",
+            "type": "integer"
+          },
           "order": {
             "$ref": "#/components/schemas/ProviderOrder"
           },
@@ -17723,6 +17932,11 @@
             "title": "Phone Tokens Stale",
             "type": "boolean"
           },
+          "provider_alerts_on": {
+            "description": "Heads-ups before MoltSets or Exa runs out, and when runs keep finding nothing. Off until an admin turns it on; sends only the provider-problem mail, once a day.",
+            "title": "Provider Alerts On",
+            "type": "boolean"
+          },
           "records_last_hour": {
             "title": "Records Last Hour",
             "type": "integer"
@@ -17760,6 +17974,11 @@
           "apollo_fill_on",
           "apollo_daily_alert",
           "apollo_credits_24h",
+          "provider_alerts_on",
+          "moltsets_low_at",
+          "exa_low_at",
+          "no_success_runs",
+          "exa_credits_left",
           "records_last_hour",
           "serving"
         ],
@@ -17800,6 +18019,45 @@
             "description": "Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is.",
             "title": "Apollo Fill On"
           },
+          "exa_low_at": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exa low-balance level, in credits. Left out, it stays as it is.",
+            "title": "Exa Low At"
+          },
+          "moltsets_low_at": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MoltSets low-balance level, in phone tokens. Left out, it stays as it is.",
+            "title": "Moltsets Low At"
+          },
+          "no_success_runs": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many finished runs in a row with nothing found raise the heads-up. Left out, it stays as it is.",
+            "title": "No Success Runs"
+          },
           "order": {
             "$ref": "#/components/schemas/ProviderOrder"
           },
@@ -17820,6 +18078,18 @@
             ],
             "description": "The count MoltSets shows now; it stands until Studio reports a newer one.",
             "title": "Phone Tokens Now"
+          },
+          "provider_alerts_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turn the low-balance and no-success heads-ups on or off. Left out, it stays as it is.",
+            "title": "Provider Alerts On"
           },
           "records_per_hour": {
             "minimum": 1.0,
@@ -23694,6 +23964,17 @@
       },
       "ImportRequest": {
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attribution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "List-level attribution, used for rows that don't carry the value."
+          },
           "channel": {
             "anyOf": [
               {
@@ -23743,6 +24024,17 @@
               }
             ],
             "description": "The account it went to, or the one its domain matches while pending."
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attribution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign, asset and UTM fields, when the sender gave them."
           },
           "channel": {
             "anyOf": [
@@ -27292,6 +27584,32 @@
         "additionalProperties": true,
         "description": "One form submission or list row. Anything else sent with it is kept as received.",
         "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: the content piece, form or ad.",
+            "title": "Asset"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: the campaign's human name.",
+            "title": "Campaign"
+          },
           "channel": {
             "anyOf": [
               {
@@ -27379,6 +27697,19 @@
             "description": "Which form, campaign or event it came from.",
             "title": "Form"
           },
+          "landing_page_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: the landing page; missing utm_* fields are read from its query string.",
+            "title": "Landing Page Url"
+          },
           "last_name": {
             "anyOf": [
               {
@@ -27452,6 +27783,71 @@
               }
             ],
             "title": "Title"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: utm_campaign (kept lower-case).",
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: utm_content.",
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: utm_medium (kept lower-case).",
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: utm_source (kept lower-case).",
+            "title": "Utm Source"
+          },
+          "utm_term": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution: utm_term.",
+            "title": "Utm Term"
           },
           "website": {
             "anyOf": [
@@ -29263,6 +29659,38 @@
           "shared"
         ],
         "title": "MarketingAccount",
+        "type": "object"
+      },
+      "MarketingAttribution": {
+        "properties": {
+          "by": {
+            "enum": [
+              "source",
+              "medium",
+              "campaign",
+              "content"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "by",
+          "rows"
+        ],
+        "title": "MarketingAttribution",
         "type": "object"
       },
       "MarketingDeal": {
@@ -42397,6 +42825,21 @@
             ],
             "title": "Location"
           },
+          "marketing_attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign, asset and UTM fields of the lead they came from.",
+            "title": "Marketing Attribution"
+          },
           "marketing_channel": {
             "anyOf": [
               {
@@ -43173,6 +43616,21 @@
               }
             ],
             "title": "Linkedin Url"
+          },
+          "marketing_attribution": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign, asset and UTM fields of the lead they came from.",
+            "title": "Marketing Attribution"
           },
           "marketing_channel": {
             "anyOf": [
@@ -80686,6 +81144,72 @@
           }
         },
         "summary": "List Marketing Accounts",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/attribution": {
+      "get": {
+        "description": "The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked.",
+        "operationId": "get_marketing_attribution",
+        "parameters": [
+          {
+            "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+              "maximum": 3650,
+              "minimum": 0,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Which UTM field to group by.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "default": "source",
+              "description": "Which UTM field to group by.",
+              "enum": [
+                "source",
+                "medium",
+                "campaign",
+                "content"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAttribution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Marketing Attribution",
         "tags": [
           "marketing"
         ]

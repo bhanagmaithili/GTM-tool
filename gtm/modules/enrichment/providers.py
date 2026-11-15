@@ -83,7 +83,7 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None, alerts: dict[str, Any] | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
@@ -104,6 +104,16 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
         if apollo_daily_alert < 1:
             raise Unprocessable("The Apollo daily alert level needs at least 1 credit.")
         row.blocked = {**(row.blocked or {}), ALERT_KEY: int(apollo_daily_alert)}
+    if alerts:
+        # The provider-alert switch and levels (enrichment/alerts.py) live in the same map, so no migration.
+        for name, value in alerts.items():
+            if value is None:
+                continue
+            if name == "provider_alerts_on":
+                value = bool(value)
+            elif not isinstance(value, int) or isinstance(value, bool) or value < (1 if name == "no_success_runs" else 0):
+                raise Unprocessable("The alert levels need whole numbers, and the number of runs needs at least 1.")
+            row.blocked = {**(row.blocked or {}), name: value}
     if tokens_stale_hours is not None:
         if tokens_stale_hours < 1:
             raise Unprocessable("A phone-token count can't be trusted for less than an hour.")

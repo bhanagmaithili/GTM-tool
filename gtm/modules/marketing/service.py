@@ -12,7 +12,7 @@ from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.marketing import cohort
 from gtm.modules.marketing.cohort import Lead
-from gtm.modules.marketing.schemas import ChannelRow, DealAccount, FunnelStep, LiveDeal, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
+from gtm.modules.marketing.schemas import AttributionRow, ChannelRow, MarketingAttribution, DealAccount, FunnelStep, LiveDeal, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
 from gtm.modules.marketing.tables import companies, deals, milestones
 from gtm.modules.marketing.vocabulary import PICKUP_WINDOW, PIPELINE_STAGES, STEPS
 from gtm.platform.identity import UserRecord
@@ -43,6 +43,40 @@ def _counts(group: list[Lead]) -> dict[str, int]:
 def _channel_row(value: str, label: str, group: list[Lead]) -> ChannelRow:
     counts = _counts(group)
     return ChannelRow(value=value, label=label, **counts, to_demo_pct=_pct(counts["demo_scheduled"], counts["added"]))
+
+
+NOT_TRACKED = "Not tracked"
+
+
+def _attribution_row(value: str, label: str, group: list[Lead]) -> AttributionRow:
+    counts = _counts(group)
+    return AttributionRow(
+        value=value, label=label, leads=counts["added"], assigned=counts["assigned"], first_touch=counts["touched"],
+        demos=counts["demo_scheduled"], converted=counts["closed_won"],
+    )  # fmt: skip
+
+
+def _utm(lead: Lead, key: str) -> str:
+    value = lead.attribution.get(key) if isinstance(lead.attribution, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
+async def attribution(session: AsyncSession, days: int, by: str) -> MarketingAttribution:
+    """The cohort grouped by one UTM field of the lead's first touch; leads without it are the "Not tracked" row, so totals equal the funnel."""
+    key = f"utm_{by}"
+    groups: dict[str, list[Lead]] = defaultdict(list)
+    names: dict[str, str] = {}
+    for lead in await cohort.leads(session, days):
+        raw = _utm(lead, key)
+        groups[raw.lower()].append(lead)
+        names.setdefault(raw.lower(), raw)
+    rows = sorted(
+        (_attribution_row(value, names[value] or NOT_TRACKED, group) for value, group in groups.items() if value),
+        key=lambda row: (-row.leads, row.label.lower()),
+    )
+    if "" in groups:
+        rows.append(_attribution_row("", NOT_TRACKED, groups[""]))
+    return MarketingAttribution(days=days, by=by, rows=rows)  # type: ignore[arg-type]
 
 
 def _pipeline_stmt(days: int, keys: list[str]):

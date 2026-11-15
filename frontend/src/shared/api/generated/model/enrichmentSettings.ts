@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrichmentSettingsExaCreditsLeft } from './enrichmentSettingsExaCreditsLeft';
 import type { ProviderOrder } from './providerOrder';
 import type { EnrichmentSettingsPhoneTokensAt } from './enrichmentSettingsPhoneTokensAt';
 import type { EnrichmentSettingsPhoneTokensLast } from './enrichmentSettingsPhoneTokensLast';
@@ -21,6 +22,14 @@ export interface EnrichmentSettings {
   apollo_daily_alert: number;
   /** Apollo fills what a finished Studio run left blank. Off until an admin turns it on. */
   apollo_fill_on: boolean;
+  /** The last Exa credit count Studio reported, None when it never has. */
+  exa_credits_left: EnrichmentSettingsExaCreditsLeft;
+  /** Heads-up when Studio reports Exa credits left at or below this. Needs Studio to report exa_credits_left. */
+  exa_low_at: number;
+  /** Heads-up when MoltSets phone tokens are at or below this (and above the floor). Default 3 x the floor. */
+  moltsets_low_at: number;
+  /** Heads-up when the last this-many finished runs of a provider's jobs all failed or found nothing. */
+  no_success_runs: number;
   order: ProviderOrder;
   /** MoltSets isn't asked for a phone at or below this many phone tokens left. */
   phone_token_floor: number;
@@ -35,6 +44,8 @@ export interface EnrichmentSettings {
   /** studio or admin. */
   phone_tokens_source: EnrichmentSettingsPhoneTokensSource;
   phone_tokens_stale: boolean;
+  /** Heads-ups before MoltSets or Exa runs out, and when runs keep finding nothing. Off until an admin turns it on; sends only the provider-problem mail, once a day. */
+  provider_alerts_on: boolean;
   records_last_hour: number;
   /** MoltSets isn't asked for an email or LinkedIn address past this many records in an hour. */
   records_per_hour: number;
