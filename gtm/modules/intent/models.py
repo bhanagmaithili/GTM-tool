@@ -28,6 +28,8 @@ class IntentWatchRecord(Base):
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
     sourcing_account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sourcing_accounts.id", ondelete="SET NULL"))
     segment: Mapped[str] = mapped_column(String(16))
+    # sales or partner: which Studio intent workflow checks it (partner only while partner_intent_enabled).
+    workspace: Mapped[str] = mapped_column(String(8), default="sales", server_default="sales")
     # The deal stage or sourcing status behind the segment: when it changes, the company entered somewhere new.
     stage: Mapped[str | None] = mapped_column(String)
     # Set when something says to check it soon. Cleared by the check.

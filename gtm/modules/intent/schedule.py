@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentWatchRecord
-from gtm.modules.intent.vocabulary import DEFAULT_INTENT, SCHEDULED_SEGMENTS, SEGMENT_ORDER, SLOT, TRIGGER_FRESH_DAYS
+from gtm.modules.intent.vocabulary import DEFAULT_INTENT, SCHEDULED_SEGMENTS, SEGMENT_ORDER, SLOTS, TRIGGER_FRESH_DAYS
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.settings import load as load_settings
@@ -75,23 +75,24 @@ def order_key(row: IntentWatchRecord, now: datetime) -> tuple[Any, ...]:
 
 
 def queue_run(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWatchRecord], mode: str, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
-    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request={"mode": mode, "watch_ids": [str(row.id) for row in rows]})
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request={"mode": mode, "watch_ids": [str(row.id) for row in rows]})
     session.add(run)
     return run
 
 
-async def _usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
-    slot = await session.get(StudioJobSlotRecord, SLOT)
+async def _usable_slot(session: AsyncSession, workspace: str = "sales") -> StudioJobSlotRecord | None:
+    slot = await session.get(StudioJobSlotRecord, SLOTS[workspace])
     return slot if slot is not None and slot.ready else None
 
 
-async def plan_tonight(session: AsyncSession, settings: dict[str, Any], now: datetime, local_weekday: int) -> int:
-    """Queue tonight's runs, up to the cap. What doesn't fit stays due for tomorrow."""
-    slot = await _usable_slot(session)
-    if slot is None:
+async def plan_tonight(session: AsyncSession, settings: dict[str, Any], now: datetime, local_weekday: int, workspace: str = "sales") -> int:
+    """Queue tonight's runs, up to the cap. What doesn't fit stays due for tomorrow. Partnerships has its own slot and cap, and only while switched on."""
+    slot = await _usable_slot(session, workspace)
+    if slot is None or (workspace == "partner" and not settings.get("partner_intent_enabled")):
         return 0
-    rows = list((await session.scalars(select(_w).where(_w.queued_run_id.is_(None)))).all())
-    due = sorted((row for row in rows if is_due(row, settings, now, local_weekday)), key=lambda row: order_key(row, now))[: settings["nightly_cap"]]
+    rows = list((await session.scalars(select(_w).where(_w.queued_run_id.is_(None), _w.workspace == workspace))).all())
+    cap = settings["partner_nightly_cap"] if workspace == "partner" else settings["nightly_cap"]
+    due = sorted((row for row in rows if is_due(row, settings, now, local_weekday)), key=lambda row: order_key(row, now))[:cap]
     size = max(1, int(settings["batch_items"]))
     queued = 0
     for mode, chosen in (("event", [row for row in due if triggered(row, now)]), ("scan", [row for row in due if not triggered(row, now)])):
@@ -124,13 +125,14 @@ async def plan_if_due(session: AsyncSession, now: datetime, *, allowed: bool, sw
     row.intent = {**settings, "last_planned_on": local.date().isoformat()}
     await session.commit()
     await sweep(session, now)
-    return await plan_tonight(session, settings, now, local.weekday())
+    planned = await plan_tonight(session, settings, now, local.weekday())
+    return planned + await plan_tonight(session, settings, now, local.weekday(), "partner")
 
 
 async def release_finished(session: AsyncSession, now: datetime) -> None:
     """A run that's over no longer holds its accounts, however it ended. One it didn't check (an error, or the run failed) counts a failed check."""
     held = (await session.execute(
-        select(_w, StudioRunRecord.queued_at).join(StudioRunRecord, StudioRunRecord.id == _w.queued_run_id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.not_in(ACTIVE_RUN_STATES))
+        select(_w, StudioRunRecord.queued_at).join(StudioRunRecord, StudioRunRecord.id == _w.queued_run_id).where(StudioRunRecord.job_slot.in_(tuple(SLOTS.values())), StudioRunRecord.status.not_in(ACTIVE_RUN_STATES))
     )).all()  # fmt: skip
     for row, queued_at in held:
         if row.last_checked_at is None or (queued_at is not None and row.last_checked_at < queued_at):
@@ -145,10 +147,12 @@ async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value:
     domain = root_domain(domain_value)
     if not domain:
         raise Unprocessable("This account has no real domain to check.")
-    slot = await _usable_slot(session)
-    if slot is None:
-        raise Conflict(f"The {SLOT} slot is switched off or has no webhook.")
     row = await session.scalar(select(_w).where(_w.domain == domain).with_for_update())
+    # A partner row goes to Partnerships' workflow. A person pressing the button is a check on purpose, so it works while the nightly switch is off (the marked first run).
+    workspace = row.workspace if row is not None and row.workspace in SLOTS else "sales"
+    slot = await _usable_slot(session, workspace)
+    if slot is None:
+        raise Conflict(f"The {SLOTS[workspace]} slot is switched off or has no webhook.")
     if row is not None and row.queued_run_id:
         raise Conflict("A check for this account is already going.")
     if row is None:
