@@ -255,4 +255,6 @@ class DealCycleSettingsRecord(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Admin switch (11 Nov 2026): cards clear themselves on the rep's activity (rep_acted). Off until an admin turns it on, after seeing the sweep's list.
     clear_on_activity: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Admin switch (15 Nov 2026): the morning ownership-health bell and task to the Head of Sales. Off until an admin has seen the first list.
+    ownership_flag_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

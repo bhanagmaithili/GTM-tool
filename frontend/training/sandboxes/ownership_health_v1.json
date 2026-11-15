@@ -1,0 +1,67 @@
+{
+  "me": {
+    "role": "ceo",
+    "is_admin": true,
+    "capabilities": [
+      "view_ownership_health"
+    ]
+  },
+  "reads": {
+    "/api/v2/ownership-health": {
+      "rows": [
+        {
+          "account_id": "00000000-0000-4000-8000-0000000000a1",
+          "account_name": "Acme Payroll",
+          "side": "sales",
+          "issue": "no_sdr",
+          "issue_label": "No SDR",
+          "ae_name": "Ada Rep",
+          "sdr_name": null,
+          "suggested_fix": "",
+          "link": "/accounts/00000000-0000-4000-8000-0000000000a1",
+          "info": false
+        },
+        {
+          "account_id": "00000000-0000-4000-8000-0000000000a2",
+          "account_name": "Globex",
+          "side": "sales",
+          "issue": "no_owner",
+          "issue_label": "No owner at all",
+          "ae_name": null,
+          "sdr_name": null,
+          "suggested_fix": "Ada Rep owns the open deal as AE: suggest them as the account's AE",
+          "link": "/accounts/00000000-0000-4000-8000-0000000000a2",
+          "info": false
+        },
+        {
+          "account_id": "00000000-0000-4000-8000-0000000000a3",
+          "account_name": "Initech",
+          "side": "sales",
+          "issue": "deal_owner_differs",
+          "issue_label": "Deal owner differs from the account's AE",
+          "ae_name": "Ada Rep",
+          "sdr_name": "Sam Rep",
+          "deal_id": "00000000-0000-4000-8000-0000000000d1",
+          "deal_name": "Initech - Beacon",
+          "stage": "demo_done",
+          "deal_owner_name": "Bo Rep",
+          "deal_sdr_name": "Sam Rep",
+          "suggested_fix": "Bo Rep is the deal's AE and Ada Rep the account's: change the deal or the account, whichever is wrong.",
+          "link": "/deals/00000000-0000-4000-8000-0000000000d1",
+          "info": false
+        }
+      ],
+      "counts": {
+        "accounts": 2,
+        "deals": 1,
+        "by_issue": {
+          "no_sdr": 1,
+          "no_owner": 1,
+          "deal_owner_differs": 1
+        }
+      },
+      "deals_without_account": 0,
+      "switch_on": false
+    }
+  }
+}

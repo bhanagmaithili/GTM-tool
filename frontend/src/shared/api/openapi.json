@@ -12261,6 +12261,12 @@
             "title": "Ladder",
             "type": "array"
           },
+          "ownership_flag_on": {
+            "default": false,
+            "description": "The morning bell and task to the Head of Sales about accounts and deals that need an owner. Off until an admin turns it on.",
+            "title": "Ownership Flag On",
+            "type": "boolean"
+          },
           "pricing_approvers": {
             "items": {
               "type": "string"
@@ -12333,6 +12339,18 @@
             "minItems": 5,
             "title": "Ladder",
             "type": "array"
+          },
+          "ownership_flag_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave out to keep the setting as it is.",
+            "title": "Ownership Flag On"
           },
           "pricing_approvers": {
             "items": {
@@ -23006,6 +23024,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthCounts": {
+        "properties": {
+          "accounts": {
+            "default": 0,
+            "description": "Accounts that need an owner, an AE or an SDR (information rows left out).",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "by_issue": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Issue",
+            "type": "object"
+          },
+          "deals": {
+            "default": 0,
+            "description": "Open deals whose owner or SDR differs from their account's.",
+            "title": "Deals",
+            "type": "integer"
+          }
+        },
+        "title": "HealthCounts",
+        "type": "object"
+      },
       "HealthDay": {
         "properties": {
           "answers": {
@@ -23112,6 +23155,145 @@
           }
         },
         "title": "HealthIssue",
+        "type": "object"
+      },
+      "HealthRow": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "ae_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Name"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "deal_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Name"
+          },
+          "deal_owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Owner Name"
+          },
+          "deal_sdr_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Sdr Name"
+          },
+          "info": {
+            "default": false,
+            "description": "Shown for information only: not counted and not in the daily message.",
+            "title": "Info",
+            "type": "boolean"
+          },
+          "issue": {
+            "enum": [
+              "no_owner",
+              "no_ae",
+              "no_sdr",
+              "deal_owner_differs",
+              "deal_sdr_differs"
+            ],
+            "title": "Issue",
+            "type": "string"
+          },
+          "issue_label": {
+            "title": "Issue Label",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "sdr_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Name"
+          },
+          "side": {
+            "enum": [
+              "sales",
+              "partner"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "suggested_fix": {
+            "default": "",
+            "title": "Suggested Fix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "side",
+          "issue",
+          "issue_label",
+          "link"
+        ],
+        "title": "HealthRow",
         "type": "object"
       },
       "HealthTool": {
@@ -36617,6 +36799,38 @@
           "left"
         ],
         "title": "OwnersNudged",
+        "type": "object"
+      },
+      "OwnershipHealth": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/HealthCounts"
+          },
+          "deals_without_account": {
+            "default": 0,
+            "description": "Open deals with no account: a note, not a flag.",
+            "title": "Deals Without Account",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HealthRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "switch_on": {
+            "default": false,
+            "description": "Whether the daily bell and task are on. The list is here either way.",
+            "title": "Switch On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rows",
+          "counts"
+        ],
+        "title": "OwnershipHealth",
         "type": "object"
       },
       "PaceStep": {
@@ -88953,6 +89167,28 @@
         "summary": "Save Writing Rules",
         "tags": [
           "outreach"
+        ]
+      }
+    },
+    "/api/v2/ownership-health": {
+      "get": {
+        "description": "Every account that needs an owner, an AE or an SDR, and every open deal whose owner or SDR differs from its account's, as of now. Nothing is stored: fix it and the row is gone.",
+        "operationId": "get_ownership_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ownership Health",
+        "tags": [
+          "ownership-health"
         ]
       }
     },

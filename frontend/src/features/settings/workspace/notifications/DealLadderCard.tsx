@@ -19,6 +19,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const [approvers, setApprovers] = useState("");
   const [editors, setEditors] = useState("");
   const [clear, setClear] = useState(false);
+  const [ownership, setOwnership] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (data) {
@@ -28,6 +29,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
       setApprovers(data.pricing_approvers.join(", "));
       setEditors(data.document_editors.join(", "));
       setClear(Boolean(data.clear_on_activity));
+      setOwnership(Boolean(data.ownership_flag_on));
     }
   }, [data]);
   if (!data) return null;
@@ -35,7 +37,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const save = async () => {
     setBusy(true);
     try {
-      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean), document_editors: editors.split(",").map((item) => item.trim()).filter(Boolean), clear_on_activity: clear });
+      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean), document_editors: editors.split(",").map((item) => item.trim()).filter(Boolean), clear_on_activity: clear, ownership_flag_on: ownership });
       queryClient.setQueryData(getGetDealCycleSettingsQueryKey(), saved);
       toast.success("Saved");
     } catch (error) {
@@ -73,6 +75,13 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
           <span>
             Clear cards when the rep acts on the deal
             <span className="block text-xs text-fg-muted">A card in Review &amp; send goes away once the rep emailed, called, noted, met or moved the deal after it was made. Turn on after checking the sweep's list.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-fg">
+          <input type="checkbox" className="mt-1" checked={ownership} disabled={!canSave} onChange={(event) => setOwnership(event.target.checked)} />
+          <span>
+            Morning ownership message to the Head of Sales
+            <span className="block text-xs text-fg-muted">One bell and one My day task when an account has no owner, AE or SDR, or a deal's owner differs from its account's. The list is on Ownership health either way. Turn on after seeing the first list.</span>
           </span>
         </label>
         {canSave ? (

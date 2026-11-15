@@ -260,7 +260,7 @@ async def get_day_review(session: DbSession, actor: CurrentActor) -> DayReview:
 
 
 def _settings_view(row: Any, can_edit: bool) -> CycleSettings:
-    return CycleSettings(can_edit=can_edit, ladder=list(row.ladder or []), john_email=row.john_email, rakesh_email=row.rakesh_email, pricing_approvers=list(row.pricing_approvers or []), document_editors=list(row.document_editors or []), clear_on_activity=bool(row.clear_on_activity))
+    return CycleSettings(can_edit=can_edit, ladder=list(row.ladder or []), john_email=row.john_email, rakesh_email=row.rakesh_email, pricing_approvers=list(row.pricing_approvers or []), document_editors=list(row.document_editors or []), clear_on_activity=bool(row.clear_on_activity), ownership_flag_on=bool(row.ownership_flag_on))
 
 
 @router.get("/settings", response_model=CycleSettings)
@@ -280,5 +280,7 @@ async def save_deal_cycle_settings(body: CycleSettingsChange, session: DbSession
     row.document_editors = [email.strip().lower() for email in body.document_editors if "@" in email]
     if body.clear_on_activity is not None:
         row.clear_on_activity = body.clear_on_activity
+    if body.ownership_flag_on is not None:
+        row.ownership_flag_on = body.ownership_flag_on
     await session.commit()
     return _settings_view(row, True)
