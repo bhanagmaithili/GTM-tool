@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts import icp_verdict
-from gtm.modules.intake import activity, automation
+from gtm.modules.intake import activity, automation, side
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadActivityRecord as Event
 from gtm.modules.intake.models import LeadAutomationRecord
@@ -75,12 +75,21 @@ async def _leads(session: AsyncSession, run: StudioRunRecord) -> list[Lead]:
     return list((await session.scalars(select(Lead).where(Lead.id.in_(ids)).with_for_update())).all()) if ids else []
 
 
+def _email_kind(lead: Lead) -> str | None:
+    """"free" (a personal mailbox), "company" or None (no email): the qualifier is told what kind of address the lead wrote from."""
+    from gtm.modules.intake.service import FREE_MAIL
+
+    host = (lead.email or "").rpartition("@")[2].lower()
+    return None if not host else "free" if host in FREE_MAIL else "company"
+
+
 async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
     items: dict[str, dict[str, Any]] = {}
     for lead in await _leads(session, run):
         domain = _domain(lead)
         if domain and domain not in items:
-            items[domain] = {"domain": domain, "company_name": lead.company_name or domain, "signals": [], "past_context": {"lead": {"title": lead.title, "country": lead.country, "form": lead.form, "channel": lead.channel, "source": "marketing"}}}
+            items[domain] = {"domain": domain, "company_name": lead.company_name or domain, "signals": [], "past_context": {"lead": {"title": lead.title, "country": lead.country, "form": lead.form, "channel": lead.channel, "source": "marketing",
+                                                                                                                 "message": (lead.message or "").strip()[:800] or None, "email_domain_kind": _email_kind(lead)}}}
     if not items:
         raise StudioError("Those leads have gone since this was queued.")
     return {"run_type": qualify.RUN_TYPE, "accounts": list(items.values())[: BATCH]}
@@ -106,12 +115,22 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
             continue  # no answer: it is sent again by the next tick, up to 3 tries
         reason = qualify._text(item.get("reason")) if item else None
         tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
-        activity.add(session, lead.id, "qualification_run", f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}" if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else ""),
-                     agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": str(run.id), "domain": _domain(lead)})  # fmt: skip
+        answer = side.parse(item)
+        partner = answer is not None and answer["side"] == "partnership" and lead.side_set_by_id is None
+        said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}" if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
+        if partner:
+            said = side.headline(verdict, answer, reason) + " The customer verdict doesn't apply: it waits for a person."  # a customer Non-target is never the headline for a partner
+        activity.add(session, lead.id, "qualification_run", said, agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": str(run.id), "domain": _domain(lead)})
         answered += 1
-        if verdict == "Target":
+        if answer is not None:
+            await side.apply_answer(session, lead, answer, verdict, reason, str(run.id))
+        if lead.side == "partnership":
+            # Never auto Not a fit, and never headlined by the customer verdict: a partner is no customer. A strong or possible partner is a fit for the partner route.
+            if answer is not None and side.is_partner_fit(lead, verdict, answer):
+                activity.add(session, lead.id, "fit", f"Fit: a {answer['partner_fit']} partner fit.", agent=AGENT)
+        elif verdict == "Target":
             activity.add(session, lead.id, "fit", "Fit: a Target account.", agent=AGENT)
-        elif verdict == "Non-target" and cfg.auto_accept_on:
+        elif verdict == "Non-target" and cfg.auto_accept_on and lead.side != "unclear":
             lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
             activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
     return answered

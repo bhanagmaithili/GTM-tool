@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import activity, routing, territory
+from gtm.modules.intake import activity, routing, side, territory
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadActivityRecord as Event
 from gtm.modules.intake.models import LeadAutomationRecord
@@ -31,7 +31,7 @@ AGENT = "Lead automation"
 async def load(session: AsyncSession) -> LeadAutomationRecord:
     row = await session.get(LeadAutomationRecord, 1)
     if row is None:
-        row = LeadAutomationRecord(id=1, qualify_on=False, location_on=False, auto_accept_on=False, chat_post_on=False, exa_daily_cap=100, exa_alert_at=80)
+        row = LeadAutomationRecord(id=1, qualify_on=False, location_on=False, auto_accept_on=False, chat_post_on=False, partner_route_on=False, partner_alert_on=False, exa_daily_cap=100, exa_alert_at=80)
         session.add(row)
         await session.flush()
     return row
@@ -74,6 +74,8 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
     """Give a fit lead its SDR. Returns "waiting" (a location lookup is out), "assigned", or "nobody" (no one in that rotation: it waits for a person)."""
     from gtm.modules.intake import location
 
+    if lead.side == "partnership":
+        return await side.route_partner(session, lead, cfg, now, by=by)  # the Sales territories and rotation never see a partnership lead
     row, settings = await routing.load(session)
     found = territory.from_form(lead.country, lead.raw, settings.us_countries)
     if found is None:
@@ -139,12 +141,16 @@ async def tick(session: AsyncSession, now: datetime, *, allowed: bool = True) ->
     from gtm.modules.intake import location, qualify_leads
 
     cfg = await load(session)
-    if not allowed or not (cfg.qualify_on or cfg.auto_accept_on):
+    if not allowed:
         return 0
-    sent = await qualify_leads.plan(session, now, cfg) if cfg.qualify_on else 0
-    if cfg.auto_accept_on:
-        sent += await location.plan(session, now, cfg)
-        sent += await advance(session, now, cfg)
+    sent = 0
+    if cfg.qualify_on or cfg.auto_accept_on:
+        sent = await qualify_leads.plan(session, now, cfg) if cfg.qualify_on else 0
+        if cfg.auto_accept_on:
+            sent += await location.plan(session, now, cfg)
+            sent += await advance(session, now, cfg)
+    if cfg.partner_alert_on:
+        sent += await side.late_alert(session, now, cfg)  # nothing posts until the Partnership leads space is set
     return sent
 
 
@@ -171,4 +177,4 @@ async def _events(session: AsyncSession, lead_id: uuid.UUID) -> list[Event]:
 
 
 def view(row: LeadAutomationRecord, **extra: Any) -> dict[str, Any]:
-    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
+    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "partner_route_on": row.partner_route_on, "partner_alert_on": row.partner_alert_on, "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
