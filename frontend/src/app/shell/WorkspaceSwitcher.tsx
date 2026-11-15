@@ -16,7 +16,7 @@ export function WorkspaceSwitcher({ workspace, collapsed, onNavigate }: { worksp
   const { data: me } = useMe();
   const [, remember] = usePreference<Workspace | null>(LAST_WORKSPACE, null);
   const offered = offeredWorkspaces(me?.workspaces);
-  const options = offered.map((id) => ({ value: id, label: WORKSPACES[id].label }));
+  const options = offered.map((id) => ({ value: id, label: WORKSPACES[id].short }));
   const go = (next: Workspace) => {
     if (next === workspace) return;
     remember(next);
@@ -32,7 +32,7 @@ export function WorkspaceSwitcher({ workspace, collapsed, onNavigate }: { worksp
     const other = offered[(at + 1) % offered.length] ?? workspace;
     const Icon = ICONS[workspace];
     return (
-      <Tooltip content={`In ${WORKSPACES[workspace].label}. Switch to ${WORKSPACES[other].label}`} side="right">
+      <Tooltip content={`In ${WORKSPACES[workspace].short}. Switch to ${WORKSPACES[other].short}`} side="right">
         <Button variant="ghost" size="icon" aria-label="Switch workspace" data-tour="workspace-switcher" onClick={() => go(other)}>
           <Icon />
         </Button>
@@ -41,7 +41,7 @@ export function WorkspaceSwitcher({ workspace, collapsed, onNavigate }: { worksp
   }
   return (
     <div className="shrink-0 px-3 pb-2" data-tour="workspace-switcher">
-      <Segmented label="Workspace" options={options} value={workspace} onChange={go} className="w-full [&>button]:flex-1" />
+      <Segmented label="Workspace" options={options} value={workspace} onChange={go} fill />
     </div>
   );
 }
