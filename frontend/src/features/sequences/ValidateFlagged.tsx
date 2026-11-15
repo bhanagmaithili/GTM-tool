@@ -18,7 +18,8 @@ export function ValidateFlagged({ sequenceId }: { sequenceId: string }) {
       onSuccess: (started) => {
         setOpen(false);
         void queryClient.invalidateQueries({ queryKey: getGetFlaggedEmailsQueryKey(sequenceId) });
-        toast.success(`Checking ${started.started}`, { description: started.batches > 1 ? "They go 50 at a time, a few minutes apart. Results show on each person's card." : "Results show on each person's card." });
+        const waiting = started.waiting_for_ai ? ` ${started.waiting_for_ai} left out for now: the AI check of their email domain hasn't answered yet and may clear the flag.` : "";
+        toast.success(`Checking ${started.started}`, { description: (started.batches > 1 ? "They go 50 at a time, a few minutes apart. Results show on each person's card." : "Results show on each person's card.") + waiting });
       },
       onError: (error: unknown) => toast.error(isApiError(error) ? error.message : "The checks didn't start"),
     },

@@ -12,7 +12,7 @@ from gtm.modules.migration import unknown_domains
 from gtm.modules.outreach import drafter as outreach_drafter, pieces as outreach_pieces
 from gtm.modules.outreach import replies as outreach_replies
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
-from gtm.modules.prospect_runs import batches as prospect_batches
+from gtm.modules.prospect_runs import batches as prospect_batches, domain_fit
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
 from gtm.modules.sequences import template_writer
@@ -35,6 +35,8 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await rework.note_failure(session, run, run.error, now)
     elif run.job_slot == qualify.SLOT:
         await qualify.note_failure(session, run)
+    elif run.job_slot == domain_fit.SLOT:
+        await domain_fit.note_failure(session, run, now)
     elif run.job_slot == template_writer.SLOT:
         await template_writer.note_failure(session, run)
     elif run.job_slot in outreach_pieces.SLOTS.values():

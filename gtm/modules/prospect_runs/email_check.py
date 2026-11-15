@@ -16,7 +16,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, ELSEWHERE_HOLD, GRADE_HOLD
 from gtm.modules.prospect_runs import email_doubts as doubts
-from gtm.modules.prospect_runs import email_views, queueing
+from gtm.modules.prospect_runs import domain_fit, email_views, queueing
 from gtm.modules.prospect_runs.email_schemas import EmailCheck, FlaggedPeople, FlaggedPerson, FlaggedStarted
 from gtm.modules.prospect_runs.vocabulary import EMAIL_GRADES, VERIFY_EMAIL
 from gtm.modules.prospects.commands import email_taken, is_email, mark_provenance
@@ -108,9 +108,10 @@ async def payload(session: AsyncSession, run: StudioRunRecord, now: datetime) ->
     if contact is None or company is None or company.deleted_at is not None:
         raise StudioError("That person or their account was deleted before the check started.")
     moved = (await email_views.moved_at(session, [contact.id])).get(contact.id)
+    fit = await domain_fit.lookup(session, [company.id])
     return {
         "mode": VERIFY_EMAIL, "contact_id": str(contact.id), "company_id": str(company.id), "first_name": contact.first_name, "last_name": contact.last_name, "title": contact.title, "email": request.get("email") or contact.email, "linkedin_url": contact.linkedin_url, "company_name": company.name, "domain": company.domain,
-        "account_domains": sorted(real_domains(company.domain, company.additional_domains)), "doubt_reasons": doubts.doubts_of(contact, company.domain, company.additional_domains, moved_at=moved, now=now),
+        "account_domains": sorted(real_domains(company.domain, company.additional_domains)), "doubt_reasons": doubts.doubts_of(contact, company.domain, company.additional_domains, moved_at=moved, now=now, accepted=fit.aliases(company.id), ai_reasons=fit.reasons(company.id)),
     }  # fmt: skip
 
 
@@ -259,7 +260,11 @@ async def flagged(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, n
 async def check_flagged(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, now: datetime) -> FlaggedStarted:
     """Everyone flagged, with no limit: 50 now and each further 50 a few minutes later. The tick starts them, and each result lands on its card.
     An admin viewing as a rep can press it for that rep's people (Rakesh, 14 Nov): it changes no campaign, and the lookups are in the admin's name."""
-    found = await _flagged_in(session, actor, sequence_id, now)
+    flagged_now = await _flagged_in(session, actor, sequence_id, now)
+    # While the AI domain check is on, nobody whose company and domain pair it has still to answer costs a lookup: the answer may clear the flag.
+    accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_({c.company_id for c, _ in flagged_now})))).all()} if flagged_now else {}
+    held = await domain_fit.waiting(session, [(c, accounts.get(c.company_id)) for c, _ in flagged_now], now)
+    found = [(contact, reason) for contact, reason in flagged_now if contact.id not in held]
     by, _, _ = await view_as.real_person(session, actor)
     tag = {"flagged_sequence": str(sequence_id), "flagged_job": uuid.uuid4().hex}
     started = 0
@@ -268,5 +273,5 @@ async def check_flagged(session: AsyncSession, actor: Actor, sequence_id: uuid.U
     if started:
         await view_as.note_lookup(session, actor, "validate_flagged_emails", f"Started {started} email checks", target_type="sequence", target_id=sequence_id)
     await session.commit()
-    return FlaggedStarted(started=started, batches=-(-started // BATCH))
+    return FlaggedStarted(started=started, batches=-(-started // BATCH), waiting_for_ai=len(held))
 

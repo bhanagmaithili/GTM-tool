@@ -66,6 +66,17 @@ def test_a_different_company_is_flagged_and_says_so(email, domain):
     assert domain_mismatch(email, domain, None) is True
 
 
+def test_a_domain_the_ai_check_accepted_passes_and_one_it_didnt_carries_its_reason():
+    """The AI domain check (prospect_runs/domain_fit.py) hands these in. With nothing handed in, the flag is word for word as before."""
+    found = contact("dana.lee@sscinc.com")
+    assert doubts(found, "ssctech.com") == ["It's on sscinc.com, which isn't ssctech.com."]
+    assert doubts(found, "ssctech.com", accepted={"sscinc.com"}) == [] and domain_mismatch(found.email, "ssctech.com", None, frozenset({"sscinc.com"})) is False
+    assert doubts(found, "ssctech.com", ai_reasons={"sscinc.com": "A different firm."}) == ["It's on sscinc.com, which isn't ssctech.com. AI check: A different firm."]
+    assert doubts(contact("dana@gmail.com"), "ssctech.com", accepted={"gmail.com"}) == ["It's a personal mailbox."]
+    assert "It bounced before." in doubts(contact("dana.lee@sscinc.com", email_status="bounced"), "ssctech.com", accepted={"sscinc.com"})
+    assert doubts(found, "acme.unknown", accepted={"other.com"}) == []  # still nothing to judge by
+
+
 @pytest.mark.parametrize(("fields", "word"), [
     ({"email_status": "bounced"}, "bounced"),
     ({"sequence_status": "bounced"}, "bounced"),

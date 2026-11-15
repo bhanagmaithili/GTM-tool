@@ -1,0 +1,47 @@
+{
+  "id": "admin-ai-domain-check",
+  "title": "AI check of email domains: the switch and the account tag",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-ai-domains",
+  "version": "v5.24-ai-domains",
+  "duration_min": 2,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Outreach has a switch for the AI check of email domains with a status line, and an accepted domain shows on the account with its reason and a remove.",
+  "learned": [
+    "Where to switch the AI check on",
+    "What the status line counts",
+    "How to remove a domain the AI accepted"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings > Outreach has a new card, 'AI check of email domains', with the switch 'Check email domains with AI before flagging'. It is off until you turn it on. It needs the Studio agent set up first (Settings > Agents & Workflows, job email.domain_fit); until then the card says so and every flag shows as it does today.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The status line shows the last 24 hours: how many company and domain pairs were checked, how many were accepted and how many stay flagged. Each pair is asked once and asked again only after 90 days or when the account's domains change. At most 200 company and domain pairs are checked an hour.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "A domain the AI accepts shows on the account, on the Website row, as a tag marked 'Accepted by AI'; hover it for the reason. It only stops the flag: it is not one of the account's own domains and moves no people or mail. The X removes it (anyone who can edit the account): its people are flagged again at once and the AI never accepts that domain for the account again.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "What it never does: accept personal mail or a domain that belongs to another account, lift a hold from prospecting, or change a rep's Send anyway, a check's result or a bounce. 'Validate flagged emails' leaves out people whose domain the AI has still to answer, so no paid lookup is spent on a flag that is about to clear. Turning the switch off brings every flag back as before.",
+      "action": "next"
+    }
+  ]
+}

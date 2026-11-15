@@ -1,0 +1,43 @@
+{
+  "id": "rep-ai-domain-check",
+  "title": "Fewer emails flagged as at another company",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-ai-domains",
+  "version": "v5.24-ai-domains",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "An AI check can look at an email's domain before it is flagged as at another company, so fewer real addresses are flagged. When the flag stays, it shows the AI's reason.",
+  "learned": [
+    "Why fewer addresses are flagged",
+    "Where the AI's reason shows on a flag",
+    "That your own choice and a bounce always win"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "An email on a domain that isn't the account's own is flagged as 'at another company'. Many of those are fine: a company's alias, an old or new brand, a parent or a subsidiary (SSC Tech people on sscinc.com). An AI check can now look at the company and the domain first, and when the domain is plausibly the same organisation the person is not flagged. It is off until an admin turns it on.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "When the AI does not accept a domain, the flag stays as before and adds its reason, like: It's on globex.com, which isn't acme.com. AI check: Globex is a different firm. Validate email and your other choices work as before. For a minute or so after a new domain appears, the flag shows as today until the answer arrives.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Your word always wins. Send anyway, Skip, a check's result and a bounce are never changed by the AI. Personal mail (gmail and the like) and a domain that belongs to another account are always flagged. If the AI accepted a domain that is wrong, anyone who can edit the account can remove it on the account's Website row, and its people are flagged again at once.",
+      "action": "next"
+    }
+  ]
+}

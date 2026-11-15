@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -117,8 +118,20 @@ def _left(contact: Any, moved_at: datetime | None, check: SavedCheck | None) -> 
     return "A job change came in after this email was found." if moved_at and (found is None or moved_at > found) else None
 
 
-def doubts_of(contact: Any, domain: object, aliases: object, *, moved_at: datetime | None = None, now: datetime) -> list[str]:
-    """Why this address looks wrong, in a rep's words. Empty means nothing does, and the card shows no flag."""
+def elsewhere(address: object, domain: object, aliases: object, accepted: Iterable[str] = ()) -> str | None:
+    """The word-for-word check: the address's domain when it isn't one of the account's, nor one accepted for it (prospect_runs/domain_fit.py).
+    None when it passes, when it's a test prospect, or when the account has no real domain to judge by."""
+    text = str(address or "").strip().lower()
+    owned = real_domains(domain, aliases)
+    if "@" not in text or not owned or is_test_prospect(text):
+        return None
+    found = host(text)
+    return None if same_company(found, {*owned, *accepted}) else found
+
+
+def doubts_of(contact: Any, domain: object, aliases: object, *, moved_at: datetime | None = None, now: datetime, accepted: Iterable[str] = (), ai_reasons: Mapping[str, str] | None = None) -> list[str]:
+    """Why this address looks wrong, in a rep's words. Empty means nothing does, and the card shows no flag. ``accepted`` are the domains the
+    AI check accepted for this account, and ``ai_reasons`` what it said about the ones it didn't; both are empty while that check is off."""
     address = address_of(contact)
     if "@" not in address:
         return []
@@ -127,15 +140,15 @@ def doubts_of(contact: Any, domain: object, aliases: object, *, moved_at: dateti
     check = recent(contact, now)
     if check is not None and (check.verdict == VERIFIED or check.decision == SEND_ANYWAY):
         return reasons
-    local, found = address.split("@", 1)[0], host(address)
+    local = address.split("@", 1)[0]
     testing = is_test_prospect(address)
     if left := _left(contact, moved_at, check):
         reasons.append(left)
-    owned = real_domains(domain, aliases)
     if is_personal_mail(address):
         reasons.append("It's a personal mailbox.")
-    elif owned and not testing and not same_company(found, owned):
-        reasons.append(f"It's on {found}, which isn't {str(domain).strip().lower()}.")
+    elif found := elsewhere(address, domain, aliases, accepted):
+        said = (ai_reasons or {}).get(found)
+        reasons.append(f"It's on {found}, which isn't {str(domain).strip().lower()}." + (f" AI check: {said}" if said else ""))
     if local in _SHARED:
         reasons.append("It's a shared address, not a person's.")
     if contact.email_grade in _WEAK_GRADES:

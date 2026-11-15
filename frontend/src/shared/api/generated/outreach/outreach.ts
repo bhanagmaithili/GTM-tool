@@ -26,6 +26,7 @@ import type {
 import type {
   AddressAnswer,
   AddressFinding,
+  AiAcceptedDomain,
   AliasAdd,
   AliasOptions,
   ApproveLater,
@@ -35,6 +36,8 @@ import type {
   ConnectLink,
   ContactDeliveries,
   Deliveries,
+  DomainCheckStatus,
+  DomainCheckSwitch,
   DraftCard,
   DraftDetail,
   DraftEdit,
@@ -530,6 +533,353 @@ export function useGetDeliveries<TData = Awaited<ReturnType<typeof getDeliveries
 
 
 /**
+ * The switch, and what the check did in the last 24 hours.
+ * @summary Get Email Domain Check
+ */
+export const getGetEmailDomainCheckUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/domain-check`
+}
+
+export const getEmailDomainCheck = async ( options?: RequestInit): Promise<DomainCheckStatus> => {
+  
+  return apiFetch<DomainCheckStatus>(getGetEmailDomainCheckUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEmailDomainCheckQueryKey = () => {
+    return [
+    `/api/v2/outreach/domain-check`
+    ] as const;
+    }
+
+    
+export const getGetEmailDomainCheckQueryOptions = <TData = Awaited<ReturnType<typeof getEmailDomainCheck>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEmailDomainCheckQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEmailDomainCheck>>> = ({ signal }) => getEmailDomainCheck({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEmailDomainCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getEmailDomainCheck>>>
+export type GetEmailDomainCheckQueryError = unknown
+
+
+export function useGetEmailDomainCheck<TData = Awaited<ReturnType<typeof getEmailDomainCheck>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEmailDomainCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getEmailDomainCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEmailDomainCheck<TData = Awaited<ReturnType<typeof getEmailDomainCheck>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEmailDomainCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getEmailDomainCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEmailDomainCheck<TData = Awaited<ReturnType<typeof getEmailDomainCheck>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Email Domain Check
+ */
+
+export function useGetEmailDomainCheck<TData = Awaited<ReturnType<typeof getEmailDomainCheck>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEmailDomainCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEmailDomainCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Switch the check on or off (admins).
+ * @summary Switch Email Domain Check
+ */
+export const getSwitchEmailDomainCheckUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/domain-check`
+}
+
+export const switchEmailDomainCheck = async (domainCheckSwitch: DomainCheckSwitch, options?: RequestInit): Promise<DomainCheckStatus> => {
+  
+  return apiFetch<DomainCheckStatus>(getSwitchEmailDomainCheckUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      domainCheckSwitch,)
+  }
+);}
+
+
+
+
+export const getSwitchEmailDomainCheckMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchEmailDomainCheck>>, TError,{data: DomainCheckSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchEmailDomainCheck>>, TError,{data: DomainCheckSwitch}, TContext> => {
+
+const mutationKey = ['switchEmailDomainCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchEmailDomainCheck>>, {data: DomainCheckSwitch}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchEmailDomainCheck(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchEmailDomainCheckMutationResult = NonNullable<Awaited<ReturnType<typeof switchEmailDomainCheck>>>
+    export type SwitchEmailDomainCheckMutationBody = DomainCheckSwitch
+    export type SwitchEmailDomainCheckMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Email Domain Check
+ */
+export const useSwitchEmailDomainCheck = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchEmailDomainCheck>>, TError,{data: DomainCheckSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchEmailDomainCheck>>,
+        TError,
+        {data: DomainCheckSwitch},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchEmailDomainCheckMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The email domains the AI accepted for this account, each with its reason.
+ * @summary List Ai Accepted Domains
+ */
+export const getListAiAcceptedDomainsUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/domain-check/accounts/${accountId}`
+}
+
+export const listAiAcceptedDomains = async (accountId: string, options?: RequestInit): Promise<AiAcceptedDomain[]> => {
+  
+  return apiFetch<AiAcceptedDomain[]>(getListAiAcceptedDomainsUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListAiAcceptedDomainsQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/outreach/domain-check/accounts/${accountId}`
+    ] as const;
+    }
+
+    
+export const getListAiAcceptedDomainsQueryOptions = <TData = Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiAcceptedDomainsQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiAcceptedDomains>>> = ({ signal }) => listAiAcceptedDomains(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAiAcceptedDomainsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiAcceptedDomains>>>
+export type ListAiAcceptedDomainsQueryError = HTTPValidationError
+
+
+export function useListAiAcceptedDomains<TData = Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiAcceptedDomains>>,
+          TError,
+          Awaited<ReturnType<typeof listAiAcceptedDomains>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAiAcceptedDomains<TData = Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAiAcceptedDomains>>,
+          TError,
+          Awaited<ReturnType<typeof listAiAcceptedDomains>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAiAcceptedDomains<TData = Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Ai Accepted Domains
+ */
+
+export function useListAiAcceptedDomains<TData = Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAiAcceptedDomains>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAiAcceptedDomainsQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Take an AI-accepted domain off the account (anyone who can edit the account). It is never accepted again.
+ * @summary Remove Ai Accepted Domain
+ */
+export const getRemoveAiAcceptedDomainUrl = (accountId: string,
+    domain: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/domain-check/accounts/${accountId}/${domain}`
+}
+
+export const removeAiAcceptedDomain = async (accountId: string,
+    domain: string, options?: RequestInit): Promise<AiAcceptedDomain[]> => {
+  
+  return apiFetch<AiAcceptedDomain[]>(getRemoveAiAcceptedDomainUrl(accountId,domain),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveAiAcceptedDomainMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAiAcceptedDomain>>, TError,{accountId: string;domain: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeAiAcceptedDomain>>, TError,{accountId: string;domain: string}, TContext> => {
+
+const mutationKey = ['removeAiAcceptedDomain'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeAiAcceptedDomain>>, {accountId: string;domain: string}> = (props) => {
+          const {accountId,domain} = props ?? {};
+
+          return  removeAiAcceptedDomain(accountId,domain,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveAiAcceptedDomainMutationResult = NonNullable<Awaited<ReturnType<typeof removeAiAcceptedDomain>>>
+    
+    export type RemoveAiAcceptedDomainMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Ai Accepted Domain
+ */
+export const useRemoveAiAcceptedDomain = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAiAcceptedDomain>>, TError,{accountId: string;domain: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeAiAcceptedDomain>>,
+        TError,
+        {accountId: string;domain: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveAiAcceptedDomainMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * An admin's test of the drafter: one contact, at any hour. It writes a draft and sends nothing.
  * @summary Draft Outreach Now
  */
