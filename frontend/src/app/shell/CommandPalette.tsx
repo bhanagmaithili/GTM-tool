@@ -20,7 +20,7 @@ import { globalSearch } from "@/shared/api/legacy";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
-import { useWorkingIn } from "@/shared/session/workspace";
+import { asWorkspace, useWorkingIn } from "@/shared/session/workspace";
 import { useTheme } from "@/shared/session/theme";
 import {
   CommandDialog,
@@ -63,7 +63,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [theme, setTheme] = useTheme();
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
-  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
+  const workspace = useWorkingIn(asWorkspace(me?.home_workspace));
   const search = useQuery({
     // The results are the workspace's own, so switching workspace asks again.
     queryKey: ["shell", "search", workspace, term],

@@ -219,6 +219,32 @@
   transition: box-shadow var(--ui-duration-slow) var(--ui-ease-out);
 }
 
+/* Per-workspace accent (set as data-workspace on the shell root). Sales keeps the base tokens above. */
+[data-workspace="partner"] {
+  --ui-accent: #0a6b6b;
+  --ui-accent-hover: #085757;
+  --ui-accent-soft: #d8eeee;
+  --ui-accent-edge: #064646;
+}
+:root[data-theme="dark"] [data-workspace="partner"] {
+  --ui-accent: #3cc4c4;
+  --ui-accent-hover: #66d6d6;
+  --ui-accent-soft: #0f2a2a;
+  --ui-accent-edge: #1f8f8f;
+}
+[data-workspace="marketing"] {
+  --ui-accent: #6d4bd1;
+  --ui-accent-hover: #5a3bb5;
+  --ui-accent-soft: #e9e2fa;
+  --ui-accent-edge: #47309a;
+}
+:root[data-theme="dark"] [data-workspace="marketing"] {
+  --ui-accent: #a58cf0;
+  --ui-accent-hover: #bca9f5;
+  --ui-accent-soft: #1d1733;
+  --ui-accent-edge: #7457d6;
+}
+
 @theme inline {
   --color-secondary: var(--ui-secondary);
   --color-secondary-fg: var(--ui-secondary-fg);

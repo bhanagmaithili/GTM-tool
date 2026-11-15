@@ -6,6 +6,8 @@ import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { PageLoading } from "@/app/BootScreen";
 import { useFeatureUse } from "@/shared/lib/featureUse";
 import { usePresenceHeartbeat } from "@/shared/session/presence";
+import { useMe } from "@/shared/session/me";
+import { asWorkspace, useWorkingIn } from "@/shared/session/workspace";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
 import { BeaconWordmark } from "./BeaconWordmark";
@@ -55,6 +57,9 @@ export default function AppShell() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   useTheme();
+  const { data: me } = useMe();
+  // Per-workspace accent tokens in theme.css key off this; Sales sets none.
+  const workspace = useWorkingIn(asWorkspace(me?.home_workspace));
   useFeatureUse(pathname);
   usePresenceHeartbeat();
 
@@ -88,7 +93,7 @@ export default function AppShell() {
     <TrainingProvider>
     <ZippyProvider>
     <ReachProvider>
-      <div className="flex h-dvh w-full overflow-hidden">
+      <div className="flex h-dvh w-full overflow-hidden" data-workspace={workspace}>
         <aside className="hidden h-full shrink-0 border-r border-line md:block">
           <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onOpenSearch={openSearch} onGiveFeedback={openFeedback} />
         </aside>

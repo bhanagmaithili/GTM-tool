@@ -12,7 +12,7 @@ import { AppProviders } from "@/app/providers";
 import { BootScreen } from "@/app/BootScreen";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import ProtectedRoute from "@/app/ProtectedRoute";
-import { HomeRedirect, PartnerPage, SalesPage } from "@/app/workspaceRoutes";
+import { HomeRedirect, PartnerPage, SalesPage, WorkspacePage } from "@/app/workspaceRoutes";
 import {
   AccountRedirect,
   AccountsRedirect,
@@ -179,6 +179,9 @@ export default function App() {
                     <Route path="activity-history" element={<RepHistoryPage key="sales" />} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
                     <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
+                    {/* The Marketing workspace (W1): its home is the dashboard, and the lead inbox sits beside it. Both read the Sales-side data; the server refuses writes made from here. */}
+                    <Route path="marketing" element={<WorkspacePage workspace="marketing"><MarketingPage /></WorkspacePage>} />
+                    <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"
                       element={<LeadInboxPage />}

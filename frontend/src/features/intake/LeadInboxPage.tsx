@@ -7,6 +7,7 @@ import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/ap
 import type { GetLeadInboxParams, GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
+import { useMarketingLinks } from "@/features/marketing/useMarketingLinks";
 import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { AddLeadDialog } from "./AddLeadDialog";
@@ -54,7 +55,10 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const side: InboxSide = partner ? "partnership" : queue;
   const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts.pending ?? 0;
   const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
-  const { admin, addsMarketingLeads, triage } = useInboxAccess(inbox.data);
+  const links = useMarketingLinks();
+  const access = useInboxAccess(inbox.data);
+  // The Marketing workspace only looks (the server refuses its writes), so nothing here offers one; the side shows as a tag.
+  const { admin, addsMarketingLeads, triage } = links.readOnly ? { admin: false, addsMarketingLeads: false, triage: false } : access;
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history" | "side"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -129,7 +133,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
                   </Link>
                 </Button>
                 <Button asChild size="sm" variant="ghost">
-                  <Link to="/marketing-dashboard">
+                  <Link to={links.dashboard}>
                     <Gauge /> Marketing dashboard
                   </Link>
                 </Button>

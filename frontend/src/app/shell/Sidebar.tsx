@@ -13,7 +13,7 @@ import { useGetSourcingBadges } from "@/shared/api/generated/sourcing/sourcing";
 import { cn } from "@/shared/lib/cn";
 import { meCan } from "@/shared/session/can";
 import { useCan, useMe } from "@/shared/session/me";
-import { isMirrored, setHomeWorkspace, setWorkingIn, useWorkingIn, workingIn, workspaceOfPath } from "@/shared/session/workspace";
+import { asWorkspace, isMirrored, setHomeWorkspace, setWorkingIn, useWorkingIn, workingIn, workspaceOfPath } from "@/shared/session/workspace";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
@@ -112,13 +112,13 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
   const review = useGetReviewCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000 } });
   const cycle = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
-  const home = me?.home_workspace === "partner" ? "partner" : "sales";
+  const home = asWorkspace(me?.home_workspace);
   const workspace = useWorkingIn(home);
   const queryClient = useQueryClient();
   // The bell and Inbox ask for the workspace shown here. On a fresh load of a shared page that's the person's home one, known once they load.
   useLayoutEffect(() => {
     setHomeWorkspace(home);
-    if (me && workingIn() === null && home === "partner") void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/v2/inbox") });
+    if (me && workingIn() === null && home !== "sales") void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/v2/inbox") });
   }, [home, me, queryClient]);
   // A sales page with no partner version yet (Prospects, say) is Sales, so the menu says so.
   useLayoutEffect(() => {
@@ -143,7 +143,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
         ) : null}
       </div>
 
-      {me?.workspaces?.includes("partner") ? <WorkspaceSwitcher workspace={workspace} collapsed={collapsed} onNavigate={onNavigate} /> : null}
+      {(me?.workspaces?.length ?? 0) > 1 ? <WorkspaceSwitcher workspace={workspace} collapsed={collapsed} onNavigate={onNavigate} /> : null}
 
       <div className={cn("flex shrink-0 gap-1.5 px-3 pb-3", collapsed && "flex-col items-center px-0")}>
         {collapsed ? (
