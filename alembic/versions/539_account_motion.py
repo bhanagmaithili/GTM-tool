@@ -1,7 +1,7 @@
 """Motion on every account: who set a company's motion, its history, and an index to filter and sort by it (R24 part A, 15 Nov).
 
-Revision ID: 535
-Revises: 534
+Revision ID: 539
+Revises: 538
 Create Date: 2026-11-15
 
 ``companies.motion`` already exists (migration 169); it is now the Sales side's one motion (M1, M2 or M4) and the partner
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "535"
-down_revision = "534"
+revision = "539"
+down_revision = "538"
 branch_labels = None
 depends_on = None
 
