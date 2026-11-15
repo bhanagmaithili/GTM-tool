@@ -5,7 +5,6 @@ reason (nothing deleted), open deals stay in their own workspace, the account ha
 """
 from __future__ import annotations
 
-import uuid
 from datetime import timedelta
 
 import pytest
@@ -20,8 +19,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.partner_accounts import reads as partner_reads
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.sequences.models import EnrollmentRecord
-from gtm.modules.sourcing import backlog, move_sides
-from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.sourcing import backlog
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
