@@ -6,7 +6,8 @@ from datetime import timedelta
 from gtm.modules.analytics import reach
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.reports import activity_report, calls, mail
-from gtm.platform import ownership, workspace
+from gtm.modules.accounts import touch_owners
+from gtm.platform import workspace
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, insert_row, make_account, make_prospect, make_user
 
@@ -35,7 +36,7 @@ def _span():
 
 async def test_the_rule_for_each_kind_of_account(db_session):
     sdr, other, ae, people = await _world(db_session)
-    owners = await ownership.touch_owners(db_session)
+    owners = await touch_owners.touch_owners(db_session)
     mine, theirs, orphan, stray = people["Mine"], people["Theirs"], people["Orphan"], None
     assert owners.credit(sdr, mine, None).rep == sdr and owners.credit(sdr, mine, None).why == "Account's SDR"
     assert owners.credit(ae, mine, None).why == "Account's AE"
@@ -59,7 +60,7 @@ async def test_calls_and_linkedin_count_on_owned_accounts_and_unassigned_shows_t
 async def test_the_lists_are_the_counts(db_session):
     sdr, _other, _ae, _people = await _world(db_session)
     start, end = _span()
-    owners = await ownership.touch_owners(db_session)
+    owners = await touch_owners.touch_owners(db_session)
     counted = await activity_report.touches(db_session, start, end, ("linkedin",), owners)
     rows = await activity_report.touch_rows(db_session, start, end, sdr, ("linkedin",), owners)
     assert len(rows) == counted[(sdr, "linkedin")] == 1 and rows[0].why == "Account's SDR" and "Dee" in rows[0].account_owner

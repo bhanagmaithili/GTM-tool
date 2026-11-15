@@ -28,6 +28,7 @@ from gtm.modules.reports import settings as report_settings
 from gtm.modules.reports.calls import Call
 from gtm.modules.reports.periods import Period
 from gtm.modules.reports.schemas import ActivityGoal, ActivityReport, ActivityRow, ActivityTotals, ReportPeriod
+from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership
 from gtm.platform.identity import UserRecord
 
@@ -103,7 +104,7 @@ async def touches(session: AsyncSession, start: datetime, end: datetime, channel
     """What reps logged, counted for an owner of the touch's account as it is now (key None: Unassigned); a touch on someone else's account counts for nobody."""
     a = _activities
     channel, where = social_filter(start, end, channels)
-    owners = owners or await ownership.touch_owners(session)
+    owners = owners or await touch_owners.touch_owners(session)
     counted: Counter[tuple[uuid.UUID | None, str]] = Counter()
     for rep, kind, contact_id, deal_id in (await session.execute(select(a.c.created_by_id, channel, a.c.contact_id, a.c.deal_id).where(where))).all():
         credit = owners.credit(rep, contact_id, deal_id)
@@ -116,7 +117,7 @@ async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep:
     """The touches ``touches`` counts for one rep (None: Unassigned), newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome, why, account_owner)."""
     a = _activities
     channel, where = social_filter(start, end, channels)
-    owners = owners or await ownership.touch_owners(session)
+    owners = owners or await touch_owners.touch_owners(session)
     out = []
     for row in (await session.execute(
         select(a.c.id, channel.label("channel"), a.c.created_at, a.c.contact_id, a.c.deal_id, a.c.content, a.c.call_outcome, a.c.created_by_id)

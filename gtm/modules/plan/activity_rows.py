@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.plan import service
 from gtm.modules.plan.activity import PLAN_CHANNELS
 from gtm.modules.reports import activity_report, calls, mail
-from gtm.platform import ownership, workspace
+from gtm.modules.accounts import touch_owners
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -80,7 +81,7 @@ def _line(value: object, limit: int = 140) -> str | None:
 async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start: datetime, end: datetime) -> list[_Raw]:
     """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first."""
     rows: list[_Raw] = []
-    owners = await ownership.touch_owners(session)
+    owners = await touch_owners.touch_owners(session)
     if kind in ("touches", "emails"):
         index = await mail.index_of(session)
         for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end), index, owners):

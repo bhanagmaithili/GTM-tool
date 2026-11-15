@@ -20,6 +20,7 @@ from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import mail
 from gtm.modules.sequences import touch_kinds
+from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership
 from gtm.platform.domains import is_test_prospect
 
@@ -130,7 +131,7 @@ async def load(
         return deal_id in region_deals or bool(person and person.account in region_accounts)
 
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
-    owners = await ownership.touch_owners(session)
+    owners = await touch_owners.touch_owners(session)
     for call in await call_rules.load(session, start, end, owners):
         if not counts(call.contact_id, call.deal_id) or call.deal_id in advanced:
             continue

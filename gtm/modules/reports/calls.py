@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.modules.prospects import vocabulary as _prospect_vocabulary  # noqa: F401  (registers the dispositions)
+from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership, picklists
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
@@ -134,7 +135,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, owners: ow
     if not rows:
         return []
     kinds = await dispositions(session)
-    owners = owners or await ownership.touch_owners(session)
+    owners = owners or await touch_owners.touch_owners(session)
     users = {(u.name or "").strip().lower(): u.id for u in (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)))).all() if u.name}
     grouped: dict[str, list] = defaultdict(list)
     for row in rows:

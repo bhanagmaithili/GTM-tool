@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.modules.mailboxes import privacy
+from gtm.modules.accounts import touch_owners
 from gtm.platform import ownership, workspace
 from gtm.platform.domains import is_test_prospect
 
@@ -265,7 +266,7 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     if not rows:
         return {}
     index = await index_of(session)
-    owners = await ownership.touch_owners(session)
+    owners = await touch_owners.touch_owners(session)
     replies = [row for row in rows if kind(row) == "reply"]
     deal_ids = {row.deal_id for row in replies if row.deal_id}
     contact_ids = {row.contact_id for row in replies if row.contact_id}

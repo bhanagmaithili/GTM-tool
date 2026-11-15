@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import campaign_channels as channels
-from gtm.platform import ownership
+from gtm.modules.accounts import touch_owners
 from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
 from gtm.modules.analytics.journey_tables import accounts, meetings, users
 from gtm.modules.analytics.window import Window
@@ -115,7 +115,7 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     found = Facts(names, {})
     for row in people:
         found.active[row.sequence_id] = found.active.get(row.sequence_id, 0) + (row.status in OPEN_ENROLLMENT)
-    owners = await ownership.touch_owners(session)
+    owners = await touch_owners.touch_owners(session)
 
     def owner_of(row) -> uuid.UUID | None:
         """The rep a send or reply counts for in the per-rep rows: the sender if they own the person's account now, else nobody (campaign totals are unchanged)."""
