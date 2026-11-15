@@ -1,7 +1,7 @@
 """Marketing leads: Sales or Partnership (R24 part B, 15 Nov 2026).
 
-Revision ID: 541
-Revises: 540
+Revision ID: 544
+Revises: 543
 Create Date: 2026-11-15
 
 A lead gets a side (sales, partnership or unclear) and a motion from the qualifier or a person; two switches on lead automation (partnership
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "541"
-down_revision = "540"
+revision = "544"
+down_revision = "543"
 branch_labels = None
 depends_on = None
 
