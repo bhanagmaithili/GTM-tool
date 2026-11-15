@@ -216,8 +216,8 @@ async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[M
 
 async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[NewLead]:
     """Marketing accounts handed to you this week where you haven't touched anyone yet. Marketing hands accounts to Sales."""
-    if workspace.current() == workspace.PARTNER:
-        return []
+    if workspace.current() != workspace.SALES:
+        return []  # Partnerships has none, and Marketing only counts them (myday/pickup.py)
     a = _assignments
     rows = (
         await session.execute(

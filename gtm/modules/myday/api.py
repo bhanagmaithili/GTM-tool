@@ -21,7 +21,7 @@ from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
 from gtm.modules.inbox import service as inbox
 from gtm.modules.inbox.kinds import SHOWN_ON_MY_DAY
-from gtm.modules.myday import no_campaign, ownership, sources
+from gtm.modules.myday import no_campaign, ownership, pickup, sources
 from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, PersonOverdue, Ref
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
@@ -128,6 +128,14 @@ async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Qu
 async def get_no_campaign(session: DbSession, actor: CurrentActor) -> no_campaign.NoCampaign:
     """Accounts this person owns (AE or SDR) with no campaign set up yet, in the workspace they're in: a count, and the Accounts list shows which."""
     return await no_campaign.for_rep(session, actor.user_id)
+
+
+@router.get("/pickup", response_model=pickup.MyDayPickupCounts)
+async def get_pickup(session: DbSession, actor: CurrentActor, tz: str = Query("UTC", max_length=64)) -> pickup.MyDayPickupCounts:
+    """Marketing's My day: leads handed to Sales that nobody has touched yet, and how many are past their window. Counts only."""
+    if workspace.current(session) != workspace.MARKETING:
+        return pickup.MyDayPickupCounts(waiting=0, overdue=0)
+    return await pickup.counts(session, local_day(tz).now)
 
 
 @router.get("/overdue", response_model=list[PersonOverdue])

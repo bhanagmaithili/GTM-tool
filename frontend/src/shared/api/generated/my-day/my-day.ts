@@ -24,8 +24,10 @@ import type {
   GetMyDayCountParams,
   GetMyDayParams,
   GetOverdueParams,
+  GetPickupParams,
   HTTPValidationError,
   MyDay,
+  MyDayPickupCounts,
   NoCampaign,
   PersonOverdue
 } from '.././model';
@@ -460,6 +462,114 @@ export function useGetOverdue<TData = Awaited<ReturnType<typeof getOverdue>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetOverdueQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Marketing's My day: leads handed to Sales that nobody has touched yet, and how many are past their window. Counts only.
+ * @summary Get Pickup
+ */
+export const getGetPickupUrl = (params?: GetPickupParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/my-day/pickup?${stringifiedParams}` : `/api/v2/my-day/pickup`
+}
+
+export const getPickup = async (params?: GetPickupParams, options?: RequestInit): Promise<MyDayPickupCounts> => {
+  
+  return apiFetch<MyDayPickupCounts>(getGetPickupUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPickupQueryKey = (params?: GetPickupParams,) => {
+    return [
+    `/api/v2/my-day/pickup`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetPickupQueryOptions = <TData = Awaited<ReturnType<typeof getPickup>>, TError = HTTPValidationError>(params?: GetPickupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPickupQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPickup>>> = ({ signal }) => getPickup(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPickupQueryResult = NonNullable<Awaited<ReturnType<typeof getPickup>>>
+export type GetPickupQueryError = HTTPValidationError
+
+
+export function useGetPickup<TData = Awaited<ReturnType<typeof getPickup>>, TError = HTTPValidationError>(
+ params: undefined |  GetPickupParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPickup>>,
+          TError,
+          Awaited<ReturnType<typeof getPickup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPickup<TData = Awaited<ReturnType<typeof getPickup>>, TError = HTTPValidationError>(
+ params?: GetPickupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPickup>>,
+          TError,
+          Awaited<ReturnType<typeof getPickup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPickup<TData = Awaited<ReturnType<typeof getPickup>>, TError = HTTPValidationError>(
+ params?: GetPickupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Pickup
+ */
+
+export function useGetPickup<TData = Awaited<ReturnType<typeof getPickup>>, TError = HTTPValidationError>(
+ params?: GetPickupParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPickup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPickupQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -39472,6 +39472,24 @@
         "title": "MyDay",
         "type": "object"
       },
+      "MyDayPickupCounts": {
+        "properties": {
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "overdue"
+        ],
+        "title": "MyDayPickupCounts",
+        "type": "object"
+      },
       "MyDeal": {
         "properties": {
           "deal_id": {
@@ -97167,6 +97185,51 @@
           }
         },
         "summary": "Get Overdue",
+        "tags": [
+          "my day"
+        ]
+      }
+    },
+    "/api/v2/my-day/pickup": {
+      "get": {
+        "description": "Marketing's My day: leads handed to Sales that nobody has touched yet, and how many are past their window. Counts only.",
+        "operationId": "get_pickup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDayPickupCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Pickup",
         "tags": [
           "my day"
         ]
