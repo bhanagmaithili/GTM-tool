@@ -4,3 +4,4 @@ export { EventAccountsTable } from "./EventAccountsTable";
 export { ImportAccountsDialog } from "./ImportAccountsDialog";
 export { SequenceStartDialog } from "./SequenceStartDialog";
 export { GROUP_LABEL, GROUPS, type GroupKey } from "./labels";
+export { PassesPanel } from "./PassesPanel";

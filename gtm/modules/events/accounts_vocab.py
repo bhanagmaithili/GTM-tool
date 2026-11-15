@@ -15,6 +15,12 @@ MATCH_KINDS = ("domain", "name", "manual", "near", "none")
 SOURCES = ("import", "sweep", "not_attending", "manual")
 
 # Kept with the other event settings (sourcing_settings.event_sweeps), so the numbers are data, not code.
-DEFAULT_SETTINGS: dict[str, Any] = {"unowned_alert_weeks": 4, "unconfirmed_meetings_days": 2}
+# ``task_escalation`` says who an event task goes up to when nobody acts, by role, after its owner (the owner is always first). ``pass_approvers`` is the ordered
+# approver chain for event passes, as user ids; empty means the roles in PASS_DEFAULT_ROLES. No person is named in code.
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "unowned_alert_weeks": 4, "unconfirmed_meetings_days": 2,
+    "task_escalation": {"marketing": ["marketing_head", "ceo"], "sales": ["sales_head", "ceo"]}, "pass_approvers": {"head_of_sales": [], "final": []}, "passes_included": {},
+}  # fmt: skip
+PASS_DEFAULT_ROLES = {"head_of_sales": ("sales_head",), "final": ("ceo", "superadmin")}
 MAX_IMPORT_ROWS = 2000
 

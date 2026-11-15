@@ -34,7 +34,7 @@ async def settings_of(session: AsyncSession) -> AccountsSettings:
 
 async def save_settings(session: AsyncSession, actor_id: uuid.UUID, body: AccountsSettings) -> AccountsSettings:
     row = await load_settings(session)
-    row.event_sweeps = {**(row.event_sweeps or {}), **body.model_dump()}
+    row.event_sweeps = {**(row.event_sweeps or {}), **body.model_dump(mode="json")}
     row.updated_by_id, row.updated_at = actor_id, utc_now_naive()
     await session.commit()
     return body

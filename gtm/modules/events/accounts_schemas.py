@@ -124,6 +124,8 @@ class LinkIn(BaseModel):
 class AccountsSettings(BaseModel):
     unowned_alert_weeks: int = Field(ge=1, le=26)
     unconfirmed_meetings_days: int = Field(ge=1, le=14)
+    task_escalation: dict[str, list[str]] = Field(default_factory=dict, description="Who an event task goes up to after its owner, by role: a marketing-owned task and a sales-owned one each have a list.")
+    pass_approvers: dict[str, list[uuid.UUID]] = Field(default_factory=dict, description="The approver chain for event passes: head_of_sales, then final. Empty: the roles Beacon's defaults name.")
 
 
 class SequenceStartIn(BaseModel):
