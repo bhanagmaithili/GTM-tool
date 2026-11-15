@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SpaceBodyLateAlertEmails } from './spaceBodyLateAlertEmails';
 import type { SpaceBodyWebhookUrl } from './spaceBodyWebhookUrl';
 
 export interface SpaceBody {
   enabled?: boolean;
+  /** Partnership leads space only: who its 24-hour alert tags. Left out, the saved list stays. */
+  late_alert_emails?: SpaceBodyLateAlertEmails;
   /**
    * @minLength 1
    * @maxLength 200

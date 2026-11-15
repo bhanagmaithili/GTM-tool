@@ -5,6 +5,22 @@ import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
 import { attributionChips, attributionOf } from "./attribution";
 import { leadName, leadOrigin } from "./leads";
+import { canMoveSide, partnerFitLabel, sideLabel, type SidedLead } from "./side";
+
+export type LeadAction = "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn" | "side";
+
+/** Which side the lead is on, with its motion; whether it could also be a partner; how good a partner it looks; and that no one has acted in 24 hours. */
+function SideTags({ lead }: { lead: SidedLead }) {
+  const label = sideLabel(lead);
+  return (
+    <>
+      {label ? <Tag color={lead.side === "partnership" ? "purple" : lead.side === "unclear" ? "amber" : "blue"}>{label}</Tag> : null}
+      {lead.also_partner ? <Tag color="amber">Could also be a partner</Tag> : null}
+      {lead.side === "partnership" && lead.partner_fit ? <Tag color={lead.partner_fit === "strong" ? "green" : lead.partner_fit === "possible" ? "teal" : "gray"}>{partnerFitLabel[lead.partner_fit]}</Tag> : null}
+      {lead.late ? <Tag color="red">Late: 24 hours, no one has acted</Tag> : null}
+    </>
+  );
+}
 
 function Match({ lead }: { lead: InboundLead }) {
   if (lead.prospect) {
@@ -42,7 +58,8 @@ function outcome(lead: InboundLead, now: Date): string | null {
 }
 
 /** One lead: who, from where, what it matches in the CRM, and what to do with it. */
-export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => void }) {
+export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { lead: InboundLead; now: Date; canTriage: boolean; on: (action: LeadAction) => void; partner?: boolean }) {
+  const lead = base as SidedLead;
   const from = [...leadOrigin(lead), formatRelative(lead.received_at, now)];
   const result = outcome(lead, now);
   const chips = attributionChips(attributionOf(lead));
@@ -53,6 +70,7 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
           <span className="font-medium text-fg">{leadName(lead)}</span>
           {lead.title ? <span className="text-fg-muted">{lead.title}</span> : null}
           <Match lead={lead} />
+          <SideTags lead={lead} />
         </div>
         <p className="truncate text-xs text-fg-muted">{[lead.email, lead.company_name ?? lead.domain, lead.phone, lead.country].filter(Boolean).join(" · ")}</p>
         <p className="truncate text-xs text-fg-subtle">{from.filter(Boolean).join(" · ")}</p>
@@ -67,6 +85,7 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
         ) : null}
         {lead.message ? <p className="line-clamp-2 text-xs text-fg">“{lead.message}”</p> : null}
         {result ? <p className="text-xs text-fg-muted">{result}</p> : null}
+        {lead.side_set_by && lead.side ? <p className="text-xs text-fg-subtle">Side chosen by {lead.side_set_by.name}</p> : null}
       </div>
       <div className="flex shrink-0 flex-wrap gap-1.5">
         <Button size="sm" variant="ghost" onClick={() => on("history")}>
@@ -76,13 +95,18 @@ export function LeadRow({ lead, now, canTriage, on }: { lead: InboundLead; now: 
           <>
           {lead.status === "pending" ? (
             <>
+              {canMoveSide(lead, canTriage) ? (
+                <Button size="sm" variant={lead.side === "unclear" ? "secondary" : "ghost"} onClick={() => on("side")}>
+                  {lead.side === "unclear" ? "Which side?" : "Change side"}
+                </Button>
+              ) : null}
               <Button size="sm" variant="primary" onClick={() => on("accept")}>
-                {lead.prospect ? "Review" : "Accept"}
+                {lead.prospect && !partner ? "Review" : "Accept"}
               </Button>
               <Button size="sm" onClick={() => on("reject")}>
-                Reject
+                {partner ? "Not a fit" : "Reject"}
               </Button>
-              {lead.prospect ? (
+              {lead.prospect || partner ? (
                 <Button size="sm" variant="ghost" onClick={() => on("duplicate")}>
                   Duplicate
                 </Button>

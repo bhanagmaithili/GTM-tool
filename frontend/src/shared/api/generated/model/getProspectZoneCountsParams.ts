@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetProspectZoneCountsAccountMotionItem } from './getProspectZoneCountsAccountMotionItem';
 
 export type GetProspectZoneCountsParams = {
 q?: string | null;
@@ -17,6 +18,10 @@ ae?: string[];
 sdr?: string[];
 status?: string[];
 account_status?: string[];
+/**
+ * The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.
+ */
+account_motion?: GetProspectZoneCountsAccountMotionItem[];
 persona?: string[];
 /**
  * Rep tags: people who carry one (their own, or their account's).

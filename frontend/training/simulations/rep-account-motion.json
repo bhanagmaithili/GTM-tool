@@ -1,0 +1,38 @@
+{
+  "id": "rep-account-motion",
+  "title": "See an account's motion",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.31-acct-mot",
+  "version": "v5.31-acct-mot",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "Every account now carries a motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation): filter and sort Accounts by it.",
+  "learned": [
+    "Filter Accounts by Motion",
+    "Show the Motion column and sort by it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-filters",
+      "text": "Every account now has a Motion: M1 Enterprise, M2 Mid-market & SMB or M4 Support automation. It comes from the account's research result when it is approved. Use the Motion filter to keep only the accounts of one motion, or Not set to find those with none yet.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Want it as a column? Open the column chooser and tick Motion, then click its header to sort M1 to M4. On an account's page the Motion tag sits next to the status. If you are the account's AE you can change it there, and nothing later overwrites what you set.",
+      "action": "next"
+    }
+  ]
+}

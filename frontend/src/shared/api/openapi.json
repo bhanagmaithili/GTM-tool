@@ -596,6 +596,30 @@
             ],
             "description": "A shared account's marketing SDR."
           },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it).",
+            "title": "Motion"
+          },
+          "motion_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'M1 Enterprise' and so on.",
+            "title": "Motion Label"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1410,6 +1434,30 @@
             "description": "The marketing channel it came from, as stored: a key, or key:option.",
             "title": "Marketing Channel"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it).",
+            "title": "Motion"
+          },
+          "motion_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'M1 Enterprise' and so on.",
+            "title": "Motion Label"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1582,6 +1630,15 @@
               "$ref": "#/components/schemas/Option"
             },
             "title": "Lanes",
+            "type": "array"
+          },
+          "motions": {
+            "default": [],
+            "description": "The Sales motions an account may carry, with their labels.",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Motions",
             "type": "array"
           },
           "opportunity_fields": {
@@ -6486,6 +6543,28 @@
             ],
             "title": "Location On"
           },
+          "partner_alert_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Alert On"
+          },
+          "partner_route_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Route On"
+          },
           "qualify_on": {
             "anyOf": [
               {
@@ -6557,6 +6636,18 @@
           "location_slot_ready": {
             "default": false,
             "title": "Location Slot Ready",
+            "type": "boolean"
+          },
+          "partner_alert_on": {
+            "default": false,
+            "description": "A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).",
+            "title": "Partner Alert On",
+            "type": "boolean"
+          },
+          "partner_route_on": {
+            "default": false,
+            "description": "A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them.",
+            "title": "Partner Route On",
             "type": "boolean"
           },
           "qualify_on": {
@@ -24570,6 +24661,12 @@
             ],
             "description": "The account it went to, or the one its domain matches while pending."
           },
+          "also_partner": {
+            "default": false,
+            "description": "A sales lead that could also be a partner (\"Could also be a partner\").",
+            "title": "Also Partner",
+            "type": "boolean"
+          },
           "attribution": {
             "anyOf": [
               {
@@ -24707,6 +24804,12 @@
             ],
             "title": "Last Name"
           },
+          "late": {
+            "default": false,
+            "description": "A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".",
+            "title": "Late",
+            "type": "boolean"
+          },
           "linkedin_url": {
             "anyOf": [
               {
@@ -24729,6 +24832,35 @@
               }
             ],
             "title": "Message"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1, M2, M4 (sales) or M3, M5 (partnership).",
+            "title": "Motion"
+          },
+          "partner_fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strong",
+                  "possible",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a partnership lead: how good a partner it looks.",
+            "title": "Partner Fit"
           },
           "phone": {
             "anyOf": [
@@ -24779,6 +24911,34 @@
             ],
             "description": "The key's name, or who imported the list.",
             "title": "Sender"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partnership",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which side the lead is on. Null = never asked; the Sales inbox treats it as sales.",
+            "title": "Side"
+          },
+          "side_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who chose the side, when one did (else the qualifier did)."
           },
           "source": {
             "enum": [
@@ -28123,7 +28283,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened.",
+            "description": "arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened, side_set (qualified or moved to a side) or late_alert.",
             "title": "Kind",
             "type": "string"
           },
@@ -33868,6 +34028,46 @@
           }
         },
         "title": "MotionChange",
+        "type": "object"
+      },
+      "MotionChangeIn": {
+        "additionalProperties": false,
+        "description": "A person's change of the account's Sales motion.",
+        "properties": {
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None clears it.",
+            "title": "Motion"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "motion"
+        ],
+        "title": "MotionChangeIn",
         "type": "object"
       },
       "MotionOverview": {
@@ -55176,6 +55376,37 @@
         "title": "SheetResult",
         "type": "object"
       },
+      "SideChange": {
+        "properties": {
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1, M2 or M4 for sales; M3 or M5 for partnership. Left out, Sales takes M1 and Partnership M3.",
+            "title": "Motion"
+          },
+          "side": {
+            "enum": [
+              "sales",
+              "partnership",
+              "unclear"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side"
+        ],
+        "title": "SideChange",
+        "type": "object"
+      },
       "SimulationRow": {
         "properties": {
           "completed": {
@@ -57061,6 +57292,22 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "late_alert_emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Partnership leads space only: who its 24-hour alert tags. Left out, the saved list stays.",
+            "title": "Late Alert Emails"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -57135,6 +57382,14 @@
               }
             ],
             "title": "Key"
+          },
+          "late_alert_emails": {
+            "description": "Who the Partnership leads 24-hour alert tags; empty = the partner SDR and the partner reviewers.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Late Alert Emails",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -65534,7 +65789,9 @@
                 "intent_desc",
                 "touched_asc",
                 "touched_desc",
-                "late_desc"
+                "late_desc",
+                "motion_asc",
+                "motion_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -66073,6 +66330,27 @@
               ],
               "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
               "title": "Outreach"
+            }
+          },
+          {
+            "description": "The account's Sales motion; __empty__ = not set.",
+            "in": "query",
+            "name": "motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's Sales motion; __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Motion",
+              "type": "array"
             }
           },
           {
@@ -66298,7 +66576,9 @@
                 "intent_desc",
                 "touched_asc",
                 "touched_desc",
-                "late_desc"
+                "late_desc",
+                "motion_asc",
+                "motion_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -66837,6 +67117,27 @@
               ],
               "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
               "title": "Outreach"
+            }
+          },
+          {
+            "description": "The account's Sales motion; __empty__ = not set.",
+            "in": "query",
+            "name": "motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's Sales motion; __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Motion",
+              "type": "array"
             }
           },
           {
@@ -67810,6 +68111,27 @@
             }
           },
           {
+            "description": "The account's Sales motion; __empty__ = not set.",
+            "in": "query",
+            "name": "motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's Sales motion; __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Motion",
+              "type": "array"
+            }
+          },
+          {
             "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
             "in": "query",
             "name": "set_aside",
@@ -68489,6 +68811,27 @@
             }
           },
           {
+            "description": "The account's Sales motion; __empty__ = not set.",
+            "in": "query",
+            "name": "motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's Sales motion; __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Motion",
+              "type": "array"
+            }
+          },
+          {
             "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
             "in": "query",
             "name": "set_aside",
@@ -68961,6 +69304,60 @@
           }
         },
         "summary": "Get Account Meetings",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/motion": {
+      "patch": {
+        "description": "Change the account's Sales motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation). Admins and the account's AE only; it is logged and stays.",
+        "operationId": "change_account_motion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotionChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Account Motion",
         "tags": [
           "accounts"
         ]
@@ -79682,6 +80079,29 @@
             }
           },
           {
+            "description": "sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?",
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sales",
+                    "partnership",
+                    "unclear"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?",
+              "title": "Side"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -80024,6 +80444,53 @@
           }
         },
         "summary": "Get Lead Routing",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/side": {
+      "post": {
+        "description": "Which side a lead is on (Sales or Partnership, with its motion), until it is accepted. Every move is in its history.",
+        "operationId": "set_lead_side",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SideChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Lead Side",
         "tags": [
           "intake"
         ]
@@ -92031,6 +92498,29 @@
             }
           },
           {
+            "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+            "in": "query",
+            "name": "account_motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Account Motion",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "persona",
             "required": false,
@@ -93170,6 +93660,29 @@
             }
           },
           {
+            "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+            "in": "query",
+            "name": "account_motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Account Motion",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "persona",
             "required": false,
@@ -93803,6 +94316,29 @@
                 "type": "string"
               },
               "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+            "in": "query",
+            "name": "account_motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Account Motion",
               "type": "array"
             }
           },
@@ -94488,6 +95024,29 @@
                 "type": "string"
               },
               "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+            "in": "query",
+            "name": "account_motion",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Account Motion",
               "type": "array"
             }
           },

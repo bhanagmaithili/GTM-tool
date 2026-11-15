@@ -14,16 +14,10 @@ from gtm.modules.accounts.agents import sourcing_facts, sourcing_marks
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.marketing import is_shared, may_edit
 from gtm.modules.accounts import held_domains, icp_verdict
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
-from gtm.modules.accounts.schemas import (
-    AccountDetail,
-    AccountListItem,
-    AccountPatch,
-    AccountSort,
-    AccountSummary,
-    PersonRef,
-)
+from gtm.modules.accounts.schemas import AccountDetail, AccountListItem, AccountPatch, AccountSort, AccountSummary, PersonRef
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
 from gtm.modules.deals import owners
 from gtm.modules.timeline import account_outreach
@@ -39,7 +33,7 @@ PROVENANCE_KEY = "_provenance"
 # Status and reason history comes from account_status_history, with its reason.
 _STATUS_FIELDS = {"account_status", "account_status_reason"}
 # Bookkeeping that the record page already shows elsewhere (the enrichment card, the Zippy ID).
-_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias"}
+_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias", "motion_set_at", "motion_set_by_id"}
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:
@@ -74,6 +68,8 @@ def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountL
         disposition=account.disposition,
         recommended_outreach_lane=account.recommended_outreach_lane,
         priority_tag=account.priority_tag,
+        motion=account.motion or None,
+        motion_label=account_motion.label(account.motion),
         events=list(account.events or []),
         lead_origin=account.lead_origin,
         marketing_channel=account.marketing_channel,
@@ -247,6 +243,24 @@ async def update_account(
         account.updated_at = utc_now_naive()
         await session.commit()
         await session.refresh(account, ["version"])
+    return await get_account(session, account_id)
+
+
+def may_change_motion(actor: Actor, owner_id: uuid.UUID | None) -> bool:
+    """Admins, and the account's owner (its AE)."""
+    return actor.is_admin or (owner_id is not None and actor.user_id == owner_id)
+
+
+async def change_motion(session: AsyncSession, actor: Actor, account_id: uuid.UUID, motion: str | None, reason: str | None) -> AccountDetail:
+    """A person's change of the Sales motion: admins and the account's AE only. It is kept: sourcing never overwrites it."""
+    account = await session.get(AccountRecord, account_id, with_for_update=True, populate_existing=True)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    if not may_change_motion(actor, account.assigned_to_id):
+        raise Forbidden("Only an admin or the account's AE can change its motion.")
+    await bind_actor(session, actor.user_id)
+    await account_motion.set_motion(session, account, "sales", motion, actor.user_id, reason)
+    await session.commit()
     return await get_account(session, account_id)
 
 

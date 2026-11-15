@@ -40,8 +40,8 @@ describe("shell navigation", () => {
 
   it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {
     const partner = (capabilities: string[]) => navFor((capability) => capabilities.includes(capability), "partner").flatMap((group) => group.items);
-    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Partner sourcing", "Review & send", "Sequences", "Data room", "Pricing", "Activity history", "My numbers", "Analytics", "Plan", "Training"]);
-    expect(partner([]).map((item) => item.to)).toEqual(["/partners/my-day", "/partners/deals", "/partners/meetings", "/partners/accounts", "/partners/prospects", "/partners/review-send", "/partners/sequences", "/partners/data-room", "/partners/pricing", "/partners/activity-history", "/partners/my-numbers", "/partners/analytics", "/partners/plan", "/training"]);
+    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Partner sourcing", "Review & send", "Sequences", "Marketing inbound", "Data room", "Pricing", "Activity history", "My numbers", "Analytics", "Plan", "Training"]);
+    expect(partner([]).map((item) => item.to)).toEqual(["/partners/my-day", "/partners/deals", "/partners/meetings", "/partners/accounts", "/partners/prospects", "/partners/review-send", "/partners/sequences", "/partners/marketing-inbound", "/partners/data-room", "/partners/pricing", "/partners/activity-history", "/partners/my-numbers", "/partners/analytics", "/partners/plan", "/training"]);
     expect(isActive(partner([])[1], `/partners/deals/${ID}`)).toBe(true);
   });
 

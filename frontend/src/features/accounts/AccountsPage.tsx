@@ -39,6 +39,7 @@ const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
   intent: () => "intent_desc",
   touched: (desc) => (desc ? "touched_desc" : "touched_asc"),
   recent: () => "recent",
+  motion: (desc) => (desc ? "motion_desc" : "motion_asc"),
 };
 // Which column header shows the arrow for a sort.
 const COLUMN_FOR_SORT: Partial<Record<ListAccountsSort, { id: string; desc: boolean }>> = {
@@ -49,6 +50,8 @@ const COLUMN_FOR_SORT: Partial<Record<ListAccountsSort, { id: string; desc: bool
   touched_desc: { id: "touched", desc: true },
   touched_asc: { id: "touched", desc: false },
   recent: { id: "recent", desc: true },
+  motion_asc: { id: "motion", desc: false },
+  motion_desc: { id: "motion", desc: true },
 };
 
 const FIVE_MINUTES = 5 * 60_000;

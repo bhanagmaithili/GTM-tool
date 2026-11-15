@@ -17,6 +17,7 @@ const empty: AccountListState = {
   hq: [],
   channel: [],
   tag: [],
+  motion: [],
   designation_contains: "",
   industry_contains: "",
   q: "",

@@ -13,6 +13,8 @@ export interface SpaceView {
   has_webhook: boolean;
   id: string;
   key: SpaceViewKey;
+  /** Who the Partnership leads 24-hour alert tags; empty = the partner SDR and the partner reviewers. */
+  late_alert_emails?: string[];
   name: string;
   /** Still on the server's GOOGLE_CHAT_WEBHOOK_URL, until one's pasted here. */
   uses_server_webhook: boolean;

@@ -48,6 +48,7 @@ import type {
   ListAccountsParams,
   ListIndustriesParams,
   Marked,
+  MotionChangeIn,
   NotAFitIn,
   NotAFitResult,
   NotAFitUndone,
@@ -78,7 +79,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -266,7 +267,7 @@ export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -949,7 +950,7 @@ export const getGetAccountSearchTermsUrl = (params?: GetAccountSearchTermsParams
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1064,7 +1065,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1833,6 +1834,79 @@ export function useGetAccountMeetings<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
+ * Change the account's Sales motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation). Admins and the account's AE only; it is logged and stays.
+ * @summary Change Account Motion
+ */
+export const getChangeAccountMotionUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/motion`
+}
+
+export const changeAccountMotion = async (accountId: string,
+    motionChangeIn: MotionChangeIn, options?: RequestInit): Promise<AccountDetail> => {
+  
+  return apiFetch<AccountDetail>(getChangeAccountMotionUrl(accountId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      motionChangeIn,)
+  }
+);}
+
+
+
+
+export const getChangeAccountMotionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAccountMotion>>, TError,{accountId: string;data: MotionChangeIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeAccountMotion>>, TError,{accountId: string;data: MotionChangeIn}, TContext> => {
+
+const mutationKey = ['changeAccountMotion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeAccountMotion>>, {accountId: string;data: MotionChangeIn}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  changeAccountMotion(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeAccountMotionMutationResult = NonNullable<Awaited<ReturnType<typeof changeAccountMotion>>>
+    export type ChangeAccountMotionMutationBody = MotionChangeIn
+    export type ChangeAccountMotionMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Account Motion
+ */
+export const useChangeAccountMotion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeAccountMotion>>, TError,{accountId: string;data: MotionChangeIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeAccountMotion>>,
+        TError,
+        {accountId: string;data: MotionChangeIn},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeAccountMotionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * An admin undoes Not a fit: the account's status comes back, and so do the prospects it rejected, unless someone has decided them since.
  * @summary Undo Account Not A Fit
  */

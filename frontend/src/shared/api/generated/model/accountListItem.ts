@@ -23,6 +23,8 @@ import type { AccountListItemLastTouchAt } from './accountListItemLastTouchAt';
 import type { AccountListItemLeadOrigin } from './accountListItemLeadOrigin';
 import type { AccountListItemMarketingAttribution } from './accountListItemMarketingAttribution';
 import type { AccountListItemMarketingChannel } from './accountListItemMarketingChannel';
+import type { AccountListItemMotion } from './accountListItemMotion';
+import type { AccountListItemMotionLabel } from './accountListItemMotionLabel';
 import type { AccountListItemOutreach } from './accountListItemOutreach';
 import type { AccountListItemOwner } from './accountListItemOwner';
 import type { AccountListItemPriorityTag } from './accountListItemPriorityTag';
@@ -69,6 +71,10 @@ export interface AccountListItem {
   marketing_attribution?: AccountListItemMarketingAttribution;
   /** The marketing channel it came from, as stored: a key, or key:option. */
   marketing_channel: AccountListItemMarketingChannel;
+  /** The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it). */
+  motion?: AccountListItemMotion;
+  /** 'M1 Enterprise' and so on. */
+  motion_label?: AccountListItemMotionLabel;
   name: string;
   /** How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached. */
   outreach?: AccountListItemOutreach;
