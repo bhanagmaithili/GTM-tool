@@ -20,20 +20,25 @@ from gtm.modules.sequences.schemas import EnrollIn
 from gtm.modules.sequences.service import get as get_sequence
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Unprocessable
+from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
 CHUNK = 500
 
 
-async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn) -> SequenceStarted:
+async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> SequenceStarted:
     await service.event_of(session, event_id)
     sequence = await get_sequence(session, actor, body.sequence_id)
     if not sequence.reviewed:
         raise Unprocessable("Pick a reviewed sequence: from the event page every step waits for the rep's approval before anything is sent.")
     listed = await service.list_accounts(session, event_id, can_edit=True, group=body.group)
     chosen = set(body.account_ids)
+    if own_only and not actor.can("manage_event_accounts"):
+        # A rep starts people only on accounts they own here as AE or SDR; naming anyone else's (or none) is refused.
+        mine = {i.id for i in listed.items if actor.user_id in ((i.ae.id if i.ae else None), (i.sdr.id if i.sdr else None))}
+        if not chosen or not chosen <= mine:
+            raise Forbidden("You can start sequences only for event accounts you own as AE or SDR.")
     accounts = [i for i in listed.items if i.account_id and (not chosen or i.id in chosen)]
     if not accounts:
         raise Unprocessable("No matched accounts in that group. Companies that aren't tied to an account yet have no people to start.")

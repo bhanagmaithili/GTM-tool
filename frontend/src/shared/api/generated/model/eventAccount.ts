@@ -34,6 +34,8 @@ export interface EventAccount {
   id: string;
   match_kind: EventAccountMatchKind;
   matched: boolean;
+  /** True when the signed-in user is this company's AE or SDR for the event. */
+  mine?: boolean;
   name: string;
   offer_ticket?: boolean;
   /** True when the owner was chosen for this event, rather than read from the account. */
