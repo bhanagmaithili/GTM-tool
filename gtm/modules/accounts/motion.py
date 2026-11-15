@@ -1,0 +1,146 @@
+"""An account's motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation on the Sales side; M3 SI partners, M5 Partners on the
+Partnerships side), and the one place that changes it (R24, 15 Nov).
+
+One source of truth per workspace, no third copy: Sales keeps it on ``companies.motion``, Partnerships on ``company_workspace.motion``,
+and a company in both has both. ``companies.icp_motion`` is the ICP verdict's opinion only; nothing here writes it.
+
+A person's value stays: ``companies.motion_set_by_id`` holds who set the Sales one (null while a machine did), and for the partner
+row the latest history line with a person on it that still matches. A machine (Approve, Account Backlog assign, a later run) never
+overwrites it: it leaves a note on the sourcing row it came from instead. Every change is a line in ``account_motion_history``.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountMotionChange, AccountRecord, CompanyWorkspaceRecord
+from gtm.modules.sourcing.vocabulary import MOTION_LABELS, SECTION_OF
+from gtm.platform import workspace as workspaces
+from gtm.platform.errors import Unprocessable
+from gtm.platform.types import utc_now_naive
+
+# The workspace each side's motions belong to: the sourcing vocabulary's sections are the same two sides.
+SIDE_OF_WORKSPACE: dict[str, str] = {workspaces.SALES: "sales", workspaces.PARTNER: "partner"}
+Outcome = Literal["set", "unchanged", "kept", "invalid"]
+
+
+def motions_for(workspace: str) -> tuple[str, ...]:
+    """The motions a workspace's accounts may carry: sales M1, M2, M4; partner M3, M5."""
+    side = SIDE_OF_WORKSPACE.get(workspace)
+    return tuple(motion for motion, section in SECTION_OF.items() if section == side) if side else ()
+
+
+def label(motion: str | None) -> str | None:
+    return MOTION_LABELS.get(motion, motion) if motion else None
+
+
+def effective(company: AccountRecord, workspace: str, partner_row: CompanyWorkspaceRecord | None = None) -> str | None:
+    """The motion the workspace shows for the company. Sales: the company's. Partnerships: its partner row's (pass the row; none means unset)."""
+    if workspace == workspaces.SALES:
+        return company.motion or None
+    return (partner_row.motion if partner_row is not None else None) or None
+
+
+@dataclass(frozen=True)
+class MotionChange:
+    outcome: Outcome
+    before: str | None
+    after: str | None
+
+
+async def _partner_row(session: AsyncSession, company_id: uuid.UUID) -> CompanyWorkspaceRecord | None:
+    return await session.scalar(
+        select(CompanyWorkspaceRecord).where(CompanyWorkspaceRecord.company_id == company_id, CompanyWorkspaceRecord.workspace == workspaces.PARTNER).with_for_update()
+    )
+
+
+async def set_by_person(session: AsyncSession, company: AccountRecord, workspace: str, current: str | None) -> bool:
+    """Whether a person, not a machine, put the workspace's current motion there."""
+    if not current:
+        return False
+    if workspace == workspaces.SALES:
+        return company.motion_set_by_id is not None
+    latest = await session.scalar(
+        select(AccountMotionChange).where(AccountMotionChange.company_id == company.id, AccountMotionChange.workspace == workspace).order_by(AccountMotionChange.changed_at.desc(), AccountMotionChange.id).limit(1)
+    )
+    return latest is not None and latest.changed_by_id is not None and latest.to_motion == current
+
+
+async def set_motion(
+    session: AsyncSession,
+    company: AccountRecord,
+    workspace: str,
+    motion: str | None,
+    by: uuid.UUID | None,
+    reason: str | None,
+    machine: bool = False,
+    *,
+    note_on=None,
+    now: datetime | None = None,
+) -> MotionChange:
+    """Give the company's workspace a motion, and record it. Flushes, never commits.
+
+    A person's change (``machine=False``) must name a motion valid for the workspace (sales M1, M2, M4; partner M3, M5), or None to clear it,
+    else Unprocessable; it is marked as theirs and stays. A machine's (``machine=True``) is meant to never fail its caller: a motion that isn't
+    valid for the workspace is "invalid" and writes nothing; one over a person's value is "kept", and ``note_on`` (the sourcing row it came
+    from) gets a note saying so. A machine fills an empty value or follows an earlier machine's. Partnerships needs the company's partner row:
+    without one, a person's change is Unprocessable and a machine's is "invalid".
+    """
+    now = now or utc_now_naive()
+    allowed = motions_for(workspace)
+    if not allowed:
+        raise Unprocessable("The workspace is Sales or Partnerships.")
+    if motion is not None and motion not in allowed:
+        if machine:
+            return MotionChange("invalid", effective(company, workspace, await _partner_row(session, company.id) if workspace == workspaces.PARTNER else None), None)
+        side = "Sales" if workspace == workspaces.SALES else "Partnerships"
+        raise Unprocessable(f"{side} accounts take {', '.join(MOTION_LABELS[m] for m in allowed)}.")
+    if motion is None and machine:
+        return MotionChange("invalid", None, None)
+    row = await _partner_row(session, company.id) if workspace == workspaces.PARTNER else None
+    if workspace == workspaces.PARTNER and row is None:
+        if machine:
+            return MotionChange("invalid", None, None)
+        raise Unprocessable("That isn't a partner account.")
+    before = effective(company, workspace, row)
+    if before == motion:
+        return MotionChange("unchanged", before, motion)
+    if machine and await set_by_person(session, company, workspace, before):
+        if note_on is not None:
+            from gtm.modules.sourcing.review import note_on as add_note
+
+            add_note(session, note_on, by, f"Motion kept at {label(before)}: a person set it, so the sourcing result's {label(motion)} was not applied.", "note", now)
+        return MotionChange("kept", before, before)
+    if workspace == workspaces.SALES:
+        company.motion = motion
+        company.motion_set_by_id, company.motion_set_at = (None if machine else by), now
+        company.updated_at = now
+    else:
+        assert row is not None
+        row.motion, row.updated_at = motion, now
+    session.add(AccountMotionChange(id=uuid.uuid4(), company_id=company.id, workspace=workspace, from_motion=before, to_motion=motion, changed_by_id=None if machine else by, changed_at=now, reason=(reason or "").strip() or None))
+    await session.flush()
+    return MotionChange("set", before, motion)
+
+
+async def carry_from_sourcing(session: AsyncSession, row, by: uuid.UUID | None, now: datetime | None = None) -> MotionChange | None:
+    """Approve and Account Backlog assign: the sourcing row's motion becomes the account's, on the row's own side, as a machine's value.
+
+    Never blocks the decision it rides on: a row with no account yet or no motion does nothing, and any failure is rolled back on its own savepoint.
+    """
+    if not getattr(row, "company_id", None) or not row.motion or row.is_test:
+        return None
+    workspace = workspaces.PARTNER if row.section == "partner" else workspaces.SALES
+    try:
+        async with session.begin_nested():
+            company = await session.get(AccountRecord, row.company_id)
+            if company is None:
+                return None
+            return await set_motion(session, company, workspace, row.motion, by, f"Carried from the {row.section} sourcing result", machine=True, note_on=row, now=now)
+    except Exception:  # noqa: BLE001 - a motion write must never block an approval
+        return None

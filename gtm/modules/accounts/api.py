@@ -12,6 +12,7 @@ from sqlalchemy import func, select, text
 from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import industry as industries
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
 from gtm.modules.accounts.campaign_people import CampaignPeople, CampaignPeopleIn, campaign_people
@@ -37,6 +38,7 @@ from gtm.modules.accounts.schemas import (
     AccountOptions,
     AccountPatch,
     AccountSort,
+    MotionChangeIn,
     OutreachFilter,
     AccountSummary,
     Option,
@@ -108,6 +110,7 @@ async def account_filters(
     tag: Annotated[list[uuid.UUID], Query(description="Rep tags on the account itself (a person's tag is found on Prospects).")] = [], designation: Annotated[list[str], Query(description="Accounts with a person whose job title is exactly one of these (any case).")] = [],
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
+    motion: Annotated[list[Literal["M1", "M2", "M4", "__empty__"]], Query(description="The account's Sales motion; __empty__ = not set.")] = [],
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
     drill: Annotated[str | None, Query(description="A figure on My numbers: the accounts behind it (see analytics/drill.py).")] = None,
     drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
@@ -148,6 +151,7 @@ async def account_filters(
         industries=tuple(industry), industry_contains=industry_contains, designations=tuple(designation), designation_contains=designation_contains,
         tags=tuple(tag), viewer_id=actor.user_id,
         set_aside=set_aside,
+        motions=tuple(motion),
     )
 
 
@@ -206,6 +210,7 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
         continents=[Option(value=v, label=label) for v, label in CONTINENT_LABELS.items()],
         verdicts=[Option(value=v, label=label) for v, label in VERDICT_LABELS.items()],
         opportunity_fields=[Option(value=v, label=label) for v, label in opportunity.LABELS.items()],
+        motions=[Option(value=m, label=account_motion.label(m) or m) for m in account_motion.motions_for("sales")],
     )
 
 
@@ -249,6 +254,12 @@ async def update_account(
 ) -> AccountDetail:
     """Edit the account; research leaves every field saved here alone."""
     return await service.update_account(session, actor, account_id, patch, source=source)
+
+
+@router.patch("/{account_id}/motion", response_model=AccountDetail)
+async def change_account_motion(account_id: uuid.UUID, body: MotionChangeIn, session: DbSession, actor: CurrentActor) -> AccountDetail:
+    """Change the account's Sales motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation). Admins and the account's AE only; it is logged and stays."""
+    return await service.change_motion(session, actor, account_id, body.motion, body.reason)
 
 
 @router.get("/{account_id}/history", response_model=list[HistoryEntry])

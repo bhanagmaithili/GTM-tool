@@ -4,9 +4,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import motion as account_motion
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.meetings import repo as meeting_repo
 from gtm.modules.plan import first_meetings
 from gtm.modules.plan.first_meetings import Context, COMPANIES, DEALS, MEETINGS
@@ -14,6 +16,7 @@ from gtm.modules.plan.models import QualificationRecord
 from gtm.modules.plan.schemas import CHECKS, FirstMeeting, FirstMeetingDetail, QualificationIn
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
+from gtm.platform import workspace
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
 CHECK_LABELS = {
@@ -99,7 +102,10 @@ async def decide(session: AsyncSession, actor: Actor, ctx: Context, meeting_id: 
     record.motion = body.motion if body.outcome == "qualified" else None
     record.decided_by_id, record.updated_at = actor.user_id, now
     if body.outcome == "qualified" and account_id:
-        await session.execute(update(COMPANIES).where(COMPANIES.c.id == account_id).values(motion=body.motion))
+        # The AE's call on the account's motion is a person's change: it stays, and is in the account's motion history (accounts/motion.py).
+        company = await session.get(AccountRecord, account_id) if body.motion in account_motion.motions_for(workspace.SALES) else None
+        if company is not None:
+            await account_motion.set_motion(session, company, workspace.SALES, body.motion, actor.user_id, "Qualified at the first meeting")
     await session.commit()
     first = await _first(session, ctx, meeting_id, account_id, since)
     if first is None:  # pragma: no cover - the meeting was a first meeting a moment ago

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
@@ -251,7 +252,9 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             outcome.skipped.append({"company": row.company_name, "reason": "Prospecting is underway: pick its AE and SDR on the row, and it goes to them when it finishes."})
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
+        moved_to_sales = False
         if row.section == "partner" and not partner_ae:
+            moved_to_sales = True
             reason = await _move_to_sales(session, row, allowed)
             if reason:
                 outcome.skipped.append({"company": row.company_name, "reason": reason})
@@ -262,6 +265,8 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now, row.assigned_sdr_id)
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
+        if not moved_to_sales:  # a partner row given to a sales AE got a default M1 above, which isn't research's word: the account keeps what it has
+            await account_motion.carry_from_sourcing(session, row, actor.user_id, now)
         await prospect_queueing.on_assignment(session, row, now)
         from gtm.modules.intake import follow_up as lead_follow_up
         from gtm.modules.sourcing import returning

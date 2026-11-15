@@ -9,7 +9,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
-AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc"]
+AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc", "motion_asc", "motion_desc"]
 OutreachStatus = Literal["late", "on_time", "not_started", "finished", "none"]
 OutreachFilter = Literal["late", "on_time", "not_started", "finished", "none", "idle", "people_free"]
 
@@ -40,6 +40,8 @@ class AccountListItem(BaseModel):
     disposition: str | None
     recommended_outreach_lane: str | None
     priority_tag: str | None
+    motion: str | None = Field(default=None, description="The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it).")
+    motion_label: str | None = Field(default=None, description="'M1 Enterprise' and so on.")
     events: list[str]
     lead_origin: str | None
     marketing_channel: str | None = Field(description="The marketing channel it came from, as stored: a key, or key:option.")
@@ -151,6 +153,15 @@ class AccountPatch(BaseModel):
     use_case: list[str] | None = None
 
 
+class MotionChangeIn(BaseModel):
+    """A person's change of the account's Sales motion."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    motion: Literal["M1", "M2", "M4"] | None = Field(description="None clears it.")
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class Option(BaseModel):
     value: str
     label: str
@@ -167,6 +178,7 @@ class AccountOptions(BaseModel):
     continents: list[Option] = Field(description="Headquarters continents the list filters by, plus Other for unrecognised countries.")
     verdicts: list[Option]
     opportunity_fields: list[Option] = Field(description="Labels for the opportunity details' fields, as History shows them.")
+    motions: list[Option] = Field(default=[], description="The Sales motions an account may carry, with their labels.")
 
 
 class CommitteeMember(BaseModel):

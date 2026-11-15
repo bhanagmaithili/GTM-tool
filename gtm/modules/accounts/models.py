@@ -95,6 +95,11 @@ class AccountRecord(Base):
     icp_reason: Mapped[str | None] = mapped_column(Text)
     icp_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     icp_checked_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # The Sales side's motion (M1, M2 or M4); the partner side's is on company_workspace (accounts/motion.py). motion_set_by_id is
+    # null while a machine set it, and the person once someone did: a person's value is never overwritten by a machine.
+    motion: Mapped[str | None] = mapped_column(String(8))
+    motion_set_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    motion_set_at: Mapped[datetime | None] = mapped_column(DateTime)
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
@@ -109,6 +114,21 @@ class AccountStatusChange(Base):
     from_status: Mapped[str | None] = mapped_column(String)
     to_status: Mapped[str | None] = mapped_column(String)
     changed_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AccountMotionChange(Base):
+    """One change of an account's motion in one workspace; no person means a machine (accounts/motion.py)."""
+
+    __tablename__ = "account_motion_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    workspace: Mapped[str] = mapped_column(String(16))
+    from_motion: Mapped[str | None] = mapped_column(String(8))
+    to_motion: Mapped[str | None] = mapped_column(String(8))
+    changed_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     changed_at: Mapped[datetime] = mapped_column(DateTime)
     reason: Mapped[str | None] = mapped_column(Text)
 

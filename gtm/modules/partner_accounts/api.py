@@ -121,9 +121,9 @@ async def get_partner_account(company_id: uuid.UUID, session: DbSession) -> Part
 
 
 @router.patch("/{company_id}", response_model=PartnerAccountRecord)
-async def change_partner_account(company_id: uuid.UUID, body: PartnerAccountChange, session: DbSession) -> PartnerAccountRecord:
+async def change_partner_account(company_id: uuid.UUID, body: PartnerAccountChange, session: DbSession, actor: CurrentActor) -> PartnerAccountRecord:
     """Its partner AE and SDR (its live partner deals follow) and its tags."""
-    await writes.change(session, company_id, body, utc_now_naive())
+    await writes.change(session, company_id, body, utc_now_naive(), actor.user_id)
     await session.commit()
     return await get_partner_account(company_id, session)
 
