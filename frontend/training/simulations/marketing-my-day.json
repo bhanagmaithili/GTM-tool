@@ -1,0 +1,32 @@
+{
+  "id": "marketing-my-day",
+  "title": "Your My day in Marketing",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.35-mktmyday",
+  "version": "v5.35-mktmyday",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day",
+    "/marketing/tasks"
+  ],
+  "summary": "Marketing has a My day: leads waiting for Sales, and your own tasks.",
+  "learned": [
+    "Where My day and Tasks are in the Marketing workspace"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "target": "nav-marketing-my-day",
+      "text": "My day is now at the top of the Marketing menu. Open it to see how many leads are waiting for Sales to pick up, how many are past the 24-hour window, and your own open tasks.",
+      "action": "next"
+    }
+  ]
+}

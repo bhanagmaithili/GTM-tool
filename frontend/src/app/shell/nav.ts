@@ -149,6 +149,8 @@ export const PARTNER_NAV: NavGroup[] = [
 export const MARKETING_NAV: NavGroup[] = [
   {
     items: [
+      // My day (W2e): leads waiting on Sales and the person's own tasks; Tasks opens from inside it.
+      { label: "My day", icon: Sun, to: "/marketing/my-day", also: ["/marketing/tasks"] },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
