@@ -4,11 +4,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
-import { NoNumber } from "./NoNumber";
+import { NoNumber, ReEnrichOne } from "./NoNumber";
 
 const api = vi.hoisted(() => ({ lookups: vi.fn(), enrich: vi.fn(), get: vi.fn(), update: vi.fn() }));
 vi.mock("@/shared/api/generated/prospecting/prospecting", () => ({ phoneLookups: api.lookups, enrichProspects: api.enrich }));
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ getProspect: api.get, updateProspect: api.update }));
+const who = vi.hoisted(() => ({ canLookUp: true }));
+vi.mock("@/shared/session/canLookUp", () => ({ useCanLookUp: () => who.canLookUp }));
 
 const people = [
   { id: "p1", name: "Ria Shah" },
@@ -33,6 +35,7 @@ function show(onFound = vi.fn()) {
 describe("calls with no number", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    who.canLookUp = true;
     api.lookups.mockResolvedValue([
       { prospect_id: "p1", state: "never" },
       { prospect_id: "p2", state: "not_found" },
@@ -42,7 +45,7 @@ describe("calls with no number", () => {
     api.enrich.mockResolvedValue({ queued: 2, skipped: 0, run_ids: [] });
   });
 
-  it("says how many it skipped, and looks up nobody until the rep clicks", async () => {
+  it("says how many it skipped, and looks up nobody until an admin clicks", async () => {
     show();
     expect(await screen.findByText(/1 looking it up/)).toBeInTheDocument();
     expect(screen.getByText(/4 skipped: no phone number/)).toBeInTheDocument();
@@ -63,6 +66,38 @@ describe("calls with no number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Re-enrich 2 (2 credits)" }));
     await waitFor(() => expect(onFound).toHaveBeenCalled());
     expect(await screen.findByText(/1 skipped/)).toBeInTheDocument();
+  });
+
+  it("shows a rep no Re-enrich, says an admin can look them up, and still lets them add a number", async () => {
+    who.canLookUp = false;
+    show();
+    expect(await screen.findByText(/4 skipped: no phone number/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Re-enrich/ })).toBeNull();
+    expect(screen.getByText("An admin can look them up.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Who" }));
+    expect(screen.getAllByRole("button", { name: "Add number" })).toHaveLength(4);
+    expect(api.enrich).not.toHaveBeenCalled();
+  });
+
+  it("on one call step, a rep sees No number on file and no button; an admin sees Re-enrich", () => {
+    const one = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TooltipProvider>
+            <ReEnrichOne prospectId="p1" />
+          </TooltipProvider>
+        </QueryClientProvider>,
+      );
+    who.canLookUp = false;
+    const rep = one();
+    expect(screen.getByText("No number on file")).toBeInTheDocument();
+    expect(screen.getByText("An admin can look it up.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Re-enrich/ })).toBeNull();
+    rep.unmount();
+    who.canLookUp = true;
+    one();
+    expect(screen.getByRole("button", { name: /Re-enrich/ })).toBeInTheDocument();
+    expect(screen.queryByText("No number on file")).toBeNull();
   });
 
   it("lets the rep add a number by hand", async () => {

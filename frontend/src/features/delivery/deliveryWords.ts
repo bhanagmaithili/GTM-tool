@@ -39,7 +39,7 @@ export function deliveryLine({ state, channel, reason, at, next_attempt_at: next
     case "done_by_hand":
       return `Done by hand ${at ? clockTime(at, now) : ""}`.trim();
     case "bounced":
-      return reason ?? "Bounced. Validate the email before trying again.";
+      return reason ?? "Bounced. Correct the address, or ask an admin to validate it, before trying again.";
     case "skipped":
       return reason ?? "Skipped";
     default:

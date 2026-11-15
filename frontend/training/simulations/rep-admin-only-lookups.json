@@ -1,0 +1,45 @@
+{
+  "id": "rep-admin-only-lookups",
+  "title": "Re-enrich and Validate email are for admins",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.23-admin-look",
+  "version": "v5.23-admin-look",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Admins run lookups now. You still decide what to do with a flagged address.",
+  "learned": [
+    "Re-enrich and Validate email are for admins",
+    "What you see on a call with no number",
+    "You can still send anyway or skip"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Re-enrich and Validate email are for admins only now, so you no longer see those buttons on a campaign's People tab, in the call queue, in My Day or on a prospect's page.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "On a call step with no number you see No number on file and a line saying an admin can look it up. You can still add a number by hand, and they go back in the call queue.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "You still see what a check found and whether an address can be sent to. On a flagged address you can still choose Send anyway or Skip this person yourself. Nothing new stops a send.",
+      "action": "next"
+    }
+  ]
+}

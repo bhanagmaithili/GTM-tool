@@ -18,12 +18,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.platform import access_log
 from gtm.platform.config import get_settings
 from gtm.platform.db import get_session
+from gtm.platform.errors import Forbidden
 from gtm.platform.identity import UserPermissionRecord
 
 logger = logging.getLogger(__name__)
 
 CAPABILITY = "view_as_write"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Lookups a person presses are for admins (Rakesh, 15 Nov). What a rep is told when they try.
+RE_ENRICH_ADMINS = "Only an admin can re-enrich. Ask an admin to look this up."
+VALIDATE_ADMINS = "Only an admin can validate an email."
+
+
+def admin_at_keyboard(actor: Any) -> bool:
+    """An admin, or an admin viewing as a rep (only admins can view as someone)."""
+    return bool(actor.is_admin or getattr(actor, "impersonated_by", None))
+
+
+def admin_only(actor: Any, message: str) -> None:
+    """The one rule for every Re-enrich and Validate email a person presses. Accepting or skipping a flagged address is not a lookup, and stays open to reps."""
+    if not admin_at_keyboard(actor):
+        raise Forbidden(message)
 
 
 async def may_write(session: AsyncSession, impersonator_id: uuid.UUID | None) -> bool:

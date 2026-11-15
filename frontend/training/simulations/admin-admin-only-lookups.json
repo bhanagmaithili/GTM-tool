@@ -1,0 +1,44 @@
+{
+  "id": "admin-admin-only-lookups",
+  "title": "Re-enrich and Validate email are for admins",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.23-admin-look",
+  "version": "v5.23-admin-look",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Only admins can run Re-enrich and Validate email. Reps keep Send anyway and Skip.",
+  "learned": [
+    "Only admins can run a lookup or a check",
+    "It works while viewing as a rep",
+    "Reps still decide on a flagged address"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Re-enrich and Validate email now work for admins only, on every screen: a campaign's People tab, the call queue, My Day, the Prospects page and a prospect's page. Anyone else who tries is told only an admin can.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "They still work while you are viewing as a rep, where viewing as already allowed them, and they are booked to you, not to the rep.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "Reps no longer see the buttons. They see No number on file and that an admin can look it up, they still see what a check found, and they can still choose Send anyway or Skip this person on a flagged address.",
+      "action": "next"
+    }
+  ]
+}

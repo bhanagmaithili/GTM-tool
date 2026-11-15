@@ -56,7 +56,7 @@ async def _email(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord
     if contact is None or (contact.do_not_contact and not past) or not may_reach(contact.email):
         raise Unprocessable(BLOCKED_NOTE if contact is not None and not contact.do_not_contact else "They're do not contact, so nothing goes to them.")
     if not rules.can_be_emailed(contact, past):
-        raise Unprocessable("Their address can't be emailed: it bounced, or may be wrong. Validate it first.")
+        raise Unprocessable("Their address can't be emailed: it bounced, or may be wrong. Accept or skip it on their card, or ask an admin to validate it.")
     conf = await engine.settings(session)
     if draft.channel not in REPLY_CHANNELS:
         if enrollment.status != "active":

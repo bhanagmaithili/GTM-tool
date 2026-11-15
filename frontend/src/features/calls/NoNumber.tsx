@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { enrichProspects, phoneLookups } from "@/shared/api/generated/prospecting/prospecting";
 import { getProspect, updateProspect } from "@/shared/api/generated/prospects/prospects";
 import { isApiError } from "@/shared/api/http";
+import { useCanLookUp } from "@/shared/session/canLookUp";
 import { Button, Input, Tooltip, toast } from "@/shared/ui";
 
 export interface NoNumberPerson {
@@ -16,9 +17,10 @@ export interface NoNumberPerson {
 const BATCH = 100; // The most one lookup request takes.
 const WORDS: Record<string, string> = { looking: "looking it up", not_found: "number not found", failed: "lookup didn't run" };
 
-/** On a call step with no number: look this one person up, one credit, only on the click. */
+/** On a call step with no number: an admin looks this one person up, one credit, only on the click. A rep is told an admin can. */
 export function ReEnrichOne({ prospectId, variant }: { prospectId: string; variant?: "primary" | "secondary" }) {
   const queryClient = useQueryClient();
+  const canLookUp = useCanLookUp();
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
@@ -32,6 +34,14 @@ export function ReEnrichOne({ prospectId, variant }: { prospectId: string; varia
       setBusy(false);
     }
   };
+  if (!canLookUp) {
+    return (
+      <span className="flex flex-col text-xs text-fg-muted">
+        <span className="text-fg">No number on file</span>
+        <span>An admin can look it up.</span>
+      </span>
+    );
+  }
   return (
     <Tooltip content="No phone number on file. Re-enrich looks one up: one credit.">
       <Button size="sm" variant={variant} disabled={busy} onClick={() => void go()}>
@@ -75,12 +85,13 @@ export function AddNumber({ prospectId, onSaved }: { prospectId: string; onSaved
 }
 
 /**
- * Calls with no number (4 Nov 2026): the call queue skips them and says so, with Re-enrich. A lookup is a provider credit each, and
- * runs only on this click. A number found puts them back in the queue; none found, and they're in the Phone number not found queue
- * for admins and the Head of Sales, while the rep can still add one by hand here.
+ * Calls with no number (4 Nov 2026): the call queue skips them and says so, with Re-enrich for admins (15 Nov). A lookup is a provider
+ * credit each, and runs only on this click. A number found puts them back in the queue; none found, and they're in the Phone number
+ * not found queue for admins and the Head of Sales, while the rep can still add one by hand here.
  */
 export function NoNumber({ people, onFound }: { people: NoNumberPerson[]; onFound: () => void }) {
   const queryClient = useQueryClient();
+  const canLookUp = useCanLookUp();
   const ids = people.map((person) => person.id);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -129,11 +140,12 @@ export function NoNumber({ people, onFound }: { people: NoNumberPerson[]; onFoun
           {looking ? <span className="text-fg-muted"> · {looking} looking it up</span> : null}
           {notFound ? <span className="text-fg-muted"> · {notFound} not found</span> : null}
         </span>
-        {askable.length ? (
+        {askable.length && canLookUp ? (
           <Button size="sm" disabled={busy} onClick={() => void reEnrich()}>
             Re-enrich {askable.length} ({askable.length} {askable.length === 1 ? "credit" : "credits"})
           </Button>
         ) : null}
+        {askable.length && !canLookUp ? <span className="text-fg-muted">An admin can look them up.</span> : null}
         <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Hide who" : "Who"}
         </Button>

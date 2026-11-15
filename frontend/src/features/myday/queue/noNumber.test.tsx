@@ -10,6 +10,8 @@ import { buildQueue, dialList, noNumberList } from "./buildQueue";
 import type { RowContext } from "./kinds/shared";
 import { Queue } from "./Queue";
 
+const who = vi.hoisted(() => ({ canLookUp: true }));
+vi.mock("@/shared/session/canLookUp", () => ({ useCanLookUp: () => who.canLookUp }));
 vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(_key: string, fallback: T) => useState<T>(fallback) }));
 
 const NOW = new Date("2026-11-02T15:00:00Z");
@@ -29,7 +31,8 @@ describe("call steps with no number on My day", () => {
     ]);
   });
 
-  it("offers Re-enrich on the row instead of Call", () => {
+  it.each([[true], [false]])("offers an admin Re-enrich on the row instead of Call, and tells a rep an admin can look it up (admin: %s)", (admin) => {
+    who.canLookUp = admin;
     const ctx = { now: NOW, canAct: true, morningHour: 9, actions: {}, channelLabel: () => "" } as unknown as RowContext;
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -45,6 +48,8 @@ describe("call steps with no number on My day", () => {
     const without = rows.find((row) => row.textContent?.includes("Person 2"))!;
     expect(within(withNumber).getByRole("button", { name: /^Call$/ })).toBeInTheDocument();
     expect(within(without).queryByRole("button", { name: /^Call$/ })).toBeNull();
-    expect(within(without).getByRole("button", { name: /Re-enrich/ })).toBeInTheDocument();
+    expect(within(without).queryAllByRole("button", { name: /Re-enrich/ })).toHaveLength(admin ? 1 : 0);
+    expect(within(without).queryAllByText("No number on file")).toHaveLength(admin ? 0 : 1);
+    expect(within(without).queryAllByText("An admin can look it up.")).toHaveLength(admin ? 0 : 1);
   });
 });

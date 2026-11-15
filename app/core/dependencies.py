@@ -147,6 +147,16 @@ async def require_admin(user: CurrentUser) -> User:
 AdminUser = Annotated[User, Depends(require_admin)]
 
 
+def lookup_admin_only(request: Request, user: User, message: str) -> None:
+    """Re-enrich and Validate email are for admins, and an admin viewing as a rep keeps them. The rule itself is gtm.platform.view_as's, the same one every v2 route uses."""
+    from types import SimpleNamespace
+
+    from gtm.platform import view_as
+
+    if not view_as.admin_at_keyboard(SimpleNamespace(is_admin=user.is_admin, impersonated_by=getattr(request.state, "impersonated_by", None))):
+        raise ForbiddenError(message)
+
+
 async def require_direct_admin(user: DirectUser) -> User:
     """AdminUser that is also not a view-as token (see get_direct_user)."""
     if not user.is_admin:
@@ -180,6 +190,6 @@ AdminOrMarketingUser = Annotated[User, Depends(require_admin_or_marketing)]
 __all__ = [
     "get_session", "DBSession", "PaginationParams", "Pagination",
     "get_current_user", "CurrentUser", "get_direct_user", "DirectUser",
-    "require_admin", "AdminUser", "require_direct_admin", "DirectAdminUser",
+    "require_admin", "AdminUser", "require_direct_admin", "DirectAdminUser", "lookup_admin_only",
     "is_marketing_operator", "require_admin_or_marketing", "AdminOrMarketingUser",
 ]

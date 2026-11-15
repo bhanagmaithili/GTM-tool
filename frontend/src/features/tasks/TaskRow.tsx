@@ -8,6 +8,7 @@ import type { TaskItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Tag, Tooltip } from "@/shared/ui";
+import { DoIt } from "./DoIt";
 import { actionHref, bucketOf, CAMPAIGN_ACTIONS, dueLabel, recordHref, SNOOZES, snoozeTo } from "./taskDue";
 import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 
@@ -119,9 +120,7 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
           </Button>
         ) : null}
         {open && task.kind === "suggested" && task.recommended_action && !CAMPAIGN_ACTIONS.has(task.recommended_action) && task.can_manage ? (
-          <Button size="sm" onClick={() => void actions.accept(task.id)}>
-            <Sparkles /> Do it
-          </Button>
+          <DoIt action={task.recommended_action} onAccept={() => void actions.accept(task.id)} />
         ) : null}
         <Tooltip content={task.due_at ? formatDateTime(task.due_at) : "No due date"}>
           <span className={cn("w-28 text-right text-xs whitespace-nowrap tabular-nums max-sm:hidden", dueTone)}>{due}</span>

@@ -1,9 +1,10 @@
-import { CircleCheck, Linkedin, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
+import { CircleCheck, Linkedin, Mail, MessageCircle, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ReEnrichOne } from "@/features/calls/NoNumber";
 import { LocalTime } from "@/features/prospects/ProspectCells";
 import { linkedinOutcome } from "@/features/sequences/stepOutcome";
+import { DoIt } from "@/features/tasks/DoIt";
 import { actionHref, CAMPAIGN_ACTIONS, dueLabel, recordHref } from "@/features/tasks/taskDue";
 import type { TaskItem } from "@/shared/api/generated/model";
 import { Button, MenuItem, Tooltip } from "@/shared/ui";
@@ -184,13 +185,7 @@ function taskPrimary(task: TaskItem, ink: Ink, ctx: RowContext): ReactNode {
     );
   }
   if (!task.can_manage) return null;
-  if (task.kind === "suggested" && task.recommended_action) {
-    return (
-      <Button size="sm" variant={ink} onClick={() => void ctx.actions.accept(task.id)}>
-        <Sparkles /> Do it
-      </Button>
-    );
-  }
+  if (task.kind === "suggested" && task.recommended_action) return <DoIt action={task.recommended_action} variant={ink} onAccept={() => void ctx.actions.accept(task.id)} />;
   return (
     <Button size="sm" variant={ink} onClick={() => void ctx.actions.complete(task.id)}>
       Done

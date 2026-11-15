@@ -22,7 +22,7 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
 from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import bearer, make_account, make_prospect, token_for
+from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio, wire_agents
 from tests.gtm.test_gtm_outreach import connect_step, draft_of, email_step, enrolled, person, rep_actor, sequence_with, written
 
@@ -465,7 +465,11 @@ async def test_the_button_starts_the_check_straight_away_and_the_result_comes_ba
     studio = FakeStudio()
     monkeypatch.setattr(runs, "studio_client", lambda: studio)
     headers = bearer(token_for(rep.user_id, rep.role))
-    started = await api.post(f"/api/v2/email-check/contacts/{found.id}", headers=headers)
+    # An admin presses it (Rakesh, 15 Nov), and the rep sees what it found.
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    assert (await api.post(f"/api/v2/email-check/contacts/{found.id}", headers=headers)).status_code == 403
+    started = await api.post(f"/api/v2/email-check/contacts/{found.id}", headers=bearer(token_for(admin, "admin")))
     assert started.status_code == 202 and started.json()["state"] == "checking" and len(studio.agent_calls) == 1
     run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.request["contact_id"].astext == str(found.id)).execution_options(populate_existing=True))
     studio.finish(str(run.id), {"verdict": "verified", "email_grade": "A"})
@@ -491,7 +495,6 @@ async def test_an_admin_viewing_as_a_rep_can_validate_that_reps_flagged_emails_i
     """Rakesh, 14 Nov: it changes no campaign. One card's check and its answers stay the rep's."""
     from sqlalchemy import text
 
-    from tests.gtm.factories import make_user
 
     rep, found = await setup(db_session, email="dana@globex.com", grade="B")
     sequence = await sequence_with(db_session, rep, [email_step()])

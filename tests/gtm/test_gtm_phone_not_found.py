@@ -30,8 +30,9 @@ async def test_a_number_found_puts_them_back_in_the_call_queue(api, db_session):
     assert await _lookups(api, token, prospect) == {str(prospect): "never"}
     # Nothing has been looked up by itself: no run, no credit.
     assert await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE prospect_id = :p"), {"p": prospect}) == 0
-    # The rep clicks Re-enrich (the demo source finds a number).
-    clicked = await api.post("/api/v2/prospecting/prospect-enrichment-runs", json={"prospect_ids": [str(prospect)]}, headers=bearer(token))
+    # An admin clicks Re-enrich (the demo source finds a number). The rep can't: looking someone up is for admins (Rakesh, 15 Nov).
+    assert (await api.post("/api/v2/prospecting/prospect-enrichment-runs", json={"prospect_ids": [str(prospect)]}, headers=bearer(token))).status_code == 403
+    clicked = await api.post("/api/v2/prospecting/prospect-enrichment-runs", json={"prospect_ids": [str(prospect)]}, headers=bearer(token_for(await make_user(db_session, role="admin"), "admin")))
     assert clicked.status_code == 202 and clicked.json()["queued"] == 1
     assert await _lookups(api, token, prospect) == {}  # They have a number: callable again, so the queue takes them back.
 

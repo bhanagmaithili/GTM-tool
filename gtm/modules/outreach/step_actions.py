@@ -48,7 +48,7 @@ async def retry(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, words:
     if draft.sent_at is not None or draft.status in ("sent", "discarded"):
         raise Unprocessable("This has already gone, or been thrown away.")
     if draft.bounced_at is not None:
-        raise Unprocessable("It bounced. Validate the email before trying again.")
+        raise Unprocessable("It bounced. Correct the address, or ask an admin to validate it, before trying again.")
     if draft.channel in LINKEDIN_CHANNELS:
         item = await _latest_item(session, draft.id)
         if item is None:
