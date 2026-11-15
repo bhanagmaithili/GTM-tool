@@ -1,7 +1,7 @@
 """What's new: Sent counts every kind of touch, and so does People reached (Rakesh, 15 Nov).
 
-Revision ID: 517
-Revises: 516
+Revision ID: 521
+Revises: 520
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. Number and parent are Build's to set in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "517"
-down_revision = "516"
+revision = "521"
+down_revision = "520"
 branch_labels = None
 depends_on = None
 
