@@ -92,6 +92,7 @@ class EventAccount(BaseModel):
     sdr: PersonRef | None = None
     owner_set_here: bool = Field(description="True when the owner was chosen for this event, rather than read from the account.")
     unowned: bool
+    mine: bool = Field(default=False, description="True when the signed-in user is this company's AE or SDR for the event.")
     status: str | None = None
     deal_id: uuid.UUID | None = None
     deal_stage: str | None = None

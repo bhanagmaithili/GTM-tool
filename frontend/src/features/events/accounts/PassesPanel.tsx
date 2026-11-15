@@ -15,7 +15,7 @@ const LABEL: Record<string, string> = {
 };
 
 /** Passes for an event: Sales nominates up to the package, the approvers say yes in turn, then Marketing arranges. Nothing is sent from here. */
-export function PassesPanel({ eventId, canEdit }: { eventId: string; canEdit: boolean }) {
+export function PassesPanel({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useListEventPasses(eventId);
   const [person, setPerson] = useState("");
@@ -35,7 +35,7 @@ export function PassesPanel({ eventId, canEdit }: { eventId: string; canEdit: bo
         <Badge tone={data.left ? "info" : "warning"}>
           {data.used} of {data.included} passes used
         </Badge>
-        {canEdit ? (
+        {data.can_nominate ? (
           <>
             <Input className="w-56" placeholder="Name a person to nominate" value={person} onChange={(event) => setPerson(event.target.value)} aria-label="Person to nominate" />
             <Button variant="primary" disabled={!person.trim()} onClick={() => guarded(async () => { await nominateEventPass(eventId, { person: person.trim() }); setPerson(""); })}>
@@ -57,9 +57,9 @@ export function PassesPanel({ eventId, canEdit }: { eventId: string; canEdit: bo
                 <Badge tone={item.state === "declined" ? "danger" : "neutral"}>{LABEL[item.state]}</Badge>
                 <span className="flex-1" />
                 {item.can_approve ? <Button variant="primary" onClick={() => guarded(() => approveEventPass(eventId, item.id, {}))}>Approve</Button> : null}
-                {canEdit && item.state === "approved_by_rakesh" ? <Button variant="ghost" onClick={() => guarded(() => arrangeEventPass(eventId, item.id, {}))}>Mark arranged</Button> : null}
-                {canEdit && item.state === "arranged" ? <Button variant="ghost" onClick={() => guarded(() => confirmEventPass(eventId, item.id, {}))}>Confirmed</Button> : null}
-                {canEdit && item.state !== "declined" && item.state !== "confirmed_attending" ? <Button variant="ghost" onClick={() => guarded(() => declineEventPass(eventId, item.id, {}))}>Decline</Button> : null}
+                {data.can_arrange && item.state === "approved_by_rakesh" ? <Button variant="ghost" onClick={() => guarded(() => arrangeEventPass(eventId, item.id, {}))}>Mark arranged</Button> : null}
+                {data.can_arrange && item.state === "arranged" ? <Button variant="ghost" onClick={() => guarded(() => confirmEventPass(eventId, item.id, {}))}>Confirmed</Button> : null}
+                {data.can_arrange && item.state !== "declined" && item.state !== "confirmed_attending" ? <Button variant="ghost" onClick={() => guarded(() => declineEventPass(eventId, item.id, {}))}>Decline</Button> : null}
               </div>
               <div className="text-xs text-fg-muted">
                 {item.history.map((line) => `${LABEL[line.state]} by ${line.actor?.name ?? "someone"}, ${new Date(line.at).toLocaleDateString()}`).join(" · ")}

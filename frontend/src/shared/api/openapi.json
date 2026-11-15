@@ -21253,6 +21253,12 @@
             "title": "Matched",
             "type": "boolean"
           },
+          "mine": {
+            "default": false,
+            "description": "True when the signed-in user is this company's AE or SDR for the event.",
+            "title": "Mine",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -43915,6 +43921,18 @@
       },
       "PassList": {
         "properties": {
+          "can_arrange": {
+            "default": false,
+            "description": "The signed-in user may take Marketing's steps (arranged, confirmed) and decline any pass.",
+            "title": "Can Arrange",
+            "type": "boolean"
+          },
+          "can_nominate": {
+            "default": false,
+            "description": "The signed-in user may nominate a person (reps and Marketing).",
+            "title": "Can Nominate",
+            "type": "boolean"
+          },
           "event_id": {
             "format": "uuid",
             "title": "Event Id",
@@ -88698,6 +88716,60 @@
           }
         },
         "summary": "Start Event Sequence",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/sequences/mine": {
+      "post": {
+        "description": "A rep starts a reviewed sequence for their own event accounts (named in account_ids). Same reviewed enrol path; every step waits for the rep.",
+        "operationId": "start_my_event_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start My Event Sequence",
         "tags": [
           "event accounts"
         ]
