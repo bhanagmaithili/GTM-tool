@@ -99,10 +99,10 @@ export function PricingPage() {
         }
       />
       <div className="grid gap-6 px-4 py-5 md:px-6 lg:grid-cols-[minmax(19rem,23rem)_minmax(0,1fr)] lg:items-start">
-        <div className="rounded-lg border border-line bg-surface p-4 lg:sticky lg:top-4">
+        <div data-tour="pricing-inputs" className="rounded-lg border border-line bg-surface p-4 lg:sticky lg:top-4">
           <PricingInputs key={call} form={form} safe={safe} set={set} setQuick={setQuick} />
         </div>
-        <div className="min-w-0">
+        <div data-tour="pricing-results" className="min-w-0">
           {result ? (
             <PricingResults
               result={result}

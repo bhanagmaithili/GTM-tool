@@ -142,7 +142,7 @@ export function useGetLibrary<TData = Awaited<ReturnType<typeof getLibrary>>, TE
 
 
 /**
- * Add an item. Anyone on the team can, as in the classic Data room; the person who added it is recorded.
+ * Add an item. Anyone on the team can in Sales, as in the classic Data room; in Partnerships admins only. The person who added it is recorded.
  * @summary Create Library Item
  */
 export const getCreateLibraryItemUrl = () => {

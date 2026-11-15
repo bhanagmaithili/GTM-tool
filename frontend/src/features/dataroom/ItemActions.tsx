@@ -5,9 +5,10 @@ import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from 
 
 export interface ItemHandlers {
   preview: (item: LibraryItem) => void;
-  edit: (item: LibraryItem) => void;
-  remove: (item: LibraryItem) => void;
-  pin: (item: LibraryItem) => void;
+  /** Edit, remove and pin are left out for someone who may not change items (a non-admin in Partnerships). */
+  edit?: (item: LibraryItem) => void;
+  remove?: (item: LibraryItem) => void;
+  pin?: (item: LibraryItem) => void;
   copy: (item: LibraryItem) => void;
   open: (item: LibraryItem) => void;
 }
@@ -22,25 +23,27 @@ export function ItemActions({ item, on, className }: { item: LibraryItem; on: It
       <Button variant="secondary" size="icon" aria-label={`Open ${item.title} in a new tab`} title="Open in a new tab" onClick={() => on.open(item)}>
         <ExternalLink />
       </Button>
-      <Menu>
-        <MenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label={`More for ${item.title}`}>
-            <MoreHorizontal />
-          </Button>
-        </MenuTrigger>
-        <MenuContent>
-          <MenuItem onSelect={() => on.edit(item)}>
-            <Pencil /> Edit
-          </MenuItem>
-          <MenuItem onSelect={() => on.pin(item)}>
-            {item.pinned ? <PinOff /> : <Pin />} {item.pinned ? "Unpin" : "Pin to the top"}
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem onSelect={() => on.remove(item)} className="text-danger [&_svg]:text-danger">
-            <Trash2 /> Remove
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+      {on.edit && on.pin && on.remove ? (
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="secondary" size="icon" aria-label={`More for ${item.title}`}>
+              <MoreHorizontal />
+            </Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem onSelect={() => on.edit?.(item)}>
+              <Pencil /> Edit
+            </MenuItem>
+            <MenuItem onSelect={() => on.pin?.(item)}>
+              {item.pinned ? <PinOff /> : <Pin />} {item.pinned ? "Unpin" : "Pin to the top"}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem onSelect={() => on.remove?.(item)} className="text-danger [&_svg]:text-danger">
+              <Trash2 /> Remove
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      ) : null}
     </div>
   );
 }

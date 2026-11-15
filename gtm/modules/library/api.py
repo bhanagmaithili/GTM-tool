@@ -22,20 +22,20 @@ async def get_library(session: DbSession, _actor: CurrentActor) -> Library:
 
 @router.post("/items", response_model=LibraryItem, status_code=201)
 async def create_library_item(body: ItemCreate, session: DbSession, actor: CurrentActor) -> LibraryItem:
-    """Add an item. Anyone on the team can, as in the classic Data room; the person who added it is recorded."""
+    """Add an item. Anyone on the team can in Sales, as in the classic Data room; in Partnerships admins only. The person who added it is recorded."""
     return await service.create(session, actor, body)
 
 
 @router.patch("/items/{item_id}", response_model=LibraryItem)
-async def update_library_item(item_id: uuid.UUID, body: ItemFields, session: DbSession, _actor: CurrentActor) -> LibraryItem:
+async def update_library_item(item_id: uuid.UUID, body: ItemFields, session: DbSession, actor: CurrentActor) -> LibraryItem:
     """Change an item: only the fields sent change."""
-    return await service.edit(session, item_id, body)
+    return await service.edit(session, actor, item_id, body)
 
 
 @router.delete("/items/{item_id}", status_code=204)
-async def delete_library_item(item_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> Response:
+async def delete_library_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Response:
     """Remove an item for everyone. It can't be undone."""
-    await service.remove(session, item_id)
+    await service.remove(session, actor, item_id)
     return Response(status_code=204)
 
 

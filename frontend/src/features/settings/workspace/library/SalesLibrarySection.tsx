@@ -188,7 +188,7 @@ export function SalesLibrarySection({ canEdit, me }: SectionProps) {
           <Summary view={view} />
         </div>
       </SettingsCard>
-      <PartnerFolderCard view={view} editable={editable} busy={busy} act={act} />
+      <PartnerFolderCard view={view} editable={editable && Boolean(me.is_admin)} busy={busy} act={act} />
       {view.broken.length || view.broken_proof.length ? (
         <SettingsCard tour="library-broken" title="Links to fix" icon={<AlertTriangle aria-hidden className="size-4 text-fg-muted" />} description="These don't open for beacon.li, so they aren't sent. They're in Annie's morning email too.">
           <Items rows={view.broken} />

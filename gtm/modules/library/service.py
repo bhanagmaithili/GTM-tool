@@ -1,7 +1,9 @@
 """The Data room: reading the library, adding and editing items, and counting what gets used.
 
-Open to everyone on the team, as the classic Data room was: anyone signed in adds, edits and
-removes items, and the person who added one is recorded.
+Open to everyone on the team in Sales, as the classic Data room was: anyone signed in adds, edits and
+removes items, and the person who added one is recorded. In Partnerships it is edited only by admins
+(Rakesh, 15 Nov 2026): the same writes, made from the Partnerships workspace or reaching a Partnerships
+item, need an admin. Reading, opening and copying a link stay open to everyone.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from gtm.modules.library.schemas import ItemCreate, ItemFields, Library, Library
 from gtm.modules.library.vocabulary import ENTITY
 from gtm.platform import picklists, workspace
 from gtm.platform.auth import Actor
-from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import PersonRef
@@ -78,12 +80,19 @@ async def _checked(session: AsyncSession, category: str | None, stages: list[str
     return options
 
 
+def _admins_only(session: AsyncSession, actor: Actor, *sides: str | None) -> None:
+    """A write made from Partnerships, or one that touches a Partnerships item, is for admins. Sales' own items stay open to the team."""
+    if not actor.is_admin and (workspace.current(session) == workspace.PARTNER or scope.PARTNER in sides):
+        raise Forbidden("Only admins can change the Data room in Partnerships.")
+
+
 async def create(session: AsyncSession, actor: Actor, body: ItemCreate) -> LibraryItem:
     options = await _checked(session, body.category, body.stages)
+    side = scope.side_of(body.motion, body.scope or workspace.current(session))
+    _admins_only(session, actor, side)
     internal = body.internal if body.internal is not None else body.category in picklists.with_flag(options, "internal")
     now = utc_now_naive()
     # An item starts on the side of the workspace it is added from, unless a motion or a choice says otherwise.
-    side = scope.side_of(body.motion, body.scope or workspace.current(session))
     item = Item(
         id=uuid.uuid4(), category=body.category, title=body.title, url=body.url, thumbnail_url=body.thumbnail_url, scope=side, motion=body.motion,
         description=body.description or None, stages=list(dict.fromkeys(body.stages or [])), tags=body.tags or [], internal=internal,
@@ -102,9 +111,11 @@ async def _item(session: AsyncSession, item_id: uuid.UUID) -> Item:
     return item
 
 
-async def edit(session: AsyncSession, item_id: uuid.UUID, body: ItemFields) -> LibraryItem:
+async def edit(session: AsyncSession, actor: Actor, item_id: uuid.UUID, body: ItemFields) -> LibraryItem:
     item = await _item(session, item_id)
     sent = body.model_fields_set
+    moved = scope.side_of(body.motion if "motion" in sent else item.motion, body.scope if "scope" in sent else item.scope) if ("scope" in sent or "motion" in sent) else None
+    _admins_only(session, actor, item.scope, moved)
     await _checked(session, body.category if "category" in sent else None, body.stages if "stages" in sent else None, item.category)
     for field in ("title", "url", "category", "internal", "pinned"):
         if field in sent and getattr(body, field) is not None:
@@ -126,8 +137,9 @@ async def edit(session: AsyncSession, item_id: uuid.UUID, body: ItemFields) -> L
     return view(item, await people(session, [item]))
 
 
-async def remove(session: AsyncSession, item_id: uuid.UUID) -> None:
+async def remove(session: AsyncSession, actor: Actor, item_id: uuid.UUID) -> None:
     item = await _item(session, item_id)
+    _admins_only(session, actor, item.scope)
     await session.delete(item)
     await session.commit()
 

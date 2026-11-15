@@ -15,7 +15,7 @@ vi.mock("@/shared/api/generated/sales-library/sales-library", () => ({
 })); // prettier-ignore
 vi.mock("@/shared/api/generated/prompts/prompts", () => ({ useGetPromptFlowcharts: () => ({ data: api.flowcharts, isLoading: false, error: null }), useGetPromptLibrary: () => ({ data: api.prompts, isLoading: false, error: null }), getGetPromptLibraryQueryKey: () => ["prompts"], savePromptVersion: api.saveVersion, activatePromptVersion: api.activate }));
 
-const props = { canEdit: true, me: {} as never };
+const props = { canEdit: true, me: { is_admin: true } as never };
 const show = (node: React.ReactNode) => render(<TooltipProvider>{node}</TooltipProvider>);
 const row = { id: "r1", motion: "M1", tab: "IAS", name: "Corporate deck", use: "After a demo", package: "All", status: "Live", link: "https://docs.google.com/d", audience: "client", link_ok: true, link_checked_at: null, removed_at: null, usable: true };
 const proof = { id: "p1", industry: "HRMS", client: "Darwinbox", use_case: "Config", metric: "Time", impact: "92% faster", video_name: "Darwinbox - Config", video_link: "https://youtu.be/x", link_ok: true, link_checked_at: null };
@@ -142,5 +142,12 @@ describe("Settings → Prompts, with versions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Make active" }));
     await waitFor(() => expect(api.activate).toHaveBeenCalledWith("deal.mom", 1));
+  });
+
+  it("lets an editor who is not an admin change Sales' library but not the Partnerships folder", () => {
+    api.library = { ...(api.library as object), partner_folder: { link: "https://drive.google.com/drive/folders/1PartnersFolderXYZ", reader: null, sync_pending: false, synced_at: null, checked_at: null, error: null, summary: {}, items: 0 } };
+    show(<SalesLibrarySection canEdit me={{ is_admin: false } as never} />);
+    expect(screen.getByLabelText(/^Folder/)).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Sync now" })).toHaveLength(1);
   });
 });

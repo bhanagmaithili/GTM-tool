@@ -33,6 +33,8 @@ export default function DataRoomPage() {
   // The sales playbook, Zippy's reading and the sales pipeline's stages are Sales'; Partnerships opens on the items.
   const view = partner && remembered.tab === PLAYBOOK ? { ...remembered, tab: ALL } : remembered;
   const canShare = Boolean(me?.workspaces?.includes("partner"));
+  // Rakesh, 15 Nov: in Partnerships the Data room is edited only by admins. Sales is open to the team, as before.
+  const canEdit = !partner || Boolean(me?.is_admin);
   const [editing, setEditing] = useState<LibraryItem | "new" | null>(null);
   const [removing, setRemoving] = useState<LibraryItem | null>(null);
 
@@ -49,12 +51,16 @@ export default function DataRoomPage() {
       setPreviewId(item.id);
       actions.previewed(item);
     },
-    edit: (item) => {
-      setPreviewId(null);
-      setEditing(item);
-    },
-    remove: (item) => setRemoving(item),
-    pin: (item) => void actions.pin(item),
+    ...(canEdit
+      ? {
+          edit: (item: LibraryItem) => {
+            setPreviewId(null);
+            setEditing(item);
+          },
+          remove: (item: LibraryItem) => setRemoving(item),
+          pin: (item: LibraryItem) => void actions.pin(item),
+        }
+      : {}),
     copy: (item) => void actions.copy(item),
     open: (item) => actions.open(item),
   };
@@ -66,8 +72,8 @@ export default function DataRoomPage() {
         action: <Button onClick={() => update({ q: "", stages: [], audience: "all" })}>Clear</Button>,
       }
     : category
-      ? { title: `No ${category.label.toLowerCase()} yet`, description: "Add one from Google Drive: paste its link and it shows up here for the whole team.", action: null }
-      : { title: "Nothing in the Data room yet", description: "Add the decks, docs and videos the team sends most, and file them by deal stage.", action: null };
+      ? { title: `No ${category.label.toLowerCase()} yet`, description: canEdit ? "Add one from Google Drive: paste its link and it shows up here for the whole team." : "An admin adds items here.", action: null }
+      : { title: "Nothing in the Data room yet", description: canEdit ? "Add the decks, docs and videos the team sends most, and file them by deal stage." : "An admin adds items here.", action: null };
 
   return (
     <Page data-tour="data-room-page">
@@ -80,9 +86,11 @@ export default function DataRoomPage() {
         title="Data room"
         description={partner ? "Collateral for partners, and what Sales shares with you." : "Decks, docs, videos and recordings for every stage, with the sales playbook beside them."}
         actions={
-          <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
-            <Plus /> Add
-          </Button>
+          canEdit ? (
+            <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
+              <Plus /> Add
+            </Button>
+          ) : undefined
         }
       />
       <Tabs value={view.tab} onValueChange={(tab) => update({ tab })}>
@@ -116,7 +124,7 @@ export default function DataRoomPage() {
           ) : shown.length ? (
             <ItemGrid items={shown} labels={labels} now={now} on={on} />
           ) : (
-            <EmptyState title={empty.title} description={empty.description} action={empty.action ?? <Button onClick={() => setEditing("new")}>Add an item</Button>} />
+            <EmptyState title={empty.title} description={empty.description} action={empty.action ?? (canEdit ? <Button onClick={() => setEditing("new")}>Add an item</Button> : undefined)} />
           )}
           {view.q ? <PlaybookMatches links={matches} onShow={showPlaybook} /> : null}
         </div>

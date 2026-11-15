@@ -14,6 +14,13 @@ describe("workspaces", () => {
     expect(workspaceOfPath("/partnersx")).toBeNull();
   });
 
+  it("gives Pricing a Partnerships version at /partners/pricing, and Sales' own path stays Sales", () => {
+    expect(workspaceOfPath("/pricing")).toBe("sales");
+    expect(workspaceOfPath("/partners/pricing")).toBe("partner");
+    expect(pathIn("partner", "/pricing")).toBe("/partners/pricing");
+    expect(pathIn("sales", "/partners/pricing")).toBe("/pricing");
+  });
+
   it("asks the API for Partnerships only from /partners/ pages", () => {
     window.history.replaceState(null, "", "/partners/deals");
     expect(requestWorkspace()).toBe("partner");
