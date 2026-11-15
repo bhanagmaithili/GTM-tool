@@ -116,6 +116,8 @@ export const PARTNER_NAV: NavGroup[] = [
     items: [
       { label: "Review & send", icon: ClipboardCheck, to: "/partners/review-send", badge: "review" },
       { label: "Sequences", icon: Repeat, to: "/partners/sequences" },
+      // Marketing leads the qualifier or a person put on the Partnership side. The whole workspace is for the partnerships team (admins included), so no extra gate.
+      { label: "Marketing inbound", icon: Megaphone, to: "/partners/marketing-inbound" },
     ],
   },
   {

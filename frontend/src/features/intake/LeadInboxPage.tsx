@@ -1,19 +1,22 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, Gauge, Inbox, Upload, UserPlus, Users } from "lucide-react";
+import { Building2, Gauge, Handshake, Inbox, Upload, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { decideInboundLead, overturnNotAFit, useGetLeadInbox } from "@/shared/api/generated/intake/intake";
-import type { GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
+import type { GetLeadInboxParams, GetLeadInboxStatus, InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { AddLeadDialog } from "./AddLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
 import { LeadHistoryDialog } from "./LeadHistoryDialog";
-import { LeadRow } from "./LeadRow";
+import { PartnerAcceptDialog } from "./PartnerAcceptDialog";
+import { LeadRow, type LeadAction } from "./LeadRow";
 import { RejectLeadDialog } from "./RejectLeadDialog";
+import { SideDialog } from "./SideDialog";
+import type { InboxSide, SidedLead } from "./side";
 import { useInboxAccess, useRefreshInbox } from "./useInbox";
 
 const STATUSES: { value: GetLeadInboxStatus; label: string }[] = [
@@ -29,6 +32,16 @@ const STATUSES: { value: GetLeadInboxStatus; label: string }[] = [
 
 /** Every inbound lead (website forms, LinkedIn lead forms, event lists) waits here until marketing accepts or rejects it. */
 export default function LeadInboxPage() {
+  return <LeadInbox workspace="sales" />;
+}
+
+/**
+ * The inbox in one workspace. Sales shows the leads on the Sales side (and those never asked about a side) with an
+ * Unclear queue for "Which side?"; Partnerships shows only the partnership leads. Every request says which, so a
+ * partnership lead never lands in the Sales list.
+ */
+export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
+  const partner = workspace === "partner";
   const now = useNow();
   const [params, setParams] = useSearchParams();
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "pending") as GetLeadInboxStatus;
@@ -37,10 +50,13 @@ export default function LeadInboxPage() {
   const designation = params.get("designation") ?? "";
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
-  const inbox = useGetLeadInbox({ status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 }, { query: { placeholderData: keepPreviousData } });
+  const queue = !partner && params.get("side") === "unclear" ? "unclear" : "sales";
+  const side: InboxSide = partner ? "partnership" : queue;
+  const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts.pending ?? 0;
+  const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const { admin, addsMarketingLeads, triage } = useInboxAccess(inbox.data);
   const refresh = useRefreshInbox();
-  const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history"; lead: InboundLead } | null>(null);
+  const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history" | "side"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   const set = (key: string, value: string | null) =>
@@ -51,8 +67,8 @@ export default function LeadInboxPage() {
       return next;
     });
 
-  const act = async (lead: InboundLead, action: "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn") => {
-    if (action === "accept" || action === "reject" || action === "history") return setOpen({ kind: action, lead });
+  const act = async (lead: InboundLead, action: LeadAction) => {
+    if (action === "accept" || action === "reject" || action === "history" || action === "side") return setOpen({ kind: action, lead });
     try {
       if (action === "overturn") {
         const outcome = await overturnNotAFit(lead.id);
@@ -61,7 +77,7 @@ export default function LeadInboxPage() {
       }
       await decideInboundLead(
         lead.id,
-        action === "duplicate" ? { status: "duplicate", reason: "Already a prospect", prospect_id: lead.prospect?.id ?? null } : { status: "pending" },
+        action === "duplicate" ? { status: "duplicate", reason: lead.prospect ? "Already a prospect" : "Duplicate", prospect_id: lead.prospect?.id ?? null } : { status: "pending" },
       );
       toast.success(action === "duplicate" ? "Marked as a duplicate" : "Back in the inbox");
       await refresh();
@@ -86,26 +102,40 @@ export default function LeadInboxPage() {
             <Inbox />
           </IconMark>
         }
-        title="Lead inbox"
-        description="Leads from the website, LinkedIn lead forms and event lists. Nothing reaches the CRM until someone accepts it."
+        title={partner ? "Partnership leads" : "Lead inbox"}
+        description={
+          partner
+            ? "Marketing leads that look like partners: SIs, consultancies, technology and referral partners. Accepting one adds it to Partnerships, never to Sales."
+            : "Leads from the website, LinkedIn lead forms and event lists. Nothing reaches the CRM until someone accepts it."
+        }
         actions={
           <>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/accounts?origin=marketing">
-                <Building2 /> Accounts
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/prospects?origin=marketing">
-                <Users /> Prospects
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/marketing-dashboard">
-                <Gauge /> Marketing dashboard
-              </Link>
-            </Button>
-            {triage ? (
+            {partner ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/partners/accounts">
+                  <Handshake /> Partner accounts
+                </Link>
+              </Button>
+            ) : (
+              <>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/accounts?origin=marketing">
+                    <Building2 /> Accounts
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/prospects?origin=marketing">
+                    <Users /> Prospects
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/marketing-dashboard">
+                    <Gauge /> Marketing dashboard
+                  </Link>
+                </Button>
+              </>
+            )}
+            {triage && !partner ? (
               <>
                 <Button size="sm" onClick={() => setAdding(true)}>
                   <UserPlus /> Add lead
@@ -128,6 +158,17 @@ export default function LeadInboxPage() {
         </TabsList>
       </Tabs>
       <Toolbar>
+        {partner ? null : (
+          <Segmented
+            label="Which leads"
+            options={[
+              { value: "sales", label: "Sales leads", hint: "Leads on the Sales side, and leads nobody has asked about a side" },
+              { value: "unclear", label: unclear ? `Unclear ${unclear}` : "Unclear", hint: "The qualifier couldn't tell: choose Sales or Partnership" },
+            ]}
+            value={queue}
+            onChange={(value) => set("side", value === "unclear" ? "unclear" : null)}
+          />
+        )}
         <SearchInput
           value={q}
           onChange={(value) => set("q", value || null)}
@@ -148,7 +189,7 @@ export default function LeadInboxPage() {
         ) : !items.length ? (
           <EmptyState
             icon={Inbox}
-            title={q || company || designation || from || to ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
+            title={partner && status === "pending" && !q ? "No partnership leads waiting" : q || company || designation || from || to ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
             description={
               status === "pending" && !q && !company && !designation
                 ? admin
@@ -167,14 +208,16 @@ export default function LeadInboxPage() {
         ) : (
           <ul className="divide-y divide-line-subtle overflow-hidden rounded-lg border border-line">
             {items.map((lead) => (
-              <LeadRow key={lead.id} lead={lead} now={now} canTriage={triage} on={(action) => void act(lead, action)} />
+              <LeadRow key={lead.id} lead={lead} now={now} canTriage={triage} partner={partner} on={(action) => void act(lead, action)} />
             ))}
           </ul>
         )}
       </div>
-      {open?.kind === "accept" ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "accept" && partner ? <PartnerAcceptDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "side" ? <SideDialog lead={open.lead as SidedLead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "accept" && !partner ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {open?.kind === "history" ? <LeadHistoryDialog lead={open.lead} onClose={() => setOpen(null)} /> : null}
-      {open?.kind === "reject" ? <RejectLeadDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "reject" ? <RejectLeadDialog word={partner ? "Not a fit" : "Reject"} lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {adding ? (
         <AddLeadDialog
           onClose={() => setAdding(false)}

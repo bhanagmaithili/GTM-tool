@@ -1,0 +1,42 @@
+{
+  "id": "annie-lead-side",
+  "title": "Choosing Sales or Partnership for a lead",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Each lead now carries a side and motion. Leads the qualifier could not place wait in the Unclear queue for you to choose.",
+  "learned": [
+    "The Unclear queue",
+    "Which side? and the motion",
+    "Could also be a partner"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Marketing inbound now has two views above the filters: Sales leads and Unclear. Unclear holds leads the qualifier could not place; the number is how many are waiting.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "On a waiting lead, Which side? (or Change side) opens a choice of Sales or Partnership and the motion: M1, M2 or M4 for Sales; M3 or M5 for Partnership. Pick and save. A Partnership lead leaves this inbox and goes to Partnerships; you can move it back until it is accepted.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "A Sales lead that could also be a partner shows Could also be a partner. It stays here; move it across on purpose if it is right. Everything is in the lead's History.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.32-lead-side",
+  "version": "v5.32-lead-side",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}

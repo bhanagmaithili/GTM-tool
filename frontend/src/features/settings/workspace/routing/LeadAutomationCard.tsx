@@ -3,17 +3,21 @@ import { Bot } from "lucide-react";
 import { useState } from "react";
 
 import { getGetLeadAutomationQueryKey, saveLeadAutomation, useGetLeadAutomation } from "@/shared/api/generated/intake/intake";
-import type { AutomationChange } from "@/shared/api/generated/model";
+import type { AutomationChange as GeneratedChange, AutomationView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { Input, Switch, toast } from "@/shared/ui";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+
+// The partnership switches (R24 part B) until the generated client is regenerated from the backend's OpenAPI.
+type AutomationChange = GeneratedChange & { partner_route_on?: boolean; partner_alert_on?: boolean };
+type PartnerSwitches = { partner_route_on?: boolean; partner_alert_on?: boolean };
 
 /** The lead automation switches (admins). Every one is off until an admin turns it on, and each needs its Studio agent set up first. */
 export function LeadAutomationCard() {
   const queryClient = useQueryClient();
   const query = useGetLeadAutomation({ query: { retry: false } });
   const [busy, setBusy] = useState(false);
-  const view = query.data;
+  const view = query.data as (AutomationView & PartnerSwitches) | undefined;
   if (!view) return null;
   const change = async (body: AutomationChange) => {
     setBusy(true);
@@ -43,6 +47,12 @@ export function LeadAutomationCard() {
       </SettingRow>
       <SettingRow label="Post new leads to the Marketing leads chat" description="Needs the Marketing leads space set up and enabled under Settings > Notifications. Tags the SDR the lead went to.">
         <Switch label="Post new leads to chat" checked={view.chat_post_on} disabled={busy} onChange={(on) => void change({ chat_post_on: on })} />
+      </SettingRow>
+      <SettingRow label="Route partnership leads to Partnerships" description="A lead the qualifier or a person puts on the Partnership side goes to the partner SDR set in Sourcing settings, with no rotation, and the Partner Leads chat post tags them. Sales leads keep the territory rotation. Off: partnership leads wait in the Partnerships inbox for a person.">
+        <Switch label="Route partnership leads to Partnerships" checked={Boolean(view.partner_route_on)} disabled={busy} onChange={(on) => void change({ partner_route_on: on })} />
+      </SettingRow>
+      <SettingRow label="24-hour alert for partnership leads" description="Once, when no one has accepted, rejected or moved a partnership lead in 24 hours. Needs the Partnership leads space set up and enabled under Settings > Notifications; until then the lead only shows a Late tag in the inbox.">
+        <Switch label="24-hour alert for partnership leads" checked={Boolean(view.partner_alert_on)} disabled={busy} onChange={(on) => void change({ partner_alert_on: on })} />
       </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">

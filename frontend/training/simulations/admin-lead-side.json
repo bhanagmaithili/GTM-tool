@@ -1,0 +1,41 @@
+{
+  "id": "admin-lead-side",
+  "title": "Partnership leads in Marketing inbound",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Marketing leads now have a side, Sales or Partnership, with a motion. Two switches in Lead routing and one chat setting control what happens to partnership leads.",
+  "learned": [
+    "Where the two partnership switches are",
+    "Who the 24-hour alert tags"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings, Lead routing, Lead automation has two new switches, both off: Route partnership leads to Partnerships (they go to the partner SDR from Sourcing settings, no rotation) and 24-hour alert for partnership leads. Turn them on when you are ready.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Under Notifications, Chat spaces, the new Partnership leads space takes its webhook and, in Edit, the people tagged in the 24-hour alert. Until the space is set up and on, nothing posts and the lead only shows a Late tag in the Partnerships inbox.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "In Marketing inbound, every lead shows its side and motion, for example Partnership, M3 SI partners. You can move a waiting lead between sides with Change side, and every move is in its History.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.32-lead-side",
+  "version": "v5.32-lead-side",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}
