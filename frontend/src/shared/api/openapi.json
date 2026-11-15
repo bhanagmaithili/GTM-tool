@@ -10959,6 +10959,37 @@
         "title": "CommitteeRole",
         "type": "object"
       },
+      "Company": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "maxLength": 253,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed to match a watched account; without it the event waits in triage.",
+            "title": "Domain"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "Company",
+        "type": "object"
+      },
       "CompanyCard": {
         "properties": {
           "account": {
@@ -25476,6 +25507,11 @@
             "title": "Longtail Every Days",
             "type": "integer"
           },
+          "marketing_signals_enabled": {
+            "default": false,
+            "title": "Marketing Signals Enabled",
+            "type": "boolean"
+          },
           "min_gap_active": {
             "title": "Min Gap Active",
             "type": "integer"
@@ -25612,6 +25648,17 @@
               }
             ],
             "title": "Longtail Every Days"
+          },
+          "marketing_signals_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketing Signals Enabled"
           },
           "min_gap_active": {
             "anyOf": [
@@ -29727,6 +29774,24 @@
         "title": "MarketingAttribution",
         "type": "object"
       },
+      "MarketingBatch": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingEvent"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "MarketingBatch",
+        "type": "object"
+      },
       "MarketingDeal": {
         "properties": {
           "account": {
@@ -29833,6 +29898,286 @@
           "events"
         ],
         "title": "MarketingDeal",
+        "type": "object"
+      },
+      "MarketingEvent": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset, form, page or event named.",
+            "title": "Asset"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "company": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "event_id": {
+            "description": "Unique per event from this sender: the idempotency key. A retry is counted once.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Event Id",
+            "type": "string"
+          },
+          "landing_page_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Same name as lead intake. Falls back to `url`.",
+            "title": "Landing Page Url"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The inbound lead this came from, if any.",
+            "title": "Lead Id"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it happened. Defaults to now.",
+            "title": "Occurred At"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "default": "other",
+            "description": "website, linkedin_ads, google_ads, email, event, webinar, other.",
+            "maxLength": 32,
+            "title": "Source",
+            "type": "string"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "enum": [
+                  "weak",
+                  "medium",
+                  "strong"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults by type: form strong, event medium, ad weak, reply medium, page medium (strong for pricing, demo, contact).",
+            "title": "Strength"
+          },
+          "type": {
+            "enum": [
+              "lead_form_filled",
+              "event_attended",
+              "ad_engagement",
+              "newsletter_reply",
+              "high_intent_page_visit"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "utm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Utm"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nested form, accepted for convenience. The flat utm_* fields below win when both are sent."
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_term": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Term"
+          },
+          "workspace": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "sales",
+              "partner"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "type"
+        ],
+        "title": "MarketingEvent",
+        "type": "object"
+      },
+      "MarketingResult": {
+        "properties": {
+          "disabled": {
+            "default": false,
+            "description": "The switch is off: nothing was stored.",
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "default": 0,
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "flagged": {
+            "default": 0,
+            "description": "Accounts made due for the next nightly check by a strong event.",
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "stored": {
+            "default": 0,
+            "title": "Stored",
+            "type": "integer"
+          },
+          "unmatched": {
+            "default": 0,
+            "description": "Stored, but not tied to a watched company: they wait in triage.",
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received"
+        ],
+        "title": "MarketingResult",
         "type": "object"
       },
       "MarketingSummary": {
@@ -38985,6 +39330,48 @@
           "group"
         ],
         "title": "PermissionInfo",
+        "type": "object"
+      },
+      "Person": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "Person",
         "type": "object"
       },
       "PersonAccess": {
@@ -61889,6 +62276,72 @@
         "title": "Usual",
         "type": "object"
       },
+      "Utm": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          }
+        },
+        "title": "Utm",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -79186,6 +79639,150 @@
           }
         },
         "summary": "Get Deal Intent Alert",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals": {
+      "get": {
+        "description": "What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only.",
+        "operationId": "list_marketing_signals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sales",
+                    "partner"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Marketing Signals",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Marketing Signals",
+        "tags": [
+          "intent"
+        ]
+      },
+      "post": {
+        "description": "For marketing tools, with an integration key in X-Beacon-Key: up to 100 engagement events, each kept once by its event_id.\n\nSwitched off by default (Intent settings): while off, nothing is stored and the answer says disabled. Creates no alert and tells no rep.",
+        "operationId": "receive_marketing_signals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Receive Marketing Signals",
         "tags": [
           "intent"
         ]

@@ -30,6 +30,10 @@ import type {
   HTTPValidationError,
   IntentOverview,
   IntentSettingsChange,
+  ListMarketingSignals200Item,
+  ListMarketingSignalsParams,
+  MarketingBatch,
+  MarketingResult,
   ResolveAlert,
   SnoozeAlert
 } from '.././model';
@@ -460,6 +464,188 @@ export function useGetDealIntentAlert<TData = Awaited<ReturnType<typeof getDealI
 
 
 /**
+ * What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only.
+ * @summary List Marketing Signals
+ */
+export const getListMarketingSignalsUrl = (params?: ListMarketingSignalsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intent/marketing-signals?${stringifiedParams}` : `/api/v2/intent/marketing-signals`
+}
+
+export const listMarketingSignals = async (params?: ListMarketingSignalsParams, options?: RequestInit): Promise<ListMarketingSignals200Item[]> => {
+  
+  return apiFetch<ListMarketingSignals200Item[]>(getListMarketingSignalsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListMarketingSignalsQueryKey = (params?: ListMarketingSignalsParams,) => {
+    return [
+    `/api/v2/intent/marketing-signals`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListMarketingSignalsQueryOptions = <TData = Awaited<ReturnType<typeof listMarketingSignals>>, TError = HTTPValidationError>(params?: ListMarketingSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMarketingSignalsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMarketingSignals>>> = ({ signal }) => listMarketingSignals(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMarketingSignalsQueryResult = NonNullable<Awaited<ReturnType<typeof listMarketingSignals>>>
+export type ListMarketingSignalsQueryError = HTTPValidationError
+
+
+export function useListMarketingSignals<TData = Awaited<ReturnType<typeof listMarketingSignals>>, TError = HTTPValidationError>(
+ params: undefined |  ListMarketingSignalsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingSignals>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingSignals<TData = Awaited<ReturnType<typeof listMarketingSignals>>, TError = HTTPValidationError>(
+ params?: ListMarketingSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingSignals>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingSignals<TData = Awaited<ReturnType<typeof listMarketingSignals>>, TError = HTTPValidationError>(
+ params?: ListMarketingSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Marketing Signals
+ */
+
+export function useListMarketingSignals<TData = Awaited<ReturnType<typeof listMarketingSignals>>, TError = HTTPValidationError>(
+ params?: ListMarketingSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMarketingSignalsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * For marketing tools, with an integration key in X-Beacon-Key: up to 100 engagement events, each kept once by its event_id.
+
+Switched off by default (Intent settings): while off, nothing is stored and the answer says disabled. Creates no alert and tells no rep.
+ * @summary Receive Marketing Signals
+ */
+export const getReceiveMarketingSignalsUrl = () => {
+
+
+  
+
+  return `/api/v2/intent/marketing-signals`
+}
+
+export const receiveMarketingSignals = async (marketingBatch: MarketingBatch, options?: RequestInit): Promise<MarketingResult> => {
+  
+  return apiFetch<MarketingResult>(getReceiveMarketingSignalsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      marketingBatch,)
+  }
+);}
+
+
+
+
+export const getReceiveMarketingSignalsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveMarketingSignals>>, TError,{data: MarketingBatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveMarketingSignals>>, TError,{data: MarketingBatch}, TContext> => {
+
+const mutationKey = ['receiveMarketingSignals'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveMarketingSignals>>, {data: MarketingBatch}> = (props) => {
+          const {data} = props ?? {};
+
+          return  receiveMarketingSignals(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveMarketingSignalsMutationResult = NonNullable<Awaited<ReturnType<typeof receiveMarketingSignals>>>
+    export type ReceiveMarketingSignalsMutationBody = MarketingBatch
+    export type ReceiveMarketingSignalsMutationError = HTTPValidationError
+
+    /**
+ * @summary Receive Marketing Signals
+ */
+export const useReceiveMarketingSignals = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveMarketingSignals>>, TError,{data: MarketingBatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof receiveMarketingSignals>>,
+        TError,
+        {data: MarketingBatch},
+        TContext
+      > => {
+
+      const mutationOptions = getReceiveMarketingSignalsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Intent Settings
  */
 export const getGetIntentSettingsUrl = () => {

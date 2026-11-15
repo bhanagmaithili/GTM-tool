@@ -13,6 +13,7 @@ export interface IntentSettings {
   enabled: boolean;
   hot_every_days: number;
   longtail_every_days: number;
+  marketing_signals_enabled?: boolean;
   min_gap_active: number;
   min_gap_other: number;
   nightly_cap: number;

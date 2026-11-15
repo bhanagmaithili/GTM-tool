@@ -11,6 +11,7 @@ import type { IntentSettingsChangeClientEveryDays } from './intentSettingsChange
 import type { IntentSettingsChangeEnabled } from './intentSettingsChangeEnabled';
 import type { IntentSettingsChangeHotEveryDays } from './intentSettingsChangeHotEveryDays';
 import type { IntentSettingsChangeLongtailEveryDays } from './intentSettingsChangeLongtailEveryDays';
+import type { IntentSettingsChangeMarketingSignalsEnabled } from './intentSettingsChangeMarketingSignalsEnabled';
 import type { IntentSettingsChangeMinGapActive } from './intentSettingsChangeMinGapActive';
 import type { IntentSettingsChangeMinGapOther } from './intentSettingsChangeMinGapOther';
 import type { IntentSettingsChangeNightlyCap } from './intentSettingsChangeNightlyCap';
@@ -26,6 +27,7 @@ export interface IntentSettingsChange {
   enabled?: IntentSettingsChangeEnabled;
   hot_every_days?: IntentSettingsChangeHotEveryDays;
   longtail_every_days?: IntentSettingsChangeLongtailEveryDays;
+  marketing_signals_enabled?: IntentSettingsChangeMarketingSignalsEnabled;
   min_gap_active?: IntentSettingsChangeMinGapActive;
   min_gap_other?: IntentSettingsChangeMinGapOther;
   nightly_cap?: IntentSettingsChangeNightlyCap;
