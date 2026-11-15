@@ -19,6 +19,8 @@ from gtm.platform import workspace
 _s = NotificationSendRecord
 # Partnerships' chat space (46.10). Its alerts go there and never to Sales' spaces; until it has a webhook, to the person only.
 PARTNER_SPACE = "partner_leads"
+# Marketing's own chat space (D8) has no row yet, so its alerts go to the person only and nothing posts. When the row exists (key below), its webhook is the only place they go; never Sales' or Partnerships' spaces.
+SPACES = {workspace.PARTNER: PARTNER_SPACE, workspace.MARKETING: "marketing_alerts"}
 
 
 def matches(rule: NotificationRuleRecord, details: dict[str, Any]) -> bool:
@@ -141,9 +143,9 @@ async def with_workspace(session: AsyncSession, details: dict[str, Any]) -> dict
     if found is None and details.get("deal_id"):
         found = await session.scalar(select(DealRecord.workspace).where(DealRecord.id == uuid.UUID(str(details["deal_id"]))).execution_options(**workspace.ALL_WORKSPACES))
     found = found or workspace.current(session)
-    if found != workspace.PARTNER:
+    if found not in SPACES:
         return {**details, "workspace": found}
-    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == PARTNER_SPACE, ChatSpaceRecord.enabled.is_(True)))
+    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == SPACES[found], ChatSpaceRecord.enabled.is_(True)))
     return {**details, "workspace": found, "chat_space_id": space.id if space is not None and notification_settings.webhook_of(space) else None}
 
 
