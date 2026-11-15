@@ -95,3 +95,26 @@ it("shows the error with its Reload button when the file is still missing after 
   expect(screen.getByText("This page hit an error")).toBeInTheDocument();
   expect(reload).not.toHaveBeenCalled();
 });
+
+function NoDefaultPage(): never {
+  throw new TypeError("Cannot read properties of undefined (reading 'default')");
+}
+
+it("treats a lazy page with no default export (its old chunk is gone) as an update, reloads once, and does not loop", () => {
+  window.sessionStorage.clear();
+  const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+  const view = render(
+    <ErrorBoundary variant="route" resetKey="/a">
+      <NoDefaultPage />
+    </ErrorBoundary>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Updating to the latest version");
+  expect(reload).toHaveBeenCalledTimes(1);
+  view.unmount();
+  render(
+    <ErrorBoundary variant="route" resetKey="/a">
+      <NoDefaultPage />
+    </ErrorBoundary>,
+  );
+  expect(reload).toHaveBeenCalledTimes(1); // the second failure inside the minute shows the error instead of reloading again
+});
