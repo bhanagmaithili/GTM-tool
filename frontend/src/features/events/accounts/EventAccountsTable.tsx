@@ -16,6 +16,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   const [group, setGroup] = useState<GroupKey | null>(null);
   const [importing, setImporting] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [ownRow, setOwnRow] = useState<{ id: string; group: GroupKey } | null>(null);
   const { data, isLoading, isError } = useListEventAccounts(eventId);
   const { data: team } = useListTeamMembers();
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
@@ -73,6 +74,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                 <th className="px-3 py-2">In the CRM</th>
                 <th className="px-3 py-2">AE</th>
                 <th className="px-3 py-2">SDR</th>
+                <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -114,6 +116,13 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                       )}
                     </td>
                   ))}
+                  <td className="px-3 py-2">
+                    {item.mine && item.matched && !data.can_edit ? (
+                      <Button variant="ghost" onClick={() => setOwnRow({ id: item.id, group: item.group })}>
+                        Start sequence
+                      </Button>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -121,6 +130,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
         </div>
       )}
       <ImportAccountsDialog eventId={eventId} open={importing} onClose={() => setImporting(false)} />
+      {ownRow ? <SequenceStartDialog eventId={eventId} group={ownRow.group} accountId={ownRow.id} open onClose={() => setOwnRow(null)} /> : null}
       {group ? <SequenceStartDialog eventId={eventId} group={group} open={starting} onClose={() => setStarting(false)} /> : null}
     </div>
   );

@@ -147,6 +147,8 @@ async def marketing_step(session: AsyncSession, actor: Actor, event_id: uuid.UUI
 async def decline(session: AsyncSession, actor: Actor, event_id: uuid.UUID, pass_id: uuid.UUID, note: str | None, now: datetime | None = None) -> P:
     at = now or utc_now_naive()
     item = await _pass(session, event_id, pass_id)
+    if not (actor.can("manage_event_accounts") or item.nominated_by == actor.user_id):
+        raise Forbidden("Only Marketing or the person who nominated this pass can decline it.")
     if item.state in ("declined", "confirmed_attending"):
         raise Conflict("This pass is already final.")
     item.state, item.updated_at = "declined", at
@@ -175,7 +177,7 @@ async def listing(session: AsyncSession, actor: Actor, event_id: uuid.UUID) -> P
     included = await included_for(session, event_id)
     used = sum(1 for i in items if i.state != "declined" and not i.sponsored)
     saved = await session.scalar(select(EventPassSuggestionRecord).where(EventPassSuggestionRecord.event_id == event_id, workspace.mine(EventPassSuggestionRecord.workspace, session)))
-    return PassList(event_id=event_id, included=included, used=used, left=max(0, included - used), items=out, suggestions=saved.suggestions if saved else [])
+    return PassList(event_id=event_id, included=included, used=used, left=max(0, included - used), items=out, can_nominate=actor.can("manage_event_accounts") or actor.can("work_event_leads"), can_arrange=actor.can("manage_event_accounts"), suggestions=saved.suggestions if saved else [])
 
 
 
