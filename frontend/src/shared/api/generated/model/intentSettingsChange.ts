@@ -15,6 +15,8 @@ import type { IntentSettingsChangeMarketingSignalsEnabled } from './intentSettin
 import type { IntentSettingsChangeMinGapActive } from './intentSettingsChangeMinGapActive';
 import type { IntentSettingsChangeMinGapOther } from './intentSettingsChangeMinGapOther';
 import type { IntentSettingsChangeNightlyCap } from './intentSettingsChangeNightlyCap';
+import type { IntentSettingsChangePartnerIntentEnabled } from './intentSettingsChangePartnerIntentEnabled';
+import type { IntentSettingsChangePartnerNightlyCap } from './intentSettingsChangePartnerNightlyCap';
 import type { IntentSettingsChangeRunTime } from './intentSettingsChangeRunTime';
 import type { IntentSettingsChangeTimezone } from './intentSettingsChangeTimezone';
 import type { IntentSettingsChangeWarmEveryDays } from './intentSettingsChangeWarmEveryDays';
@@ -31,6 +33,8 @@ export interface IntentSettingsChange {
   min_gap_active?: IntentSettingsChangeMinGapActive;
   min_gap_other?: IntentSettingsChangeMinGapOther;
   nightly_cap?: IntentSettingsChangeNightlyCap;
+  partner_intent_enabled?: IntentSettingsChangePartnerIntentEnabled;
+  partner_nightly_cap?: IntentSettingsChangePartnerNightlyCap;
   run_time?: IntentSettingsChangeRunTime;
   timezone?: IntentSettingsChangeTimezone;
   warm_every_days?: IntentSettingsChangeWarmEveryDays;

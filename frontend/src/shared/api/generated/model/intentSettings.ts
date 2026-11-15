@@ -17,6 +17,8 @@ export interface IntentSettings {
   min_gap_active: number;
   min_gap_other: number;
   nightly_cap: number;
+  partner_intent_enabled?: boolean;
+  partner_nightly_cap?: number;
   run_time: string;
   timezone: string;
   warm_every_days: number;

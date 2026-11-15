@@ -30180,6 +30180,16 @@
             "title": "Nightly Cap",
             "type": "integer"
           },
+          "partner_intent_enabled": {
+            "default": false,
+            "title": "Partner Intent Enabled",
+            "type": "boolean"
+          },
+          "partner_nightly_cap": {
+            "default": 40,
+            "title": "Partner Nightly Cap",
+            "type": "integer"
+          },
           "run_time": {
             "title": "Run Time",
             "type": "string"
@@ -30354,6 +30364,30 @@
               }
             ],
             "title": "Nightly Cap"
+          },
+          "partner_intent_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Intent Enabled"
+          },
+          "partner_nightly_cap": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Nightly Cap"
           },
           "run_time": {
             "anyOf": [
@@ -91942,6 +91976,42 @@
           }
         },
         "summary": "Receive Marketing Signals",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/partner-preview": {
+      "get": {
+        "description": "Dry run for switching partner intent on: which Partnerships accounts would be checked, in which segment, and which rows move out of Sales. Writes nothing.",
+        "operationId": "partner_intent_preview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Partner Intent Preview",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Partner Intent Preview",
         "tags": [
           "intent"
         ]
