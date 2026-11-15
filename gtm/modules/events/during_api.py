@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from gtm.modules.events import during_agents as agents
@@ -17,6 +17,7 @@ from gtm.modules.events.during_schemas import (
 from gtm.modules.events.models import EventRecord
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform import workspace
 from gtm.platform.errors import Forbidden
 from gtm.platform.types import utc_now_naive
 
@@ -63,6 +64,15 @@ async def capture_event_lead(event_id: uuid.UUID, body: CaptureIn, session: DbSe
 async def event_leads(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, day: date | None = None) -> list[EventLead]:
     _works(actor)
     return await debrief.leads_of(session, await capture.get_event(session, event_id), day)
+
+
+@router.get("/{event_id}/captured-leads", response_model=list[EventLead])
+async def captured_leads(event_id: uuid.UUID, request: Request, session: DbSession, _actor: CurrentActor) -> list[EventLead]:
+    """The event page's Leads tab: every lead captured at this event, read-only. Open to signed-in people like the other event reads; never to the Partnerships workspace."""
+    if (request.headers.get(workspace.HEADER) or "").strip().lower() == "partner":
+        raise Forbidden("Event leads belong to the Sales workspace.")
+    workspace.scope(session, "sales")
+    return await debrief.leads_of(session, await capture.get_event(session, event_id))
 
 
 @router.post("/{event_id}/leads/{lead_id}/touches", status_code=204)
