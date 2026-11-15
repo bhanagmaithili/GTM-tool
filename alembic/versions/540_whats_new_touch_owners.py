@@ -1,7 +1,7 @@
 """What's new: calls, emails and LinkedIn touches count only on accounts you currently own (Rakesh, 15 Nov).
 
-Revision ID: 531
-Revises: 530
+Revision ID: 540
+Revises: 539
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "531"
-down_revision = "530"
+revision = "540"
+down_revision = "539"
 branch_labels = None
 depends_on = None
 
