@@ -1,7 +1,7 @@
 """Check email domains with AI before flagging (R25, 15 Nov 2026): the answers table, the email.domain_fit slot (off), and a What's new row.
 
-Revision ID: 522
-Revises: 520
+Revision ID: 533
+Revises: 532
 Create Date: 2026-11-15
 
 Build: re-parent in landing order (another branch takes 521; this one was cut on 520).
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "522"
-down_revision = "520"
+revision = "533"
+down_revision = "532"
 branch_labels = None
 depends_on = None
 
