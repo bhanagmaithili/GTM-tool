@@ -106,10 +106,11 @@ describe("shell navigation", () => {
 describe("the Marketing menu", () => {
   it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
     const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing", "/marketing/inbound", "/training"]);
+    expect(items.map((item) => item.to)).toEqual(["/marketing", "/marketing/inbound", "/events", "/training"]);
     expect(isActive(items[0], "/marketing")).toBe(true);
     expect(isActive(items[0], "/marketing/inbound")).toBe(false);
     expect(isActive(items[1], "/marketing/inbound")).toBe(true);
+    expect(isActive(items[2], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
   });
 });
 

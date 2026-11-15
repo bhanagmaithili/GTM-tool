@@ -151,6 +151,8 @@ export const MARKETING_NAV: NavGroup[] = [
     items: [
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
+      // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
+      { label: "Events", icon: CalendarRange, to: "/events" },
     ],
   },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
