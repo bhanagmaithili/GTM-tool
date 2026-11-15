@@ -169,7 +169,24 @@ class _QueuedSession:
         return _Result(self._results.pop(0))
 
 
-async def test_email_counts_attribute_instantly_and_replies_per_rep():
+class _EveryRepOwnsIt:
+    """Stands in for the current-owner reader: whoever did it counts (the rule itself is tested in tests/gtm/test_gtm_legacy_touch_owners.py)."""
+
+    def credit(self, rep, _contact_id, _deal_id):
+        from gtm.platform.ownership import Credit
+
+        return Credit(rep, True, "")
+
+
+@pytest.fixture
+def owns_everything(monkeypatch):
+    async def owners_of(_session):
+        return _EveryRepOwnsIt()
+
+    monkeypatch.setattr(pm, "owners_of", owners_of)
+
+
+async def test_email_counts_attribute_instantly_and_replies_per_rep(owns_everything):
     period = pm.Period(start=T0 - timedelta(days=1), end=T0 + timedelta(days=1), granularity="week", label="w")
     rows = [
         _email(source="instantly", email_from="a.k@beaconli.com", email_message_id="<i1>"),
@@ -224,20 +241,24 @@ async def test_team_report_uses_grouped_counts_for_every_rep(monkeypatch):
     assert (jacob.emails_sent_manual, jacob.emails_sent_instantly, jacob.calls_made) == (0, 0, 5)
 
 
-async def test_team_numbers_are_three_grouped_queries_not_six_per_rep():
+async def test_team_numbers_are_one_grouped_pass_not_six_queries_per_rep(owns_everything):
     period = pm.Period(start=T0, end=T0 + timedelta(days=7), granularity="custom", label="w")
     statements = []
+    row = SimpleNamespace(id=uuid4(), created_by_id=ANNIE, contact_id=None, deal_id=None, created_at=T0, unit="u1", is_call=True, connected=True, is_dial=True, is_linkedin=True, is_liw=True)
 
     class _Recording:
+        info: dict = {}
+
         async def execute(self, stmt):
             statements.append(stmt)
-            return _Result([(ANNIE, 4)])
+            return _Result([row])
 
-    out = await pm.rep_activity_counts(_Recording(), period, [ANNIE, JACOB])
+    session = _Recording()
+    session.info = {}
+    out = await pm.rep_activity_counts(session, period, [ANNIE, JACOB])
 
-    assert len(statements) == 3
-    assert all("group by activities.created_by_id" in _sql(stmt) for stmt in statements)
-    assert out[ANNIE] == {"calls_made": 4, "calls_connected": 4, "linkedin_touches": 4}
+    assert len(statements) == 1  # one read for every rep and every figure
+    assert out[ANNIE] == {"calls_made": 1, "calls_connected": 1, "linkedin_touches": 1}
     assert out[JACOB] == {"calls_made": 0, "calls_connected": 0, "linkedin_touches": 0}
 
 

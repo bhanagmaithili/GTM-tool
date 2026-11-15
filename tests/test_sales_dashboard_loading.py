@@ -26,7 +26,7 @@ from app.core.analytics_defaults import build_default_analytics_settings
 from app.services.deal_stages import DEFAULT_DEAL_STAGE_SETTINGS
 
 REP_A, REP_B = uuid4(), uuid4()
-DEAL_B, CONTACT_A = uuid4(), uuid4()
+DEAL_B, CONTACT_A, COMPANY = uuid4(), uuid4(), uuid4()
 
 
 def _sql(stmt) -> str:
@@ -54,6 +54,7 @@ class _DashboardSession:
     def __init__(self, activity_rows):
         self.activity_rows = activity_rows
         self.statements: list[str] = []
+        self.info: dict = {}
 
     async def execute(self, stmt, *_args, **_kwargs):
         sql = _sql(stmt)
@@ -66,6 +67,11 @@ class _DashboardSession:
             ])
         if "user_aliases" in sql:
             return _Result([])
+        # Who owns what now (the current-owner rule): the contact's account is rep B's.
+        if "from companies" in sql and "companies.sdr_id" in select_list:
+            return _Result([SimpleNamespace(id=COMPANY, assigned_to_id=REP_B, sdr_id=None)])
+        if "from contacts" in sql and "contacts.company_id" in select_list and "assigned_to_id" not in select_list and "region" not in select_list:
+            return _Result([SimpleNamespace(id=CONTACT_A, company_id=COMPANY)])
         if "activities.call_id" in select_list and "from activities" in sql:
             return _Result(self.activity_rows)
         if "from deals" in sql and "deals.id in" in sql and "deals.assigned_to_id" in select_list:
@@ -139,7 +145,8 @@ async def test_dashboard_reads_no_activity_bodies_payloads_or_whole_tables():
         and "where" not in sql
     ]
     assert unscoped == []
-    assert not any(sql.startswith("select contacts.id, contacts.company_id \nfrom contacts") for sql in session.statements)
+    # The current-owner reader (touch_credit) reads who owns what once per request: one pass over contacts, never one per activity.
+    assert sum(sql.startswith("select contacts.id, contacts.company_id \nfrom contacts") for sql in session.statements) <= 1
 
 
 async def test_geography_and_explicit_range_paths_run():
