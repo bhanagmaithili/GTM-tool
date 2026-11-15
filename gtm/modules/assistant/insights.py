@@ -117,8 +117,9 @@ class LibraryParams(BaseModel):
 
 
 async def search_library(ctx: ToolContext, p: LibraryParams) -> Any:
-    if workspace.current(ctx.session) == workspace.PARTNER:
-        return {"items": [], "note": "Partnerships has no library of its own yet, and the Data room is Sales collateral. Say so, and don't offer Sales material as Partnerships'."}
+    if workspace.current(ctx.session) != workspace.SALES:
+        here = workspace.LABELS.get(workspace.current(ctx.session), "This workspace")
+        return {"items": [], "note": f"{here} has no library of its own yet, and the Data room is Sales collateral. Say so, and don't offer Sales material as {here}'s."}
     stage = (await lookup.stages(ctx.session, [p.stage]) or [None])[0] if p.stage else None
     items = await library.search(ctx.session, query=p.query, stage=stage, for_customer=p.for_customer, limit=p.limit)
     labels = {option.value: option.label for option in await library.categories(ctx.session)}

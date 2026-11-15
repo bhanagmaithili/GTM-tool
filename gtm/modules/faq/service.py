@@ -215,8 +215,8 @@ async def ask(session: AsyncSession, actor: Actor, body: FaqAsk, now: datetime) 
 
 async def for_generation(session: AsyncSession, of: str, query: str | None) -> list[dict[str, str]]:
     """Up to five approved FAQs that share words with this message or step, for the agent to adapt. Never raises: a FAQ problem must not stop a draft."""
-    if not (query or "").strip():
-        return []
+    if not (query or "").strip() or of not in (workspace.SALES, workspace.PARTNER):
+        return []  # Marketing has no FAQs of its own yet, and never borrows Sales' (D4)
     try:
         rows = (await session.execute(select(_f.id, _f.question, _f.answer, _f.product_area, _f.motion, _f.persona).where(_f.status == "approved", _f.workspace.in_([of, BOTH])))).all()
         return words.pick([(str(i), question, answer, " ".join(t for t in (area, motion, persona) if t)) for i, question, answer, area, motion, persona in rows], query)

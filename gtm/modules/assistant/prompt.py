@@ -122,6 +122,11 @@ PARTNER_NOTE = (
     "The team target is $1.18M new ARR from 32 deals, shown by get_attainment. Don't present Sales stages, quota or collateral as Partnerships'."
 )
 
+MARKETING_NOTE = (
+    "They're working in the Marketing workspace: it owns programs, not contacts, deals or a pipeline, and has no library, FAQs or target of its own yet. "
+    "Sales and Partnerships are read-only to them. Don't present Sales stages, quota or collateral as Marketing's."
+)
+
 
 def note(*, name: str, role: str, now: datetime, tz: str, page: dict[str, Any] | None, playbook: str | None, standing: str | None = None) -> str:
     """The facts for this turn: when, who, where they stand (the first turn), where they are, and what the chosen starter asks for."""
@@ -130,6 +135,8 @@ def note(*, name: str, role: str, now: datetime, tz: str, page: dict[str, Any] |
         lines.append(standing)
     if workspace.current() == workspace.PARTNER:
         lines.append(PARTNER_NOTE)
+    elif workspace.current() == workspace.MARKETING:
+        lines.append(MARKETING_NOTE)
     if page and page.get("type") == "call" and page.get("id"):
         lines.append(f"They're looking at a recorded call ({page.get('label') or 'a call'}), call id {page['id']}: \"this call\" means it; read it with get_call.")
     elif page and page.get("type") in PAGES and page.get("id"):
