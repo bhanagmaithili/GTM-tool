@@ -215,3 +215,9 @@ class EventParticipationRecord(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=True)
     rejected: Mapped[bool] = mapped_column(Boolean, default=False)
     captured_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Who the sweep saw take part (P2, all optional: a company-level row has none). The first person is in the columns, everyone in ``people``.
+    person_name: Mapped[str | None] = mapped_column(String)
+    title: Mapped[str | None] = mapped_column(String)
+    persona: Mapped[str | None] = mapped_column(String)
+    motion: Mapped[str | None] = mapped_column(String(8))
+    people: Mapped[list | None] = mapped_column(JSONB)

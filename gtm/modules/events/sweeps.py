@@ -10,7 +10,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -151,13 +151,20 @@ async def _apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, 
         confirmed = not (item.get("matched_on") == "name" and is_short_name(item.get("company") or item.get("matched_text")))
         url = item.get("source_url")
         source_url = url if isinstance(url, str) and url.startswith(("http://", "https://")) else None
+        people = people_of(item)
         inserted = await session.execute(
             insert(EventParticipationRecord).values(
                 id=uuid.uuid4(), event_id=event.id, company_id=company_id, deal_id=deal.id if deal else (watch.deal_id if watch else None), edition_year=year, role=role, event_date=str(item.get("event_date") or "") or None,
-                source_url=source_url, matched_on=item.get("matched_on"), matched_text=item.get("matched_text"), confirmed=confirmed, captured_at=now,
+                source_url=source_url, matched_on=item.get("matched_on"), matched_text=item.get("matched_text"), confirmed=confirmed, captured_at=now, **_person_columns(people),
             ).on_conflict_do_nothing(index_elements=["event_id", "company_id", "edition_year", "role"])
         )  # fmt: skip
         if not inserted.rowcount:
+            # A later sweep that now names people adds them to the row it found before, once; nothing else about the row changes.
+            if people:
+                await session.execute(update(EventParticipationRecord).where(
+                    EventParticipationRecord.event_id == event.id, EventParticipationRecord.company_id == company_id, EventParticipationRecord.edition_year == year,
+                    EventParticipationRecord.role == role, EventParticipationRecord.person_name.is_(None),
+                ).values(**_person_columns(people)))  # fmt: skip
             continue
         tally["new"] += 1
         if not confirmed:
@@ -165,6 +172,21 @@ async def _apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, 
         elif announce(session, event, role, year, source_url, watch, today, now):
             tally["triggers"] += 1
     return tally
+
+
+def people_of(item: dict[str, Any]) -> list[dict[str, str | None]]:
+    """The people a sweep named for one company, as [{name, title}]. Missing, or not a list of objects with a name: none, as before people were sent."""
+    raw = item.get("people")
+    found: list[dict[str, str | None]] = []
+    for person in raw if isinstance(raw, list) else []:
+        name = str(person.get("name") or "").strip() if isinstance(person, dict) else ""
+        if name:
+            found.append({"name": name, "title": str(person.get("title") or "").strip() or None})
+    return found
+
+
+def _person_columns(people: list[dict[str, str | None]]) -> dict[str, Any]:
+    return {"person_name": people[0]["name"], "title": people[0]["title"], "people": people} if people else {}
 
 
 def _uuid(value: Any) -> uuid.UUID | None:

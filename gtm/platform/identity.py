@@ -71,6 +71,8 @@ PERMISSIONS: tuple[Permission, ...] = (
                "Marketing", ("ae", "sdr", "marketing", "marketing_head")),
     Permission("manage_event_logistics", "Run event logistics", "Add and change an event's travellers, booth checklist, goodies inventory, shipments, promotion and on-site tests. Everyone can read them.", "Events",
                ("marketing", "marketing_head")),
+    Permission("manage_event_accounts", "Run event account lists", "Import an account list onto an event, set who owns each company, start a sequence for a group and run the booth schedule.", "Events",
+               ("ae", "sdr", "marketing", "marketing_head")),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
     Permission("work_event_leads", "Capture and debrief event leads", "Use the booth phone screen, the expected-guests list and the end-of-day debrief for event leads.", "Marketing",
                ("ae", "sdr", "marketing", "marketing_head")),
