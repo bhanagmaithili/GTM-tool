@@ -26,6 +26,7 @@ import type { AccountDetailIntentScore } from './accountDetailIntentScore';
 import type { AccountDetailJourneyStage } from './accountDetailJourneyStage';
 import type { AccountDetailLastTouchAt } from './accountDetailLastTouchAt';
 import type { AccountDetailLeadOrigin } from './accountDetailLeadOrigin';
+import type { AccountDetailMarketingAttribution } from './accountDetailMarketingAttribution';
 import type { AccountDetailMarketingChannel } from './accountDetailMarketingChannel';
 import type { AccountDetailMarketingOwner } from './accountDetailMarketingOwner';
 import type { AccountDetailMarketingSdr } from './accountDetailMarketingSdr';
@@ -88,6 +89,8 @@ export interface AccountDetail {
   /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */
   last_touch_at: AccountDetailLastTouchAt;
   lead_origin: AccountDetailLeadOrigin;
+  /** Campaign, asset and UTM fields of the first lead that brought it in. */
+  marketing_attribution?: AccountDetailMarketingAttribution;
   /** The marketing channel it came from, as stored: a key, or key:option. */
   marketing_channel: AccountDetailMarketingChannel;
   /** A shared account's marketing AE (owner and sdr are its sourcing pair here). */

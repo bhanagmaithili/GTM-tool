@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from sqlalchemy import Boolean, Numeric, String, column, table
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from gtm.platform import workspace
 
 companies = table(
@@ -12,6 +12,8 @@ companies = table(
     column("assigned_to_id", UUID), column("events", ARRAY(String)),
     # A shared account: a regular account that is also in Marketing Inbound, with its own marketing AE and SDR.
     column("marketing_shared_at"), column("marketing_ae_id", UUID), column("marketing_sdr_id", UUID),
+    # First-touch UTM fields and campaign/asset, as the lead came in (null until a sender sends them).
+    column("marketing_attribution", JSONB),
 )  # fmt: skip
 contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("lead_origin", String), column("marketing_added_at"), column("created_at"))
 deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))

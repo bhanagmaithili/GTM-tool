@@ -10,6 +10,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { Beacon, Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
+import { AttributionTable } from "./AttributionTable";
 import { ChannelTable } from "./ChannelTable";
 import { LeadFunnel } from "./LeadFunnel";
 import { MarketingDrill, type Drill } from "./MarketingDrill";
@@ -94,6 +95,7 @@ export function MarketingPage() {
                 }
               />
             </div>
+            <AttributionTable days={range.days} />
           </>
         )}
       </div>

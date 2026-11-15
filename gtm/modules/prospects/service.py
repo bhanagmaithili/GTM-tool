@@ -131,6 +131,7 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "events": list(p.events or []),
         "lead_origin": p.lead_origin,
         "marketing_channel": p.marketing_channel,
+        "marketing_attribution": p.marketing_attribution or None,
         "domain_mismatch": mismatch,
         "last_touch_at": touched,
         "next_followup_at": p.next_followup_at,

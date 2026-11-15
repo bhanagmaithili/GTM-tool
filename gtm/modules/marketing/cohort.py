@@ -14,10 +14,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -43,6 +43,7 @@ class Lead:
     demo_done: bool
     won: bool
     shared: bool = False
+    attribution: dict = field(default_factory=dict)
 
     @property
     def assigned(self) -> bool:
@@ -122,7 +123,7 @@ async def leads(session: AsyncSession, days: int) -> list[Lead]:
         exists().where(r.c.company_id == c.c.id, r.c.status == "sent"),
         # At least this far: a deal opened straight at Demo done still had its demo scheduled.
         _reached("demo_scheduled", "demo_done", "closed_won"), _reached("demo_done", "closed_won"), _reached("closed_won"),
-        ~func.coalesce(marketing_only(), False),
+        ~func.coalesce(marketing_only(), False), func.coalesce(c.c.marketing_attribution, text("'{}'::jsonb")),
     ).where(or_(marketing_only(), c.c.marketing_shared_at.is_not(None)), c.c.deleted_at.is_(None))  # fmt: skip
     if (cutoff := since(days)) is not None:
         stmt = stmt.where(start >= cutoff)

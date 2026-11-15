@@ -5,12 +5,32 @@ import uuid
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from gtm.modules.intake.attribution import ATTRIBUTION_KEYS, LIMIT, URL_LIMIT, normalise
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
 Status = Literal["pending", "marketing_lead", "converted", "not_a_fit", "accepted", "rejected", "duplicate", "test"]
+
+
+class Attribution(BaseModel):
+    """Where a lead came from. Every field is optional text."""
+
+    campaign: str | None = Field(None, max_length=LIMIT, description="The campaign's human name.")
+    asset: str | None = Field(None, max_length=LIMIT, description="The content piece, form or ad.")
+    utm_source: str | None = Field(None, max_length=LIMIT)
+    utm_medium: str | None = Field(None, max_length=LIMIT)
+    utm_campaign: str | None = Field(None, max_length=LIMIT)
+    utm_content: str | None = Field(None, max_length=LIMIT)
+    utm_term: str | None = Field(None, max_length=LIMIT)
+    landing_page_url: str | None = Field(None, max_length=URL_LIMIT, description="The page the person landed on; missing utm_* fields are read from its query string.")
+
+    @field_validator(*ATTRIBUTION_KEYS, mode="before")
+    @classmethod
+    def _never_rejects(cls, value: object, info: ValidationInfo) -> str | None:
+        """Too long, odd or not text: kept tidied and cut, never a rejected lead."""
+        return normalise({info.field_name: value}).get(info.field_name)
 
 
 class LeadIn(BaseModel):
@@ -32,6 +52,20 @@ class LeadIn(BaseModel):
     form: str | None = Field(None, max_length=200, description="Which form, campaign or event it came from.")
     external_id: str | None = Field(None, max_length=200, description="The sender's id for the submission, so a retry isn't counted twice.")
     channel: str | None = Field(None, max_length=160, description="A marketing source to file it under instead of the key's.")
+    campaign: str | None = Field(None, max_length=LIMIT, description="Attribution: the campaign's human name.")
+    asset: str | None = Field(None, max_length=LIMIT, description="Attribution: the content piece, form or ad.")
+    utm_source: str | None = Field(None, max_length=LIMIT, description="Attribution: utm_source (kept lower-case).")
+    utm_medium: str | None = Field(None, max_length=LIMIT, description="Attribution: utm_medium (kept lower-case).")
+    utm_campaign: str | None = Field(None, max_length=LIMIT, description="Attribution: utm_campaign (kept lower-case).")
+    utm_content: str | None = Field(None, max_length=LIMIT, description="Attribution: utm_content.")
+    utm_term: str | None = Field(None, max_length=LIMIT, description="Attribution: utm_term.")
+    landing_page_url: str | None = Field(None, max_length=URL_LIMIT, description="Attribution: the landing page; missing utm_* fields are read from its query string.")
+
+    @field_validator(*ATTRIBUTION_KEYS, mode="before")
+    @classmethod
+    def _never_rejects(cls, value: object, info: ValidationInfo) -> str | None:
+        """Too long, odd or not text: kept tidied and cut, never a rejected lead."""
+        return normalise({info.field_name: value}).get(info.field_name)
 
 
 class LeadBatch(BaseModel):
@@ -76,6 +110,7 @@ class InboundLead(BaseModel):
     phone: str | None
     country: str | None
     linkedin_url: str | None = Field(None, description="The person's LinkedIn profile, when the sender gave it.")
+    attribution: Attribution | None = Field(None, description="Campaign, asset and UTM fields, when the sender gave them.")
     message: str | None
     status: Status
     reason: str | None
@@ -179,6 +214,7 @@ class ImportRequest(BaseModel):
     form: str = Field(min_length=1, max_length=200, description="The event or list's name.")
     channel: str | None = Field(None, max_length=160, description="Defaults to Events, under this list's name.")
     rows: list[LeadIn] = Field(min_length=1, max_length=2000)
+    attribution: Attribution | None = Field(None, description="List-level attribution, used for rows that don't carry the value.")
 
 
 class AddLeadResult(BaseModel):

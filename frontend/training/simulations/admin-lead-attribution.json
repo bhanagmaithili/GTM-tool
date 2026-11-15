@@ -1,0 +1,32 @@
+{
+  "id": "admin-lead-attribution",
+  "title": "Lead attribution on the Marketing dashboard",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.31-attrib",
+  "version": "v5.31-attrib",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "A Lead attribution card shows which UTM source, medium, campaign or content brings demos and wins.",
+  "learned": [
+    "Where lead attribution is",
+    "What Not tracked means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "The Marketing dashboard under Insights has a new Lead attribution card under the channel table. Pick Source, Medium, Campaign or Content to see how many leads each UTM value brought, and how many were assigned, touched, reached a demo or were won. Leads that came in without UTM fields sit in a Not tracked row, so the totals match the funnel above. Until senders add UTM fields to their forms and imports, everything reads Not tracked. Nothing else changed.",
+      "action": "next"
+    }
+  ]
+}

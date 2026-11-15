@@ -21,7 +21,8 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
 const view = (fields: Partial<EnrichmentSettings> = {}): EnrichmentSettings => ({
   order: { phone: ["moltsets", "apollo"], email: ["moltsets", "apollo"], linkedin_url: ["moltsets", "apollo"] }, phone_token_floor: 10, records_per_hour: 1000, alert_emails: [],
   phone_tokens_left: 92, phone_tokens_last: 92, phone_tokens_at: null, phone_tokens_source: "studio", phone_tokens_set_by: null, phone_tokens_stale: false, tokens_stale_hours: 24,
-  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true }, ...fields,
+  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true },
+  provider_alerts_on: false, moltsets_low_at: 30, exa_low_at: 50, no_success_runs: 5, exa_credits_left: null, ...fields,
 });
 
 describe("Contact data providers card", () => {
@@ -100,5 +101,25 @@ describe("Contact data providers card", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
     expect((api.put.mock.calls[1][0] as Record<string, unknown>).apollo_daily_alert).toBe(900);
+  });
+
+  it("shows the provider heads-ups OFF by default, and sends the switch and levels only when this person changed them", async () => {
+    api.data = view();
+    api.put.mockResolvedValue(view());
+    render(<ProviderSpendCard />);
+    expect(screen.getByTestId("provider-alerts-state").textContent).toBe("OFF");
+    expect((screen.getByLabelText("MoltSets low-balance level") as HTMLInputElement).value).toBe("30");
+    expect(screen.getByText(/has not reported an Exa count yet/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Also tell, when a provider fails/), { target: { value: "a@beacon.li" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const first = api.put.mock.calls[0][0] as Record<string, unknown>;
+    expect([first.provider_alerts_on, first.moltsets_low_at, first.exa_low_at, first.no_success_runs]).toEqual([undefined, undefined, undefined, undefined]);
+    fireEvent.click(screen.getByRole("switch", { name: "Provider heads-ups" }));
+    fireEvent.change(screen.getByLabelText("MoltSets low-balance level"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    const second = api.put.mock.calls[1][0] as Record<string, unknown>;
+    expect([second.provider_alerts_on, second.moltsets_low_at, second.exa_low_at]).toEqual([true, 40, undefined]);
   });
 });

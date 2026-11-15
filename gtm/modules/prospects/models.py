@@ -63,6 +63,7 @@ class ProspectRecord(Base):
 
     lead_origin: Mapped[str | None] = mapped_column(String)
     marketing_channel: Mapped[str | None] = mapped_column(String)
+    marketing_attribution: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # first touch's campaign / asset / UTM fields (migration 521)
     enrichment_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Where the row came from, kept beside the big enrichment blob so the list's "noise" rule needn't read the blob for every prospect (402).
     enrichment_source: Mapped[str | None] = mapped_column(Text, Computed("enrichment_data ->> 'source'", persisted=True))

@@ -59,6 +59,7 @@ class ProspectListItem(BaseModel):
     events: list[str]
     lead_origin: str | None
     marketing_channel: str | None = Field(description="The marketing channel they came from, as stored: a key, or key:option.")
+    marketing_attribution: dict[str, str] | None = Field(None, description="Campaign, asset and UTM fields of the lead they came from.")
     domain_mismatch: bool = Field(description="The email's domain isn't one of the account's: check the mapping.")
     campaign: ProspectCampaign | None = None
     last_touch_at: UtcDatetime | None

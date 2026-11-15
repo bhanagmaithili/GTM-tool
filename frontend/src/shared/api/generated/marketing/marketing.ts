@@ -20,11 +20,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  GetMarketingAttributionParams,
   GetMarketingSummaryParams,
   HTTPValidationError,
   ListMarketingAccountsParams,
   ListMarketingDealsParams,
   MarketingAccount,
+  MarketingAttribution,
   MarketingDeal,
   MarketingSummary
 } from '.././model';
@@ -132,6 +134,114 @@ export function useListMarketingAccounts<TData = Awaited<ReturnType<typeof listM
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListMarketingAccountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked.
+ * @summary Get Marketing Attribution
+ */
+export const getGetMarketingAttributionUrl = (params?: GetMarketingAttributionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/attribution?${stringifiedParams}` : `/api/v2/marketing/attribution`
+}
+
+export const getMarketingAttribution = async (params?: GetMarketingAttributionParams, options?: RequestInit): Promise<MarketingAttribution> => {
+  
+  return apiFetch<MarketingAttribution>(getGetMarketingAttributionUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMarketingAttributionQueryKey = (params?: GetMarketingAttributionParams,) => {
+    return [
+    `/api/v2/marketing/attribution`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetMarketingAttributionQueryOptions = <TData = Awaited<ReturnType<typeof getMarketingAttribution>>, TError = HTTPValidationError>(params?: GetMarketingAttributionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMarketingAttributionQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketingAttribution>>> = ({ signal }) => getMarketingAttribution(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMarketingAttributionQueryResult = NonNullable<Awaited<ReturnType<typeof getMarketingAttribution>>>
+export type GetMarketingAttributionQueryError = HTTPValidationError
+
+
+export function useGetMarketingAttribution<TData = Awaited<ReturnType<typeof getMarketingAttribution>>, TError = HTTPValidationError>(
+ params: undefined |  GetMarketingAttributionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketingAttribution>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketingAttribution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMarketingAttribution<TData = Awaited<ReturnType<typeof getMarketingAttribution>>, TError = HTTPValidationError>(
+ params?: GetMarketingAttributionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketingAttribution>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketingAttribution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMarketingAttribution<TData = Awaited<ReturnType<typeof getMarketingAttribution>>, TError = HTTPValidationError>(
+ params?: GetMarketingAttributionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Marketing Attribution
+ */
+
+export function useGetMarketingAttribution<TData = Awaited<ReturnType<typeof getMarketingAttribution>>, TError = HTTPValidationError>(
+ params?: GetMarketingAttributionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAttribution>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMarketingAttributionQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

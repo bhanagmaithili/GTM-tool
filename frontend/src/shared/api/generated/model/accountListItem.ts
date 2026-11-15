@@ -21,6 +21,7 @@ import type { AccountListItemIntentScore } from './accountListItemIntentScore';
 import type { AccountListItemJourneyStage } from './accountListItemJourneyStage';
 import type { AccountListItemLastTouchAt } from './accountListItemLastTouchAt';
 import type { AccountListItemLeadOrigin } from './accountListItemLeadOrigin';
+import type { AccountListItemMarketingAttribution } from './accountListItemMarketingAttribution';
 import type { AccountListItemMarketingChannel } from './accountListItemMarketingChannel';
 import type { AccountListItemOutreach } from './accountListItemOutreach';
 import type { AccountListItemOwner } from './accountListItemOwner';
@@ -64,6 +65,8 @@ export interface AccountListItem {
   /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */
   last_touch_at: AccountListItemLastTouchAt;
   lead_origin: AccountListItemLeadOrigin;
+  /** Campaign, asset and UTM fields of the first lead that brought it in. */
+  marketing_attribution?: AccountListItemMarketingAttribution;
   /** The marketing channel it came from, as stored: a key, or key:option. */
   marketing_channel: AccountListItemMarketingChannel;
   name: string;

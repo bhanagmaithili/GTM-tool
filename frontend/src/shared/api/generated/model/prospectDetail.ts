@@ -29,6 +29,7 @@ import type { ProspectDetailLeadOrigin } from './prospectDetailLeadOrigin';
 import type { ProspectDetailLinkedinStatus } from './prospectDetailLinkedinStatus';
 import type { ProspectDetailLinkedinUrl } from './prospectDetailLinkedinUrl';
 import type { ProspectDetailLocation } from './prospectDetailLocation';
+import type { ProspectDetailMarketingAttribution } from './prospectDetailMarketingAttribution';
 import type { ProspectDetailMarketingChannel } from './prospectDetailMarketingChannel';
 import type { ProspectDetailNeverEnrolled } from './prospectDetailNeverEnrolled';
 import type { ProspectDetailNextFollowupAt } from './prospectDetailNextFollowupAt';
@@ -108,6 +109,8 @@ export interface ProspectDetail {
   linkedin_status: ProspectDetailLinkedinStatus;
   linkedin_url: ProspectDetailLinkedinUrl;
   location: ProspectDetailLocation;
+  /** Campaign, asset and UTM fields of the lead they came from. */
+  marketing_attribution?: ProspectDetailMarketingAttribution;
   /** The marketing channel they came from, as stored: a key, or key:option. */
   marketing_channel: ProspectDetailMarketingChannel;
   name: string;

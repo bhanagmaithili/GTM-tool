@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.enrichment import providers, spend
+from gtm.modules.enrichment import alerts, providers, spend
 from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.notifications.models import NotificationSendRecord
@@ -115,6 +115,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
 async def process_pending(session: AsyncSession, now: datetime) -> int:
     """Ask Apollo for the next few people of the runs that are waiting. Returns how many it looked at."""
     await spend.check(session, now)
+    await alerts.check(session, now)
     settings = await providers.load_settings(session)
     waiting = select(StudioRunRecord).where(StudioRunRecord.counts["apollo_fallback"]["state"].astext == "pending").order_by(StudioRunRecord.ended_at).with_for_update(skip_locked=True)
     runs = (await session.scalars(waiting.limit(5 if settings.apollo_fill_on else 1000))).all()

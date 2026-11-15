@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from gtm.modules.marketing import service
-from gtm.modules.marketing.schemas import MarketingAccount, MarketingDeal, MarketingSummary, Step
+from gtm.modules.marketing.schemas import AttributionBy, MarketingAccount, MarketingAttribution, MarketingDeal, MarketingSummary, Step
 from gtm.modules.marketing.vocabulary import PIPELINE_STAGES
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -20,6 +20,14 @@ Days = Annotated[int, Query(ge=0, le=3650, description="Leads added (or stages r
 async def get_marketing_summary(session: DbSession, _actor: CurrentActor, days: Days = 30) -> MarketingSummary:
     """The cohort funnel, hand-off, speed to first touch, channels and the pipeline marketing sourced."""
     return await service.summary(session, days)
+
+
+@router.get("/attribution", response_model=MarketingAttribution)
+async def get_marketing_attribution(
+    session: DbSession, _actor: CurrentActor, days: Days = 30, by: Annotated[AttributionBy, Query(description="Which UTM field to group by.")] = "source"
+) -> MarketingAttribution:
+    """The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked."""
+    return await service.attribution(session, days, by)
 
 
 @router.get("/accounts", response_model=list[MarketingAccount])

@@ -46,6 +46,8 @@ class InboundLeadRecord(Base):
     country: Mapped[str | None] = mapped_column(String(80))
     message: Mapped[str | None] = mapped_column(Text)
     raw: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # Campaign, asset and UTM fields, tidied (migration 521); raw keeps what was sent.
+    attribution: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=dict)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     reason: Mapped[str | None] = mapped_column(Text)
     account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

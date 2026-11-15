@@ -656,6 +656,12 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
             data["marketing_source"] = deal_marketing_source(
                 _company.marketing_channel, _company.events, await current_channel_labels(session)
             )
+    # First touch: a deal takes its account's attribution unless the payload carries one, and it is never rewritten later.
+    from app.services.marketing_share import clean_attribution as _clean_attribution
+
+    data["marketing_attribution"] = _clean_attribution(data.get("marketing_attribution")) or (
+        _clean_attribution(_company.marketing_attribution) if _company is not None and data.get("marketing_source") else None
+    )
 
     data["source"] = source_of(chosen=data.get("source"), marketing=bool(data.get("is_marketing_lead")), channel=data.get("marketing_source"), booked_from=data.get("meeting_booked_from"))
     data["stage_entered_at"] = datetime.utcnow()

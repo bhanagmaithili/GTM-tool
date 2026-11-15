@@ -70,6 +70,8 @@ class Contact(ContactBase, table=True):
     # Marketing Inbound origin (see Company.lead_origin).
     lead_origin: Optional[str] = Field(default=None, index=True)
     marketing_channel: Optional[str] = None
+    # First-touch campaign / asset / UTM fields of the lead (migration 521); never overwritten.
+    marketing_attribution: Optional[dict] = Field(default=None, sa_column=Column(JSONB, nullable=True))
     marketing_added_at: Optional[datetime] = None
     marketing_moved_at: Optional[datetime] = None
     instantly_status: Optional[str] = None
@@ -120,6 +122,8 @@ class ContactCreate(ContactBase):
     sdr_id: Optional[UUID] = None
     # Marketing Inbound only: the channel this lead came from.
     marketing_channel: Optional[str] = None
+    # Marketing Inbound only: the lead's campaign / asset / UTM fields, kept as first touch.
+    marketing_attribution: Optional[dict] = None
     # Marketing Inbound only: free-text context about the person. Saved as the
     # prospect's first note (detail page) and comment (Comments column).
     additional_notes: Optional[str] = None
@@ -217,6 +221,7 @@ class ContactRead(ContactBase):
     account_status_reason: Optional[str] = None
     lead_origin: Optional[str] = None
     marketing_channel: Optional[str] = None
+    marketing_attribution: Optional[dict] = None
     instantly_status: Optional[str] = None
     instantly_campaign_id: Optional[str] = None
     warm_intro_strength: Optional[int] = None

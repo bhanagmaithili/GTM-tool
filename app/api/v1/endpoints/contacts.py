@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_
 from sqlmodel import SQLModel, select
 
+from app.services.marketing_share import carry_attribution
 from app.services.record_access import can_edit_record, authorize_prospect_delete
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.exceptions import ForbiddenError, NotFoundError
@@ -490,7 +491,7 @@ async def create_contact(
         if existing_dupe:
             raise HTTPException(status_code=409, detail="A contact with this email already exists.")
 
-    contact = Contact(**payload.model_dump(exclude={"additional_notes"}))
+    contact = Contact(**payload.model_dump(exclude={"additional_notes", "marketing_attribution"}))
     # Explicit owners only count when an admin (or marketing, inside Marketing
     # Inbound) picked them.
     acts_as_admin = is_marketing_operator(_user, marketing_mode)
@@ -513,6 +514,7 @@ async def create_contact(
         contact.lead_origin = "marketing"
         contact.marketing_added_at = datetime.utcnow()
         contact.marketing_channel = (payload.marketing_channel or "").strip() or None
+        carry_attribution(contact, payload.marketing_attribution)
     else:
         contact.marketing_channel = None
 
@@ -606,7 +608,8 @@ async def create_contact(
     if marketing_mode and owning_company is not None:
         from app.services.marketing_share import mark_company_shared
 
-        if mark_company_shared(owning_company, saved.marketing_channel):
+        newly_shared = mark_company_shared(owning_company, saved.marketing_channel)
+        if carry_attribution(owning_company, payload.marketing_attribution) or newly_shared:  # an account keeps its first touch
             session.add(owning_company)
             await session.commit()
     if additional_notes:

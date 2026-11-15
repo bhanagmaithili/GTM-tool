@@ -176,6 +176,9 @@ class DealBase(SQLModel):
 
 
 class Deal(DealBase, table=True):
+    # First-touch campaign / asset / UTM fields, copied from the account at creation (migration 521).
+    marketing_attribution: Optional[dict] = Field(default=None, sa_column=Column(JSONB, nullable=True))
+
     __tablename__ = "deals"
 
     id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
@@ -276,6 +279,7 @@ class DealCreate(SQLModel):
     use_case: list[str] = []
     is_marketing_lead: bool = False
     marketing_source: Optional[str] = None
+    marketing_attribution: Optional[dict] = None
     # Set by the frontend's "Create anyway" button after the user has already
     # seen and dismissed the duplicate-deal warning (see create_deal /
     # DuplicateDealError). False on every normal submit.
@@ -296,6 +300,7 @@ class DealCreate(SQLModel):
 
 class DealRead(DealBase):
     id: UUID
+    marketing_attribution: Optional[dict] = None
     company_id: Optional[UUID] = None
     assigned_to_id: Optional[UUID] = None
     sdr_id: Optional[UUID] = None

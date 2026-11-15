@@ -24,7 +24,7 @@ export function ProviderSpendCard() {
   // A page left open must not show, or save, what was true when it loaded: someone else may have turned the Apollo fill on since.
   const settings = useGetEnrichmentSettings({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const spend = useGetProviderSpend({ days: 30 });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; order?: Record<string, string> }>({});
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; provider_alerts_on?: boolean; moltsets_low_at?: string; exa_low_at?: string; no_success_runs?: string; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -43,6 +43,11 @@ export function ProviderSpendCard() {
         // Only when this person moved the switch: left out, the server keeps whatever it is now, so saving the alert emails can't flip it back.
         apollo_fill_on: edits.apollo_fill_on,
         apollo_daily_alert: edits.apollo_daily_alert === undefined || edits.apollo_daily_alert === "" ? undefined : Number(edits.apollo_daily_alert),
+        // Same rule as the Apollo switch: only what this person changed is sent.
+        provider_alerts_on: edits.provider_alerts_on,
+        moltsets_low_at: edits.moltsets_low_at === undefined || edits.moltsets_low_at === "" ? undefined : Number(edits.moltsets_low_at),
+        exa_low_at: edits.exa_low_at === undefined || edits.exa_low_at === "" ? undefined : Number(edits.exa_low_at),
+        no_success_runs: edits.no_success_runs === undefined || edits.no_success_runs === "" ? undefined : Number(edits.no_success_runs),
         tokens_stale_hours: Number(edits.tokens_stale_hours ?? view.tokens_stale_hours),
         phone_tokens_now: edits.phone_tokens_now === undefined || edits.phone_tokens_now === "" ? null : Number(edits.phone_tokens_now),
       });
@@ -65,6 +70,7 @@ export function ProviderSpendCard() {
         ? `Set by ${view.phone_tokens_set_by ?? "an admin"} on ${when}, until Studio reports again`
         : `Reported by Studio on ${when}`;
   const fillOn = edits.apollo_fill_on ?? view.apollo_fill_on;
+  const alertsOn = edits.provider_alerts_on ?? view.provider_alerts_on;
   const totals = Object.entries(spend.data?.totals ?? {});
   return (
     <SettingsCard
@@ -101,6 +107,35 @@ export function ProviderSpendCard() {
           <p className="text-xs text-fg-muted">When it is on, Apollo fills what a finished Studio run left blank. Turn it off and nothing is sent to Apollo after a run, and anything waiting is dropped. A rep's own Re-enrich click still asks Apollo.</p>
         </div>
         <Switch label="Apollo fills after Studio runs" checked={fillOn} onChange={(on) => setEdits((current) => ({ ...current, apollo_fill_on: on }))} />
+      </div>
+      <div className="border-t border-line-subtle px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 text-sm">
+            <p className="text-fg">
+              Heads-up before a provider runs out, and when runs find nothing:{" "}
+              <strong data-testid="provider-alerts-state" className={alertsOn ? "text-success" : "text-fg-muted"}>
+                {alertsOn ? "ON" : "OFF"}
+              </strong>
+              {edits.provider_alerts_on !== undefined ? " (not saved yet)" : ""}
+            </p>
+            <p className="text-xs text-fg-muted">When on, the people named below get one email a day when MoltSets phone tokens (or Exa credits, once Studio reports them) are low, or when the last few runs of a provider's jobs all failed or found nothing. It never stops anything.</p>
+          </div>
+          <Switch label="Provider heads-ups" checked={alertsOn} onChange={(on) => setEdits((current) => ({ ...current, provider_alerts_on: on }))} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Field label="MoltSets low-balance level, in phone tokens" hint="Above the floor; default 3 times the floor.">
+            <Input type="number" inputMode="numeric" min={0} aria-label="MoltSets low-balance level" value={edits.moltsets_low_at ?? String(view.moltsets_low_at)} onChange={(event) => setEdits((current) => ({ ...current, moltsets_low_at: event.target.value }))} />
+          </Field>
+          <Field
+            label="Exa low-balance level, in credits"
+            hint={view.exa_credits_left === null || view.exa_credits_left === undefined ? "Studio has not reported an Exa count yet, so this stays quiet." : `Studio last reported ${formatNumber(view.exa_credits_left)} left.`}
+          >
+            <Input type="number" inputMode="numeric" min={0} aria-label="Exa low-balance level" value={edits.exa_low_at ?? String(view.exa_low_at)} onChange={(event) => setEdits((current) => ({ ...current, exa_low_at: event.target.value }))} />
+          </Field>
+          <Field label="Runs in a row that found nothing before a heads-up" hint="Failed runs count too.">
+            <Input type="number" inputMode="numeric" min={1} aria-label="Runs in a row that found nothing" value={edits.no_success_runs ?? String(view.no_success_runs)} onChange={(event) => setEdits((current) => ({ ...current, no_success_runs: event.target.value }))} />
+          </Field>
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-3 border-t border-line-subtle px-4 py-3 md:grid-cols-3">
         {FIELDS.map((item) => (

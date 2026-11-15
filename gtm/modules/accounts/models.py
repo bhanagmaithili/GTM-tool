@@ -62,6 +62,7 @@ class AccountRecord(Base):
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     lead_origin: Mapped[str | None] = mapped_column(String)
     marketing_channel: Mapped[str | None] = mapped_column(String)
+    marketing_attribution: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # first touch's campaign / asset / UTM fields (migration 521)
     # Set when an event-tag import moved the account into Marketing Inbound.
     marketing_moved_at: Mapped[datetime | None] = mapped_column(DateTime)
     # A shared account (a regular account that got a Marketing Inbound prospect, migration 153) keeps the AE and
