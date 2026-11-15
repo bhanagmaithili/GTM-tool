@@ -15,7 +15,7 @@ from gtm.modules.dealcycle import store, tell, which_deal, zones
 from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, EVENT_MEETING, FIRST_DEAL_STAGES, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, first_stage_for,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.origin import source_of
@@ -110,6 +110,9 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
     if len(existing) > 1 and deal is None:
         return None
     if deal is None:
+        # A booth meeting at an event is a conversation, not a demo: it never makes a deal. A demo booked afterwards does, as before.
+        if (row.meeting_type or "").strip().lower() == EVENT_MEETING:
+            return None
         if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1)):
             return None
         if workspace.current(session) == workspace.PARTNER:
