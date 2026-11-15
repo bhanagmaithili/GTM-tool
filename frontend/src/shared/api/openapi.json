@@ -57217,7 +57217,8 @@
               {
                 "enum": [
                   "sales",
-                  "partner"
+                  "partner",
+                  "marketing"
                 ],
                 "type": "string"
               },
@@ -57225,7 +57226,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only events about this workspace's work. Left empty, both.",
+            "description": "Only events about this workspace's work. Left empty, all.",
             "title": "Workspace"
           }
         },

@@ -6,6 +6,6 @@
  */
 
 /**
- * Only events about this workspace's work. Left empty, both.
+ * Only events about this workspace's work. Left empty, all.
  */
-export type RuleFiltersWorkspace = 'sales' | 'partner' | null;
+export type RuleFiltersWorkspace = 'sales' | 'partner' | 'marketing' | null;

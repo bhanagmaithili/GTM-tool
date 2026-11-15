@@ -19,6 +19,6 @@ export interface RuleFilters {
   qualified_below?: RuleFiltersQualifiedBelow;
   segments?: string[];
   stages?: string[];
-  /** Only events about this workspace's work. Left empty, both. */
+  /** Only events about this workspace's work. Left empty, all. */
   workspace?: RuleFiltersWorkspace;
 }
