@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, func, select
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,7 +67,13 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("review_sales_sourcing", "Review sales sourcing", "See Sales Account Sourcing, run its research and review its queues.", "Sourcing"),
     Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
     Permission("manage_sourcing", "Set up sourcing", "Change Studio webhooks and agent IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
+    Permission("manage_events", "Create and edit events", "Add events, move them through their stages, ask for approvals, attach documents and work the checklist. Setting up the approval order and switches stays with Set up sourcing.",
+               "Marketing", ("ae", "sdr", "marketing", "marketing_head")),
+    Permission("manage_event_logistics", "Run event logistics", "Add and change an event's travellers, booth checklist, goodies inventory, shipments, promotion and on-site tests. Everyone can read them.", "Events",
+               ("marketing", "marketing_head")),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
+    Permission("work_event_leads", "Capture and debrief event leads", "Use the booth phone screen, the expected-guests list and the end-of-day debrief for event leads.", "Marketing",
+               ("ae", "sdr", "marketing", "marketing_head")),
     Permission("partner_workspace", "Work in Partnerships", "See the Partnerships workspace: partner sourcing, accounts, prospects, pipeline, My day "
                "and analytics, and send accounts and leads there. Admins have it.", "Partnerships"),
 )
@@ -93,6 +99,8 @@ class UserRecord(Base):
     avatar_url: Mapped[str | None] = mapped_column(String)
     # The zone their nightly batch of drafts and their daily sending room follow (IANA name). Unset: the workspace's zone (R3).
     work_timezone: Mapped[str | None] = mapped_column(String(64))
+    # A marketing member's functions, a list (events, content, seo_aeo, demand_gen, abm): routes the event checklist's tasks (owner_function).
+    function: Mapped[list[str]] = mapped_column(JSONB, server_default="[]", default=list)
 
 
 class WorkspaceSettingsRecord(Base):

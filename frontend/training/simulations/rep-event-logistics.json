@@ -1,0 +1,40 @@
+{
+  "id": "rep-event-logistics",
+  "title": "See whether an event's booth is ready",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.30-evlogist",
+  "version": "v5.30-evlogist",
+  "duration_min": 2,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "An event's page shows who travels and the state of the booth, goodies and shipping.",
+  "learned": [
+    "Where an event's travel and booth status is",
+    "That nothing is sent from these lists"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "text": "An event's page now shows who is travelling. Each traveller's flights, hotel, local transport and event pass are marked pending, done or not needed, so you can see whether the team is ready before the event.",
+      "action": "next",
+      "target": "event-travel"
+    },
+    {
+      "id": "s2",
+      "route": "/events",
+      "text": "The Booth list shows every item a booth needs. Items the organiser's package covers stay in the list, marked covered by the package. You can read all of this; marketing keeps it up to date. Nothing here sends an email or buys anything, and your accounts, deals and sequences are unchanged.",
+      "action": "next",
+      "target": "event-booth"
+    }
+  ]
+}

@@ -156,6 +156,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "events", kind: "row", title: "Notes", inside: true },
   { section: "events", kind: "card", title: "Events", anchor: "events", help: "Studio looks for watched companies on each event's sponsor, exhibitor and speaker pages. A new match for an upcoming event gets the account checked, and the people going hear who's there 14 and 3 days before." },
   { section: "events", kind: "row", title: "Weekly sweep", anchor: "weekly-sweep", card: "Events", cardAnchor: "events" },
+  { section: "events", kind: "row", title: "Send event leads to the account owner", anchor: "send-event-leads-to-the-account-owner", help: "Off: leads captured at an event follow the usual rotation. On: a lead from a company we already work goes to that account's owner." },
   { section: "notifications", kind: "row", title: "Name", inside: true },
   { section: "notifications", kind: "row", title: "Incoming webhook", inside: true },
   { section: "notifications", kind: "card", title: "Chat spaces", anchor: "chat-spaces", help: "Google Chat spaces the CRM can post to." },

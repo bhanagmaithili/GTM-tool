@@ -21,6 +21,7 @@ from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.schemas import FirstMeeting, Scorecard
 from gtm.modules.alerts import trends
+from gtm.modules.events.logistics_alerts import goodies_shortfall
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
@@ -108,6 +109,56 @@ async def lead_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
         came = f"It came in {_waited(row.received_at, run.now)} ago{f' from {row.form}' if row.form else ''}."
         body = f"{came} Accept or reject it in the lead inbox so it reaches its rep."
         out += [Alert(user, "lead_waiting", f"Lead waiting: {name}", body, f"alert:lead_waiting:{row.id}", {"url": LEAD_INBOX}) for user in who]
+    return out
+
+
+async def approval_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
+    from gtm.modules.events import approvals
+    from gtm.modules.events.models import EventApprovalRecord, EventRecord
+
+    after = timedelta(hours=float(s["after_hours"]))
+    rows = (await run.session.execute(
+        select(EventApprovalRecord, EventRecord.name).join(EventRecord, EventRecord.id == EventApprovalRecord.event_id)
+        .where(EventApprovalRecord.status == approvals.WAITING, EventApprovalRecord.created_at <= run.naive_now - after).order_by(EventApprovalRecord.created_at).limit(200)
+    )).all()  # fmt: skip
+    out = []
+    for row, event_name in rows:
+        what = f"{row.kind} approval" + (f" for {row.description}" if row.description else "")
+        who = _to(run, [*await approvals.current_approvers(run.session, row), *_ids(s["notify"])])
+        out += [Alert(user, "approval_waiting", f"Approval waiting: {event_name}", f"A {what} is waiting for an answer.", f"alert:approval_waiting:{row.id}:{row.step}",
+                      {"url": f"/events/{row.event_id}"}) for user in who]  # fmt: skip
+    return out
+
+
+async def checklist_overdue(run: Run, s: dict[str, Any]) -> list[Alert]:
+    from gtm.modules.events import checklist
+    from gtm.modules.events import vocabulary as ev
+    from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventChecklistItemRecord, EventRecord
+
+    today = run.naive_now.date()
+    rows = (await run.session.execute(
+        select(EventChecklistItemRecord, EventRecord.name).join(EventRecord, EventRecord.id == EventChecklistItemRecord.event_id)
+        .where(EventChecklistItemRecord.due_date.is_not(None), EventChecklistItemRecord.due_date < today, EventChecklistItemRecord.status.not_in(tuple(ev.CLOSED_ITEM)), EventRecord.status != "Done")
+        .order_by(EventChecklistItemRecord.due_date).limit(500)
+    )).all()  # fmt: skip
+    ladders = {
+        "marketing": [("owner", int(s["owner_after_days"]), None), ("first", int(s["first_after_days"]), _ids(s["first_notify"])), ("last", int(s["last_after_days"]), _ids(s["last_notify"]))],
+        "sales": [("owner", int(s["owner_after_days"]), None), ("first", int(s["first_after_days"]), _ids(s["sales_first_notify"])), ("last", int(s["last_after_days"]), _ids(s["sales_last_notify"]))],
+    }
+    out = []
+    for item, event_name in rows:
+        late = (today - item.due_date).days
+        ladder = ladders.get(item.owner_kind) or ladders["marketing"]
+        for rung, days, people in ladder:
+            if late < days:
+                continue
+            to = _to(run, [item.owner_id] if rung == "owner" else people or [])
+            body = f"\"{item.label}\" was due {item.due_date:%d %b} ({late} day{'' if late == 1 else 's'} ago)."
+            out += [Alert(user, "checklist_overdue", f"Event item overdue: {event_name}", body, f"alert:checklist_overdue:{item.id}:{rung}", {"url": f"/events/{item.event_id}"}) for user in to]
+            if to:
+                ref = f"alert:checklist_overdue:{item.id}:{rung}"
+                if not await run.session.scalar(select(EventChecklistItemHistoryRecord.id).where(EventChecklistItemHistoryRecord.ref == ref).limit(1)):
+                    checklist.log(run.session, item, "nudge" if rung == "owner" else "escalation", run.naive_now, to=rung, comment=f"{late} day{'' if late == 1 else 's'} overdue", source="alert", ref=ref)
     return out
 
 
@@ -276,6 +327,8 @@ async def team_activity_drop(run: Run, s: dict[str, Any]) -> list[Alert]:
 
 CHECKS = {
     "lead_waiting": lead_waiting,
+    "approval_waiting": approval_waiting,
+    "checklist_overdue": checklist_overdue,
     "first_meeting_unmarked": first_meeting_unmarked,
     "meeting_follow_up_missing": meeting_follow_up_missing,
     "deal_review_due": deal_review_due,
@@ -284,6 +337,7 @@ CHECKS = {
     "plan_milestone": plan_milestone,
     "plan_watch": plan_watch,
     "team_activity_drop": team_activity_drop,
+    "goodies_shortfall": goodies_shortfall,
 }
 
 

@@ -27,6 +27,8 @@ const Login = lazy(() => import("@/features/auth/LoginPage"));
 const AuthCallback = lazy(() => import("@/features/auth/AuthCallbackPage"));
 const DataRoomPage = lazy(() => import("@/features/dataroom/DataRoomPage"));
 const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
+const EventsPage = lazy(() => import("@/features/events/EventsPage"));
+const EventDetailPage = lazy(() => import("@/features/events/EventDetailPage"));
 const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
@@ -59,6 +61,7 @@ const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
+const EventDuringPage = lazy(() => import("@/features/events/during/DuringPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
 const MeetingRecordPage = lazy(
@@ -127,6 +130,8 @@ export default function App() {
                 >
                   <Route element={<RouteErrorBoundary />}>
                     <Route index element={<HomeRedirect />} />
+                    <Route path="events" element={<EventsPage />} />
+                    <Route path="events/:id" element={<EventDetailPage />} />
                     <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />
                     <Route path="pipeline" element={<PipelineRedirect />} />
                     <Route
@@ -265,6 +270,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
+                    <Route path="events/during" element={<SalesPage><EventDuringPage /></SalesPage>} />
                     <Route path="data-room" element={<SalesPage><DataRoomPage key="sales" /></SalesPage>} />
                     <Route path="pricing" element={<SalesPage><PricingPage key="sales" /></SalesPage>} />
                     <Route

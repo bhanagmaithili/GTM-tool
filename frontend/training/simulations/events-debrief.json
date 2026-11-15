@@ -1,0 +1,41 @@
+{
+  "id": "events-debrief",
+  "title": "The end-of-day debrief",
+  "routes": [
+    "/events/during"
+  ],
+  "summary": "The Debrief tab lists the day's event leads. Set the rating, status, next step and due date for each, and log dinner, lunch or coffee invites.",
+  "learned": [
+    "Debrief the day's leads in one place",
+    "Log a dinner, lunch or coffee invite"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/during",
+      "target": "event-debrief",
+      "text": "Each evening, open Debrief. Every lead from the day is here with its note. Change the rating, the status, the next step and when it is due; each change is kept in the lead's history.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events/during",
+      "target": "event-debrief",
+      "text": "Log a dinner, lunch or coffee invite with one tap; it shows in the lead's history. Hot leads should have a touch within two days.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "5"
+  ],
+  "release": "v5.01-event-day",
+  "version": "v5.01-event-day",
+  "duration_min": 2,
+  "sandbox": "events_during_v1"
+}
