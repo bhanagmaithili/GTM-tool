@@ -99,7 +99,7 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
         <Field label="Notes">
           <Textarea value={draft.message} onChange={set("message")} rows={3} />
         </Field>
-        <details className="rounded-md border border-line-subtle px-3 py-2">
+        <details open className="rounded-md border border-line-subtle px-3 py-2">
           <summary className="cursor-pointer text-sm font-medium text-fg">Attribution (optional)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {ATTRIBUTION_FIELDS.map((key) => (

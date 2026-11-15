@@ -23,12 +23,18 @@ describe("AddLeadDialog", () => {
     expect(api.addLead).toHaveBeenCalledWith(expect.objectContaining({ email: "ada@x.example", first_name: "Ada", linkedin_url: "linkedin.com/in/ada", company: null }));
   });
 
-  it("sends the attribution fields typed in the collapsed section", async () => {
+  it("shows the 8 attribution fields without opening anything", () => {
+    render(<AddLeadDialog onClose={vi.fn()} onDone={vi.fn()} onExisting={vi.fn()} />);
+    for (const label of ["Campaign", "Asset", "UTM source", "UTM medium", "UTM campaign", "UTM content", "UTM term", "Landing page URL"]) {
+      expect(screen.getByLabelText(label)).toBeVisible();
+    }
+  });
+
+  it("sends the attribution fields typed in the section", async () => {
     api.addLead.mockResolvedValue({ id: "l1", existing: false });
     render(<AddLeadDialog onClose={vi.fn()} onDone={vi.fn()} onExisting={vi.fn()} />);
     await userEvent.type(screen.getByLabelText(/^Email/), "ada@x.example");
     await userEvent.type(screen.getByLabelText("First name"), "Ada");
-    await userEvent.click(screen.getByText("Attribution (optional)"));
     await userEvent.type(screen.getByLabelText("UTM source"), "linkedin");
     await userEvent.type(screen.getByLabelText("Campaign"), "Q4 launch");
     await userEvent.click(screen.getByRole("button", { name: "Add lead" }));
