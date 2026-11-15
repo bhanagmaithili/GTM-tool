@@ -4,8 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AccountsSettingsPassApprovers } from './accountsSettingsPassApprovers';
+import type { AccountsSettingsTaskEscalation } from './accountsSettingsTaskEscalation';
 
 export interface AccountsSettings {
+  /** The approver chain for event passes: head_of_sales, then final. Empty: the roles Beacon's defaults name. */
+  pass_approvers?: AccountsSettingsPassApprovers;
+  /** Who an event task goes up to after its owner, by role: a marketing-owned task and a sales-owned one each have a list. */
+  task_escalation?: AccountsSettingsTaskEscalation;
   /**
    * @minimum 1
    * @maximum 14

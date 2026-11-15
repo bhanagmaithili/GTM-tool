@@ -11,7 +11,6 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.alerts.engine import due_alerts
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.dealcycle import meetings as deal_meetings
-from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events.accounts_models import EventAccountRecord, EventBoothSlotRecord, EventImportRecord, EventSequenceRecord
 from gtm.modules.events.models import EventRecord
 from gtm.modules.meetings import vocabulary as meeting_vocabulary

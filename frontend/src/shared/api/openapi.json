@@ -2819,6 +2819,29 @@
       },
       "AccountsSettings": {
         "properties": {
+          "pass_approvers": {
+            "additionalProperties": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The approver chain for event passes: head_of_sales, then final. Empty: the roles Beacon's defaults name.",
+            "title": "Pass Approvers",
+            "type": "object"
+          },
+          "task_escalation": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Who an event task goes up to after its owner, by role: a marketing-owned task and a sales-owned one each have a list.",
+            "title": "Task Escalation",
+            "type": "object"
+          },
           "unconfirmed_meetings_days": {
             "maximum": 14.0,
             "minimum": 1.0,
@@ -19173,6 +19196,114 @@
           "name"
         ],
         "title": "EventCreate",
+        "type": "object"
+      },
+      "EventPass": {
+        "properties": {
+          "can_approve": {
+            "description": "This person may take the pass's next approval step.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PassHistoryLine"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nominated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "sponsored": {
+            "title": "Sponsored",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "nominated",
+              "approved_by_head_of_sales",
+              "approved_by_rakesh",
+              "arranged",
+              "confirmed_attending",
+              "declined"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "id",
+          "person",
+          "state",
+          "sponsored",
+          "history",
+          "can_approve"
+        ],
+        "title": "EventPass",
         "type": "object"
       },
       "EventRow": {
@@ -38036,6 +38167,183 @@
           "target"
         ],
         "title": "PartnersAnswer",
+        "type": "object"
+      },
+      "PassHistoryLine": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "nominated",
+              "approved_by_head_of_sales",
+              "approved_by_rakesh",
+              "arranged",
+              "confirmed_attending",
+              "declined"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "at"
+        ],
+        "title": "PassHistoryLine",
+        "type": "object"
+      },
+      "PassList": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "included": {
+            "description": "Passes in the package (the event setting).",
+            "title": "Included",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventPass"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "suggestions": {
+            "description": "From events.pass_suggestions. Suggestions are never nominated by themselves.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "included",
+          "used",
+          "left",
+          "items"
+        ],
+        "title": "PassList",
+        "type": "object"
+      },
+      "PassNominate": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's name, when no prospect is picked.",
+            "title": "Person"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any existing prospect, not only one on the event's list.",
+            "title": "Prospect Id"
+          },
+          "sponsored": {
+            "default": false,
+            "title": "Sponsored",
+            "type": "boolean"
+          }
+        },
+        "title": "PassNominate",
+        "type": "object"
+      },
+      "PassStep": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "PassStep",
+        "type": "object"
+      },
+      "PassesIncluded": {
+        "properties": {
+          "passes_included": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Passes Included",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passes_included"
+        ],
+        "title": "PassesIncluded",
         "type": "object"
       },
       "PastMeeting": {
@@ -77347,6 +77655,451 @@
         "summary": "List Event Participants",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes": {
+      "get": {
+        "operationId": "list_event_passes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Passes",
+        "tags": [
+          "event passes"
+        ]
+      },
+      "post": {
+        "description": "Sales nominates a person: from the event's accounts, or any existing prospect.",
+        "operationId": "nominate_event_pass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassNominate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nominate Event Pass",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/included": {
+      "put": {
+        "operationId": "set_event_passes_included",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassesIncluded"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Event Passes Included",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/suggest": {
+      "post": {
+        "description": "Ask Studio who might get a pass. Off until the events.pass_suggestions slot is set up. The answer only shows; nobody is nominated by it.",
+        "operationId": "suggest_event_passes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Event Passes",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/{pass_id}/approve": {
+      "post": {
+        "description": "The next approver in the chain. The last approval makes Marketing's task to arrange the ticket.",
+        "operationId": "approve_event_pass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Event Pass",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/{pass_id}/arranged": {
+      "post": {
+        "operationId": "arrange_event_pass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Arrange Event Pass",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/{pass_id}/confirmed": {
+      "post": {
+        "operationId": "confirm_event_pass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Event Pass",
+        "tags": [
+          "event passes"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/passes/{pass_id}/decline": {
+      "post": {
+        "operationId": "decline_event_pass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Event Pass",
+        "tags": [
+          "event passes"
         ]
       }
     },
