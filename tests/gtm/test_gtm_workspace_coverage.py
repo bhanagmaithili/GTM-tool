@@ -32,7 +32,7 @@ CORE_READS = {
     "gtm/modules/myday/ownership.py", "gtm/modules/myday/sources.py", "gtm/modules/plan/activity_rows.py", "gtm/modules/plan/ae.py", "gtm/modules/plan/first_meetings.py", "gtm/modules/prospects/lifecycle.py",
     "gtm/modules/reports/calls.py", "gtm/modules/reports/digest.py", "gtm/modules/reports/mail.py", "gtm/modules/reports/pod_report.py",
     "gtm/modules/research/account.py", "gtm/modules/tasks/repo.py", "gtm/modules/timeline/api.py",
-    "gtm/platform/account_check.py", "gtm/tools/marketing_backlog_dry_run.py",
+    "gtm/platform/account_check.py", "gtm/platform/ownership.py", "gtm/tools/marketing_backlog_dry_run.py",
 }  # fmt: skip
 
 # Core reads of a scoped table across both workspaces, on purpose, and why.
