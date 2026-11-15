@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { pathIn, requestWorkspace, setWorkingIn, workspaceOfPath } from "./workspace";
+import { WORKSPACES, WORKSPACE_IDS, asWorkspace, offeredWorkspaces, pathIn, requestWorkspace, setWorkingIn, workspaceOfPath } from "./workspace";
 
 describe("workspaces", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
@@ -82,5 +82,38 @@ describe("workspaces", () => {
     window.history.replaceState(null, "", "/training");
     expect(fresh.requestWorkspace("/api/v2/assistant/chat")).toBe("partner");
     expect(fresh.requestWorkspace("/api/v2/deals")).toBe("sales");
+  });
+
+  it("knows the marketing workspace by its /marketing root, and not the sales marketing pages", () => {
+    expect(workspaceOfPath("/marketing")).toBe("marketing");
+    expect(workspaceOfPath("/marketing/campaigns/1")).toBe("marketing");
+    expect(workspaceOfPath("/marketing-inbound")).toBe("sales");
+    expect(workspaceOfPath("/marketingx")).toBeNull();
+  });
+
+  it("sends X-Workspace's workspace for /marketing/ pages and never for sales", () => {
+    window.history.replaceState(null, "", "/marketing/campaigns");
+    expect(requestWorkspace()).toBe("marketing");
+    expect(requestWorkspace("/api/v2/campaigns")).toBe("marketing");
+    expect(requestWorkspace("/api/v2/me")).toBe("sales");
+    window.history.replaceState(null, "", "/marketing-inbound");
+    expect(requestWorkspace()).toBe("sales");
+  });
+
+  it("round-trips a path through the marketing root", () => {
+    expect(WORKSPACES.marketing.root).toBe("/marketing");
+    // Marketing mirrors no sales page yet, so a sales path stays; a marketing path goes back to a bare path.
+    expect(pathIn("marketing", "/deals/1")).toBe("/deals/1");
+    expect(pathIn("sales", "/marketing/campaigns")).toBe("/campaigns");
+    expect(pathIn("sales", "/marketing")).toBe("/");
+    expect(pathIn("sales", pathIn("partner", "/deals/1"))).toBe("/deals/1");
+  });
+
+  it("lists offered workspaces in registry order and falls back to sales", () => {
+    expect(offeredWorkspaces(["marketing", "sales"])).toEqual(["sales", "marketing"]);
+    expect(offeredWorkspaces(undefined)).toEqual([]);
+    expect(asWorkspace("marketing")).toBe("marketing");
+    expect(asWorkspace("nope")).toBe("sales");
+    expect(WORKSPACE_IDS).toEqual(["sales", "partner", "marketing"]);
   });
 });

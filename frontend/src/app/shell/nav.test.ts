@@ -102,3 +102,18 @@ describe("shell navigation", () => {
     expect(isActive(dashboard!, "/marketing-dashboard")).toBe(true);
   });
 });
+
+describe("every workspace has a menu", () => {
+  it("has a nav per registered workspace, with no empty group and no sales-only item outside Sales", async () => {
+    const { WORKSPACE_IDS } = await import("@/shared/session/workspace");
+    const { PARTNER_NAV } = await import("./nav");
+    const salesOnly = new Set(["/pipeline", "/accounts", "/sales-sourcing", "/data-room", "/pricing", "/marketing-inbound", "/marketing-dashboard", "/sales-analytics", "/sales-review", "/plan"]);
+    for (const id of WORKSPACE_IDS) {
+      const groups = navFor(() => true, id);
+      expect(Array.isArray(groups)).toBe(true);
+      for (const group of groups) expect(group.items.length).toBeGreaterThan(0);
+      if (id !== "sales") for (const item of groups.flatMap((group) => group.items)) expect(salesOnly.has(item.to)).toBe(false);
+    }
+    expect(PARTNER_NAV.length).toBeGreaterThan(0);
+  });
+});

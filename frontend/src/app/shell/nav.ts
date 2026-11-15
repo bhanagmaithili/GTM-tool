@@ -143,12 +143,18 @@ export const PARTNER_NAV: NavGroup[] = [
   },
 ];
 
+/** Marketing's menu: a placeholder until its pages exist (W1/W2). No route reaches it yet, and it is not offered to anyone. */
+export const MARKETING_NAV: NavGroup[] = [];
+
+/** The menu of every workspace in the registry. */
+const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PARTNER_NAV, marketing: MARKETING_NAV };
+
 // Partner pages are only for the partnerships team (spec 46.1), so Sales never lists one.
 const PARTNER_ONLY = new Set(["/partner-sourcing"]);
 
 /** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
 export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales"): NavGroup[] {
-  const groups = workspace === "partner" ? PARTNER_NAV : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
+  const groups = workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
   return groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
 }
 

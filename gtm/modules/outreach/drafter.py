@@ -79,7 +79,8 @@ async def resolve_key(session: AsyncSession, key: str, contact_id: uuid.UUID | N
 
 async def usable_slot(session: AsyncSession, of: str = workspace.SALES) -> StudioJobSlotRecord | None:
     """The drafter for a workspace's drafts, once it's on. Partnerships' drafts wait for their own agent."""
-    slot = await session.get(StudioJobSlotRecord, DRAFTER_SLOTS[of])
+    key = DRAFTER_SLOTS.get(of)  # a workspace with no drafter of its own (Marketing, for now) drafts nothing
+    slot = await session.get(StudioJobSlotRecord, key) if key else None
     return slot if slot is not None and slot.ready else None
 
 

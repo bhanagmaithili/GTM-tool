@@ -11,7 +11,7 @@ const search = vi.hoisted(() => ({ globalSearch: vi.fn() }));
 vi.mock("@/shared/api/legacy", () => ({ globalSearch: search.globalSearch }));
 const me = vi.hoisted(() => ({ data: { is_admin: true, view_only: false, capabilities: [] as string[], home_workspace: "sales" } }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => me }));
-vi.mock("@/shared/session/workspace", () => ({ useWorkingIn: () => "sales", WORKSPACE_HEADER: "X-Workspace" }));
+vi.mock("@/shared/session/workspace", () => ({ useWorkingIn: () => "sales", asWorkspace: () => "sales", WORKSPACE_HEADER: "X-Workspace" }));
 vi.mock("@/shared/session/theme", () => ({ useTheme: () => ["light", vi.fn()] }));
 vi.mock("@/features/zippy/context", () => ({ useZippy: () => ({ setOpen: vi.fn() }) }));
 

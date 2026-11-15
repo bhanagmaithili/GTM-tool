@@ -35,12 +35,17 @@ from sqlalchemy.orm import Mapper, ORMExecuteState, Session, with_loader_criteri
 from sqlalchemy.orm.util import LoaderCriteriaOption
 from sqlalchemy.sql.expression import ColumnClause, TableClause
 
-Workspace = Literal["sales", "partner"]
+Workspace = Literal["sales", "partner", "marketing"]
 WORKSPACES: tuple[str, ...] = get_args(Workspace)
 SALES: Workspace = "sales"
 PARTNER: Workspace = "partner"
+MARKETING: Workspace = "marketing"
 HEADER = "X-Workspace"
-CAPABILITY = "partner_workspace"
+# The capability that opens each workspace besides Sales (which is open to everyone). A new workspace is one more entry.
+CAPABILITIES: dict[str, str] = {PARTNER: "partner_workspace", MARKETING: "marketing_workspace"}
+# Workspaces people are offered (``workspaces_of``). Marketing's foundation ships first (W0) and is opened to people in W1.
+OPEN_WORKSPACES: frozenset[str] = frozenset({SALES, PARTNER})
+CAPABILITY = CAPABILITIES[PARTNER]  # Partnerships' own; kept for the code that means exactly that
 ALL_WORKSPACES: dict[str, Any] = {"all_workspaces": True}
 # Tables whose every row belongs to one workspace, by their `workspace` column.
 SCOPED_TABLES: frozenset[str] = frozenset({"deals"})
@@ -48,7 +53,7 @@ SCOPED_TABLES: frozenset[str] = frozenset({"deals"})
 # Tables whose rows carry a workspace that pages filter by hand, with ``mine`` (see above): campaigns and what they make
 # (46.4a, migration 260), meetings and the bell (4b, migration 261).
 CARRIED_TABLES: frozenset[str] = frozenset({"sequences", "enrollments", "outreach_draft", "engage_item", "tasks", "meetings", "notifications"})
-LABELS = {SALES: "Sales", PARTNER: "Partnerships"}
+LABELS = {SALES: "Sales", PARTNER: "Partnerships", MARKETING: "Marketing"}
 
 _INFO_KEY = "workspace"
 _current: ContextVar[str] = ContextVar("workspace", default=SALES)
@@ -93,7 +98,7 @@ def in_runs_workspace(work: Callable[..., Awaitable[Any]]) -> Callable[..., Awai
 
 
 def workspaces_of(actor: Any) -> list[str]:
-    return [SALES, PARTNER] if CAPABILITY in actor.capabilities else [SALES]
+    return [SALES, *(name for name, capability in CAPABILITIES.items() if name in OPEN_WORKSPACES and capability in actor.capabilities)]
 
 
 # Who leads sales opens in Sales even when given Partnerships (46.3, Rakesh 2 Nov).
@@ -109,6 +114,7 @@ def home_workspace(actor: Any, last: Any, *, given: bool) -> Workspace:
     mine = workspaces_of(actor)
     if last in mine:
         return last  # type: ignore[no-any-return]
+    # Only Partnerships opens by a personal grant; Marketing opens by what someone last chose, or Sales.
     return PARTNER if given and PARTNER in mine and actor.role not in SALES_LEADS else SALES
 
 
@@ -243,7 +249,7 @@ def _subject(request: Request) -> uuid.UUID | None:
         return None
 
 
-async def may_work_in_partner(app: Any, user_id: uuid.UUID) -> bool:
+async def may_work_in(app: Any, user_id: uuid.UUID, wanted: str) -> bool:
     from gtm.platform.db import background_sessions
     from gtm.platform.identity import UserRecord, capabilities_for
 
@@ -251,7 +257,7 @@ async def may_work_in_partner(app: Any, user_id: uuid.UUID) -> bool:
     sessions = app.dependency_overrides.get(background_sessions, background_sessions)()
     async with sessions() as session:
         user = await session.get(UserRecord, user_id)
-        return bool(user and user.is_active and CAPABILITY in await capabilities_for(session, user.role, user.id))
+        return bool(user and user.is_active and CAPABILITIES[wanted] in await capabilities_for(session, user.role, user.id))
 
 
 def install(app: FastAPI) -> None:
@@ -262,11 +268,11 @@ def install(app: FastAPI) -> None:
     async def workspace_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         wanted = (request.headers.get(HEADER) or SALES).strip().lower()
         if wanted not in WORKSPACES:
-            return problem_response(400, "No such workspace", f"{HEADER} is sales or partner.")
-        if wanted == PARTNER:
+            return problem_response(400, "No such workspace", f"{HEADER} is one of {', '.join(WORKSPACES)}.")
+        if wanted in CAPABILITIES:
             user_id = _subject(request)
-            if user_id is None or not await may_work_in_partner(request.app, user_id):
-                return problem_response(403, "Not allowed", "Partnerships is only open to the partnerships team.")
+            if user_id is None or not await may_work_in(request.app, user_id, wanted):
+                return problem_response(403, "Not allowed", f"{LABELS[wanted]} is only open to its team.")
         token = _current.set(wanted)
         try:
             return await call_next(request)

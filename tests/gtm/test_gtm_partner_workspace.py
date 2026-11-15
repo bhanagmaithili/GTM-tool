@@ -65,7 +65,7 @@ async def test_people_without_it_get_403_and_a_wrong_workspace_400(api, db_sessi
         answer = await api.get("/api/v2/deals", headers={**headers, **PARTNER})
         assert answer.status_code == 403, role
     _, headers = await _person(db_session, "ae", partner=True)
-    assert (await api.get("/api/v2/deals", headers={**headers, workspace.HEADER: "marketing"})).status_code == 400
+    assert (await api.get("/api/v2/deals", headers={**headers, workspace.HEADER: "finance"})).status_code == 400
     assert (await api.get("/api/v2/deals", headers=PARTNER)).status_code == 403
 
 
