@@ -14,6 +14,8 @@ export interface CycleSettings {
   document_editors: string[];
   john_email: CycleSettingsJohnEmail;
   ladder: number[];
+  /** The morning bell and task to the Head of Sales about accounts and deals that need an owner. Off until an admin turns it on. */
+  ownership_flag_on?: boolean;
   pricing_approvers: string[];
   rakesh_email: CycleSettingsRakeshEmail;
 }

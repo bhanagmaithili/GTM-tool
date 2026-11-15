@@ -6,6 +6,7 @@
  */
 import type { CycleSettingsChangeClearOnActivity } from './cycleSettingsChangeClearOnActivity';
 import type { CycleSettingsChangeJohnEmail } from './cycleSettingsChangeJohnEmail';
+import type { CycleSettingsChangeOwnershipFlagOn } from './cycleSettingsChangeOwnershipFlagOn';
 import type { CycleSettingsChangeRakeshEmail } from './cycleSettingsChangeRakeshEmail';
 
 export interface CycleSettingsChange {
@@ -19,6 +20,8 @@ export interface CycleSettingsChange {
    * @maxItems 5
    */
   ladder: number[];
+  /** Leave out to keep the setting as it is. */
+  ownership_flag_on?: CycleSettingsChangeOwnershipFlagOn;
   /** @maxItems 10 */
   pricing_approvers?: string[];
   rakesh_email?: CycleSettingsChangeRakeshEmail;

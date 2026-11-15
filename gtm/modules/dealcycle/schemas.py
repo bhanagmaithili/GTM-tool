@@ -274,6 +274,7 @@ class CycleSettings(BaseModel):
     pricing_approvers: list[str]
     document_editors: list[str]
     clear_on_activity: bool = Field(False, description="Cards clear themselves when the rep acts on the deal. Off until an admin turns it on.")
+    ownership_flag_on: bool = Field(False, description="The morning bell and task to the Head of Sales about accounts and deals that need an owner. Off until an admin turns it on.")
 
 
 class CycleSettingsChange(BaseModel):
@@ -283,5 +284,6 @@ class CycleSettingsChange(BaseModel):
     pricing_approvers: list[str] = Field(default_factory=list, max_length=10)
     document_editors: list[str] = Field(default_factory=list, max_length=20)
     clear_on_activity: bool | None = Field(default=None, description="Leave out to keep the setting as it is.")
+    ownership_flag_on: bool | None = Field(default=None, description="Leave out to keep the setting as it is.")
 
 

@@ -12,6 +12,7 @@ from gtm.integrations.gmail import Gmail
 from gtm.integrations.google_workspace import TokenSource, Workspace
 from gtm.modules.dealcycle import calendar, commitments, dayreview, documents, drafts, duplicates, ladder, meetings, mermaid, momentum, notes, rep_acted, stages, store
 from gtm.modules.dealcycle.vocabulary import PARTNER_SLOT
+from gtm.modules.ownershiphealth import job as ownership_job
 from gtm.modules.prompts import versions
 from gtm.modules.sales_library import sync as library_sync
 from gtm.modules.sourcing.models import StudioJobSlotRecord
@@ -57,6 +58,7 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
     await _safely(session, "lost", lambda: committed(stages.scan_lost(session, started_at, now)), results)
     await _safely(session, "reminders", lambda: committed(commitments.write_due_reminders(session, now)), results)
     await _safely(session, "duplicate_deals", lambda: duplicates.tick(session, now), results)
+    await _safely(session, "ownership_health", lambda: ownership_job.tick(session, now), results)
     await _safely(session, "answers", lambda: committed(dayreview.scan_answers(session, now)), results)
     await _safely(session, "pricing_release", lambda: drafts.release_false_pricing(session, now), results)
     await _safely(session, "calendar", lambda: calendar.process_pending(session, google, now), results)

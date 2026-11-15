@@ -1,0 +1,39 @@
+{
+  "id": "admin-ownership-health",
+  "title": "Ownership health: who needs an owner",
+  "personas": [
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-own-health",
+  "version": "v5.24-own-health",
+  "duration_min": 2,
+  "sandbox": "ownership_health_v1",
+  "routes": [
+    "/ownership-health"
+  ],
+  "summary": "A list of accounts with no owner, AE or SDR and deals whose owner differs from their account's, to fix in the usual screens.",
+  "learned": [
+    "What the list flags and what it leaves out",
+    "How to fix a row and download the list"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/ownership-health",
+      "target": "ownership-summary",
+      "text": "Every live account should have an AE and an SDR, and every open deal should match its account. This line counts what doesn't, and says whether the morning bell and My day task for the Head of Sales are on. They stay off until you switch them on in Settings, Notifications.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/ownership-health",
+      "target": "ownership-download",
+      "text": "Each row shows who is on the account and the deal, a suggested fix when one person clearly fits, and a link to fix it in the usual screen. Nothing is changed for you: assign the owner and the row is gone on the next look. Download gives you the list for review.",
+      "action": "next"
+    }
+  ]
+}
