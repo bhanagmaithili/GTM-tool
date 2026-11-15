@@ -38,8 +38,11 @@ async def partner_owners(session: AsyncSession, account_ids: Collection[uuid.UUI
 async def owners_here(session: AsyncSession, contact: Any, account: Any) -> tuple[Any, Any]:
     """What the owner rules below read for a prospect and its account in the workspace the session works in. In Sales,
     their own AE and SDR; in Partnerships, the company's partner AE and SDR, as a contact's own are Sales' (46.4)."""
-    if workspace.current(session) != workspace.PARTNER:
+    here = workspace.current(session)
+    if here == workspace.SALES:
         return contact, account
+    if here != workspace.PARTNER:
+        return NOBODY, NOBODY  # Marketing owns programs, not contacts (D5): nobody's contact is its to send as
     found = (await partner_owners(session, [contact.company_id])).get(contact.company_id) if contact.company_id else None
     return NOBODY, found or NOBODY
 

@@ -29,5 +29,7 @@ async def for_rep(session: AsyncSession, rep: uuid.UUID) -> NoCampaign:
             none_yet=await partner_reads.no_campaign_count(session, rep, has_prospects=False),
             not_enrolled=await partner_reads.no_campaign_count(session, rep, has_prospects=True),
         )
+    if workspace.current(session) == workspace.MARKETING:
+        return NoCampaign(workspace=workspace.MARKETING, none_yet=0, not_enrolled=0)  # Marketing owns programs, not accounts' outreach (D5)
     count = lambda **bounds: repo.list_page(session, repo.AccountFilters(mine_for=rep, outreach="idle", **bounds), "recent", 1, 0)  # noqa: E731
     return NoCampaign(workspace=workspace.SALES, none_yet=(await count(prospects_max=0))[1], not_enrolled=(await count(prospects_min=1))[1])

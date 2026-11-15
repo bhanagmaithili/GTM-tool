@@ -291,7 +291,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"
         account = accounts.get(contact.company_id) if contact.company_id else None
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
-        who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account)
+        who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account) if here == workspace.SALES else (NOBODY, NOBODY)
         sender = as_sender or sender_for(actor_id, is_admin, send_as, *who)
         # Their own AE and SDR working their own prospect are one team: when the sender is one of them too, the other's outreach isn't someone
         # cutting across it (5 Nov 2026). Someone outside the team sending as themselves still is cutting across it.

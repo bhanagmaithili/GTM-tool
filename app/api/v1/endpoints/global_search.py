@@ -72,8 +72,8 @@ def _fuzzy_match(value: ColumnElement, query: str) -> ColumnElement[bool]:
 
 
 def _partnerships_only(column: ColumnElement) -> ColumnElement[bool]:
-    """In Partnerships, a carried table's own rows only. Sales is left exactly as it was."""
-    return workspace.mine(column) if workspace.current() == workspace.PARTNER else true()
+    """In Partnerships and Marketing, a carried table's own rows only. Sales is left exactly as it was."""
+    return workspace.mine(column) if workspace.current() != workspace.SALES else true()
 
 
 MEETINGS_SHOWN = 4
