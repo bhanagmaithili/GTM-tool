@@ -57,6 +57,12 @@ class InboundLeadRecord(Base):
     # Who an accepted lead went to, and why (migration 166): works_account, works_prospects, rotation or chosen.
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     routing_reason: Mapped[str | None] = mapped_column(String(40))
+    # Sales or Partnership (migration 523): from the qualifier or a person. NULL = never asked (treated as sales); "unclear" waits for a person.
+    side: Mapped[str | None] = mapped_column(String(16))
+    motion: Mapped[str | None] = mapped_column(String(8))  # M1, M2, M4 for sales; M3, M5 for partnership
+    also_partner: Mapped[bool] = mapped_column(Boolean, default=False)  # a sales lead that could also be a partner
+    partner_fit: Mapped[str | None] = mapped_column(String(16))  # strong, possible or weak, for a partnership lead
+    side_set_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))  # a person set it
 
 
 class LeadActivityRecord(Base):
@@ -85,6 +91,8 @@ class LeadAutomationRecord(Base):
     location_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the location lookup (MoltSets, then Exa) is asked for a lead with no country
     auto_accept_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit lead is accepted and given an SDR; a non-fit one is marked Not a fit
     chat_post_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the chat post for a new lead (release 4); also needs the space set in Settings
+    partner_route_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit partnership lead goes to the partner SDR (migration 523)
+    partner_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the 24-hour "no one has acted" alert for partnership leads (migration 523)
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
     exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
     exa_alert_at: Mapped[int] = mapped_column(Integer, default=80)

@@ -42,6 +42,8 @@ class ChatSpaceRecord(Base):
     name: Mapped[str] = mapped_column(String)
     webhook_sealed: Mapped[str | None] = mapped_column(Text)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Emails the Partnership leads 24-hour alert tags (migration 523); empty = the partner SDR and the partner reviewers.
+    late_alert_emails: Mapped[list[str]] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
