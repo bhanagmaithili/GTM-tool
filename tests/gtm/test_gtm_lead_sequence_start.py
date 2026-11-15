@@ -186,6 +186,24 @@ async def test_the_drafter_context_has_an_inbound_lead_block_only_for_a_lead_per
     assert "inbound_lead" not in await context.for_contact(db_session, other, NOW)
 
 
+async def test_the_inbound_block_carries_event_topic_and_asked_content_but_no_contact_details(api, db_session):
+    from sqlalchemy import update
+
+    from gtm.modules.context import service as context
+    from gtm.modules.intake.models import InboundLeadRecord
+
+    lead, sdr, cfg, account, _ = await _world(api, db_session)
+    await sequence_start.start(db_session, lead, sdr, cfg, NOW)
+    prospect_id, lead_id = lead.prospect_id, lead.id
+    await db_session.execute(update(InboundLeadRecord).where(InboundLeadRecord.id == lead_id).values(
+        channel="events:SaaStr 2026", form="Booth scan", raw={"phone": "+1 555 0100", "linkedin_url": "https://linkedin.com/in/x", "topic": "onboarding automation", "content_asked": "the ROI guide", "secret": "x"}))
+    await db_session.flush()
+    db_session.expire_all()
+    block = (await context.for_contact(db_session, prospect_id, NOW))["inbound_lead"]
+    assert block["event"] == "SaaStr 2026" and block["lead_type"] == "event"
+    assert block["details"] == {"topic": "onboarding automation", "content_asked": "the ROI guide"}
+
+
 async def test_settle_with_the_switch_off_adds_no_prospect(api, db_session):
     lead, sdr, cfg, account, _ = await _world(api, db_session)
     cfg.sequence_on = False
