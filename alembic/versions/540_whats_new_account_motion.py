@@ -1,7 +1,7 @@
 """What's new: every account carries a motion (R24 part A, 15 Nov).
 
-Revision ID: 536
-Revises: 535
+Revision ID: 540
+Revises: 539
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "536"
-down_revision = "535"
+revision = "540"
+down_revision = "539"
 branch_labels = None
 depends_on = None
 
