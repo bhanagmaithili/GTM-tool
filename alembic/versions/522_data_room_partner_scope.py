@@ -1,7 +1,7 @@
 """Data room: who sees an item (Sales, Partnerships or both), its motion, where it came from, and the Partnerships Drive folder setting.
 
-Revision ID: 526
-Revises: 513
+Revision ID: 522
+Revises: 521
 Create Date: 2026-11-14
 
 Everything is additive and empty. Every existing item becomes Sales-only (scope 'sales'), so Sales sees what it saw before; the
@@ -12,8 +12,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from alembic import op
 
-revision = "526"
-down_revision = "513"
+revision = "522"
+down_revision = "521"
 branch_labels = None
 depends_on = None
 
