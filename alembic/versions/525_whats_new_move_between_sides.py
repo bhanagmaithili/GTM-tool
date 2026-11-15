@@ -1,7 +1,7 @@
 """What's new: an account moves between Sales and Partnerships only when you confirm (A9b, Rakesh 15 Nov).
 
-Revision ID: 533
-Revises: 521
+Revision ID: 525
+Revises: 524
 Create Date: 2026-11-15
 
 No schema change: a What's new row only (532 is unused). Deploy renumbers in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "533"
-down_revision = "521"
+revision = "525"
+down_revision = "524"
 branch_labels = None
 depends_on = None
 
