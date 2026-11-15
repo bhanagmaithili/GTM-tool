@@ -1,0 +1,154 @@
+{
+  "me": {
+    "role": "marketing",
+    "is_admin": false
+  },
+  "reads": {
+    "/api/v2/events": {
+      "can_edit": true,
+      "weekly_enabled": false,
+      "schedule_allowed": true,
+      "slot_ready": false,
+      "connected": false,
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000301",
+          "name": "Example Summit",
+          "website": null,
+          "location": "London, UK",
+          "date_start": "2026-12-01",
+          "date_end": "2026-12-03",
+          "edition_year": 2026,
+          "beacon_attending": true,
+          "beacon_people": [],
+          "notes": null,
+          "last_swept_at": null,
+          "last_run_status": null,
+          "last_run_error": null,
+          "sweeping": false,
+          "confirmed_count": 0,
+          "unconfirmed_count": 0,
+          "type": "tradeshow",
+          "status": "Quoted",
+          "organiser": "Example Organiser",
+          "city": "London",
+          "booth_options": null,
+          "expected_cost_cents": 3350000,
+          "currency": "USD",
+          "owner": null
+        }
+      ]
+    },
+    "/api/v2/events/{event_id}/detail": {
+      "event": {
+        "id": "12000000-0000-4000-8000-000000000301",
+        "name": "Example Summit",
+        "website": null,
+        "location": "London, UK",
+        "date_start": "2026-12-01",
+        "date_end": "2026-12-03",
+        "edition_year": 2026,
+        "beacon_attending": true,
+        "beacon_people": [],
+        "notes": null,
+        "last_swept_at": null,
+        "last_run_status": null,
+        "last_run_error": null,
+        "sweeping": false,
+        "confirmed_count": 0,
+        "unconfirmed_count": 0,
+        "type": "tradeshow",
+        "status": "Quoted",
+        "organiser": "Example Organiser",
+        "city": "London",
+        "booth_options": null,
+        "expected_cost_cents": 3350000,
+        "currency": "USD",
+        "owner": null
+      },
+      "can_edit": true,
+      "stages": [
+        "Proposed",
+        "Qualified",
+        "Quoted",
+        "Approved",
+        "Confirmed",
+        "Done"
+      ],
+      "next_status": "Approved",
+      "confirm_blockers": [],
+      "history": [],
+      "approvals": [
+        {
+          "id": "12000000-0000-4000-8000-000000000401",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "kind": "expense",
+          "status": "waiting",
+          "step": 0,
+          "steps": 1,
+          "waiting_on": [],
+          "amount_cents": 112800,
+          "currency": "GBP",
+          "description": "Booth setup and AV",
+          "note": "All in",
+          "outcome": null,
+          "requested_by": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "decided_at": null,
+          "can_decide": false,
+          "decisions": []
+        }
+      ],
+      "documents": [
+        {
+          "id": "12000000-0000-4000-8000-000000000501",
+          "kind": "quote",
+          "filename": "Quote.pdf",
+          "url": "https://drive.example/quote",
+          "uploaded_by_name": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "archived": false
+        }
+      ],
+      "checklist": [
+        {
+          "id": "12000000-0000-4000-8000-000000000601",
+          "stage": "Quoted",
+          "group": "Contract review",
+          "label": "VAT: is it recoverable for the US entity, and is it counted in the budget?",
+          "status": "pending",
+          "required": true,
+          "owner": null,
+          "due_date": null,
+          "organiser_deadline": null,
+          "overdue": false,
+          "owner_kind": "marketing",
+          "template_key": "contract_vat"
+        }
+      ],
+      "tabs": [
+        {
+          "key": "accounts",
+          "label": "Accounts",
+          "ready": false
+        },
+        {
+          "key": "logistics",
+          "label": "Logistics",
+          "ready": false
+        },
+        {
+          "key": "leads",
+          "label": "Leads",
+          "ready": false
+        },
+        {
+          "key": "results",
+          "label": "Results",
+          "ready": false
+        }
+      ],
+      "fit_summary": null
+    }
+  }
+}

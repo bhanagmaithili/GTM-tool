@@ -1,0 +1,82 @@
+"""What the event page reads: one event with its stage, history, approvals, documents and checklist."""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.events import approvals, checklist, documents, service, stages
+from gtm.modules.events import vocabulary as v
+from gtm.modules.events.models import EventApprovalDecisionRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
+from gtm.modules.events.schemas import ApprovalView, ChecklistItemView, DecisionView, DocumentView, EventDetail, EventTab, PayableView, EventStatusChange
+from gtm.platform.auth import Actor
+from gtm.platform.errors import NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+# Tabs a later phase fills in. They are registered here so the page has its slots now; ``ready`` flips when that phase lands.
+TABS: list[EventTab] = [EventTab(key="accounts", label="Accounts", ready=False), EventTab(key="logistics", label="Logistics", ready=False), EventTab(key="leads", label="Leads", ready=False), EventTab(key="results", label="Results", ready=False)]
+
+
+async def names_of(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    wanted = {i for i in ids if i}
+    return dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(wanted)))).tuples().all()) if wanted else {}
+
+
+def _person(names: dict[uuid.UUID, str], user_id: uuid.UUID | None) -> PersonRef | None:
+    return PersonRef(id=user_id, name=names.get(user_id, "Someone")) if user_id else None
+
+
+def checklist_view(item: EventChecklistItemRecord, names: dict[uuid.UUID, str], today: date) -> ChecklistItemView:
+    return ChecklistItemView(
+        id=item.id, stage=item.stage, group=item.group, label=item.label, status=item.status, required=item.required, owner=_person(names, item.owner_id), due_date=item.due_date,
+        organiser_deadline=item.organiser_deadline, overdue=bool(item.due_date and item.due_date < today and item.status not in v.CLOSED_ITEM), template_key=item.template_key, owner_kind=item.owner_kind,
+    )  # fmt: skip
+
+
+async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord], actor: Actor) -> list[ApprovalView]:
+    if not rows:
+        return []
+    decisions = list((await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id.in_([r.id for r in rows])).order_by(EventApprovalDecisionRecord.decided_at))).all())
+    waiting = {r.id: await approvals.current_approvers(session, r) for r in rows}
+    names = await names_of(session, {r.requested_by_id for r in rows} | {d.decided_by_id for d in decisions} | {u for ids in waiting.values() for u in ids})
+    out = []
+    for row in rows:
+        out.append(ApprovalView(
+            id=row.id, event_id=row.event_id, kind=row.kind, status=row.status, step=row.step, steps=max(1, len(row.chain or [])), waiting_on=[_person(names, u) for u in waiting[row.id] if u],  # type: ignore[misc]
+            amount_cents=row.amount_cents, currency=row.currency, description=row.description, note=row.note, outcome=row.outcome, requested_by=_person(names, row.requested_by_id),
+            created_at=row.created_at, decided_at=row.decided_at, can_decide=approvals.may_decide(row, actor),
+            decisions=[DecisionView(step=d.step, decision=d.decision, reason=d.reason, decided_by=_person(names, d.decided_by_id), decided_at=d.decided_at) for d in decisions if d.approval_id == row.id],
+        ))  # fmt: skip
+    return out
+
+
+def document_view(row: EventDocumentRecord) -> DocumentView:
+    return DocumentView(id=row.id, kind=row.kind, filename=row.filename, url=row.drive_web_view_link, uploaded_by_name=row.uploaded_by_name, created_at=row.created_at, archived=row.archived_at is not None)
+
+
+async def payables(session: AsyncSession, event_id: uuid.UUID) -> list[PayableView]:
+    rows = (await session.scalars(select(EventPayableRecord).where(EventPayableRecord.event_id == event_id).order_by(EventPayableRecord.created_at))).all()
+    return [PayableView(id=r.id, amount_cents=r.amount_cents, currency=r.currency, due_date=r.due_date, agreement_doc_id=r.agreement_doc_id, external_ref=r.external_ref, status=r.status, sent_at=r.sent_at, paid_at=r.paid_at, confirmation_ref=r.confirmation_ref) for r in rows]
+
+
+async def build(session: AsyncSession, event_id: uuid.UUID, actor: Actor, today: date) -> EventDetail:
+    record = await session.get(EventRecord, event_id)
+    if record is None:
+        raise NotFound("That event doesn't exist.")
+    row = next(item for item in await service.list_events(session) if item.id == event_id)
+    history = list((await session.scalars(select(EventStatusHistoryRecord).where(EventStatusHistoryRecord.event_id == event_id).order_by(EventStatusHistoryRecord.changed_at))).all())
+    approval_rows = list((await session.scalars(select(EventApprovalRecord).where(EventApprovalRecord.event_id == event_id).order_by(EventApprovalRecord.created_at))).all())
+    items = await checklist.items(session, event_id)
+    names = await names_of(session, {h.changed_by_id for h in history} | {i.owner_id for i in items})
+    current = record.status or v.STATUSES[0]
+    following = v.STATUSES[v.rank(current) + 1] if current != v.STATUSES[-1] else None
+    return EventDetail(
+        event=row, can_edit=actor.can("manage_events") or actor.can("manage_sourcing"), stages=list(v.STATUSES), next_status=following,
+        confirm_blockers=await stages.confirmed_gate(session, record) if current != v.CONFIRMED and current != v.STATUSES[-1] else [],
+        history=[EventStatusChange(id=h.id, from_status=h.from_status, to_status=h.to_status, changed_by=_person(names, h.changed_by_id), changed_at=h.changed_at, reason=h.reason) for h in history],
+        approvals=await approval_views(session, approval_rows, actor), documents=[document_view(d) for d in await documents.listing(session, event_id)],
+        checklist=[checklist_view(i, names, today) for i in items], tabs=TABS, fit_summary=None,
+    )  # fmt: skip

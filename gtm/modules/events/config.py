@@ -1,0 +1,51 @@
+"""Event settings the foundation adds to the events settings row (``event_sweeps``): the approval chain and the task switch. Both default off."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.events import vocabulary as v
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.platform.errors import Unprocessable
+from gtm.platform.identity import ROLES, UserRecord
+
+
+async def get(session: AsyncSession) -> dict[str, Any]:
+    stored = (await load_settings(session)).event_sweeps or {}
+    return {key: stored.get(key, default) for key, default in v.SETTINGS_DEFAULTS.items()}
+
+
+def chain_of(config: dict[str, Any], kind: str) -> list[dict[str, str]]:
+    chain = (config.get("approval_chain") or {}).get(kind) or []
+    return [step for step in chain if isinstance(step, dict) and (step.get("user_id") or step.get("role"))]
+
+
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now) -> dict[str, Any]:
+    row = await load_settings(session)
+    stored = dict(row.event_sweeps or {})
+    if approval_chain is not None:
+        clean: dict[str, list[dict[str, str]]] = {}
+        for kind, steps in approval_chain.items():
+            if kind not in v.APPROVAL_KINDS:
+                raise Unprocessable(f"There's no approval called {kind}.")
+            clean[kind] = []
+            for step in steps:
+                if step.get("user_id"):
+                    found = await session.scalar(select(UserRecord.id).where(UserRecord.id == uuid.UUID(str(step["user_id"])), UserRecord.is_active.is_(True)))
+                    if found is None:
+                        raise Unprocessable("Everyone in an approval chain must be an active teammate.")
+                    clean[kind].append({"user_id": str(found)})
+                elif step.get("role") in ROLES:
+                    clean[kind].append({"role": step["role"]})
+                else:
+                    raise Unprocessable("Each approval step is a teammate or a role.")
+        stored["approval_chain"] = clean
+    if tasks_enabled is not None:
+        stored["tasks_enabled"] = tasks_enabled
+    row.event_sweeps = stored
+    row.updated_by_id, row.updated_at = actor_id, now
+    await session.commit()
+    return await get(session)

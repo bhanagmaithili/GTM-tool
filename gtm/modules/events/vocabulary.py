@@ -1,0 +1,52 @@
+"""The words the event foundation uses, and the default checklist (generic: no event's own data lives in code)."""
+from __future__ import annotations
+
+from typing import Any
+
+TYPES = ("tradeshow", "roundtable", "webinar")
+STATUSES = ("Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done")
+CONFIRMED = "Confirmed"
+DOC_KINDS = ("quote", "agreement", "insurance", "manual", "floorplan")
+APPROVAL_KINDS = ("qualification", "commercial", "finance", "expense")
+GATE_KINDS = ("qualification", "commercial", "finance")
+DECISIONS = ("approve", "reject", "more_info", "go", "go_with_changes", "no_go")
+POSITIVE = frozenset({"approve", "go", "go_with_changes"})
+NEGATIVE = frozenset({"reject", "no_go"})
+NEEDS_REASON = frozenset({"reject", "no_go", "more_info", "go_with_changes"})
+ITEM_STATUSES = ("pending", "done", "covered_by_package", "to_buy", "to_ship")
+CLOSED_ITEM = frozenset({"done", "covered_by_package"})
+# A marketing member's function, which routes a checklist item's task (owner_function).
+FUNCTIONS = ("events", "content", "seo_aeo", "demand_gen", "abm")
+PAYABLE_STATUSES = ("pending", "sent", "paid", "failed")
+SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "tasks_enabled": False}
+
+
+def rank(status: str) -> int:
+    return STATUSES.index(status)
+
+
+def _item(stage: str, key: str, label: str, group: str, offset: int | None, *, required: bool = False, function: str | None = "events", kind: str = "marketing") -> dict[str, Any]:
+    return {"stage": stage, "key": key, "label": label, "group": group, "offset_days": offset, "owner_function": function, "required": required, "owner_kind": kind}
+
+
+_C = "Contract review"
+# Used when Settings holds no template rows for the event's type. The contract questions finance raises on a quote or order form are
+# required before the event can leave the Quoted stage.
+DEFAULT_TEMPLATE: list[dict[str, Any]] = [
+    _item("Proposed", "fit_summary", "Read the fit summary: which of our accounts attend, and the right people", "Decision", None),
+    _item("Proposed", "expected_cost", "Record the expected cost and the booth options on offer", "Decision", None, required=True),
+    _item("Qualified", "quote_requested", "Get the quote or order form from the organiser and attach it", "Quote", None, required=True),
+    _item("Quoted", "contract_signatory", "Who signs: is Beacon a signatory, or do the venue and organiser sign?", _C, None, required=True),
+    _item("Quoted", "contract_payment_routing", "Payment routing: who is paid, by whom, and through which party", _C, None, required=True, function="finance"),
+    _item("Quoted", "contract_cost_caps", "Time-and-materials and crew costs have a cap in the agreement", _C, None, required=True),
+    _item("Quoted", "contract_exclusions", "Items the price leaves out are listed and budgeted (for example electricity)", _C, None, required=True),
+    _item("Quoted", "contract_vat", "VAT: is it recoverable for the US entity, and is it counted in the budget?", _C, None, required=True, function="finance"),
+    _item("Approved", "agreement_signed", "Agreement e-signed by the approver and attached to the event", "Agreement", None, required=True),
+    _item("Confirmed", "travellers", "Name who is going and book their travel", "Travel", 30),
+    _item("Confirmed", "booth_plan", "Booth and AV: what the package covers, what to buy, what to ship", "Booth", 30),
+    _item("Confirmed", "shipping", "Ship materials before the organiser's deadline", "Booth", 14),
+    _item("Confirmed", "gifts", "Gifts and handouts ordered", "Booth", 14),
+    _item("Confirmed", "meetings_booked", "Meetings booked with the accounts attending", "Meetings", 10, kind="sales"),
+    _item("Done", "debrief", "Hold the debrief and record the leads", "After", -2),
+    _item("Done", "review", "Review the cost against the results", "After", -14),
+]

@@ -33,6 +33,8 @@ KINDS: dict[str, Kind] = {
     "meeting_booked_suggest_deal": Kind("Create the deal?", "action"),
     # The alert rules (gtm/modules/alerts/catalog.py), delivered by app/tasks/alert_rules.py.
     "lead_waiting": Kind("Lead waiting", "action", "urgent"),
+    "approval_waiting": Kind("Event approval", "action", "urgent"),
+    "checklist_overdue": Kind("Event item overdue", "action"),
     "first_meeting_unmarked": Kind("Mark a first meeting", "action", "urgent"),
     "meeting_follow_up_missing": Kind("Update the deal", "action"),
     "deal_review_due": Kind("Deal review", "action"),

@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
+EventType = Literal["tradeshow", "roundtable", "webinar"]
+EventStatus = Literal["Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done"]
 Role = Literal["sponsor", "exhibitor", "speaker", "attendee_company", "partner"]
 
 
@@ -68,6 +70,14 @@ class EventRow(BaseModel):
     sweeping: bool = False
     confirmed_count: int = 0
     unconfirmed_count: int = 0
+    type: str = "tradeshow"
+    status: str = "Proposed"
+    organiser: str | None = None
+    city: str | None = None
+    booth_options: list[Any] | None = None
+    expected_cost_cents: int | None = None
+    currency: str = "USD"
+    owner: PersonRef | None = None
 
 
 class EventsOverview(BaseModel):
@@ -93,6 +103,13 @@ class EventCreate(BaseModel):
     beacon_attending: bool = False
     beacon_people: list[uuid.UUID] = []
     notes: str | None = Field(default=None, max_length=5000)
+    type: EventType = "tradeshow"
+    organiser: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=200)
+    booth_options: list[Any] | None = None
+    expected_cost_cents: int | None = Field(default=None, ge=0)
+    currency: str = Field(default="USD", min_length=3, max_length=3)
+    owner_id: uuid.UUID | None = None
 
 
 class EventChange(BaseModel):
@@ -105,7 +122,208 @@ class EventChange(BaseModel):
     beacon_attending: bool | None = None
     beacon_people: list[uuid.UUID] | None = None
     notes: str | None = Field(default=None, max_length=5000)
+    type: EventType | None = None
+    organiser: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=200)
+    booth_options: list[Any] | None = None
+    expected_cost_cents: int | None = Field(default=None, ge=0)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    owner_id: uuid.UUID | None = None
 
 
 class SweepStarted(BaseModel):
     run_id: uuid.UUID
+
+
+# ---- Event foundation (P1): the event page, stages, approvals, documents, checklist, payables, status ----
+
+
+class ApprovalStepIn(BaseModel):
+    user_id: uuid.UUID | None = None
+    role: str | None = None
+
+
+class EventConfig(BaseModel):
+    approval_chain: dict[str, list[ApprovalStepIn]] = {}
+    tasks_enabled: bool = False
+
+
+class EventConfigChange(BaseModel):
+    approval_chain: dict[str, list[ApprovalStepIn]] | None = None
+    tasks_enabled: bool | None = None
+
+
+class StatusMove(BaseModel):
+    to_status: EventStatus
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class EventStatusChange(BaseModel):
+    id: uuid.UUID
+    from_status: str | None = None
+    to_status: str
+    changed_by: PersonRef | None = None
+    changed_at: UtcDatetime
+    reason: str | None = None
+
+
+class DecisionView(BaseModel):
+    step: int
+    decision: str
+    reason: str | None = None
+    decided_by: PersonRef | None = None
+    decided_at: UtcDatetime
+
+
+class ApprovalView(BaseModel):
+    id: uuid.UUID
+    event_id: uuid.UUID
+    kind: str
+    status: str
+    step: int
+    steps: int
+    waiting_on: list[PersonRef] = []
+    amount_cents: int | None = None
+    currency: str
+    description: str | None = None
+    note: str | None = None
+    outcome: str | None = None
+    requested_by: PersonRef | None = None
+    created_at: UtcDatetime
+    decided_at: UtcDatetime | None = None
+    can_decide: bool = False
+    decisions: list[DecisionView] = []
+
+
+class ApprovalAsk(BaseModel):
+    kind: Literal["qualification", "commercial", "finance", "expense"]
+    amount_cents: int | None = Field(default=None, ge=0)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    description: str | None = Field(default=None, max_length=2000)
+    note: str | None = Field(default=None, max_length=5000)
+
+
+class ApprovalDecide(BaseModel):
+    decision: Literal["approve", "reject", "more_info", "go", "go_with_changes", "no_go"]
+    reason: str | None = Field(default=None, max_length=5000)
+
+
+class ApprovalAnswer(BaseModel):
+    note: str = Field(min_length=1, max_length=5000)
+
+
+class DocumentView(BaseModel):
+    id: uuid.UUID
+    kind: str
+    filename: str
+    url: str | None = None
+    uploaded_by_name: str | None = None
+    created_at: UtcDatetime
+    archived: bool = False
+
+
+class DocumentLink(BaseModel):
+    kind: Literal["quote", "agreement", "insurance", "manual", "floorplan"]
+    filename: str = Field(min_length=1, max_length=500)
+    url: str = Field(min_length=8, max_length=2000)
+    drive_file_id: str | None = Field(default=None, max_length=200)
+    content_type: str | None = Field(default=None, max_length=200)
+
+
+class ChecklistItemView(BaseModel):
+    id: uuid.UUID
+    stage: str
+    group: str | None = None
+    label: str
+    status: str
+    required: bool
+    owner: PersonRef | None = None
+    due_date: date | None = None
+    organiser_deadline: date | None = None
+    overdue: bool = False
+    owner_kind: Literal["marketing", "sales"] = "marketing"
+    template_key: str | None = None
+
+
+class ChecklistItemChange(BaseModel):
+    status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship"] | None = None
+    owner_id: uuid.UUID | None = None
+    due_date: date | None = None
+    organiser_deadline: date | None = None
+    label: str | None = Field(default=None, max_length=1000)
+    owner_kind: Literal["marketing", "sales"] | None = None
+
+
+class ChecklistItemNew(BaseModel):
+    stage: EventStatus
+    label: str = Field(min_length=1, max_length=1000)
+    group: str | None = Field(default=None, max_length=100)
+    required: bool = False
+    owner_kind: Literal["marketing", "sales"] = "marketing"
+    owner_id: uuid.UUID | None = None
+    due_date: date | None = None
+
+
+class PayableView(BaseModel):
+    id: uuid.UUID
+    amount_cents: int
+    currency: str
+    due_date: date | None = None
+    agreement_doc_id: uuid.UUID | None = None
+    external_ref: str | None = None
+    status: str
+    sent_at: UtcDatetime | None = None
+    paid_at: UtcDatetime | None = None
+    confirmation_ref: str | None = None
+
+
+class EventTab(BaseModel):
+    key: str
+    label: str
+    ready: bool = Field(description="False for a slot a later phase fills in.")
+
+
+class EventDetail(BaseModel):
+    event: EventRow
+    can_edit: bool
+    stages: list[str]
+    next_status: str | None = None
+    confirm_blockers: list[str] = Field(default=[], description="What still stops Confirmed.")
+    history: list[EventStatusChange] = []
+    approvals: list[ApprovalView] = []
+    documents: list[DocumentView] = []
+    checklist: list[ChecklistItemView] = []
+    tabs: list[EventTab] = []
+    fit_summary: dict[str, Any] | None = Field(default=None, description="Placeholder until the fit score (a later phase) fills it in.")
+
+
+class EventStageCount(BaseModel):
+    done: int
+    open: int
+    overdue: int
+
+
+class NextApproval(BaseModel):
+    id: uuid.UUID
+    kind: str
+    status: str
+    description: str | None = None
+    amount_cents: int | None = None
+    currency: str
+    waiting_on: list[str] = []
+
+
+class EventStatusSummary(BaseModel):
+    event_id: uuid.UUID
+    status: str
+    as_of: date
+    days_to_start: int | None = None
+    stages: dict[str, EventStageCount]
+    done: int
+    open: int
+    overdue: int
+    next_approvals: list[NextApproval]
+
+
+class MemberFunction(BaseModel):
+    functions: list[Literal["events", "content", "seo_aeo", "demand_gen", "abm"]] = []

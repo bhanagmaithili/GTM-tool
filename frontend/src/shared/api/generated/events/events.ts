@@ -25,12 +25,29 @@ import type {
 
 import type {
   AccountEvent,
+  ApprovalAnswer,
+  ApprovalAsk,
+  ApprovalDecide,
+  ApprovalView,
+  ChecklistItemChange,
+  ChecklistItemNew,
+  ChecklistItemView,
+  DocumentLink,
+  DocumentView,
   EventChange,
+  EventConfig,
+  EventConfigChange,
   EventCreate,
+  EventDetail,
   EventSettingsChange,
+  EventStatusSummary,
   EventsOverview,
   HTTPValidationError,
+  ListEventDocumentsParams,
+  MemberFunction,
   Participant,
+  PayableView,
+  StatusMove,
   SweepStarted
 } from '.././model';
 
@@ -315,6 +332,465 @@ export function useListAccountEvents<TData = Awaited<ReturnType<typeof listAccou
 
 
 /**
+ * @summary Answer Event Approval
+ */
+export const getAnswerEventApprovalUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/answer`
+}
+
+export const answerEventApproval = async (approvalId: string,
+    approvalAnswer: ApprovalAnswer, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getAnswerEventApprovalUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalAnswer,)
+  }
+);}
+
+
+
+
+export const getAnswerEventApprovalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerEventApproval>>, TError,{approvalId: string;data: ApprovalAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerEventApproval>>, TError,{approvalId: string;data: ApprovalAnswer}, TContext> => {
+
+const mutationKey = ['answerEventApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerEventApproval>>, {approvalId: string;data: ApprovalAnswer}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  answerEventApproval(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerEventApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof answerEventApproval>>>
+    export type AnswerEventApprovalMutationBody = ApprovalAnswer
+    export type AnswerEventApprovalMutationError = HTTPValidationError
+
+    /**
+ * @summary Answer Event Approval
+ */
+export const useAnswerEventApproval = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerEventApproval>>, TError,{approvalId: string;data: ApprovalAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerEventApproval>>,
+        TError,
+        {approvalId: string;data: ApprovalAnswer},
+        TContext
+      > => {
+
+      const mutationOptions = getAnswerEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Decide Event Approval
+ */
+export const getDecideEventApprovalUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/decide`
+}
+
+export const decideEventApproval = async (approvalId: string,
+    approvalDecide: ApprovalDecide, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getDecideEventApprovalUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalDecide,)
+  }
+);}
+
+
+
+
+export const getDecideEventApprovalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideEventApproval>>, TError,{approvalId: string;data: ApprovalDecide}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideEventApproval>>, TError,{approvalId: string;data: ApprovalDecide}, TContext> => {
+
+const mutationKey = ['decideEventApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideEventApproval>>, {approvalId: string;data: ApprovalDecide}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  decideEventApproval(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideEventApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof decideEventApproval>>>
+    export type DecideEventApprovalMutationBody = ApprovalDecide
+    export type DecideEventApprovalMutationError = HTTPValidationError
+
+    /**
+ * @summary Decide Event Approval
+ */
+export const useDecideEventApproval = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideEventApproval>>, TError,{approvalId: string;data: ApprovalDecide}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideEventApproval>>,
+        TError,
+        {approvalId: string;data: ApprovalDecide},
+        TContext
+      > => {
+
+      const mutationOptions = getDecideEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Withdraw Event Approval
+ */
+export const getWithdrawEventApprovalUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/withdraw`
+}
+
+export const withdrawEventApproval = async (approvalId: string, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getWithdrawEventApprovalUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getWithdrawEventApprovalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawEventApproval>>, TError,{approvalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawEventApproval>>, TError,{approvalId: string}, TContext> => {
+
+const mutationKey = ['withdrawEventApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawEventApproval>>, {approvalId: string}> = (props) => {
+          const {approvalId} = props ?? {};
+
+          return  withdrawEventApproval(approvalId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawEventApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawEventApproval>>>
+    
+    export type WithdrawEventApprovalMutationError = HTTPValidationError
+
+    /**
+ * @summary Withdraw Event Approval
+ */
+export const useWithdrawEventApproval = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawEventApproval>>, TError,{approvalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawEventApproval>>,
+        TError,
+        {approvalId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getWithdrawEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The approval order and the task switch (both empty or off until set up).
+ * @summary Get Event Config
+ */
+export const getGetEventConfigUrl = () => {
+
+
+  
+
+  return `/api/v2/events/config`
+}
+
+export const getEventConfig = async ( options?: RequestInit): Promise<EventConfig> => {
+  
+  return apiFetch<EventConfig>(getGetEventConfigUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventConfigQueryKey = () => {
+    return [
+    `/api/v2/events/config`
+    ] as const;
+    }
+
+    
+export const getGetEventConfigQueryOptions = <TData = Awaited<ReturnType<typeof getEventConfig>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventConfigQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventConfig>>> = ({ signal }) => getEventConfig({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getEventConfig>>>
+export type GetEventConfigQueryError = unknown
+
+
+export function useGetEventConfig<TData = Awaited<ReturnType<typeof getEventConfig>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getEventConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventConfig<TData = Awaited<ReturnType<typeof getEventConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getEventConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventConfig<TData = Awaited<ReturnType<typeof getEventConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Config
+ */
+
+export function useGetEventConfig<TData = Awaited<ReturnType<typeof getEventConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Save Event Config
+ */
+export const getSaveEventConfigUrl = () => {
+
+
+  
+
+  return `/api/v2/events/config`
+}
+
+export const saveEventConfig = async (eventConfigChange: EventConfigChange, options?: RequestInit): Promise<EventConfig> => {
+  
+  return apiFetch<EventConfig>(getSaveEventConfigUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      eventConfigChange,)
+  }
+);}
+
+
+
+
+export const getSaveEventConfigMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEventConfig>>, TError,{data: EventConfigChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveEventConfig>>, TError,{data: EventConfigChange}, TContext> => {
+
+const mutationKey = ['saveEventConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveEventConfig>>, {data: EventConfigChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveEventConfig(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveEventConfigMutationResult = NonNullable<Awaited<ReturnType<typeof saveEventConfig>>>
+    export type SaveEventConfigMutationBody = EventConfigChange
+    export type SaveEventConfigMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Event Config
+ */
+export const useSaveEventConfig = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEventConfig>>, TError,{data: EventConfigChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveEventConfig>>,
+        TError,
+        {data: EventConfigChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveEventConfigMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A member's functions (any of events, content, seo_aeo, demand_gen, abm), which route the checklist's tasks.
+ * @summary Set Member Function
+ */
+export const getSetMemberFunctionUrl = (userId: string,) => {
+
+
+  
+
+  return `/api/v2/events/members/${userId}/function`
+}
+
+export const setMemberFunction = async (userId: string,
+    memberFunction: MemberFunction, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSetMemberFunctionUrl(userId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      memberFunction,)
+  }
+);}
+
+
+
+
+export const getSetMemberFunctionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberFunction>>, TError,{userId: string;data: MemberFunction}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMemberFunction>>, TError,{userId: string;data: MemberFunction}, TContext> => {
+
+const mutationKey = ['setMemberFunction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMemberFunction>>, {userId: string;data: MemberFunction}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  setMemberFunction(userId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMemberFunctionMutationResult = NonNullable<Awaited<ReturnType<typeof setMemberFunction>>>
+    export type SetMemberFunctionMutationBody = MemberFunction
+    export type SetMemberFunctionMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Member Function
+ */
+export const useSetMemberFunction = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberFunction>>, TError,{userId: string;data: MemberFunction}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMemberFunction>>,
+        TError,
+        {userId: string;data: MemberFunction},
+        TContext
+      > => {
+
+      const mutationOptions = getSetMemberFunctionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Confirm Event Participation
  */
 export const getConfirmEventParticipationUrl = (participationId: string,) => {
@@ -668,6 +1144,927 @@ export const useUpdateCrmEvent = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary List Event Approvals
+ */
+export const getListEventApprovalsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/approvals`
+}
+
+export const listEventApprovals = async (eventId: string, options?: RequestInit): Promise<ApprovalView[]> => {
+  
+  return apiFetch<ApprovalView[]>(getListEventApprovalsUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListEventApprovalsQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/approvals`
+    ] as const;
+    }
+
+    
+export const getListEventApprovalsQueryOptions = <TData = Awaited<ReturnType<typeof listEventApprovals>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventApprovalsQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEventApprovals>>> = ({ signal }) => listEventApprovals(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventApprovalsQueryResult = NonNullable<Awaited<ReturnType<typeof listEventApprovals>>>
+export type ListEventApprovalsQueryError = HTTPValidationError
+
+
+export function useListEventApprovals<TData = Awaited<ReturnType<typeof listEventApprovals>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventApprovals>>,
+          TError,
+          Awaited<ReturnType<typeof listEventApprovals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventApprovals<TData = Awaited<ReturnType<typeof listEventApprovals>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventApprovals>>,
+          TError,
+          Awaited<ReturnType<typeof listEventApprovals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventApprovals<TData = Awaited<ReturnType<typeof listEventApprovals>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Event Approvals
+ */
+
+export function useListEventApprovals<TData = Awaited<ReturnType<typeof listEventApprovals>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventApprovals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventApprovalsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Ask Event Approval
+ */
+export const getAskEventApprovalUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/approvals`
+}
+
+export const askEventApproval = async (eventId: string,
+    approvalAsk: ApprovalAsk, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getAskEventApprovalUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalAsk,)
+  }
+);}
+
+
+
+
+export const getAskEventApprovalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askEventApproval>>, TError,{eventId: string;data: ApprovalAsk}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askEventApproval>>, TError,{eventId: string;data: ApprovalAsk}, TContext> => {
+
+const mutationKey = ['askEventApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askEventApproval>>, {eventId: string;data: ApprovalAsk}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  askEventApproval(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskEventApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof askEventApproval>>>
+    export type AskEventApprovalMutationBody = ApprovalAsk
+    export type AskEventApprovalMutationError = HTTPValidationError
+
+    /**
+ * @summary Ask Event Approval
+ */
+export const useAskEventApproval = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askEventApproval>>, TError,{eventId: string;data: ApprovalAsk}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askEventApproval>>,
+        TError,
+        {eventId: string;data: ApprovalAsk},
+        TContext
+      > => {
+
+      const mutationOptions = getAskEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Event Checklist
+ */
+export const getListEventChecklistUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist`
+}
+
+export const listEventChecklist = async (eventId: string, options?: RequestInit): Promise<ChecklistItemView[]> => {
+  
+  return apiFetch<ChecklistItemView[]>(getListEventChecklistUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListEventChecklistQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/checklist`
+    ] as const;
+    }
+
+    
+export const getListEventChecklistQueryOptions = <TData = Awaited<ReturnType<typeof listEventChecklist>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventChecklistQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEventChecklist>>> = ({ signal }) => listEventChecklist(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventChecklistQueryResult = NonNullable<Awaited<ReturnType<typeof listEventChecklist>>>
+export type ListEventChecklistQueryError = HTTPValidationError
+
+
+export function useListEventChecklist<TData = Awaited<ReturnType<typeof listEventChecklist>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventChecklist>>,
+          TError,
+          Awaited<ReturnType<typeof listEventChecklist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventChecklist<TData = Awaited<ReturnType<typeof listEventChecklist>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventChecklist>>,
+          TError,
+          Awaited<ReturnType<typeof listEventChecklist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventChecklist<TData = Awaited<ReturnType<typeof listEventChecklist>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Event Checklist
+ */
+
+export function useListEventChecklist<TData = Awaited<ReturnType<typeof listEventChecklist>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventChecklist>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventChecklistQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Add Event Checklist Item
+ */
+export const getAddEventChecklistItemUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist`
+}
+
+export const addEventChecklistItem = async (eventId: string,
+    checklistItemNew: ChecklistItemNew, options?: RequestInit): Promise<ChecklistItemView[]> => {
+  
+  return apiFetch<ChecklistItemView[]>(getAddEventChecklistItemUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      checklistItemNew,)
+  }
+);}
+
+
+
+
+export const getAddEventChecklistItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEventChecklistItem>>, TError,{eventId: string;data: ChecklistItemNew}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addEventChecklistItem>>, TError,{eventId: string;data: ChecklistItemNew}, TContext> => {
+
+const mutationKey = ['addEventChecklistItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addEventChecklistItem>>, {eventId: string;data: ChecklistItemNew}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  addEventChecklistItem(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddEventChecklistItemMutationResult = NonNullable<Awaited<ReturnType<typeof addEventChecklistItem>>>
+    export type AddEventChecklistItemMutationBody = ChecklistItemNew
+    export type AddEventChecklistItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Event Checklist Item
+ */
+export const useAddEventChecklistItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEventChecklistItem>>, TError,{eventId: string;data: ChecklistItemNew}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addEventChecklistItem>>,
+        TError,
+        {eventId: string;data: ChecklistItemNew},
+        TContext
+      > => {
+
+      const mutationOptions = getAddEventChecklistItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Add the template's items this event doesn't have yet. Running it again adds nothing.
+ * @summary Generate Event Checklist
+ */
+export const getGenerateEventChecklistUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist/generate`
+}
+
+export const generateEventChecklist = async (eventId: string, options?: RequestInit): Promise<ChecklistItemView[]> => {
+  
+  return apiFetch<ChecklistItemView[]>(getGenerateEventChecklistUrl(eventId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getGenerateEventChecklistMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateEventChecklist>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateEventChecklist>>, TError,{eventId: string}, TContext> => {
+
+const mutationKey = ['generateEventChecklist'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateEventChecklist>>, {eventId: string}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  generateEventChecklist(eventId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateEventChecklistMutationResult = NonNullable<Awaited<ReturnType<typeof generateEventChecklist>>>
+    
+    export type GenerateEventChecklistMutationError = HTTPValidationError
+
+    /**
+ * @summary Generate Event Checklist
+ */
+export const useGenerateEventChecklist = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateEventChecklist>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateEventChecklist>>,
+        TError,
+        {eventId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getGenerateEventChecklistMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Change Event Checklist Item
+ */
+export const getChangeEventChecklistItemUrl = (eventId: string,
+    itemId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist/${itemId}`
+}
+
+export const changeEventChecklistItem = async (eventId: string,
+    itemId: string,
+    checklistItemChange: ChecklistItemChange, options?: RequestInit): Promise<ChecklistItemView[]> => {
+  
+  return apiFetch<ChecklistItemView[]>(getChangeEventChecklistItemUrl(eventId,itemId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      checklistItemChange,)
+  }
+);}
+
+
+
+
+export const getChangeEventChecklistItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ChecklistItemChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ChecklistItemChange}, TContext> => {
+
+const mutationKey = ['changeEventChecklistItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeEventChecklistItem>>, {eventId: string;itemId: string;data: ChecklistItemChange}> = (props) => {
+          const {eventId,itemId,data} = props ?? {};
+
+          return  changeEventChecklistItem(eventId,itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeEventChecklistItemMutationResult = NonNullable<Awaited<ReturnType<typeof changeEventChecklistItem>>>
+    export type ChangeEventChecklistItemMutationBody = ChecklistItemChange
+    export type ChangeEventChecklistItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Event Checklist Item
+ */
+export const useChangeEventChecklistItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeEventChecklistItem>>, TError,{eventId: string;itemId: string;data: ChecklistItemChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeEventChecklistItem>>,
+        TError,
+        {eventId: string;itemId: string;data: ChecklistItemChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeEventChecklistItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Event Detail
+ */
+export const getEventDetailUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/detail`
+}
+
+export const eventDetail = async (eventId: string, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getEventDetailUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventDetailQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/detail`
+    ] as const;
+    }
+
+    
+export const getEventDetailQueryOptions = <TData = Awaited<ReturnType<typeof eventDetail>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventDetailQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventDetail>>> = ({ signal }) => eventDetail(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventDetailQueryResult = NonNullable<Awaited<ReturnType<typeof eventDetail>>>
+export type EventDetailQueryError = HTTPValidationError
+
+
+export function useEventDetail<TData = Awaited<ReturnType<typeof eventDetail>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventDetail>>,
+          TError,
+          Awaited<ReturnType<typeof eventDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventDetail<TData = Awaited<ReturnType<typeof eventDetail>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventDetail>>,
+          TError,
+          Awaited<ReturnType<typeof eventDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventDetail<TData = Awaited<ReturnType<typeof eventDetail>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Detail
+ */
+
+export function useEventDetail<TData = Awaited<ReturnType<typeof eventDetail>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventDetailQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary List Event Documents
+ */
+export const getListEventDocumentsUrl = (eventId: string,
+    params?: ListEventDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/documents?${stringifiedParams}` : `/api/v2/events/${eventId}/documents`
+}
+
+export const listEventDocuments = async (eventId: string,
+    params?: ListEventDocumentsParams, options?: RequestInit): Promise<DocumentView[]> => {
+  
+  return apiFetch<DocumentView[]>(getListEventDocumentsUrl(eventId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListEventDocumentsQueryKey = (eventId?: string,
+    params?: ListEventDocumentsParams,) => {
+    return [
+    `/api/v2/events/${eventId}/documents`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListEventDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listEventDocuments>>, TError = HTTPValidationError>(eventId: string,
+    params?: ListEventDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventDocumentsQueryKey(eventId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEventDocuments>>> = ({ signal }) => listEventDocuments(eventId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listEventDocuments>>>
+export type ListEventDocumentsQueryError = HTTPValidationError
+
+
+export function useListEventDocuments<TData = Awaited<ReturnType<typeof listEventDocuments>>, TError = HTTPValidationError>(
+ eventId: string,
+    params: undefined |  ListEventDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listEventDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventDocuments<TData = Awaited<ReturnType<typeof listEventDocuments>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: ListEventDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listEventDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventDocuments<TData = Awaited<ReturnType<typeof listEventDocuments>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: ListEventDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Event Documents
+ */
+
+export function useListEventDocuments<TData = Awaited<ReturnType<typeof listEventDocuments>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: ListEventDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventDocumentsQueryOptions(eventId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Attach a file by its Drive link. The CRM keeps the link, not the file.
+ * @summary Link Event Document
+ */
+export const getLinkEventDocumentUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/documents`
+}
+
+export const linkEventDocument = async (eventId: string,
+    documentLink: DocumentLink, options?: RequestInit): Promise<DocumentView> => {
+  
+  return apiFetch<DocumentView>(getLinkEventDocumentUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      documentLink,)
+  }
+);}
+
+
+
+
+export const getLinkEventDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkEventDocument>>, TError,{eventId: string;data: DocumentLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkEventDocument>>, TError,{eventId: string;data: DocumentLink}, TContext> => {
+
+const mutationKey = ['linkEventDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkEventDocument>>, {eventId: string;data: DocumentLink}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  linkEventDocument(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkEventDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof linkEventDocument>>>
+    export type LinkEventDocumentMutationBody = DocumentLink
+    export type LinkEventDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Link Event Document
+ */
+export const useLinkEventDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkEventDocument>>, TError,{eventId: string;data: DocumentLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkEventDocument>>,
+        TError,
+        {eventId: string;data: DocumentLink},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkEventDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Archive Event Document
+ */
+export const getArchiveEventDocumentUrl = (eventId: string,
+    documentId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/documents/${documentId}/archive`
+}
+
+export const archiveEventDocument = async (eventId: string,
+    documentId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getArchiveEventDocumentUrl(eventId,documentId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getArchiveEventDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveEventDocument>>, TError,{eventId: string;documentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveEventDocument>>, TError,{eventId: string;documentId: string}, TContext> => {
+
+const mutationKey = ['archiveEventDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveEventDocument>>, {eventId: string;documentId: string}> = (props) => {
+          const {eventId,documentId} = props ?? {};
+
+          return  archiveEventDocument(eventId,documentId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveEventDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof archiveEventDocument>>>
+    
+    export type ArchiveEventDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Archive Event Document
+ */
+export const useArchiveEventDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveEventDocument>>, TError,{eventId: string;documentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveEventDocument>>,
+        TError,
+        {eventId: string;documentId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getArchiveEventDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Restore Event Document
+ */
+export const getRestoreEventDocumentUrl = (eventId: string,
+    documentId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/documents/${documentId}/restore`
+}
+
+export const restoreEventDocument = async (eventId: string,
+    documentId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getRestoreEventDocumentUrl(eventId,documentId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRestoreEventDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreEventDocument>>, TError,{eventId: string;documentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreEventDocument>>, TError,{eventId: string;documentId: string}, TContext> => {
+
+const mutationKey = ['restoreEventDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreEventDocument>>, {eventId: string;documentId: string}> = (props) => {
+          const {eventId,documentId} = props ?? {};
+
+          return  restoreEventDocument(eventId,documentId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreEventDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof restoreEventDocument>>>
+    
+    export type RestoreEventDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Restore Event Document
+ */
+export const useRestoreEventDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreEventDocument>>, TError,{eventId: string;documentId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreEventDocument>>,
+        TError,
+        {eventId: string;documentId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreEventDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary List Event Participants
  */
 export const getListEventParticipantsUrl = (eventId: string,) => {
@@ -756,6 +2153,281 @@ export function useListEventParticipants<TData = Awaited<ReturnType<typeof listE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListEventParticipantsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Provision only: nothing creates, sends or pays a payable yet.
+ * @summary List Event Payables
+ */
+export const getListEventPayablesUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/payables`
+}
+
+export const listEventPayables = async (eventId: string, options?: RequestInit): Promise<PayableView[]> => {
+  
+  return apiFetch<PayableView[]>(getListEventPayablesUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListEventPayablesQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/payables`
+    ] as const;
+    }
+
+    
+export const getListEventPayablesQueryOptions = <TData = Awaited<ReturnType<typeof listEventPayables>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventPayablesQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEventPayables>>> = ({ signal }) => listEventPayables(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventPayablesQueryResult = NonNullable<Awaited<ReturnType<typeof listEventPayables>>>
+export type ListEventPayablesQueryError = HTTPValidationError
+
+
+export function useListEventPayables<TData = Awaited<ReturnType<typeof listEventPayables>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventPayables>>,
+          TError,
+          Awaited<ReturnType<typeof listEventPayables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventPayables<TData = Awaited<ReturnType<typeof listEventPayables>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEventPayables>>,
+          TError,
+          Awaited<ReturnType<typeof listEventPayables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListEventPayables<TData = Awaited<ReturnType<typeof listEventPayables>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Event Payables
+ */
+
+export function useListEventPayables<TData = Awaited<ReturnType<typeof listEventPayables>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEventPayables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventPayablesQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * One stage forward (or back with a reason). Confirmed needs a finance approval and the agreement; a stage can't close with a required checklist item open.
+ * @summary Move Event Status
+ */
+export const getMoveEventStatusUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/status`
+}
+
+export const moveEventStatus = async (eventId: string,
+    statusMove: StatusMove, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getMoveEventStatusUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      statusMove,)
+  }
+);}
+
+
+
+
+export const getMoveEventStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveEventStatus>>, TError,{eventId: string;data: StatusMove}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveEventStatus>>, TError,{eventId: string;data: StatusMove}, TContext> => {
+
+const mutationKey = ['moveEventStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveEventStatus>>, {eventId: string;data: StatusMove}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  moveEventStatus(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveEventStatusMutationResult = NonNullable<Awaited<ReturnType<typeof moveEventStatus>>>
+    export type MoveEventStatusMutationBody = StatusMove
+    export type MoveEventStatusMutationError = HTTPValidationError
+
+    /**
+ * @summary Move Event Status
+ */
+export const useMoveEventStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveEventStatus>>, TError,{eventId: string;data: StatusMove}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveEventStatus>>,
+        TError,
+        {eventId: string;data: StatusMove},
+        TContext
+      > => {
+
+      const mutationOptions = getMoveEventStatusMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Done, open and overdue by stage, and the approvals still waiting. Computed now; nothing is sent.
+ * @summary Event Status Summary
+ */
+export const getEventStatusSummaryUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/status-summary`
+}
+
+export const eventStatusSummary = async (eventId: string, options?: RequestInit): Promise<EventStatusSummary> => {
+  
+  return apiFetch<EventStatusSummary>(getEventStatusSummaryUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventStatusSummaryQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/status-summary`
+    ] as const;
+    }
+
+    
+export const getEventStatusSummaryQueryOptions = <TData = Awaited<ReturnType<typeof eventStatusSummary>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventStatusSummaryQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventStatusSummary>>> = ({ signal }) => eventStatusSummary(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventStatusSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof eventStatusSummary>>>
+export type EventStatusSummaryQueryError = HTTPValidationError
+
+
+export function useEventStatusSummary<TData = Awaited<ReturnType<typeof eventStatusSummary>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventStatusSummary>>,
+          TError,
+          Awaited<ReturnType<typeof eventStatusSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventStatusSummary<TData = Awaited<ReturnType<typeof eventStatusSummary>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventStatusSummary>>,
+          TError,
+          Awaited<ReturnType<typeof eventStatusSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventStatusSummary<TData = Awaited<ReturnType<typeof eventStatusSummary>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Status Summary
+ */
+
+export function useEventStatusSummary<TData = Awaited<ReturnType<typeof eventStatusSummary>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventStatusSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventStatusSummaryQueryOptions(eventId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

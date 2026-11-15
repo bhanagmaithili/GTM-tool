@@ -27,6 +27,8 @@ const Login = lazy(() => import("@/features/auth/LoginPage"));
 const AuthCallback = lazy(() => import("@/features/auth/AuthCallbackPage"));
 const DataRoomPage = lazy(() => import("@/features/dataroom/DataRoomPage"));
 const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
+const EventsPage = lazy(() => import("@/features/events/EventsPage"));
+const EventDetailPage = lazy(() => import("@/features/events/EventDetailPage"));
 const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
@@ -126,6 +128,8 @@ export default function App() {
                 >
                   <Route element={<RouteErrorBoundary />}>
                     <Route index element={<HomeRedirect />} />
+                    <Route path="events" element={<EventsPage />} />
+                    <Route path="events/:id" element={<EventDetailPage />} />
                     <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />
                     <Route path="pipeline" element={<PipelineRedirect />} />
                     <Route

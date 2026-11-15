@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import sweeps
+from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.events.schemas import EventChange, EventCreate, EventRow
 from gtm.modules.intent.models import IntentWatchRecord
@@ -53,7 +54,7 @@ async def list_events(session: AsyncSession) -> list[EventRow]:
             select(_p.event_id, func.count(case((_p.confirmed.is_(True), 1))).label("confirmed"), func.count(case((_p.confirmed.is_(False), 1))).label("unconfirmed")).where(_p.rejected.is_(False)).group_by(_p.event_id)
         )).all()
     }  # fmt: skip
-    person_ids = {person for row in rows for person in (row.beacon_people or [])}
+    person_ids = {person for row in rows for person in (row.beacon_people or [])} | {row.owner_id for row in rows if row.owner_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(person_ids)))).tuples().all()) if person_ids else {}
     run_ids = {row.last_run_id for row in rows if row.last_run_id}
     runs = {run.id: run for run in (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.id.in_(run_ids)))).all()} if run_ids else {}
@@ -65,6 +66,8 @@ async def list_events(session: AsyncSession) -> list[EventRow]:
             id=row.id, name=row.name, website=row.website, location=row.location, date_start=row.date_start, date_end=row.date_end, edition_year=row.edition_year, beacon_attending=row.beacon_attending,
             beacon_people=[PersonRef(id=person, name=names.get(person, "Someone")) for person in (row.beacon_people or [])], notes=row.notes, last_swept_at=row.last_swept_at, last_run_status=run.status if run else None,
             last_run_error=run.error if run else None, sweeping=bool(run and run.status in ACTIVE_RUN_STATES), confirmed_count=confirmed, unconfirmed_count=unconfirmed,
+            type=row.type, status=row.status, organiser=row.organiser, city=row.city, booth_options=row.booth_options, expected_cost_cents=row.expected_cost_cents, currency=row.currency,
+            owner=PersonRef(id=row.owner_id, name=names.get(row.owner_id, "Someone")) if row.owner_id else None,
         ))  # fmt: skip
     return found
 
@@ -77,17 +80,20 @@ async def _commit_or_taken(session: AsyncSession) -> None:
         raise Conflict("There's already an event with that name and year.") from None
 
 
-async def create(session: AsyncSession, actor_id: uuid.UUID, body: EventCreate, now: datetime) -> EventRecord:
-    """Add an event. If Studio's slot is ready, its sweep (this edition and the two before) starts within a minute."""
+async def create(session: AsyncSession, actor_id: uuid.UUID, body: EventCreate, now: datetime, *, sweep: bool = True) -> EventRecord:
+    """Add an event. If Studio's slot is ready (and ``sweep``: only people who set up sourcing start Studio runs), its sweep (this edition and the two before) starts within a minute."""
     _check_dates(body.date_start, body.date_end)
     await _check_people(session, body.beacon_people)
+    if body.owner_id:
+        await _check_people(session, [body.owner_id])
     event = EventRecord(
         id=uuid.uuid4(), name=body.name.strip(), website=_website(body.website), location=_clean(body.location), date_start=body.date_start, date_end=body.date_end, edition_year=body.edition_year or (body.date_start.year if body.date_start else None),
         beacon_attending=body.beacon_attending, beacon_people=body.beacon_people, notes=_clean(body.notes), pre_alerts_sent=[], created_by_id=actor_id, created_at=now, updated_at=now,
+        type=body.type, status=v.STATUSES[0], organiser=_clean(body.organiser), city=_clean(body.city), booth_options=body.booth_options, expected_cost_cents=body.expected_cost_cents, currency=body.currency.upper(), owner_id=body.owner_id or actor_id,
     )  # fmt: skip
     session.add(event)
     await _commit_or_taken(session)
-    if await sweeps.usable_slot(session) is not None:
+    if sweep and await sweeps.usable_slot(session) is not None:
         await sweeps.queue_sweep(session, event, now, started_by=actor_id)
         await session.commit()
     return event
@@ -109,12 +115,16 @@ async def change(session: AsyncSession, event_id: uuid.UUID, body: EventChange, 
         updates["name"] = updates["name"].strip()
     if "website" in updates:
         updates["website"] = _website(updates["website"])
-    for key in ("location", "notes"):
+    for key in ("location", "notes", "organiser", "city"):
         if key in updates:
             updates[key] = _clean(updates[key])
-    for key in ("beacon_attending", "beacon_people"):
+    for key in ("beacon_attending", "beacon_people", "type", "currency"):
         if key in updates and updates[key] is None:
             del updates[key]
+    if updates.get("currency"):
+        updates["currency"] = updates["currency"].upper()
+    if updates.get("owner_id"):
+        await _check_people(session, [updates["owner_id"]])
     if updates.get("beacon_people"):
         await _check_people(session, updates["beacon_people"])
     _check_dates(updates.get("date_start", event.date_start), updates.get("date_end", event.date_end))

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -362,8 +363,9 @@ async def test_anyone_can_read_events_and_only_managers_change_them(api, db_sess
     admin = await make_user(db_session, role="admin")
     await db_session.commit()
     reader = bearer(token_for(ae, role="ae"))
-    assert (await api.get("/api/v2/events", headers=reader)).json()["can_edit"] is False
-    assert (await api.post("/api/v2/events", json={"name": "Nope"}, headers=reader)).status_code == 403
+    # "Create and edit events" (manage_events) is on for sales and marketing by default; setting up sweeps stays with sourcing setup.
+    assert (await api.get("/api/v2/events", headers=reader)).json()["can_edit"] is True
+    assert (await api.delete(f"/api/v2/events/{uuid.uuid4()}", headers=reader)).status_code == 403
     assert (await api.put("/api/v2/events/settings", json={"weekly_enabled": True}, headers=reader)).status_code == 403
     manager = bearer(token_for(admin, role="admin"))
     created = await api.post("/api/v2/events", json={"name": "New Event", "date_start": "2027-03-01", "beacon_people": [str(ae)]}, headers=manager)
