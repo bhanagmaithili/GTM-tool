@@ -6,12 +6,44 @@ import { useLocation } from "react-router-dom";
  * the X-Workspace header, and the server answers with partner rows only (or 403 for someone not on the partnerships
  * team). The partner pages are the sales pages at a /partners/ path, so the same screens serve both.
  */
-export type Workspace = "sales" | "partner";
+export type Workspace = "sales" | "partner" | "marketing";
+
+export interface WorkspaceDef {
+  id: Workspace;
+  label: string;
+  /** "" for Sales, whose pages sit at the top level. */
+  root: string;
+  home: string;
+  /** Sales pages that have a version at <root><path>. */
+  mirrored: readonly string[];
+}
 
 export const WORKSPACE_HEADER = "X-Workspace";
 export const PARTNER_ROOT = "/partners";
 /** Sales pages that have a Partnerships version at /partners<path>. More join as each part is built. */
 export const MIRRORED: readonly string[] = ["/deals", "/prospects", "/review-send", "/sequences", "/day-review", "/my-day", "/meetings", "/tasks", "/data-room", "/pricing"];
+
+/** Every workspace, in the order the switcher lists them. Add a workspace here and the helpers below follow. */
+export const WORKSPACES: Record<Workspace, WorkspaceDef> = {
+  sales: { id: "sales", label: "Sales", root: "", home: "/my-day", mirrored: [] },
+  partner: { id: "partner", label: "Partnerships", root: PARTNER_ROOT, home: "/partners/my-day", mirrored: MIRRORED },
+  marketing: { id: "marketing", label: "Marketing", root: "/marketing", home: "/marketing", mirrored: [] },
+};
+export const WORKSPACE_IDS = Object.keys(WORKSPACES) as Workspace[];
+/** The workspaces that live under their own root (everything but Sales). */
+const ROOTED = WORKSPACE_IDS.filter((id) => WORKSPACES[id].root !== "");
+
+export function isWorkspace(value: unknown): value is Workspace {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(WORKSPACES, value);
+}
+/** A workspace id from the server (me.home_workspace), Sales when it's missing or unknown. */
+export function asWorkspace(value: unknown): Workspace {
+  return isWorkspace(value) ? value : "sales";
+}
+/** The workspaces the server offers this person (me.workspaces), in registry order. */
+export function offeredWorkspaces(offered: readonly string[] | undefined): Workspace[] {
+  return WORKSPACE_IDS.filter((id) => offered?.includes(id));
+}
 /** Partnerships pages that live outside /partners/ (spec 46.6 keeps Partner sourcing where it is). */
 const PARTNER_PAGES: readonly string[] = ["/partner-sourcing"];
 /** Sales pages with no Partnerships version yet: opening one is working in Sales. */
@@ -21,13 +53,20 @@ const SALES_ONLY: readonly string[] = [
 ];
 // The switcher's last choice. The server reads it to decide where someone opens next time (spec 46.3).
 export const LAST_WORKSPACE = "workspace.last";
-export const HOME: Record<Workspace, string> = { sales: "/my-day", partner: "/partners/my-day" };
+export const HOME: Record<Workspace, string> = { sales: WORKSPACES.sales.home, partner: WORKSPACES.partner.home, marketing: WORKSPACES.marketing.home };
 
 const under = (pathname: string, root: string) => pathname === root || pathname.startsWith(`${root}/`);
 
+/** The workspace whose own root a path sits under (/partners/..., /marketing/...), or null. Sales has no root. */
+export function workspaceOfRoot(pathname: string): Workspace | null {
+  return ROOTED.find((id) => under(pathname, WORKSPACES[id].root)) ?? null;
+}
+
 /** The workspace a path belongs to, or null for pages both share (Settings, Training, Inbox). */
 export function workspaceOfPath(pathname: string): Workspace | null {
-  if (under(pathname, PARTNER_ROOT) || PARTNER_PAGES.some((root) => under(pathname, root))) return "partner";
+  const rooted = workspaceOfRoot(pathname);
+  if (rooted) return rooted;
+  if (PARTNER_PAGES.some((root) => under(pathname, root))) return "partner";
   return [...MIRRORED, ...SALES_ONLY].some((root) => under(pathname, root)) ? "sales" : null;
 }
 
@@ -43,17 +82,19 @@ const SHARED_ENDPOINTS: readonly string[] = ["/api/v2/me"];
 // Without the counts here, a partner user on Settings saw the Sales numbers beside Partnerships' menu (audit A8, 14 Nov).
 const FOLLOW_WORKING_IN: readonly string[] = ["/api/v2/inbox", "/api/v2/assistant", "/api/v1/search", "/api/v2/my-day/count", "/api/v2/outreach/review/count", "/api/v2/deal-cycle/review/count"];
 
-/** What an API call made from the page on screen says it works in: only /partners/ pages ask for Partnerships. */
+/** What an API call made from the page on screen says it works in: only pages under a workspace's own root ask for it. */
 export function requestWorkspace(url?: string): Workspace {
   if (url && SHARED_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return "sales";
   if (url && FOLLOW_WORKING_IN.some((root) => under(url.split("?")[0], root))) return current ?? home ?? "sales";
-  return typeof window !== "undefined" && under(window.location.pathname, PARTNER_ROOT) ? "partner" : "sales";
+  return (typeof window !== "undefined" && workspaceOfRoot(window.location.pathname)) || "sales";
 }
 
-/** The same page in the other workspace, e.g. /deals/1 and /partners/deals/1. A path with no partner version stays as it is. */
+/** The same page in another workspace, e.g. /deals/1 and /partners/deals/1. A path with no version there stays as it is. */
 export function pathIn(workspace: Workspace, path: string): string {
-  if (workspace === "partner") return MIRRORED.some((root) => under(path.split(/[?#]/)[0], root)) ? `${PARTNER_ROOT}${path}` : path;
-  return under(path, PARTNER_ROOT) ? path.slice(PARTNER_ROOT.length) || "/" : path;
+  const { root, mirrored } = WORKSPACES[workspace];
+  if (root) return mirrored.some((page) => under(path.split(/[?#]/)[0], page)) ? `${root}${path}` : path;
+  const from = ROOTED.map((id) => WORKSPACES[id].root).find((other) => under(path, other));
+  return from ? path.slice(from.length) || "/" : path;
 }
 
 /**
@@ -92,5 +133,5 @@ export function useWorkingIn(home: Workspace): Workspace {
 
 /** The workspace of the page on screen, from its path: what a mirrored page shows itself as. */
 export function usePageWorkspace(): Workspace {
-  return workspaceOfPath(useLocation().pathname) === "partner" ? "partner" : "sales";
+  return workspaceOfPath(useLocation().pathname) ?? "sales";
 }

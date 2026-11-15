@@ -33,6 +33,8 @@ export interface NavItem {
   badge?: "due" | "sales_sourcing" | "partner_sourcing" | "review";
   /** Only for admins and people with this permission. */
   capability?: string;
+  /** Lit only on its own path, not on the pages under it (the Marketing home sits above its inbox). */
+  exact?: boolean;
 }
 
 export interface NavGroup {
@@ -143,12 +145,26 @@ export const PARTNER_NAV: NavGroup[] = [
   },
 ];
 
+/** Marketing's menu (W1): the dashboard is home, the lead inbox beside it. Both read the same data as their Sales versions. */
+export const MARKETING_NAV: NavGroup[] = [
+  {
+    items: [
+      { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
+      { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
+    ],
+  },
+  { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
+];
+
+/** The menu of every workspace in the registry. */
+const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PARTNER_NAV, marketing: MARKETING_NAV };
+
 // Partner pages are only for the partnerships team (spec 46.1), so Sales never lists one.
 const PARTNER_ONLY = new Set(["/partner-sourcing"]);
 
 /** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
 export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales"): NavGroup[] {
-  const groups = workspace === "partner" ? PARTNER_NAV : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
+  const groups = workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
   return groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
 }
 
@@ -159,6 +175,7 @@ export const MORE_PAGES: NavItem[] = [
 ];
 
 export function isActive(item: NavItem, pathname: string): boolean {
+  if (item.exact) return pathname === item.to;
   const paths = [item.to, ...(item.also ?? [])];
   // Prospect records live under /account-sourcing/contacts, which mustn't light up Accounts.
   if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;

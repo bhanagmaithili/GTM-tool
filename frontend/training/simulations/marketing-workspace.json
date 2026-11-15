@@ -1,0 +1,47 @@
+{
+  "id": "marketing-workspace",
+  "title": "Your Marketing workspace",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W1"
+  ],
+  "release": "v5.20-mkt-ws",
+  "version": "v5.20-mkt-ws",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Marketing has its own workspace: the dashboard is its home and Marketing inbound sits beside it.",
+  "learned": [
+    "How to switch to the Marketing workspace",
+    "What the Marketing dashboard shows",
+    "Where Marketing inbound is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "target": "workspace-switcher",
+      "text": "The switcher at the top of the sidebar now has Marketing. Pick it to move into the Marketing workspace; Sales and Partnerships are one click away.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing",
+      "target": "nav-marketing",
+      "text": "Marketing opens on the Marketing dashboard: leads marketing brought in, how fast sales picked them up, and what they turned into.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/marketing/inbound",
+      "target": "nav-marketing-inbound",
+      "text": "Marketing inbound is next to it: the lead inbox. The workspace is for looking: changes to leads and accounts are still made in Sales.",
+      "action": "next"
+    }
+  ]
+}

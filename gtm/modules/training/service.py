@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -23,9 +24,12 @@ _s = ReleaseSeenRecord
 _p = TrainingProgressRecord
 
 
-def personas_of(*, role: str, email: str | None, is_admin: bool = False, partner: bool = False) -> set[str]:
-    """Who a note or simulation is for. ``partner`` is anyone who works in Partnerships (spec 46.14), whatever their role."""
+def personas_of(*, role: str, email: str | None, is_admin: bool = False, partner: bool = False, marketing: bool = False) -> set[str]:
+    """Who a note or simulation is for. ``partner`` is anyone who works in Partnerships (spec 46.14), whatever their role.
+    ``marketing`` is anyone who works in Marketing by the marketing roles or a personal grant; admins don't get it by role."""
     found: set[str] = {"partner"} if partner else set()
+    if marketing:
+        found.add("marketing")
     if role in ("ae", "sales_head"):
         found.add("ae")
     if role == "sdr":
@@ -56,6 +60,15 @@ async def _partner_team(session: AsyncSession, users: list[UserRecord]) -> set[u
     return {user.id for user in users if workspace.CAPABILITY in await capabilities_for(session, user.role, user.id)}
 
 
+def _works_in_marketing(role: str, capabilities: Any) -> bool:
+    """Holds Marketing and isn't an admin who has it only as one (a marketing role, or a personal grant to anyone else)."""
+    return workspace.CAPABILITIES[workspace.MARKETING] in capabilities and role not in ("admin", "superadmin", "ceo")
+
+
+async def _marketing_team(session: AsyncSession, users: list[UserRecord]) -> set[uuid.UUID]:
+    return {user.id for user in users if _works_in_marketing(user.role, await capabilities_for(session, user.role, user.id))}
+
+
 async def _progress(session: AsyncSession, user_id: uuid.UUID) -> dict[str, list[TrainingProgressRecord]]:
     rows = (await session.scalars(select(_p).where(_p.user_id == user_id).order_by(_p.started_at))).all()
     found: dict[str, list[TrainingProgressRecord]] = {}
@@ -65,7 +78,7 @@ async def _progress(session: AsyncSession, user_id: uuid.UUID) -> dict[str, list
 
 
 async def home(session: AsyncSession, actor: Actor) -> TrainingHome:
-    personas = personas_of(role=actor.role, email=actor.email, is_admin=actor.is_admin, partner=workspace.CAPABILITY in actor.capabilities)
+    personas = personas_of(role=actor.role, email=actor.email, is_admin=actor.is_admin, partner=workspace.CAPABILITY in actor.capabilities, marketing=_works_in_marketing(actor.role, actor.capabilities))
     releases = list((await session.scalars(select(_r).order_by(_r.released_at.desc(), _r.version.desc()))).all())
     progress = await _progress(session, actor.user_id)
     done = {simulation for simulation, rows in progress.items() if any(row.completed_at for row in rows)}
@@ -107,13 +120,14 @@ async def outstanding_people(session: AsyncSession) -> list[UserRow]:
     """Everyone active, with what's required of them and what they've done."""
     users = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     team = await _partner_team(session, users)
+    marketers = await _marketing_team(session, users)
     releases = (await session.scalars(select(_r).where(_r.required.is_(True)))).all()
     done: dict[uuid.UUID, set[str]] = {}
     for row in (await session.execute(select(_p.user_id, _p.simulation_id).where(_p.completed_at.is_not(None)))).all():
         done.setdefault(row.user_id, set()).add(row.simulation_id)
     rows = []
     for user in users:
-        personas = personas_of(role=user.role, email=user.email, partner=user.id in team)
+        personas = personas_of(role=user.role, email=user.email, partner=user.id in team, marketing=user.id in marketers)
         required = list(dict.fromkeys(simulation for release in releases for simulation in _mine(release, personas)))
         if not personas:
             continue
@@ -141,10 +155,11 @@ async def report(session: AsyncSession, actor: Actor) -> TrainingReport:
     release_rows = []
     users = {user.id: user for user in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(list(done_by_user))))).all()} if done_by_user else {}
     team = await _partner_team(session, list(users.values()))
+    marketers = await _marketing_team(session, list(users.values()))
 
     def personas(user_id: uuid.UUID) -> set[str]:
         user = users[user_id]
-        return personas_of(role=user.role, email=user.email, partner=user.id in team)
+        return personas_of(role=user.role, email=user.email, partner=user.id in team, marketing=user.id in marketers)
 
     for release in releases:
         affected = [person for person in people if person.user_id in users and _mine(release, personas(person.user_id))]

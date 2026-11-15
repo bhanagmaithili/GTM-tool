@@ -51,7 +51,8 @@ def in_step(sequence: SequenceRecord, step: StepRecord) -> int:
 
 
 async def usable_slot(session: AsyncSession, of: str = workspace.SALES) -> StudioJobSlotRecord | None:
-    slot = await session.get(StudioJobSlotRecord, SLOTS.get(of, SLOTS[workspace.SALES]))
+    key = SLOTS.get(of)  # a workspace with no pieces job of its own (Marketing, for now) gets none, never Sales
+    slot = await session.get(StudioJobSlotRecord, key) if key else None
     return slot if slot is not None and slot.ready else None
 
 

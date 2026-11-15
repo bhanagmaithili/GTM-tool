@@ -1,0 +1,15 @@
+{
+  "me": {
+    "role": "marketing",
+    "is_admin": false,
+    "capabilities": [
+      "marketing_workspace"
+    ],
+    "workspaces": [
+      "sales",
+      "marketing"
+    ],
+    "home_workspace": "marketing"
+  },
+  "reads": {}
+}

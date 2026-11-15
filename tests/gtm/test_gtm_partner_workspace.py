@@ -65,7 +65,7 @@ async def test_people_without_it_get_403_and_a_wrong_workspace_400(api, db_sessi
         answer = await api.get("/api/v2/deals", headers={**headers, **PARTNER})
         assert answer.status_code == 403, role
     _, headers = await _person(db_session, "ae", partner=True)
-    assert (await api.get("/api/v2/deals", headers={**headers, workspace.HEADER: "marketing"})).status_code == 400
+    assert (await api.get("/api/v2/deals", headers={**headers, workspace.HEADER: "finance"})).status_code == 400
     assert (await api.get("/api/v2/deals", headers=PARTNER)).status_code == 403
 
 
@@ -175,10 +175,10 @@ async def test_me_says_where_someone_works_and_opens(api, db_session):
     assert me["workspaces"] == ["sales"] and me["home_workspace"] == "sales"
     # An admin has it by role and opens in Sales; one given it personally is on the partnerships team.
     me = (await api.get("/api/v2/me", headers=admin)).json()
-    assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
+    assert me["workspaces"] == ["sales", "partner", "marketing"] and me["home_workspace"] == "sales"
     assert (await api.get("/api/v2/me", headers=partner_admin)).json()["home_workspace"] == "partner"
     me = (await api.get("/api/v2/me", headers=ceo)).json()
-    assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
+    assert me["workspaces"] == ["sales", "partner", "marketing"] and me["home_workspace"] == "sales"
     await api.put("/api/v2/me/preferences/workspace.last", headers=ceo, json={"value": "partner"})
     assert (await api.get("/api/v2/me", headers=ceo)).json()["home_workspace"] == "partner"
 

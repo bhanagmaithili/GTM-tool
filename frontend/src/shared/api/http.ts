@@ -24,8 +24,11 @@ function baseHeaders(url: string, init?: HeadersInit): Headers {
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   headers.set("traceparent", traceparent());
   if (CLIENT) headers.set("X-Beacon-Client", CLIENT);
-  // A /partners/ page works in Partnerships (spec 46.2). Sales requests stay exactly as they were, with no header.
-  if (!headers.has(WORKSPACE_HEADER) && requestWorkspace(url) === "partner") headers.set(WORKSPACE_HEADER, "partner");
+  // A page under a workspace's root (/partners/, /marketing/) works in that workspace (spec 46.2). Sales requests stay exactly as they were, with no header.
+  if (!headers.has(WORKSPACE_HEADER)) {
+    const workspace = requestWorkspace(url);
+    if (workspace !== "sales") headers.set(WORKSPACE_HEADER, workspace);
+  }
   return headers;
 }
 

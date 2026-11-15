@@ -9,6 +9,7 @@ import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketi
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
+import { useMarketingLinks } from "./useMarketingLinks";
 import { Beacon, Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
 import { AttributionTable } from "./AttributionTable";
 import { ChannelTable } from "./ChannelTable";
@@ -25,7 +26,8 @@ const FIVE_MINUTES = 5 * 60_000;
 export function MarketingPage() {
   const { data: me } = useMe();
   // Admins, and the marketing role here: it adds leads and hands them to reps as an admin would.
-  const manages = adminHere(me, true);
+  const links = useMarketingLinks();
+  const manages = adminHere(me, true) && !links.readOnly;
   const { range, setRange } = useMarketingRange();
   const refresh = useRefreshMarketing();
   const summary = useGetMarketingSummary({ days: range.days }, { query: { placeholderData: keepPreviousData } });
@@ -49,7 +51,7 @@ export function MarketingPage() {
           <>
             <Segmented label="Range" options={RANGES.map(({ value, label }) => ({ value, label }))} value={range.value} onChange={setRange} />
             <Button asChild size="sm" variant="ghost">
-              <Link to="/marketing-inbound">
+              <Link to={links.inbound}>
                 <Inbox /> Lead inbox {waiting ? <span className="rounded-full bg-brand-soft px-1.5 text-xs text-fg tabular-nums">{waiting}</span> : null}
               </Link>
             </Button>
@@ -64,7 +66,7 @@ export function MarketingPage() {
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
         {waiting ? (
           <Link
-            to="/marketing-inbound"
+            to={links.inbound}
             className="flex items-center gap-2.5 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg transition-colors duration-(--ui-duration-fast) motion-rise hover:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {/* The beacon: leads are waiting right now. */}

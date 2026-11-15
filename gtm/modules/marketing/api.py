@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from gtm.modules.marketing import service
 from gtm.modules.marketing.schemas import AttributionBy, MarketingAccount, MarketingAttribution, MarketingDeal, MarketingSummary, Step
@@ -10,8 +10,10 @@ from gtm.modules.marketing.vocabulary import PIPELINE_STAGES
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
+from gtm.platform.workspace import reads_sales_view
 
-router = APIRouter(prefix="/marketing", tags=["marketing"])
+# Marketing reads Sales (W1): whatever workspace the page is in, these read the Sales rows, and nothing here writes.
+router = APIRouter(prefix="/marketing", tags=["marketing"], dependencies=[Depends(reads_sales_view)])
 
 Days = Annotated[int, Query(ge=0, le=3650, description="Leads added (or stages reached) in the last N days; 0 means all time.")]
 

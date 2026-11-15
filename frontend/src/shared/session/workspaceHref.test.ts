@@ -28,4 +28,19 @@ describe("a new-tab person link keeps the workspace it was clicked in", () => {
     expect(workspaceHref("/prospects/p1")).toBe("/partners/prospects/p1");
     setWorkingIn("sales");
   });
+
+  it("on a Marketing page it keeps the Marketing root for pages Marketing mirrors, and leaves others", () => {
+    at("/marketing/campaigns");
+    // Marketing mirrors no sales page yet, so a person link stays the sales path rather than a dead /marketing one.
+    expect(personHref("p1")).toBe("/prospects/p1");
+    setWorkingIn("marketing");
+    at("/inbox");
+    expect(workspaceHref("/prospects/p1")).toBe("/prospects/p1");
+    setWorkingIn("sales");
+  });
+
+  it("keeps the /marketing root on a Marketing page's own paths", () => {
+    at("/marketing");
+    expect(workspaceHref("/marketing/inbound")).toBe("/marketing/inbound");
+  });
 });

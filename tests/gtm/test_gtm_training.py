@@ -63,8 +63,12 @@ def test_who_is_which_persona():
     assert service.personas_of(role="ae", email="ada@beacon.li") == {"ae"}
     assert service.personas_of(role="sdr", email="sam@beacon.li") == {"sdr"}
     assert service.personas_of(role="admin", email="annie@beacon.li") == {"admin", "annie"}
-    assert service.personas_of(role="marketing", email="m@beacon.li") == {"marketing"}  # Events (P1) gave marketing its own persona, so a note can reach it
+    assert service.personas_of(role="marketing", email="m@beacon.li") == {"marketing"}  # Events (P1) gave the marketing roles their own persona, so a note can reach them
+    assert service.personas_of(role="marketing_head", email="m@beacon.li") == {"marketing"}
     assert service.personas_of(role="agency", email="a@beacon.li") == set()
+    # Persona (who a note is for) is not the capability (who sees the workspace): a personal Marketing grant adds the persona, an admin isn't Marketing by role.
+    assert service.personas_of(role="ae", email="a@beacon.li", marketing=True) == {"ae", "marketing"}
+    assert service.personas_of(role="admin", email="a@beacon.li") == {"admin"}
     # An admin who works in Partnerships (46.14) is both: the admin note and the partner simulations.
     assert service.personas_of(role="admin", email="shahruk@beacon.li", partner=True) == {"admin", "partner"}
 
@@ -193,3 +197,10 @@ async def test_the_2_nov_release_tells_each_role_what_changed(db_session):
 async def test_the_open_link_release_has_a_note_for_admins_and_annie(db_session):
     notes = await db_session.scalar(text("SELECT notes_by_persona FROM release WHERE version = 'v4.38-open-link'"))
     assert {"ae", "sdr", "admin", "annie"} <= set(notes) and "Open link" in notes["admin"]
+
+
+async def test_the_marketing_workspace_release_names_marketing_partner_and_admin(db_session):
+    release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v5.20-mkt-ws"))
+    assert release.title == "Your Marketing workspace" and release.required is False
+    assert set(release.notes_by_persona) == {"marketing", "partner", "admin"}
+    assert release.simulation_ids == ["marketing-workspace"] and release.simulation_personas == {"marketing-workspace": ["marketing"]}
