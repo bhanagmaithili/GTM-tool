@@ -1,17 +1,15 @@
 """Sales or Partnership on marketing leads (R24 part B): the tolerant parse, a person's move, the partner route and accept, the 24-hour alert, and the switches off."""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.intake import activity, automation, qualify_leads, side
-from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.notifications.models import ChatSpaceRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingSettingsRecord, StudioRunRecord
-from gtm.platform.auth import Actor
 from gtm.platform.secrets import seal
 from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_lead_automation import NOW, _lead, _slot, _switch, _team
