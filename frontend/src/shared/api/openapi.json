@@ -40185,6 +40185,21 @@
             "default": 0,
             "title": "Meetings",
             "type": "integer"
+          },
+          "unassigned_calls": {
+            "default": 0,
+            "title": "Unassigned Calls",
+            "type": "integer"
+          },
+          "unassigned_emails": {
+            "default": 0,
+            "title": "Unassigned Emails",
+            "type": "integer"
+          },
+          "unassigned_linkedin": {
+            "default": 0,
+            "title": "Unassigned Linkedin",
+            "type": "integer"
           }
         },
         "required": [
@@ -76564,6 +76579,183 @@
           }
         },
         "summary": "Get Analytics Activity",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/activity/unassigned-rows": {
+      "get": {
+        "description": "The calls, emails and LinkedIn touches that count for nobody's row (no owner on the account, or no account), newest first. Admins and the Head of Sales.",
+        "operationId": "get_analytics_unassigned_activity",
+        "parameters": [
+          {
+            "description": "Search a person's name or company.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search a person's name or company.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "email",
+                    "linkedin",
+                    "call",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaActivityRows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Unassigned Activity",
         "tags": [
           "analytics"
         ]

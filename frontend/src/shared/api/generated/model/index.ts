@@ -1651,6 +1651,7 @@ export * from './getAnalyticsPartnersParams';
 export * from './getAnalyticsProspectingParams';
 export * from './getAnalyticsRisksParams';
 export * from './getAnalyticsSourcingParams';
+export * from './getAnalyticsUnassignedActivityParams';
 export * from './getAttainmentParams';
 export * from './getCampaignTimelineParams';
 export * from './getCampaignTimelineSummaries200';

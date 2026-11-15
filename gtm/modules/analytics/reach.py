@@ -102,9 +102,9 @@ class Reach:
 
 
 async def load(
-    session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None,
+    session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None, keep: uuid.UUID | None = None, within: set[uuid.UUID] | None = None, keep_unassigned: bool = False,
 ) -> Reach:  # fmt: skip
-    """``keep``: also hold each call and email counted for this person (``Work.events``).
+    """``keep``: also hold each call and email counted for this person (``Work.events``); ``keep_unassigned``: the same for the touches nobody's number holds (Unassigned), each with who made it.
 
     ``within``: count only work on people at these accounts (Partnerships' My numbers passes the partner workspace's accounts). None, the Sales default, changes nothing.
     """
@@ -138,14 +138,14 @@ async def load(
         work.calls += 1
         work.connected += call.connected
         work.voicemails += bool(call.voicemail)
-        if call.rep_id is not None and call.rep_id == keep:
-            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected), why=call.why, account_owner=call.account_owner))
+        if (call.rep_id is not None and call.rep_id == keep) or (call.rep_id is None and keep_unassigned):
+            work.events.append(Event(call.at, "call", call.contact_id, call.deal_id, outcome=call.disposition or call.outcome, connected=bool(call.connected), why=_with_doer(call.why, call.rep_id, call.done_by, owners), account_owner=call.account_owner))
         if call.contact_id in known:
             work.reached.add(call.contact_id)
             if call.connected:
                 work.responded.add(call.contact_id)
 
-    await _emails(session, start, end, known, by_rep, counts, keep, owners)
+    await _emails(session, start, end, known, by_rep, counts, keep, owners, keep_unassigned)
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
@@ -176,15 +176,22 @@ async def load(
         connect = row.event == "linkedin_connect"
         work.connects += connect
         work.messages += not connect
-        if rep is not None and rep == keep:
-            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", why=credit.why, account_owner=credit.account_owner))
+        if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
+            work.events.append(Event(row.at, "linkedin_connect" if connect else "linkedin_message", row.contact_id, row.deal_id, subject="Connection request" if connect else "Message", why=_with_doer(credit.why, rep, row.created_by_id, owners), account_owner=credit.account_owner))
         work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
         if row.contact_id in known:
             work.reached.add(row.contact_id)
     return Reach(dict(by_rep), known)
 
 
-async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners) -> None:
+def _with_doer(why: str, rep: uuid.UUID | None, doer: uuid.UUID | None, owners: ownership.TouchOwners) -> str:
+    """On an Unassigned touch the reason also says who made it, so someone can fix the account or the person."""
+    if rep is not None:
+        return why
+    return f"{why} · made by {owners.names.get(doer, 'nobody on the team') if doer else 'nobody on the team'}"
+
+
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts, keep: uuid.UUID | None, owners: ownership.TouchOwners, keep_unassigned: bool = False) -> None:
     rows = await mail.load_rows(session, start, end)
     if not rows:
         return
@@ -203,8 +210,8 @@ async def _emails(session: AsyncSession, start: datetime, end: datetime, known: 
                     continue
                 rep = credit.rep
                 by_rep[rep].emails += 1
-                if rep is not None and rep == keep:
-                    by_rep[rep].events.append(Event(row.created_at, "email", row.contact_id, row.deal_id, person=row.email_to, subject=row.email_subject, why=credit.why, account_owner=credit.account_owner))
+                if (rep is not None and rep == keep) or (rep is None and keep_unassigned):
+                    by_rep[rep].events.append(Event(row.created_at, "email", row.contact_id, row.deal_id, person=row.email_to, subject=row.email_subject, why=_with_doer(credit.why, rep, sender, owners), account_owner=credit.account_owner))
                 if row.contact_id in known:
                     by_rep[rep].reached.add(row.contact_id)
         elif row.contact_id in known and (kind == "reply" or mail.received(row)):

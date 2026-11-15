@@ -237,6 +237,10 @@ class NoRep(BaseModel):
     calls: int
     linkedin: int
     meetings: int = 0  # on a deal and an account nobody owns: they count for nobody's row (Unassigned)
+    # Touches nobody's number holds (the account has no owner, the person has no account, or no rep is on it): listed by ``/analytics/activity/unassigned-rows``.
+    unassigned_calls: int = 0
+    unassigned_emails: int = 0
+    unassigned_linkedin: int = 0
 
 
 class WeeklyTargets(BaseModel):

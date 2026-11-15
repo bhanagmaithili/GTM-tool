@@ -51,6 +51,7 @@ import type {
   GetAnalyticsProspectingParams,
   GetAnalyticsRisksParams,
   GetAnalyticsSourcingParams,
+  GetAnalyticsUnassignedActivityParams,
   HTTPValidationError,
   MineAnswer,
   Movement,
@@ -293,6 +294,122 @@ export function useGetAnalyticsActivity<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The calls, emails and LinkedIn touches that count for nobody's row (no owner on the account, or no account), newest first. Admins and the Head of Sales.
+ * @summary Get Analytics Unassigned Activity
+ */
+export const getGetAnalyticsUnassignedActivityUrl = (params?: GetAnalyticsUnassignedActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["rep_id","geography"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/activity/unassigned-rows?${stringifiedParams}` : `/api/v2/analytics/activity/unassigned-rows`
+}
+
+export const getAnalyticsUnassignedActivity = async (params?: GetAnalyticsUnassignedActivityParams, options?: RequestInit): Promise<QuotaActivityRows> => {
+  
+  return apiFetch<QuotaActivityRows>(getGetAnalyticsUnassignedActivityUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsUnassignedActivityQueryKey = (params?: GetAnalyticsUnassignedActivityParams,) => {
+    return [
+    `/api/v2/analytics/activity/unassigned-rows`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsUnassignedActivityQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError = HTTPValidationError>(params?: GetAnalyticsUnassignedActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsUnassignedActivityQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>> = ({ signal }) => getAnalyticsUnassignedActivity(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsUnassignedActivityQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>>
+export type GetAnalyticsUnassignedActivityQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsUnassignedActivity<TData = Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnalyticsUnassignedActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsUnassignedActivity<TData = Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsUnassignedActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsUnassignedActivity<TData = Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsUnassignedActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Unassigned Activity
+ */
+
+export function useGetAnalyticsUnassignedActivity<TData = Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsUnassignedActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsUnassignedActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsUnassignedActivityQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

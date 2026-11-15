@@ -57,6 +57,7 @@ class Call:
     # Why it is (or is not) this rep's, and who owns the account now: the current-owner rule (ownership.touch_owners).
     why: str = ""
     account_owner: str = ""
+    done_by: uuid.UUID | None = None  # who made it, before the owner rule decided whose number it is
 
     @property
     def outcome(self) -> str:
@@ -151,6 +152,6 @@ async def load(session: AsyncSession, start: datetime, end: datetime, owners: ow
         if not credit.counts:
             continue
         disposition, connected, callback, voicemail, booked, known = classify(group, kinds)
-        calls.append(Call(key=key, rep_id=credit.rep, why=credit.why, account_owner=credit.account_owner, at=kept.created_at, contact_id=kept.contact_id, deal_id=kept.deal_id, disposition=disposition,
+        calls.append(Call(key=key, rep_id=credit.rep, done_by=rep, why=credit.why, account_owner=credit.account_owner, at=kept.created_at, contact_id=kept.contact_id, deal_id=kept.deal_id, disposition=disposition,
                           connected=connected, callback=callback, voicemail=voicemail, booked=booked, known=known))  # fmt: skip
     return calls

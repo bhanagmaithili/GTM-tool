@@ -235,6 +235,15 @@ async def get_analytics_mine_activity(
     return await drill_links.activity_rows(session, actor, kind, user_id, s.window, connected=connected, q=q, channel=channel, offset=offset, limit=limit)
 
 
+@router.get("/activity/unassigned-rows", response_model=QuotaActivityRows)
+async def get_analytics_unassigned_activity(
+    session: DbSession, s: InScope, actor: CurrentActor, q: str | None = Query(None, max_length=100, description="Search a person's name or company."),
+    channel: Literal["email", "linkedin", "call", "other"] | None = None, offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200),
+) -> QuotaActivityRows:  # fmt: skip
+    """The calls, emails and LinkedIn touches that count for nobody's row (no owner on the account, or no account), newest first. Admins and the Head of Sales."""
+    return await drill_links.unassigned_rows(session, actor, s.window, s.geographies, q=q, channel=channel, offset=offset, limit=limit)
+
+
 @router.get("/mine", response_model=MineAnswer)
 async def get_analytics_mine(session: DbSession, s: InScope, actor: CurrentActor) -> MineAnswer:
     """The signed-in person's own numbers. Nobody else's."""

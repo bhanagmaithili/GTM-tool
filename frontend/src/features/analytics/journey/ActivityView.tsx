@@ -14,6 +14,7 @@ import { CampaignCard } from "./CampaignCard";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
 import { many, share } from "./share";
+import { UnassignedTouchesSheet } from "./UnassignedTouchesSheet";
 
 const BY_HAND = "Touches the rep logged or marked sent themselves. By hand: nothing checks them, they have no target, and they are never added into calls, emails or LinkedIn.";
 type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
@@ -60,9 +61,11 @@ function Section({ icon, title, hint, children }: { icon: ReactNode; title: stri
 export function ActivityView({ scope }: { scope: AnalyticsScope }) {
   const activity = useGetAnalyticsActivity(v2Params(scope), { query: { placeholderData: keepPreviousData } });
   const [drill, setDrill] = useState<ActivityDrill | null>(null);
+  const [unassignedOpen, setUnassignedOpen] = useState(false);
   if (activity.isLoading) return <Skeleton className="h-96" />;
   if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
   const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign } = activity.data;
+  const unassignedTouches = (noRep.unassigned_calls ?? 0) + (noRep.unassigned_emails ?? 0) + (noRep.unassigned_linkedin ?? 0);
   const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
   const targetLine = [
     targets.emails_sent ? `${targets.emails_sent} emails` : "",
@@ -82,7 +85,16 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         <NumberTable rows={others} columns={columns(open, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
-            No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.
+            No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from people who have left. They count in the team's work, not on anyone's row.
+          </p>
+        ) : null}
+        {unassignedTouches ? (
+          <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
+            Unassigned:{" "}
+            <button type="button" className="text-fg underline" onClick={() => setUnassignedOpen(true)}>
+              {many(unassignedTouches, "touch", "touches")}
+            </button>{" "}
+            ({many(noRep.unassigned_calls ?? 0, "call")}, {many(noRep.unassigned_emails ?? 0, "email")}, {many(noRep.unassigned_linkedin ?? 0, "LinkedIn touch", "LinkedIn touches")}) on accounts nobody owns or on people with no account. They count for nobody's row until the account has an owner.
           </p>
         ) : null}
         {noRep.meetings ? (
@@ -97,6 +109,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
       </Section>
       <CampaignCard campaign={campaign} />
       {drill ? <ActivitySheet drill={drill} scope={scope} onClose={() => setDrill(null)} /> : null}
+      {unassignedOpen ? <UnassignedTouchesSheet scope={scope} onClose={() => setUnassignedOpen(false)} /> : null}
     </div>
   );
 }

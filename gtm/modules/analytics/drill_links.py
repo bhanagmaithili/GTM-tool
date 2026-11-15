@@ -11,6 +11,7 @@ from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import drill
+from gtm.modules.analytics import reach as reach_rules
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
 from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, _line, _Raw, page
@@ -45,6 +46,20 @@ async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.Activit
     found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected)
     raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
     return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
+
+
+async def unassigned_rows(session: AsyncSession, actor: Actor, window: Window, geographies: set[str], *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
+    """The calls, emails and LinkedIn touches nobody's number holds, newest first: the Activity tab's Unassigned figure is this list's length."""
+    if not actor.can("view_team_scorecards"):
+        raise Forbidden("Only admins and the Head of Sales see the touches nobody owns.")
+    work = (await drill_reach(session, window, geographies)).by_rep.get(None)
+    found = sorted(work.events if work else [], key=lambda event: event.at, reverse=True)
+    raws = [_Raw(at=e.at, channel="linkedin" if e.channel.startswith("linkedin") else e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome, why=e.why, account_owner=e.account_owner) for e in found]
+    return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
+
+
+async def drill_reach(session: AsyncSession, window: Window, geographies: set[str]):
+    return await reach_rules.load(session, window.start, window.end, await load_stages(session), geographies, keep_unassigned=True)
 
 
 async def optional_ids(session: AsyncSession, actor: Actor, kind: drill.Kind, key: str | None, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None) -> frozenset[uuid.UUID] | None:
