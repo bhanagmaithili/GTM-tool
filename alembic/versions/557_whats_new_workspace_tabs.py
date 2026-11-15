@@ -1,7 +1,7 @@
 """What's new: the workspace tabs read Sales, Partners and Marketing (Rakesh, 16 Nov).
 
-Revision ID: 558
-Revises: 555
+Revision ID: 557
+Revises: 556
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number and down_revision are placeholders until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "558"
-down_revision = "555"
+revision = "557"
+down_revision = "556"
 branch_labels = None
 depends_on = None
 
