@@ -24,6 +24,7 @@ from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import is_finance_title
+from gtm.modules.sequences import touch_kinds
 from gtm.modules.sequences import holds as account_holds, stops, touches
 from gtm.modules.sequences.owners import NOBODY, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
@@ -45,7 +46,7 @@ MEETING_DISPOSITIONS = {"demo_scheduled_booked", "meeting_confirmed"}
 STOP_DISPOSITIONS = {"do_not_contact_dnc", "contact_poor_fit", "connected_not_interested"}
 MEETING_FUNNEL = {"meeting_booked", "meeting_completed", "closed"}
 MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
-TOUCHES = ("email", "call", "linkedin", "whatsapp", "imessage", "video_pitch")
+TOUCHES = touch_kinds.kinds()  # every kind of touch, from the one place that says what a touch is
 # An AE or admin chose to add someone past a blocker: the word on their timeline and in the access log.
 OVERRIDE = stops.OVERRIDE
 # What doesn't hold someone who is only being moved from one sequence to another by the rep already working them: a cool-down and a teammate's

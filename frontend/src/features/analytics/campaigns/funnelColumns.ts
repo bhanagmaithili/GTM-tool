@@ -40,7 +40,7 @@ export function funnelColumns(
     {
       key: "sent",
       label: "Sent",
-      hint: "Every touch of the campaign in the period: emails, calls made, LinkedIn requests and messages, and by-hand touches. Open a row to see it by channel.",
+      hint: "Sent counts every kind of touch in the period: emails, calls made, LinkedIn requests and messages, WhatsApp, iMessage and video pitch. A to-do for the rep is not a touch. Open a row to see it by channel.",
       value: (r) => r.sent,
       open: to(() => "sent"),
     },

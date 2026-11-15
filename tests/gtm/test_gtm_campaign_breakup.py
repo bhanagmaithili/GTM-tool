@@ -150,3 +150,44 @@ async def test_someone_who_only_sees_their_own_campaigns_gets_channels_and_no_re
     assert everyone["rep_level"] is True and everyone[parent][0]["sent"] == 2 and len(everyone[parent][0]["reps"]) == 2
     channels_only = await opened(api, rep.user_id, parent, depth="channel")
     assert channels_only["rep_level"] is False and channels_only[parent][0]["reps"] == []
+
+
+async def test_sent_counts_every_kind_of_touch_and_never_a_to_do_or_a_hand_off(api, db_session):
+    """Rakesh, 15 Nov: one rule (sequences.touch_kinds). A kind counts unless it is written down as not a touch, so a new one counts by itself."""
+    from gtm.modules.sequences import rules, touch_kinds
+
+    assert not touch_kinds.is_touch("task") and not touch_kinds.is_touch("instantly") and touch_kinds.is_touch("carrier_pigeon")
+    assert {"email", "call", "linkedin", "whatsapp", "imessage", "video_pitch"} <= set(touch_kinds.kinds()) and "voicemail" not in touch_kinds.kinds()
+    assert rules.TOUCHES == touch_kinds.kinds()
+    await an_admin(db_session)
+    rep = await rep_actor(db_session)
+    sequence, _ = await mixed(db_session, rep)
+    _, _, enrollment = await contact_in(db_session, rep, sequence, "Ann")
+    for number, kind in enumerate(("email", "call", "whatsapp", "imessage", "video_pitch", "task", "instantly", "carrier_pigeon"), start=1):
+        await touch(db_session, enrollment, None, number, kind, 9 - number, status="done")
+    await db_session.commit()
+    row = next(r for r in (await get(api, rep.user_id, "/funnel"))["campaigns"] if r["id"] == str(sequence))
+    assert row["sent"] == 6
+    parent = f"{sequence}~all"
+    lines = (await opened(api, rep.user_id, parent))[parent]
+    assert [line["label"] for line in lines] == ["Email", "Call", "WhatsApp", "iMessage", "Video pitch", "Carrier pigeon"]
+    assert all(line["sent"] == 1 for line in lines)
+
+
+async def test_partnerships_campaigns_use_the_same_sent(db_session):
+    from gtm.modules.analytics import campaign_funnel
+    from gtm.modules.analytics.window import Window
+    from gtm.modules.sequences.models import SequenceRecord
+    from gtm.platform import workspace
+
+    rep = await rep_actor(db_session)
+    sequence, _ = await mixed(db_session, rep)
+    _, _, enrollment = await contact_in(db_session, rep, sequence, "Pat")
+    for number, kind in enumerate(("email", "call", "whatsapp", "task"), start=1):
+        await touch(db_session, enrollment, None, number, kind, 9 - number, status="done")
+    (await db_session.get(SequenceRecord, sequence)).workspace = workspace.PARTNER
+    await db_session.flush()
+    now = utc_now_naive()
+    workspace.scope(db_session, workspace.PARTNER)
+    found = await campaign_funnel.funnel(db_session, Window(now - timedelta(days=7), now + timedelta(minutes=1)), [])
+    assert [(row.id, row.sent) for row in found.campaigns if row.id == sequence] == [(sequence, 3)]

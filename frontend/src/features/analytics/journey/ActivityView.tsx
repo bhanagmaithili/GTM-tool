@@ -25,7 +25,7 @@ function dealList(row: RepActivity, ae: ActivityMetric, sdr: ActivityMetric, eit
 
 function columns(open: Open, ae: boolean, others = false): Column<RepActivity>[] {
   return [
-    { key: "reached", label: "People reached", hint: "Different people they called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
+    { key: "reached", label: "People reached", hint: "Different people they reached with any kind of touch: a call, an email, LinkedIn, WhatsApp, iMessage or a video pitch.", value: (r) => r.reached },
     { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
     { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
     { key: "connects", label: "LinkedIn connects", hint: "Connection requests sent: confirmed by Watchtower or marked sent by the rep. The same number My numbers shows.", value: (r) => r.linkedin_connects ?? 0 },

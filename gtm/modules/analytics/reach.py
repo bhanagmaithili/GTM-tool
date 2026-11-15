@@ -19,11 +19,15 @@ from gtm.modules.analytics.tables import deals
 from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import mail
+from gtm.modules.sequences import touch_kinds
 from gtm.platform.domains import is_test_prospect
 
 # What a rep's log of a LinkedIn touch says once the person has accepted, as the classic scorecard reads it.
 ACCEPTED_WORDS = ("meeting booked via linkedin", "follow-up", "follow_up", "accepted")
 
+
+# Every kind of touch a rep logs or marks sent by hand counts as reaching the person (sequences.touch_kinds). Calls and emails are read from their own records.
+_LOGGED = tuple(kind for kind in touch_kinds.kinds() if kind not in ("call", "email"))
 
 @dataclass(frozen=True)
 class Event:
@@ -140,8 +144,8 @@ async def load(
 
     channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
     logged = await session.execute(
-        select(touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"))
-        .where(channel == "linkedin", touches.c.created_at >= start, touches.c.created_at < end)
+        select(touches.c.created_at.label("at"), touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content, touches.c.metadata["event"].astext.label("event"), channel.label("channel"))
+        .where(channel.in_(_LOGGED), touches.c.created_at >= start, touches.c.created_at < end)
     )  # fmt: skip
     for row in logged.all():
         if not counts(row.contact_id, row.deal_id):
@@ -150,6 +154,11 @@ async def load(
         person = known.get(row.contact_id) if row.contact_id else None
         rep = row.created_by_id or (person.ae or person.sdr if person else None)
         work = by_rep[rep]
+        if row.channel != "linkedin":
+            # Any other kind of touch (WhatsApp, iMessage, a video pitch, whatever comes next) reaches the person too. Its own count is in its own column.
+            if row.contact_id in known and touch_kinds.is_ours(row.event):
+                work.reached.add(row.contact_id)
+            continue
         if row.event == "reply_received":  # what they wrote back (R20): a response, once, and not a touch of ours
             if row.contact_id in known:
                 work.reached.add(row.contact_id)

@@ -1,0 +1,44 @@
+{
+  "id": "admin-sent-every-touch",
+  "title": "Sent counts every kind of touch",
+  "personas": [
+    "admin"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.22-touches",
+  "version": "v5.22-touches",
+  "duration_min": 1,
+  "sandbox": "campaign_funnel_v1",
+  "routes": [
+    "/sales-analytics/campaigns"
+  ],
+  "summary": "One rule for what a touch is: Sent and People reached count every kind.",
+  "learned": [
+    "What Sent counts",
+    "What is not a touch",
+    "People reached follows the same rule"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/campaigns",
+      "text": "Sent counts every kind of touch. On the campaign funnel that is every email, call made, LinkedIn request and message, WhatsApp, iMessage and video pitch. A new kind of touch counts the day it is added, and gets its own line when you open a row by channel.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sales-analytics/campaigns",
+      "text": "Two things are not a touch and are never counted: a to-do step for the rep, and a hand-off step to another tool. A voicemail is a call, counted once as the call. It has no line of its own.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sales-analytics/campaigns",
+      "text": "People reached, on the Activity tab and on My numbers, follows the same rule: someone a rep reached only on WhatsApp, iMessage or by video pitch now counts as reached. The Calls, Emails, LinkedIn and Voicemails left columns are unchanged. Partnerships campaigns are counted the same way.",
+      "action": "next"
+    }
+  ]
+}
