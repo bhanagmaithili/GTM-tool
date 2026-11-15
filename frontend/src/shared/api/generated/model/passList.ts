@@ -8,6 +8,10 @@ import type { EventPass } from './eventPass';
 import type { PassListSuggestionsItem } from './passListSuggestionsItem';
 
 export interface PassList {
+  /** The signed-in user may take Marketing's steps (arranged, confirmed) and decline any pass. */
+  can_arrange?: boolean;
+  /** The signed-in user may nominate a person (reps and Marketing). */
+  can_nominate?: boolean;
   event_id: string;
   /** Passes in the package (the event setting). */
   included: number;
