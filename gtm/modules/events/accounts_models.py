@@ -8,12 +8,13 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.accounts.models import AccountRecord  # noqa: F401  (foreign keys resolve through it)
 from gtm.modules.events.models import EventRecord  # noqa: F401
 from gtm.modules.sequences.models import SequenceRecord  # noqa: F401
+from gtm.modules.sourcing.models import StudioRunRecord  # noqa: F401
 from gtm.platform.db import Base
 
 
@@ -62,6 +63,10 @@ class EventAccountRecord(Base):
     attending: Mapped[bool] = mapped_column(Boolean, server_default="true")
     role: Mapped[str | None] = mapped_column(String(20))
     import_id: Mapped[uuid.UUID | None] = _fk("event_imports", ondelete="SET NULL")
+    # What events.not_attending_rank said about a company that isn't going (empty for the rest).
+    rank_score: Mapped[int | None] = mapped_column(Integer)
+    rank_reason: Mapped[str | None] = mapped_column(Text)
+    offer_ticket: Mapped[bool] = mapped_column(Boolean, server_default="false")
     owner_ae_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
     owner_sdr_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
     created_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
@@ -105,3 +110,19 @@ class EventBoothSlotRecord(Base):
     note: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class EventFitRecord(Base):
+    """What events.fit_score said about an event's participants. Kept apart from ``events`` so that table stays P1's."""
+
+    __tablename__ = "event_fit"
+    __table_args__ = (UniqueConstraint("event_id", "workspace", name="uq_event_fit_event"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = _fk("events", ondelete="CASCADE", null=False)
+    workspace: Mapped[str] = mapped_column(String(16), server_default="sales")
+    summary: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    accounts: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    recommendation: Mapped[str | None] = mapped_column(Text)
+    scored_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    run_id: Mapped[uuid.UUID | None] = _fk("studio_run_log", ondelete="SET NULL")

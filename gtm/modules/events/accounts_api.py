@@ -9,15 +9,22 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from gtm.modules.events import accounts_booth as booth
+from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
 from gtm.modules.events import accounts_sequences as sequences
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events.accounts_schemas import (
-    AccountList, AccountsSettings, BoothSchedule, BoothSlot, ImportDone, ImportIn, ImportPreview, LinkIn, OwnerChange, SequenceStarted, SequenceStartIn, EventSequence, BoothSlotBook, BoothSlotChange, BoothSlotIn,
+    AccountList, AccountsSettings, FitSummary, SlotRunStarted, BoothSchedule, BoothSlot, ImportDone, ImportIn, ImportPreview, LinkIn, OwnerChange, SequenceStarted, SequenceStartIn, EventSequence, BoothSlotBook, BoothSlotChange, BoothSlotIn,
 )
+from sqlalchemy import select
+
+from gtm.modules.events.accounts_models import EventFitRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["event accounts"])
 CAPABILITY = "manage_event_accounts"
@@ -26,6 +33,11 @@ CAPABILITY = "manage_event_accounts"
 def _may_edit(actor: Actor) -> None:
     if not actor.can(CAPABILITY):
         raise Forbidden("Running an event's account list isn't part of your role.")
+
+
+def _may_run_studio(actor: Actor) -> None:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Starting a Studio run isn't part of your role.")
 
 
 @router.get("/settings/accounts", response_model=AccountsSettings)
@@ -134,3 +146,32 @@ async def book_event_booth_time(event_id: uuid.UUID, slot_id: uuid.UUID, body: B
 async def confirm_event_booth_meeting(event_id: uuid.UUID, slot_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     _may_edit(actor)
     await booth.confirm(session, event_id, slot_id)
+
+
+@router.get("/{event_id}/fit", response_model=FitSummary)
+async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> FitSummary:
+    await service.event_of(session, event_id)
+    row = await session.scalar(select(EventFitRecord).where(EventFitRecord.event_id == event_id, workspace.mine(EventFitRecord.workspace, session)))
+    slot = await session.get(StudioJobSlotRecord, fit.FIT_SLOT)
+    ready = slot is not None and slot.ready
+    if row is None:
+        return FitSummary(event_id=event_id, scored=False, slot_ready=ready)
+    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=row.accounts, recommendation=row.recommendation, slot_ready=ready)
+
+
+@router.post("/{event_id}/fit/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
+async def score_event_fit(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SlotRunStarted:
+    """Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up."""
+    _may_run_studio(actor)
+    run = await fit.queue(session, await service.event_of(session, event_id), fit.FIT_SLOT, utc_now_naive(), started_by=actor.user_id)
+    await session.commit()
+    return SlotRunStarted(run_id=run.id)
+
+
+@router.post("/{event_id}/not-attending/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
+async def rank_event_not_attending(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, region: str | None = Query(None), passes_left: int | None = Query(None, ge=0)) -> SlotRunStarted:
+    """Ask Studio which companies that are not going should be. Off until the events.not_attending_rank slot is set up."""
+    _may_run_studio(actor)
+    run = await fit.queue(session, await service.event_of(session, event_id), fit.RANK_SLOT, utc_now_naive(), started_by=actor.user_id, extra={"region": region, "passes_left": passes_left})
+    await session.commit()
+    return SlotRunStarted(run_id=run.id)

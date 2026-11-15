@@ -13,6 +13,8 @@ import type { EventAccountDealStage } from './eventAccountDealStage';
 import type { EventAccountDomain } from './eventAccountDomain';
 import type { EventAccountGroup } from './eventAccountGroup';
 import type { EventAccountMatchKind } from './eventAccountMatchKind';
+import type { EventAccountRankReason } from './eventAccountRankReason';
+import type { EventAccountRankScore } from './eventAccountRankScore';
 import type { EventAccountRole } from './eventAccountRole';
 import type { EventAccountSdr } from './eventAccountSdr';
 import type { EventAccountStatus } from './eventAccountStatus';
@@ -33,8 +35,11 @@ export interface EventAccount {
   match_kind: EventAccountMatchKind;
   matched: boolean;
   name: string;
+  offer_ticket?: boolean;
   /** True when the owner was chosen for this event, rather than read from the account. */
   owner_set_here: boolean;
+  rank_reason?: EventAccountRankReason;
+  rank_score?: EventAccountRankScore;
   role?: EventAccountRole;
   sdr?: EventAccountSdr;
   source: string;

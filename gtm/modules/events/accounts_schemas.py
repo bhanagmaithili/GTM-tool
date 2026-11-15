@@ -92,6 +92,9 @@ class EventAccount(BaseModel):
     deal_id: uuid.UUID | None = None
     deal_stage: str | None = None
     deal_owner: PersonRef | None = None
+    rank_score: int | None = None
+    rank_reason: str | None = None
+    offer_ticket: bool = False
 
 
 class AccountList(BaseModel):
@@ -192,3 +195,17 @@ class BoothSchedule(BaseModel):
     unconfirmed: int
     open_slots: int
     items: list[BoothSlot]
+
+
+class FitSummary(BaseModel):
+    event_id: uuid.UUID
+    scored: bool
+    scored_at: UtcDatetime | None = None
+    summary: dict = Field(default_factory=dict)
+    accounts: list[dict] = Field(default_factory=list)
+    recommendation: str | None = None
+    slot_ready: bool = False
+
+
+class SlotRunStarted(BaseModel):
+    run_id: uuid.UUID

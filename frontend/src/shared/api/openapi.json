@@ -18809,10 +18809,37 @@
             "title": "Name",
             "type": "string"
           },
+          "offer_ticket": {
+            "default": false,
+            "title": "Offer Ticket",
+            "type": "boolean"
+          },
           "owner_set_here": {
             "description": "True when the owner was chosen for this event, rather than read from the account.",
             "title": "Owner Set Here",
             "type": "boolean"
+          },
+          "rank_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Reason"
+          },
+          "rank_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Score"
           },
           "role": {
             "anyOf": [
@@ -22025,6 +22052,66 @@
           "steps_waiting"
         ],
         "title": "FitAccountView",
+        "type": "object"
+      },
+      "FitSummary": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "boolean"
+          },
+          "scored_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scored At"
+          },
+          "slot_ready": {
+            "default": false,
+            "title": "Slot Ready",
+            "type": "boolean"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "event_id",
+          "scored"
+        ],
+        "title": "FitSummary",
         "type": "object"
       },
       "FlagGroupRead": {
@@ -54613,6 +54700,20 @@
         "title": "SlotRead",
         "type": "object"
       },
+      "SlotRunStarted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "SlotRunStarted",
+        "type": "object"
+      },
       "SnapshotConfirm": {
         "properties": {
           "note": {
@@ -77033,6 +77134,170 @@
           }
         },
         "summary": "Confirm Event Booth Meeting",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fit": {
+      "get": {
+        "operationId": "get_event_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Event Fit",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fit/run": {
+      "post": {
+        "description": "Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.",
+        "operationId": "score_event_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score Event Fit",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/not-attending/run": {
+      "post": {
+        "description": "Ask Studio which companies that are not going should be. Off until the events.not_attending_rank slot is set up.",
+        "operationId": "rank_event_not_attending",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "passes_left",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Passes Left"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rank Event Not Attending",
         "tags": [
           "event accounts"
         ]
