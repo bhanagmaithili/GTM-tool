@@ -1,7 +1,7 @@
 """What's new: the Data room for Partnerships, with its own Drive folder (Rakesh, 14 Nov).
 
-Revision ID: 527
-Revises: 526
+Revision ID: 523
+Revises: 522
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. Number and parent are Build's to set in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "527"
-down_revision = "526"
+revision = "523"
+down_revision = "522"
 branch_labels = None
 depends_on = None
 
