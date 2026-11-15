@@ -3,15 +3,15 @@
 Nothing is moved and nobody is given the workspace yet: every existing row stays Sales or Partnerships, and the capability
 ``marketing_workspace`` is held by admins only (W1 opens it to the marketing team).
 
-Revision ID: 543
-Revises: 542
+Revision ID: 546
+Revises: 545
 """
 from __future__ import annotations
 
 from alembic import op
 
-revision = "543"
-down_revision = "542"
+revision = "546"
+down_revision = "545"
 branch_labels = None
 depends_on = None
 
