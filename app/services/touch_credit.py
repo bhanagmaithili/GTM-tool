@@ -10,7 +10,8 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.platform.ownership import TouchOwners, touch_owners
+from gtm.modules.accounts.touch_owners import touch_owners
+from gtm.platform.ownership import TouchOwners
 
 # Never a real user: ``_is_rep`` and every ``in filter_rep_ids`` test reject it, so a touch that counts for nobody drops out of every count.
 NOT_COUNTED = UUID(int=0)
