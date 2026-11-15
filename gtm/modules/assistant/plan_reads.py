@@ -87,6 +87,8 @@ async def _partner_attainment(ctx: ToolContext) -> dict[str, Any]:
 async def get_attainment(ctx: ToolContext, p: AttainmentParams) -> dict[str, Any]:
     if workspace.current(ctx.session) == workspace.PARTNER:
         return await _partner_attainment(ctx) if ctx.actor.can("partner_workspace") else {"error": "Only the partnerships team reads the Partnerships target."}
+    if workspace.current(ctx.session) == workspace.MARKETING:
+        return {"error": "Marketing has no target of its own yet. Sales' and Partnerships' are theirs; don't present either as Marketing's."}
     if not ctx.actor.can("view_team_scorecards"):
         return {"error": "Only admins and the Head of Sales read the team's attainment. get_plan has the person's own."}
     a = await attainment.report(ctx.session, p.offset)
