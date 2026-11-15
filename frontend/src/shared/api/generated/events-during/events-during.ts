@@ -501,6 +501,107 @@ export const useRunBriefPack = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The event page's Leads tab: every lead captured at this event, read-only. Open to signed-in people like the other event reads; never to the Partnerships workspace.
+ * @summary Captured Leads
+ */
+export const getCapturedLeadsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/captured-leads`
+}
+
+export const capturedLeads = async (eventId: string, options?: RequestInit): Promise<EventLead[]> => {
+  
+  return apiFetch<EventLead[]>(getCapturedLeadsUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getCapturedLeadsQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/captured-leads`
+    ] as const;
+    }
+
+    
+export const getCapturedLeadsQueryOptions = <TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCapturedLeadsQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof capturedLeads>>> = ({ signal }) => capturedLeads(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CapturedLeadsQueryResult = NonNullable<Awaited<ReturnType<typeof capturedLeads>>>
+export type CapturedLeadsQueryError = HTTPValidationError
+
+
+export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof capturedLeads>>,
+          TError,
+          Awaited<ReturnType<typeof capturedLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof capturedLeads>>,
+          TError,
+          Awaited<ReturnType<typeof capturedLeads>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Captured Leads
+ */
+
+export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCapturedLeadsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The day's event leads in one place, with what the debrief agent proposes (when it is on).
  * @summary Get Debrief
  */

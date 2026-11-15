@@ -85831,6 +85831,54 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/captured-leads": {
+      "get": {
+        "description": "The event page's Leads tab: every lead captured at this event, read-only. Open to signed-in people like the other event reads; never to the Partnerships workspace.",
+        "operationId": "captured_leads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventLead"
+                  },
+                  "title": "Response Captured Leads",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Captured Leads",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/checklist": {
       "get": {
         "operationId": "list_event_checklist",
