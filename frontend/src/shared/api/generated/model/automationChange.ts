@@ -10,6 +10,8 @@ import type { AutomationChangeExaAlertAt } from './automationChangeExaAlertAt';
 import type { AutomationChangeExaDailyCap } from './automationChangeExaDailyCap';
 import type { AutomationChangeLocationOn } from './automationChangeLocationOn';
 import type { AutomationChangeQualifyOn } from './automationChangeQualifyOn';
+import type { AutomationChangeSequenceOn } from './automationChangeSequenceOn';
+import type { AutomationChangeUnassignedNoticeOn } from './automationChangeUnassignedNoticeOn';
 
 export interface AutomationChange {
   auto_accept_on?: AutomationChangeAutoAcceptOn;
@@ -18,4 +20,6 @@ export interface AutomationChange {
   exa_daily_cap?: AutomationChangeExaDailyCap;
   location_on?: AutomationChangeLocationOn;
   qualify_on?: AutomationChangeQualifyOn;
+  sequence_on?: AutomationChangeSequenceOn;
+  unassigned_notice_on?: AutomationChangeUnassignedNoticeOn;
 }

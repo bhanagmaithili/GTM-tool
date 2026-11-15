@@ -249,6 +249,8 @@ class AutomationView(BaseModel):
     location_on: bool = Field(description="A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too.")
     auto_accept_on: bool = Field(description="A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.")
     chat_post_on: bool = Field(description="A chat post for a new lead (needs the chat space set in Settings).")
+    sequence_on: bool = Field(description="An assigned lead's person is added as a prospect and joins the reviewed sequence set for its lead type; every step lands in the SDR's Review.")
+    unassigned_notice_on: bool = Field(description="Approvers get a daily notice of marketing accounts that still have no SDR.")
     exa_daily_cap: int
     exa_alert_at: int
     exa_today: int = Field(0, description="Exa lookups made today for lead locations.")
@@ -261,5 +263,26 @@ class AutomationChange(BaseModel):
     location_on: bool | None = None
     auto_accept_on: bool | None = None
     chat_post_on: bool | None = None
+    sequence_on: bool | None = None
+    unassigned_notice_on: bool | None = None
     exa_daily_cap: int | None = Field(None, ge=1, le=10000)
     exa_alert_at: int | None = Field(None, ge=1, le=10000)
+
+
+class SequenceRule(BaseModel):
+    """One rule: a null field matches anything; the first active rule in list order that matches a lead picks its sequence."""
+
+    id: uuid.UUID | None = None
+    name: str = Field("", max_length=120)
+    active: bool = True
+    workspace: Literal["sales", "partner"] | None = None
+    motion: Literal["M1", "M2", "M3", "M4", "M5"] | None = None
+    lead_type: Literal["demo_request", "event", "ad_content"] | None = None
+    key_id: uuid.UUID | None = Field(None, description="An integration key: only leads that came in through it.")
+    channel_prefix: str | None = Field(None, max_length=160, description="The lead's channel starts with this (any case).")
+    form_contains: str | None = Field(None, max_length=200, description="The lead's form name contains this (any case).")
+    sequence_id: uuid.UUID
+
+
+class SequenceRules(BaseModel):
+    rules: list[SequenceRule] = Field(max_length=100)

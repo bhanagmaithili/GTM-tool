@@ -44,7 +44,8 @@ import type {
   ReceiveLeadsBody,
   RoutingSettings,
   RoutingSuggestion,
-  RoutingView
+  RoutingView,
+  SequenceRules
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -224,6 +225,179 @@ export const useSaveLeadAutomation = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveLeadAutomationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Which sequence an assigned marketing lead joins: the first active rule, in this order, that matches. A blank field matches anything.
+ * @summary Get Sequence Rules
+ */
+export const getGetSequenceRulesUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/automation/sequence-rules`
+}
+
+export const getSequenceRules = async ( options?: RequestInit): Promise<SequenceRules> => {
+  
+  return apiFetch<SequenceRules>(getGetSequenceRulesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSequenceRulesQueryKey = () => {
+    return [
+    `/api/v2/intake/automation/sequence-rules`
+    ] as const;
+    }
+
+    
+export const getGetSequenceRulesQueryOptions = <TData = Awaited<ReturnType<typeof getSequenceRules>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSequenceRulesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSequenceRules>>> = ({ signal }) => getSequenceRules({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSequenceRulesQueryResult = NonNullable<Awaited<ReturnType<typeof getSequenceRules>>>
+export type GetSequenceRulesQueryError = unknown
+
+
+export function useGetSequenceRules<TData = Awaited<ReturnType<typeof getSequenceRules>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequenceRules>>,
+          TError,
+          Awaited<ReturnType<typeof getSequenceRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequenceRules<TData = Awaited<ReturnType<typeof getSequenceRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSequenceRules>>,
+          TError,
+          Awaited<ReturnType<typeof getSequenceRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSequenceRules<TData = Awaited<ReturnType<typeof getSequenceRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Sequence Rules
+ */
+
+export function useGetSequenceRules<TData = Awaited<ReturnType<typeof getSequenceRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSequenceRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Replace the rule list (order matters). Targets must be Review and send sequences; nothing is enrolled until the switch is on and the sequence is published.
+ * @summary Save Sequence Rules
+ */
+export const getSaveSequenceRulesUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/automation/sequence-rules`
+}
+
+export const saveSequenceRules = async (sequenceRules: SequenceRules, options?: RequestInit): Promise<SequenceRules> => {
+  
+  return apiFetch<SequenceRules>(getSaveSequenceRulesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sequenceRules,)
+  }
+);}
+
+
+
+
+export const getSaveSequenceRulesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSequenceRules>>, TError,{data: SequenceRules}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSequenceRules>>, TError,{data: SequenceRules}, TContext> => {
+
+const mutationKey = ['saveSequenceRules'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSequenceRules>>, {data: SequenceRules}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveSequenceRules(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveSequenceRulesMutationResult = NonNullable<Awaited<ReturnType<typeof saveSequenceRules>>>
+    export type SaveSequenceRulesMutationBody = SequenceRules
+    export type SaveSequenceRulesMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Sequence Rules
+ */
+export const useSaveSequenceRules = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSequenceRules>>, TError,{data: SequenceRules}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveSequenceRules>>,
+        TError,
+        {data: SequenceRules},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveSequenceRulesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

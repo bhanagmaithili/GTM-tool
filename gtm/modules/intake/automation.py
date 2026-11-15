@@ -10,15 +10,15 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, territory
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadActivityRecord as Event
-from gtm.modules.intake.models import LeadAutomationRecord
-from gtm.modules.intake.schemas import AutomationChange
+from gtm.modules.intake.models import LeadAutomationRecord, LeadSequenceRuleRecord
+from gtm.modules.intake.schemas import AutomationChange, SequenceRules
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -110,12 +110,17 @@ async def _follow_up(session: AsyncSession, lead: Lead, person: UserRecord, cfg:
     """The company enters Sales sourcing tagged marketing; the chat post goes out when it is on. Neither can undo the assignment."""
     from gtm.modules.intake import follow_up
 
-    for step in (lambda: follow_up.add_to_research(session, lead, now), lambda: follow_up.chat_post(session, lead, person, cfg, now)):
+    steps = [lambda: follow_up.add_to_research(session, lead, now), lambda: follow_up.chat_post(session, lead, person, cfg, now)]
+    for step in steps:
         try:
             async with session.begin_nested():
                 await step()
         except Exception as error:  # noqa: BLE001
             activity.add(session, lead.id, "research_started", f"A follow-up step failed and was skipped: {str(error)[:200]}", agent=AGENT)
+    if cfg.sequence_on:  # its own guards and history lines: whatever happens, the assignment above stands
+        from gtm.modules.intake import sequence_start
+
+        await sequence_start.start(session, lead, person, cfg, now)
 
 
 async def advance(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
@@ -138,7 +143,12 @@ async def tick(session: AsyncSession, now: datetime, *, allowed: bool = True) ->
     """One pass of the sourcing tick: send new leads to the agents, take fit ones on. Does nothing while every switch is off."""
     from gtm.modules.intake import location, qualify_leads
 
+    from gtm.modules.intake import unassigned_notice
+
     cfg = await load(session)
+    if allowed:  # the daily "no SDR yet" notice to approvers: its own switch (off), never raises
+        await unassigned_notice.notify(session, now, cfg)
+        await session.commit()
     if not allowed or not (cfg.qualify_on or cfg.auto_accept_on):
         return 0
     sent = await qualify_leads.plan(session, now, cfg) if cfg.qualify_on else 0
@@ -171,4 +181,25 @@ async def _events(session: AsyncSession, lead_id: uuid.UUID) -> list[Event]:
 
 
 def view(row: LeadAutomationRecord, **extra: Any) -> dict[str, Any]:
-    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
+    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "sequence_on": bool(row.sequence_on), "unassigned_notice_on": bool(row.unassigned_notice_on), "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
+
+
+async def sequence_rules(session: AsyncSession) -> list[LeadSequenceRuleRecord]:
+    return list((await session.scalars(select(LeadSequenceRuleRecord).order_by(LeadSequenceRuleRecord.position, LeadSequenceRuleRecord.created_at))).all())
+
+
+async def save_sequence_rules(session: AsyncSession, actor: Actor, body: SequenceRules) -> list[LeadSequenceRuleRecord]:
+    """Replace the list, in the order given. A target must be a Review and send sequence that is not archived; a draft one may be saved but nobody is enrolled until it is published."""
+    from gtm.modules.sequences.models import SequenceRecord
+
+    for index, one in enumerate(body.rules, 1):
+        target = await session.get(SequenceRecord, one.sequence_id)
+        if target is None or target.archived_at is not None:
+            raise Unprocessable(f"Rule {index}: that sequence doesn't exist.")
+        if not target.reviewed:
+            raise Unprocessable(f"Rule {index}: {target.name} sends on its own. Pick a Review and send sequence.")
+    await session.execute(delete(LeadSequenceRuleRecord))
+    rows = [LeadSequenceRuleRecord(id=uuid.uuid4(), position=index, created_by_id=actor.user_id, **one.model_dump(exclude={"id"})) for index, one in enumerate(body.rules)]
+    session.add_all(rows)
+    await session.commit()
+    return rows

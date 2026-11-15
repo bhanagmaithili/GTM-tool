@@ -87,8 +87,30 @@ class LeadAutomationRecord(Base):
     location_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the location lookup (MoltSets, then Exa) is asked for a lead with no country
     auto_accept_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit lead is accepted and given an SDR; a non-fit one is marked Not a fit
     chat_post_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the chat post for a new lead (release 4); also needs the space set in Settings
+    sequence_on: Mapped[bool] = mapped_column(Boolean, default=False)  # an assigned lead's person becomes a prospect and joins the sequence for its lead type (migration 521)
+    unassigned_notice_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the daily "marketing accounts without an SDR" notice to approvers
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
     exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
     exa_alert_at: Mapped[int] = mapped_column(Integer, default=80)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LeadSequenceRuleRecord(Base):
+    """Which sequence an assigned marketing lead joins (migration 521): the first active rule in position order that matches wins, and a null field matches anything."""
+
+    __tablename__ = "lead_sequence_rules"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    workspace: Mapped[str | None] = mapped_column(Text)  # sales | partner
+    motion: Mapped[str | None] = mapped_column(Text)  # M1..M5
+    lead_type: Mapped[str | None] = mapped_column(Text)  # demo_request | event | ad_content
+    key_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("integration_keys.id", ondelete="SET NULL"))
+    channel_prefix: Mapped[str | None] = mapped_column(Text)
+    form_contains: Mapped[str | None] = mapped_column(Text)
+    sequence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sequences.id", ondelete="CASCADE"))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

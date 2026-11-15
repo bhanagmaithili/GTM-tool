@@ -6434,6 +6434,28 @@
               }
             ],
             "title": "Qualify On"
+          },
+          "sequence_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence On"
+          },
+          "unassigned_notice_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassigned Notice On"
           }
         },
         "title": "AutomationChange",
@@ -6484,6 +6506,16 @@
             "default": false,
             "title": "Qualify Slot Ready",
             "type": "boolean"
+          },
+          "sequence_on": {
+            "description": "An assigned lead's person is added as a prospect and joins the reviewed sequence set for its lead type; every step lands in the SDR's Review.",
+            "title": "Sequence On",
+            "type": "boolean"
+          },
+          "unassigned_notice_on": {
+            "description": "Approvers get a daily notice of marketing accounts that still have no SDR.",
+            "title": "Unassigned Notice On",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6491,6 +6523,8 @@
           "location_on",
           "auto_accept_on",
           "chat_post_on",
+          "sequence_on",
+          "unassigned_notice_on",
           "exa_daily_cap",
           "exa_alert_at"
         ],
@@ -53597,6 +53631,149 @@
         "title": "SequenceRow",
         "type": "object"
       },
+      "SequenceRule": {
+        "description": "One rule: a null field matches anything; the first active rule in list order that matches a lead picks its sequence.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channel_prefix": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lead's channel starts with this (any case).",
+            "title": "Channel Prefix"
+          },
+          "form_contains": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lead's form name contains this (any case).",
+            "title": "Form Contains"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An integration key: only leads that came in through it.",
+            "title": "Key Id"
+          },
+          "lead_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo_request",
+                  "event",
+                  "ad_content"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Type"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace"
+          }
+        },
+        "required": [
+          "sequence_id"
+        ],
+        "title": "SequenceRule",
+        "type": "object"
+      },
+      "SequenceRules": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceRule"
+            },
+            "maxItems": 100,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "SequenceRules",
+        "type": "object"
+      },
       "SequenceSettings": {
         "description": "A sequence's own rules; empty ones use the workspace's (Settings \u2192 Sequences).",
         "properties": {
@@ -78044,6 +78221,68 @@
           }
         },
         "summary": "Save Lead Automation",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/automation/sequence-rules": {
+      "get": {
+        "description": "Which sequence an assigned marketing lead joins: the first active rule, in this order, that matches. A blank field matches anything.",
+        "operationId": "get_sequence_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sequence Rules",
+        "tags": [
+          "intake"
+        ]
+      },
+      "put": {
+        "description": "Replace the rule list (order matters). Targets must be Review and send sequences; nothing is enrolled until the switch is on and the sequence is published.",
+        "operationId": "save_sequence_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sequence Rules",
         "tags": [
           "intake"
         ]

@@ -213,11 +213,24 @@ async def research_of(session: AsyncSession, company_id: uuid.UUID, deal_id: uui
     return {"account": await _account(session, company), "signals": await _signals(session, company, None, deal, now), "events": await _events(session, company.id)}
 
 
+async def _inbound_lead(session: AsyncSession, contact_id: uuid.UUID) -> dict[str, Any] | None:
+    """Where an inbound person came from (the lead matched by prospect_id), so a draft can answer what they asked for instead of reading as a cold touch."""
+    from gtm.modules.intake.models import InboundLeadRecord
+    from gtm.modules.intake.service import _origin
+
+    lead = await session.scalar(select(InboundLeadRecord).where(InboundLeadRecord.prospect_id == contact_id).order_by(InboundLeadRecord.received_at.desc()).limit(1))
+    if lead is None:
+        return None
+    return {"origin": _origin(lead), "form": lead.form, "channel": lead.channel, "message": (lead.message or "")[:BODY_CHARS] or None, "title": lead.title, "received_at": _iso(lead.received_at)}
+
+
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
     contact = await session.get(ProspectRecord, contact_id)
     if contact is None:
         return None
-    return await _build(session, await session.get(AccountRecord, contact.company_id) if contact.company_id else None, contact, None, now)
+    built = await _build(session, await session.get(AccountRecord, contact.company_id) if contact.company_id else None, contact, None, now)
+    lead = await _inbound_lead(session, contact.id)
+    return {**built, "inbound_lead": lead} if lead is not None else built  # only a person who came in as a lead has this block
 
 
 async def for_account(session: AsyncSession, company_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
