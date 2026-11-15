@@ -32,6 +32,7 @@ import type {
   BoothSlotChange,
   BoothSlotIn,
   EventSequence,
+  FitSummary,
   HTTPValidationError,
   ImportDone,
   ImportIn,
@@ -39,8 +40,10 @@ import type {
   LinkIn,
   ListEventAccountsParams,
   OwnerChange,
+  RankEventNotAttendingParams,
   SequenceStartIn,
-  SequenceStarted
+  SequenceStarted,
+  SlotRunStarted
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1264,6 +1267,257 @@ export const useConfirmEventBoothMeeting = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getConfirmEventBoothMeetingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Event Fit
+ */
+export const getGetEventFitUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fit`
+}
+
+export const getEventFit = async (eventId: string, options?: RequestInit): Promise<FitSummary> => {
+  
+  return apiFetch<FitSummary>(getGetEventFitUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventFitQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/fit`
+    ] as const;
+    }
+
+    
+export const getGetEventFitQueryOptions = <TData = Awaited<ReturnType<typeof getEventFit>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventFitQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventFit>>> = ({ signal }) => getEventFit(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventFitQueryResult = NonNullable<Awaited<ReturnType<typeof getEventFit>>>
+export type GetEventFitQueryError = HTTPValidationError
+
+
+export function useGetEventFit<TData = Awaited<ReturnType<typeof getEventFit>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventFit>>,
+          TError,
+          Awaited<ReturnType<typeof getEventFit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventFit<TData = Awaited<ReturnType<typeof getEventFit>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventFit>>,
+          TError,
+          Awaited<ReturnType<typeof getEventFit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventFit<TData = Awaited<ReturnType<typeof getEventFit>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Fit
+ */
+
+export function useGetEventFit<TData = Awaited<ReturnType<typeof getEventFit>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventFitQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.
+ * @summary Score Event Fit
+ */
+export const getScoreEventFitUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fit/run`
+}
+
+export const scoreEventFit = async (eventId: string, options?: RequestInit): Promise<SlotRunStarted> => {
+  
+  return apiFetch<SlotRunStarted>(getScoreEventFitUrl(eventId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getScoreEventFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scoreEventFit>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof scoreEventFit>>, TError,{eventId: string}, TContext> => {
+
+const mutationKey = ['scoreEventFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof scoreEventFit>>, {eventId: string}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  scoreEventFit(eventId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ScoreEventFitMutationResult = NonNullable<Awaited<ReturnType<typeof scoreEventFit>>>
+    
+    export type ScoreEventFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Score Event Fit
+ */
+export const useScoreEventFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scoreEventFit>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof scoreEventFit>>,
+        TError,
+        {eventId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getScoreEventFitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask Studio which companies that are not going should be. Off until the events.not_attending_rank slot is set up.
+ * @summary Rank Event Not Attending
+ */
+export const getRankEventNotAttendingUrl = (eventId: string,
+    params?: RankEventNotAttendingParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/not-attending/run?${stringifiedParams}` : `/api/v2/events/${eventId}/not-attending/run`
+}
+
+export const rankEventNotAttending = async (eventId: string,
+    params?: RankEventNotAttendingParams, options?: RequestInit): Promise<SlotRunStarted> => {
+  
+  return apiFetch<SlotRunStarted>(getRankEventNotAttendingUrl(eventId,params),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRankEventNotAttendingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rankEventNotAttending>>, TError,{eventId: string;params?: RankEventNotAttendingParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rankEventNotAttending>>, TError,{eventId: string;params?: RankEventNotAttendingParams}, TContext> => {
+
+const mutationKey = ['rankEventNotAttending'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rankEventNotAttending>>, {eventId: string;params?: RankEventNotAttendingParams}> = (props) => {
+          const {eventId,params} = props ?? {};
+
+          return  rankEventNotAttending(eventId,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RankEventNotAttendingMutationResult = NonNullable<Awaited<ReturnType<typeof rankEventNotAttending>>>
+    
+    export type RankEventNotAttendingMutationError = HTTPValidationError
+
+    /**
+ * @summary Rank Event Not Attending
+ */
+export const useRankEventNotAttending = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rankEventNotAttending>>, TError,{eventId: string;params?: RankEventNotAttendingParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rankEventNotAttending>>,
+        TError,
+        {eventId: string;params?: RankEventNotAttendingParams},
+        TContext
+      > => {
+
+      const mutationOptions = getRankEventNotAttendingMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
