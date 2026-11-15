@@ -42,6 +42,7 @@ from gtm.modules.prospecting.sources import normalize_domain
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sourcing import qualify
 from gtm.tools.marketing_backlog_extras import Evidence, compare, describe, evidence_of, mailbox_state, qualifier_payload, read_verdicts, read_xlsx_accounts
+from gtm.platform import workspace
 from gtm.platform.db import get_engine, get_session_factory
 from gtm.platform.identity import UserRecord
 
@@ -56,7 +57,7 @@ COLUMNS = [
 ]
 _activities = table("activities", column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("created_at"), column("source", String))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID))
-_deals = table("deals", column("id", UUID), column("company_id", UUID))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID))  # Sales deals: this tool runs in the Sales workspace (the default)
 NOT_QUALIFIED = "not qualified"
 ASSIGNED, UNASSIGNED_SECTION, SHARED = "Assigned", "Unassigned", "Shared accounts (held by ownership rule)"
 SHEETS = {ASSIGNED: "Assigned", SHARED: "Shared (ownership rule)", UNASSIGNED_SECTION: "Unassigned"}
