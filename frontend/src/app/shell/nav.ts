@@ -119,6 +119,7 @@ export const PARTNER_NAV: NavGroup[] = [
     ],
   },
   {
+    // Partner reps get Tools too (Rakesh, 14 Nov); the pages themselves are built with the Data room and Pricing work.
     label: "Tools",
     items: [
       { label: "Data room", icon: Database, to: "/partners/data-room" },

@@ -4,6 +4,8 @@ import type { PipelineSummary as Summary } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { describeTotals } from "@/shared/lib/money";
+import { PARTNER_SUMMARY_HINTS } from "@/features/partners/partnerHowWeCount";
+import type { Workspace } from "@/shared/session/workspace";
 import { CountUp, Skeleton, Tooltip } from "@/shared/ui";
 import type { DealListState } from "./useDealListState";
 
@@ -95,10 +97,13 @@ interface Props {
   state: DealListState;
   update: (patch: Partial<DealListState>) => void;
   actions?: ReactNode;
+  /** Partnerships explains its own figures (its stages, not the Sales ones). */
+  workspace?: Workspace;
 }
 
 /** The funnel over the filtered deals (weighted by stage probability), then the hygiene counts that filter on click. */
-export function PipelineSummary({ summary, visibleCards, state, update, actions }: Props) {
+export function PipelineSummary({ summary, visibleCards, state, update, actions, workspace = "sales" }: Props) {
+  const hint = (key: string, sales: string) => (workspace === "partner" ? (PARTNER_SUMMARY_HINTS[key] ?? sales) : sales);
   const cards = summary?.buckets.filter((bucket) => !visibleCards || visibleCards.includes(bucket.key));
   return (
     <div className="flex flex-col border-b border-line">
@@ -107,8 +112,9 @@ export function PipelineSummary({ summary, visibleCards, state, update, actions 
           ? cards.map((bucket) => {
               const meta = BUCKETS[bucket.key];
               const weighted = bucket.weighted?.length ? describeTotals(bucket.weighted) : null;
+              const text = hint(bucket.key, meta.hint);
               return (
-                <Tooltip key={bucket.key} content={weighted ? `${meta.hint}. Weighted by stage probability: ${weighted.title}` : meta.hint}>
+                <Tooltip key={bucket.key} content={weighted ? `${text}. Weighted by stage probability: ${weighted.title}` : text}>
                   <div className="min-w-24 shrink-0 rounded-lg border border-line px-3 py-2">
                     <div className="text-xs text-fg-muted">{meta.label}</div>
                     <CountUp value={bucket.count} className="block text-lg font-semibold tracking-tight text-fg" />
@@ -124,7 +130,7 @@ export function PipelineSummary({ summary, visibleCards, state, update, actions 
           const active = toggle.isActive(state);
           const value = summary ? countOf(summary, toggle.key) : undefined;
           return (
-            <Tooltip key={toggle.key} content={toggle.hint}>
+            <Tooltip key={toggle.key} content={hint(toggle.key, toggle.hint)}>
               <button
                 type="button"
                 aria-pressed={active}

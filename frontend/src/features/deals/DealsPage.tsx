@@ -151,6 +151,7 @@ export function DealsPage() {
         </div>
       ) : null}
       <PipelineSummary
+        workspace={workspace}
         summary={deals.data?.summary}
         visibleCards={options?.visible_cards}
         state={state}

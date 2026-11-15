@@ -51,6 +51,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsPartners: () => ({ data: api.analytics, isLoading: false, error: null, refetch: vi.fn() }),
   useGetAnalyticsPartnerFunnel: () => ({ data: api.funnel, isLoading: false, error: null, refetch: vi.fn() }),
+  useGetAnalyticsPartnerCloseDate: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
 }));
 vi.mock("@/features/analytics/campaigns/CampaignsTab", () => ({ CampaignsTab: ({ scope }: { scope: { windowDays: number } }) => <p>Campaign funnel for {scope.windowDays} days</p> }));
 vi.mock("@/shared/api/generated/plan/plan", () => ({ useGetPartnerPlan: () => ({ data: api.plan, isLoading: false, error: null, refetch: vi.fn() }) }));
