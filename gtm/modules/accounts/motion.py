@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import and_, exists, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountMotionChange, AccountRecord, CompanyWorkspaceRecord
@@ -144,3 +144,15 @@ async def carry_from_sourcing(session: AsyncSession, row, by: uuid.UUID | None, 
             return await set_motion(session, company, workspace, row.motion, by, f"Carried from the {row.section} sourcing result", machine=True, note_on=row, now=now)
     except Exception:  # noqa: BLE001 - a motion write must never block an approval
         return None
+
+
+def in_motions(company_id, motions: tuple[str, ...]):
+    """A list filter on the account's own motion ("__empty__" for none), in the workspace being worked: the company's in Sales, its partner row's in Partnerships."""
+    real = [m for m in motions if m != "__empty__"]
+    if workspaces.current() == workspaces.PARTNER:
+        row = (CompanyWorkspaceRecord.company_id == company_id) & (CompanyWorkspaceRecord.workspace == workspaces.PARTNER)
+        has, none = exists().where(row, CompanyWorkspaceRecord.motion.in_(real or [""])), ~exists().where(row, CompanyWorkspaceRecord.motion.is_not(None), CompanyWorkspaceRecord.motion != "")
+    else:
+        has = company_id.in_(select(AccountRecord.id).where(AccountRecord.motion.in_(real or [""])))
+        none = company_id.in_(select(AccountRecord.id).where(or_(AccountRecord.motion.is_(None), AccountRecord.motion == "")))
+    return or_(has if real else false(), and_(company_id.is_not(None), none) if "__empty__" in motions else false())

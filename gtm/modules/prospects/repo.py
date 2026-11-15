@@ -11,15 +11,15 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Select, String, and_, cast, column, exists, false, func, or_, select, table
+from sqlalchemy import Select, String, and_, cast, column, false, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.partner_only import in_this_workspace, partner_owned, partner_unowned
 from gtm.modules.accounts import lifecycle as account_lifecycle
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord as A
-from gtm.modules.accounts.models import CompanyWorkspaceRecord as WS
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.prospects.ceo import is_ceo_sql
@@ -232,17 +232,6 @@ def origin_gate(marketing_view: bool):
     return or_(and_(or_(P.lead_origin.is_(None), P.lead_origin != MARKETING), outside_marketing_only()), P.sdr_id.is_not(None), P.assigned_to_id.is_not(None))
 
 
-def _account_motion_clause(motions: tuple[str, ...]):
-    """The account's own motion: on the company in Sales, on its partner row in Partnerships (accounts/motion.py)."""
-    real = [m for m in motions if m != "__empty__"]
-    if workspace.current() == workspace.PARTNER:
-        has = exists().where(WS.company_id == P.company_id, WS.workspace == workspace.PARTNER, WS.motion.in_(real or [""]))
-        none = ~exists().where(WS.company_id == P.company_id, WS.workspace == workspace.PARTNER, WS.motion.is_not(None), WS.motion != "")
-    else:
-        has, none = A.motion.in_(real or [""]), or_(A.motion.is_(None), A.motion == "")
-    return or_(has if real else false(), and_(P.company_id.is_not(None), none) if "__empty__" in motions else false())
-
-
 def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     if f.ids:
         stmt = stmt.where(P.id.in_(f.ids))
@@ -259,7 +248,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
             clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
     if f.account_motions:
-        stmt = stmt.where(_account_motion_clause(f.account_motions))
+        stmt = stmt.where(account_motion.in_motions(P.company_id, f.account_motions))
     if not f.account_id and not f.drilled:
         # Marketing leads nobody's working live on their own list; "all" shows both. Partnerships owns its people on
         # the company, so its list has no marketing queue.

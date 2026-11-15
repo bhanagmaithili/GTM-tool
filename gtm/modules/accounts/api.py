@@ -13,6 +13,7 @@ from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import industry as industries
 from gtm.modules.accounts import motion as account_motion
+from gtm.modules.accounts.motion_api import router as motion_router
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
 from gtm.modules.accounts.campaign_people import CampaignPeople, CampaignPeopleIn, campaign_people
@@ -30,28 +31,8 @@ from gtm.modules.research import views as research_views
 from gtm.modules.research.schemas import AccountResearchView
 from gtm.modules.sourcing import queue as sourcing_queue
 from gtm.modules.sourcing.queue_schemas import SourcedAccountDetail
-from gtm.modules.accounts.schemas import (
-    AccountDetail,
-    AccountEngagement,
-    AccountSignals,
-    AccountListItem,
-    AccountOptions,
-    AccountPatch,
-    AccountSort,
-    MotionChangeIn,
-    OutreachFilter,
-    AccountSummary,
-    Option,
-)
-from gtm.modules.accounts.vocabulary import (
-    DISPOSITION_LABELS,
-    JOURNEY_STAGES,
-    LANE_LABELS,
-    QUIET_AFTER,
-    STATUS_LABELS,
-    TIER_LABELS,
-    UNASSIGNED,
-)
+from gtm.modules.accounts.schemas import AccountDetail, AccountEngagement, AccountSignals, AccountListItem, AccountOptions, AccountPatch, AccountSort, OutreachFilter, AccountSummary, Option
+from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, JOURNEY_STAGES, LANE_LABELS, QUIET_AFTER, STATUS_LABELS, TIER_LABELS, UNASSIGNED
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -61,6 +42,7 @@ from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
+router.include_router(motion_router)
 _NOTHING = uuid.UUID(int=0)  # a drill link to an empty set lists nothing, not everything
 
 
@@ -254,12 +236,6 @@ async def update_account(
 ) -> AccountDetail:
     """Edit the account; research leaves every field saved here alone."""
     return await service.update_account(session, actor, account_id, patch, source=source)
-
-
-@router.patch("/{account_id}/motion", response_model=AccountDetail)
-async def change_account_motion(account_id: uuid.UUID, body: MotionChangeIn, session: DbSession, actor: CurrentActor) -> AccountDetail:
-    """Change the account's Sales motion (M1 Enterprise, M2 Mid-market & SMB, M4 Support automation). Admins and the account's AE only; it is logged and stays."""
-    return await service.change_motion(session, actor, account_id, body.motion, body.reason)
 
 
 @router.get("/{account_id}/history", response_model=list[HistoryEntry])

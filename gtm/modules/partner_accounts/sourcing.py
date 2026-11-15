@@ -43,7 +43,7 @@ async def own(session: AsyncSession, company_id: uuid.UUID, ae_id: uuid.UUID, re
     carried = found.pop("motion")
     had_motion = row is not None and bool(row.motion)  # an existing row keeps its own, as before
     if row is None:
-        row = W(id=uuid.uuid4(), company_id=company_id, workspace=workspace.PARTNER, created_by_id=actor_id, created_at=now, **found)
+        row = W(id=uuid.uuid4(), company_id=company_id, workspace=workspace.PARTNER, created_by_id=actor_id, created_at=now, updated_at=now, **found)
         session.add(row)
         await session.flush()
     else:

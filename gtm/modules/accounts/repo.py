@@ -30,16 +30,7 @@ from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import account_rollup
-from gtm.modules.accounts.vocabulary import (
-    EMPTY,
-    INACTIVE_STATUSES,
-    INTENT_HOT,
-    INTENT_WARM,
-    JOURNEY_STAGES,
-    QUIET_AFTER,
-    UNASSIGNED,
-    UNSET_STATUS,
-)
+from gtm.modules.accounts.vocabulary import EMPTY, INACTIVE_STATUSES, INTENT_HOT, INTENT_WARM, JOURNEY_STAGES, QUIET_AFTER, UNASSIGNED, UNSET_STATUS
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 

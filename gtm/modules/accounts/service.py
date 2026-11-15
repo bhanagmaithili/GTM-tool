@@ -17,14 +17,7 @@ from gtm.modules.accounts import held_domains, icp_verdict
 from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
-from gtm.modules.accounts.schemas import (
-    AccountDetail,
-    AccountListItem,
-    AccountPatch,
-    AccountSort,
-    AccountSummary,
-    PersonRef,
-)
+from gtm.modules.accounts.schemas import AccountDetail, AccountListItem, AccountPatch, AccountSort, AccountSummary, PersonRef
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
 from gtm.modules.deals import owners
 from gtm.modules.timeline import account_outreach
