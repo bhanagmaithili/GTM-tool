@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, String, Text, and_, cast, column, func, or_, select, table
+from sqlalchemy import Boolean, String, Text, and_, cast, column, false, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,6 +96,8 @@ def owned_by(me: uuid.UUID):
     you're the partner AE or SDR on (46.4)."""
     if workspace.current() == workspace.PARTNER:
         return partner_owned(contacts.c.company_id, [me])
+    if workspace.current() != workspace.SALES:
+        return false()  # Marketing owns programs, not contacts (D5)
     return func.coalesce(contacts.c.sdr_id, contacts.c.assigned_to_id) == me
 
 

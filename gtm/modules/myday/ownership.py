@@ -15,7 +15,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Boolean, String, TableClause, and_, case, column, func, not_, or_, select, table
+from sqlalchemy import Boolean, String, TableClause, and_, case, column, false, func, not_, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,9 +53,12 @@ class Scope:
     partner: bool
     past_demo: tuple[str, ...]
     now: datetime
+    marketing: bool = False  # Marketing owns programs, not contacts (D5): no prospect is "mine" there
 
     def _accounts(self, *, ae_only: bool = False):
         """The accounts I'm the SDR or AE of (or only the AE of), in this workspace."""
+        if self.marketing:
+            return select(_companies.c.id).where(false())
         if self.partner:
             owner = _partner_owners.c.ae_id == self.me if ae_only else or_(_partner_owners.c.ae_id == self.me, _partner_owners.c.sdr_id == self.me)
             # Not a fit and Do not contact (a partner account's own status) are off the working lists.
@@ -82,6 +85,8 @@ class Scope:
     def followups(self, contacts: TableClause):
         """On My day's ``contacts``: the prospect's SDR, or its AE when it has none, and they're on the account (or it's theirs alone).
         In Partnerships a contact's own owners are Sales', so its people are those at the accounts I'm a partner owner of (46.4)."""
+        if self.marketing:
+            return false()
         if self.partner:
             return and_(contacts.c.company_id.in_(self._accounts()), not_(self._gone_quiet(contacts.c.company_id)))
         mine = func.coalesce(contacts.c.sdr_id, contacts.c.assigned_to_id) == self.me
@@ -103,5 +108,5 @@ class Scope:
 
 async def scope(session: AsyncSession, me: uuid.UUID, now: datetime) -> Scope:
     settings = await pipeline_settings.load(session)
-    return Scope(me=me, partner=workspace.current(session) == workspace.PARTNER, past_demo=past_demo_stages(settings), now=now)
+    return Scope(me=me, partner=workspace.current(session) == workspace.PARTNER, past_demo=past_demo_stages(settings), now=now, marketing=workspace.current(session) == workspace.MARKETING)
 

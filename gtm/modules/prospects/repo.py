@@ -154,10 +154,12 @@ def _owned_by(ids) -> object:
     """A person's own people: in Sales by the contact's AE or SDR; in Partnerships by their company's partner owners (46.4)."""
     if workspace.current() == workspace.PARTNER:
         return partner_owned(P.company_id, ids)
-    return or_(P.assigned_to_id.in_(ids), P.sdr_id.in_(ids))
+    return false() if workspace.current() == workspace.MARKETING else or_(P.assigned_to_id.in_(ids), P.sdr_id.in_(ids))  # Marketing owns programs, not contacts (D5)
 
 
 def _slot_people(values: tuple[str, ...], sdr: bool) -> list:
+    if workspace.current() == workspace.MARKETING:
+        return [false()]
     if workspace.current() != workspace.PARTNER:
         return _people(values, P.sdr_id if sdr else P.assigned_to_id)
     ids = _uuids(values)

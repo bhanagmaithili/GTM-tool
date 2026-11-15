@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -68,6 +68,8 @@ def _of_sequence(sequence: SequenceRecord):
     """The example person comes from the sequence's own side: a partner sequence's from Partnerships' companies, a Sales sequence's from any other."""
     if sequence.workspace == workspace.PARTNER:
         return ProspectRecord.company_id.in_(partner_company_ids())
+    if sequence.workspace != workspace.SALES:
+        return false()  # a workspace with no contacts of its own has no example person
     clause = ProspectRecord.company_id.not_in(partner_only_ids())
     return or_(ProspectRecord.company_id.is_(None), clause)
 

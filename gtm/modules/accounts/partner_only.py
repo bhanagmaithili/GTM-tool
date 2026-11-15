@@ -36,8 +36,8 @@ def partner_only_ids() -> Select[Any]:
 
 def outside_partner_only(company_id: Any, *, nullable: bool = False) -> ColumnElement[bool]:
     """Keeps partner-only companies out of a Sales list, count or search. Partnerships' own reads don't use it."""
-    if workspace.current() != workspace.SALES:
-        return true()
+    if workspace.current() == workspace.PARTNER:
+        return true()  # Marketing keeps the exclusion: partner-only companies show there only in the read-only Partnerships view (D2)
     clause = company_id.not_in(partner_only_ids())
     return or_(company_id.is_(None), clause) if nullable else clause
 
