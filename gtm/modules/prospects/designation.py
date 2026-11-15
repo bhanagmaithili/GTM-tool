@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.prospects.models import ProspectRecord
 
 MAX_OPTIONS = 200
@@ -51,7 +52,7 @@ async def options(session: AsyncSession, q: str | None, sequence_id: uuid.UUID |
 
     p = ProspectRecord
     shown = func.lower(func.trim(p.title))
-    stmt: Select = select(func.min(func.trim(p.title)), func.count()).where(p.title.is_not(None), func.trim(p.title) != "")
+    stmt: Select = select(func.min(func.trim(p.title)), func.count()).where(p.title.is_not(None), func.trim(p.title) != "", in_this_workspace(p.company_id, nullable=True))
     if q and fold(q):
         stmt = stmt.where(clause(p.title, contains=q))
     if sequence_id:
