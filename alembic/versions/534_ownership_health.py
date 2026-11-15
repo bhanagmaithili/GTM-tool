@@ -1,7 +1,7 @@
 """Ownership health: the switch for the morning message to the Head of Sales, and its What's new (Rakesh, 15 Nov 2026).
 
-Revision ID: 531
-Revises: 530
+Revision ID: 534
+Revises: 533
 Create Date: 2026-11-15
 
 One boolean on deal_cycle_settings, off by default: the list works from day one, but no bell or task is sent until an admin turns it on after seeing the first list.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "531"
-down_revision = "530"
+revision = "534"
+down_revision = "533"
 branch_labels = None
 depends_on = None
 
