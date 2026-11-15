@@ -58,6 +58,7 @@ const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
+const EventDuringPage = lazy(() => import("@/features/events/during/DuringPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
 const MeetingRecordPage = lazy(
@@ -261,6 +262,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
+                    <Route path="events/during" element={<SalesPage><EventDuringPage /></SalesPage>} />
                     <Route path="data-room" element={<DataRoomPage />} />
                     <Route path="pricing" element={<PricingPage />} />
                     <Route

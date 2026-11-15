@@ -68,6 +68,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
     Permission("manage_sourcing", "Set up sourcing", "Change Studio webhooks and agent IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
+    Permission("work_event_leads", "Capture and debrief event leads", "Use the booth phone screen, the expected-guests list and the end-of-day debrief for event leads.", "Marketing",
+               ("ae", "sdr", "marketing", "marketing_head")),
     Permission("partner_workspace", "Work in Partnerships", "See the Partnerships workspace: partner sourcing, accounts, prospects, pipeline, My day "
                "and analytics, and send accounts and leads there. Admins have it.", "Partnerships"),
 )
