@@ -2,6 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { deleteCrmEvent, getListCrmEventsQueryKey, saveEventSettings, sweepCrmEvent, useListCrmEvents } from "@/shared/api/generated/events/events";
 import type { EventRow, EventsOverview } from "@/shared/api/generated/model";
@@ -61,7 +62,7 @@ export function EventsSection({ canEdit }: SectionProps) {
             {open === event.id ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
           </button>
           <div className="min-w-0">
-            <p className="font-medium break-words text-fg">{event.name}</p>
+            <p className="font-medium break-words text-fg"><Link to={`/events/${event.id}`} className="hover:underline" title="Open the event page">{event.name}</Link></p>
             <p className="text-xs break-words text-fg-muted">
               {[event.location, event.website ? null : "No website yet"].filter(Boolean).join(" · ")}
               {event.website ? (

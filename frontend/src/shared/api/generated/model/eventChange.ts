@@ -6,22 +6,36 @@
  */
 import type { EventChangeBeaconAttending } from './eventChangeBeaconAttending';
 import type { EventChangeBeaconPeople } from './eventChangeBeaconPeople';
+import type { EventChangeBoothOptions } from './eventChangeBoothOptions';
+import type { EventChangeCity } from './eventChangeCity';
+import type { EventChangeCurrency } from './eventChangeCurrency';
 import type { EventChangeDateEnd } from './eventChangeDateEnd';
 import type { EventChangeDateStart } from './eventChangeDateStart';
 import type { EventChangeEditionYear } from './eventChangeEditionYear';
+import type { EventChangeExpectedCostCents } from './eventChangeExpectedCostCents';
 import type { EventChangeLocation } from './eventChangeLocation';
 import type { EventChangeName } from './eventChangeName';
 import type { EventChangeNotes } from './eventChangeNotes';
+import type { EventChangeOrganiser } from './eventChangeOrganiser';
+import type { EventChangeOwnerId } from './eventChangeOwnerId';
+import type { EventChangeType } from './eventChangeType';
 import type { EventChangeWebsite } from './eventChangeWebsite';
 
 export interface EventChange {
   beacon_attending?: EventChangeBeaconAttending;
   beacon_people?: EventChangeBeaconPeople;
+  booth_options?: EventChangeBoothOptions;
+  city?: EventChangeCity;
+  currency?: EventChangeCurrency;
   date_end?: EventChangeDateEnd;
   date_start?: EventChangeDateStart;
   edition_year?: EventChangeEditionYear;
+  expected_cost_cents?: EventChangeExpectedCostCents;
   location?: EventChangeLocation;
   name?: EventChangeName;
   notes?: EventChangeNotes;
+  organiser?: EventChangeOrganiser;
+  owner_id?: EventChangeOwnerId;
+  type?: EventChangeType;
   website?: EventChangeWebsite;
 }

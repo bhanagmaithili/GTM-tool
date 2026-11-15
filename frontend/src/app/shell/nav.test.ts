@@ -26,7 +26,7 @@ describe("shell navigation", () => {
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
     expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
-    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound"]);
+    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events"]);
   });
 
   it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {

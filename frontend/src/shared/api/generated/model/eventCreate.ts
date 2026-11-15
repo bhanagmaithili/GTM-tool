@@ -4,19 +4,33 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EventCreateBoothOptions } from './eventCreateBoothOptions';
+import type { EventCreateCity } from './eventCreateCity';
 import type { EventCreateDateEnd } from './eventCreateDateEnd';
 import type { EventCreateDateStart } from './eventCreateDateStart';
 import type { EventCreateEditionYear } from './eventCreateEditionYear';
+import type { EventCreateExpectedCostCents } from './eventCreateExpectedCostCents';
 import type { EventCreateLocation } from './eventCreateLocation';
 import type { EventCreateNotes } from './eventCreateNotes';
+import type { EventCreateOrganiser } from './eventCreateOrganiser';
+import type { EventCreateOwnerId } from './eventCreateOwnerId';
+import type { EventCreateType } from './eventCreateType';
 import type { EventCreateWebsite } from './eventCreateWebsite';
 
 export interface EventCreate {
   beacon_attending?: boolean;
   beacon_people?: string[];
+  booth_options?: EventCreateBoothOptions;
+  city?: EventCreateCity;
+  /**
+   * @minLength 3
+   * @maxLength 3
+   */
+  currency?: string;
   date_end?: EventCreateDateEnd;
   date_start?: EventCreateDateStart;
   edition_year?: EventCreateEditionYear;
+  expected_cost_cents?: EventCreateExpectedCostCents;
   location?: EventCreateLocation;
   /**
    * @minLength 1
@@ -24,5 +38,8 @@ export interface EventCreate {
    */
   name: string;
   notes?: EventCreateNotes;
+  organiser?: EventCreateOrganiser;
+  owner_id?: EventCreateOwnerId;
+  type?: EventCreateType;
   website?: EventCreateWebsite;
 }

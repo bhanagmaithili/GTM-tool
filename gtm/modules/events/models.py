@@ -4,8 +4,10 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from typing import Any
+
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.accounts.models import AccountRecord  # noqa: F401  (the foreign keys below resolve through it)
@@ -34,6 +36,167 @@ class EventRecord(Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Event foundation (P1). The stage, who owns the event, and what it is expected to cost.
+    type: Mapped[str] = mapped_column(String(16), server_default="tradeshow", default="tradeshow")
+    status: Mapped[str] = mapped_column(String(16), server_default="Proposed", default="Proposed")
+    organiser: Mapped[str | None] = mapped_column(String)
+    city: Mapped[str | None] = mapped_column(String)
+    booth_options: Mapped[list[Any] | None] = mapped_column(JSONB)
+    expected_cost_cents: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), server_default="USD", default="USD")
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventStatusHistoryRecord(Base):
+    """One stage move of an event (like ``deal_stage_history``)."""
+
+    __tablename__ = "event_status_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    from_status: Mapped[str | None] = mapped_column(String(16))
+    to_status: Mapped[str] = mapped_column(String(16))
+    changed_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    reason: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(String)
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventApprovalRecord(Base):
+    """A request for an event that an ordered chain of approvers answers: a qualification, commercial or finance gate, or a small
+    ``expense`` (booth/AV, shipping, gifts, travel) with an amount. ``chain`` is the approvers as they were configured when it was asked."""
+
+    __tablename__ = "event_approvals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="waiting")  # waiting | more_info | approved | rejected | withdrawn
+    step: Mapped[int] = mapped_column(Integer, default=0)
+    chain: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    amount_cents: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    description: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(String(20))  # the last approver's word: approve, go, go_with_changes
+    requested_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventApprovalDecisionRecord(Base):
+    __tablename__ = "event_approval_decisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_approvals.id", ondelete="CASCADE"), index=True)
+    step: Mapped[int] = mapped_column(Integer)
+    decided_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    decision: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventDocumentRecord(Base):
+    """A file that belongs to an event, kept by reference (a Drive link); the CRM stores no bytes."""
+
+    __tablename__ = "event_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # quote | agreement | insurance | manual | floorplan
+    filename: Mapped[str] = mapped_column(String(500))
+    content_type: Mapped[str | None] = mapped_column(String)
+    drive_file_id: Mapped[str | None] = mapped_column(String)
+    drive_web_view_link: Mapped[str | None] = mapped_column(Text)
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    uploaded_by_name: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime)
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventChecklistTemplateRecord(Base):
+    __tablename__ = "event_checklist_templates"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    type: Mapped[str] = mapped_column(String(16))
+    stage: Mapped[str] = mapped_column(String(16))
+    key: Mapped[str] = mapped_column(String(64))
+    label: Mapped[str] = mapped_column(Text)
+    group: Mapped[str | None] = mapped_column(String)
+    offset_days: Mapped[int | None] = mapped_column(Integer)  # days before the event starts that it is due (negative: after)
+    owner_function: Mapped[str | None] = mapped_column(String(24))
+    required: Mapped[bool] = mapped_column(Boolean, server_default="false", default=False)
+    owner_kind: Mapped[str] = mapped_column(String(10), server_default="marketing", default="marketing")  # marketing | sales: which escalation chain chases it
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventChecklistItemRecord(Base):
+    __tablename__ = "event_checklist_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    stage: Mapped[str] = mapped_column(String(16))
+    group: Mapped[str | None] = mapped_column(String)
+    label: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | done | covered_by_package | to_buy | to_ship
+    required: Mapped[bool] = mapped_column(Boolean, server_default="false", default=False)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    due_date: Mapped[date | None] = mapped_column(Date)
+    organiser_deadline: Mapped[date | None] = mapped_column(Date)
+    template_key: Mapped[str | None] = mapped_column(String(64))
+    owner_kind: Mapped[str] = mapped_column(String(10), server_default="marketing", default="marketing")
+    owner_function: Mapped[str | None] = mapped_column(String(24))
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    done_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventChecklistItemHistoryRecord(Base):
+    """Append-only: every status change, reassignment, reopen, comment, nudge and escalation on a checklist item. A handoff between Sales and
+    Marketing is one ``handoff`` entry per step (from/to owner_kind and owner, with the state), so a later handoff model reuses this."""
+
+    __tablename__ = "event_checklist_item_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_checklist_items.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # status | reassigned | reopened | comment | nudge | escalation | handoff
+    from_value: Mapped[str | None] = mapped_column(String)
+    to_value: Mapped[str | None] = mapped_column(String)
+    comment: Mapped[str | None] = mapped_column(Text)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    source: Mapped[str | None] = mapped_column(String(16))  # user | task | alert | system
+    ref: Mapped[str | None] = mapped_column(String)  # an alert's dedup key, so a nudge is written once
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventPayableRecord(Base):
+    """Provision only (finance, P7 is held): nothing creates, sends or pays these yet. No payment link, bank detail or invoice number lives here."""
+
+    __tablename__ = "event_payables"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    amount_cents: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    due_date: Mapped[date | None] = mapped_column(Date)
+    agreement_doc_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("event_documents.id", ondelete="SET NULL"))
+    external_ref: Mapped[str | None] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | paid | failed
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    confirmation_ref: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
 
 
 class EventParticipationRecord(Base):

@@ -1,0 +1,68 @@
+{
+  "id": "events-page",
+  "title": "Working an event on the Events page",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-p1"
+  ],
+  "release": "v5.00-events",
+  "version": "v5.00-events",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Events has its own page. Each event moves through its stages, with approvals, documents and a checklist. Nothing is sent from it.",
+  "learned": [
+    "Finding an event and its stage",
+    "Asking for a small approval with an amount",
+    "What the checklist and its required items do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "events-list",
+      "text": "Every event is listed by stage. Open one to see what's done and what's still needed.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-stepper",
+      "text": "The stage runs Proposed, Qualified, Quoted, Approved, Confirmed, Done. An event can't be Confirmed without finance's approval and the agreement attached.",
+      "action": "next"
+    },
+    {
+      "id": "s2b",
+      "target": "event-progress",
+      "text": "Progress shows how far along the event is: overall, by stage and by area. Each item on the checklist keeps its history and comments, and a task you finish on My day shows here too.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-approvals",
+      "text": "Ask for an approval here: a gate, or a small request like booth, shipping, gifts or travel, with an amount and a note. It records who answered and why. Nothing is sent.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-documents",
+      "text": "Attach the quote and the agreement as links to the files in Drive.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "event-checklist",
+      "text": "The checklist holds what has to happen. A stage can't close while one of its Required items is open, including the contract questions finance raises.",
+      "action": "next"
+    }
+  ]
+}
