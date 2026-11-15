@@ -252,6 +252,17 @@
         "avatar_url": null,
         "is_active": true
       }
-    ]
+    ],
+    "/api/v2/events/{event_id}/passes": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "included": 0,
+      "used": 0,
+      "left": 0,
+      "items": [],
+      "can_nominate": true,
+      "can_arrange": true,
+      "can_set_included": true,
+      "suggestions": []
+    }
   }
 }

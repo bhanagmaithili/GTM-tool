@@ -51,6 +51,7 @@ class PassList(BaseModel):
     items: list[EventPass]
     can_nominate: bool = Field(default=False, description="The signed-in user may nominate a person (reps and Marketing).")
     can_arrange: bool = Field(default=False, description="The signed-in user may take Marketing's steps (arranged, confirmed) and decline any pass.")
+    can_set_included: bool = Field(default=False, description="The signed-in user may set the passes in the package (marketing and admin-level roles).")
     suggestions: list[dict] = Field(default_factory=list, description="From events.pass_suggestions. Suggestions are never nominated by themselves.")
 
 

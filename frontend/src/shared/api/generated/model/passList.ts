@@ -12,6 +12,8 @@ export interface PassList {
   can_arrange?: boolean;
   /** The signed-in user may nominate a person (reps and Marketing). */
   can_nominate?: boolean;
+  /** The signed-in user may set the passes in the package (marketing and admin-level roles). */
+  can_set_included?: boolean;
   event_id: string;
   /** Passes in the package (the event setting). */
   included: number;

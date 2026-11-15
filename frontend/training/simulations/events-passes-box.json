@@ -1,0 +1,38 @@
+{
+  "id": "events-passes-box",
+  "title": "Set the passes in an event's package",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-passes"
+  ],
+  "release": "v5.34-evpasses",
+  "version": "v5.34-evpasses",
+  "duration_min": 1,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "On the Accounts tab of an event, Marketing can now set how many passes the package includes. Reps can then nominate people up to that number. Nothing is sent.",
+  "learned": [
+    "Setting the passes included in the package"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-passes-included",
+      "text": "Type the number of passes the package includes and press Save. Until it is set, reps cannot nominate anyone for a pass.",
+      "action": "next"
+    }
+  ]
+}
