@@ -20,4 +20,8 @@ export interface AutomationView {
   /** Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too). */
   qualify_on: boolean;
   qualify_slot_ready?: boolean;
+  /** An assigned lead's person is added as a prospect and joins the reviewed sequence set for its lead type; every step lands in the SDR's Review. */
+  sequence_on: boolean;
+  /** Approvers get a daily notice of marketing accounts that still have no SDR. */
+  unassigned_notice_on: boolean;
 }

@@ -17,7 +17,7 @@ from sqlalchemy import select
 from gtm.modules.intake import activity, automation, keys, location, routing, service
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -104,6 +104,24 @@ async def save_lead_automation(body: AutomationChange, session: DbSession, actor
     _admin_only(actor, "change")
     await automation.save(session, actor, body)
     return await _automation_view(session)
+
+
+def _rules_view(rows: list) -> SequenceRules:
+    return SequenceRules(rules=[SequenceRule.model_validate({**{f: getattr(r, f) for f in SequenceRule.model_fields}}) for r in rows])
+
+
+@router.get("/automation/sequence-rules", response_model=SequenceRules)
+async def get_sequence_rules(session: DbSession, actor: CurrentActor) -> SequenceRules:
+    """Which sequence an assigned marketing lead joins: the first active rule, in this order, that matches. A blank field matches anything."""
+    _admin_only(actor, "see")
+    return _rules_view(await automation.sequence_rules(session))
+
+
+@router.put("/automation/sequence-rules", response_model=SequenceRules)
+async def save_sequence_rules(body: SequenceRules, session: DbSession, actor: CurrentActor) -> SequenceRules:
+    """Replace the rule list (order matters). Targets must be Review and send sequences; nothing is enrolled until the switch is on and the sequence is published."""
+    _admin_only(actor, "change")
+    return _rules_view(await automation.save_sequence_rules(session, actor, body))
 
 
 @router.post("/leads/{lead_id}/overturn", status_code=200)

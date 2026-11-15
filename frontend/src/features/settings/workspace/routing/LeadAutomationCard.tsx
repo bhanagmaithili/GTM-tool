@@ -44,6 +44,12 @@ export function LeadAutomationCard() {
       <SettingRow label="Post new leads to the Marketing leads chat" description="Needs the Marketing leads space set up and enabled under Settings > Notifications. Tags the SDR the lead went to.">
         <Switch label="Post new leads to chat" checked={view.chat_post_on} disabled={busy} onChange={(on) => void change({ chat_post_on: on })} />
       </SettingRow>
+      <SettingRow label="Start the marketing sequence for an assigned lead" description="The lead's person is added as a prospect and joins the Review and send sequence set for its type (demo request, event, ad or content). Every step lands in the SDR's Review; nothing sends by itself. Sequences per type are set by the Marketing agent in Settings > Sequences.">
+        <Switch label="Start marketing sequences" checked={view.sequence_on} disabled={busy} onChange={(on) => void change({ sequence_on: on })} />
+      </SettingRow>
+      <SettingRow label="Tell approvers about marketing accounts with no SDR" description="One in-app notice a day to the approvers while any marketing account has no SDR.">
+        <Switch label="Daily unassigned notice" checked={view.unassigned_notice_on} disabled={busy} onChange={(on) => void change({ unassigned_notice_on: on })} />
+      </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">
           <Input type="number" min={1} aria-label="Exa daily cap" defaultValue={view.exa_daily_cap} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_daily_cap && void change({ exa_daily_cap: Number(event.target.value) })} />
