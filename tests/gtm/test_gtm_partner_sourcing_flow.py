@@ -63,7 +63,9 @@ async def test_assigning_a_partner_row_gives_it_a_partner_owner_and_its_research
     await _grant(db_session, shahruk, "partner_workspace")
     company = await make_account(db_session, name="Northwind", domain="northwind.com", assigned_to_id=sales_ae)
     research = {"partner_types": ["GSI"], "platforms": [{"platform": "SAP", "partner_tier": "Gold"}, {"platform": "Workday"}], "practice": {"name": "SAP practice", "consultants": 120}}
-    row = await _row(db_session, "northwind.com", company_id=company, research=research, tier="A")
+    sdr = await make_user(db_session, role="sdr", name="Dee")
+    await _grant(db_session, sdr, "partner_workspace")
+    row = await _row(db_session, "northwind.com", company_id=company, research=research, tier="A", assigned_sdr_id=sdr)
     await backlog.assign(db_session, actor, {"partner"}, [row.id], shahruk, NOW)
     owned = (await db_session.execute(text("SELECT ae_id, partner_types, platforms, practice, tier, motion FROM company_workspace WHERE company_id = :id AND workspace = 'partner'"), {"id": company})).one()
     assert (owned.ae_id, owned.partner_types, owned.platforms, owned.tier, owned.motion) == (shahruk, ["GSI"], ["SAP", "Workday"], "A", "M3") and owned.practice["consultants"] == 120
@@ -82,8 +84,10 @@ async def test_a_sales_ae_on_a_partner_row_moves_it_only_when_confirmed_and_a_pa
     sales_ae = await make_user(db_session, role="ae", name="Sandeep")
     shahruk = await make_user(db_session, role="ae", name="Shahruk")
     await _grant(db_session, shahruk, "partner_workspace")
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    await _grant(db_session, partner_sdr, "partner_workspace")
     company = await make_account(db_session, name="Northwind", domain="northwind.com")
-    row = await _row(db_session, "northwind.com", company_id=company)
+    row = await _row(db_session, "northwind.com", company_id=company, assigned_sdr_id=partner_sdr)
     sales_row = await _row(db_session, "plainsales.com", section="sales", company_id=await make_account(db_session, name="Plain", domain="plainsales.com"))
     for allowed in ({"partner"}, {"partner", "sales"}):
         with pytest.raises(Exception, match="needs your confirmation"):
@@ -108,7 +112,7 @@ async def test_a_partner_account_with_no_sdr_gets_the_default_one_and_a_chosen_s
     anand = await make_user(db_session, role="ae", name="Anandraj")
     sdr = await make_user(db_session, role="sdr", name="Dee")
     other = await make_user(db_session, role="sdr", name="Eve")
-    for person in (shahruk, anand):
+    for person in (shahruk, anand, sdr, other):
         await _grant(db_session, person, "partner_workspace")
     with pytest.raises(Exception, match="SDR"):
         await sourcing_settings.save_partner_sdr(db_session, admin, await make_user(db_session, role="marketing", name="Raghav"))

@@ -15,7 +15,7 @@ from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, D
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, EmailProof, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMoveAsk, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, FIRST_DEAL_STAGES, HELD_OF, HELD_STAGE, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SENT_GMAIL, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, FIRST_MEETING_STAGES, HELD_OF_EITHER, HELD_STAGE, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SENT_GMAIL, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
@@ -206,7 +206,7 @@ def _next_action(note: dict[str, Any] | None) -> str | None:
 async def _move_asks(session: AsyncSession, deals: list[DealRecord], now: datetime) -> list[tuple[DealRecord, uuid.UUID, datetime]]:
     """The AE's deals still in Demo scheduled with a meeting marked held that's ended: the demo happened, so My day asks to move it.
     The move itself is the usual one, with its MEDDPICC check. The latest held meeting each, most recent first."""
-    waiting = {deal.id: deal for deal in deals if deal.stage in FIRST_DEAL_STAGES}
+    waiting = {deal.id: deal for deal in deals if deal.stage in FIRST_MEETING_STAGES}
     if not waiting:
         return []
     rows = (await session.execute(
@@ -243,5 +243,5 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
         deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, engagement=readings[deal.id].engagement, next_action=_next_action(notes.get(deal.id))) for deal in to_push],
         meddpicc=[MyMeddpicc(deal_id=deal.id, deal_name=deal.name, stage_label=gates.label(deal.stage), happened=f"Moved to {gates.label(deal.stage)}", at=deal.stage_entered_at or deal.created_at,
                              looked_at=qualification.last_looked(deal.qualification), gaps=[item.problem() for item in short]) for deal, short in weak[:MEDDPICC_SHOWN]],
-        to_move=[MyMoveAsk(deal_id=deal.id, deal_name=deal.name, meeting_id=meeting_id, held_at=held_at, stage=deal.stage, stage_label=gates.label(deal.stage), to_stage=HELD_OF.get(deal.stage, HELD_STAGE), to_stage_label=gates.label(HELD_OF.get(deal.stage, HELD_STAGE))) for deal, meeting_id, held_at in asks],
+        to_move=[MyMoveAsk(deal_id=deal.id, deal_name=deal.name, meeting_id=meeting_id, held_at=held_at, stage=deal.stage, stage_label=gates.label(deal.stage), to_stage=HELD_OF_EITHER.get(deal.stage, HELD_STAGE), to_stage_label=gates.label(HELD_OF_EITHER.get(deal.stage, HELD_STAGE))) for deal, meeting_id, held_at in asks],
     )  # fmt: skip

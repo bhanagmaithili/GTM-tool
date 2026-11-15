@@ -84,7 +84,7 @@ async def test_an_sdr_chosen_first_waits_for_the_ae(db_session):
     assert (first.status, first.assigned_ae_id, first.assigned_sdr_id) == ("assigned", ae, sdr)
 
 
-async def test_a_snoozed_account_assigned_an_ae_comes_back_to_unassigned_and_a_partner_account_has_no_sdr_to_wait_for(db_session):
+async def test_a_snoozed_account_assigned_an_ae_comes_back_to_unassigned_and_a_partner_account_needs_a_partnerships_sdr_first(db_session):
     ae, annie = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr", name="Annie")
     partner_ae = await make_user(db_session, role="ae")
     db_session.add(UserPermissionRecord(user_id=partner_ae, capability="partner_workspace", allowed=True))
@@ -94,10 +94,18 @@ async def test_a_snoozed_account_assigned_an_ae_comes_back_to_unassigned_and_a_p
     await db_session.flush()
 
     await backlog.assign(db_session, annie_as(annie), SALES, [snoozed.id], ae, NOW)
-    await backlog.assign(db_session, annie_as(annie), SALES, [partner.id], partner_ae, NOW)
+    held = await backlog.assign(db_session, annie_as(annie), SALES, [partner.id], partner_ae, NOW)
 
     assert (snoozed.status, snoozed.snoozed_until, snoozed.assigned_ae_id) == ("backlog", None, ae)
-    assert (partner.status, partner.assigned_ae_id) == ("assigned", partner_ae)  # partner: as before
+    # A partner account leaves the backlog with an SDR too (14 Nov): with none on the row or in Settings it stays, and says why.
+    assert held.changed == 0 and "SDR" in held.skipped[0]["reason"] and (partner.status, partner.assigned_ae_id) != ("assigned", partner_ae)
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    db_session.add(UserPermissionRecord(user_id=partner_sdr, capability="partner_workspace", allowed=True))
+    await db_session.flush()
+    assert (await backlog.assign_sdr(db_session, SALES, [partner.id], annie, NOW)).changed == 0  # Annie isn't on the partnerships team: not a partner SDR
+    assert (await backlog.assign_sdr(db_session, SALES, [partner.id], partner_sdr, NOW)).changed == 1
+    await backlog.assign(db_session, annie_as(annie), SALES, [partner.id], partner_ae, NOW)
+    assert (partner.status, partner.assigned_ae_id) == ("assigned", partner_ae)
 
 
 async def test_an_account_with_an_ae_leaves_the_needs_an_owner_and_thin_panels_and_cant_be_snoozed_or_dismissed(db_session):

@@ -29,7 +29,7 @@ from gtm.modules.prospect_runs import readiness as prospect_readiness
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import move_sides, owner_suggestions, past_context
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingSettingsRecord
 from gtm.modules.sourcing.queue_fields import latest_signals
 from gtm.modules.sourcing.review import Outcome, locked_rows
 from gtm.modules.sourcing.move_schemas import MovePreview
@@ -231,6 +231,17 @@ async def move_previews(session: AsyncSession, allowed: set[str], ids: list[uuid
     return found
 
 
+async def _has_partner_sdr(session: AsyncSession, row: SourcingAccountRecord, *, row_sdr: bool = True) -> bool:
+    """A partner account leaves the backlog with an SDR as well as an AE: one chosen on the row, one already on its partner row, or Settings' default
+    (spec 46.4: with none of them it would reach Partnerships with nobody to prospect it)."""
+    if row_sdr and row.assigned_sdr_id:
+        return True
+    if row.company_id and await session.scalar(select(W.sdr_id).where(W.company_id == row.company_id, W.workspace == workspace.PARTNER)):
+        return True
+    settings = await session.get(SourcingSettingsRecord, 1)
+    return bool(settings and settings.partner_default_sdr_id)
+
+
 async def assign(
     session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime, *, anyway: bool = False, confirm_move: bool = False, move_motion: str | None = None,
 ) -> Outcome:
@@ -265,6 +276,10 @@ async def assign(
             outcome.skipped.append({"company": row.company_name, "reason": "Prospecting is underway: pick its AE and SDR on the row, and it goes to them when it finishes."})
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
+        # A row that ends up in Partnerships needs a partner SDR (row, partner row or Settings' default). A move to Partnerships clears the row's own SDR, so it can't count.
+        if moves.get(row.id, row.section) == "partner" and not await _has_partner_sdr(session, row, row_sdr=row.id not in moves):
+            outcome.skipped.append({"company": row.company_name, "reason": "Pick an SDR for this partner account first (Assign SDR), or set the default partner SDR in Settings"})
+            continue
         if row.id in moves:
             # Confirmed: the account lives on one side from here (move_sides.py). The ordinary assignment below is that side's.
             await move_sides.move(session, actor.name or "Someone", actor.user_id, row, moves[row.id], move_sides.motion_for(moves[row.id], move_motion), now)
@@ -293,9 +308,13 @@ async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UU
     if sdr is None or not sdr.is_active or sdr.role not in deal_owners.CAN_OWN:
         raise Unprocessable("That person isn't an active teammate who can be an SDR.")
     outcome = Outcome()
+    works_in_partnerships = workspace.CAPABILITY in await capabilities_for(session, sdr.role, sdr.id)
     for row in await locked_rows(session, allowed, ids):
         if row.status == "dismissed":
             outcome.skipped.append({"company": row.company_name, "reason": "Dismissed"})
+            continue
+        if row.section == "partner" and not works_in_partnerships:
+            outcome.skipped.append({"company": row.company_name, "reason": f"{sdr.name} doesn't work in Partnerships: pick someone who does"})
             continue
         if row.section == "partner":
             # Partnerships' own SDR: kept on the row until its AE is picked, and on the partner row at once if it has one.

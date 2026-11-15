@@ -20,6 +20,17 @@ describe("leaving the pipeline", () => {
     expect(stageAsks(options, "closed_won")).toMatchObject({ needsReason: false, asksReason: true });
   });
 
+  it("offers deal won on Signed in the partner pipeline, as on Closed won in Sales, only when its rules ask for a note", () => {
+    const partner = { stage_rules: [{ value: "p_signed", label: "Signed", flags: { shows_close_date: true, needs_note: true } }] } as unknown as DealOptions;
+    expect(stageAsks(partner, "p_signed")).toMatchObject({ needsNote: true, offersDealWon: true });
+    expect(freshClose("p_signed", TODAY, stageAsks(partner, "p_signed")).reason).toBe("deal_won");
+    expect(stageAsks(partner, "p_active").offersDealWon).toBe(false);
+    expect(stageAsks(undefined, "p_signed").offersDealWon).toBe(false);
+    const sales = { stage_rules: [{ value: "closed_won", label: "Closed won", flags: { needs_note: true } }] } as unknown as DealOptions;
+    expect(stageAsks(sales, "closed_won").offersDealWon).toBe(true);
+    expect(stageAsks(sales, "demo_done").offersDealWon).toBe(false);
+  });
+
   it("starts on hold three months out, landing on a real day", () => {
     expect(freshClose("on_hold", TODAY).revisit).toBe("2027-01-30");
     expect(freshClose("nurture", TODAY).revisit).toBe("");

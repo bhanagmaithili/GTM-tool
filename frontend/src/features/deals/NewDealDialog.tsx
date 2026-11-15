@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { AccountPicker, type PickedAccount } from "@/features/accounts/AccountPicker";
 import { useGetAccount } from "@/shared/api/generated/accounts/accounts";
+import { useGetPartnerAccount } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import type { DealOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { createDeal, type DuplicateDeal, type NewDeal, similarDeals } from "@/shared/api/legacy";
@@ -54,6 +55,8 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
   const accountId = form.account?.id ?? "";
   const partner = usePageWorkspace() === "partner";
   const picked = useGetAccount(accountId, { query: { enabled: open && Boolean(accountId) && !partner } });
+  // A company Sales works too says so, with its Sales deal's stage: a Sales deal is no reason to hold a partner deal back, only something to know.
+  const alsoSales = useGetPartnerAccount(accountId, { query: { enabled: open && partner && Boolean(accountId) } }).data?.also_sales;
   const copied = useRef({ ae: "", sdr: "" });
   // A partner deal starts with the account's partner AE and SDR, never its Sales owners (and none if it has no partner owner).
   const owner = partner ? (form.account ? (form.account.partner_ae_id ?? "") : null) : picked.data?.id === accountId ? (picked.data.owner?.id ?? "") : null;
@@ -171,6 +174,12 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
             </label>
           ) : null}
         </div>
+      ) : null}
+      {partner && alsoSales ? (
+        <p className="mb-4 rounded-lg border border-line bg-surface-raised px-3 py-2 text-sm text-fg-muted">
+          Also a sales account: AE {alsoSales.ae ?? "none"}
+          {alsoSales.deal_stage ? `, deal ${alsoSales.deal_stage}` : ""}. A Sales deal doesn&apos;t count as a deal here.
+        </p>
       ) : null}
       <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} partner={partner} accountPicker={<AccountPicker partner={partner} value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – ${partner ? "Partnership" : "Beacon"}` })} invalid={tried && !form.account} />} />
     </Dialog>

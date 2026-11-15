@@ -70,8 +70,15 @@ FIRST_DEAL_STAGE, HELD_STAGE, QUALIFIED_STAGE = "demo_scheduled", "demo_done", "
 # deal moves to the matching "done" stage (Rakesh, 12 Nov 2026).
 DISCOVERY_STAGE, DISCOVERY_HELD_STAGE = "discovery_scheduled", "discovery_done"
 FIRST_DEAL_STAGES = (DISCOVERY_STAGE, FIRST_DEAL_STAGE)
+# A partner deal made by a booked meeting starts at the partner pipeline's own first stage and moves to its "done" once the meeting is held (Rakesh, 14 Nov 2026).
+# These are partner_stages ids, never Sales' ones; a partner deal is only ever in partner stages.
+PARTNER_FIRST_STAGE, PARTNER_HELD_STAGE = "p_first_meeting_scheduled", "p_first_meeting_done"
 HELD_OF = {FIRST_DEAL_STAGE: HELD_STAGE, DISCOVERY_STAGE: DISCOVERY_HELD_STAGE}
 HELD_STAGES = (DISCOVERY_HELD_STAGE, HELD_STAGE)
+# Sales' and the partner pipeline's first-meeting stages, each with the stage a held meeting moves it to.
+HELD_OF_EITHER = {**HELD_OF, PARTNER_FIRST_STAGE: PARTNER_HELD_STAGE}
+# Where a first meeting's notes move a deal on from, in either workspace.
+FIRST_MEETING_STAGES = (*FIRST_DEAL_STAGES, PARTNER_FIRST_STAGE)
 
 
 # Booth meetings at an event (events/accounts_booth.py). Never the start of a deal.

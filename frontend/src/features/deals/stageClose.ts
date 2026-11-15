@@ -5,6 +5,8 @@ import { hasFlag } from "@/shared/lib/picklists";
 const REASON_REQUIRED = new Set(["closed_lost", "not_a_fit", "cold"]);
 const REASON_OPTIONAL = new Set(["on_hold"]);
 const DO_NOT_TARGET = new Set(["closed_lost", "not_a_fit", "cold", "on_hold"]);
+// Sales' Closed won, and the partner pipeline's Signed.
+const WON_STAGES = new Set(["closed_won", "p_signed"]);
 const REVISIT = new Set(["on_hold", "nurture"]);
 
 export const MIN_NOTE_CHARS = 30;
@@ -32,7 +34,7 @@ export function stageAsks(options: DealOptions | undefined, stage: string): Stag
   const needsReason = needsNote || REASON_REQUIRED.has(stage) || hasFlag(options?.stage_rules, stage, "requires_close_reason");
   return {
     needsNote,
-    offersDealWon: needsNote && stage === "closed_won",
+    offersDealWon: needsNote && WON_STAGES.has(stage),
     needsReason,
     asksReason: needsReason || REASON_OPTIONAL.has(stage) || hasFlag(options?.stage_rules, stage, "asks_close_reason"),
     asksDoNotTarget: DO_NOT_TARGET.has(stage),

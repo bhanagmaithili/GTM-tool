@@ -4,6 +4,9 @@ Matched by account, by domain (another account record with the same domain or an
 alone, so "HireVue - Beacon" and a deal with another name are caught. A deal carrying a ``separate_label`` is a deliberate separate
 thread: it does not stand in the way of the account's own (unlabelled) deal, and a new one with a different label is allowed.
 Every way of making a deal asks this one question: the form, converting a prospect, and the meeting-booked bell.
+
+It reads the deals of the workspace it's asked in (``deals`` is a scoped table): a Sales deal never stands in the way of a partner deal at the same company, nor the
+reverse (Rakesh, 14 Nov). A partner deal in one of the partner pipeline's closed stages (Lost, Dormant, Not a fit, On hold) is closed here too.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ from sqlmodel import select
 from app.models.company import Company
 from app.models.deal import Deal, DealContact
 from app.repositories.deal import DealRepository
-from gtm.modules.dealcycle.vocabulary import CLOSED
+from gtm.modules.dealcycle.closed import closed_stages
 
 LABEL_MAX = 40
 _PLACEHOLDER = ".unknown"
@@ -69,7 +72,7 @@ async def open_deals_for_account(session, user, *, company_id: UUID | None, name
         clauses.append(Deal.id.in_(select(DealContact.deal_id).where(DealContact.contact_id.in_(list(contact_ids)))))
     base = DealRepository.visible_to(user) if user is not None else DealRepository.unscoped_for_background_job("one deal per account: a prospect converted by the system joins the account's open deal").where(Deal.deleted_at.is_(None))
     rows = (await session.execute(
-        base.where(Deal.pipeline_type == "deal", Deal.stage.not_in(CLOSED), or_(*clauses)).order_by(Deal.created_at.desc())
+        base.where(Deal.pipeline_type == "deal", Deal.stage.not_in(await closed_stages(session)), or_(*clauses)).order_by(Deal.created_at.desc())
     )).scalars().all()
     wanted = _words(name)
     found = []

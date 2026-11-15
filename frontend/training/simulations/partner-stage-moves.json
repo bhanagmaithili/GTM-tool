@@ -1,0 +1,39 @@
+{
+  "id": "partner-stage-moves",
+  "title": "Signed, overdue meetings and the next stage",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v5.25-p-moves",
+  "version": "v5.25-p-moves",
+  "duration_min": 2,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "Moving a partner deal to Signed offers Deal won, a late meeting shows in red, and a held meeting suggests Meeting done.",
+  "learned": [
+    "Deal won on Signed",
+    "The red meeting date",
+    "The suggested next stage after a held meeting"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "pipeline-page",
+      "text": "Moving a deal to Signed asks what happened, as Closed won does in Sales, and offers Deal won as the reason. A meeting date in the past on a deal still in Meeting scheduled shows in red.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "pipeline-page",
+      "text": "On a held meeting's page, Next moves now suggests Move to Meeting done when the deal is in Meeting scheduled.",
+      "action": "next"
+    }
+  ]
+}

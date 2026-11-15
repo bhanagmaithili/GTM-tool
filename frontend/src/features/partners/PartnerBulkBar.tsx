@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { ListPlus } from "lucide-react";
 import { useState } from "react";
 
+import { AccountsEnrollDialog } from "@/features/accounts/AccountsEnrollDialog";
 import { getListPartnerAccountsQueryKey, useBulkChangePartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import type { PartnerPerson } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -10,12 +12,13 @@ import { Button, Dialog, Select, Textarea, toast } from "@/shared/ui";
 type Stop = "not_a_fit" | "dnd";
 const WORDS: Record<Stop, string> = { not_a_fit: "Not a fit", dnd: "Do not contact" };
 
-/** What to do with the partner accounts ticked in the list: give them an owner, or mark them Not a fit or Do not contact (with a reason). */
+/** What to do with the partner accounts ticked in the list: give them an owner, add their people to a sequence, or mark them Not a fit or Do not contact (with a reason). */
 export function PartnerBulkBar({ ids, team, onClear }: { ids: string[]; team: PartnerPerson[]; onClear: () => void }) {
   const queryClient = useQueryClient();
   const bulk = useBulkChangePartnerAccounts();
   const [stop, setStop] = useState<Stop | null>(null);
   const [reason, setReason] = useState("");
+  const [enrolling, setEnrolling] = useState(false);
   if (!ids.length) return null;
 
   const run = (data: { ae_id?: string; sdr_id?: string; status?: string; status_reason?: string }, done?: () => void) =>
@@ -47,6 +50,9 @@ export function PartnerBulkBar({ ids, team, onClear }: { ids: string[]; team: Pa
       <span className="text-sm font-medium text-fg">{formatNumber(ids.length)} selected</span>
       {owner("ae")}
       {owner("sdr")}
+      <Button size="sm" variant="secondary" disabled={bulk.isPending} onClick={() => setEnrolling(true)}>
+        <ListPlus /> Add to sequence
+      </Button>
       <Button size="sm" variant="secondary" disabled={bulk.isPending} onClick={() => { setReason(""); setStop("not_a_fit"); }}>
         Not a fit
       </Button>
@@ -56,6 +62,17 @@ export function PartnerBulkBar({ ids, team, onClear }: { ids: string[]; team: Pa
       <Button size="sm" variant="ghost" onClick={onClear}>
         Clear
       </Button>
+      {enrolling ? (
+        <AccountsEnrollDialog
+          accountIds={ids}
+          onlyFree
+          onClose={() => setEnrolling(false)}
+          onDone={() => {
+            void queryClient.invalidateQueries({ queryKey: getListPartnerAccountsQueryKey() });
+            onClear();
+          }}
+        />
+      ) : null}
       {stop ? (
         <Dialog
           open

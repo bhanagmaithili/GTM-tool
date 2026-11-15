@@ -204,3 +204,20 @@ async def test_apply_creates_partnerships_rows_only_merges_on_a_rerun_and_undoes
     assert (await db_session.execute(text("SELECT count(*) FROM deals WHERE name = 'Northwind - Pilot' AND deleted_at IS NULL"))).scalar_one() == 0
     assert (await db_session.execute(text("SELECT count(*) FROM contacts WHERE email = 'dana@northwind.example'"))).scalar_one() == 0
     assert (await db_session.execute(text("SELECT w.motion FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE c.domain = 'kantata.example'"))).scalar_one() is None
+
+
+async def test_the_dry_run_lists_an_open_partner_deal_as_a_one_deal_per_account_clash_but_not_a_closed_one_or_a_sales_deal(api, db_session):
+    admin, ae, _sdr = await _team(db_session)
+    rows = []
+    for name, domain in (("Openco", "openco.example"), ("Lostco", "lostco.example"), ("Salesco", "salesco2.example")):
+        partner = await make_account(db_session, name=name, domain=domain)
+        await db_session.execute(text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, tier, partner_types, platforms, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', :ae, 'B', '[]', '[]', now(), now())"), {"c": partner, "ae": ae})
+        rows.append((partner, name, domain))
+    await make_deal(db_session, rows[0][0], name="Openco - Partnership", stage="p_identified", assigned_to_id=ae, workspace="partner")
+    await make_deal(db_session, rows[1][0], name="Lostco - Partnership", stage="p_lost", assigned_to_id=ae, workspace="partner")
+    await make_deal(db_session, rows[2][0], name="Salesco - Beacon", stage="demo_done", assigned_to_id=ae)
+    sheets = dict([_tab("Partners", *({"domain": domain, "name": name, "owner": "Shahrukh Ae"} for _, name, domain in rows)),
+                   _tab("Deals", *({"domain": domain, "deal_name": f"{name} - New", "stage": "Identified", "owner": "Shahrukh Ae"} for _, name, domain in rows))])
+    got = (await _post(api, admin, _book(**sheets))).json()
+    clashes = {m["what"].split(" (")[0] for m in got["merges"] if m["tab"] == "Deals" and "one deal per account" in m["basis"]}
+    assert clashes == {"Openco - New"}

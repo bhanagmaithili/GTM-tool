@@ -1,0 +1,31 @@
+{
+  "id": "partner-accounts-add-to-sequence",
+  "title": "Add partner accounts' people to a sequence",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4"
+  ],
+  "release": "v5.25-p-moves",
+  "version": "v5.25-p-moves",
+  "duration_min": 1,
+  "sandbox": "partner_accounts_v1",
+  "routes": [
+    "/partners/accounts"
+  ],
+  "summary": "Tick partner accounts and add their people to a Partnerships sequence from the list.",
+  "learned": [
+    "Add to sequence on the Partnerships accounts list"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts",
+      "target": "partner-accounts-list",
+      "text": "Tick the partner accounts, then Add to sequence. You pick the sequence and see who is left out and why. By default anyone already in a sequence is left out.",
+      "action": "next"
+    }
+  ]
+}

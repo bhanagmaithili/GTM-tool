@@ -20,6 +20,7 @@ from gtm.modules.partner_accounts import reads as partner_reads
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.sourcing import backlog
+from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -45,6 +46,10 @@ async def _world(db_session):
     bystander = await make_user(db_session, role="ae", name="Bystander")
     for who in (shahrukh, anandraj):
         await _grant(db_session, who, "partner_workspace")
+    # A row that ends in Partnerships needs a partner SDR: Settings' default stands in for the one a move clears.
+    partner_sdr = await make_user(db_session, role="sdr", name="Pat")
+    await _grant(db_session, partner_sdr, "partner_workspace")
+    await sourcing_settings.save_partner_sdr(db_session, admin, partner_sdr)
     return actor, admin, sales_ae, shahrukh, anandraj, bystander
 
 

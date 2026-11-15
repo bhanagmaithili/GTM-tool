@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import ENTITY
+from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.partner_import import parse
@@ -116,11 +117,13 @@ class Directory:
             for key in keys:
                 d.prospect_info[key] = info
             d.prospects_by_name.setdefault((str(prospect.company_id), norm(info["name"])), []).append(info)
+        shut = set(await closed_stages(session))
         for deal in (await session.execute(select(D.id, D.name, D.company_id, D.workspace, D.stage, D.value, D.assigned_to_id).where(D.deleted_at.is_(None)).execution_options(**_ALL))).all():
             if deal.workspace == workspace.PARTNER:
                 d.partner_deals.add((deal.company_id, deal.name.strip().lower()))
                 d.deal_info[(deal.company_id, deal.name.strip().lower())] = {"stage": deal.stage, "value": deal.value, "owner": deal.assigned_to_id, "name": deal.name}
-                d.deals_by_company.setdefault(deal.company_id, []).append(deal.name)
+                if deal.stage not in shut:  # one deal per account counts open deals only: a Lost or Dormant one is history
+                    d.deals_by_company.setdefault(deal.company_id, []).append(deal.name)
             else:
                 d.sales_deals.setdefault(deal.name.strip().lower(), []).append(deal.id)
                 d.sales_by_domain.setdefault(str(deal.company_id), []).append(deal.id)
@@ -304,7 +307,7 @@ def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
                 others = [n for n in d.deals_by_company.get(company, [])] if company else []
                 earlier = [n for n in deal_names.get(domain, []) if n != name]
                 if others or earlier:
-                    merges.append(MergeLine(tab="Deals", row=row.number, what=f"{name} ({domain})", into="a deal already on this partner: " + "; ".join([*others, *earlier][:3]), basis="same partner, different deal name", unsure="This partner already has another deal. Kept separate: a different piece of work, or the same deal?"))
+                    merges.append(MergeLine(tab="Deals", row=row.number, what=f"{name} ({domain})", into="a deal already on this partner: " + "; ".join([*others, *earlier][:3]), basis="one deal per account (partner deals only: a Sales deal doesn't count)", unsure="This partner already has an open deal, or the sheet has another for it. One deal per account: add to it, or keep it as a separate deal (a different piece of work). Decide before the real import."))
     deal_domain = {name.lower(): dom for dom, name in deal_keys}
     for row in activities.sheet.rows:
         if not _need(row, "Activities", activities):
