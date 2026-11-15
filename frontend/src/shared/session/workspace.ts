@@ -11,6 +11,8 @@ export type Workspace = "sales" | "partner" | "marketing";
 export interface WorkspaceDef {
   id: Workspace;
   label: string;
+  /** The short name the workspace tabs use, where three have to fit one row. Every other string says `label`. */
+  short: string;
   /** "" for Sales, whose pages sit at the top level. */
   root: string;
   home: string;
@@ -25,9 +27,9 @@ export const MIRRORED: readonly string[] = ["/deals", "/prospects", "/review-sen
 
 /** Every workspace, in the order the switcher lists them. Add a workspace here and the helpers below follow. */
 export const WORKSPACES: Record<Workspace, WorkspaceDef> = {
-  sales: { id: "sales", label: "Sales", root: "", home: "/my-day", mirrored: [] },
-  partner: { id: "partner", label: "Partnerships", root: PARTNER_ROOT, home: "/partners/my-day", mirrored: MIRRORED },
-  marketing: { id: "marketing", label: "Marketing", root: "/marketing", home: "/marketing", mirrored: [] },
+  sales: { id: "sales", label: "Sales", short: "Sales", root: "", home: "/my-day", mirrored: [] },
+  partner: { id: "partner", label: "Partnerships", short: "Partners", root: PARTNER_ROOT, home: "/partners/my-day", mirrored: MIRRORED },
+  marketing: { id: "marketing", label: "Marketing", short: "Marketing", root: "/marketing", home: "/marketing", mirrored: [] },
 };
 export const WORKSPACE_IDS = Object.keys(WORKSPACES) as Workspace[];
 /** The workspaces that live under their own root (everything but Sales). */

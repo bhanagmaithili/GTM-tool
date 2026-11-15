@@ -19,15 +19,27 @@ const show = () =>
   );
 
 describe("WorkspaceSwitcher", () => {
-  it("offers Sales and Partnerships as today", () => {
+  it("offers Sales and Partners (the short label), Partnerships staying the full name elsewhere", () => {
     workspaces = ["sales", "partner"];
     show();
-    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual(["Sales", "Partnerships"]);
+    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual(["Sales", "Partners"]);
   });
 
   it("offers a third option when the server lists Marketing", () => {
     workspaces = ["sales", "partner", "marketing"];
     show();
-    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual(["Sales", "Partnerships", "Marketing"]);
+    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual(["Sales", "Partners", "Marketing"]);
+  });
+});
+
+describe("WorkspaceSwitcher layout", () => {
+  it("shares the row in equal, shrinkable, truncating buttons so a long label cannot push one out", () => {
+    workspaces = ["sales", "partner", "marketing"];
+    show();
+    for (const button of screen.getAllByRole("radio")) {
+      expect(button.className).toMatch(/min-w-0/);
+      expect(button.className).toMatch(/flex-1/);
+      expect(button.className).toMatch(/truncate/);
+    }
   });
 });

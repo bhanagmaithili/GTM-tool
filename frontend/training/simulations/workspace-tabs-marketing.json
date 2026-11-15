@@ -1,0 +1,31 @@
+{
+  "id": "workspace-tabs-marketing",
+  "title": "The workspace tabs",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W1"
+  ],
+  "release": "v5.36-wstabs",
+  "version": "v5.36-wstabs",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "The three workspace tabs at the top of the sidebar are Sales, Partners and Marketing.",
+  "learned": [
+    "What the workspace tabs are called"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "target": "workspace-switcher",
+      "text": "The workspace tabs at the top now read Sales, Partners and Marketing, so all three fit. Partners is Partnerships. Nothing else changed.",
+      "action": "next"
+    }
+  ]
+}

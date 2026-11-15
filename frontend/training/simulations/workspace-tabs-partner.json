@@ -1,0 +1,32 @@
+{
+  "id": "workspace-tabs-partner",
+  "title": "The workspace tabs",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.3",
+    "46.5"
+  ],
+  "release": "v5.36-wstabs",
+  "version": "v5.36-wstabs",
+  "duration_min": 2,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "The workspace tabs at the top of the sidebar now call Partnerships 'Partners'.",
+  "learned": [
+    "What the workspace tabs are called"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "workspace-switcher",
+      "text": "The workspace tabs at the top now say Partners instead of Partnerships, so Sales, Partners and Marketing all fit in a row. It is the same Partnerships workspace.",
+      "action": "next"
+    }
+  ]
+}
