@@ -1,7 +1,7 @@
 """Lead attribution (marketing M2): campaign, asset and UTM fields on the lead and, as first touch, on its account, prospect and deal.
 
-Revision ID: 521
-Revises: 520
+Revision ID: 527
+Revises: 526
 Create Date: 2026-11-15
 
 Four nullable JSONB columns, additive, nothing backfilled. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Four nullable JSONB columns, additive, nothing backfilled. The number is a place
 import sqlalchemy as sa
 from alembic import op
 
-revision = "521"
-down_revision = "520"
+revision = "527"
+down_revision = "526"
 branch_labels = None
 depends_on = None
 
