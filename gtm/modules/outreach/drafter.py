@@ -25,7 +25,8 @@ from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOTS, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts import versions as prompt_versions
-from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
+from gtm.modules.prompts.models import PromptRecord
+from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, INBOUND_OF, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import my_templates, service as library
@@ -63,6 +64,17 @@ def key_for(channel: str, thread: str | None, *, in_a_step: bool = True) -> str:
 def prompt_key(draft: OutreachDraftRecord) -> str:
     """Which of Settings → Prompts this piece of text follows."""
     return key_for(draft.channel, draft.thread, in_a_step=draft.run_id is not None)
+
+
+async def resolve_key(session: AsyncSession, key: str, contact_id: uuid.UUID | None) -> str:
+    """The inbound-lead prompt in place of the usual one, only for someone who came in as a lead AND only once that prompt has been saved in Settings (a saved row is what turns it on)."""
+    inbound = INBOUND_OF.get(key)
+    if inbound is None or contact_id is None or await session.get(PromptRecord, inbound) is None:
+        return key
+    from gtm.modules.intake.models import InboundLeadRecord
+
+    found = await session.scalar(select(InboundLeadRecord.id).where(InboundLeadRecord.prospect_id == contact_id).limit(1))
+    return inbound if found is not None else key
 
 
 async def usable_slot(session: AsyncSession, of: str = workspace.SALES) -> StudioJobSlotRecord | None:
@@ -224,7 +236,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             step = await session.get(StepRecord, steprun.step_id) if steprun is not None and steprun.step_id else None
             asked.append(_Asked(
                 id=draft.id, enrollment_id=draft.enrollment_id, contact_id=draft.contact_id, company_id=draft.account_company_id, step_index=draft.step_index, channel=draft.channel, thread=draft.thread, signal_id=draft.signal_id,
-                avoid=(draft.inputs or {}).get("avoid") or [], workspace=draft.workspace, key=prompt_key(draft), step=step, sequence=sequence,
+                avoid=(draft.inputs or {}).get("avoid") or [], workspace=draft.workspace, key=await resolve_key(session, prompt_key(draft), draft.contact_id), step=step, sequence=sequence,
             ))  # fmt: skip
     rep_id = uuid.UUID(request["rep_id"]) if request.get("rep_id") else None
     rep = await session.get(UserRecord, rep_id) if rep_id else None
@@ -297,7 +309,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         body = checked.text if checked is not None else body
         draft.body, draft.generated_body, draft.generated_at = body or "", body or "", now
         draft.edited, draft.edit_distance, draft.error = False, None, None
-        draft.prompt_key = prompt_key(draft)
+        draft.prompt_key = await resolve_key(session, prompt_key(draft), draft.contact_id)
         draft.prompt_version = (request.get("prompt_versions") or {}).get(draft.prompt_key)
         answers, retried = (draft.inputs or {}).get("answers"), bool((draft.inputs or {}).get(writing_store.RETRIED))
         draft.inputs = item.get("inputs") if item and isinstance(item.get("inputs"), dict) else None

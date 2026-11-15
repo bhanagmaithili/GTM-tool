@@ -30,6 +30,9 @@ SIGNAL_WINDOW = timedelta(days=90)
 MAX_TOUCHES = 200
 # A synced email is stored whole (spec 53.3); the context keeps what it had before.
 BODY_CHARS = 2000
+DETAIL_CHARS = 400
+# What a sender may say about the interest, by these names (the plan asks senders to use them): the event and its topic, the content asked for, notes.
+LEAD_DETAIL_KEYS = frozenset({"event", "event_name", "topic", "topics", "session", "notes", "note", "asset", "content", "content_title", "content_asked", "offer", "interest", "use_case", "product", "campaign"})
 MAX_MEETINGS = 50
 _MATCH_CALL = timedelta(hours=3)
 _RESEARCH_FIELDS = ("verdict", "tier", "icp_fit", "intent", "reason", "fit_type", "category", "key_signals", "icp_why", "intent_why")
@@ -221,7 +224,17 @@ async def _inbound_lead(session: AsyncSession, contact_id: uuid.UUID) -> dict[st
     lead = await session.scalar(select(InboundLeadRecord).where(InboundLeadRecord.prospect_id == contact_id).order_by(InboundLeadRecord.received_at.desc()).limit(1))
     if lead is None:
         return None
-    return {"origin": _origin(lead), "form": lead.form, "channel": lead.channel, "message": (lead.message or "")[:BODY_CHARS] or None, "title": lead.title, "received_at": _iso(lead.received_at)}
+    from gtm.modules.intake.sequence_start import lead_type
+
+    channel = (lead.channel or "").strip()
+    kind = lead_type(lead.channel, lead.form)
+    event = channel.split(":", 1)[1].strip() if channel.lower().startswith("events:") and ":" in channel else None
+    # Only what a sender says about the interest itself, by name: never contact details, and nothing the drafter could not safely quote.
+    details = {key: str(value).strip()[:DETAIL_CHARS] for key, value in (lead.raw or {}).items() if key.lower() in LEAD_DETAIL_KEYS and isinstance(value, (str, int, float)) and str(value).strip()}
+    return {
+        "origin": _origin(lead), "lead_type": kind, "form": lead.form, "channel": lead.channel, "event": event or (lead.form if kind == "event" else None),
+        "message": (lead.message or "")[:BODY_CHARS] or None, "details": details or None, "title": lead.title, "received_at": _iso(lead.received_at),
+    }
 
 
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
