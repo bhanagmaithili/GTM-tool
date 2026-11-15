@@ -194,6 +194,11 @@ async def _names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid
 
 
 async def accounts_section(session: AsyncSession, since: datetime) -> AccountsSection:
+    with in_partner(session):  # the company filter reads the workspace the query runs in (analytics/workspace_tables.py)
+        return await _accounts_section(session, since)
+
+
+async def _accounts_section(session: AsyncSession, since: datetime) -> AccountsSection:
     rows = (await session.execute(
         select(CompanyWorkspaceRecord.company_id, CompanyWorkspaceRecord.status, CompanyWorkspaceRecord.tier, CompanyWorkspaceRecord.ae_id, CompanyWorkspaceRecord.sdr_id, CompanyWorkspaceRecord.created_at).where(_partner_rows())
     )).all()  # fmt: skip
@@ -217,6 +222,11 @@ async def accounts_section(session: AsyncSession, since: datetime) -> AccountsSe
 
 
 async def prospecting_section(session: AsyncSession, since: datetime) -> ProspectingSection:
+    with in_partner(session):
+        return await _prospecting_section(session, since)
+
+
+async def _prospecting_section(session: AsyncSession, since: datetime) -> ProspectingSection:
     partner_ids = select(CompanyWorkspaceRecord.company_id).where(_partner_rows())
     P = ProspectRecord
     status = func.coalesce(P.prospect_status, "none")

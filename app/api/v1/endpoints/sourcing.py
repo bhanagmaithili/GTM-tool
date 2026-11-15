@@ -8,7 +8,7 @@ from app.core.dependencies import CurrentUser, DBSession
 from app.services.upload_limits import read_upload_limited
 from gtm.modules.sourcing import known, review
 from gtm.modules.sourcing.models import CommentAudioRecord
-from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY
+from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, may_review
 from gtm.platform.identity import capabilities_for
 from gtm.platform.types import utc_now_naive
 
@@ -21,7 +21,9 @@ MAX_VOICE_ACCOUNTS = 200
 @router.get("/sourcing/known-domains")
 async def known_domains(section: Literal["sales", "partner"], session: DBSession, user: CurrentUser) -> list[dict[str, Any]]:
     """What research is told to skip (spec 5.2)."""
-    if REVIEW_CAPABILITY[section] not in await capabilities_for(session, user.role, user.id):
+    capabilities = await capabilities_for(session, user.role, user.id)
+    # Partner sourcing also needs working in Partnerships (A10, 14 Nov), as every other partner sourcing route does.
+    if not may_review(capabilities.__contains__, section):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This sourcing section isn't part of your role.")
     return known.entries_for_api(await known.build(session, utc_now_naive().date()))
 
@@ -41,7 +43,7 @@ async def voice_comments(
     if len(account_ids) > MAX_VOICE_ACCOUNTS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Pick at most {MAX_VOICE_ACCOUNTS} accounts.")
     capabilities = await capabilities_for(session, user.role, user.id)
-    allowed = {section for section, capability in REVIEW_CAPABILITY.items() if capability in capabilities}
+    allowed = {section for section in REVIEW_CAPABILITY if may_review(capabilities.__contains__, section)}
     data = await read_upload_limited(audio, MAX_VOICE_BYTES, what="Audio")
     if not data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The recording is empty.")

@@ -38,6 +38,14 @@ describe("PersonPicker", () => {
     expect(screen.getAllByText(/^(Shahrukh|Anandraj|Bhavya|Annie)$/).map((node) => node.textContent)).toEqual(["Shahrukh", "Anandraj", "Bhavya", "Annie"]);
   });
 
+  it("lists only the people who work in Partnerships, and admins, when a partner account is being given an AE", () => {
+    const team = [{ id: "1", name: "Bhavya", role: "ae" }, { id: "2", name: "Shahrukh", role: "ae", partner: true }, { id: "4", name: "Annie", role: "admin" }];
+    render(<PersonPicker people={team} preferRole="ae" partnerOnly onPick={vi.fn()} />);
+    expect(screen.queryByText("Bhavya")).not.toBeInTheDocument();
+    expect(screen.getByText("Shahrukh")).toBeInTheDocument();
+    expect(screen.getByText("Annie")).toBeInTheDocument();
+  });
+
   it("keeps a demo list given without roles", () => {
     render(<PersonPicker people={[{ id: "1", name: "Ada" }]} onPick={vi.fn()} />);
     expect(screen.getByText("Ada")).toBeInTheDocument();

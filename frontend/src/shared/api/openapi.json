@@ -5699,6 +5699,49 @@
             "title": "Assign Anyway",
             "type": "boolean"
           },
+          "confirm_move": {
+            "default": false,
+            "description": "The person confirmed that an account moves to the other side (Sales or Partnerships). Without it, a pick that would move one is refused and nothing changes.",
+            "title": "Confirm Move",
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "move_motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The motion the moved account takes on its new side: M1, M2 or M4 for Sales (default M1), M3 or M5 for Partnerships (default M3).",
+            "title": "Move Motion"
+          }
+        },
+        "required": [
+          "ids",
+          "ae_id"
+        ],
+        "title": "AssignAccounts",
+        "type": "object"
+      },
+      "AssignPreview": {
+        "properties": {
+          "ae_id": {
+            "format": "uuid",
+            "title": "Ae Id",
+            "type": "string"
+          },
           "ids": {
             "items": {
               "format": "uuid",
@@ -5714,7 +5757,7 @@
           "ids",
           "ae_id"
         ],
-        "title": "AssignAccounts",
+        "title": "AssignPreview",
         "type": "object"
       },
       "AssignSdr": {
@@ -32789,6 +32832,130 @@
           "bytes_sent"
         ],
         "title": "MotionSize",
+        "type": "object"
+      },
+      "MoveDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "side": {
+            "description": "The workspace the deal is in. It stays there.",
+            "title": "Side",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "side"
+        ],
+        "title": "MoveDeal",
+        "type": "object"
+      },
+      "MovePreview": {
+        "description": "What the confirmation says before an account moves between Sales and Partnerships.",
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "current_motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Motion"
+          },
+          "default_motion": {
+            "title": "Default Motion",
+            "type": "string"
+          },
+          "from_side": {
+            "title": "From Side",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "motions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "open_campaigns": {
+            "title": "Open Campaigns",
+            "type": "integer"
+          },
+          "open_deals": {
+            "items": {
+              "$ref": "#/components/schemas/MoveDeal"
+            },
+            "title": "Open Deals",
+            "type": "array"
+          },
+          "open_drafts": {
+            "title": "Open Drafts",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "to_side": {
+            "title": "To Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "from_side",
+          "to_side",
+          "message",
+          "motions",
+          "default_motion",
+          "current_motion",
+          "people",
+          "open_campaigns",
+          "open_drafts",
+          "open_deals"
+        ],
+        "title": "MovePreview",
         "type": "object"
       },
       "Movement": {
@@ -97141,6 +97308,52 @@
           }
         },
         "summary": "Dismiss Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/move-preview": {
+      "post": {
+        "description": "What picking this AE would move to the other side (Sales or Partnerships): the account, its people, open campaigns and drafts that stop, and open deals that stay. Empty when nothing moves.",
+        "operationId": "preview_backlog_moves",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPreview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MovePreview"
+                  },
+                  "title": "Response Preview Backlog Moves",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Backlog Moves",
         "tags": [
           "sourcing"
         ]

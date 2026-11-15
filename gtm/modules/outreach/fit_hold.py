@@ -41,11 +41,12 @@ GONE_NOTE = NOTE_START + "their account was deleted." + FINANCE_END
 _d, _e, _t = OutreachDraftRecord, EnrollmentRecord, delivery.tasks
 
 
-def note_for(contact: Any, account: Any) -> str | None:
-    """Why nothing may go to this person, in the rep's words, or None."""
+def note_for(contact: Any, account: Any, *, here: str = "sales") -> str | None:
+    """Why nothing may go to this person, in the rep's words, or None. A Partnerships campaign isn't held by the account's Sales status:
+    Not a fit is each workspace's own (_partner_holds reads Partnerships')."""
     if gone.is_gone(account):
         return GONE_NOTE
-    if account is not None and account.account_status == not_a_fit.STATUS:
+    if here != "partner" and account is not None and account.account_status == not_a_fit.STATUS:
         return ACCOUNT_NOTE.format(account=account.name or "The account")
     if contact is not None and contact.prospect_status == REJECTED:
         return PERSON_NOTE
@@ -82,7 +83,7 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
     if not enrollment_ids:
         return {}
     rows = (await session.execute(
-        select(_e.id, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
+        select(_e.id, ProspectRecord, AccountRecord, _e.workspace).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
         .where(_e.id.in_(list(enrollment_ids)), or_(ProspectRecord.prospect_status == REJECTED, AccountRecord.account_status == not_a_fit.STATUS, AccountRecord.deleted_at.is_not(None), AccountRecord.merged_into_id.is_not(None),
                *(func.lower(ProspectRecord.title).contains(term) for term in NOT_A_PERSONA)))
     )).all()  # fmt: skip
@@ -90,7 +91,7 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
     if rows:
         let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
         # An override lets someone past Not a fit, never past a finance title or a deleted account.
-        held = {enrollment_id: note for enrollment_id, contact, account in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account))}
+        held = {enrollment_id: note for enrollment_id, contact, account, here in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account, here=here))}
     return {**await _partner_holds(session, enrollment_ids), **held}
 
 

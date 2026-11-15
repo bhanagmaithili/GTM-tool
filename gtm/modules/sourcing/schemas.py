@@ -333,6 +333,8 @@ class SourcingBadges(BaseModel):
 class AssignAccounts(AccountIds):
     ae_id: uuid.UUID
     assign_anyway: bool = Field(False, description="Assign even with prospects still waiting for review; the AE decides them.")
+    confirm_move: bool = Field(False, description="The person confirmed that an account moves to the other side (Sales or Partnerships). Without it, a pick that would move one is refused and nothing changes.")
+    move_motion: str | None = Field(None, description="The motion the moved account takes on its new side: M1, M2 or M4 for Sales (default M1), M3 or M5 for Partnerships (default M3).")
 
 
 class AssignSdr(AccountIds):

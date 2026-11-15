@@ -29,6 +29,7 @@ from gtm.modules.sequences.schemas import (
 )  # fmt: skip
 from gtm.modules.sequences.service import get, summarize
 from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, RUN_STATUSES, STOP_REASONS
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
@@ -153,7 +154,8 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
     if contact is None:
         raise NotFound("No such prospect.")
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
-    rows = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect_id).order_by(EnrollmentRecord.enrolled_at.desc()))).all()
+    # Each workspace's page lists its own campaigns with them: the other's are held against them by the enrol check instead (A7, 14 Nov).
+    rows = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect_id, workspace.mine(EnrollmentRecord.workspace, session)).order_by(EnrollmentRecord.enrolled_at.desc()))).all()
     # Two reps can each have them in a campaign (6 Nov 2026): the page leads with the viewer's own, and they can add their own while only someone else's is running.
     running = [e for e in rows if e.status in OPEN_ENROLLMENT]
     current = next((e for e in running if e.sender_id == actor.user_id), None) or next(iter(running), None)

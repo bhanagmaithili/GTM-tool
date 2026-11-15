@@ -38,6 +38,8 @@ NOTIFICATION_TYPES = (
     "deal_pricing_approval",
     "deal_update_asked",
     "deal_update_answered",
+    # An account left Partnerships for Sales (gtm/modules/sourcing/move_sides.py): Shahrukh and Anandraj hear it.
+    "account_moved_side",
 )
 
 

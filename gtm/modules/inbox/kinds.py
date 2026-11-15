@@ -45,6 +45,7 @@ KINDS: dict[str, Kind] = {
     # The deal cycle (gtm/modules/dealcycle/tell.py).
     "deal_brief_ready": Kind("Meeting brief", "action"),
     "deal_cycle_reminder": Kind("Deal reminder", "action"),
+    "account_moved_side": Kind("Account left Partnerships", "updates", "fyi"),
     "deal_notes_missing": Kind("Meeting notes missing", "action", "urgent"),
     "deal_pricing_approval": Kind("Pricing to approve", "action", "urgent"),
     "deal_update_asked": Kind("Update asked for", "action", "urgent"),

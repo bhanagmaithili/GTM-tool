@@ -7,7 +7,7 @@ import { ApiError } from "@/shared/api/http";
 import { TooltipProvider } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 
-const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), assignSdr: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
+const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), preview: vi.fn(), assignSdr: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
 
 vi.mock("./AccountPanel", () => ({ AccountPanel: ({ accountId }: { accountId: string | null }) => (accountId ? <p>Panel for {accountId}</p> : null) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
@@ -20,6 +20,7 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useListSourcingBacklog: () => ({ data: state.page, isLoading: false, error: null, refetch: vi.fn() }),
   assignSourcedAccounts: state.assign,
   assignSourcedAccountsSdr: state.assignSdr,
+  previewBacklogMoves: state.preview,
   snoozeSourcedAccounts: state.snooze,
   dismissSourcedAccounts: state.dismiss,
 }));
@@ -46,6 +47,7 @@ describe("Account Backlog", () => {
   beforeEach(() => {
     state.overview = overview();
     state.page = { items: [], total: 0, limit: 50, offset: 0 };
+    state.preview.mockReset().mockResolvedValue([]);
     for (const mock of [state.assign, state.assignSdr, state.snooze, state.dismiss]) mock.mockReset().mockResolvedValue({ changed: 1, skipped: [] });
   });
 
@@ -58,6 +60,21 @@ describe("Account Backlog", () => {
     fireEvent.click(await screen.findByText("Ada"));
     await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1", assign_anyway: false }));
     expect(screen.queryByText("Panel for a")).toBeNull();
+  });
+
+  it("asks before an account moves to the other side, names what moves and what stays, and sends the confirmation and motion (A9b)", async () => {
+    state.page = { items: [account()], total: 1, limit: 50, offset: 0 };
+    state.preview.mockResolvedValue([
+      { id: "a", company_name: "Acme", from_side: "sales", to_side: "partner", message: "Acme will move to Partnerships (it leaves Sales). Continue?", motions: ["M3", "M5"], default_motion: "M3", current_motion: "M1", people: 4, open_campaigns: 2, open_drafts: 3, open_deals: [{ id: "d", name: "Acme deal", stage: "Demo", side: "sales" }] },
+    ]);
+    show();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Assign to AE" }));
+    fireEvent.click(await screen.findByText("Ada"));
+    expect(await screen.findByText("Acme will move to Partnerships (it leaves Sales). Continue?")).toBeInTheDocument();
+    expect(screen.getByText(/Open deals stay where they are: Acme deal \(Demo, Sales\)/)).toBeInTheDocument();
+    expect(state.assign).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Move to Partnerships" }));
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1", assign_anyway: false, confirm_move: true, move_motion: "M3" }));
   });
 
   it("assigns the suggested SDR next to Assign to AE, and shows the suggestion in its column", async () => {

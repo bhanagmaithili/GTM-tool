@@ -21,14 +21,16 @@ interface Props {
   preferRole?: string;
   /** List the people who work in Partnerships first (the partner backlog), before role order. */
   partnerFirst?: boolean;
+  /** List only the people who work in Partnerships (and admins, who hold every capability): a partner account never goes to a Sales AE. */
+  partnerOnly?: boolean;
 }
 
 /** A searchable list of teammates, for popovers that assign an owner. */
-export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole, partnerFirst }: Props) {
+export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole, partnerFirst, partnerOnly }: Props) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   // An AE can also be an SDR, but an SDR can only be an SDR (spec 45.5), so an AE slot never lists SDRs.
-  const matches = (people ?? []).filter((person) => canOwn(person) && !(preferRole === "ae" && person.role === "sdr") && (!needle || person.name.toLowerCase().includes(needle)));
+  const matches = (people ?? []).filter((person) => canOwn(person) && !(preferRole === "ae" && person.role === "sdr") && (!partnerOnly || person.partner || person.role === "admin") && (!needle || person.name.toLowerCase().includes(needle)));
   // Sorting is stable: within each group the order stays as the list gave it.
   const ordered = [...matches].sort((a, b) => (partnerFirst ? Number(Boolean(b.partner)) - Number(Boolean(a.partner)) : 0) || (preferRole ? Number(b.role === preferRole) - Number(a.role === preferRole) : 0));
   const row =

@@ -14,8 +14,10 @@ from pydantic import BaseModel
 from sqlalchemy import String, and_, cast, column, func, or_, select, table, tuple_
 from sqlalchemy.dialects.postgresql import UUID
 
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.analytics import window
 from gtm.modules.timeline.api import KindFilter, TimelinePage, _activities, _activities_query, _contacts, _decode, _deals, _meetings, _only, _page
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -100,6 +102,9 @@ async def get_rep_timeline(
         only_m.append(meetings_at < window.midnight(to_date + timedelta(days=1), tz))
 
     on = func.coalesce(_deals.c.company_id, _contacts.c.company_id)
+    # What the workspace's own accounts and meetings saw: Sales never lists a partner-only account's work, nor Partnerships a Sales one's (A7, 14 Nov).
+    only_a.append(in_this_workspace(on, nullable=True))
+    only_m += [in_this_workspace(m.c.company_id, nullable=True), workspace.mine(m.c.workspace)]
     if account_id:
         only_a.append(on == account_id)
         only_m.append(m.c.company_id == account_id)

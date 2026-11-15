@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
+from gtm.modules.accounts.partner_vocabulary import MOVED_TO_SALES
 from gtm.modules.sourcing.models import SourcingSettingsRecord
 from gtm.platform import workspace
 
@@ -45,6 +46,9 @@ async def own(session: AsyncSession, company_id: uuid.UUID, ae_id: uuid.UUID, re
         for name, value in found.items():
             if value and not getattr(row, name):
                 setattr(row, name, value)
+    if row.status == MOVED_TO_SALES:
+        # It came back to Partnerships (A9b): the closed row opens again, owned by the new AE.
+        row.status, row.status_reason = None, None
     row.ae_id, row.updated_at = ae_id, now
     if row.sdr_id is None:
         settings = await session.get(SourcingSettingsRecord, 1)

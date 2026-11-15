@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { resolveIntentAlert, snoozeIntentAlert } from "@/shared/api/generated/intent/intent";
-import { assignSourcedAccounts, assignSourcedAccountsSdr, dismissSourcedAccounts, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
-import type { ActionItem, PersonRef, ReviewResult } from "@/shared/api/generated/model";
+import { assignSourcedAccounts, assignSourcedAccountsSdr, dismissSourcedAccounts, previewBacklogMoves, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
+import type { ActionItem, MovePreview, PersonRef, ReviewResult } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { updateDeal } from "@/shared/api/legacy";
@@ -32,18 +32,30 @@ export function AssignButton({ ids, dealId, label, variant, partnerFirst, onDone
   const [busy, setBusy] = useState(false);
   // Spec 51.2: prospects still waiting for review. Annie normally clears them first; anything left goes to the AE.
   const [waiting, setWaiting] = useState<{ aeId: string; message: string } | null>(null);
-  const assign = async (aeId: string | null, anyway = false) => {
+  // A pick that would take the account to the other side (Sales or Partnerships) asks first; nothing moves until it's confirmed (A9b).
+  const [moving, setMoving] = useState<{ aeId: string; previews: MovePreview[] } | null>(null);
+  const assign = async (aeId: string | null, anyway = false, move?: { motion: string }) => {
     setOpen(false);
     setWaiting(null);
+    setMoving(null);
     if (!aeId) return;
     setBusy(true);
     try {
+      if (!dealId && !move) {
+        const previews = await previewBacklogMoves({ ids, ae_id: aeId });
+        if (previews.length) {
+          setMoving({ aeId, previews });
+          setBusy(false);
+          return;
+        }
+      }
       const name = team?.find((member) => member.id === aeId)?.name ?? "The AE";
       if (dealId) {
         await updateDeal(dealId, { assigned_to_id: aeId });
         toast.success(`${name} now owns this deal`);
       } else {
-        reportResult(await assignSourcedAccounts({ ids, ae_id: aeId, assign_anyway: anyway }), (count) => `${name} now has ${plural(count)}`);
+        const body = move ? { ids, ae_id: aeId, assign_anyway: anyway, confirm_move: true, move_motion: move.motion } : { ids, ae_id: aeId, assign_anyway: anyway };
+        reportResult(await assignSourcedAccounts(body), (count) => `${name} now has ${plural(count)}`);
       }
       onDone();
       refresh();
@@ -57,6 +69,7 @@ export function AssignButton({ ids, dealId, label, variant, partnerFirst, onDone
   return (
     <>
       <WaitingDialog message={waiting?.message ?? null} onClose={() => setWaiting(null)} onAnyway={() => waiting && void assign(waiting.aeId, true)} />
+      <MoveDialog moving={moving} onClose={() => setMoving(null)} onConfirm={(motion) => moving && void assign(moving.aeId, false, { motion })} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button size="sm" variant={variant} disabled={busy}>
@@ -109,6 +122,60 @@ export function AssignSdrButton({ ids, suggested, variant, tour, partnerFirst, o
       </PopoverContent>
     </Popover>
   );
+}
+
+/** The confirmation before an account moves to the other side: what moves, what stops, what stays, and the motion it takes there. */
+function MoveDialog({ moving, onClose, onConfirm }: { moving: { aeId: string; previews: MovePreview[] } | null; onClose: () => void; onConfirm: (motion: string) => void }) {
+  const first = moving?.previews[0];
+  const [motion, setMotion] = useState("");
+  useEffect(() => setMotion(first?.default_motion ?? ""), [first?.default_motion, first?.id]);
+  const toSales = first?.to_side === "sales";
+  return (
+    <Dialog
+      open={moving !== null}
+      onOpenChange={(next) => !next && onClose()}
+      title={toSales ? "Move to Sales?" : "Move to Partnerships?"}
+      description="An account lives on one side only. Nothing moves until you confirm."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => onConfirm(motion || first?.default_motion || "")}>
+            {toSales ? "Move to Sales" : "Move to Partnerships"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm text-fg">
+        {moving?.previews.map((preview) => (
+          <div key={preview.id} className="flex flex-col gap-1">
+            <p className="font-medium">{preview.message}</p>
+            <p className="text-fg-muted">
+              Moves: the account and {plural2(preview.people, "person", "people")}. Stops, not deleted: {plural2(preview.open_campaigns, "open campaign")} and {plural2(preview.open_drafts, "draft")}.
+            </p>
+            {preview.open_deals.length ? (
+              <p className="text-fg-muted">
+                Open deals stay where they are: {preview.open_deals.map((deal) => `${deal.name} (${deal.stage}, ${deal.side === "partner" ? "Partnerships" : "Sales"})`).join(", ")}.
+              </p>
+            ) : null}
+          </div>
+        ))}
+        <Field label={toSales ? "Sales motion" : "Partnerships motion"}>
+          <select className="h-8 rounded-md border border-line bg-surface px-2 text-sm" value={motion} onChange={(event) => setMotion(event.target.value)}>
+            {(first?.motions ?? []).map((value) => (
+              <option key={value} value={value}>
+                {value}
+                {value === first?.default_motion ? " (default)" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function plural2(count: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(count)} ${count === 1 ? one : many}`;
 }
 
 function WaitingDialog({ message, onClose, onAnyway }: { message: string | null; onClose: () => void; onAnyway: () => void }) {
