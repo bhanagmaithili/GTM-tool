@@ -11,7 +11,7 @@ vi.mock("@/features/tags/TagFilter", () => ({ TagFilter: () => null }));
 vi.mock("@/features/people/DesignationFilter", () => ({ DesignationFilter: () => null }));
 
 const update = vi.fn();
-const state = (fields: Partial<ProspectListState> = {}) => ({ q: "", origin: "", channel: [], event: [], zone: [], working_now: false, status: [], role: [], ae: [], sdr: [], call: [], account_status: [], prospect_status: [], email: [], linkedin: [], sequence: [], phone: "", followup: "", calls: "", ...fields }) as unknown as ProspectListState;
+const state = (fields: Partial<ProspectListState> = {}) => ({ q: "", origin: "", channel: [], event: [], zone: [], working_now: false, status: [], role: [], ae: [], sdr: [], call: [], account_status: [], account_motion: [], prospect_status: [], email: [], linkedin: [], sequence: [], phone: "", followup: "", calls: "", ...fields }) as unknown as ProspectListState;
 
 const ZONES = [{ region: "us_eastern", label: "US Eastern", count: 12 }, { region: "india", label: "India", count: 3 }, { region: "unknown", label: "Unknown", count: 40 }];
 

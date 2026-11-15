@@ -13,6 +13,8 @@ export interface AccountOptions {
   events: string[];
   journey_stages: string[];
   lanes: Option[];
+  /** The Sales motions an account may carry, with their labels. */
+  motions?: Option[];
   /** Labels for the opportunity details' fields, as History shows them. */
   opportunity_fields: Option[];
   /** An account nobody has touched for this long has gone quiet. */

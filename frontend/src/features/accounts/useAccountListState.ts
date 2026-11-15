@@ -32,6 +32,7 @@ const LIST_FIELDS = [
   "hq",
   "channel",
   "tag",
+  "motion",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
@@ -77,6 +78,8 @@ export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
   { value: "touched_desc", label: "Most recently touched" },
   { value: "intent_desc", label: "Highest intent first" },
   { value: "icp_desc", label: "Best ICP fit first" },
+  { value: "motion_asc", label: "Motion M1 → M4" },
+  { value: "motion_desc", label: "Motion M4 → M1" },
   { value: "name_asc", label: "Name A → Z" },
   { value: "name_desc", label: "Name Z → A" },
 ];

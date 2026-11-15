@@ -20,6 +20,8 @@ import { TagsRow } from "@/features/tags/TagsRow";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import type { AccountDialog } from "./AccountDialogs";
 import { labelFor, statusColor } from "./labels";
+import { canChangeMotion } from "./access";
+import { MotionTag } from "./MotionTag";
 import { ReviewLaterDialog } from "./ReviewLaterDialog";
 
 interface Props {
@@ -97,6 +99,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                 {status}
               </Tag>
             ) : null}
+            <MotionTag account={account} options={options} canChange={canChangeMotion(me, account)} />
             {account.is_customer && account.account_status !== "customer" ? (
               <Tooltip content="A deal here is at Closed Won. Nothing starts prospecting or a campaign here on its own.">
                 <span>

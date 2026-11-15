@@ -29,3 +29,8 @@ export function ownerRights(me: MeRead | undefined, account: Pick<AccountListIte
 export function canDeleteAccount(me: MeRead | undefined, account: Pick<AccountListItem, "lead_origin">): boolean {
   return acting(me) && (me.is_admin || (isMarketingRole(me) && account.lead_origin === "marketing"));
 }
+
+/** Changing an account's motion: an admin, or the account's AE (the server's rule). View-as is read-only. */
+export function canChangeMotion(me: MeRead | undefined, account: Pick<AccountListItem, "owner">): boolean {
+  return acting(me) && (me.is_admin || account.owner?.id === me.id);
+}

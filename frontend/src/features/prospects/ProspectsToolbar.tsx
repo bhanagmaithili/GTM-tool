@@ -7,6 +7,7 @@ import { filterOptions } from "@/shared/lib/picklists";
 import { SearchTerms } from "./SearchTerms";
 import { termsOf } from "./searchTerms";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
+import { requestWorkspace } from "@/shared/session/workspace";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { useMarketingChannels } from "@/features/marketing/useChannels";
 import { DesignationFilter } from "@/features/people/DesignationFilter";
@@ -49,10 +50,13 @@ const EMAIL_STATES = [
 const EMPTY_SEQUENCE_STATUSES = new Set(["queued_instantly", "no_response", "meeting_completed", "unsubscribed", "completed", "closed"]);
 const ROLES = [...BUYING_ROLES.map(({ value, label }) => ({ value, label })), { value: "none", label: "No role yet" }];
 // Nothing ever writes Suppressed: a rejected person is suppressed for a while, and still reads Rejected.
+const NOT_SET = { value: "__empty__", label: "Not set" };
+const SALES_MOTIONS = [{ value: "M1", label: "M1 Enterprise" }, { value: "M2", label: "M2 Mid-market & SMB" }, { value: "M4", label: "M4 Support automation" }, NOT_SET];
+const PARTNER_MOTIONS = [{ value: "M3", label: "M3 SI partners" }, { value: "M5", label: "M5 Partners" }, NOT_SET];
 const PROSPECTING = [...PROSPECT_STATES.filter((state) => state.value !== "suppressed"), { value: "do_not_contact", label: "Do not contact" }, { value: "none", label: "Not prospected yet" }];
 
-type MoreKey = "account_status" | "prospect_status" | "email" | "phone" | "followup" | "calls" | "linkedin" | "event" | "sequence" | "channel" | "call";
-const MORE_LABELS: Record<MoreKey, string> = { account_status: "Account status", prospect_status: "Prospecting", email: "Email", phone: "Phone", followup: "Follow-up", calls: "Calls", linkedin: "LinkedIn", event: "Event", sequence: "Old sequence status",  channel: "Channel", call: "Last call" };
+type MoreKey = "account_status" | "account_motion" | "prospect_status" | "email" | "phone" | "followup" | "calls" | "linkedin" | "event" | "sequence" | "channel" | "call";
+const MORE_LABELS: Record<MoreKey, string> = { account_status: "Account status", account_motion: "Account motion", prospect_status: "Prospecting", email: "Email", phone: "Phone", followup: "Follow-up", calls: "Calls", linkedin: "LinkedIn", event: "Event", sequence: "Old sequence status",  channel: "Channel", call: "Last call" };
 
 interface Props {
   state: ProspectListState;
@@ -73,6 +77,7 @@ interface Props {
 export function ProspectsToolbar({ state, update, reset, hasFilters, options, team, marketing, view, zones }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
   const [phoneFilters, setPhoneFilters] = useState(false);
+  const inPartnerships = requestWorkspace() === "partner";
   const channels = useMarketingChannels();
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
 
@@ -137,6 +142,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
     <>
       {marketing ? lastCall : null}
       <MultiSelect label="Account status" options={[...filterOptions(options?.account_statuses), { value: "none", label: "No status" }]} value={state.account_status} onChange={(account_status) => update({ account_status })} />
+      <MultiSelect label="Account motion" options={inPartnerships ? PARTNER_MOTIONS : SALES_MOTIONS} value={state.account_motion} onChange={(account_motion) => update({ account_motion })} />
       <MultiSelect label="Prospecting" options={PROSPECTING} value={state.prospect_status} onChange={(prospect_status) => update({ prospect_status })} />
       <MultiSelect label="Email" options={EMAIL_STATES} value={state.email} onChange={(email) => update({ email })} />
       <SelectChip label="Phone" options={PHONES} value={state.phone} onChange={(phone) => update({ phone: phone as ProspectListState["phone"] })} />
@@ -150,7 +156,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
   );
   // Whatever is on under More shows in the row too, so nothing applied is ever out of sight.
   const owned = new Set(Object.keys(view?.patch ?? {}));
-  const keys: MoreKey[] = ["account_status", "prospect_status", "email", "phone", "followup", "calls", "linkedin", ...(second ? [] : (["event", "channel"] as const)), "sequence", ...(marketing ? (["call"] as const) : [])];
+  const keys: MoreKey[] = ["account_status", "account_motion", "prospect_status", "email", "phone", "followup", "calls", "linkedin", ...(second ? [] : (["event", "channel"] as const)), "sequence", ...(marketing ? (["call"] as const) : [])];
   const chips = keys
     .filter((key) => !owned.has(key) && (Array.isArray(state[key]) ? (state[key] as string[]).length : state[key]))
     .map((key) => ({ key, label: Array.isArray(state[key]) ? `${MORE_LABELS[key]}: ${(state[key] as string[]).length}` : MORE_LABELS[key], clear: { [key]: Array.isArray(state[key]) ? [] : "" } as Partial<ProspectListState> }));

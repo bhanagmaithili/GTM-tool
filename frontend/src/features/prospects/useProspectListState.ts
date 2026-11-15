@@ -12,6 +12,7 @@ export const PAGE_SIZE = 50;
 const LIST_FIELDS = [
   "status",
   "account_status",
+  "account_motion",
   "role",
   "prospect_status",
   "sequence",

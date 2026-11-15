@@ -29,6 +29,8 @@ import type { AccountDetailLeadOrigin } from './accountDetailLeadOrigin';
 import type { AccountDetailMarketingChannel } from './accountDetailMarketingChannel';
 import type { AccountDetailMarketingOwner } from './accountDetailMarketingOwner';
 import type { AccountDetailMarketingSdr } from './accountDetailMarketingSdr';
+import type { AccountDetailMotion } from './accountDetailMotion';
+import type { AccountDetailMotionLabel } from './accountDetailMotionLabel';
 import type { AccountDetailOutboundSummary } from './accountDetailOutboundSummary';
 import type { AccountDetailOutreach } from './accountDetailOutreach';
 import type { AccountDetailOwner } from './accountDetailOwner';
@@ -94,6 +96,10 @@ export interface AccountDetail {
   marketing_owner: AccountDetailMarketingOwner;
   /** A shared account's marketing SDR. */
   marketing_sdr: AccountDetailMarketingSdr;
+  /** The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it). */
+  motion?: AccountDetailMotion;
+  /** 'M1 Enterprise' and so on. */
+  motion_label?: AccountDetailMotionLabel;
   name: string;
   outbound_summary: AccountDetailOutboundSummary;
   /** How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached. */

@@ -75,7 +75,7 @@ export const getListProspectsUrl = (params?: ListProspectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","account_motion","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1079,7 +1079,7 @@ export const getGetSearchTermsUrl = (params?: GetSearchTermsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","account_motion","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1194,7 +1194,7 @@ export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => 
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","account_motion","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1423,7 +1423,7 @@ export const getGetProspectZoneCountsUrl = (params?: GetProspectZoneCountsParams
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","account_motion","persona","tag","designation","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {

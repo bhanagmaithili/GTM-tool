@@ -29,6 +29,7 @@ const FITS = [
   { value: "C", label: "Tier C", color: "gray" as const },
   { value: "__empty__", label: "No tier yet" },
 ];
+const NO_MOTION = { value: "__empty__", label: "Not set" };
 const AGENT_INTENTS = [
   { value: "high", label: "High (6 or more)", color: "red" as const },
   { value: "low", label: "Low (5 or less)", color: "blue" as const },
@@ -88,6 +89,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <DesignationFilter value={state.designation_contains} onChange={(designation_contains) => update({ designation_contains })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
+      <MultiSelect label="Motion" options={[...(options?.motions ?? []), NO_MOTION]} value={state.motion} onChange={(motion) => update({ motion })} />
       {showFit ? fit : null}
       {marketing ? (
         <>
