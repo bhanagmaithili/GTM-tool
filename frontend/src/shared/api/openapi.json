@@ -10528,6 +10528,152 @@
         "title": "CloseDate",
         "type": "object"
       },
+      "CloseDateDeal": {
+        "properties": {
+          "close_date": {
+            "format": "date",
+            "title": "Close Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "description": "The deal's first-year ACV where it has one, else its value; 0 when it has neither yet.",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner_id",
+          "owner",
+          "stage",
+          "stage_label",
+          "value",
+          "close_date"
+        ],
+        "title": "CloseDateDeal",
+        "type": "object"
+      },
+      "CloseDateOwnerRow": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "stages": {
+            "description": "This AE's total split by partner stage, in pipeline order.",
+            "items": {
+              "$ref": "#/components/schemas/CloseDateRow"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "deals",
+          "value",
+          "stages"
+        ],
+        "title": "CloseDateOwnerRow",
+        "type": "object"
+      },
+      "CloseDateRow": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "deals",
+          "value"
+        ],
+        "title": "CloseDateRow",
+        "type": "object"
+      },
       "Cohort": {
         "properties": {
           "deals": {
@@ -37748,6 +37894,107 @@
           "summary"
         ],
         "title": "PartnerActivityLine",
+        "type": "object"
+      },
+      "PartnerCloseDate": {
+        "properties": {
+          "by_owner": {
+            "items": {
+              "$ref": "#/components/schemas/CloseDateOwnerRow"
+            },
+            "title": "By Owner",
+            "type": "array"
+          },
+          "by_stage": {
+            "description": "Every open partner stage, in pipeline order, even when nothing closes in it.",
+            "items": {
+              "$ref": "#/components/schemas/CloseDateRow"
+            },
+            "title": "By Stage",
+            "type": "array"
+          },
+          "deals": {
+            "description": "Open partner deals whose close date falls in the period, soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/CloseDateDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The period's last day.",
+            "title": "End"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "overdue": {
+            "description": "Open partner deals whose close date has passed.",
+            "items": {
+              "$ref": "#/components/schemas/CloseDateDeal"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "all"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "total": {
+            "$ref": "#/components/schemas/CloseDateRow"
+          },
+          "undated": {
+            "description": "Open partner deals with no close date.",
+            "title": "Undated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "offset",
+          "label",
+          "start",
+          "end",
+          "total",
+          "by_stage",
+          "by_owner",
+          "deals",
+          "overdue",
+          "undated"
+        ],
+        "title": "PartnerCloseDate",
         "type": "object"
       },
       "PartnerContact": {
@@ -71152,6 +71399,70 @@
           }
         },
         "summary": "Get Analytics Partners",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/partners/close-date": {
+      "get": {
+        "description": "Open partner deals by their close date, by partner stage and by AE. Partner rows only, for anyone working in Partnerships.",
+        "operationId": "get_analytics_partner_close_date",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "week",
+                "month",
+                "quarter",
+                "all"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Periods from this one.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Periods from this one.",
+              "maximum": 12,
+              "minimum": -12,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerCloseDate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Partner Close Date",
         "tags": [
           "analytics"
         ]

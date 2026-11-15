@@ -44,6 +44,7 @@ import type {
   GetAnalyticsMineParams,
   GetAnalyticsMovementParams,
   GetAnalyticsOutcomesParams,
+  GetAnalyticsPartnerCloseDateParams,
   GetAnalyticsPartnerFunnelParams,
   GetAnalyticsPartnersMineParams,
   GetAnalyticsPartnersParams,
@@ -54,6 +55,7 @@ import type {
   MineAnswer,
   Movement,
   Outcomes,
+  PartnerCloseDate,
   PartnerFunnelAnswer,
   PartnerMine,
   PartnersAnswer,
@@ -1807,6 +1809,114 @@ export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsPartnersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Open partner deals by their close date, by partner stage and by AE. Partner rows only, for anyone working in Partnerships.
+ * @summary Get Analytics Partner Close Date
+ */
+export const getGetAnalyticsPartnerCloseDateUrl = (params?: GetAnalyticsPartnerCloseDateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/partners/close-date?${stringifiedParams}` : `/api/v2/analytics/partners/close-date`
+}
+
+export const getAnalyticsPartnerCloseDate = async (params?: GetAnalyticsPartnerCloseDateParams, options?: RequestInit): Promise<PartnerCloseDate> => {
+  
+  return apiFetch<PartnerCloseDate>(getGetAnalyticsPartnerCloseDateUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsPartnerCloseDateQueryKey = (params?: GetAnalyticsPartnerCloseDateParams,) => {
+    return [
+    `/api/v2/analytics/partners/close-date`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsPartnerCloseDateQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError = HTTPValidationError>(params?: GetAnalyticsPartnerCloseDateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsPartnerCloseDateQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>> = ({ signal }) => getAnalyticsPartnerCloseDate(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsPartnerCloseDateQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>>
+export type GetAnalyticsPartnerCloseDateQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsPartnerCloseDate<TData = Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnalyticsPartnerCloseDateParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartnerCloseDate<TData = Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerCloseDateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartnerCloseDate<TData = Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerCloseDateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Partner Close Date
+ */
+
+export function useGetAnalyticsPartnerCloseDate<TData = Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnerCloseDateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartnerCloseDate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsPartnerCloseDateQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
