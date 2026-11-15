@@ -9,3 +9,12 @@ export function money(cents: number | null | undefined, currency: string): strin
   if (cents == null) return "";
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
+
+/** Major units text to cents; null when the box is empty, undefined when it isn't a number. */
+export function toCents(text: string): number | null | undefined {
+  const clean = text.replace(/[, ]/g, "").trim();
+  if (!clean) return null;
+  const value = Number(clean);
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : undefined;
+}
+export const STAGES = ["Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done"] as const;

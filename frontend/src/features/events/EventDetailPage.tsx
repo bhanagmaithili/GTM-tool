@@ -8,6 +8,7 @@ import type { EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { EditDetailsDialog } from "./EditDetailsDialog";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
 import { ProgressPanel } from "./ProgressPanel";
@@ -22,6 +23,7 @@ export default function EventDetailPage() {
   const queryClient = useQueryClient();
   const query = useEventDetail(id);
   const [tab, setTab] = useState("overview");
+  const [editing, setEditing] = useState(false);
   if (query.isLoading) return <Page><Skeleton className="h-96" /></Page>;
   if (query.error || !query.data) return <Page><ErrorState title="This event didn't load" /></Page>;
   const detail = query.data;
@@ -46,6 +48,7 @@ export default function EventDetailPage() {
         actions={
           <div className="flex gap-2">
             <Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>
+            {detail.can_edit ? <Button size="sm" variant="secondary" data-tour="event-edit-details" onClick={() => setEditing(true)}>Edit details</Button> : null}
             {detail.can_edit && detail.next_status ? <Button size="sm" variant="primary" onClick={advance}>Move to {detail.next_status}</Button> : null}
           </div>
         }
@@ -75,6 +78,7 @@ export default function EventDetailPage() {
       ) : (
         TAB_SLOTS[tab]?.render(id)
       )}
+      {editing ? <EditDetailsDialog eventId={id} event={event} onClose={() => setEditing(false)} onSaved={refresh} /> : null}
     </Page>
   );
 }

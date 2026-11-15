@@ -1,0 +1,40 @@
+{
+  "id": "events-edit-and-checklist",
+  "title": "Edit an event's details and add a checklist item",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-edit"
+  ],
+  "release": "v5.34-evedit",
+  "version": "v5.34-evedit",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "On an event page you can now change its dates, place, organiser, owner and expected cost, and add your own item to the checklist. Nothing is sent.",
+  "learned": [
+    "Editing an event's details",
+    "Adding an item to the checklist"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-edit-details",
+      "text": "Edit details opens a form for the dates, location, city, organiser, owner, expected cost and currency. Only what you change is saved, and nothing is sent.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-checklist-add",
+      "text": "Add item puts your own task on the checklist: what needs doing, the stage, a group, who owns it, when it is due, and whether it is required.",
+      "action": "next"
+    }
+  ]
+}

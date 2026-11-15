@@ -5,6 +5,7 @@ import type { ChecklistItemView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDay, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select, toast } from "@/shared/ui";
+import { AddChecklistItemForm } from "./AddChecklistItemForm";
 import { ITEM_STATUS_LABELS } from "./labels";
 
 const BUCKETS: { key: string; label: string }[] = [
@@ -35,6 +36,7 @@ function ItemHistory({ item }: { item: ChecklistItemView }) {
 export function ChecklistPanel({ eventId, canEdit, items, onChange }: { eventId: string; canEdit: boolean; items: ChecklistItemView[]; onChange: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
   const run = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -45,8 +47,9 @@ export function ChecklistPanel({ eventId, canEdit, items, onChange }: { eventId:
   };
   return (
     <Card data-tour="event-checklist" className="lg:col-span-2">
-      <CardHeader title="Checklist" actions={canEdit ? <Button size="sm" variant="ghost" onClick={() => run(() => generateEventChecklist(eventId))}>{items.length ? "Add missing items" : "Build the checklist"}</Button> : undefined} />
+      <CardHeader title="Checklist" actions={canEdit ? <div className="flex gap-1"><Button size="sm" variant="ghost" data-tour="event-checklist-add" onClick={() => setAdding(true)}>Add item</Button><Button size="sm" variant="ghost" onClick={() => run(() => generateEventChecklist(eventId))}>{items.length ? "Add missing items" : "Build the checklist"}</Button></div> : undefined} />
       <CardBody className="space-y-4">
+        {canEdit && adding ? <AddChecklistItemForm eventId={eventId} onAdded={onChange} onCancel={() => setAdding(false)} /> : null}
         {items.length === 0 ? <p className="text-sm text-fg-muted">No checklist yet.</p> : null}
         {BUCKETS.map(({ key, label }) => {
           const rows = items.filter((item) => item.bucket === key);
