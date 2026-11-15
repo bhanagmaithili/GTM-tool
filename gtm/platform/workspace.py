@@ -108,7 +108,12 @@ SALES_LEADS = frozenset({"ceo", "sales_head"})
 # Roles whose home is Marketing (W1, Rakesh 15 Nov), when they hold the capability and have made no choice.
 MARKETING_ROLES = frozenset({"marketing", "marketing_head"})
 # Sales data a request in the Marketing workspace may never change: marketing reads it, it doesn't write it (W1).
-SALES_DATA_PREFIXES = ("/deals", "/accounts", "/partner-accounts", "/prospects", "/sequences", "/deal-cycle", "/plan")
+SALES_DATA_PREFIXES = (
+    "/deals", "/accounts", "/partner-accounts", "/prospects", "/sequences", "/deal-cycle", "/plan",
+    # W5: the rep's own working tools (calls, mail, outreach, LinkedIn, sourcing, meetings) are Sales' to act on.
+    "/calls", "/calling", "/inbox", "/outreach", "/linkedin-send", "/linkedin-history", "/sourcing", "/sourcing-sources",
+    "/prospecting", "/enrichment", "/email-check", "/meetings", "/campaign-timeline",
+)
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
