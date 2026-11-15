@@ -43,8 +43,8 @@ async def _people(db_session):
 async def _world(db_session):
     w = await _people(db_session)
     when = utc_now_naive() - timedelta(hours=2)
-    us = await make_account(db_session, name="US Co", region="US")
-    india = await make_account(db_session, name="India Co", region="India")
+    us = await make_account(db_session, name="US Co", region="US", sdr_id=w["sdr"], assigned_to_id=w["ae"])
+    india = await make_account(db_session, name="India Co", region="India", sdr_id=w["sdr"], assigned_to_id=w["ae"])
     us_contact = await make_prospect(db_session, us, assigned_to_id=w["ae"])
     india_contact = await make_prospect(db_session, india, assigned_to_id=w["ae"])
     w["early"] = await make_deal(db_session, us, stage="demo_done", assigned_to_id=w["ae"], geography="US")
@@ -84,10 +84,11 @@ async def test_the_calls_list_holds_what_the_calls_number_counted(db_session):
 
     board = await _dashboard(db_session)
 
-    assert (_row(board, w["sdr"]).calls, _row(board, w["sdr"]).connected_calls) == (2, 1)
+    # The unmatched number is on no account, so it is the Unassigned line's, not the SDR's (current-owner rule, 15 Nov 2026).
+    assert (_row(board, w["sdr"]).calls, _row(board, w["sdr"]).connected_calls) == (1, 1)
     calls = await _drill(db_session, "calls", w["sdr"])
-    # The early deal's call and the unmatched one; not the one on the POC deal.
-    assert {row.deal_id for row in calls.rows} == {str(w["early"]), None}
+    # The early deal's call; not the one on the POC deal.
+    assert {row.deal_id for row in calls.rows} == {str(w["early"])}
     assert not calls.has_more
     assert [row.deal_id for row in (await _drill(db_session, "connected_calls", w["sdr"])).rows] == [str(w["early"])]
 
@@ -193,7 +194,8 @@ async def test_anyone_with_a_number_has_a_list_behind_it(db_session):
     lead = await make_user(db_session, role="admin", name=f"Head {w['tag']}", email=f"head.{w['tag']}@beacon.li")
     account = await make_account(db_session, name="Their Co", sdr_id=lead, assigned_to_id=lead)
     when = utc_now_naive() - timedelta(hours=2)
-    await add_activity(db_session, type="call", medium="call", source="manual", created_at=when, created_by_id=lead)
+    contact = await make_prospect(db_session, account)
+    await add_activity(db_session, type="call", medium="call", source="manual", created_at=when, created_by_id=lead, contact_id=contact)
     await insert_row(
         db_session, "meetings", company_id=account, owner_user_id=lead, status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
         manually_linked=False, created_at=when, updated_at=when, title="Intro", scheduled_at=when,
@@ -257,7 +259,7 @@ async def test_the_meetings_number_and_list_use_one_rule(db_session):
 
 async def test_work_on_a_test_address_is_on_no_list(db_session):
     w = await _people(db_session)
-    account = await make_account(db_session, name="Tested Co")
+    account = await make_account(db_session, name="Tested Co", sdr_id=w["sdr"])
     real = await make_prospect(db_session, account, email=f"real.{w['tag']}@tested.example")
     tested = await make_prospect(db_session, account, email="rakesh+tp1@beacon.li")
     call = dict(type="call", medium="call", source="manual", created_at=utc_now_naive() - timedelta(hours=2), created_by_id=w["sdr"])

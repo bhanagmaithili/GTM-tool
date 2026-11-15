@@ -13,14 +13,14 @@ Rules:
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from typing import Literal, Optional
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import String, and_, cast, distinct, func, select, true
+from sqlalchemy import String, and_, cast, distinct, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
@@ -31,6 +31,7 @@ from app.models.meeting import Meeting
 from app.models.user import User
 from app.models.user_alias import UserAlias
 from app.services.business_days import business_days_between
+from app.services.touch_credit import NOT_COUNTED, credited, owners_of
 from app.services.metric_definitions import (
     EmailSendCounter,
     build_sender_index,
@@ -204,23 +205,82 @@ _connected_call_filter = connected_call_filter
 # ── Activity metrics ─────────────────────────────────────────────────────────
 
 
+@dataclass
+class ActivityUnits:
+    """One rep's dials and touches in a period, counted in the units the scorecard uses."""
+
+    calls: set = field(default_factory=set)
+    connected: set = field(default_factory=set)
+    dialed: set = field(default_factory=set)
+    linkedin: set = field(default_factory=set)
+    linkedin_whatsapp: set = field(default_factory=set)
+
+
+async def _activity_units(session: AsyncSession, period: Period) -> dict[Optional[UUID], ActivityUnits]:
+    """Calls, connected calls, contacts dialled and LinkedIn/WhatsApp touches per rep, credited by the current-owner rule.
+
+    A touch counts for a rep only on an account they currently own (app.services.touch_credit); one on nobody's account is
+    key None (Unassigned); one on somebody else's counts for nobody. Read once per period per session.
+    """
+    cache = session.info.setdefault("activity_units", {})
+    cache_key = (period.start, period.end)
+    if cache_key in cache:
+        return cache[cache_key]
+    rows = (
+        await session.execute(
+            select(
+                Activity.id, Activity.created_by_id, Activity.contact_id, Activity.deal_id, Activity.created_at,
+                _call_unit().label("unit"),
+                call_activity_filter().label("is_call"),
+                connected_call_filter().label("connected"),
+                (Activity.type == "call").label("is_dial"),
+                linkedin_touch_filter().label("is_linkedin"),
+                linkedin_touch_filter(include_whatsapp=True).label("is_liw"),
+            ).where(
+                or_(call_activity_filter(), linkedin_touch_filter(include_whatsapp=True)),
+                Activity.created_at >= period.start,
+                Activity.created_at < period.end,
+            )
+        )
+    ).all()
+    owners = await owners_of(session)
+    out: dict[Optional[UUID], ActivityUnits] = defaultdict(ActivityUnits)
+    for row in rows:
+        rep = credited(owners, row.created_by_id, row.contact_id, row.deal_id)
+        if rep == NOT_COUNTED:
+            continue
+        units = out[rep]
+        if row.is_call:
+            units.calls.add(row.unit)
+            if row.connected:
+                units.connected.add(row.unit)
+        if row.is_dial:
+            units.dialed.add((row.created_by_id, row.contact_id or row.id, row.created_at.date()))
+        if row.is_linkedin:
+            units.linkedin.add(row.id)
+        if row.is_liw:
+            units.linkedin_whatsapp.add(row.id)
+    cache[cache_key] = dict(out)
+    return cache[cache_key]
+
+
+async def _unit_count(session: AsyncSession, rep_id: Optional[UUID], period: Period, field_name: str) -> int:
+    """``rep_id`` None is the whole team: every counted unit once, Unassigned included."""
+    by_rep = await _activity_units(session, period)
+    if rep_id is None:
+        return len(set().union(*(getattr(units, field_name) for units in by_rep.values()))) if by_rep else 0
+    return len(getattr(by_rep.get(rep_id), field_name, ()) or ())
+
+
 async def calls_made(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    """Every dial the rep logged in the period — one row, one call.
+    """Every dial counted for the rep in the period — one phone call, one unit.
 
-    This used to count DISTINCT rep+contact+day groups, so a rep who dialled
-    the same contact three times in a day saw "1". Reps count dials, the label
-    reads "Calls made", and the mismatch read as the CRM losing their work.
-    The deduplicated view is still available as ``contacts_dialed``.
+    Counted on accounts the rep currently owns (see ``_activity_units``). This used to count DISTINCT rep+contact+day
+    groups; reps count dials, so the deduplicated view stays available as ``contacts_dialed``.
     """
-    stmt = select(func.count(distinct(_call_unit()))).select_from(Activity).where(
-        call_activity_filter(),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    return await _unit_count(session, rep_id, period, "calls")
 
 
 async def calls_connected(
@@ -228,36 +288,17 @@ async def calls_connected(
 ) -> int:
     """Connected dials, in the same one-call units as ``calls_made``.
 
-    Must stay in the same units as ``calls_made`` — ``connect_rate`` divides
-    one by the other, so mixing raw counts with deduplicated groups would
-    silently distort the rate. "Connected" is the shared definition
-    (metric_definitions.connected_call_filter).
+    Must stay in the same units as ``calls_made`` — ``connect_rate`` divides one by the other. "Connected" is the shared
+    definition (metric_definitions.connected_call_filter).
     """
-    stmt = select(func.count(distinct(_call_unit()))).select_from(Activity).where(
-        call_activity_filter(),
-        connected_call_filter(),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    return await _unit_count(session, rep_id, period, "connected")
 
 
 async def contacts_dialed(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    """Distinct rep+contact+day dial groups — the previous ``calls_made``.
-
-    Kept as its own metric so the anti-gaming view (redials to one number
-    don't inflate the number) is still available alongside the true dial count.
-    """
-    stmt = select(func.count(distinct(_distinct_call_day_key()))).where(
-        Activity.type == "call",
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    """Distinct rep+contact+day dial groups — the anti-gaming view of ``calls_made`` (redials to one number don't inflate it)."""
+    return await _unit_count(session, rep_id, period, "dialed")
 
 
 @dataclass
@@ -280,7 +321,9 @@ async def email_counts_by_rep(session: AsyncSession, period: Period) -> dict[Opt
     email_message_id counts once per rep. A reply belongs to the rep it was
     sent to, else the deal's / contact's owner, else its creator.
 
-    Key None collects sends from our domains no user is mapped to. Computed
+    A send or reply counts for a rep only on an account they currently own (app.services.touch_credit); one on an account
+    nobody owns is key None (Unassigned); one on somebody else's account counts for nobody. Key None also collects sends
+    from our domains no user is mapped to, on an account nobody owns. Computed
     once per period per session — the scorecard asks for several of these.
     """
     cache = session.info.setdefault("email_counts_by_rep", {})
@@ -318,24 +361,31 @@ async def email_counts_by_rep(session: AsyncSession, period: Period) -> dict[Opt
 
     counts: dict[Optional[UUID], RepEmailCounts] = defaultdict(RepEmailCounts)
     send_counter = EmailSendCounter()
+    owners = await owners_of(session)
     for row in rows:
         kind = email_event_kind(row)
         if kind == "send":
             if not is_outbound_send(row, sender_index):
                 continue
-            rep = email_send_rep_id(row, sender_index)
-            bucket = send_counter.count(row, str(rep))
-            if bucket:
+            sender = email_send_rep_id(row, sender_index)
+            bucket = send_counter.count(row, str(sender))
+            # Counted for the rep only on an account they currently own (app.services.touch_credit).
+            rep = credited(owners, sender, row.contact_id, row.deal_id)
+            if bucket and rep != NOT_COUNTED:
                 counts[rep].sent += 1
                 setattr(counts[rep], bucket, getattr(counts[rep], bucket) + 1)
         elif kind == "reply":
-            rep = (
+            rep = credited(
+                owners,
                 email_reply_rep_id(row, sender_index)
                 or deal_owner.get(row.deal_id)
                 or contact_owner.get(row.contact_id)
-                or row.created_by_id
+                or row.created_by_id,
+                row.contact_id,
+                row.deal_id,
             )
-            counts[rep].replied += 1
+            if rep != NOT_COUNTED:
+                counts[rep].replied += 1
     cache[cache_key] = dict(counts)
     return cache[cache_key]
 
@@ -383,65 +433,32 @@ async def emails_replied_to(
 async def linkedin_whatsapp_touches(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    stmt = select(func.count(Activity.id)).where(
-        linkedin_touch_filter(include_whatsapp=True),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    return await _unit_count(session, rep_id, period, "linkedin_whatsapp")
 
 
 async def linkedin_touches(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    """LinkedIn only, split out of ``linkedin_whatsapp_touches`` for reports
-    that need the channel on its own (e.g. the team activity report). There
-    is no LinkedIn API integration in this app — every row here exists only
-    because a rep manually clicked "Log LinkedIn", so this counts logging
-    activity, not raw LinkedIn usage. Matches type OR medium: the prospect
-    quick-log writes type="linkedin" with no medium."""
-    stmt = select(func.count(Activity.id)).where(
-        linkedin_touch_filter(),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    """LinkedIn only, split out of ``linkedin_whatsapp_touches`` for reports that need the channel on its own. There is no
+    LinkedIn API integration in this app — every row here exists only because a rep manually clicked "Log LinkedIn", so this
+    counts logging activity, not raw LinkedIn usage. Matches type OR medium: the prospect quick-log writes type="linkedin"
+    with no medium. Counted on accounts the rep currently owns."""
+    return await _unit_count(session, rep_id, period, "linkedin")
 
 
 async def rep_activity_counts(
     session: AsyncSession, period: Period, rep_ids: list[UUID]
 ) -> dict[UUID, dict[str, int]]:
-    """The team activity report's numbers for every rep at once: one grouped
-    query per metric instead of six queries per rep, same definitions as the
-    per-rep functions above."""
-    out: dict[UUID, dict[str, int]] = {
-        rep_id: {"calls_made": 0, "calls_connected": 0, "linkedin_touches": 0} for rep_id in rep_ids
+    """The team activity report's numbers for every rep at once, from the one credited pass the per-rep functions above read."""
+    by_rep = await _activity_units(session, period)
+    return {
+        rep_id: {
+            "calls_made": len(by_rep[rep_id].calls) if rep_id in by_rep else 0,
+            "calls_connected": len(by_rep[rep_id].connected) if rep_id in by_rep else 0,
+            "linkedin_touches": len(by_rep[rep_id].linkedin) if rep_id in by_rep else 0,
+        }
+        for rep_id in rep_ids
     }
-    if not rep_ids:
-        return out
-    window = (
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        Activity.created_by_id.in_(rep_ids),
-    )
-    grouped = (
-        ("calls_made", func.count(distinct(_call_unit())), (call_activity_filter(),)),
-        ("calls_connected", func.count(distinct(_call_unit())), (call_activity_filter(), connected_call_filter())),
-        ("linkedin_touches", func.count(Activity.id), (linkedin_touch_filter(),)),
-    )
-    for field, aggregate, predicates in grouped:
-        rows = (
-            await session.execute(
-                select(Activity.created_by_id, aggregate)
-                .where(*predicates, *window)
-                .group_by(Activity.created_by_id)
-            )
-        ).all()
-        for created_by_id, value in rows:
-            out[created_by_id][field] = int(value or 0)
-    return out
 
 
 async def meetings_done(

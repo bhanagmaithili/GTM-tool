@@ -28,6 +28,7 @@ from app.models.user_alias import UserAlias
 from app.services.analytics_settings import get_analytics_settings
 from app.services.company_stage_milestones import MILESTONE_LABELS, backfill_company_stage_milestones
 from app.services.deal_stages import get_configured_deal_stages
+from app.services.touch_credit import credited as _credit_touch, owners_of as _touch_owners_of
 from app.services.zippy_tagging import (
     BEACON_SENDING_DOMAINS as _SHARED_SENDING_DOMAINS,
     is_zippy_address,
@@ -536,6 +537,21 @@ def _activity_rep_id(
     deal_owner: dict[UUID, UUID | None],
     contact_owner: dict[UUID, UUID | None],
     rep_id_by_local: "dict[str, UUID] | None" = None,
+    owners=None,
+) -> UUID | None:
+    """The rep a call, email or LinkedIn touch is credited to (Rakesh, 15 Nov 2026): who did it (below), but only if they
+    currently own the account (gtm.platform.ownership.TouchOwners). A touch on an account nobody owns is None (Unassigned,
+    a bucket ``_is_rep`` keeps); one on somebody else's account is ``NOT_COUNTED``, a value no rep filter or ``_is_rep`` accepts."""
+    rep = _attributed_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local)
+    return rep if owners is None else _credit_touch(owners, rep, row.contact_id, row.deal_id)
+
+
+def _attributed_rep_id(
+    row,
+    *,
+    deal_owner: dict[UUID, UUID | None],
+    contact_owner: dict[UUID, UUID | None],
+    rep_id_by_local: "dict[str, UUID] | None" = None,
 ) -> UUID | None:
     source = str(row.source or "").strip().lower()
     medium = str(row.medium or "").strip().lower()
@@ -845,6 +861,7 @@ def _drill_units(
     users: dict[UUID, str],
     deal_stage_by_id: dict[UUID, str],
     advanced_stage_ids: set[str],
+    owners=None,
 ) -> list[_DrillUnit]:
     """The records behind one activity number, counted by the dashboard's own
     rules: attribution, the early-funnel call gate, one unit per call (connected
@@ -855,7 +872,7 @@ def _drill_units(
     calls: dict[tuple[str, str], _DrillUnit] = {}
     send_counter = EmailSendCounter()
     for row in sorted(rows, key=lambda r: r.created_at or datetime.min):
-        row_rep_id = _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local)
+        row_rep_id = _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local, owners=owners)
         if not _is_rep(row_rep_id, rep_user_ids) or (rep_id and row_rep_id != rep_id):
             continue
         rep_key = _label_for_rep(row_rep_id, users)[0]
@@ -904,6 +921,7 @@ def _headline_activity_counts(
     users: dict[UUID, str],
     deal_stage_by_id: dict[UUID, str],
     advanced_stage_ids: set[str],
+    owners=None,
 ) -> dict[str, dict[str, int]]:
     """Per-rep HEADLINE counts (calls/connected/live/emails/linkedin/total) for
     one set of window-scoped activity rows, keyed by rep_key.
@@ -925,6 +943,7 @@ def _headline_activity_counts(
             deal_owner=deal_owner,
             contact_owner=contact_owner,
             rep_id_by_local=rep_id_by_local,
+            owners=owners,
         )
         if not _is_rep(row_rep_id, rep_user_ids):
             continue
@@ -1240,6 +1259,7 @@ async def sales_activity_drilldown(
             users=users,
             deal_stage_by_id={deal_id: str(deal.stage or "").strip().lower() for deal_id, deal in deal_info.items()},
             advanced_stage_ids=advanced_stage_ids,
+            owners=await _touch_owners_of(session),
         )
         units.sort(key=lambda unit: unit.first.created_at or datetime.min, reverse=True)
         activity_has_more = len(units) > offset + limit
@@ -2059,6 +2079,7 @@ async def _compute_sales_dashboard(
         window_deal_ids,
     )
     deal_owner = {row.id: row.assigned_to_id for row in deal_map_rows}
+    owners = await _touch_owners_of(session)
     # Stage state for the call exclusion once a deal has moved past demo_done.
     deal_stage_by_id = {row.id: str(row.stage or "").strip().lower() for row in deal_map_rows}
     contact_owner = {
@@ -2092,7 +2113,7 @@ async def _compute_sales_dashboard(
     if filter_rep_ids:
         activity_rows = [
             row for row in activity_rows
-            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
+            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local, owners=owners) in filter_rep_ids
         ]
     if filter_geographies:
         activity_rows = [row for row in activity_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
@@ -2331,6 +2352,7 @@ async def _compute_sales_dashboard(
             deal_owner=deal_owner,
             contact_owner=contact_owner,
             rep_id_by_local=rep_id_by_local,
+            owners=owners,
         )
         if not _is_rep(row_rep_id, rep_user_ids):
             continue
@@ -3412,7 +3434,7 @@ async def _compute_sales_dashboard(
     if filter_rep_ids:
         prev_activity_rows = [
             row for row in prev_activity_rows
-            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
+            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local, owners=owners) in filter_rep_ids
         ]
     if filter_geographies:
         prev_activity_rows = [row for row in prev_activity_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
@@ -3426,6 +3448,7 @@ async def _compute_sales_dashboard(
         users=users,
         deal_stage_by_id=deal_stage_by_id,
         advanced_stage_ids=advanced_stage_ids,
+        owners=owners,
     )
     # Previous-window meetings, run through the identical qualification chain as
     # the current-window meetings metric (CRM link, not cancelled, early-funnel
