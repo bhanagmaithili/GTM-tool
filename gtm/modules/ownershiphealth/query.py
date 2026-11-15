@@ -23,7 +23,7 @@ from gtm.platform import workspace
 
 _companies = table("companies", column("id", UUID), column("name", String), column("deleted_at"), column("merged_into_id", UUID), column("account_status", String), column("assigned_to_id", UUID), column("sdr_id", UUID))
 _partner = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID), column("status", String))
-_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("pipeline_type", String), column("workspace", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"))
+_deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("pipeline_type", String), column("workspace", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"))
 _backlog = table("sourcing_accounts", column("company_id", UUID), column("section", String), column("status", String), column("is_test"))
 _users = table("users", column("id", UUID), column("name", String))
 
