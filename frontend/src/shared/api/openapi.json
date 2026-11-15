@@ -24302,6 +24302,28 @@
             ],
             "title": "Csv"
           },
+          "do_not_contact": {
+            "description": "Domains (or emails) that must not be on the list. Applied first: a row whose domain, or whose matched account's domain, is here is left out and reported.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50000,
+            "title": "Do Not Contact",
+            "type": "array"
+          },
+          "do_not_contact_text": {
+            "anyOf": [
+              {
+                "maxLength": 2000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same as a file's text: one domain or email per line, or separated by commas, semicolons or tabs.",
+            "title": "Do Not Contact Text"
+          },
           "filename": {
             "anyOf": [
               {
@@ -24437,7 +24459,8 @@
               "none",
               "already_on_event",
               "repeat_in_file",
-              "empty"
+              "empty",
+              "do_not_contact"
             ],
             "title": "Outcome",
             "type": "string"
@@ -24509,8 +24532,20 @@
             "title": "By Group",
             "type": "object"
           },
+          "do_not_contact_emails_not_applied": {
+            "default": 0,
+            "description": "Emails on the list. They name people, not companies, so they leave no company out; people stay protected by each person's own do-not-contact.",
+            "title": "Do Not Contact Emails Not Applied",
+            "type": "integer"
+          },
           "empty": {
             "title": "Empty",
+            "type": "integer"
+          },
+          "excluded_do_not_contact": {
+            "default": 0,
+            "description": "Rows left out because their domain is on the do-not-contact list.",
+            "title": "Excluded Do Not Contact",
             "type": "integer"
           },
           "lines": {

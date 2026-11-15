@@ -16,11 +16,12 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
   const queryClient = useQueryClient();
   const [csv, setCsv] = useState("");
   const [notAttending, setNotAttending] = useState(false);
+  const [dnc, setDnc] = useState("");
   const [filename, setFilename] = useState<string | undefined>();
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [links, setLinks] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
-  const body = (): ImportIn => ({ csv, filename, not_attending: notAttending, links });
+  const body = (): ImportIn => ({ csv, filename, not_attending: notAttending, links, do_not_contact_text: dnc.trim() || undefined });
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -83,6 +84,9 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
         <Field label="Or paste the list" hint="First row: Company, Domain (and optionally Role).">
           <Textarea rows={5} value={csv} placeholder={"Company,Domain\nAcme,acme.com"} onChange={(event) => { setCsv(event.target.value); setPreview(null); }} />
         </Field>
+        <Field label="Do-not-contact list (optional)" hint="Domains or emails, one per line, or a file's text. It is applied first: a company on it is left out and shown in the preview.">
+          <Textarea rows={3} value={dnc} onChange={(event) => { setDnc(event.target.value); setPreview(null); }} />
+        </Field>
         <span className="flex items-center gap-2 text-sm text-fg">
           <Switch checked={notAttending} label="They aren't going" onChange={(next) => { setNotAttending(next); setPreview(null); }} />
           These should be there but aren't (past attendees)
@@ -91,7 +95,7 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
         {preview ? (
           <div className="flex flex-col gap-2" data-tour="event-import-result">
             <p className="text-sm text-fg">
-              {preview.matched} matched to an existing account, {preview.unmatched} not in the CRM yet ({preview.suggested} with a suggestion), {preview.already_on_event} already on this list, {preview.repeats} repeated, {preview.empty} empty. {preview.unowned} would have no owner. No account is created.
+              {preview.matched} matched to an existing account, {preview.unmatched} not in the CRM yet ({preview.suggested} with a suggestion), {preview.already_on_event} already on this list, {preview.repeats} repeated, {preview.empty} empty, {preview.excluded_do_not_contact} left out by the do-not-contact list. {preview.unowned} would have no owner. No account is created.
             </p>
             <div className="flex flex-wrap gap-1">
               {GROUPS.filter((group) => preview.by_group[group]).map((group) => (

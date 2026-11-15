@@ -16,4 +16,5 @@ export const ImportLineOutcome = {
   already_on_event: 'already_on_event',
   repeat_in_file: 'repeat_in_file',
   empty: 'empty',
+  do_not_contact: 'do_not_contact',
 } as const;

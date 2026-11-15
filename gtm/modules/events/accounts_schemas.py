@@ -28,6 +28,8 @@ class ImportIn(BaseModel):
     filename: str | None = Field(default=None, max_length=300)
     not_attending: bool = Field(default=False, description="The list is companies that should be at the event but aren't (for example past attendees): they go in the Not attending but should group.")
     # Row number (as the preview numbered it) to the account a person chose, or null to keep the row as it came. Only a person's choice links a near match.
+    do_not_contact: list[str] = Field(default_factory=list, max_length=50000, description="Domains (or emails) that must not be on the list. Applied first: a row whose domain, or whose matched account's domain, is here is left out and reported.")
+    do_not_contact_text: str | None = Field(default=None, max_length=2_000_000, description="The same as a file's text: one domain or email per line, or separated by commas, semicolons or tabs.")
     links: dict[int, uuid.UUID | None] = Field(default_factory=dict)
 
 
@@ -35,7 +37,7 @@ class ImportLine(BaseModel):
     row: int
     company: str
     domain: str
-    outcome: Literal["match", "suggest", "none", "already_on_event", "repeat_in_file", "empty"]
+    outcome: Literal["match", "suggest", "none", "already_on_event", "repeat_in_file", "empty", "do_not_contact"]
     match_kind: MatchKind
     account_id: uuid.UUID | None = None
     account_name: str | None = None
@@ -55,6 +57,8 @@ class ImportPreview(BaseModel):
     already_on_event: int
     repeats: int
     empty: int
+    excluded_do_not_contact: int = Field(0, description="Rows left out because their domain is on the do-not-contact list.")
+    do_not_contact_emails_not_applied: int = Field(0, description="Emails on the list. They name people, not companies, so they leave no company out; people stay protected by each person's own do-not-contact.")
     will_add: int
     unowned: int = Field(description="Rows that would be added with no AE and no SDR.")
     by_group: dict[str, int]

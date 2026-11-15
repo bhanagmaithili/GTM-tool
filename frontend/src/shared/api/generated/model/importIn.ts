@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ImportInCsv } from './importInCsv';
+import type { ImportInDoNotContactText } from './importInDoNotContactText';
 import type { ImportInFilename } from './importInFilename';
 import type { ImportInLinks } from './importInLinks';
 import type { ImportRow } from './importRow';
@@ -14,6 +15,13 @@ import type { ImportRow } from './importRow';
  */
 export interface ImportIn {
   csv?: ImportInCsv;
+  /**
+   * Domains (or emails) that must not be on the list. Applied first: a row whose domain, or whose matched account's domain, is here is left out and reported.
+   * @maxItems 50000
+   */
+  do_not_contact?: string[];
+  /** The same as a file's text: one domain or email per line, or separated by commas, semicolons or tabs. */
+  do_not_contact_text?: ImportInDoNotContactText;
   filename?: ImportInFilename;
   links?: ImportInLinks;
   /** The list is companies that should be at the event but aren't (for example past attendees): they go in the Not attending but should group. */

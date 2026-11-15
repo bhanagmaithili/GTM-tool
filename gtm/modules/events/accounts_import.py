@@ -69,6 +69,22 @@ def read_rows(body: ImportIn) -> list[ImportRow]:
     return rows
 
 
+def read_do_not_contact(body: ImportIn) -> tuple[set[str], int]:
+    """The do-not-contact list as company domains, and how many emails were on it (emails name people, so they don't leave a company out)."""
+    tokens = [t.strip().lower() for t in body.do_not_contact]
+    if body.do_not_contact_text:
+        tokens += [t.strip().lower() for t in re.split(r"[\s,;]+", body.do_not_contact_text.lstrip("\ufeff"))]
+    domains, emails = set(), 0
+    for token in tokens:
+        if not token or token in ("domain", "email", "domains", "emails"):
+            continue
+        if "@" in token:
+            emails += 1
+        elif root_domain(token):
+            domains.add(root_domain(token))
+    return domains, emails
+
+
 @dataclass
 class Planned:
     line: ImportLine
@@ -81,6 +97,7 @@ class Planned:
 @dataclass
 class Plan:
     items: list[Planned] = field(default_factory=list)
+    emails: int = 0
 
 
 async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Plan:
@@ -97,7 +114,9 @@ async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Pl
     for account_id in chosen.values():
         if account_id not in directory.names:
             raise Unprocessable("A chosen account doesn't exist.")
-    out = Plan()
+    blocked, emails = read_do_not_contact(body)
+    blocked_accounts = {directory.by_domain[d] for d in blocked if d in directory.by_domain}
+    out = Plan(emails=emails)
     seen_accounts: set[uuid.UUID] = set()
     seen_raw: set[tuple[str, str]] = set()
     for number, row in enumerate(rows, start=1):
@@ -106,7 +125,11 @@ async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Pl
         if not name and not root_domain(domain):
             out.items.append(Planned(ImportLine(**base, outcome="empty", match_kind="none", note="No company name or domain.")))
             continue
+        # The do-not-contact list comes first: nothing on it is matched, added or suggested.
         found = match.Found(chosen[number], "manual") if number in chosen else directory.find(name, domain)
+        if root_domain(domain) in blocked or ((found.account_id or found.suggested_id) in blocked_accounts):
+            out.items.append(Planned(ImportLine(**base, outcome="do_not_contact", match_kind="none", note="On the do-not-contact list.")))
+            continue
         account = accounts.get(found.account_id) if found.account_id else None
         suggested = accounts.get(found.suggested_id) if found.suggested_id else None
         key = (root_domain(domain), normalize_name(name))
@@ -124,7 +147,7 @@ async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Pl
     states = await match.states_of(session, [i.line.account_id for i in out.items])
     names = await match.user_names(session, {u for i in out.items for u in (i.owner_ae, i.owner_sdr)})
     for item in out.items:
-        item.line.group = states[item.line.account_id].group if item.line.account_id in states else (v.NEW if item.line.outcome != "empty" else None)
+        item.line.group = states[item.line.account_id].group if item.line.account_id in states else (v.NEW if item.line.outcome not in ("empty", "do_not_contact") else None)
         item.line.ae = PersonRef(id=item.owner_ae, name=names.get(item.owner_ae, "Someone")) if item.owner_ae else None
         item.line.sdr = PersonRef(id=item.owner_sdr, name=names.get(item.owner_sdr, "Someone")) if item.owner_sdr else None
     return out
@@ -138,6 +161,7 @@ def preview_of(planned: Plan) -> ImportPreview:
         by_group[i.line.group or v.NEW] = by_group.get(i.line.group or v.NEW, 0) + 1
     return ImportPreview(
         rows=len(lines), matched=sum(1 for i in adding if i.line.account_id), suggested=sum(1 for i in adding if i.line.outcome == "suggest"), unmatched=sum(1 for i in adding if not i.line.account_id),
+        excluded_do_not_contact=sum(1 for ln in lines if ln.outcome == "do_not_contact"), do_not_contact_emails_not_applied=planned.emails,
         already_on_event=sum(1 for ln in lines if ln.outcome == "already_on_event"), repeats=sum(1 for ln in lines if ln.outcome == "repeat_in_file"), empty=sum(1 for ln in lines if ln.outcome == "empty"),
         will_add=len(adding), unowned=sum(1 for i in adding if not i.owner_ae and not i.owner_sdr), by_group=by_group, lines=lines,
     )  # fmt: skip

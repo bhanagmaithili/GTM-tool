@@ -12,7 +12,11 @@ export interface ImportPreview {
   accounts_created?: number;
   already_on_event: number;
   by_group: ImportPreviewByGroup;
+  /** Emails on the list. They name people, not companies, so they leave no company out; people stay protected by each person's own do-not-contact. */
+  do_not_contact_emails_not_applied?: number;
   empty: number;
+  /** Rows left out because their domain is on the do-not-contact list. */
+  excluded_do_not_contact?: number;
   lines: ImportLine[];
   matched: number;
   repeats: number;

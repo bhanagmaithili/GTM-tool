@@ -11,7 +11,6 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.alerts.engine import due_alerts
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.dealcycle import meetings as deal_meetings
-from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events.accounts_models import EventAccountRecord, EventBoothSlotRecord, EventImportRecord, EventSequenceRecord
 from gtm.modules.events.models import EventRecord
 from gtm.modules.meetings import vocabulary as meeting_vocabulary
@@ -268,3 +267,21 @@ async def test_changing_the_list_needs_the_event_accounts_permission_but_reading
     rep = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
     assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "X", "domain": "x.dev"}]}, headers=rep)).status_code == 201
     assert date.today() and EventRecord
+
+
+async def test_the_do_not_contact_list_is_applied_first_and_reported_in_the_preview(api, db_session):
+    _, token = await who(db_session)
+    ae, sdr, acme, globex, clarivate = await scene(db_session)
+    event = await make_event(db_session)
+    sheet = "Company,Website\nAcme Corp,https://www.acme.com\nAcme Again,\nGlobex,globex.io\nSomebody,blocked.org\nNew Co,newco.dev\n"
+    body = {"csv": sheet, "do_not_contact_text": "domain\nacme.com, blocked.org\nsomeone@globex.io", "do_not_contact": ["Other.dev"]}
+    preview = (await api.post(f"/api/v2/events/{event}/accounts/import/preview", json=body, headers=token)).json()
+    outcomes = {line["row"]: line["outcome"] for line in preview["lines"]}
+    assert outcomes[1] == "do_not_contact" and outcomes[4] == "do_not_contact"  # by the row's own domain
+    assert outcomes[2] == "do_not_contact"  # no domain on the row, but its name matches an account whose domain is on the list
+    assert outcomes[3] == "match" and outcomes[5] == "none"  # an email names a person, so it leaves no company out
+    assert preview["excluded_do_not_contact"] == 3 and preview["do_not_contact_emails_not_applied"] == 1 and preview["will_add"] == 2
+    done = await api.post(f"/api/v2/events/{event}/accounts/import", json=body, headers=token)
+    assert done.json()["added"] == 2
+    names = {i["name"] for i in (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()["items"]}
+    assert names == {"Globex", "New Co"}
