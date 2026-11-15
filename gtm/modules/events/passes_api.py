@@ -24,6 +24,11 @@ def _may_edit(actor: Actor) -> None:
         raise Forbidden("Event passes aren't part of your role.")
 
 
+def _may_nominate(actor: Actor) -> None:
+    if not (actor.can(CAPABILITY) or actor.can("work_event_leads")):
+        raise Forbidden("Nominating a pass isn't part of your role.")
+
+
 @router.get("/{event_id}/passes", response_model=PassList)
 async def list_event_passes(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> PassList:
     return await passes.listing(session, actor, event_id)
@@ -40,7 +45,7 @@ async def set_event_passes_included(event_id: uuid.UUID, body: PassesIncluded, s
 @router.post("/{event_id}/passes", response_model=PassList, status_code=status.HTTP_201_CREATED)
 async def nominate_event_pass(event_id: uuid.UUID, body: PassNominate, session: DbSession, actor: CurrentActor) -> PassList:
     """Sales nominates a person: from the event's accounts, or any existing prospect."""
-    _may_edit(actor)
+    _may_nominate(actor)
     await passes.nominate(session, event_id, actor.user_id, body)
     return await passes.listing(session, actor, event_id)
 
@@ -68,7 +73,6 @@ async def confirm_event_pass(event_id: uuid.UUID, pass_id: uuid.UUID, body: Pass
 
 @router.post("/{event_id}/passes/{pass_id}/decline", response_model=PassList)
 async def decline_event_pass(event_id: uuid.UUID, pass_id: uuid.UUID, body: PassStep, session: DbSession, actor: CurrentActor) -> PassList:
-    _may_edit(actor)
     await passes.decline(session, actor, event_id, pass_id, body.note)
     return await passes.listing(session, actor, event_id)
 

@@ -1694,4 +1694,77 @@ export const useStartEventSequence = <TError = HTTPValidationError,
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * A rep starts a reviewed sequence for their own event accounts (named in account_ids). Same reviewed enrol path; every step waits for the rep.
+ * @summary Start My Event Sequence
+ */
+export const getStartMyEventSequenceUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/sequences/mine`
+}
+
+export const startMyEventSequence = async (eventId: string,
+    sequenceStartIn: SequenceStartIn, options?: RequestInit): Promise<SequenceStarted> => {
+  
+  return apiFetch<SequenceStarted>(getStartMyEventSequenceUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sequenceStartIn,)
+  }
+);}
+
+
+
+
+export const getStartMyEventSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext> => {
+
+const mutationKey = ['startMyEventSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMyEventSequence>>, {eventId: string;data: SequenceStartIn}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  startMyEventSequence(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartMyEventSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof startMyEventSequence>>>
+    export type StartMyEventSequenceMutationBody = SequenceStartIn
+    export type StartMyEventSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Start My Event Sequence
+ */
+export const useStartMyEventSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startMyEventSequence>>,
+        TError,
+        {eventId: string;data: SequenceStartIn},
+        TContext
+      > => {
+
+      const mutationOptions = getStartMyEventSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
     

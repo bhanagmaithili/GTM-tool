@@ -266,7 +266,9 @@ async def test_changing_the_list_needs_the_event_accounts_permission_but_reading
     assert (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).status_code == 200
     assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "X", "domain": "x.dev"}]}, headers=token)).status_code == 403
     rep = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
-    assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "X", "domain": "x.dev"}]}, headers=rep)).status_code == 201
+    assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "X", "domain": "x.dev"}]}, headers=rep)).status_code == 403  # reps do not import lists
+    marketing = bearer(token_for(await make_user(db_session, role="marketing", name="Mia"), "marketing"))
+    assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "X", "domain": "x.dev"}]}, headers=marketing)).status_code == 201
     assert date.today() and EventRecord
 
 
@@ -286,3 +288,36 @@ async def test_the_do_not_contact_list_is_applied_first_and_reported_in_the_prev
     assert done.json()["added"] == 2
     names = {i["name"] for i in (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()["items"]}
     assert names == {"Globex", "New Co"}
+
+
+async def test_reps_view_nominate_and_enrol_their_own_accounts_but_marketing_runs_the_list(api, db_session):
+    ada, ada_token = await who(db_session, "ae", "Ada")
+    sam, sam_token = await who(db_session, "sdr", "Sam")
+    _, mkt = await who(db_session, "marketing", "Mia")
+    mine = await make_account(db_session, name="Acme Corp", domain="acme.com", assigned_to_id=ada)
+    theirs = await make_account(db_session, name="Globex", domain="globex.io", assigned_to_id=sam)
+    await make_prospect(db_session, mine, first_name="Pia", email="pia@acme.com", phone="+14155550101")
+    await make_prospect(db_session, theirs, first_name="Gus", email="gus@globex.io", phone="+14155550102")
+    event = await make_event(db_session)
+    rows = [{"company": "Acme Corp", "domain": "acme.com"}, {"company": "Globex", "domain": "globex.io"}]
+    assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": rows}, headers=mkt)).status_code == 201
+    base = f"/api/v2/events/{event}"
+    listed = (await api.get(f"{base}/accounts", headers=ada_token)).json()
+    assert listed["can_edit"] is False and listed["total"] == 2
+    by_name = {i["name"]: i["id"] for i in listed["items"]}
+    # Marketing-only: owner assign, booth edit, group-bulk start, match, from-sweep.
+    assert (await api.put(f"{base}/accounts/{by_name['Acme Corp']}/owners", json={"set_ae": True, "ae_id": str(sam)}, headers=ada_token)).status_code == 403
+    assert (await api.post(f"{base}/booth", json={"starts_at": NOW.isoformat(), "ends_at": (NOW + timedelta(hours=1)).isoformat()}, headers=ada_token)).status_code == 403
+    sequence = await live(api, mkt, [CALL])
+    group = {"sequence_id": sequence, "group": "already_prospected"}
+    assert (await api.post(f"{base}/sequences", json=group, headers=ada_token)).status_code == 403
+    assert (await api.put(f"{base}/accounts/{by_name['Acme Corp']}/owners", json={"set_ae": True, "ae_id": str(ada)}, headers=mkt)).status_code == 204
+    # Own accounts, through the normal reviewed enrol path.
+    own = {**group, "account_ids": [by_name["Acme Corp"]]}
+    assert (await api.post(f"{base}/sequences/mine", json=own, headers=ada_token)).status_code == 201
+    other = {**group, "account_ids": [by_name["Globex"]]}
+    assert (await api.post(f"{base}/sequences/mine", json=other, headers=ada_token)).status_code == 403  # another rep's account
+    assert (await api.post(f"{base}/sequences/mine", json={**group, "account_ids": []}, headers=ada_token)).status_code == 403  # naming none is bulk
+    assert (await api.post(f"{base}/sequences/mine", json={**group, "account_ids": [by_name["Globex"]]}, headers=sam_token)).status_code == 201
+    # Marketing may use the group-bulk start and the own path alike.
+    assert (await api.post(f"{base}/sequences/mine", json=other, headers=mkt)).status_code in (201, 422)

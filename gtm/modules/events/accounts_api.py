@@ -1,6 +1,6 @@
 """The event page's pre-event pieces: the account list and its import, owners, sequences, and the booth schedule.
 
-Anyone can read. Changing needs ``manage_event_accounts`` (AEs, SDRs and marketing have it by default).
+Anyone can read. Changing needs ``manage_event_accounts`` (marketing by default). Reps (``work_event_leads``) also start sequences for their own accounts.
 """
 from __future__ import annotations
 
@@ -35,6 +35,11 @@ def _may_edit(actor: Actor) -> None:
         raise Forbidden("Running an event's account list isn't part of your role.")
 
 
+def _may_work(actor: Actor) -> None:
+    if not (actor.can(CAPABILITY) or actor.can("work_event_leads")):
+        raise Forbidden("Working an event's accounts isn't part of your role.")
+
+
 def _may_run_studio(actor: Actor) -> None:
     if not actor.can("manage_sourcing"):
         raise Forbidden("Starting a Studio run isn't part of your role.")
@@ -54,7 +59,7 @@ async def put_event_account_settings(body: AccountsSettings, session: DbSession,
 
 @router.get("/{event_id}/accounts", response_model=AccountList)
 async def list_event_accounts(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, group: str | None = Query(None, description="Only this group.")) -> AccountList:
-    return await service.list_accounts(session, event_id, can_edit=actor.can(CAPABILITY), group=group)
+    return await service.list_accounts(session, event_id, can_edit=actor.can(CAPABILITY), group=group, viewer_id=actor.user_id)
 
 
 @router.post("/{event_id}/accounts/import/preview", response_model=ImportPreview)
@@ -102,6 +107,13 @@ async def start_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, sessi
     """Start a reviewed sequence for one group's people. Nothing sends: every step waits for the rep."""
     _may_edit(actor)
     return await sequences.start(session, actor, event_id, body)
+
+
+@router.post("/{event_id}/sequences/mine", response_model=SequenceStarted, status_code=status.HTTP_201_CREATED)
+async def start_my_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, session: DbSession, actor: CurrentActor) -> SequenceStarted:
+    """A rep starts a reviewed sequence for their own event accounts (named in account_ids). Same reviewed enrol path; every step waits for the rep."""
+    _may_work(actor)
+    return await sequences.start(session, actor, event_id, body, own_only=True)
 
 
 @router.get("/{event_id}/booth", response_model=BoothSchedule)
