@@ -1,0 +1,48 @@
+{
+  "id": "events-leads-tab",
+  "title": "The Leads tab on an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-leads"
+  ],
+  "release": "v5.33-evleads",
+  "version": "v5.33-evleads",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Leads tab on an event lists the leads captured at the booth: who rated them hot, warm or cold, and the next step for each. It is read-only; changes are made in the debrief.",
+  "learned": [
+    "Finding the leads captured at an event",
+    "Reading the rating and next step for each lead"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-leads",
+      "text": "Open the Leads tab on an event to see everyone captured at the booth.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-leads-ratings",
+      "text": "The counts show how many leads were rated hot, warm and cold, and how many are not rated yet.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-leads-list",
+      "text": "Each lead shows the person, company, rating, status, next step and who captured it. This list is read-only; to change a rating or a next step, use the debrief.",
+      "action": "next"
+    }
+  ]
+}

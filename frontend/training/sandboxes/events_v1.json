@@ -190,6 +190,50 @@
           }
         }
       }
-    }
+    },
+    "/api/v2/events/{event_id}/captured-leads": [
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000401",
+        "name": "Cy Foe",
+        "company": "Northwind",
+        "title": "Chief Customer Officer",
+        "status": "pending",
+        "rating": "hot",
+        "next_step": "Send the demo link",
+        "next_step_due": "2026-12-04",
+        "outcome": "demo_scheduled",
+        "source": "phone",
+        "captured_at": "2026-12-01T15:00:00Z",
+        "captured_by": "Ada"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000402",
+        "name": "Ann Lee",
+        "company": "Contoso",
+        "title": "VP Services",
+        "status": "marketing_lead",
+        "rating": "warm",
+        "next_step": null,
+        "next_step_due": null,
+        "outcome": null,
+        "source": "phone",
+        "captured_at": "2026-12-01T16:30:00Z",
+        "captured_by": "Ada"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000403",
+        "name": "Di Ray",
+        "company": "Fabrikam",
+        "title": null,
+        "status": "pending",
+        "rating": "cold",
+        "next_step": null,
+        "next_step_due": null,
+        "outcome": null,
+        "source": "phone",
+        "captured_at": "2026-12-02T09:10:00Z",
+        "captured_by": "Sam"
+      }
+    ]
   }
 }

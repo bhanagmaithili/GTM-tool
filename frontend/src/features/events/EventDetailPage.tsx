@@ -56,7 +56,7 @@ export default function EventDetailPage() {
       </div>
       <div role="tablist" className="mb-4 flex gap-1 border-b border-line-subtle">
         {[{ key: "overview", label: "Overview", ready: true }, ...(detail.tabs ?? [])].map((item) => (
-          <button key={item.key} role="tab" aria-selected={tab === item.key} type="button" onClick={() => setTab(item.key)} className={`px-3 py-1.5 text-sm ${tab === item.key ? "border-b-2 border-brand font-medium text-fg" : "text-fg-muted"}`}>
+          <button key={item.key} role="tab" data-tour={`event-tab-${item.key}`} aria-selected={tab === item.key} type="button" onClick={() => setTab(item.key)} className={`px-3 py-1.5 text-sm ${tab === item.key ? "border-b-2 border-brand font-medium text-fg" : "text-fg-muted"}`}>
             {item.label} {item.ready ? null : <Badge>Soon</Badge>}
           </button>
         ))}

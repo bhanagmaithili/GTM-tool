@@ -18,13 +18,13 @@ export function LeadsTab({ eventId }: { eventId: string }) {
     return <EmptyState title="No leads yet" description="Leads captured at the booth appear here." action={<Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>} />;
   }
   return (
-    <Card>
+    <Card data-tour="event-leads-list">
       <CardHeader
         title={`Leads captured (${leads.length})`}
         actions={<Link to="/marketing-inbound" className="text-sm text-brand hover:underline">Open the lead inbox</Link>}
       />
       <CardBody>
-        <p className="mb-3 flex flex-wrap gap-2 text-sm" aria-label="Leads by rating">
+        <p className="mb-3 flex flex-wrap gap-2 text-sm" aria-label="Leads by rating" data-tour="event-leads-ratings">
           {RATINGS.map((rating) => (
             <Badge key={rating}>{`${leads.filter((lead) => lead.rating === rating).length} ${rating}`}</Badge>
           ))}
