@@ -1,17 +1,17 @@
 """Events P2c: event passes (a Sales to Marketing hand-off), their history, stored suggestions, and the events.pass_suggestions slot (OFF).
 
-Revision ID: 563
-Revises: 562
+Revision ID: 537
+Revises: 536
 Create Date: 2026-11-15
 
-Provisional number; depends on 562. Nothing runs and nothing is sent. The approver chain and the passes included are event settings, not rows here.
+Provisional number; depends on 536. Nothing runs and nothing is sent. The approver chain and the passes included are event settings, not rows here.
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "563"
-down_revision = "562"
+revision = "537"
+down_revision = "536"
 branch_labels = None
 depends_on = None
 

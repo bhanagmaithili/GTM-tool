@@ -1,17 +1,17 @@
 """Events P2b: participant people/title/persona/motion, the fit summary table, rank columns, and the two Studio slots (both OFF).
 
-Revision ID: 562
-Revises: 561
+Revision ID: 536
+Revises: 535
 Create Date: 2026-11-15
 
-Provisional number; depends on 561 (event_accounts). Nothing runs: the slots are disabled with no ID.
+Provisional number; depends on 535 (event_accounts). Nothing runs: the slots are disabled with no ID.
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "562"
-down_revision = "561"
+revision = "536"
+down_revision = "535"
 branch_labels = None
 depends_on = None
 SLOTS = ("events.fit_score", "events.not_attending_rank")

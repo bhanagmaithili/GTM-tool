@@ -1,7 +1,7 @@
 """Event accounts (Events P2): the account list for an event, its imports, event sequences, the booth schedule, and the event meeting type's column.
 
-Revision ID: 561
-Revises: 520
+Revision ID: 535
+Revises: 534
 Create Date: 2026-11-15
 
 Provisional number: Build renumbers it onto the train. New tables only, plus nullable ``enrollments.event_id`` and ``meetings.event_id``. Nothing runs and nothing is sent:
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "561"
-down_revision = "520"
+revision = "535"
+down_revision = "534"
 branch_labels = None
 depends_on = None
 
