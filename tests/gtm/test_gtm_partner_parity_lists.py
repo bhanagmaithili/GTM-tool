@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from gtm.modules.outreach import capacity, drafter
 from gtm.modules.prospect_runs import email_check
@@ -19,7 +18,7 @@ from tests.gtm.factories import bearer, make_account, token_for
 from tests.gtm.partner_parity import partner_rep, partner_side
 from tests.gtm.sourcing_helpers import FakeStudio, wire_agents
 from tests.gtm.test_gtm_email_check import NOW, check
-from tests.gtm.test_gtm_outreach import draft_of, email_step, enrolled, person, rep_actor, sequence_with
+from tests.gtm.test_gtm_outreach import draft_of, email_step, enrolled, person, rep_actor
 from tests.gtm.test_gtm_partner_outreach import _partner_company
 from tests.gtm.test_work_timezone import EARLY, KOLKATA, LOS_ANGELES, set_zone
 

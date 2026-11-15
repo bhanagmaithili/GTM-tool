@@ -225,6 +225,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "prompts", kind: "card", title: "How the deal cycle runs", anchor: "how-the-deal-cycle-runs", help: "Where each deal prompt fits." },
   { section: "prompts", kind: "row", title: "Instructions", anchor: "instructions", help: "Say it the way you'd brief a new rep." },
   { section: "prompts", kind: "row", title: "Samples", anchor: "samples" },
+  { section: "sales-library", kind: "card", title: "Partnerships Data room folder", anchor: "partnerships-data-room-folder", help: "A Google Drive folder for partner collateral. Its files show in the Data room for the Partnerships team, filed by subfolder (Decks, Videos…), and nothing is read until you paste one." },
+  { section: "sales-library", kind: "row", title: "Folder", card: "Partnerships Data room folder", inside: true, help: "The folder's Google Drive link or ID. Leave it empty to keep this off. Name a folder or file with M3 or M5 to give it that motion." },
   { section: "sales-library", kind: "card", title: "Master Sales Library", anchor: "master-sales-library", help: "Deal-cycle runs read the copy kept here, never the sheet. It's checked every hour, and re-read only if the sheet changed." },
   { section: "sales-library", kind: "row", title: "Master Sales Library", card: "Master Sales Library", inside: true, help: "The Google Sheet's link or ID. Changing it is how you move to a new library, and it's logged." },
   { section: "sales-library", kind: "row", title: "Templates doc", card: "Master Sales Library", inside: true, help: "Keeps a read-only copy of the active prompts, updated whenever one changes." },
