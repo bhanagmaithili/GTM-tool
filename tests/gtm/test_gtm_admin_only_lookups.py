@@ -15,7 +15,7 @@ from tests.gtm.sourcing_helpers import FakeStudio
 from tests.gtm.test_gtm_email_check import check, setup
 
 RE_ENRICH, VALIDATE = view_as.RE_ENRICH_ADMINS, view_as.VALIDATE_ADMINS
-ONE = str(uuid.uuid4())
+ONE = "11111111-1111-4111-8111-111111111111"  # fixed, not uuid4(): a random id in test names makes parallel workers collect different tests (Build, train 271)
 FIELDS = {"fields": ["phone"], "try_again": False}
 # Every lookup a person can press: the address, what it's sent, and what a rep is told.
 LOOKUPS = [
