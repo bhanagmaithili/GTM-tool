@@ -66,7 +66,7 @@ class IntentSettings(BaseModel):
     enabled: bool
     marketing_signals_enabled: bool = False
     partner_intent_enabled: bool = False
-    partner_nightly_cap: int = 20
+    partner_nightly_cap: int = 40
     run_time: str
     timezone: str
     nightly_cap: int

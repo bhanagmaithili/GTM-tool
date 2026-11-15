@@ -20,7 +20,7 @@ NOW = datetime(2026, 11, 15, 12, 0)
 
 
 def test_defaults_are_off_and_capped():
-    assert DEFAULT_INTENT["partner_intent_enabled"] is False and DEFAULT_INTENT["partner_nightly_cap"] == 20
+    assert DEFAULT_INTENT["partner_intent_enabled"] is False and DEFAULT_INTENT["partner_nightly_cap"] == 40
     assert SLOTS == {"sales": "intent.tracking", "partner": "partner.intent"}
 
 
@@ -62,23 +62,29 @@ async def test_partner_rows_plan_only_when_switched_on_into_their_own_slot_with_
     assert rows["s.com"].queued_run_id is not None and sum(1 for domain in ("p0.com", "p1.com", "p2.com") if rows[domain].queued_run_id) == 2
 
 
-async def test_watchlist_tags_partner_rows_only_while_partner_intent_is_on(db_session):
-    from tests.gtm.factories import make_account, make_deal
-
-    company = await make_account(db_session, name="Mako", domain="mako.com")
-    await make_deal(db_session, company, name="Mako - SI", stage="new_stage_18", motion_fit="M3", stage_entered_at=NOW)
-    sales = await make_account(db_session, name="Zed", domain="zed.com")
-    await make_deal(db_session, sales, name="Zed - Beacon", stage="discovery_scheduled", stage_entered_at=NOW)
-    await db_session.flush()
+async def test_partner_accounts_are_watched_by_partner_rules_and_leave_the_sales_plan(db_session):
+    from gtm.modules.accounts.models import CompanyWorkspaceRecord
     from gtm.modules.intent import watchlist
+    from tests.gtm.factories import make_account, make_deal, make_user
 
+    owner = await make_user(db_session, role="ae")
+    owned = await make_account(db_session, name="Mako", domain="mako.com")
+    ownerless = await make_account(db_session, name="Nori", domain="nori.com")
+    dnd = await make_account(db_session, name="Dee", domain="dee.com")
+    for company, ae, status in ((owned, owner, None), (ownerless, None, None), (dnd, None, "dnd")):
+        db_session.add(CompanyWorkspaceRecord(company_id=company, workspace="partner", ae_id=ae, status=status, created_at=NOW, updated_at=NOW))
+    await make_deal(db_session, owned, name="Mako - Partnership", stage="p_pilot_live", workspace="partner", stage_entered_at=NOW)
+    await db_session.flush()
+    # Before: the Sales agent watches all three as plain accounts.
     await watchlist.reconcile(db_session, NOW)
-    off = {row.domain: row.workspace for row in (await db_session.scalars(select(IntentWatchRecord))).all()}
-    assert off.get("mako.com") in (None, "sales") and off["zed.com"] == "sales"  # off: exactly as before
+    off = {row.domain: (row.workspace, row.segment) for row in (await db_session.scalars(select(IntentWatchRecord))).all()}
+    assert off["nori.com"][0] == "sales" and "mako.com" in off
 
     row = await sourcing_settings.load(db_session)
     row.intent = {**schedule.settings_of(row), "partner_intent_enabled": True}
     await db_session.flush()
+    preview = {item["domain"]: item for item in await watchlist.partner_preview(db_session, NOW)}
+    assert preview["nori.com"]["change"] == "moves from Sales" and "dee.com" not in preview
     await watchlist.reconcile(db_session, NOW)
-    on = {row.domain: row.workspace for row in (await db_session.scalars(select(IntentWatchRecord))).all()}
-    assert on["mako.com"] == "partner" and on["zed.com"] == "sales"
+    on = {row.domain: (row.workspace, row.segment) for row in (await db_session.scalars(select(IntentWatchRecord))).all()}
+    assert on["mako.com"] == ("partner", "active") and on["nori.com"] == ("partner", "longtail") and on["dee.com"][0] == "sales"  # excluded from partner; Sales rows are left alone
