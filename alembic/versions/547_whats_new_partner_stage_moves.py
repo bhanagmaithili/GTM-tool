@@ -1,7 +1,7 @@
 """What's new: Partnerships: Signed, late meetings, next stage and add to sequence (14 Nov).
 
-Revision ID: 535
-Revises: 534
+Revision ID: 547
+Revises: 546
 Create Date: 2026-11-14
 
 Partner stage moves are stage-aware (Deal won on Signed, the red meeting date, the suggested next stage after a held meeting), partner accounts get Add to sequence, and a partner account needs a Partnerships SDR when it is assigned.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "535"
-down_revision = "534"
+revision = "547"
+down_revision = "546"
 branch_labels = None
 depends_on = None
 
