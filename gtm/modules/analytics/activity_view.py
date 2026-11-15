@@ -68,13 +68,15 @@ async def activity_view(session: AsyncSession, facts: list[DealFact], window: Wi
         chosen = [member for member in members if not reps or member.id in reps]
         return sorted((activity_row(member, reach, items, window, meetings, overdue, waiting, by_hand) for member in chosen), key=lambda row: (-row.reached, row.name))
 
-    gone = [work for rep, work in reach.by_rep.items() if rep is None or rep in roster.inactive]
+    gone = [work for rep, work in reach.by_rep.items() if rep is not None and rep in roster.inactive]
+    nobody = reach.by_rep.get(None) or reach_rules.Work()
     targets = await weekly_targets(session)
     return ActivityAnswer(
         sdrs=rows([member for member in roster.plan if member.role == "sdr"]),
         aes=rows([member for member in roster.plan if member.role == "ae"]),
         others=rows(roster.others),
-        no_rep=NoRep(emails=sum(work.emails for work in gone), calls=sum(work.calls for work in gone), linkedin=sum(work.linkedin for work in gone), meetings=meetings[None]),
+        no_rep=NoRep(emails=sum(work.emails for work in gone), calls=sum(work.calls for work in gone), linkedin=sum(work.linkedin for work in gone), meetings=meetings[None],
+                      unassigned_calls=nobody.calls, unassigned_emails=nobody.emails, unassigned_linkedin=nobody.linkedin),
         sdr_targets=targets["sdr"], ae_targets=targets["ae"],
         campaign=await campaigns(session, reps=reps),
     )  # fmt: skip

@@ -5,16 +5,22 @@
  * OpenAPI spec version: 2
  */
 import type { QuotaActivityLineAccount } from './quotaActivityLineAccount';
+import type { QuotaActivityLineAccountOwner } from './quotaActivityLineAccountOwner';
 import type { QuotaActivityLineOutcome } from './quotaActivityLineOutcome';
 import type { QuotaActivityLinePerson } from './quotaActivityLinePerson';
 import type { QuotaActivityLineSubject } from './quotaActivityLineSubject';
+import type { QuotaActivityLineWhy } from './quotaActivityLineWhy';
 
 export interface QuotaActivityLine {
   account?: QuotaActivityLineAccount;
+  /** Who owns the account now (AE and SDR). */
+  account_owner?: QuotaActivityLineAccountOwner;
   at: string;
   channel: string;
   kind: string;
   outcome?: QuotaActivityLineOutcome;
   person?: QuotaActivityLinePerson;
   subject?: QuotaActivityLineSubject;
+  /** Why this counts for the person: 'Account's AE', 'Account's SDR', 'Nobody owns the account'. */
+  why?: QuotaActivityLineWhy;
 }

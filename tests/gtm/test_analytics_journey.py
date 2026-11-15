@@ -43,7 +43,7 @@ async def _email(db_session, **columns):
 async def test_imported_history_counts_in_nobodys_emails(db_session):
     """M4's rows keep their event under another key, so their opens and bounces read as sends until they're left out."""
     team = await _team(db_session)
-    account = await make_account(db_session, name="History Co")
+    account = await make_account(db_session, name="History Co", sdr_id=team["sdr"])
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], email=f"lead.{team['tag']}@history.example")
     # Instantly writes the lead's address as email_to, which maps the send to the prospect (gtm.modules.mailboxes.privacy).
     live = dict(source="instantly", external_source="instantly", contact_id=person, email_from=team["sam"], email_to=f"lead.{team['tag']}@history.example")
@@ -102,13 +102,15 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     now = utc_now_naive()
     gone = await make_user(db_session, role="ae", name="Left Long Ago", email=f"gone.{team['tag']}@beacon.li", is_active=False)
     selling = await make_user(db_session, role="admin", name="Also Sells", email=f"sells.{team['tag']}@beacon.li")
-    account = await make_account(db_session, name="Activity Co")
+    account = await make_account(db_session, name="Activity Co", sdr_id=team["sdr"], assigned_to_id=team["ae"])
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], email="p@activity.example")
     owned = await make_prospect(db_session, account, assigned_to_id=team["ae"], email="o@activity.example")
     call = dict(type="call", medium="call", source="manual", created_at=now - RECENT, contact_id=person)
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="connected")
-    await add_activity(db_session, **call, created_by_id=gone, call_outcome="attempted")
-    await add_activity(db_session, **call, created_by_id=selling, call_outcome="attempted")
+    gone_person = await make_prospect(db_session, await make_account(db_session, name="Gone Co", sdr_id=gone), email="g@gone.example")
+    await add_activity(db_session, **{**call, "contact_id": gone_person}, created_by_id=gone, call_outcome="attempted")
+    sells_person = await make_prospect(db_session, await make_account(db_session, name="Sells Co", sdr_id=selling), email="s@sells.example")
+    await add_activity(db_session, **{**call, "contact_id": sells_person}, created_by_id=selling, call_outcome="attempted")
     # A call on a deal past the demo is the AE working it, not prospecting.
     late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)
@@ -128,7 +130,8 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     assert next(row for row in body["aes"] if row["name"] == "Ada AE")["linkedin"] == 1
     assert "Also Sells" in {row["name"] for row in body["others"]}
     assert "Left Long Ago" not in {row["name"] for row in [*body["sdrs"], *body["aes"], *body["others"]]}
-    assert (body["no_rep"]["calls"], body["no_rep"]["emails"]) == (1, 1)
+    assert (body["no_rep"]["calls"], body["no_rep"]["emails"]) == (1, 0)  # the one who left; the unowned send is Unassigned
+    assert body["no_rep"]["unassigned_emails"] == 1 and body["no_rep"]["unassigned_calls"] == 0
 
 
 async def test_deals_splits_pipeline_by_how_real_it_is_and_leaves_tests_out(api, db_session):
@@ -277,3 +280,36 @@ async def test_sourcing_prospecting_and_accounts_read_what_is_there(api, db_sess
 
     people = await _get(api, token, "prospecting", rep_id=str(team["sdr"]))
     assert (people["total"]["n"], people["total"]["verified"], people["total"]["waiting"]) == (1, 1, 1)
+
+
+async def test_unassigned_touches_are_listed_and_the_list_is_the_count(api, db_session):
+    team = await _team(db_session)
+    token = token_for(team["admin"], role="admin")
+    now = utc_now_naive()
+    owned = await make_account(db_session, name="Owned Co", sdr_id=team["sdr"], assigned_to_id=team["ae"])
+    orphan = await make_account(db_session, name="Orphan Co")
+    held = await make_prospect(db_session, owned, email="held@owned.example")
+    lost = await make_prospect(db_session, orphan, first_name="Lost", email="lost@orphan.example")
+    stray = await make_prospect(db_session, None, first_name="Stray", email="stray@nowhere.example")
+    call = dict(type="call", medium="call", source="manual", created_at=now - RECENT, created_by_id=team["sdr"], call_outcome="attempted")
+    await add_activity(db_session, **call, contact_id=held)
+    await add_activity(db_session, **call, contact_id=lost)
+    await add_activity(db_session, type="linkedin", medium="linkedin", source="manual", created_at=now - RECENT, created_by_id=team["sdr"], contact_id=stray, content="Hi")
+    await db_session.commit()
+
+    activity = await _get(api, token, "activity", window_days=7)
+    nobody = activity["no_rep"]
+    assert (nobody["unassigned_calls"], nobody["unassigned_emails"], nobody["unassigned_linkedin"]) == (1, 0, 1)
+    listed = await _get(api, token, "activity/unassigned-rows", window_days=7)
+    assert listed["all_total"] == nobody["unassigned_calls"] + nobody["unassigned_emails"] + nobody["unassigned_linkedin"] == 2
+    by_person = {row["person"]: row for row in listed["items"]}
+    assert set(by_person) == {"Lost Lee", "Stray Lee"}  # the owned account's call is Sam's, not here
+    assert "Nobody owns the account" in by_person["Lost Lee"]["why"] and "made by Sam SDR" in by_person["Lost Lee"]["why"]
+    assert "No account on the person" in by_person["Stray Lee"]["why"]
+    sdrs = {row["name"]: row for row in activity["sdrs"]}
+    assert sdrs["Sam SDR"]["calls"] == 1 and sdrs["Sam SDR"]["linkedin"] == 0
+    only_calls = await _get(api, token, "activity/unassigned-rows", window_days=7, channel="call")
+    assert only_calls["total"] == 1 and only_calls["all_total"] == 2
+
+    forbidden = await api.get("/api/v2/analytics/activity/unassigned-rows", headers=bearer(token_for(team["sdr"], role="sdr")), params={"window_days": 7})
+    assert forbidden.status_code == 403

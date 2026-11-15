@@ -271,7 +271,7 @@ async def test_an_email_counts_and_is_listed_only_when_its_clearly_an_accounts(d
     """One rule for the number and the list (gtm.modules.mailboxes.privacy): an email filed on a prospect by a guess, with nobody
     from the account on it, is in neither."""
     w = await _people(db_session)
-    account = await make_account(db_session, name="Mail Co", domain="mailco.example")
+    account = await make_account(db_session, name="Mail Co", domain="mailco.example", assigned_to_id=w["ae"])
     dana = await make_prospect(db_session, account, email=f"dana.{w['tag']}@mailco.example", assigned_to_id=w["ae"])
     sent = dict(type="email", medium="email", source="personal_email_sync", created_at=utc_now_naive() - timedelta(hours=2), created_by_id=w["ae"], contact_id=dana)
     await add_activity(db_session, **sent, email_from=f"ae.{w['tag']}@beacon.li", email_to=f"dana.{w['tag']}@mailco.example", email_subject="Pilot")

@@ -17,7 +17,7 @@ OUTSIDE = datetime(2026, 10, 3, 12)
 async def _seed(db):
     sdr = await make_user(db, role="sdr", name="Bhavya", email="bhavya.q@beacon.li")
     other = await make_user(db, role="sdr", name="Mahesh", email="mahesh.q@beacon.li")
-    account = await make_account(db, name="Acme", domain="acme.example")
+    account = await make_account(db, name="Acme", domain="acme.example", sdr_id=sdr)
     buyer = await make_prospect(db, account, first_name="Pat", last_name="Lee", email="buyer@acme.example")
     to = {"email_to": "buyer@acme.example", "contact_id": buyer}
     for n, at in enumerate([*IN_MONTH, *IN_QUARTER_ONLY, OUTSIDE]):
@@ -75,8 +75,9 @@ async def test_each_figure_equals_its_lists_total_and_length(api, db_session, pe
 
 async def test_a_list_is_capped_at_200_with_the_true_total(api, db_session):
     sdr = await make_user(db_session, role="sdr")
+    buyer = await make_prospect(db_session, await make_account(db_session, name="Cap Co", sdr_id=sdr), email="cap@cap.example")
     for n in range(205):
-        await add_activity(db_session, type="call", source="manual", created_by_id=sdr, call_outcome="connected", created_at=datetime(2026, 8, 5, 8, n % 60, n // 60))
+        await add_activity(db_session, type="call", source="manual", created_by_id=sdr, contact_id=buyer, call_outcome="connected", created_at=datetime(2026, 8, 5, 8, n % 60, n // 60))
     body = (await api.get(f"/api/v2/plan/people/{sdr}/activity-rows", params={"kind": "dials", "on": ON}, headers=bearer(token_for(sdr, "sdr")))).json()
     assert (body["total"], len(body["items"])) == (205, 200)
 

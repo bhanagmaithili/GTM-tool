@@ -30,8 +30,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.modules.mailboxes import privacy
+from gtm.modules.accounts import touch_owners
+from gtm.platform import ownership, workspace
 from gtm.platform.domains import is_test_prospect
-from gtm.platform import workspace
 
 SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"})
 INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com", "beaconai.co"})
@@ -237,9 +238,10 @@ async def index_of(session: AsyncSession) -> dict[str, uuid.UUID]:
     return sender_index((await session.execute(select(_users))).all(), (await session.execute(select(_aliases))).all())
 
 
-def counted_sends(rows: list, index: dict[str, uuid.UUID]) -> Iterator[tuple[uuid.UUID | None, object, Literal["manual", "instantly"]]]:
+def counted_sends(rows: list, index: dict[str, uuid.UUID], owners: ownership.TouchOwners | None = None) -> Iterator[tuple[uuid.UUID | None, object, Literal["manual", "instantly"]]]:
     """(rep, row, bucket) for every send ``counts`` counts, oldest first: a rep's sent total is how many of these are theirs.
-    Key None is a send from our domains that no user is mapped to."""
+    Key None is a send from our domains that no user is mapped to, or on an account nobody owns. With ``owners`` a send counts
+    only for an owner of its account as it is now; one on someone else's account is left out."""
     seen_ids: dict[str, set[str]] = defaultdict(set)
     seen_manual: set[tuple] = set()
     for row in rows:
@@ -249,6 +251,11 @@ def counted_sends(rows: list, index: dict[str, uuid.UUID]) -> Iterator[tuple[uui
                 continue
             which = bucket(row)
             if which:
+                if owners is not None:
+                    credit = owners.credit(rep, row.contact_id, row.deal_id)
+                    if not credit.counts:
+                        continue
+                    rep = credit.rep
                 yield rep, row, which
 
 
@@ -259,6 +266,7 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     if not rows:
         return {}
     index = await index_of(session)
+    owners = await touch_owners.touch_owners(session)
     replies = [row for row in rows if kind(row) == "reply"]
     deal_ids = {row.deal_id for row in replies if row.deal_id}
     contact_ids = {row.contact_id for row in replies if row.contact_id}
@@ -266,10 +274,12 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     contact_owner = dict((await session.execute(select(_contacts).where(_contacts.c.id.in_(contact_ids)))).all()) if contact_ids else {}
 
     out: dict[uuid.UUID | None, EmailCounts] = defaultdict(EmailCounts)
-    for rep, row, which in counted_sends(rows, index):
+    for rep, row, which in counted_sends(rows, index, owners):
         setattr(out[rep], which, getattr(out[rep], which) + 1)
     for row in rows:
         if kind(row) == "reply":
             rep = reply_rep(row, index) or deal_owner.get(row.deal_id) or contact_owner.get(row.contact_id) or row.created_by_id
-            out[rep].replied += 1
+            credit = owners.credit(rep, row.contact_id, row.deal_id)
+            if credit.counts:
+                out[credit.rep].replied += 1
     return dict(out)

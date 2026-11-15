@@ -10,4 +10,7 @@ export interface NoRep {
   emails: number;
   linkedin: number;
   meetings?: number;
+  unassigned_calls?: number;
+  unassigned_emails?: number;
+  unassigned_linkedin?: number;
 }

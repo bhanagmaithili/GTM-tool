@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import campaign_channels as channels
+from gtm.modules.accounts import touch_owners
 from gtm.modules.analytics.funnel_schemas import CampaignDetail, CampaignFunnel, CampaignFunnelRow, FunnelNote, FunnelPeople, FunnelPerson, FunnelRow, Measure
 from gtm.modules.analytics.journey_tables import accounts, meetings, users
 from gtm.modules.analytics.window import Window
@@ -114,6 +115,12 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
     found = Facts(names, {})
     for row in people:
         found.active[row.sequence_id] = found.active.get(row.sequence_id, 0) + (row.status in OPEN_ENROLLMENT)
+    owners = await touch_owners.touch_owners(session)
+
+    def owner_of(row) -> uuid.UUID | None:
+        """The rep a send or reply counts for in the per-rep rows: the sender if they own the person's account now, else nobody (campaign totals are unchanged)."""
+        return owners.credit(row.sender_id, row.contact_id, None).rep
+
     runs = (await session.execute(select(_runs).where(_runs.c.enrollment_id.in_(list(by_id))))).all() if by_id else []
     channel, by_hand = await channels.of_runs(session, runs), await channels.done_by_hand(session, runs)
     before: dict[uuid.UUID, list] = {}
@@ -126,14 +133,14 @@ async def facts(session: AsyncSession, window: Window, reps: list[uuid.UUID]) ->
             before.setdefault(run.enrollment_id, []).append((at, run))
         if at in window:
             found.sends.append(Send(
-                run.enrollment_id, row.sequence_id, row.sender_id, run.kind, run.step_number, run.variant, at, channel=channel[run.id], contact_id=row.contact_id,
+                run.enrollment_id, row.sequence_id, owner_of(row), run.kind, run.step_number, run.variant, at, channel=channel[run.id], contact_id=row.contact_id,
                 dial=run.kind == "call", connected=run.kind == "call" and (run.outcome or "") in ("connected", "answered", "callback"),
             ))  # fmt: skip
     await channels.mark(session, found.sends)
     for row in people:
         if row.replied_at not in window:
             continue
-        reply = Reply(row.id, row.sequence_id, row.contact_id, row.sender_id, row.replied_at, reply_outcome(row.reply_tone, row.stop_reason, row.reply_outcome))
+        reply = Reply(row.id, row.sequence_id, row.contact_id, owner_of(row), row.replied_at, reply_outcome(row.reply_tone, row.stop_reason, row.reply_outcome))
         answered = [(at, run) for at, run in before.get(row.id, []) if at <= row.replied_at]
         if answered:
             last = max(answered, key=lambda one: one[0])[1]

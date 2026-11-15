@@ -66,6 +66,7 @@ export function ActivityRowsList({ data, isLoading, isError, controls, channels 
                   <div className="truncate text-fg">{[item.person, item.account].filter(Boolean).join(" · ") || "No person or account on file"}</div>
                   {item.subject ? <div className="truncate text-xs text-fg-muted">{item.subject}</div> : null}
                   {item.outcome ? <div className="text-xs text-fg-subtle">{item.outcome.replace(/_/g, " ")}</div> : null}
+                  {item.account_owner || item.why ? <div className="text-xs text-fg-subtle">{[item.account_owner ? `Account owner: ${item.account_owner}` : "", item.why ? `Counts: ${item.why}` : ""].filter(Boolean).join(" · ")}</div> : null}
                 </div>
               </li>
             ))}

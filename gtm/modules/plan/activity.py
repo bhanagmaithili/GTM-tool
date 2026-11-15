@@ -35,5 +35,6 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> Activit
     dials = Counter(call.rep_id for call in await calls.load(session, start, end) if call.rep_id)
     social: Counter[uuid.UUID] = Counter()
     for (rep, _channel), n in (await activity_report.touches(session, start, end, PLAN_CHANNELS)).items():
-        social[rep] += n
+        if rep:
+            social[rep] += n
     return Activity(emails=emails, calls=dials, social=social)

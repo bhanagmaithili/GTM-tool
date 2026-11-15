@@ -47,7 +47,7 @@ def test_a_pod_sales_day_and_the_periods():
 async def test_calls_count_once_by_the_disposition_and_their_outcomes_add_up(db_session):
     rep = await make_user(db_session, role="sdr", name="Jacob Rivers")
     owner = await make_user(db_session, role="ae", name="Owner Person")
-    account = await make_account(db_session)
+    account = await make_account(db_session, sdr_id=rep, assigned_to_id=owner)
     prospect = await make_prospect(db_session, account, assigned_to_id=owner)
     deal = await make_deal(db_session, account, assigned_to_id=owner)
     # One Aircall call in two rows, taken by Jacob (his Aircall name is longer than his CRM name).
@@ -58,10 +58,10 @@ async def test_calls_count_once_by_the_disposition_and_their_outcomes_add_up(db_
     await add_activity(db_session, type="call", medium="call", source="manual", created_by_id=rep, contact_id=prospect, call_outcome="connected",
                        content="Demo booked call with Pat", metadata={"call_disposition": "demo_scheduled_booked"}, created_at=at(10))  # fmt: skip
     # An old row with only its label: no answer, even though its outcome said connected.
-    await add_activity(db_session, type="call", source="manual", created_by_id=rep, call_outcome="connected", content="No Answer/Busy Signal call with Pat", created_at=at(11))
-    await add_activity(db_session, type="call", source="manual", created_by_id=rep, content="Call Back Later/Rescheduled call with Pat", created_at=at(12))
-    await add_activity(db_session, type="call", source="manual", created_by_id=rep, call_outcome="voicemail", created_at=at(13))
-    await add_activity(db_session, type="call", source="manual", created_by_id=rep, created_at=at(14))
+    await add_activity(db_session, type="call", source="manual", created_by_id=rep, contact_id=prospect, call_outcome="connected", content="No Answer/Busy Signal call with Pat", created_at=at(11))
+    await add_activity(db_session, type="call", source="manual", created_by_id=rep, contact_id=prospect, content="Call Back Later/Rescheduled call with Pat", created_at=at(12))
+    await add_activity(db_session, type="call", source="manual", created_by_id=rep, contact_id=prospect, call_outcome="voicemail", created_at=at(13))
+    await add_activity(db_session, type="call", source="manual", created_by_id=rep, contact_id=prospect, created_at=at(14))
     # An Aircall agent who isn't on the team isn't credited to the deal's owner; an old row with no agent is.
     await add_activity(db_session, type="call", source="aircall", call_id="ac-2", aircall_user_name="Former Rep", deal_id=deal, call_outcome="answered", created_at=at(15))
     await add_activity(db_session, type="call", source="aircall", call_id="ac-3", deal_id=deal, call_outcome="missed", created_at=at(16))
@@ -91,7 +91,7 @@ async def test_the_pod_report_rows_targets_flags_and_booked_list(api, db_session
     assert [m["user_id"] for m in next(p for p in view["pods"] if p["key"] == "us")["members"]] == [str(jacob), str(mahesh), str(quiet), None]
     await _targets(db_session, sdr={"calls_connected": 10})
 
-    account = await make_account(db_session, name="Acme", events=["Ortus London", "SaaStr", "Web Summit"])
+    account = await make_account(db_session, name="Acme", events=["Ortus London", "SaaStr", "Web Summit"], sdr_id=jacob, assigned_to_id=mahesh)  # both work it
     pat = await make_prospect(db_session, account, first_name="Pat", last_name="Lee", title="VP Delivery")
     deal = await make_deal(db_session, account, name="Acme – Beacon", is_marketing_lead=True)
     booked = {"call_disposition": "demo_scheduled_booked"}
@@ -110,7 +110,7 @@ async def test_the_pod_report_rows_targets_flags_and_booked_list(api, db_session
     # Jacob's usual day: ten calls on each of the five weekdays before.
     for day in business_days_before(DAY, 5):
         for minute in range(10):
-            await add_activity(db_session, type="call", source="manual", created_by_id=jacob, created_at=at(9, minute, day=day))
+            await add_activity(db_session, type="call", source="manual", created_by_id=jacob, contact_id=pat, created_at=at(9, minute, day=day))
 
     response = await api.get("/api/v2/reports/pods/us/preview", params={"type": "daily", "date": DAY.isoformat()}, headers=bearer(admin))
     assert response.status_code == 200, response.text
@@ -121,17 +121,17 @@ async def test_the_pod_report_rows_targets_flags_and_booked_list(api, db_session
     assert (j["calls"], j["connected"], j["no_answer"], j["unknown"], j["booked"], j["talk_minutes"], j["prospects"]) == (4, 1, 3, 0, 1, 5.5, 1)
     assert (j["target"], j["rag"], j["average"]) == (2.0, "red", 10.0)  # a weekly 10 is 2 a weekday; 1 of 2 is below amber
     assert j["flags"] == ["Below half their usual day (10 calls a day over the five weekdays before)."]
-    assert rows["Mahesh"]["booked"] == 1 and rows["Mahesh"]["calls"] == 2  # Pat counts for Jacob, who booked first; the orphan call counts
+    assert rows["Mahesh"]["booked"] == 0 and rows["Mahesh"]["calls"] == 1  # Pat counts for Jacob, who booked first; the orphan call (no account) is Unassigned, nobody's
     assert rows["Quiet"]["flags"] == ["No calls logged."] and rows["Gone"]["user_id"] is None
     totals = report["totals"]
-    assert (totals["calls"], totals["connected"], totals["booked"], totals["target"]) == (6, 3, 2, 6.0)
+    assert (totals["calls"], totals["connected"], totals["booked"], totals["target"]) == (5, 2, 1, 6.0)
     assert totals["connected"] + totals["voicemail"] + totals["no_answer"] + totals["unknown"] == totals["calls"]
 
     first = report["booked"][0]
     assert (first["rep"], first["prospect"]["name"], first["title"], first["account"]["name"], first["deal"]["name"]) == ("Jacob", "Pat Lee", "VP Delivery", "Acme", "Acme – Beacon")
     assert first["meeting"]["id"] == str(meeting) and first["meeting_label"] == "Thu 22 Oct, 10:00 AM CDT"
     assert first["mql"] is True and first["events"][:2] == ["Ortus London", "SaaStr"]
-    assert report["booked"][1]["prospect"] is None and report["booked"][1]["meeting_label"] == "Not on the calendar yet"
+    assert len(report["booked"]) == 1  # the booked call with no account is Unassigned, so it is on nobody's report
 
     assert mail["subject"] == "US Pod Daily Call Report - 2026-10-20"
     assert f"/prospects/{pat}" in mail["html"] and f"/meetings/{meeting}" in mail["html"]
@@ -149,7 +149,8 @@ async def test_the_india_pod_says_so_and_a_weekly_report_has_no_usual_day(api, d
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     dyuthith = await make_user(db_session, role="sdr", name="Dyuthith", email="dyuthith.t@beacon.test")
     await _roster(api, admin, "india", ["dyuthith.t@beacon.test"], label="India Pod")
-    await add_activity(db_session, type="call", source="manual", created_by_id=dyuthith, call_outcome="connected", created_at=datetime(2026, 10, 20, 6, 0))
+    mine = await make_prospect(db_session, await make_account(db_session, name="Dyu Co", sdr_id=dyuthith), email="p@dyu.example")
+    await add_activity(db_session, type="call", source="manual", created_by_id=dyuthith, contact_id=mine, call_outcome="connected", created_at=datetime(2026, 10, 20, 6, 0))
     response = await api.get("/api/v2/reports/pods/india/preview", params={"type": "weekly", "date": "2026-10-23"}, headers=bearer(admin))
     body = response.json()
     assert body["email"]["subject"] == "India Pod Weekly Call Report - 2026-10-19 to 2026-10-23"
@@ -164,8 +165,9 @@ async def test_someone_left_out_of_the_call_report_stays_on_the_pod(api, db_sess
     body = {"label": "India Pod", "emails": ["dyuthith.k@beacon.test", "Yash.K@beacon.test"], "call_report_skip": ["YASH.k@beacon.test", "stray@beacon.test"]}
     view = await _roster_with(api, admin, body)
     assert [(m["name"], m["on_call_report"]) for m in view] == [("Dyuthith", True), ("Yash", False)]  # the address off the roster is ignored
+    shared = await make_prospect(db_session, await make_account(db_session, name="Shared Co", sdr_id=caller, assigned_to_id=yash), email="p@shared.example")
     for rep in (caller, yash):
-        await add_activity(db_session, type="call", source="manual", created_by_id=rep, call_outcome="connected", created_at=datetime(2026, 10, 20, 6, 0))
+        await add_activity(db_session, type="call", source="manual", created_by_id=rep, contact_id=shared, call_outcome="connected", created_at=datetime(2026, 10, 20, 6, 0))
 
     report = (await api.get("/api/v2/reports/pods/india/preview", params={"type": "weekly", "date": "2026-10-23"}, headers=bearer(admin))).json()["report"]
     assert [r["name"] for r in report["rows"]] == ["Dyuthith"] and report["totals"]["calls"] == 1

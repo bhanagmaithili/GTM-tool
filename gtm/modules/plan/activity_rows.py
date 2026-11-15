@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.plan import service
 from gtm.modules.plan.activity import PLAN_CHANNELS
 from gtm.modules.reports import activity_report, calls, mail
+from gtm.modules.accounts import touch_owners
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -47,6 +48,8 @@ class QuotaActivityLine(BaseModel):
     account: str | None = None
     subject: str | None = None
     outcome: str | None = None
+    account_owner: str | None = Field(None, description="Who owns the account now (AE and SDR).")
+    why: str | None = Field(None, description="Why this counts for the person: 'Account's AE', 'Account's SDR', 'Nobody owns the account'.")
 
 
 class QuotaActivityRows(BaseModel):
@@ -66,6 +69,8 @@ class _Raw(BaseModel):
     person: str | None = None
     subject: str | None = None
     outcome: str | None = None
+    account_owner: str = ""
+    why: str = ""
 
 
 def _line(value: object, limit: int = 140) -> str | None:
@@ -76,20 +81,22 @@ def _line(value: object, limit: int = 140) -> str | None:
 async def raw_rows(session: AsyncSession, user_id: uuid.UUID, kind: Kind, start: datetime, end: datetime) -> list[_Raw]:
     """Every row behind ``kind``'s figure for one person in [start, end), naive UTC, newest first."""
     rows: list[_Raw] = []
+    owners = await touch_owners.touch_owners(session)
     if kind in ("touches", "emails"):
         index = await mail.index_of(session)
-        for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end), index):
+        for rep, row, bucket in mail.counted_sends(await mail.load_rows(session, start, end), index, owners):
             if rep == user_id:
+                credit = owners.credit(rep, row.contact_id, row.deal_id)
                 rows.append(_Raw(at=row.created_at, channel="email", kind=bucket, contact_id=row.contact_id, deal_id=row.deal_id,
-                                 person=_line(row.email_to, 80), subject=_line(row.email_subject)))  # fmt: skip
+                                 person=_line(row.email_to, 80), subject=_line(row.email_subject), why=credit.why, account_owner=credit.account_owner))  # fmt: skip
     if kind in ("touches", "dials"):
-        for call in await calls.load(session, start, end):
+        for call in await calls.load(session, start, end, owners):
             if call.rep_id == user_id:
-                rows.append(_Raw(at=call.at, channel="call", kind="call", contact_id=call.contact_id, deal_id=call.deal_id, outcome=call.disposition or call.outcome))
+                rows.append(_Raw(at=call.at, channel="call", kind="call", contact_id=call.contact_id, deal_id=call.deal_id, outcome=call.disposition or call.outcome, why=call.why, account_owner=call.account_owner))
     if kind in ("touches", "linkedin"):
-        for row in await activity_report.touch_rows(session, start, end, user_id, PLAN_CHANNELS):
+        for row in await activity_report.touch_rows(session, start, end, user_id, PLAN_CHANNELS, owners):
             rows.append(_Raw(at=row.created_at, channel=row.channel, kind="touch", contact_id=row.contact_id, deal_id=row.deal_id,
-                             subject=_line(row.content), outcome=_line(row.call_outcome, 60)))  # fmt: skip
+                             subject=_line(row.content), outcome=_line(row.call_outcome, 60), why=row.why, account_owner=row.account_owner))  # fmt: skip
     return sorted(rows, key=lambda r: r.at, reverse=True)
 
 
@@ -117,7 +124,7 @@ async def page(session: AsyncSession, rows: list[_Raw], *, q: str | None = None,
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else ""
         company = (contact.company_id if contact else None) or (deal.company_id if deal else None)
         account = companies.get(company) or (deal.name if deal else None)
-        lines.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome))
+        lines.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome, account_owner=row.account_owner or None, why=row.why or None))
     needle = (q or "").strip().lower()
     if needle:
         lines = [line for line in lines if needle in f"{line.person or ''} {line.account or ''}".lower()]

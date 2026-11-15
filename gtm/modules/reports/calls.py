@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.modules.prospects import vocabulary as _prospect_vocabulary  # noqa: F401  (registers the dispositions)
-from gtm.platform import picklists
+from gtm.modules.accounts import touch_owners
+from gtm.platform import ownership, picklists
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
 
@@ -54,6 +55,10 @@ class Call:
     voicemail: bool
     booked: bool
     known: bool
+    # Why it is (or is not) this rep's, and who owns the account now: the current-owner rule (ownership.touch_owners).
+    why: str = ""
+    account_owner: str = ""
+    done_by: uuid.UUID | None = None  # who made it, before the owner rule decided whose number it is
 
     @property
     def outcome(self) -> str:
@@ -117,8 +122,9 @@ def classify(rows: list, kinds: Dispositions) -> tuple[str | None, bool, bool, b
     return disposition, connected, callback, voicemail, booked, known
 
 
-async def load(session: AsyncSession, start: datetime, end: datetime) -> list[Call]:
-    """Every call made in [start, end) (naive UTC), one per call, credited and classified."""
+async def load(session: AsyncSession, start: datetime, end: datetime, owners: ownership.TouchOwners | None = None) -> list[Call]:
+    """Every call made in [start, end) (naive UTC), one per call, credited and classified. A call counts only for an owner of its
+    account as it is now (Unassigned: rep None); a call on someone else's account counts for nobody and is left out."""
     a = _activities
     rows = (await session.execute(
         select(a, _deals.c.assigned_to_id.label("deal_owner"), _contacts.c.assigned_to_id.label("contact_owner"))
@@ -129,6 +135,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> list[Ca
     if not rows:
         return []
     kinds = await dispositions(session)
+    owners = owners or await touch_owners.touch_owners(session)
     users = {(u.name or "").strip().lower(): u.id for u in (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)))).all() if u.name}
     grouped: dict[str, list] = defaultdict(list)
     for row in rows:
@@ -142,7 +149,10 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> list[Ca
             rep = _agent(agent, users)  # an agent who isn't on the team isn't credited to the owner
         elif rep is None:
             rep = kept.deal_owner or kept.contact_owner
+        credit = owners.credit(rep, kept.contact_id, kept.deal_id)
+        if not credit.counts:
+            continue
         disposition, connected, callback, voicemail, booked, known = classify(group, kinds)
-        calls.append(Call(key=key, rep_id=rep, at=kept.created_at, contact_id=kept.contact_id, deal_id=kept.deal_id, disposition=disposition,
+        calls.append(Call(key=key, rep_id=credit.rep, done_by=rep, why=credit.why, account_owner=credit.account_owner, at=kept.created_at, contact_id=kept.contact_id, deal_id=kept.deal_id, disposition=disposition,
                           connected=connected, callback=callback, voicemail=voicemail, booked=booked, known=known))  # fmt: skip
     return calls

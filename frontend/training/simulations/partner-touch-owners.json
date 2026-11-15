@@ -1,0 +1,31 @@
+{
+  "id": "partner-touch-owners",
+  "title": "Partner touches count on your accounts",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.24-touchowner",
+  "version": "v5.24-touchowner",
+  "duration_min": 1,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/sequences"
+  ],
+  "summary": "In Partnerships, touches count for the partner AE or SDR of the account today.",
+  "learned": [
+    "Whose touches count in Partnerships",
+    "What Unassigned means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/sequences",
+      "text": "In Partnerships, your touches count on the partner accounts where you are the partner AE or SDR today. Touches on accounts nobody owns show as Unassigned, and past periods follow today's partner owners.",
+      "action": "next"
+    }
+  ]
+}

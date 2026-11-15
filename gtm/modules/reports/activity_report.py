@@ -14,6 +14,7 @@ from __future__ import annotations
 import uuid
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import String, Text, and_, column, func, or_, select, table
@@ -27,6 +28,8 @@ from gtm.modules.reports import settings as report_settings
 from gtm.modules.reports.calls import Call
 from gtm.modules.reports.periods import Period
 from gtm.modules.reports.schemas import ActivityGoal, ActivityReport, ActivityRow, ActivityTotals, ReportPeriod
+from gtm.modules.accounts import touch_owners
+from gtm.platform import ownership
 from gtm.platform.identity import UserRecord
 
 REP_ROLES = ("sdr", "ae")
@@ -78,6 +81,18 @@ async def people(session: AsyncSession) -> list[UserRecord]:
 HAND_LOGGED = ("linkedin", "whatsapp", "imessage", "video_pitch")
 
 
+class TouchRow(NamedTuple):
+    id: uuid.UUID
+    channel: str
+    created_at: datetime
+    contact_id: uuid.UUID | None
+    deal_id: uuid.UUID | None
+    content: str | None
+    call_outcome: str | None
+    why: str
+    account_owner: str
+
+
 def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")):
     """(channel, where) for the LinkedIn and WhatsApp touches a rep logged in [start, end): the one rule ``touches`` counts and ``touch_rows`` lists."""
     a = _activities
@@ -85,21 +100,33 @@ def social_filter(start: datetime, end: datetime, channels: tuple[str, ...] = ("
     return channel, and_(channel.in_(channels), a.c.created_by_id.is_not(None), a.c.created_at >= start, a.c.created_at < end)
 
 
-async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp")) -> Counter[tuple[uuid.UUID, str]]:
+async def touches(session: AsyncSession, start: datetime, end: datetime, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None) -> Counter[tuple[uuid.UUID | None, str]]:
+    """What reps logged, counted for an owner of the touch's account as it is now (key None: Unassigned); a touch on someone else's account counts for nobody."""
     a = _activities
     channel, where = social_filter(start, end, channels)
-    rows = (await session.execute(select(a.c.created_by_id, channel.label("channel"), func.count()).where(where).group_by(a.c.created_by_id, channel))).all()
-    return Counter({(rep, kind): n for rep, kind, n in rows})
+    owners = owners or await touch_owners.touch_owners(session)
+    counted: Counter[tuple[uuid.UUID | None, str]] = Counter()
+    for rep, kind, contact_id, deal_id in (await session.execute(select(a.c.created_by_id, channel, a.c.contact_id, a.c.deal_id).where(where))).all():
+        credit = owners.credit(rep, contact_id, deal_id)
+        if credit.counts:
+            counted[(credit.rep, kind)] += 1
+    return counted
 
 
-async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID, channels: tuple[str, ...] = ("linkedin", "whatsapp")) -> list:
-    """The touches ``touches`` counts for one rep, newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome)."""
+async def touch_rows(session: AsyncSession, start: datetime, end: datetime, rep: uuid.UUID | None, channels: tuple[str, ...] = ("linkedin", "whatsapp"), owners: ownership.TouchOwners | None = None) -> list:
+    """The touches ``touches`` counts for one rep (None: Unassigned), newest first: (id, channel, created_at, contact_id, deal_id, content, call_outcome, why, account_owner)."""
     a = _activities
     channel, where = social_filter(start, end, channels)
-    return list((await session.execute(
-        select(a.c.id, channel.label("channel"), a.c.created_at, a.c.contact_id, a.c.deal_id, a.c.content, a.c.call_outcome)
-        .where(where, a.c.created_by_id == rep).order_by(a.c.created_at.desc())
-    )).all())  # fmt: skip
+    owners = owners or await touch_owners.touch_owners(session)
+    out = []
+    for row in (await session.execute(
+        select(a.c.id, channel.label("channel"), a.c.created_at, a.c.contact_id, a.c.deal_id, a.c.content, a.c.call_outcome, a.c.created_by_id)
+        .where(where).order_by(a.c.created_at.desc())
+    )).all():  # fmt: skip
+        credit = owners.credit(row.created_by_id, row.contact_id, row.deal_id)
+        if credit.counts and credit.rep == rep:
+            out.append(TouchRow(*row[:7], credit.why, credit.account_owner))
+    return out
 
 
 def first_bookings(calls: list[Call]) -> dict[str, Call]:
