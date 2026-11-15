@@ -301,17 +301,18 @@ async def test_the_two_alert_rules_ship_off_and_follow_the_chain(db_session, api
     assert (admin_id, "first") in late and (head, "first") not in late
 
 
-async def test_creating_and_editing_events_is_a_capability_for_marketing_and_sales_and_settings_stay_with_sourcing(api, db_session):
+async def test_creating_and_editing_events_is_a_capability_for_marketing_and_settings_stay_with_sourcing(api, db_session):
     marketing, ae = await make_user(db_session, role="marketing"), await make_user(db_session, role="ae")
     body = {"name": "Roundtable", "type": "roundtable", "city": "Austin"}
     created = await api.post("/api/v2/events", json=body, headers=bearer(token_for(marketing, role="marketing")))
     assert created.status_code == 201 and created.json()["items"][0]["status"] == "Proposed"
     from gtm.platform.identity import CAPABILITY_DEFAULTS
 
-    assert {role for role, caps in CAPABILITY_DEFAULTS.items() if caps["manage_events"]} == {"ae", "sdr", "marketing", "marketing_head"}
+    assert {role for role, caps in CAPABILITY_DEFAULTS.items() if caps["manage_events"]} == {"marketing", "marketing_head"}  # AEs and SDRs read events but do not edit them
     assert not CAPABILITY_DEFAULTS["ae"]["manage_sourcing"]  # and sales users did not get sourcing setup to do it
     event_id = created.json()["items"][0]["id"]
-    assert (await api.patch(f"/api/v2/events/{event_id}", json={"city": "Dallas"}, headers=bearer(token_for(ae, role="ae")))).status_code == 200
+    assert (await api.patch(f"/api/v2/events/{event_id}", json={"city": "Dallas"}, headers=bearer(token_for(ae, role="ae")))).status_code == 403  # an AE reads but does not edit
+    assert (await api.get(f"/api/v2/events/{event_id}/detail", headers=bearer(token_for(ae, role="ae")))).status_code == 200
     assert (await api.delete(f"/api/v2/events/{event_id}", headers=bearer(token_for(marketing, role="marketing")))).status_code == 403  # deleting stays with sourcing setup
     assert (await api.put("/api/v2/events/config", json={"tasks_enabled": True}, headers=bearer(token_for(marketing, role="marketing")))).status_code == 403
     assert (await api.put("/api/v2/events/settings", json={"weekly_enabled": True}, headers=bearer(token_for(marketing, role="marketing")))).status_code == 403
