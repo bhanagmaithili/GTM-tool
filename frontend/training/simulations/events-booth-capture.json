@@ -1,0 +1,48 @@
+{
+  "id": "events-booth-capture",
+  "title": "Capturing a booth conversation on your phone",
+  "routes": [
+    "/events/during"
+  ],
+  "summary": "Open Events at the event, pick the event, type the person, company, hot, warm or cold and a note. It saves as an event lead and finds the account if we have it.",
+  "learned": [
+    "Capture a lead on a phone",
+    "See who the lead goes to"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/during",
+      "target": "event-capture",
+      "text": "On your phone, open At the event. It picks the event on today. Type the person and company, choose Hot, Warm or Cold, and add a note. Save lead.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events/during",
+      "target": "event-rating",
+      "text": "Rate every conversation. Talk to and scan everyone; the CRM sorts them out afterwards. Saving never creates an account, a person or a deal; if the company is already an account it is matched, and an open deal is only linked.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/events/during",
+      "target": "event-guests",
+      "text": "The Expected guests tab is for the booth captain: who is coming, their host, the time and the gift to have ready.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "5"
+  ],
+  "release": "v5.01-event-day",
+  "version": "v5.01-event-day",
+  "duration_min": 2,
+  "sandbox": "events_during_v1"
+}

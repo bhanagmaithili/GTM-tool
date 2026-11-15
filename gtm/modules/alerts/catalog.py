@@ -52,6 +52,20 @@ RULES: list[RuleDef] = [
             " aren't, since an approver imported them, and only leads from the last week count when the rule is switched on.",
             "The lead approvers named in Settings → Lead routing (with nobody named there, whoever has \"Approve inbound leads\"), and the people below.",
             [SettingField("after_hours", "Tell them after", "number", 1, unit="hours", min=0, max=72), _people("notify", "Also tell")]),
+    RuleDef("approval_waiting", "An event approval is waiting",
+            "An event approval (qualification, commercial, finance or a small request like booth, shipping, gifts or travel) that the person whose turn it is hasn't answered"
+            " this long after it was asked, or after it came back to them. Each one is told once. Off until switched on.",
+            "Whoever's turn it is in the order set in Events settings (any admin when no order is set), and the people below.",
+            [SettingField("after_hours", "Tell them after", "number", 24, unit="hours", min=1, max=336), _people("notify", "Also tell")]),
+    RuleDef("checklist_overdue", "An event checklist item is overdue",
+            "An open event checklist item past its due date. The item's owner hears first; if it stays open the first escalation hears, and later the last. Each is told once per item."
+            " Who is in each step is yours to choose; nobody is named by default. Off until switched on.",
+            "The item's owner, then the people below as the days pass.",
+            [SettingField("owner_after_days", "Tell the owner after", "number", 1, unit="days overdue", min=0, max=60),
+             SettingField("first_after_days", "Then tell", "number", 3, unit="days overdue", min=1, max=90), _people("first_notify", "Marketing items: first escalation", "For a marketing-owned item."),
+             SettingField("last_after_days", "Finally tell", "number", 7, unit="days overdue", min=1, max=180), _people("last_notify", "Marketing items: last escalation", "For example whoever runs the day review."),
+             _people("sales_first_notify", "Sales items: first escalation", "For a sales-owned item (account outreach, meeting confirmation, hot-lead follow-up)."),
+             _people("sales_last_notify", "Sales items: last escalation")]),
     RuleDef("first_meeting_unmarked", "A first meeting isn't marked",
             "A held first meeting the AE hasn't marked qualified, not qualified or a no-show. Points depend on it.",
             "The meeting's AE; once the AE's deadline passes, the people below and the meeting's SDR too.",
@@ -98,5 +112,9 @@ RULES: list[RuleDef] = [
             "Only the people below. Checked once a week.",
             [SettingField("weekday", "Check on", "weekday", 0), SettingField("drop_percent", "When down by", "number", 25, unit="%", min=5, max=90),
              _people("notify", "Tell")]),
+    RuleDef("goodies_shortfall", "An event's goodies are short",
+            "An event within the weeks below (four by default) has goodies allocated, and the inventory holds fewer than every upcoming event takes. Told once per event and item.",
+            "The people below and the event's own people.",
+            [SettingField("weeks_before", "Check from", "number", 4, unit="weeks", min=1, max=26), _people("notify", "Tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

@@ -1,0 +1,102 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline",
+      "work_event_leads"
+    ]
+  },
+  "reads": {
+    "/api/v2/events/during/today": [
+      {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "name": "Gainsight Pulse London",
+        "date_start": "2026-12-01",
+        "date_end": "2026-12-03",
+        "location": "London"
+      }
+    ],
+    "/api/v2/events": {
+      "items": [
+        {
+          "id": "30000000-0000-4000-8000-000000000001",
+          "name": "Gainsight Pulse London",
+          "date_start": "2026-12-01"
+        }
+      ],
+      "can_edit": false,
+      "weekly_enabled": false,
+      "schedule_allowed": false,
+      "slot_ready": false,
+      "connected": false
+    },
+    "/api/v2/events/{id}/debrief": {
+      "event_id": "30000000-0000-4000-8000-000000000001",
+      "agent_ready": false,
+      "counts": {
+        "total": 2,
+        "hot": 1,
+        "warm": 1,
+        "cold": 0,
+        "untouched": 2
+      },
+      "leads": [
+        {
+          "lead_id": "30000000-0000-4000-8000-000000000101",
+          "name": "Cy Foe",
+          "company": "Northwind",
+          "title": "Chief Customer Officer",
+          "status": "pending",
+          "rating": "hot",
+          "note": "Wants to see onboarding automation",
+          "next_step": null,
+          "next_step_due": null,
+          "outcome": null,
+          "captured_by": "Ada",
+          "assigned_to": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000201",
+            "name": "Northwind",
+            "owner": "Sam",
+            "open_deal_id": null,
+            "open_deal_name": null,
+            "open_deal_stage": null
+          },
+          "suggestion": null,
+          "suggestion_id": null
+        },
+        {
+          "lead_id": "30000000-0000-4000-8000-000000000102",
+          "name": "Ann Lee",
+          "company": "Contoso",
+          "title": "Chief Customer Officer",
+          "status": "pending",
+          "rating": "warm",
+          "note": "Wants to see onboarding automation",
+          "next_step": null,
+          "next_step_due": null,
+          "outcome": null,
+          "captured_by": "Ada",
+          "assigned_to": null,
+          "account": null,
+          "suggestion": null,
+          "suggestion_id": null
+        }
+      ]
+    },
+    "/api/v2/events/{id}/guests": [
+      {
+        "id": "30000000-0000-4000-8000-000000000301",
+        "person": "Dana Park",
+        "account_name": "Fabrikam",
+        "host": "Ada",
+        "time": "2026-12-01T10:00:00Z",
+        "gift": "Premium bag",
+        "gift_given": false,
+        "attended": null,
+        "lead_id": null
+      }
+    ]
+  }
+}

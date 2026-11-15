@@ -5,23 +5,32 @@
  * OpenAPI spec version: 2
  */
 import type { PersonRef } from './personRef';
+import type { EventRowBoothOptions } from './eventRowBoothOptions';
+import type { EventRowCity } from './eventRowCity';
 import type { EventRowDateEnd } from './eventRowDateEnd';
 import type { EventRowDateStart } from './eventRowDateStart';
 import type { EventRowEditionYear } from './eventRowEditionYear';
+import type { EventRowExpectedCostCents } from './eventRowExpectedCostCents';
 import type { EventRowLastRunError } from './eventRowLastRunError';
 import type { EventRowLastRunStatus } from './eventRowLastRunStatus';
 import type { EventRowLastSweptAt } from './eventRowLastSweptAt';
 import type { EventRowLocation } from './eventRowLocation';
 import type { EventRowNotes } from './eventRowNotes';
+import type { EventRowOrganiser } from './eventRowOrganiser';
+import type { EventRowOwner } from './eventRowOwner';
 import type { EventRowWebsite } from './eventRowWebsite';
 
 export interface EventRow {
   beacon_attending: boolean;
   beacon_people?: PersonRef[];
+  booth_options?: EventRowBoothOptions;
+  city?: EventRowCity;
   confirmed_count?: number;
+  currency?: string;
   date_end?: EventRowDateEnd;
   date_start?: EventRowDateStart;
   edition_year?: EventRowEditionYear;
+  expected_cost_cents?: EventRowExpectedCostCents;
   id: string;
   last_run_error?: EventRowLastRunError;
   last_run_status?: EventRowLastRunStatus;
@@ -29,7 +38,13 @@ export interface EventRow {
   location?: EventRowLocation;
   name: string;
   notes?: EventRowNotes;
+  organiser?: EventRowOrganiser;
+  owner?: EventRowOwner;
+  progress_done?: number;
+  progress_total?: number;
+  status?: string;
   sweeping?: boolean;
+  type?: string;
   unconfirmed_count?: number;
   website?: EventRowWebsite;
 }

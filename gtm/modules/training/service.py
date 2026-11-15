@@ -30,6 +30,8 @@ def personas_of(*, role: str, email: str | None, is_admin: bool = False, partner
         found.add("ae")
     if role == "sdr":
         found.add("sdr")
+    if role in ("marketing", "marketing_head"):
+        found.add("marketing")
     if is_admin or role in ("admin", "superadmin", "ceo"):
         found.add("admin")
     if (email or "").lower() == ANNIE:
