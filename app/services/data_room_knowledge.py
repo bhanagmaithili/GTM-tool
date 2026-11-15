@@ -185,9 +185,9 @@ async def _item_assets(session: AsyncSession, run: Run, item: Any, connections: 
 
 
 async def read_data_room(session: AsyncSession, *, user_id: UUID | None = None) -> dict[str, int]:
-    """Read every Data room item into team knowledge; returns what happened."""
+    """Read every Data room item into team knowledge; returns what happened. Partnerships-only items are left out: team knowledge is Sales'."""
     run = Run()
-    items = (await session.execute(text("SELECT id, category, title, embed_url, description, created_by_id FROM data_room_items ORDER BY created_at"))).all()
+    items = (await session.execute(text("SELECT id, category, title, embed_url, description, created_by_id FROM data_room_items WHERE scope <> 'partner' AND removed_at IS NULL ORDER BY created_at"))).all()
     stored = await dataroom.existing(session)
     seen: set[str] = set()
     whole = True  # every item was read, so whatever wasn't seen has really gone

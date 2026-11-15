@@ -13,6 +13,7 @@ import type { LibraryPageLastSummary } from './libraryPageLastSummary';
 import type { LibraryPageLastSyncAt } from './libraryPageLastSyncAt';
 import type { LibraryPageLastSyncBy } from './libraryPageLastSyncBy';
 import type { LibraryLog } from './libraryLog';
+import type { PartnerFolder } from './partnerFolder';
 import type { LibraryPageReader } from './libraryPageReader';
 import type { LibraryPageTemplatesDoc } from './libraryPageTemplatesDoc';
 import type { LibraryPageTemplatesExportedAt } from './libraryPageTemplatesExportedAt';
@@ -30,6 +31,7 @@ export interface LibraryPage {
   last_sync_by: LibraryPageLastSyncBy;
   log: LibraryLog[];
   master_link: string;
+  partner_folder: PartnerFolder;
   proof_points: ProofRow[];
   reader: LibraryPageReader;
   roi_inputs: number;

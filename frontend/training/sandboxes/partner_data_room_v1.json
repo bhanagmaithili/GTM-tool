@@ -1,0 +1,160 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "manage_sequences"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/library": {
+      "items": [
+        {
+          "id": "13000000-0000-4000-8000-000000000101",
+          "title": "Partner program overview",
+          "url": "https://docs.google.com/presentation/d/1PartnerProgram1/edit",
+          "preview_url": null,
+          "kind": "slides",
+          "thumbnail_url": null,
+          "category": "decks",
+          "description": "How the program works, for a first partner call.",
+          "stages": [],
+          "tags": [],
+          "internal": false,
+          "pinned": true,
+          "scope": "partner",
+          "motion": "M3",
+          "from_drive": true,
+          "uses": 0,
+          "last_used_at": null,
+          "created_by": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "updated_at": "2026-11-10T10:00:00Z"
+        },
+        {
+          "id": "13000000-0000-4000-8000-000000000102",
+          "title": "Referral terms",
+          "url": "https://docs.google.com/document/d/1ReferralTerms1/edit",
+          "preview_url": null,
+          "kind": "doc",
+          "thumbnail_url": null,
+          "category": "documentation",
+          "description": null,
+          "stages": [],
+          "tags": [],
+          "internal": false,
+          "pinned": false,
+          "scope": "partner",
+          "motion": "M5",
+          "from_drive": true,
+          "uses": 0,
+          "last_used_at": null,
+          "created_by": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "updated_at": "2026-11-10T10:00:00Z"
+        },
+        {
+          "id": "13000000-0000-4000-8000-000000000103",
+          "title": "Beacon in two minutes",
+          "url": "https://youtu.be/dQw4w9WgXcQ",
+          "preview_url": null,
+          "kind": "video",
+          "thumbnail_url": null,
+          "category": "videos",
+          "description": "Common to Sales and Partnerships.",
+          "stages": [],
+          "tags": [],
+          "internal": false,
+          "pinned": false,
+          "scope": "shared",
+          "motion": null,
+          "from_drive": false,
+          "uses": 0,
+          "last_used_at": null,
+          "created_by": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "updated_at": "2026-11-10T10:00:00Z"
+        }
+      ],
+      "categories": [
+        {
+          "value": "documentation",
+          "label": "Knowledge pool",
+          "color": "blue",
+          "hint": null,
+          "flags": {},
+          "items": null
+        },
+        {
+          "value": "decks",
+          "label": "Decks",
+          "color": "green",
+          "hint": null,
+          "flags": {},
+          "items": null
+        },
+        {
+          "value": "videos",
+          "label": "Videos",
+          "color": "purple",
+          "hint": null,
+          "flags": {},
+          "items": null
+        },
+        {
+          "value": "demo_recordings",
+          "label": "Demo recordings",
+          "color": "amber",
+          "hint": null,
+          "flags": {},
+          "items": null
+        },
+        {
+          "value": "post_poc_collaterals",
+          "label": "Post-POC collateral",
+          "color": "teal",
+          "hint": null,
+          "flags": {},
+          "items": null
+        }
+      ],
+      "stages": []
+    },
+    "/api/v2/sales-library": {
+      "can_edit": true,
+      "master_link": "https://docs.google.com/spreadsheets/d/1JVLOOLbXgK36Wbmj1qtQ-fqly0skjOzbid3d2V9iVR8",
+      "templates_doc": null,
+      "reader": null,
+      "sync_pending": false,
+      "last_sync_at": null,
+      "last_sync_by": null,
+      "last_summary": {},
+      "last_error": null,
+      "last_checked_at": null,
+      "last_link_check_at": null,
+      "templates_exported_at": null,
+      "items": [],
+      "proof_points": [],
+      "roi_inputs": 0,
+      "broken": [],
+      "broken_proof": [],
+      "log": [],
+      "partner_folder": {
+        "link": null,
+        "reader": null,
+        "sync_pending": false,
+        "synced_at": null,
+        "checked_at": null,
+        "error": null,
+        "summary": {},
+        "items": 0
+      }
+    }
+  }
+}

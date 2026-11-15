@@ -1,0 +1,46 @@
+{
+  "id": "admin-partner-data-room-folder",
+  "title": "Connect the Partnerships Data room folder",
+  "personas": [
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.3"
+  ],
+  "release": "v5.22-p-dataroom",
+  "version": "v5.22-p-dataroom",
+  "duration_min": 1,
+  "sandbox": "partner_data_room_v1",
+  "routes": [
+    "/settings/sales-library"
+  ],
+  "summary": "Paste the Partnerships Drive folder once and its files show in the Data room for partners.",
+  "learned": [
+    "Where the Partnerships folder is set",
+    "How a folder's files are filed",
+    "How to mark an item shared with Sales"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/sales-library",
+      "target": "library-partner-link",
+      "text": "Paste the Partnerships Drive folder here, then Save. Until you do, nothing is read and the Partnerships Data room only has what people add by hand.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "library-partner-link",
+      "text": "Subfolders named like the categories (Decks, Videos) file the items there. A folder or file with M3 or M5 in its name gets that motion. Sync now reads it at once; otherwise it is read every hour.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/partners/data-room",
+      "target": "data-room-page",
+      "text": "To share an item with Sales, edit it and set Who sees it to Both. Existing Sales items stay with Sales until you change them.",
+      "action": "next"
+    }
+  ]
+}

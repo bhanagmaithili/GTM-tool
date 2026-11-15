@@ -38,6 +38,10 @@ describe("workspaces", () => {
     expect(pathIn("partner", "/sequences/2")).toBe("/partners/sequences/2");
     expect(pathIn("partner", "/my-day")).toBe("/partners/my-day");
     expect(pathIn("partner", "/plan")).toBe("/plan");
+    expect(pathIn("partner", "/data-room")).toBe("/partners/data-room");
+    expect(pathIn("sales", "/partners/data-room")).toBe("/data-room");
+    expect(workspaceOfPath("/partners/data-room")).toBe("partner");
+    expect(workspaceOfPath("/data-room")).toBe("sales");
   });
 
   it("sends the bell and Inbox calls for the workspace someone is working in, even from a shared page", () => {

@@ -7,16 +7,17 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from typing import Any
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals import stages as deal_stages
-from gtm.modules.library import links
+from gtm.modules.library import links, scope
 from gtm.modules.library.models import LibraryItemRecord
 from gtm.modules.library.schemas import ItemCreate, ItemFields, Library, LibraryItem, LinkInfo, LibraryStage
 from gtm.modules.library.vocabulary import ENTITY
-from gtm.platform import picklists
+from gtm.platform import picklists, workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -34,7 +35,8 @@ def view(item: Item, people: dict[uuid.UUID, str]) -> LibraryItem:
     return LibraryItem(
         id=item.id, title=item.title, url=item.url, preview_url=link.preview_url, kind=link.kind,
         thumbnail_url=item.thumbnail_url or link.thumbnail_url, category=item.category, description=item.description,
-        stages=list(item.stages or []), tags=list(item.tags or []), internal=item.internal, pinned=item.pinned, uses=item.uses,
+        stages=list(item.stages or []), tags=list(item.tags or []), internal=item.internal, pinned=item.pinned, scope=item.scope, motion=item.motion,
+        from_drive=item.source == "drive", uses=item.uses,
         last_used_at=item.last_used_at, created_by=creator, created_at=item.created_at, updated_at=item.updated_at,
     )  # fmt: skip
 
@@ -46,12 +48,17 @@ async def people(session: AsyncSession, items: Sequence[Item]) -> dict[uuid.UUID
     return {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))}
 
 
+def _visible(session: AsyncSession) -> tuple[Any, ...]:
+    """What the workspace the request works in may see: its own items and the shared ones, never one the Drive sync has dropped."""
+    return (scope.seen_by(Item.scope, session), Item.removed_at.is_(None))
+
+
 async def categories(session: AsyncSession) -> list[PicklistOption]:
     return await picklists.options(session, ENTITY, "category")
 
 
 async def library(session: AsyncSession) -> Library:
-    items = (await session.scalars(select(Item).order_by(Item.created_at, Item.id).limit(MAX_ITEMS))).all()
+    items = (await session.scalars(select(Item).where(*_visible(session)).order_by(Item.created_at, Item.id).limit(MAX_ITEMS))).all()
     pipeline = await deal_stages.load(session)
     names = await people(session, items)
     return Library(
@@ -75,8 +82,10 @@ async def create(session: AsyncSession, actor: Actor, body: ItemCreate) -> Libra
     options = await _checked(session, body.category, body.stages)
     internal = body.internal if body.internal is not None else body.category in picklists.with_flag(options, "internal")
     now = utc_now_naive()
+    # An item starts on the side of the workspace it is added from, unless a motion or a choice says otherwise.
+    side = scope.side_of(body.motion, body.scope or workspace.current(session))
     item = Item(
-        id=uuid.uuid4(), category=body.category, title=body.title, url=body.url, thumbnail_url=body.thumbnail_url,
+        id=uuid.uuid4(), category=body.category, title=body.title, url=body.url, thumbnail_url=body.thumbnail_url, scope=side, motion=body.motion,
         description=body.description or None, stages=list(dict.fromkeys(body.stages or [])), tags=body.tags or [], internal=internal,
         pinned=bool(body.pinned), uses=0, created_by_id=actor.user_id, created_at=now, updated_at=now,
     )  # fmt: skip
@@ -87,7 +96,8 @@ async def create(session: AsyncSession, actor: Actor, body: ItemCreate) -> Libra
 
 async def _item(session: AsyncSession, item_id: uuid.UUID) -> Item:
     item = await session.get(Item, item_id)
-    if item is None:
+    # An item the other workspace owns isn't here, so it can't be edited, counted or removed from this one.
+    if item is None or item.removed_at is not None or not scope.visible_to(item.scope, session):
         raise NotFound("That item isn't in the Data room any more.")
     return item
 
@@ -107,20 +117,24 @@ async def edit(session: AsyncSession, item_id: uuid.UUID, body: ItemFields) -> L
         item.stages = list(dict.fromkeys(body.stages or []))
     if "tags" in sent:
         item.tags = body.tags or []
+    if "motion" in sent:
+        item.motion = body.motion
+    if "scope" in sent or "motion" in sent:
+        item.scope = scope.side_of(item.motion, body.scope if "scope" in sent else item.scope)
     item.updated_at = utc_now_naive()
     await session.commit()
     return view(item, await people(session, [item]))
 
 
 async def remove(session: AsyncSession, item_id: uuid.UUID) -> None:
-    if not (await session.execute(delete(Item).where(Item.id == item_id))).rowcount:
-        raise NotFound("That item isn't in the Data room any more.")
+    item = await _item(session, item_id)
+    await session.delete(item)
     await session.commit()
 
 
 async def used(session: AsyncSession, item_id: uuid.UUID) -> None:
     """Opened or copied: counts toward Most used, and doesn't change when it was last edited."""
-    if not (await session.execute(update(Item).where(Item.id == item_id).values(uses=Item.uses + 1, last_used_at=func.now()))).rowcount:
+    if not (await session.execute(update(Item).where(Item.id == item_id, *_visible(session)).values(uses=Item.uses + 1, last_used_at=func.now()))).rowcount:
         raise NotFound("That item isn't in the Data room any more.")
     await session.commit()
 
@@ -137,7 +151,7 @@ def _like(word: str) -> str:
 
 async def search(session: AsyncSession, *, query: str | None, stage: str | None, for_customer: bool, limit: int) -> list[LibraryItem]:
     """Items matching every word (title, description, tags or category), pinned and most used first."""
-    statement = select(Item)
+    statement = select(Item).where(*_visible(session))
     if for_customer:
         statement = statement.where(Item.internal.is_(False))
     if stage:

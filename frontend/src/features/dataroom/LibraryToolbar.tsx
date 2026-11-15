@@ -16,18 +16,20 @@ export function LibraryToolbar({ view, update, stages, showFilters }: { view: Vi
       <SearchInput
         value={view.q}
         onChange={(q) => update({ q })}
-        placeholder="Search decks, docs, videos and the playbook"
+        placeholder={stages.length ? "Search decks, docs, videos and the playbook" : "Search decks, docs and videos"}
         aria-label="Search the Data room"
         className="w-full sm:w-80"
       />
       {showFilters ? (
         <>
-          <MultiSelect
-            label="Deal stage"
-            options={stages.map((stage) => ({ value: stage.id, label: stage.label }))}
-            value={view.stages}
-            onChange={(next) => update({ stages: next })}
-          />
+          {stages.length ? (
+            <MultiSelect
+              label="Deal stage"
+              options={stages.map((stage) => ({ value: stage.id, label: stage.label }))}
+              value={view.stages}
+              onChange={(next) => update({ stages: next })}
+            />
+          ) : null}
           <Segmented label="Who it can go to" options={AUDIENCES} value={view.audience} onChange={(audience) => update({ audience })} />
           {filtered ? (
             <Button variant="ghost" size="sm" onClick={() => update({ stages: [], audience: "all" })}>

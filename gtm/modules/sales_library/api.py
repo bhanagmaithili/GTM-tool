@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from gtm.modules.sales_library import my_templates, service
-from gtm.modules.sales_library.service import FactsChange, FactsPage, LibraryChange, LibraryPage
+from gtm.modules.sales_library.service import FactsChange, FactsPage, LibraryChange, LibraryPage, PartnerFolderChange
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -26,6 +26,18 @@ async def change_sales_library(body: LibraryChange, session: DbSession, actor: C
 async def sync_sales_library(session: DbSession, actor: CurrentActor) -> LibraryPage:
     """Sync now: the worker reads the sheet within a minute, with your Google access."""
     return await service.request_sync(session, actor, utc_now_naive())
+
+
+@router.put("/sales-library/partner-folder", response_model=LibraryPage)
+async def change_partner_folder(body: PartnerFolderChange, session: DbSession, actor: CurrentActor) -> LibraryPage:
+    """Set the Partnerships Data room folder, or clear it (blank) to turn that sync off. Starts blank."""
+    return await service.change_partner_folder(session, actor, body, utc_now_naive())
+
+
+@router.post("/sales-library/partner-folder/sync", response_model=LibraryPage)
+async def sync_partner_folder(session: DbSession, actor: CurrentActor) -> LibraryPage:
+    """Sync now for the Partnerships folder: the worker reads it within a minute, with your Google access."""
+    return await service.request_partner_folder_sync(session, actor, utc_now_naive())
 
 
 @router.get("/sales-library/my-templates", response_model=my_templates.TemplatesPage)

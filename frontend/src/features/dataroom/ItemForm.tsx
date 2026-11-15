@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useInspectLibraryLink } from "@/shared/api/generated/library/library";
-import type { LibraryItem, LibraryStage, PicklistOption } from "@/shared/api/generated/model";
+import type { ItemFields, LibraryItem, LibraryStage, PicklistOption } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { Button, Dialog, Field, Input, MultiSelect, Select, Switch, Textarea } from "@/shared/ui";
@@ -19,12 +19,16 @@ interface Draft {
   internal: boolean;
   pinned: boolean;
   thumbnail: string;
+  scope: Scope;
+  motion: string;
 }
+
+type Scope = "sales" | "partner" | "shared";
 
 const LINK = /^https?:\/\/\S+\.\S+/i;
 const internalFor = (categories: PicklistOption[], value: string) => Boolean(categories.find((option) => option.value === value)?.flags?.internal);
 
-function initial(item: LibraryItem | null, categories: PicklistOption[], stages: LibraryStage[], fallback: { category: string | null; stages: string[] }): Draft {
+function initial(item: LibraryItem | null, categories: PicklistOption[], stages: LibraryStage[], fallback: { category: string | null; stages: string[] }, workspace: "sales" | "partner"): Draft {
   if (item) {
     // A stage removed from the pipeline since: it can't be picked or seen here, and the server refuses to save it.
     const known = new Set(stages.map((stage) => stage.id));
@@ -38,10 +42,12 @@ function initial(item: LibraryItem | null, categories: PicklistOption[], stages:
       internal: item.internal,
       pinned: item.pinned,
       thumbnail: "",
+      scope: item.scope,
+      motion: item.motion ?? "",
     };
   }
   const category = fallback.category ?? categories[0]?.value ?? "";
-  return { url: "", title: "", category, description: "", stages: fallback.stages, tags: "", internal: internalFor(categories, category), pinned: false, thumbnail: "" };
+  return { url: "", title: "", category, description: "", stages: fallback.stages, tags: "", internal: internalFor(categories, category), pinned: false, thumbnail: "", scope: workspace === "partner" ? "partner" : "sales", motion: "" };
 }
 
 /** Add an item by pasting its link, or edit one. Anyone on the team can, as in the classic Data room. */
@@ -50,6 +56,8 @@ export function ItemForm({
   categories,
   stages,
   fallback,
+  canShare = false,
+  workspace = "sales",
   save,
   onClose,
   onSaved,
@@ -58,11 +66,14 @@ export function ItemForm({
   categories: PicklistOption[];
   stages: LibraryStage[];
   fallback: { category: string | null; stages: string[] };
+  /** Whether to offer Who sees it and Motion: only people who work in Partnerships too. */
+  canShare?: boolean;
+  workspace?: "sales" | "partner";
   save: ReturnType<typeof useLibraryActions>["save"];
   onClose: () => void;
   onSaved?: (item: LibraryItem) => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => initial(item, categories, stages, fallback));
+  const [draft, setDraft] = useState<Draft>(() => initial(item, categories, stages, fallback, workspace));
   const [touched, setTouched] = useState({ category: Boolean(item), internal: Boolean(item) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -88,6 +99,7 @@ export function ItemForm({
         .filter(Boolean),
       internal: draft.internal,
       pinned: draft.pinned,
+      ...(canShare ? { scope: draft.scope, motion: (draft.motion || null) as ItemFields["motion"] } : {}),
       ...(draft.thumbnail.trim() || !item ? { thumbnail_url: draft.thumbnail.trim() || null } : {}),
     };
     try {
@@ -168,6 +180,27 @@ export function ItemForm({
             />
           </div>
         </div>
+        {canShare ? (
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <Field label="Who sees it" hint={draft.motion ? "The motion decides it." : "Both means Sales and Partnerships."}>
+              <Select value={draft.motion ? (["M3", "M5"].includes(draft.motion) ? "partner" : "sales") : draft.scope} disabled={Boolean(draft.motion)} onChange={(event) => patch({ scope: event.target.value as Scope })}>
+                <option value="sales">Sales</option>
+                <option value="partner">Partnerships</option>
+                <option value="shared">Both</option>
+              </Select>
+            </Field>
+            <Field label="Motion" hint="M3 and M5 are for Partnerships.">
+              <Select value={draft.motion} onChange={(event) => patch({ motion: event.target.value })}>
+                <option value="">No motion</option>
+                {["M1", "M2", "M3", "M4", "M5"].map((motion) => (
+                  <option key={motion} value={motion}>
+                    {motion}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        ) : null}
         <Field label="What it's for" hint="When to use it, and who it's for." error={errors.description}>
           <Textarea value={draft.description} onChange={(event) => patch({ description: event.target.value })} rows={2} />
         </Field>

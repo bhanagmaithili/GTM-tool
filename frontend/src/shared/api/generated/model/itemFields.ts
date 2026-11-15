@@ -7,7 +7,9 @@
 import type { ItemFieldsCategory } from './itemFieldsCategory';
 import type { ItemFieldsDescription } from './itemFieldsDescription';
 import type { ItemFieldsInternal } from './itemFieldsInternal';
+import type { ItemFieldsMotion } from './itemFieldsMotion';
 import type { ItemFieldsPinned } from './itemFieldsPinned';
+import type { ItemFieldsScope } from './itemFieldsScope';
 import type { ItemFieldsStages } from './itemFieldsStages';
 import type { ItemFieldsTags } from './itemFieldsTags';
 import type { ItemFieldsThumbnailUrl } from './itemFieldsThumbnailUrl';
@@ -21,7 +23,11 @@ export interface ItemFields {
   category?: ItemFieldsCategory;
   description?: ItemFieldsDescription;
   internal?: ItemFieldsInternal;
+  /** Send null to clear it. */
+  motion?: ItemFieldsMotion;
   pinned?: ItemFieldsPinned;
+  /** Who sees it. A motion, when set, decides the side instead. */
+  scope?: ItemFieldsScope;
   stages?: ItemFieldsStages;
   tags?: ItemFieldsTags;
   thumbnail_url?: ItemFieldsThumbnailUrl;
