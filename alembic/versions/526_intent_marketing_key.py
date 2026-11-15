@@ -1,7 +1,7 @@
 """Marketing engagement signals: one row per sender event_id (M3, 15 Nov 2026).
 
-Revision ID: 524
-Revises: 520
+Revision ID: 526
+Revises: 525
 Create Date: 2026-11-15
 
 Adds a partial unique index so a retried marketing event is stored once. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Adds a partial unique index so a retried marketing event is stored once. The num
 import sqlalchemy as sa
 from alembic import op
 
-revision = "524"
-down_revision = "520"
+revision = "526"
+down_revision = "525"
 branch_labels = None
 depends_on = None
 
