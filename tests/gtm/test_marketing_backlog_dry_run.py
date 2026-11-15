@@ -64,7 +64,7 @@ def test_the_summary_counts_by_verdict_reason_sdr_and_channel(tmp_path):
     if tool.write_xlsx(rows, summary, str(tmp_path / "out.xlsx")):
         from openpyxl import load_workbook
 
-        assert load_workbook(tmp_path / "out.xlsx").sheetnames == ["Summary", "Assigned", "Unassigned"]
+        assert load_workbook(tmp_path / "out.xlsx").sheetnames == ["Summary", "Assigned", "Shared (ownership rule)", "Unassigned"]
 
 
 async def test_collect_reads_the_cohort_and_judges_each_prospect_as_their_sdr(db_session):
@@ -77,11 +77,22 @@ async def test_collect_reads_the_cohort_and_judges_each_prospect_as_their_sdr(db
     touched = await make_account(db_session, name="Touched", lead_origin="marketing", marketing_added_at=added, sdr_id=sdr)
     await add_activity(db_session, type="email", contact_id=await make_prospect(db_session, touched, lead_origin="marketing"), created_at=added + timedelta(hours=1))
     await make_account(db_session, name="Sales Only")
+    ae = await make_user(db_session, role="ae", name="Alex AE")
+    shared = await make_account(db_session, name="Shared Co", assigned_to_id=ae, marketing_shared_at=added, marketing_added_at=added, marketing_sdr_id=sdr)
+    await make_prospect(db_session, shared, lead_origin="marketing", email="s@shared.example")
+    await make_prospect(db_session, shared, first_name="Sales", last_name="Person")
+    await add_activity(db_session, type="call", contact_id=person, created_at=added - timedelta(days=5))
+    await add_activity(db_session, type="email", contact_id=person, created_at=added - timedelta(days=2), source="gmail_sync")
 
     rows = await tool.collect(db_session, 30)
 
     by_account = {r.account: r for r in rows}
-    assert set(by_account) == {"Waiting", "Loose"}
+    assert set(by_account) == {"Waiting", "Loose", "Shared Co"}
+    assert (by_account["Shared Co"].section, by_account["Shared Co"].account_owner_ae, by_account["Shared Co"].marketing_sdr) == (tool.SHARED, "Alex AE", "Sam SDR")
+    assert len([r for r in rows if r.account == "Shared Co"]) == 1  # only its marketing prospect
+    waiting_row = by_account["Waiting"]
+    assert waiting_row.touches_before_added.startswith("call 1") and waiting_row.touches_before_added.count("email 1") == 1 and waiting_row.emails_filed_by_sync == 1
+    assert waiting_row.sender_mailbox == "none connected"
     assert (by_account["Waiting"].prospect, by_account["Waiting"].sdr_or_owner, by_account["Waiting"].first_touch, by_account["Waiting"].verdict) == ("Wes Wait", "Sam SDR", "none", tool.OK)
     assert (by_account["Loose"].verdict, by_account["Loose"].sdr_or_owner) == (tool.NEEDS_SDR, tool.UNASSIGNED)
     assert person
@@ -92,3 +103,58 @@ def test_compare_reports_accounts_missing_on_either_side():
     assert tool.compare(rows, ["dojo ", "Medallia"])["matches"]
     found = tool.compare(rows, ["Dojo", "Gainsight"])
     assert (found["matches"], found["only_in_tool"], found["only_in_xlsx"]) == (False, ["Medallia"], ["Gainsight"])
+
+
+def _touch(company, kind, days, source=None):
+    return company, kind, NOW - timedelta(days=days), source
+
+
+def test_touch_evidence_counts_before_and_after_added_and_synced_mail_and_the_mailbox():
+    lead = _lead(sdr=uuid.uuid4(), name="Dojo")
+    lead.added_at = NOW - timedelta(days=10)
+    proof = tool.evidence_of([_touch(lead.id, "call", 20), _touch(lead.id, "call", 15), _touch(lead.id, "email", 3, "gmail_sync"), _touch(uuid.uuid4(), "call", 1)], {lead.id: lead.added_at})
+    ana = tool.Person(uuid.uuid4(), lead.id, "Ana")
+    [row] = tool.build_rows([lead], {}, {lead.id: [ana]}, {ana.id: _check(ana, True)}, {lead.sdr_id: "Sam"}, evidence=proof, mailboxes={lead.sdr_id: "none connected"})
+    assert row.touches_before_added.startswith("call 2 (latest") and row.touches_after_added.startswith("email 1") and (row.emails_filed_by_sync, row.sender_mailbox) == (1, "none connected")
+    assert tool.mailbox_state(None) == "none connected" and tool.mailbox_state(SimpleNamespace(is_active=True, last_error="x", last_sync_epoch=1)) == "connected, sync error"
+    assert tool.mailbox_state(SimpleNamespace(is_active=True, last_error=None, last_sync_epoch=1_700_000_000)).startswith("connected, syncing, last sync 2023")
+    assert tool.summarise([row])["accounts_with_touch_before_added"] == 1
+
+
+def test_the_qualifier_payload_lists_domains_and_sets_the_rest_apart_and_verdicts_merge_into_rows(tmp_path):
+    sdr = uuid.uuid4()
+    with_domain, without = _lead(sdr=sdr, name="Dojo"), _lead(sdr=sdr, name="Nodomain")
+    ana = tool.Person(uuid.uuid4(), with_domain.id, "Ana", title="VP CS")
+    verdicts = tmp_path / "v.json"
+    verdicts.write_text('{"accounts": [{"domain": "https://www.Dojo.example/", "verdict": "target", "reason": "fits", "tier": "A"}], "others": []}')
+    rows = tool.build_rows([with_domain, without], {with_domain.id: "dojo.example"}, {with_domain.id: [ana]}, {ana.id: _check(ana, True)}, {sdr: "Sam"}, studio=tool.read_verdicts(str(verdicts)))
+
+    payload = tool.qualifier_payload(rows)
+
+    assert payload["run_type"] == "qualify" and [a["domain"] for a in payload["accounts"]] == ["dojo.example"]
+    assert payload["accounts"][0]["signals"] == ["origin: marketing", "channel: google_ads", "title: VP CS"]
+    assert [c["company_name"] for c in payload["cannot_be_qualified"]] == ["Nodomain"]
+    assert (rows[0].studio_verdict, rows[0].studio_tier, rows[1].studio_verdict) == ("Target", "A", "")
+    assert tool.summarise(rows)["studio_by_enrol"] == {"Target / ok": 1, "not qualified / no prospect on the account": 1}
+    csv_path = tmp_path / "v.csv"
+    csv_path.write_text("domain,verdict,reason,tier\ndojo.example,Non-target,no,\n")
+    assert tool.read_verdicts(str(csv_path))["dojo.example"]["verdict"] == "Non-target"
+
+
+def test_shared_accounts_have_their_own_section_with_owner_marketing_pair_and_the_rules_verdict(tmp_path):
+    ae, msdr, mae = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    shared = _lead(sdr=msdr, owner=mae, shared=True, name="Medallia")
+    plain = _lead(sdr=msdr, name="Dojo")
+    ana, bo = tool.Person(uuid.uuid4(), shared.id, "Ana"), tool.Person(uuid.uuid4(), plain.id, "Bo")
+    held = _check(ana, False, "Only their AE or SDR, or an admin, can add them.", ["x"])
+    rows = tool.build_rows([shared, plain], {}, {shared.id: [ana], plain.id: [bo]}, {ana.id: held, bo.id: _check(bo, True)}, {ae: "Alex AE", msdr: "Sam", mae: "Mia"}, account_owners={shared.id: ae})
+    by = {r.account: r for r in rows}
+    assert by["Medallia"].section == tool.SHARED and by["Dojo"].section == "Assigned"
+    assert (by["Medallia"].account_owner_ae, by["Medallia"].marketing_sdr, by["Medallia"].marketing_ae, by["Medallia"].verdict, by["Medallia"].reason) == ("Alex AE", "Sam", "Mia", "held", held.reason)
+    summary = tool.summarise(rows)
+    assert summary["accounts_by_section"] == {"Assigned": 1, tool.SHARED: 1}
+    tool.write_csv(rows, str(tmp_path / "o.csv"))
+    if tool.write_xlsx(rows, summary, str(tmp_path / "o.xlsx")):
+        from openpyxl import load_workbook
+
+        assert load_workbook(tmp_path / "o.xlsx").sheetnames == ["Summary", "Assigned", "Shared (ownership rule)", "Unassigned"]
