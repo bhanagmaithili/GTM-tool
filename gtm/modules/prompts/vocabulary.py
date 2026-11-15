@@ -9,7 +9,13 @@ EMAIL_REPLY = "email_reply"
 LINKEDIN_CONNECT = "linkedin_connect"
 LINKEDIN_MESSAGE = "linkedin_message"
 SIGNAL_TOUCH = "signal_touch"
+EMAIL_INBOUND = "email_inbound"
+LINKEDIN_INBOUND = "linkedin_inbound"
 FEEDBACK_READ = "feedback_read"
+
+# Text for someone who came in as a lead (a reply to their interest, not a cold touch). These stay OFF until someone saves them in Settings → Prompts
+# (replies and later follow-ups keep their own prompts; a saved row is what turns one on; Reset to how it started turns it off again): until then the usual key for the channel is used.
+INBOUND_OF = {EMAIL_NEW: EMAIL_INBOUND, LINKEDIN_CONNECT: LINKEDIN_INBOUND, LINKEDIN_MESSAGE: LINKEDIN_INBOUND}
 
 MAX_SAMPLES = 5
 MAX_INSTRUCTIONS = 4000
@@ -55,6 +61,22 @@ PROMPTS: dict[str, PromptInfo] = {
         "Signal touch",
         "An extra touch when something's just happened: a new role, a post, a hiring push.",
         "Under 60 words. Open with what just happened, in a natural way, and don't overplay it. Link it to why it might matter to them, then one easy question.",
+    ),
+    EMAIL_INBOUND: PromptInfo(
+        "Email, inbound lead",
+        "Used instead of the new-thread email prompt for someone who came to Beacon themselves (a form, an event, content they asked for). Off until saved here.",
+        "This person came to Beacon; this is a reply to their interest, not a cold touch. Open by naming what they did in plain words, taken only from the lead context (the form they filled, "
+        "the event and what was discussed, the content they asked for). Never invent a detail that is not in the context; if the context is thin, say only that they got in touch. "
+        "Do not introduce Beacon at length and do not pitch. One short line on why Beacon may be relevant to their role, then one clear ask: two possible times for a 30-minute walkthrough, "
+        "or one question about their implementation or onboarding work. Email under 90 words. For an event lead, mention the event by name and, if the notes hold a topic from the conversation, "
+        "that topic. The sender is the assigned rep; never name an executive as the owner of the next step.",
+    ),
+    LINKEDIN_INBOUND: PromptInfo(
+        "LinkedIn, inbound lead",
+        "Used instead of the LinkedIn note and message prompts for someone who came to Beacon themselves. Off until saved here.",
+        "This person came to Beacon; this is a reply to their interest, not a cold touch. Name what they did in plain words, taken only from the lead context, and never invent a detail that is not "
+        "there; if the context is thin, say only that they got in touch. No pitch. One clear ask: a time for a 30-minute walkthrough, or one question about their implementation or onboarding work. "
+        "Under 50 words (a connection note stays under 200 characters). For an event lead, mention the event by name. The sender is the assigned rep; never name an executive as the owner of the next step.",
     ),
     FEEDBACK_READ: PromptInfo(
         "Reading feedback",

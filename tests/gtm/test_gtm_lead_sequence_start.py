@@ -204,6 +204,27 @@ async def test_the_inbound_block_carries_event_topic_and_asked_content_but_no_co
     assert block["details"] == {"topic": "onboarding automation", "content_asked": "the ROI guide"}
 
 
+async def test_the_inbound_prompt_is_used_only_for_a_lead_person_and_only_once_saved(api, db_session):
+    from gtm.modules.outreach import drafter
+    from gtm.modules.prompts.models import PromptRecord
+    from gtm.modules.prompts.vocabulary import EMAIL_INBOUND, EMAIL_NEW, EMAIL_REPLY, LINKEDIN_INBOUND, LINKEDIN_MESSAGE
+
+    lead, sdr, cfg, account, _ = await _world(api, db_session)
+    await sequence_start.start(db_session, lead, sdr, cfg, NOW)
+    person = lead.prospect_id
+    other = await make_prospect(db_session, account, email="y@northwind.example")
+    assert await drafter.resolve_key(db_session, EMAIL_NEW, person) == EMAIL_NEW  # nobody has saved it: off
+    db_session.add(PromptRecord(key=EMAIL_INBOUND, instructions="Reply to their interest."))
+    await db_session.flush()
+    assert await drafter.resolve_key(db_session, EMAIL_NEW, person) == EMAIL_INBOUND
+    assert await drafter.resolve_key(db_session, EMAIL_NEW, other) == EMAIL_NEW  # not a lead person
+    assert await drafter.resolve_key(db_session, EMAIL_REPLY, person) == EMAIL_REPLY  # replies keep their own prompt
+    assert await drafter.resolve_key(db_session, LINKEDIN_MESSAGE, person) == LINKEDIN_MESSAGE  # that one is still off
+    db_session.add(PromptRecord(key=LINKEDIN_INBOUND, instructions="x"))
+    await db_session.flush()
+    assert await drafter.resolve_key(db_session, LINKEDIN_MESSAGE, person) == LINKEDIN_INBOUND
+
+
 async def test_settle_with_the_switch_off_adds_no_prospect(api, db_session):
     lead, sdr, cfg, account, _ = await _world(api, db_session)
     cfg.sequence_on = False
