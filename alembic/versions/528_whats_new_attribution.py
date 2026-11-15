@@ -1,7 +1,7 @@
 """What's new: Lead attribution card on the Marketing dashboard (15 Nov, marketing M2).
 
-Revision ID: 522
-Revises: 521
+Revision ID: 528
+Revises: 527
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. Number and parent from CRM Agent/Build.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "522"
-down_revision = "521"
+revision = "528"
+down_revision = "527"
 branch_labels = None
 depends_on = None
 
