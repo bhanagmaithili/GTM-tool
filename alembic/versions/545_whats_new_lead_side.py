@@ -1,7 +1,7 @@
 """What's new: marketing leads have a side (Sales or Partnership) and a motion; partnership leads get their own inbox (15 Nov).
 
-Revision ID: 542
-Revises: 541
+Revision ID: 545
+Revises: 544
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "542"
-down_revision = "541"
+revision = "545"
+down_revision = "544"
 branch_labels = None
 depends_on = None
 
