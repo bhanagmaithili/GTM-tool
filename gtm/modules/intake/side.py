@@ -60,7 +60,11 @@ def parse(item: dict[str, Any] | None) -> dict[str, Any] | None:
         return None
     side = (_text(item.get("side")) or "").lower()
     motion = (_text(item.get("motion")) or "").upper() or None
-    if side == "sales" and motion in SALES_MOTIONS or side == "partnership" and motion in PARTNER_MOTIONS:
+    if motion not in SALES_MOTIONS + PARTNER_MOTIONS:
+        motion = None  # outside M1-M5 (Studio saw "Out"): read as no motion; the side stays and a person or the default fills it
+    if side == "sales" and motion is None:  # a partnership with no motion stays "unclear": M3 or M5 is a person's call
+        pass
+    elif side == "sales" and motion in SALES_MOTIONS or side == "partnership" and motion in PARTNER_MOTIONS:
         pass
     else:
         side, motion = "unclear", None
