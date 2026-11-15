@@ -11,7 +11,7 @@ from sqlalchemy import func, or_, select
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intake import keys
-from gtm.modules.intent import alerts, marketing, schedule
+from gtm.modules.intent import alerts, marketing, schedule, watchlist
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
 from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
@@ -133,3 +133,10 @@ async def list_marketing_signals(
     if since:
         query = query.where(s.created_at >= datetime(since.year, since.month, since.day))
     return [marketing.view(row) for row in (await session.scalars(query)).all()]
+
+
+@router.get("/partner-preview")
+async def partner_intent_preview(session: DbSession, actor: CurrentActor) -> list[dict[str, str | None]]:
+    """Dry run for switching partner intent on: which Partnerships accounts would be checked, in which segment, and which rows move out of Sales. Writes nothing."""
+    _require_set_up(actor)
+    return await watchlist.partner_preview(session, utc_now_naive())

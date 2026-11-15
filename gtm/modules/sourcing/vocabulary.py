@@ -46,7 +46,7 @@ PARTNER_SLOT = "partner.research"
 ACTIVE_RUN_STATES: tuple[str, ...] = ("queued", "running")
 
 # How long a run has to post its result before it's marked no_result (spec 29.2). Prospecting's is per 10 accounts. Settings can change each.
-DEFAULT_MAX_RUN_MINUTES: dict[str, int] = {"deal_cycle": 30, "prospecting": 10, "sourcing.research": 180, "partner.research": 180, "intent.tracking": 180, "events.participation": 120}
+DEFAULT_MAX_RUN_MINUTES: dict[str, int] = {"deal_cycle": 30, "prospecting": 10, "sourcing.research": 180, "partner.research": 180, "intent.tracking": 180, "partner.intent": 180, "events.participation": 120}
 DEFAULT_AGENT_MAX_RUN_MINUTES = 30
 # After a webhook doesn't answer 200 (spec 29.1). After these, it's failed_to_start.
 START_RETRY_SECONDS: tuple[int, ...] = (30, 120, 600)

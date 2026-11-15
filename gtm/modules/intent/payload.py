@@ -19,7 +19,7 @@ from gtm.modules.events.brief import for_companies as events_for_companies
 from gtm.modules.intent.models import IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.people import key_people
 from gtm.modules.intent.schedule import settings_of
-from gtm.modules.intent.vocabulary import MQL_STAGE, PREVIOUS_SIGNALS, SIGNALS_PER_ITEM
+from gtm.modules.intent.vocabulary import MARKETING_NOTES, MQL_STAGE, PARTNER_SLOT, PREVIOUS_SIGNALS, SIGNALS_PER_ITEM
 from gtm.modules.sourcing import past_context
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
@@ -50,6 +50,23 @@ def _marketing_fields(signal: IntentSignalRecord) -> dict[str, Any]:
     return {"strength": signal.strength, "campaign": info.get("campaign"), "asset": info.get("asset"), "workspace": info.get("workspace")}
 
 
+def _with_notes(context: dict[str, Any] | None, lines: list[str]) -> dict[str, Any] | None:
+    return context if not lines else {**(context or {}), "notes": [*((context or {}).get("notes") or []), *lines]}
+
+
+def marketing_notes(signals: list[IntentSignalRecord], since: datetime | None) -> list[str]:
+    """Marketing engagement as plain lines for a workflow that doesn't read external_signals (the partner one reads past_context.notes). Newest first."""
+    lines = []
+    for signal in signals:
+        if signal.source != "marketing" or (since is not None and signal.created_at <= since):
+            continue
+        info = (signal.extra or {}).get("marketing") or {}
+        what = (signal.type or "engagement").replace("_", " ")
+        named = " ".join(part for part in (f"'{info['asset']}'" if info.get("asset") else "", f"(campaign {info['campaign']})" if info.get("campaign") else "") if part)
+        lines.append(f"Marketing: {what} {named}, {signal.strength or 'medium'}, {signal.date or ''}".replace(" ,", ",").strip(", "))
+    return lines[:MARKETING_NOTES]
+
+
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
     request = run.request or {}
     ids = [uuid.UUID(value) for value in request.get("watch_ids", [])]
@@ -74,6 +91,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     notes = await stage_notes.for_agents(session, company_ids)
     rep_notes = await pause_notes.rep_notes(session, company_ids)
 
+    notes_on = run.job_slot == PARTNER_SLOT and bool(settings_of(await load_settings(session)).get("marketing_signals_enabled"))
     items = []
     for row in rows:
         deal = deals.get(row.deal_id) if row.deal_id else None
@@ -93,7 +111,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "motion_fit": deal.motion_fit if deal and deal.stage == MQL_STAGE else None,
             "owner": {"ae": ae.name if ae else None, "sdr": sdr.name if sdr else None, "ae_active": bool(ae and ae.is_active), "sdr_active": bool(sdr and sdr.is_active)},
             "last_checked_at": f"{row.last_checked_at.isoformat()}Z" if row.last_checked_at else None,
-            "previous_intent_score": latest_score.get(row.domain, row.last_score), "previous_signals": previous, "past_context": contexts.get(row.company_id),
+            "previous_intent_score": latest_score.get(row.domain, row.last_score), "previous_signals": previous, "past_context": _with_notes(contexts.get(row.company_id), marketing_notes(own, row.last_checked_at) if notes_on else []),
             "recotap": {"stage": seen.stage, "score": seen.score} if seen else None, "contacts": [person.for_studio() for person in people.get(row.company_id, [])], "external_signals": external, "events": events.get(row.company_id, []),
             "stage_notes": notes.get(row.company_id, []),
             "rep_notes": rep_notes.get(row.company_id, []),
