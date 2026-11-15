@@ -1,0 +1,15 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "partner_workspace"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {}
+}

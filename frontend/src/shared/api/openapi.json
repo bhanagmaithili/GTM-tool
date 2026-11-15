@@ -78868,7 +78868,7 @@
     },
     "/api/v2/library/items": {
       "post": {
-        "description": "Add an item. Anyone on the team can, as in the classic Data room; the person who added it is recorded.",
+        "description": "Add an item. Anyone on the team can in Sales, as in the classic Data room; in Partnerships admins only. The person who added it is recorded.",
         "operationId": "create_library_item",
         "requestBody": {
           "content": {

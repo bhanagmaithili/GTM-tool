@@ -114,20 +114,68 @@ async def test_search_and_the_assistants_read_keep_to_the_workspace(api, db_sess
         workspace.scope(db_session, "sales")
 
 
+async def _admin(session):
+    admin = await make_user(session, role="admin", name="Ann Admin")
+    return token_for(admin, "admin")
+
+
 async def test_a_new_item_starts_on_the_side_it_is_added_from_and_a_motion_overrides(api, db_session):
-    pat, sal = await _people(db_session)
+    _pat, sal = await _people(db_session)
+    adm = await _admin(db_session)
     body = {"title": "Channel deck", "url": "https://docs.google.com/presentation/d/1ChannelDeck1/edit", "category": "decks"}
-    from_partner = (await api.post("/api/v2/library/items", json=body, headers={**bearer(pat), **PARTNER})).json()
+    from_partner = (await api.post("/api/v2/library/items", json=body, headers={**bearer(adm), **PARTNER})).json()
     from_sales = (await api.post("/api/v2/library/items", json={**body, "title": "Sales deck"}, headers=bearer(sal))).json()
     shared = (await api.post("/api/v2/library/items", json={**body, "title": "Common", "scope": "shared"}, headers=bearer(sal))).json()
-    motion = (await api.post("/api/v2/library/items", json={**body, "title": "M5 deck", "scope": "shared", "motion": "M5"}, headers=bearer(sal)))
+    motion = await api.post("/api/v2/library/items", json={**body, "title": "M5 deck", "scope": "shared", "motion": "M5"}, headers=bearer(adm))
     assert (from_partner["scope"], from_sales["scope"], shared["scope"], motion.json()["scope"]) == ("partner", "sales", "shared", "partner")
     assert (await api.post("/api/v2/library/items", json={**body, "motion": "M9"}, headers=bearer(sal))).status_code == 422
 
-    # Editing: clearing the motion keeps the side; picking Both shares it; a motion moves it.
+    # Editing: clearing the motion keeps the side; picking Both shares it; a motion moves it (a Partnerships motion is an admin's call).
     item = from_sales["id"]
     assert (await api.patch(f"/api/v2/library/items/{item}", json={"scope": "shared"}, headers=bearer(sal))).json()["scope"] == "shared"
-    assert (await api.patch(f"/api/v2/library/items/{item}", json={"motion": "M3"}, headers=bearer(sal))).json()["scope"] == "partner"
+    assert (await api.patch(f"/api/v2/library/items/{item}", json={"motion": "M3"}, headers=bearer(adm))).json()["scope"] == "partner"
+
+
+async def test_in_partnerships_only_admins_add_edit_pin_or_remove_items_and_anyone_still_opens_them(api, db_session):
+    pat, sal = await _people(db_session)
+    adm = await _admin(db_session)
+    partner_item = await _item(db_session, "Partner deck", scope="partner")
+    shared_item = await _item(db_session, "Both deck", scope="shared")
+    body = {"title": "Channel deck", "url": "https://docs.google.com/presentation/d/1ChannelDeck1/edit", "category": "decks"}
+    as_partner, as_admin = {**bearer(pat), **PARTNER}, {**bearer(adm), **PARTNER}
+
+    # A partner user who is not an admin: every write is refused, and nothing changed.
+    assert (await api.post("/api/v2/library/items", json=body, headers=as_partner)).status_code == 403
+    for item in (partner_item, shared_item):
+        assert (await api.patch(f"/api/v2/library/items/{item}", json={"pinned": True}, headers=as_partner)).status_code == 403
+        assert (await api.patch(f"/api/v2/library/items/{item}", json={"title": "Renamed"}, headers=as_partner)).status_code == 403
+        assert (await api.delete(f"/api/v2/library/items/{item}", headers=as_partner)).status_code == 403
+        assert (await api.post(f"/api/v2/library/items/{item}/used", headers=as_partner)).status_code == 204
+    assert sorted(_titles(await api.get("/api/v2/library", headers=as_partner))) == ["Both deck", "Partner deck"]
+
+    # The same non-admin cannot send an item to Partnerships from the Sales side either.
+    assert (await api.post("/api/v2/library/items", json={**body, "scope": "partner"}, headers=bearer(sal))).status_code == 403
+    assert (await api.post("/api/v2/library/items", json={**body, "motion": "M3"}, headers=bearer(sal))).status_code == 403
+
+    # An admin can do all of it, in Partnerships.
+    made = await api.post("/api/v2/library/items", json=body, headers=as_admin)
+    assert made.status_code == 201 and made.json()["scope"] == "partner"
+    assert (await api.patch(f"/api/v2/library/items/{partner_item}", json={"pinned": True}, headers=as_admin)).status_code == 200
+    assert (await api.patch(f"/api/v2/library/items/{shared_item}", json={"title": "Renamed"}, headers=as_admin)).status_code == 200
+    assert (await api.delete(f"/api/v2/library/items/{partner_item}", headers=as_admin)).status_code == 204
+
+
+async def test_sales_users_still_add_edit_and_remove_sales_and_shared_items_exactly_as_before(api, db_session):
+    _pat, sal = await _people(db_session)
+    sales_item, shared_item = await _item(db_session, "Sales deck"), await _item(db_session, "Both deck", scope="shared")
+    body = {"title": "New deck", "url": "https://docs.google.com/presentation/d/1ChannelDeck1/edit", "category": "decks"}
+    made = await api.post("/api/v2/library/items", json=body, headers=bearer(sal))
+    assert made.status_code == 201 and made.json()["scope"] == "sales"
+    assert (await api.post("/api/v2/library/items", json={**body, "title": "Both", "scope": "shared"}, headers=bearer(sal))).status_code == 201
+    for item in (sales_item, shared_item):
+        assert (await api.patch(f"/api/v2/library/items/{item}", json={"pinned": True}, headers=bearer(sal))).status_code == 200
+    assert (await api.delete(f"/api/v2/library/items/{sales_item}", headers=bearer(sal))).status_code == 204
+    assert (await api.delete(f"/api/v2/library/items/{shared_item}", headers=bearer(sal))).status_code == 204
 
 
 async def test_an_item_of_the_other_workspace_cannot_be_opened_edited_or_removed(api, db_session):
@@ -150,6 +198,13 @@ async def test_the_folder_setting_starts_blank_and_an_admin_sets_and_clears_it(d
 
     with pytest.raises(Forbidden):
         await service.change_partner_folder(db_session, rep, PartnerFolderChange(link=FOLDER), NOW)
+    # Annie-style editors (the sequences or Sales sourcing capability) change Sales' settings, but not the Partnerships folder: admins only.
+    editor = Actor(user_id=rep.user_id, email=rep.email, name=rep.name, role="ae", capabilities=frozenset(service.EDITOR_CAPABILITIES))
+    assert service.can_edit(editor)
+    with pytest.raises(Forbidden):
+        await service.change_partner_folder(db_session, editor, PartnerFolderChange(link=FOLDER), NOW)
+    with pytest.raises(Forbidden):
+        await service.request_partner_folder_sync(db_session, editor, NOW)
     with pytest.raises(Unprocessable):
         await service.change_partner_folder(db_session, admin, PartnerFolderChange(link="https://example.com/nothing"), NOW)
     with pytest.raises(Unprocessable):

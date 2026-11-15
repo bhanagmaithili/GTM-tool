@@ -19,12 +19,16 @@ export function ItemPreview({ item, labels, now, on, onClose }: { item: LibraryI
       className="max-h-[94vh] w-[min(78rem,calc(100vw-1rem))]"
       footer={
         <>
-          <Button variant="ghost" className="mr-auto text-danger" onClick={() => on.remove(item)}>
-            <Trash2 /> <span className="max-sm:hidden">Remove</span>
-          </Button>
-          <Button onClick={() => on.edit(item)}>
-            <Pencil /> Edit
-          </Button>
+          {on.remove ? (
+            <Button variant="ghost" className="mr-auto text-danger" onClick={() => on.remove?.(item)}>
+              <Trash2 /> <span className="max-sm:hidden">Remove</span>
+            </Button>
+          ) : null}
+          {on.edit ? (
+            <Button onClick={() => on.edit?.(item)}>
+              <Pencil /> Edit
+            </Button>
+          ) : null}
           <Button onClick={() => on.copy(item)}>
             <Copy /> Copy link
           </Button>
@@ -99,9 +103,11 @@ export function ItemPreview({ item, labels, now, on, onClose }: { item: LibraryI
               </a>
             </KeyValue>
           </dl>
-          <Button variant="ghost" size="sm" className="self-start" onClick={() => on.pin(item)}>
-            {item.pinned ? <PinOff /> : <Pin />} {item.pinned ? "Unpin" : "Pin to the top"}
-          </Button>
+          {on.pin ? (
+            <Button variant="ghost" size="sm" className="self-start" onClick={() => on.pin?.(item)}>
+              {item.pinned ? <PinOff /> : <Pin />} {item.pinned ? "Unpin" : "Pin to the top"}
+            </Button>
+          ) : null}
         </aside>
       </div>
     </Dialog>

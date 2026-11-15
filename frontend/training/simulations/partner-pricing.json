@@ -1,0 +1,40 @@
+{
+  "feature": "partnerships",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.30-partprice",
+  "version": "v5.30-partprice",
+  "duration_min": 1,
+  "id": "partner-pricing",
+  "title": "Pricing in Partnerships",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "sandbox": "partner_pricing_v1",
+  "routes": [
+    "/partners/pricing"
+  ],
+  "summary": "The Pricing calculator now opens for everyone in Partnerships, for a client or in general.",
+  "learned": [
+    "Where Pricing is in Partnerships",
+    "How to enter a team and read the analysis"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/pricing",
+      "target": "pricing-inputs",
+      "text": "Pricing is in your Partnerships menu, under Tools. Type the team size by location, or switch on quick entry for a total and a split. Use it for a client you are talking to, or just to work out a price in general.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/partners/pricing",
+      "target": "pricing-results",
+      "text": "The analysis appears here as you type. Say the range out loud; the exact numbers are for you only, and Safe mode hides them. Nothing is saved or sent. The pricing rules behind the numbers are changed by admins only. Anything quoted in writing still waits for John or Rakesh to approve it.",
+      "action": "next"
+    }
+  ]
+}

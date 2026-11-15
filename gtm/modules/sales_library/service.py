@@ -39,6 +39,12 @@ def _require(actor: Actor) -> None:
         raise Forbidden("Only Annie and admins can change this.")
 
 
+def _require_admin(actor: Actor) -> None:
+    """The Partnerships Data room is edited only by admins (Rakesh, 15 Nov 2026), its Drive folder setting included. Sales' settings keep Annie's access."""
+    if not actor.is_admin:
+        raise Forbidden("Only admins can change the Partnerships Data room.")
+
+
 class LibraryRow(BaseModel):
     id: str
     motion: str
@@ -231,7 +237,7 @@ async def request_sync(session: AsyncSession, actor: Actor, now: datetime) -> Li
 
 async def change_partner_folder(session: AsyncSession, actor: Actor, body: PartnerFolderChange, now: datetime) -> LibraryPage:
     """Set, change or clear the Partnerships folder. A new folder is read at once with the editor's Google access; clearing it turns the sync off and leaves the items as they are."""
-    _require(actor)
+    _require_admin(actor)
     link = (body.link or "").strip() or None
     if link and file_id_of(link) is None:
         raise Unprocessable("That isn't a Google Drive folder link or ID.")
@@ -246,7 +252,7 @@ async def change_partner_folder(session: AsyncSession, actor: Actor, body: Partn
 
 
 async def request_partner_folder_sync(session: AsyncSession, actor: Actor, now: datetime) -> LibraryPage:
-    _require(actor)
+    _require_admin(actor)
     settings = await sync.settings_of(session)
     if not settings.partner_folder_link:
         raise Unprocessable("Paste the Partnerships folder first.")
