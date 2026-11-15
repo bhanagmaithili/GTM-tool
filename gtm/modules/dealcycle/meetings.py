@@ -122,6 +122,8 @@ async def _new_partner_deal(session: AsyncSession, row: Any, account: AccountRec
 
 
 async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.UUID, str, str]], now: datetime) -> DealRecord | None:
+    if workspace.current(session) not in (workspace.SALES, workspace.PARTNER):
+        return None  # deals exist in Sales and Partnerships only: a meeting seen from another workspace never makes or picks one
     shut = await closed_stages(session)
     partner = workspace.current(session) == workspace.PARTNER
     if row.deal_id:

@@ -60,7 +60,9 @@ async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> str:
 
 async def _slot(session: AsyncSession, of: str) -> Any:
     """A partner campaign is looked up by Partnerships' own prospecting slot, never Sales' (nothing here turns a slot on); Sales is unchanged."""
-    return await queueing.usable_slot(session, "new", "partner") if of == workspace.PARTNER else await queueing.usable_slot(session)
+    if of == workspace.PARTNER:
+        return await queueing.usable_slot(session, "new", "partner")
+    return await queueing.usable_slot(session) if of == workspace.SALES else None  # a workspace with no prospecting agent (Marketing) never borrows Sales' 
 
 
 async def counts(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> MissingData:
