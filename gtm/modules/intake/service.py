@@ -13,7 +13,7 @@ from sqlalchemy import JSON, Integer, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import activity, routing
+from gtm.modules.intake import activity, routing, side as lead_side
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
 from gtm.modules.intake.schemas import AddLeadResult, Attribution, Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
@@ -195,8 +195,12 @@ async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, s
 
 
 async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, offset: int, *, company: str | None = None, designation: str | None = None,
-                date_from: date | None = None, date_to: date | None = None) -> Inbox:  # fmt: skip
+                date_from: date | None = None, date_to: date | None = None, side: str | None = None) -> Inbox:  # fmt: skip
     match = []
+    if side == "sales":  # leads never asked about a side are sales
+        match.append(or_(Lead.side.is_(None), Lead.side == "sales"))
+    elif side in ("partnership", "unclear"):
+        match.append(Lead.side == side)
     if company and company.strip():
         like = f"%{company.strip()}%"
         match.append(or_(Lead.company_name.ilike(like), Lead.domain.ilike(like)))
@@ -224,6 +228,14 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
     keys = {k.id: k.name for k in (await session.scalars(select(IntegrationKeyRecord).where(IntegrationKeyRecord.id.in_({r.key_id for r in rows if r.key_id})))).all()}
     people = await names(session, {r.decided_by_id for r in rows} | {r.imported_by_id for r in rows} | {a.assigned_to_id for a in accounts})
     options = await sources(session)
+    partner_ids = [r.id for r in rows if r.side == "partnership"]
+    events = {}
+    if partner_ids:
+        from gtm.modules.intake.automation import events_of
+
+        events = await events_of(session, partner_ids)
+    now = datetime.now(UTC)
+    people |= await names(session, {r.side_set_by_id for r in rows})
 
     def prospect_of(row: Lead) -> LeadMatch | None:
         found = next((p for p in prospects if p.id == row.prospect_id or (not row.prospect_id and row.email and (p.email or "").lower() == row.email)), None)
@@ -239,6 +251,8 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
+        side=r.side, motion=r.motion, also_partner=bool(r.also_partner), partner_fit=r.partner_fit, late=lead_side.is_late(r, events.get(r.id, []), now),
+        side_set_by=PersonRef(id=r.side_set_by_id, name=people[r.side_set_by_id]) if r.side_set_by_id in people else None,
     ) for r in rows]  # fmt: skip
     return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(counts.values()), counts=counts)
 
@@ -258,7 +272,23 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
             await routing.record_pick(session, body.assignee_id, body.territory)
     elif pending:
         lead.assigned_to_id = lead.routing_reason = None
+    if body.status == "accepted" and lead.side == "partnership":
+        await _accept_partner(session, lead, actor, datetime.now(UTC).replace(tzinfo=None))
     said = {"accepted": "Accepted by hand", "rejected": "Rejected", "duplicate": "Marked a duplicate", "pending": "Put back in the inbox"}[body.status]
     await activity.record(session, lead.id, {"accepted": "accepted_by_hand", "rejected": "rejected", "duplicate": "duplicate", "pending": "reopened"}[body.status],
                  f"{said}{': ' + lead.reason if lead.reason else ''}", actor_id=actor.user_id, detail={"from": before, "to": body.status})  # fmt: skip
     await session.commit()
+
+
+async def _accept_partner(session: AsyncSession, lead: Lead, actor: Actor, now: datetime) -> None:
+    """A person accepts a partnership lead: the partner side only (company, Partnerships row, motion), never a Sales owner. A failure never blocks the decision."""
+    sdr = lead.assigned_to_id
+    if sdr is None:
+        person = await lead_side.partner_sdr(session)
+        sdr = person.id if person else None
+        lead.assigned_to_id, lead.routing_reason = sdr, "partner_default" if sdr else None
+    try:
+        async with session.begin_nested():
+            await lead_side.accept_partner(session, lead, sdr, actor.user_id, now)
+    except Exception as error:  # noqa: BLE001
+        activity.add(session, lead.id, "research_started", f"The partner account step failed and was skipped: {str(error)[:200]}", actor_id=actor.user_id)

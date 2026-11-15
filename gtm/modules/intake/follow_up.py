@@ -33,9 +33,12 @@ TAG = "marketing"
 
 async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> str:
     """One Sales sourcing row for the lead's company, tagged marketing, unless it is already an account or already there."""
+    if lead.side == "partnership":
+        return "partner"  # a partnership lead never enters Sales sourcing (intake/side.py makes its Partnerships row)
     domain = (lead.domain or "").strip().lower()
     if not domain:
         return "no_domain"
+    motion = lead.motion if lead.side == "sales" and lead.motion in ("M1", "M2", "M4") else "M1"  # the qualifier's sales motion, else Enterprise as before
     account = await session.scalar(select(AccountRecord).where(AccountRecord.domain == domain, AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None)).limit(1))
     if account is not None:
         activity.add(session, lead.id, "research_started", f"{account.name} is already an account, so no new Sales sourcing row was added.", agent="Lead automation", detail={"account_id": str(account.id)})
@@ -45,7 +48,7 @@ async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> s
         activity.add(session, lead.id, "research_started", f"{row.company_name} is already in Sales sourcing ({row.status.replace('_', ' ')}).", agent="Lead automation", detail={"sourcing_account_id": str(row.id)})
         return "exists"
     row = SourcingAccountRecord(
-        id=uuid.uuid4(), section="sales", motion="M1", domain=domain, company_name=lead.company_name or domain, status=AGENCY_REVIEW, is_test=False, channel=TAG, source_id=f"lead:{lead.id}",
+        id=uuid.uuid4(), section="sales", motion=motion, domain=domain, company_name=lead.company_name or domain, status=AGENCY_REVIEW, is_test=False, channel=TAG, source_id=f"lead:{lead.id}",
         research={"source": "marketing_lead", "lead_id": str(lead.id), "title": lead.title, "country": lead.country, "form": lead.form}, research_history=[], review_loop_state="none",
         routing_notes=[{"reason": "A marketing lead was accepted for this company; company research hasn't run yet.", "at": now.isoformat(), "routed_from": "marketing_lead"}], created_at=now, updated_at=now,
     )  # fmt: skip

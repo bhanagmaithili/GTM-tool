@@ -40,7 +40,7 @@ def _emails(values: list[str], label: str) -> list[str]:
 
 def _space_view(space: ChatSpaceRecord) -> SpaceView:
     url = notification_settings.webhook_of(space)
-    return SpaceView(id=space.id, key=space.key, name=space.name, enabled=space.enabled, has_webhook=bool(url), uses_server_webhook=bool(url) and not unseal(space.webhook_sealed), allowed_here=bool(url) and google_chat.allowed_here(url))
+    return SpaceView(id=space.id, key=space.key, name=space.name, enabled=space.enabled, has_webhook=bool(url), uses_server_webhook=bool(url) and not unseal(space.webhook_sealed), allowed_here=bool(url) and google_chat.allowed_here(url), late_alert_emails=list(space.late_alert_emails or []))
 
 
 def _problem(rule: NotificationRuleRecord, spaces: dict[uuid.UUID, ChatSpaceRecord], settings: NotificationSettingsRecord) -> str | None:
@@ -123,6 +123,8 @@ async def change_space(session: AsyncSession, space_id: uuid.UUID, body: SpaceBo
     space.name, space.enabled, space.updated_at = body.name.strip(), body.enabled, now
     if body.webhook_url is not None and body.webhook_url.strip():
         space.webhook_sealed = _webhook(body.webhook_url)
+    if body.late_alert_emails is not None:
+        space.late_alert_emails = _emails(body.late_alert_emails, "the late alert tags")
     await session.commit()
 
 

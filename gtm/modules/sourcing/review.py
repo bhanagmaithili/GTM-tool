@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
@@ -75,6 +76,7 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
         row.status, row.backlog_at = "approved", now
         _mark_reviewed(row, actor_id, now)
         outcome.changed += 1
+        await account_motion.carry_from_sourcing(session, row, actor_id, now)  # the row's motion becomes the account's, unless a person set one
         if row.company_id:
             # A returning account the qualifier said Needs review: Annie's approval qualifies it (sourcing/returning.py).
             from gtm.modules.sourcing import returning

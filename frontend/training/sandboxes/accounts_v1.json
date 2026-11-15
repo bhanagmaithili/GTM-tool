@@ -192,7 +192,21 @@
           "label": "Exclude"
         }
       ],
-      "opportunity_fields": []
+      "opportunity_fields": [],
+      "motions": [
+        {
+          "value": "M1",
+          "label": "M1 Enterprise"
+        },
+        {
+          "value": "M2",
+          "label": "M2 Mid-market & SMB"
+        },
+        {
+          "value": "M4",
+          "label": "M4 Support automation"
+        }
+      ]
     },
     "/api/v2/accounts": {
       "items": [
@@ -240,7 +254,9 @@
           "last_touch_at": "2026-10-28T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": true
+          "open_deal": true,
+          "motion": "M1",
+          "motion_label": "M1 Enterprise"
         },
         {
           "id": "10000000-0000-4000-8000-000000000580",
@@ -286,7 +302,9 @@
           "last_touch_at": "2026-08-15T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M2",
+          "motion_label": "M2 Mid-market & SMB"
         },
         {
           "id": "10000000-0000-4000-8000-000000000095",
@@ -327,7 +345,9 @@
           "last_touch_at": "2026-07-30T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M4",
+          "motion_label": "M4 Support automation"
         },
         {
           "id": "10000000-0000-4000-8000-000000000215",
@@ -368,7 +388,9 @@
           "last_touch_at": "2026-10-24T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": true
+          "open_deal": true,
+          "motion": null,
+          "motion_label": null
         },
         {
           "id": "10000000-0000-4000-8000-000000000165",
@@ -412,7 +434,9 @@
           "last_touch_at": null,
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M2",
+          "motion_label": "M2 Mid-market & SMB"
         },
         {
           "id": "10000000-0000-4000-8000-000000000710",
@@ -456,7 +480,9 @@
           "last_touch_at": "2026-10-28T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": true
+          "open_deal": true,
+          "motion": "M4",
+          "motion_label": "M4 Support automation"
         },
         {
           "id": "10000000-0000-4000-8000-000000000255",
@@ -500,7 +526,9 @@
           "last_touch_at": "2026-08-31T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M1",
+          "motion_label": "M1 Enterprise"
         },
         {
           "id": "10000000-0000-4000-8000-000000000420",
@@ -544,7 +572,9 @@
           "last_touch_at": "2026-11-01T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": null,
+          "motion_label": null
         },
         {
           "id": "10000000-0000-4000-8000-000000000610",
@@ -588,7 +618,9 @@
           "last_touch_at": null,
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M4",
+          "motion_label": "M4 Support automation"
         },
         {
           "id": "10000000-0000-4000-8000-000000000625",
@@ -632,7 +664,9 @@
           "last_touch_at": null,
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M1",
+          "motion_label": "M1 Enterprise"
         },
         {
           "id": "10000000-0000-4000-8000-000000000335",
@@ -673,7 +707,9 @@
           "last_touch_at": "2026-09-08T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": true,
-          "open_deal": false
+          "open_deal": false,
+          "motion": "M2",
+          "motion_label": "M2 Mid-market & SMB"
         },
         {
           "id": "10000000-0000-4000-8000-000000000565",
@@ -717,7 +753,9 @@
           "last_touch_at": "2026-10-28T03:44:30.302Z",
           "held_for_rep_data": false,
           "is_customer": false,
-          "open_deal": false
+          "open_deal": false,
+          "motion": null,
+          "motion_label": null
         }
       ],
       "total": 12,
@@ -1284,7 +1322,9 @@
           "at": null
         }
       },
-      "version": 1
+      "version": 1,
+      "motion": "M2",
+      "motion_label": "M2 Mid-market & SMB"
     },
     "/api/v2/deals/options": {
       "stages": [

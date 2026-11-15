@@ -18,6 +18,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.partner_only import in_this_workspace, partner_owned, partner_unowned
 from gtm.modules.accounts import lifecycle as account_lifecycle
+from gtm.modules.accounts import motion as account_motion
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
@@ -66,6 +67,7 @@ class ProspectFilters:
     sdr_ids: tuple[str, ...] = ()
     statuses: tuple[str, ...] = ()  # the prospect's own status, worked out (lifecycle.py)
     account_statuses: tuple[str, ...] = ()  # the account's status
+    account_motions: tuple[str, ...] = ()  # the account's motion in the workspace being worked (M1, M2, M4 in Sales; M3, M5 in Partnerships), or "__empty__"
     personas: tuple[str, ...] = ()
     designations: tuple[str, ...] = ()  # job titles, exactly
     tags: tuple[uuid.UUID, ...] = ()  # rep tags (rep_tags/filters.py): they carry one, their own or their account's
@@ -245,6 +247,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         if NO_ACCOUNT_STATUS in account_statuses:
             clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
+    if f.account_motions:
+        stmt = stmt.where(account_motion.in_motions(P.company_id, f.account_motions))
     if not f.account_id and not f.drilled:
         # Marketing leads nobody's working live on their own list; "all" shows both. Partnerships owns its people on
         # the company, so its list has no marketing queue.

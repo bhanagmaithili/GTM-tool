@@ -16,7 +16,7 @@ export interface LeadEvent {
   by?: LeadEventBy;
   detail?: LeadEventDetail;
   id: string;
-  /** arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened. */
+  /** arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened, side_set (qualified or moved to a side) or late_alert. */
   kind: string;
   summary: string;
 }

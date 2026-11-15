@@ -12,6 +12,8 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import motion as motion_vocabulary
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import ACTIVE, ENTITY, MOVED_TO_SALES, REASON_MIN, STATUSES, STOPPED
 from gtm.modules.deals import partner_stages
@@ -44,7 +46,7 @@ async def _allowed(session: AsyncSession, field: str, values: list[str]) -> list
     return list(dict.fromkeys(values))
 
 
-async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAccountChange, now: datetime) -> None:
+async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAccountChange, now: datetime, by: uuid.UUID | None = None) -> None:
     row = await _row(session, company_id)
     ae = None if body.clear_ae else body.ae_id or row.ae_id
     sdr = None if body.clear_sdr else body.sdr_id or row.sdr_id
@@ -56,9 +58,14 @@ async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAcco
         row.partner_types = await _allowed(session, "partner_type", body.partner_types)
     if body.platforms is not None:
         row.platforms = await _allowed(session, "platforms", body.platforms)
+    if body.motion in motion_vocabulary.motions_for(workspace.PARTNER) and by is not None and row.motion != body.motion:
+        # A person's change: history, and it stays (a later sourcing result never overwrites it).
+        company = await session.get(AccountRecord, company_id)
+        if company is not None:
+            await motion_vocabulary.set_motion(session, company, workspace.PARTNER, body.motion, by, "Changed on the partner account")
     for name, field in (("tier", "tier"), ("motion", "motion"), ("source", "source")):
         value = getattr(body, name)
-        if value is not None:
+        if value is not None and not (name == "motion" and value in motion_vocabulary.motions_for(workspace.PARTNER) and by is not None):
             setattr(row, name, (await _allowed(session, field, [value]))[0] if value else None)
     if body.status is not None:
         status = body.status.strip() or ACTIVE

@@ -33,6 +33,7 @@ export const ACCOUNT_COLUMNS: ColumnOption[] = [
   { id: "channel", label: "Channel", defaultHidden: true },
   { id: "intent", label: "Intent" },
   { id: "status", label: "Status" },
+  { id: "motion", label: "Motion", defaultHidden: true },
   { id: "team", label: "Team" },
   { id: "prospects", label: "People" },
   { id: "outreach", label: "Outreach" },
@@ -119,6 +120,13 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
           {a.held_for_rep_data ? <Tag color="amber">held - waiting for rep data</Tag> : null}
         </span>
       ),
+    },
+    {
+      id: "motion",
+      header: "Motion",
+      enableSorting: true,
+      meta: DESK,
+      cell: ({ row: { original: a } }) => (a.motion ? <Tag color="blue">{a.motion_label ?? a.motion}</Tag> : <span className="text-fg-subtle">Not set</span>),
     },
     { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: a } }) => <TeamCell account={a} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} /> },
     { id: "prospects", header: "People", meta: { className: "tabular-nums max-md:hidden" }, cell: ({ row: { original: a } }) => <PeopleCell account={a} from={ctx.from} /> },

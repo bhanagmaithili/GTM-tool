@@ -1,0 +1,42 @@
+{
+  "id": "partner-lead-side",
+  "title": "Partnership leads in Marketing inbound",
+  "routes": [
+    "/partners/marketing-inbound"
+  ],
+  "summary": "Marketing leads that look like partners now arrive in Marketing inbound inside Partnerships.",
+  "learned": [
+    "Where partnership leads arrive",
+    "Accept, Not a fit and Duplicate",
+    "The Late tag"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/marketing-inbound",
+      "text": "Marketing inbound is now in the Partnerships menu. It lists only partnership leads, each with its motion (M3 SI partners or M5 Partners) and how good a partner it looks.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Accept adds the company to Partnerships as a partner and the person as a partner prospect, with the partner SDR; it never gets a Sales owner. Not a fit and Duplicate close the lead. Which side? moves it back to Sales if marketing got it wrong.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "A lead nobody has acted on in 24 hours shows Late: 24 hours, no one has acted. When the alert is on, the Partnership leads chat space is told once.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.32-lead-side",
+  "version": "v5.32-lead-side",
+  "duration_min": 2,
+  "sandbox": "partner_my_day_v1"
+}

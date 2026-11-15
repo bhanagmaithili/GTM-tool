@@ -21,4 +21,6 @@ export const ExportAccountsSort = {
   touched_asc: 'touched_asc',
   touched_desc: 'touched_desc',
   late_desc: 'late_desc',
+  motion_asc: 'motion_asc',
+  motion_desc: 'motion_desc',
 } as const;

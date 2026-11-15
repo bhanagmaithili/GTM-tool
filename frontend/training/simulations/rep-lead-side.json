@@ -1,0 +1,37 @@
+{
+  "id": "rep-lead-side",
+  "title": "Side and motion on marketing leads",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Marketing inbound shows each lead's side and motion. Partnership leads no longer appear here; they are in Partnerships.",
+  "learned": [
+    "Reading a lead's side and motion",
+    "Could also be a partner"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Leads in Marketing inbound show a tag with their side and motion, for example Sales, M2 Mid-market & SMB. Partnership leads are not in this list; they go to the Partnerships team.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Could also be a partner means the lead looks like a customer and a partner. It is yours as a Sales lead; tell marketing if it should move to Partnerships.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "sdr",
+    "ae"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.32-lead-side",
+  "version": "v5.32-lead-side",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}

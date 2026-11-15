@@ -12,6 +12,8 @@ from sqlalchemy import func, select, text
 from gtm.modules.analytics import drill_links
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import industry as industries
+from gtm.modules.accounts import motion as account_motion
+from gtm.modules.accounts.motion_api import router as motion_router
 from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
 from gtm.modules.prospects import deciders
 from gtm.modules.accounts.campaign_people import CampaignPeople, CampaignPeopleIn, campaign_people
@@ -29,27 +31,8 @@ from gtm.modules.research import views as research_views
 from gtm.modules.research.schemas import AccountResearchView
 from gtm.modules.sourcing import queue as sourcing_queue
 from gtm.modules.sourcing.queue_schemas import SourcedAccountDetail
-from gtm.modules.accounts.schemas import (
-    AccountDetail,
-    AccountEngagement,
-    AccountSignals,
-    AccountListItem,
-    AccountOptions,
-    AccountPatch,
-    AccountSort,
-    OutreachFilter,
-    AccountSummary,
-    Option,
-)
-from gtm.modules.accounts.vocabulary import (
-    DISPOSITION_LABELS,
-    JOURNEY_STAGES,
-    LANE_LABELS,
-    QUIET_AFTER,
-    STATUS_LABELS,
-    TIER_LABELS,
-    UNASSIGNED,
-)
+from gtm.modules.accounts.schemas import AccountDetail, AccountEngagement, AccountSignals, AccountListItem, AccountOptions, AccountPatch, AccountSort, OutreachFilter, AccountSummary, Option
+from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, JOURNEY_STAGES, LANE_LABELS, QUIET_AFTER, STATUS_LABELS, TIER_LABELS, UNASSIGNED
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -59,6 +42,7 @@ from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
+router.include_router(motion_router)
 _NOTHING = uuid.UUID(int=0)  # a drill link to an empty set lists nothing, not everything
 
 
@@ -108,6 +92,7 @@ async def account_filters(
     tag: Annotated[list[uuid.UUID], Query(description="Rep tags on the account itself (a person's tag is found on Prospects).")] = [], designation: Annotated[list[str], Query(description="Accounts with a person whose job title is exactly one of these (any case).")] = [],
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
+    motion: Annotated[list[Literal["M1", "M2", "M4", "__empty__"]], Query(description="The account's Sales motion; __empty__ = not set.")] = [],
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
     drill: Annotated[str | None, Query(description="A figure on My numbers: the accounts behind it (see analytics/drill.py).")] = None,
     drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
@@ -148,6 +133,7 @@ async def account_filters(
         industries=tuple(industry), industry_contains=industry_contains, designations=tuple(designation), designation_contains=designation_contains,
         tags=tuple(tag), viewer_id=actor.user_id,
         set_aside=set_aside,
+        motions=tuple(motion),
     )
 
 
@@ -206,6 +192,7 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
         continents=[Option(value=v, label=label) for v, label in CONTINENT_LABELS.items()],
         verdicts=[Option(value=v, label=label) for v, label in VERDICT_LABELS.items()],
         opportunity_fields=[Option(value=v, label=label) for v, label in opportunity.LABELS.items()],
+        motions=[Option(value=m, label=account_motion.label(m) or m) for m in account_motion.motions_for("sales")],
     )
 
 

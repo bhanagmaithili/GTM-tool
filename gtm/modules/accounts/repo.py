@@ -30,16 +30,7 @@ from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import account_rollup
-from gtm.modules.accounts.vocabulary import (
-    EMPTY,
-    INACTIVE_STATUSES,
-    INTENT_HOT,
-    INTENT_WARM,
-    JOURNEY_STAGES,
-    QUIET_AFTER,
-    UNASSIGNED,
-    UNSET_STATUS,
-)
+from gtm.modules.accounts.vocabulary import EMPTY, INACTIVE_STATUSES, INTENT_HOT, INTENT_WARM, JOURNEY_STAGES, QUIET_AFTER, UNASSIGNED, UNSET_STATUS
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -95,6 +86,8 @@ class AccountFilters:
     industry_contains: str | None = None
     # Someone's said to leave it alone: do_not_target, or review_later until a date.
     set_aside: str | None = None
+    # The account's Sales motion (M1, M2, M4, or EMPTY for none set).
+    motions: tuple[str, ...] = ()
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -222,6 +215,7 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         _values_or_empty(a.icp_tier, filters.tiers),
         _values_or_empty(a.disposition, filters.dispositions),
         _values_or_empty(a.recommended_outreach_lane, filters.lanes),
+        _values_or_empty(a.motion, filters.motions),
     ):
         if clause is not None:
             stmt = stmt.where(clause)
@@ -305,6 +299,9 @@ def apply_sort(stmt: Select, sort: AccountSort) -> Select:
         # Work next: never-touched first, then the ones quiet longest.
         "touched_asc": (last_touch_subquery(a.id).asc().nulls_first(),),
         "touched_desc": (last_touch_subquery(a.id).desc().nulls_last(),),
+        # M1, M2, M4 in order; accounts with none set last either way.
+        "motion_asc": (a.motion.asc().nulls_last(), func.lower(a.name)),
+        "motion_desc": (a.motion.desc().nulls_last(), func.lower(a.name)),
     }[sort]
     return stmt.order_by(*order, a.id)
 

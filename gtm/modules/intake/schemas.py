@@ -118,12 +118,18 @@ class InboundLead(BaseModel):
     prospect: LeadMatch | None = Field(description="The prospect it became, or the one its email matches while pending.")
     decided_by: PersonRef | None
     decided_at: UtcDatetime | None
+    side: Literal["sales", "partnership", "unclear"] | None = Field(None, description="Which side the lead is on. Null = never asked; the Sales inbox treats it as sales.")
+    motion: str | None = Field(None, description="M1, M2, M4 (sales) or M3, M5 (partnership).")
+    also_partner: bool = Field(False, description="A sales lead that could also be a partner (\"Could also be a partner\").")
+    partner_fit: Literal["strong", "possible", "weak"] | None = Field(None, description="For a partnership lead: how good a partner it looks.")
+    side_set_by: PersonRef | None = Field(None, description="The person who chose the side, when one did (else the qualifier did).")
+    late: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".")
 
 
 class LeadEvent(BaseModel):
     id: uuid.UUID
     at: UtcDatetime
-    kind: str = Field(description="arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened.")
+    kind: str = Field(description="arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened, side_set (qualified or moved to a side) or late_alert.")
     summary: str
     by: str | None = Field(None, description="The person who did it, when a person did.")
     agent: str | None = Field(None, description="The agent that did it, when one did.")
@@ -136,6 +142,11 @@ class Inbox(BaseModel):
     counts: dict[str, int] = Field(description="Leads in each status.")
     can_approve: bool = Field(False, description="You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings → Lead routing. "
                               "Never while viewing as someone.")  # fmt: skip
+
+
+class SideChange(BaseModel):
+    side: Literal["sales", "partnership", "unclear"]
+    motion: str | None = Field(None, max_length=8, description="M1, M2 or M4 for sales; M3 or M5 for partnership. Left out, Sales takes M1 and Partnership M3.")
 
 
 class Decision(BaseModel):
@@ -251,6 +262,8 @@ class AutomationView(BaseModel):
     chat_post_on: bool = Field(description="A chat post for a new lead (needs the chat space set in Settings).")
     sequence_on: bool = Field(description="An assigned lead's person is added as a prospect and joins the reviewed sequence set for its lead type; every step lands in the SDR's Review.")
     unassigned_notice_on: bool = Field(description="Approvers get a daily notice of marketing accounts that still have no SDR.")
+    partner_route_on: bool = Field(False, description="A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them.")
+    partner_alert_on: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).")
     exa_daily_cap: int
     exa_alert_at: int
     exa_today: int = Field(0, description="Exa lookups made today for lead locations.")
@@ -265,6 +278,8 @@ class AutomationChange(BaseModel):
     chat_post_on: bool | None = None
     sequence_on: bool | None = None
     unassigned_notice_on: bool | None = None
+    partner_route_on: bool | None = None
+    partner_alert_on: bool | None = None
     exa_daily_cap: int | None = Field(None, ge=1, le=10000)
     exa_alert_at: int | None = Field(None, ge=1, le=10000)
 

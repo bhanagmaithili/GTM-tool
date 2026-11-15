@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ListProspectsSort } from './listProspectsSort';
+import type { ListProspectsAccountMotionItem } from './listProspectsAccountMotionItem';
 
 export type ListProspectsParams = {
 sort?: ListProspectsSort;
@@ -19,6 +20,10 @@ ae?: string[];
 sdr?: string[];
 status?: string[];
 account_status?: string[];
+/**
+ * The account's motion (Sales M1, M2, M4; Partnerships M3, M5); __empty__ = not set.
+ */
+account_motion?: ListProspectsAccountMotionItem[];
 persona?: string[];
 /**
  * Rep tags: people who carry one (their own, or their account's).

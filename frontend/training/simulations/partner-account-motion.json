@@ -1,0 +1,37 @@
+{
+  "id": "partner-account-motion",
+  "title": "Find people by their account's motion",
+  "personas": [
+    "partner"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.31-acct-mot",
+  "version": "v5.31-acct-mot",
+  "duration_min": 1,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/prospects"
+  ],
+  "summary": "Prospects in Partnerships can be filtered by the account's motion (M3 SI partners, M5 Partners); an account's motion is set when it is assigned and kept when a person changes it.",
+  "learned": [
+    "Filter People by the account's motion",
+    "A motion you set by hand stays"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/prospects",
+      "target": "prospects-filters",
+      "text": "Under More, the new Account motion filter keeps the people whose partner account is M3 SI partners or M5 Partners, or Not set. The motion is filled in when a partner account is assigned, from its sourcing result.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If you change a partner account's motion by hand on its page, that change is logged and stays: sourcing never overwrites it.",
+      "action": "next"
+    }
+  ]
+}

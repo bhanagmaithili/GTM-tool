@@ -1,0 +1,38 @@
+{
+  "id": "admin-account-motion",
+  "title": "Change an account's motion",
+  "personas": [
+    "admin"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "R24"
+  ],
+  "release": "v5.31-acct-mot",
+  "version": "v5.31-acct-mot",
+  "duration_min": 1,
+  "sandbox": "accounts_motion_v1",
+  "routes": [
+    "/accounts/10000000-0000-4000-8000-000000000000"
+  ],
+  "summary": "An account's Motion tag in its header: admins and the account's AE can change it, and the change is kept and logged.",
+  "learned": [
+    "Change the Motion from the account header",
+    "A hand change is never overwritten by sourcing"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts/10000000-0000-4000-8000-000000000000",
+      "target": "account-motion",
+      "text": "The Motion tag in the account header shows its motion. As an admin, or as the account's AE, click it and pick another one, or clear it. Change history lists who changed it from what to what.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "account-motion",
+      "text": "What you set stays: when sourcing or a later run says something different, the account keeps your motion and a note appears on the sourcing result. Ask your admin for a backfill when many accounts have no motion yet; it is a dry run first.",
+      "action": "next"
+    }
+  ]
+}

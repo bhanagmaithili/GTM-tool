@@ -151,9 +151,30 @@ async def move(session: AsyncSession, actor_name: str, actor_id: uuid.UUID, row:
         id=uuid.uuid4(), company_id=company_id, from_status=SIDE_LABEL[old], to_status=SIDE_LABEL[side], changed_by_id=actor_id, changed_at=now,
         reason=f"Moved to {SIDE_LABEL[side]} by {actor_name} on {now:%d %b %Y}, was {was or 'no motion'} ({MOTION_LABELS.get(was or '', 'no motion')}); now {motion}. Campaigns stopped: {stopped}, drafts: {drafts}.",
     ))  # fmt: skip
+    await _set_motion(session, company_id, side, motion, was, actor_id, now)
     if old == "partner":
         await _tell_leads(session, row, actor_name, was, motion, now)
     return {"stopped": stopped, "drafts": drafts}
+
+
+async def _set_motion(session: AsyncSession, company_id: uuid.UUID, side: str, motion: str, was: str | None, actor_id: uuid.UUID, now: datetime) -> None:
+    """The account's own Motion follows the move as the confirming person's value (history: who, from what to what). Never blocks the move."""
+    from gtm.modules.accounts import motion as account_motion
+
+    reason = f"Moved to {SIDE_LABEL[side]}, was {was or 'no motion'}"
+    try:
+        async with session.begin_nested():
+            company = await session.get(AccountRecord, company_id)
+            if company is None:
+                return
+            if side == "sales":
+                await account_motion.set_motion(session, company, workspace.SALES, motion, actor_id, reason, machine=False, now=now)
+                return
+            await account_motion.set_motion(session, company, workspace.SALES, None, actor_id, reason, machine=False, now=now)
+            if await session.scalar(select(W.id).where(W.company_id == company_id, W.workspace == workspace.PARTNER)) is not None:
+                await account_motion.set_motion(session, company, workspace.PARTNER, motion, actor_id, reason, machine=False, now=now)
+    except Exception:  # noqa: BLE001 - a motion write never blocks a confirmed move
+        return
 
 
 async def _tell_leads(session: AsyncSession, row: SourcingAccountRecord, actor_name: str, was: str | None, motion: str, now: datetime) -> None:

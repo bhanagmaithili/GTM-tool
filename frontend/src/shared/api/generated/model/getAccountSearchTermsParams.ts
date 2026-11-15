@@ -9,6 +9,7 @@ import type { GetAccountSearchTermsAgentIntentItem } from './getAccountSearchTer
 import type { GetAccountSearchTermsIntentItem } from './getAccountSearchTermsIntentItem';
 import type { GetAccountSearchTermsHqItem } from './getAccountSearchTermsHqItem';
 import type { GetAccountSearchTermsVerdictItem } from './getAccountSearchTermsVerdictItem';
+import type { GetAccountSearchTermsMotionItem } from './getAccountSearchTermsMotionItem';
 
 export type GetAccountSearchTermsParams = {
 q?: string | null;
@@ -85,6 +86,10 @@ designation_contains?: string | null;
  * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.
  */
 outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | 'people_free' | null;
+/**
+ * The account's Sales motion; __empty__ = not set.
+ */
+motion?: GetAccountSearchTermsMotionItem[];
 /**
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */
