@@ -18,10 +18,14 @@ import type { InboundLeadForm } from './inboundLeadForm';
 import type { InboundLeadLastName } from './inboundLeadLastName';
 import type { InboundLeadLinkedinUrl } from './inboundLeadLinkedinUrl';
 import type { InboundLeadMessage } from './inboundLeadMessage';
+import type { InboundLeadMotion } from './inboundLeadMotion';
+import type { InboundLeadPartnerFit } from './inboundLeadPartnerFit';
 import type { InboundLeadPhone } from './inboundLeadPhone';
 import type { InboundLeadProspect } from './inboundLeadProspect';
 import type { InboundLeadReason } from './inboundLeadReason';
 import type { InboundLeadSender } from './inboundLeadSender';
+import type { InboundLeadSide } from './inboundLeadSide';
+import type { InboundLeadSideSetBy } from './inboundLeadSideSetBy';
 import type { InboundLeadSource } from './inboundLeadSource';
 import type { InboundLeadStatus } from './inboundLeadStatus';
 import type { InboundLeadTitle } from './inboundLeadTitle';
@@ -29,6 +33,8 @@ import type { InboundLeadTitle } from './inboundLeadTitle';
 export interface InboundLead {
   /** The account it went to, or the one its domain matches while pending. */
   account: InboundLeadAccount;
+  /** A sales lead that could also be a partner ("Could also be a partner"). */
+  also_partner?: boolean;
   channel: InboundLeadChannel;
   channel_label: InboundLeadChannelLabel;
   company_name: InboundLeadCompanyName;
@@ -41,9 +47,15 @@ export interface InboundLead {
   form: InboundLeadForm;
   id: string;
   last_name: InboundLeadLastName;
+  /** A partnership lead nobody has acted on in 24 hours: the inbox shows "Late: 24 hours, no one has acted". */
+  late?: boolean;
   /** The person's LinkedIn profile, when the sender gave it. */
   linkedin_url?: InboundLeadLinkedinUrl;
   message: InboundLeadMessage;
+  /** M1, M2, M4 (sales) or M3, M5 (partnership). */
+  motion?: InboundLeadMotion;
+  /** For a partnership lead: how good a partner it looks. */
+  partner_fit?: InboundLeadPartnerFit;
   phone: InboundLeadPhone;
   /** The prospect it became, or the one its email matches while pending. */
   prospect: InboundLeadProspect;
@@ -51,6 +63,10 @@ export interface InboundLead {
   received_at: string;
   /** The key's name, or who imported the list. */
   sender: InboundLeadSender;
+  /** Which side the lead is on. Null = never asked; the Sales inbox treats it as sales. */
+  side?: InboundLeadSide;
+  /** The person who chose the side, when one did (else the qualifier did). */
+  side_set_by?: InboundLeadSideSetBy;
   source: InboundLeadSource;
   status: InboundLeadStatus;
   title: InboundLeadTitle;

@@ -17,6 +17,10 @@ export interface AutomationView {
   /** A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too. */
   location_on: boolean;
   location_slot_ready?: boolean;
+  /** A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set). */
+  partner_alert_on?: boolean;
+  /** A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them. */
+  partner_route_on?: boolean;
   /** Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too). */
   qualify_on: boolean;
   qualify_slot_ready?: boolean;

@@ -26,6 +26,10 @@ date_from?: string | null;
  */
 date_to?: string | null;
 /**
+ * sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?
+ */
+side?: 'sales' | 'partnership' | 'unclear' | null;
+/**
  * @minimum 1
  * @maximum 200
  */

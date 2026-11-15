@@ -44,7 +44,8 @@ import type {
   ReceiveLeadsBody,
   RoutingSettings,
   RoutingSuggestion,
-  RoutingView
+  RoutingView,
+  SideChange
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1159,6 +1160,79 @@ export function useGetLeadRouting<TData = Awaited<ReturnType<typeof getLeadRouti
 
 
 /**
+ * Which side a lead is on (Sales or Partnership, with its motion), until it is accepted. Every move is in its history.
+ * @summary Set Lead Side
+ */
+export const getSetLeadSideUrl = (leadId: string,) => {
+
+
+  
+
+  return `/api/v2/intake/leads/${leadId}/side`
+}
+
+export const setLeadSide = async (leadId: string,
+    sideChange: SideChange, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSetLeadSideUrl(leadId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sideChange,)
+  }
+);}
+
+
+
+
+export const getSetLeadSideMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeadSide>>, TError,{leadId: string;data: SideChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLeadSide>>, TError,{leadId: string;data: SideChange}, TContext> => {
+
+const mutationKey = ['setLeadSide'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLeadSide>>, {leadId: string;data: SideChange}> = (props) => {
+          const {leadId,data} = props ?? {};
+
+          return  setLeadSide(leadId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLeadSideMutationResult = NonNullable<Awaited<ReturnType<typeof setLeadSide>>>
+    export type SetLeadSideMutationBody = SideChange
+    export type SetLeadSideMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Lead Side
+ */
+export const useSetLeadSide = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeadSide>>, TError,{leadId: string;data: SideChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setLeadSide>>,
+        TError,
+        {leadId: string;data: SideChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSetLeadSideMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule.
  * @summary Get Lead Routing Settings
  */

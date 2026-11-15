@@ -9,6 +9,8 @@ import type { AutomationChangeChatPostOn } from './automationChangeChatPostOn';
 import type { AutomationChangeExaAlertAt } from './automationChangeExaAlertAt';
 import type { AutomationChangeExaDailyCap } from './automationChangeExaDailyCap';
 import type { AutomationChangeLocationOn } from './automationChangeLocationOn';
+import type { AutomationChangePartnerAlertOn } from './automationChangePartnerAlertOn';
+import type { AutomationChangePartnerRouteOn } from './automationChangePartnerRouteOn';
 import type { AutomationChangeQualifyOn } from './automationChangeQualifyOn';
 
 export interface AutomationChange {
@@ -17,5 +19,7 @@ export interface AutomationChange {
   exa_alert_at?: AutomationChangeExaAlertAt;
   exa_daily_cap?: AutomationChangeExaDailyCap;
   location_on?: AutomationChangeLocationOn;
+  partner_alert_on?: AutomationChangePartnerAlertOn;
+  partner_route_on?: AutomationChangePartnerRouteOn;
   qualify_on?: AutomationChangeQualifyOn;
 }

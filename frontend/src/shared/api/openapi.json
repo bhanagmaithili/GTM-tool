@@ -6256,6 +6256,28 @@
             ],
             "title": "Location On"
           },
+          "partner_alert_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Alert On"
+          },
+          "partner_route_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Route On"
+          },
           "qualify_on": {
             "anyOf": [
               {
@@ -6305,6 +6327,18 @@
           "location_slot_ready": {
             "default": false,
             "title": "Location Slot Ready",
+            "type": "boolean"
+          },
+          "partner_alert_on": {
+            "default": false,
+            "description": "A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).",
+            "title": "Partner Alert On",
+            "type": "boolean"
+          },
+          "partner_route_on": {
+            "default": false,
+            "description": "A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them.",
+            "title": "Partner Route On",
             "type": "boolean"
           },
           "qualify_on": {
@@ -23758,6 +23792,12 @@
             ],
             "description": "The account it went to, or the one its domain matches while pending."
           },
+          "also_partner": {
+            "default": false,
+            "description": "A sales lead that could also be a partner (\"Could also be a partner\").",
+            "title": "Also Partner",
+            "type": "boolean"
+          },
           "channel": {
             "anyOf": [
               {
@@ -23884,6 +23924,12 @@
             ],
             "title": "Last Name"
           },
+          "late": {
+            "default": false,
+            "description": "A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".",
+            "title": "Late",
+            "type": "boolean"
+          },
           "linkedin_url": {
             "anyOf": [
               {
@@ -23906,6 +23952,35 @@
               }
             ],
             "title": "Message"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1, M2, M4 (sales) or M3, M5 (partnership).",
+            "title": "Motion"
+          },
+          "partner_fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strong",
+                  "possible",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a partnership lead: how good a partner it looks.",
+            "title": "Partner Fit"
           },
           "phone": {
             "anyOf": [
@@ -23956,6 +24031,34 @@
             ],
             "description": "The key's name, or who imported the list.",
             "title": "Sender"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partnership",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which side the lead is on. Null = never asked; the Sales inbox treats it as sales.",
+            "title": "Side"
+          },
+          "side_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who chose the side, when one did (else the qualifier did)."
           },
           "source": {
             "enum": [
@@ -27212,7 +27315,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened.",
+            "description": "arrived, qualification_run, fit, not_a_fit, assigned, research_started, annie_approved, annie_overturned, annie_ignored, converted, accepted_by_hand, rejected, duplicate or reopened, side_set (qualified or moved to a side) or late_alert.",
             "title": "Kind",
             "type": "string"
           },
@@ -53252,6 +53355,37 @@
         "title": "SheetResult",
         "type": "object"
       },
+      "SideChange": {
+        "properties": {
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1, M2 or M4 for sales; M3 or M5 for partnership. Left out, Sales takes M1 and Partnership M3.",
+            "title": "Motion"
+          },
+          "side": {
+            "enum": [
+              "sales",
+              "partnership",
+              "unclear"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side"
+        ],
+        "title": "SideChange",
+        "type": "object"
+      },
       "SimulationRow": {
         "properties": {
           "completed": {
@@ -55137,6 +55271,22 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "late_alert_emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Partnership leads space only: who its 24-hour alert tags. Left out, the saved list stays.",
+            "title": "Late Alert Emails"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -55211,6 +55361,14 @@
               }
             ],
             "title": "Key"
+          },
+          "late_alert_emails": {
+            "description": "Who the Partnership leads 24-hour alert tags; empty = the partner SDR and the partner reviewers.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Late Alert Emails",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -77708,6 +77866,29 @@
             }
           },
           {
+            "description": "sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?",
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sales",
+                    "partnership",
+                    "unclear"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?",
+              "title": "Side"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -78050,6 +78231,53 @@
           }
         },
         "summary": "Get Lead Routing",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/side": {
+      "post": {
+        "description": "Which side a lead is on (Sales or Partnership, with its motion), until it is accepted. Every move is in its history.",
+        "operationId": "set_lead_side",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SideChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Lead Side",
         "tags": [
           "intake"
         ]
