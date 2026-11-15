@@ -1,0 +1,61 @@
+{
+  "id": "events-account-list",
+  "title": "Build an event's account list",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "annie"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.30-evlists",
+  "version": "v5.30-evlists",
+  "duration_min": 2,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "Import companies onto an event, see which Beacon already knows, and give each an owner.",
+  "learned": [
+    "How to preview an import before anything is saved",
+    "What the five groups mean",
+    "That nothing is duplicated and no account is created",
+    "How to set the AE and SDR for the event",
+    "How to start a reviewed sequence for one group"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "text": "Open an event and go to its Accounts tab. Choose Import list and pick a spreadsheet or paste a list with a company and a domain column. You can use past attendees or sponsors when the organiser gives no list.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events",
+      "text": "The preview saves nothing. Every company is matched to an existing account by domain or name. A similar name is only suggested: you decide. A company that matches nothing stays as it came; no account is ever created from an import.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/events",
+      "text": "Each company falls in a group worked out from the CRM: New to Beacon, Already prospected, Active deal, Existing customer, or Not attending but should. An Active deal shows its stage and owner and never gets a second deal.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/events",
+      "text": "After you commit, each company shows its AE and SDR, copied from the account. Change them with the pickers; this changes the event's list only, not the account. The page warns when an event is close and a company has no owner.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "route": "/events",
+      "text": "Pick a group and Start sequence. Only reviewed sequences are offered, so every step still waits for the rep's approval. Anyone a rule stops, such as do not contact, is listed with the reason.",
+      "action": "next"
+    }
+  ]
+}

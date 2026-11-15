@@ -1,0 +1,46 @@
+{
+  "id": "events-booth-schedule",
+  "title": "Plan the booth schedule",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "15 Nov"
+  ],
+  "release": "v5.30-evlists",
+  "version": "v5.30-evlists",
+  "duration_min": 2,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "Add booth times with a named host, book meetings into them and confirm them two days before.",
+  "learned": [
+    "How to add booth times and name a host",
+    "That a booth meeting never starts a deal",
+    "Where the unconfirmed meetings show up"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "text": "On the event's Booth tab add a time with its host. Each time shows open or booked.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events",
+      "text": "Book a meeting into a time for an account. It is an Event meeting: it is not a demo, so no deal is made from it. A demo booked afterwards starts a deal the usual way.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/events",
+      "text": "Two days before the event the tab lists booked meetings nobody has confirmed. Confirm each one once the other side has said yes.",
+      "action": "next"
+    }
+  ]
+}
