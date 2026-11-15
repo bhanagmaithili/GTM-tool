@@ -74,6 +74,10 @@ HELD_OF = {FIRST_DEAL_STAGE: HELD_STAGE, DISCOVERY_STAGE: DISCOVERY_HELD_STAGE}
 HELD_STAGES = (DISCOVERY_HELD_STAGE, HELD_STAGE)
 
 
+# Booth meetings at an event (events/accounts_booth.py). Never the start of a deal.
+EVENT_MEETING = "event_meeting"
+
+
 def first_stage_for(meeting_type: str | None) -> str:
     """Where a deal begins when this meeting is what created it."""
     return DISCOVERY_STAGE if (meeting_type or "").strip().lower() == "discovery" else FIRST_DEAL_STAGE

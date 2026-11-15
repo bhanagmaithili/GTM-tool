@@ -1128,6 +1128,51 @@
         "title": "AccountLink",
         "type": "object"
       },
+      "AccountList": {
+        "properties": {
+          "by_group": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Group",
+            "type": "object"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventAccount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unowned": {
+            "title": "Unowned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "can_edit",
+          "total",
+          "unowned",
+          "by_group",
+          "items"
+        ],
+        "title": "AccountList",
+        "type": "object"
+      },
       "AccountListItem": {
         "properties": {
           "account_status": {
@@ -2770,6 +2815,28 @@
           "by_sdr"
         ],
         "title": "AccountsSection",
+        "type": "object"
+      },
+      "AccountsSettings": {
+        "properties": {
+          "unconfirmed_meetings_days": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Unconfirmed Meetings Days",
+            "type": "integer"
+          },
+          "unowned_alert_weeks": {
+            "maximum": 26.0,
+            "minimum": 1.0,
+            "title": "Unowned Alert Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unowned_alert_weeks",
+          "unconfirmed_meetings_days"
+        ],
+        "title": "AccountsSettings",
         "type": "object"
       },
       "ActionDecision": {
@@ -7266,6 +7333,278 @@
           "events"
         ],
         "title": "BookedProspect",
+        "type": "object"
+      },
+      "BoothSchedule": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BoothSlot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "open_slots": {
+            "title": "Open Slots",
+            "type": "integer"
+          },
+          "unconfirmed": {
+            "title": "Unconfirmed",
+            "type": "integer"
+          },
+          "unconfirmed_days": {
+            "title": "Unconfirmed Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "can_edit",
+          "unconfirmed_days",
+          "unconfirmed",
+          "open_slots",
+          "items"
+        ],
+        "title": "BoothSchedule",
+        "type": "object"
+      },
+      "BoothSlot": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "meeting_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Title"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "starts_at",
+          "ends_at",
+          "confirmed",
+          "open"
+        ],
+        "title": "BoothSlot",
+        "type": "object"
+      },
+      "BoothSlotBook": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing meeting to put on this slot, instead of a new one.",
+            "title": "Meeting Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "BoothSlotBook",
+        "type": "object"
+      },
+      "BoothSlotChange": {
+        "properties": {
+          "host_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host User Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "set_host": {
+            "default": false,
+            "title": "Set Host",
+            "type": "boolean"
+          }
+        },
+        "title": "BoothSlotChange",
+        "type": "object"
+      },
+      "BoothSlotIn": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "host_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host User Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "BoothSlotIn",
         "type": "object"
       },
       "Breakup": {
@@ -18352,6 +18691,208 @@
         "title": "EstimateSide",
         "type": "object"
       },
+      "EventAccount": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attending": {
+            "title": "Attending",
+            "type": "boolean"
+          },
+          "crm_group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Crm Group",
+            "type": "string"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "deal_owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deal_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Stage"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "match_kind": {
+            "enum": [
+              "domain",
+              "name",
+              "manual",
+              "near",
+              "none"
+            ],
+            "title": "Match Kind",
+            "type": "string"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_set_here": {
+            "description": "True when the owner was chosen for this event, rather than read from the account.",
+            "title": "Owner Set Here",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "suggested_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Id"
+          },
+          "suggested_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Name"
+          },
+          "unowned": {
+            "title": "Unowned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "matched",
+          "match_kind",
+          "group",
+          "crm_group",
+          "attending",
+          "source",
+          "owner_set_here",
+          "unowned"
+        ],
+        "title": "EventAccount",
+        "type": "object"
+      },
       "EventChange": {
         "properties": {
           "beacon_attending": {
@@ -18754,6 +19295,69 @@
           "beacon_attending"
         ],
         "title": "EventRow",
+        "type": "object"
+      },
+      "EventSequence": {
+        "properties": {
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "people_enrolled": {
+            "title": "People Enrolled",
+            "type": "integer"
+          },
+          "people_left_out": {
+            "title": "People Left Out",
+            "type": "integer"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "group",
+          "sequence_id",
+          "sequence_name",
+          "people_enrolled",
+          "people_left_out",
+          "started_at"
+        ],
+        "title": "EventSequence",
         "type": "object"
       },
       "EventSettingsChange": {
@@ -23649,6 +24253,320 @@
         "title": "ImplementationCycle",
         "type": "object"
       },
+      "ImportDone": {
+        "properties": {
+          "accounts_created": {
+            "default": 0,
+            "title": "Accounts Created",
+            "type": "integer"
+          },
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "already_there": {
+            "title": "Already There",
+            "type": "integer"
+          },
+          "import_id": {
+            "format": "uuid",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_id",
+          "added",
+          "already_there",
+          "unmatched"
+        ],
+        "title": "ImportDone",
+        "type": "object"
+      },
+      "ImportIn": {
+        "description": "A list as rows, or as the text of a CSV or TSV file with a header row. Both are read the same way.",
+        "properties": {
+          "csv": {
+            "anyOf": [
+              {
+                "maxLength": 2000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "links": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Links",
+            "type": "object"
+          },
+          "not_attending": {
+            "default": false,
+            "description": "The list is companies that should be at the event but aren't (for example past attendees): they go in the Not attending but should group.",
+            "title": "Not Attending",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "maxItems": 2000,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportLine": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new_to_beacon",
+                  "already_prospected",
+                  "active_deal",
+                  "existing_customer",
+                  "not_attending_but_should"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "match_kind": {
+            "enum": [
+              "domain",
+              "name",
+              "manual",
+              "near",
+              "none"
+            ],
+            "title": "Match Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "match",
+              "suggest",
+              "none",
+              "already_on_event",
+              "repeat_in_file",
+              "empty"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Id"
+          },
+          "suggested_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Name"
+          }
+        },
+        "required": [
+          "row",
+          "company",
+          "domain",
+          "outcome",
+          "match_kind"
+        ],
+        "title": "ImportLine",
+        "type": "object"
+      },
+      "ImportPreview": {
+        "properties": {
+          "accounts_created": {
+            "default": 0,
+            "description": "Always 0: an import never creates an account.",
+            "title": "Accounts Created",
+            "type": "integer"
+          },
+          "already_on_event": {
+            "title": "Already On Event",
+            "type": "integer"
+          },
+          "by_group": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Group",
+            "type": "object"
+          },
+          "empty": {
+            "title": "Empty",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ImportLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "suggested": {
+            "description": "Near matches left for a person to decide.",
+            "title": "Suggested",
+            "type": "integer"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          },
+          "unowned": {
+            "description": "Rows that would be added with no AE and no SDR.",
+            "title": "Unowned",
+            "type": "integer"
+          },
+          "will_add": {
+            "title": "Will Add",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "matched",
+          "suggested",
+          "unmatched",
+          "already_on_event",
+          "repeats",
+          "empty",
+          "will_add",
+          "unowned",
+          "by_group",
+          "lines"
+        ],
+        "title": "ImportPreview",
+        "type": "object"
+      },
       "ImportRequest": {
         "properties": {
           "channel": {
@@ -23686,6 +24604,36 @@
           "rows"
         ],
         "title": "ImportRequest",
+        "type": "object"
+      },
+      "ImportRow": {
+        "properties": {
+          "company": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Company",
+            "type": "string"
+          },
+          "domain": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Domain",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "title": "ImportRow",
         "type": "object"
       },
       "InboundLead": {
@@ -28344,6 +29292,20 @@
           "always"
         ],
         "title": "LikelyDeal",
+        "type": "object"
+      },
+      "LinkIn": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "LinkIn",
         "type": "object"
       },
       "LinkInfo": {
@@ -35310,6 +36272,46 @@
           "stages"
         ],
         "title": "OutreachSettingsView",
+        "type": "object"
+      },
+      "OwnerChange": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          },
+          "set_ae": {
+            "default": false,
+            "title": "Set Ae",
+            "type": "boolean"
+          },
+          "set_sdr": {
+            "default": false,
+            "title": "Set Sdr",
+            "type": "boolean"
+          }
+        },
+        "title": "OwnerChange",
         "type": "object"
       },
       "OwnerChoice": {
@@ -52648,6 +53650,24 @@
         "title": "SequenceDetail",
         "type": "object"
       },
+      "SequenceLeftOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "SequenceLeftOut",
+        "type": "object"
+      },
       "SequencePatch": {
         "properties": {
           "description": {
@@ -52834,6 +53854,96 @@
           }
         },
         "title": "SequenceSettings",
+        "type": "object"
+      },
+      "SequenceStartIn": {
+        "properties": {
+          "account_ids": {
+            "description": "Narrow the group to these event accounts. Empty: the whole group.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "group"
+        ],
+        "title": "SequenceStartIn",
+        "type": "object"
+      },
+      "SequenceStarted": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "integer"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceLeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "sequence_id",
+          "accounts",
+          "people",
+          "enrolled",
+          "queued",
+          "left_out"
+        ],
+        "title": "SequenceStarted",
         "type": "object"
       },
       "SequenceSummary": {
@@ -75104,6 +76214,66 @@
         ]
       }
     },
+    "/api/v2/events/settings/accounts": {
+      "get": {
+        "operationId": "get_event_account_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Event Account Settings",
+        "tags": [
+          "event accounts"
+        ]
+      },
+      "put": {
+        "operationId": "put_event_account_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountsSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Event Account Settings",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}": {
       "delete": {
         "operationId": "delete_crm_event",
@@ -75191,6 +76361,683 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/accounts": {
+      "get": {
+        "operationId": "list_event_accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this group.",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this group.",
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Accounts",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/from-sweep": {
+      "post": {
+        "description": "Put the companies the participation sweep found on the list.",
+        "operationId": "add_event_accounts_from_sweep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Event Accounts From Sweep",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/import": {
+      "post": {
+        "operationId": "commit_event_account_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Commit Event Account Import",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/import/preview": {
+      "post": {
+        "description": "The dry run: what the import would add and every row it would hold back. It writes nothing, and never creates an account.",
+        "operationId": "preview_event_account_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Event Account Import",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/match": {
+      "put": {
+        "description": "A person decides which existing account a company on the list is.",
+        "operationId": "match_event_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Match Event Account",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/owners": {
+      "put": {
+        "operationId": "set_event_account_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Event Account Owners",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/booth": {
+      "get": {
+        "operationId": "get_event_booth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoothSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Event Booth",
+        "tags": [
+          "event accounts"
+        ]
+      },
+      "post": {
+        "operationId": "add_event_booth_time",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoothSlotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoothSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Event Booth Time",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/booth/unconfirmed": {
+      "get": {
+        "description": "Booked booth meetings nobody has confirmed, once the event is within two days (or the days set in Settings \u2192 Events).",
+        "operationId": "list_event_booth_unconfirmed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BoothSlot"
+                  },
+                  "title": "Response List Event Booth Unconfirmed",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Booth Unconfirmed",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/booth/{slot_id}": {
+      "delete": {
+        "operationId": "remove_event_booth_time",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Event Booth Time",
+        "tags": [
+          "event accounts"
+        ]
+      },
+      "patch": {
+        "operationId": "change_event_booth_time",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoothSlotChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Event Booth Time",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/booth/{slot_id}/book": {
+      "post": {
+        "description": "Book a booth meeting into a time. It is an event meeting, so no deal is made from it.",
+        "operationId": "book_event_booth_time",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoothSlotBook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoothSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Event Booth Time",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/booth/{slot_id}/confirm": {
+      "post": {
+        "operationId": "confirm_event_booth_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Event Booth Meeting",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/participants": {
       "get": {
         "operationId": "list_event_participants",
@@ -75235,6 +77082,105 @@
         "summary": "List Event Participants",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/sequences": {
+      "get": {
+        "operationId": "list_event_sequences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventSequence"
+                  },
+                  "title": "Response List Event Sequences",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Sequences",
+        "tags": [
+          "event accounts"
+        ]
+      },
+      "post": {
+        "description": "Start a reviewed sequence for one group's people. Nothing sends: every step waits for the rep.",
+        "operationId": "start_event_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Event Sequence",
+        "tags": [
+          "event accounts"
         ]
       }
     },

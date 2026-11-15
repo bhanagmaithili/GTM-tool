@@ -100,6 +100,8 @@ class EnrollmentRecord(Base):
     last_message_id: Mapped[str | None] = mapped_column(String(998))
     thread_subject: Mapped[str | None] = mapped_column(Text)
     group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Set when the person was started from an event's page (events/accounts_sequences.py). The foreign key to events (SET NULL) is in migration 561 only.
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     timezone: Mapped[str | None] = mapped_column(String(64))
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
     reply_tone: Mapped[str | None] = mapped_column(String(16))

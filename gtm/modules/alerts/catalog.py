@@ -98,5 +98,10 @@ RULES: list[RuleDef] = [
             "Only the people below. Checked once a week.",
             [SettingField("weekday", "Check on", "weekday", 0), SettingField("drop_percent", "When down by", "number", 25, unit="%", min=5, max=90),
              _people("notify", "Tell")]),
+    RuleDef("event_accounts_unowned", "An event's accounts have no owner",
+            "An event starts within the weeks set in Settings → Events (four by default) and a company on its account list has no AE and no SDR. Said once a week per event"
+            " until every company has someone. It only tells; it never assigns anyone.",
+            "The people going to the event, and the people below.",
+            [_people("notify", "Also tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

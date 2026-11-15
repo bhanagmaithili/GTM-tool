@@ -21,6 +21,7 @@ from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.schemas import FirstMeeting, Scorecard
 from gtm.modules.alerts import trends
+from gtm.modules.events.accounts_alerts import event_accounts_unowned
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
@@ -275,6 +276,7 @@ async def team_activity_drop(run: Run, s: dict[str, Any]) -> list[Alert]:
 
 
 CHECKS = {
+    "event_accounts_unowned": event_accounts_unowned,
     "lead_waiting": lead_waiting,
     "first_meeting_unmarked": first_meeting_unmarked,
     "meeting_follow_up_missing": meeting_follow_up_missing,
