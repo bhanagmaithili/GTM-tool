@@ -4622,6 +4622,68 @@
         "title": "AgentTasks",
         "type": "object"
       },
+      "AiAcceptedDomain": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          }
+        },
+        "required": [
+          "domain",
+          "reason",
+          "relation",
+          "confidence",
+          "accepted_at"
+        ],
+        "title": "AiAcceptedDomain",
+        "type": "object"
+      },
       "AiSettingsRead": {
         "properties": {
           "company_context": {
@@ -15621,6 +15683,90 @@
         "title": "DocumentSource",
         "type": "object"
       },
+      "DomainCheckStatus": {
+        "properties": {
+          "accepted_24h": {
+            "description": "Of those, how many the AI accepted, so their people aren't flagged.",
+            "title": "Accepted 24H",
+            "type": "integer"
+          },
+          "agent_ready": {
+            "description": "The Studio agent's job slot is on and has its ID.",
+            "title": "Agent Ready",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "cap_per_hour": {
+            "description": "At most this many company and domain pairs are asked in an hour.",
+            "title": "Cap Per Hour",
+            "type": "integer"
+          },
+          "checks_24h": {
+            "description": "Pairs asked in the last 24 hours.",
+            "title": "Checks 24H",
+            "type": "integer"
+          },
+          "flagged_24h": {
+            "description": "Of those, how many stay flagged, with the AI's reason.",
+            "title": "Flagged 24H",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "per_run": {
+            "title": "Per Run",
+            "type": "integer"
+          },
+          "waiting_24h": {
+            "description": "Of those, how many have no answer yet.",
+            "title": "Waiting 24H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "can_edit",
+          "cap_per_hour",
+          "per_run",
+          "agent_ready",
+          "checks_24h",
+          "accepted_24h",
+          "flagged_24h",
+          "waiting_24h",
+          "note"
+        ],
+        "title": "DomainCheckStatus",
+        "type": "object"
+      },
+      "DomainCheckSwitch": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "DomainCheckSwitch",
+        "type": "object"
+      },
       "DoneCheckView": {
         "properties": {
           "detail": {
@@ -21921,6 +22067,12 @@
           "started": {
             "description": "Everyone flagged, lined up in batches of 50 a few minutes apart.",
             "title": "Started",
+            "type": "integer"
+          },
+          "waiting_for_ai": {
+            "default": 0,
+            "description": "Left out of this press: the AI domain check has still to answer for their company and domain, and may clear the flag at no cost.",
+            "title": "Waiting For Ai",
             "type": "integer"
           }
         },
@@ -85458,6 +85610,173 @@
           }
         },
         "summary": "Get Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/domain-check": {
+      "get": {
+        "description": "The switch, and what the check did in the last 24 hours.",
+        "operationId": "get_email_domain_check",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainCheckStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Email Domain Check",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "put": {
+        "description": "Switch the check on or off (admins).",
+        "operationId": "switch_email_domain_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainCheckSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainCheckStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Email Domain Check",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/domain-check/accounts/{account_id}": {
+      "get": {
+        "description": "The email domains the AI accepted for this account, each with its reason.",
+        "operationId": "list_ai_accepted_domains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AiAcceptedDomain"
+                  },
+                  "title": "Response List Ai Accepted Domains",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Ai Accepted Domains",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/domain-check/accounts/{account_id}/{domain}": {
+      "delete": {
+        "description": "Take an AI-accepted domain off the account (anyone who can edit the account). It is never accepted again.",
+        "operationId": "remove_ai_accepted_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AiAcceptedDomain"
+                  },
+                  "title": "Response Remove Ai Accepted Domain",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Ai Accepted Domain",
         "tags": [
           "outreach"
         ]

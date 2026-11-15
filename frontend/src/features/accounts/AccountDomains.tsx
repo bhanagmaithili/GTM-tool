@@ -6,6 +6,7 @@ import type { AccountDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { updateDomains } from "@/shared/api/legacyAccounts";
 import { Button, InlineEdit, Input, Tag, toast } from "@/shared/ui";
+import { AiAcceptedDomains } from "./AiAcceptedDomains";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 const clean = (value: string) =>
@@ -66,6 +67,7 @@ export function AccountDomains({ account, canEdit }: { account: AccountDetail; c
             ) : null}
           </Tag>
         ))}
+        <AiAcceptedDomains accountId={account.id} canEdit={canEdit} />
         {canEdit && !adding ? (
           <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
             <Plus /> Other domain

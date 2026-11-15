@@ -50,6 +50,7 @@ from gtm.modules.outreach.rep_learning_api import router as rep_learning_router
 from gtm.modules.outreach.writing_api import router as writing_rules_router
 from gtm.modules.outreach.send_slots_api import router as send_slots_router
 from gtm.modules.outreach.tone_api import router as reply_tone_router
+from gtm.modules.outreach.domain_check_api import router as domain_check_router
 from gtm.modules.migration.api import router as migration_router
 from gtm.modules.partner_import.api import router as partner_import_router
 from gtm.modules.migration.set_aside_api import router as review_later_router
@@ -102,6 +103,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     faq_router,
     send_slots_router,
     reply_tone_router,
+    domain_check_router,
     outreach_deliveries_router,
     migration_router,
     partner_import_router,

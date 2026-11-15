@@ -42,3 +42,4 @@ class FlaggedPeople(BaseModel):
 class FlaggedStarted(BaseModel):
     started: int = Field(description="Everyone flagged, lined up in batches of 50 a few minutes apart.")
     batches: int
+    waiting_for_ai: int = Field(0, description="Left out of this press: the AI domain check has still to answer for their company and domain, and may clear the flag at no cost.")

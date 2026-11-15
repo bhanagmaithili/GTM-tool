@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.prospect_runs import domain_fit
 from gtm.modules.prospect_runs import email_doubts as doubts
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospect_runs.vocabulary import FIX_SLOT, VERIFY_EMAIL
@@ -57,10 +58,11 @@ async def progress(session: AsyncSession, sequence_id: uuid.UUID, now: datetime)
     return (len(rows), going) if going else (0, 0)
 
 
-def state_of(contact: Any, account: Any, *, run: StudioRunRecord | None, moved: datetime | None, now: datetime) -> EmailCheck:
-    """One person's address as a card shows it. A run is about the address it started with; a person's new address starts clean."""
-    domain, aliases = (account.domain, account.additional_domains) if account is not None else (None, None)
-    reasons = doubts.doubts_of(contact, domain, aliases, moved_at=moved, now=now)
+def state_of(contact: Any, account: Any, *, run: StudioRunRecord | None, moved: datetime | None, now: datetime, fit: domain_fit.Known = domain_fit.EMPTY) -> EmailCheck:
+    """One person's address as a card shows it. A run is about the address it started with; a person's new address starts clean.
+    ``fit`` is what the AI domain check knows about the account (nothing while it's off)."""
+    domain, aliases, company_id = (account.domain, account.additional_domains, account.id) if account is not None else (None, None, None)
+    reasons = doubts.doubts_of(contact, domain, aliases, moved_at=moved, now=now, accepted=fit.aliases(company_id), ai_reasons=fit.reasons(company_id))
     saved = doubts.recent(contact, now)
     has_address = "@" in doubts.address_of(contact)
     this_address = run is not None and str((run.request or {}).get("email") or "").strip().lower() == doubts.address_of(contact)
@@ -83,7 +85,8 @@ async def for_people(session: AsyncSession, people: Iterable[tuple[Any, Any]], r
     if not pairs:
         return {}
     runs, moves = await last_runs(session, pairs), await moved_at(session, pairs)
-    return {key: state_of(contact, account, run=runs.get(key), moved=moves.get(key), now=now) for key, (contact, account) in pairs.items()}
+    fit = await domain_fit.lookup(session, {account.id for _, account in pairs.values() if account is not None})
+    return {key: state_of(contact, account, run=runs.get(key), moved=moves.get(key), now=now, fit=fit) for key, (contact, account) in pairs.items()}
 
 
 async def for_person(session: AsyncSession, contact: Any, account: Any, now: datetime, rep: uuid.UUID | None = None) -> EmailCheck:

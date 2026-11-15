@@ -12,7 +12,8 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospect_runs import email_views
+from gtm.modules.prospect_runs import domain_fit, email_views
+from gtm.modules.prospect_runs.email_doubts import elsewhere
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
 from gtm.modules.prospects import campaigns, followups, lifecycle, repo, summary
 from gtm.modules.prospects.models import ProspectRecord
@@ -33,9 +34,7 @@ from gtm.modules.prospects.schemas import (
 from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.modules.sequences.rules import can_be_emailed, never
 from gtm.platform import picklists
-from gtm.platform.account_check import host, real_domains, same_company
 from gtm.platform.auth import Actor
-from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Page, PageParams
@@ -50,12 +49,12 @@ def _person(user: UserRecord | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
-def domain_mismatch(email: str | None, domain: str | None, aliases: list[str] | None) -> bool:
-    """True when the prospect's email isn't on one of the account's domains, or a parent or subdomain of one. An account with no real domain can't say."""
-    if not email or "@" not in email or not domain or is_test_prospect(email):
+def domain_mismatch(email: str | None, domain: str | None, aliases: list[str] | None, accepted: frozenset[str] = frozenset()) -> bool:
+    """True when the prospect's email isn't on one of the account's domains, or a parent or subdomain of one. An account with no real domain can't say.
+    ``accepted`` are the domains the AI check accepted for the account (prospect_runs/domain_fit.py), so this agrees with the flag on the cards."""
+    if not email or not domain:
         return False
-    owned = real_domains(domain, aliases)
-    return bool(owned) and not same_company(host(email), owned)
+    return elsewhere(email, domain, aliases, accepted) is not None
 
 
 def _when(value: object) -> datetime | None:
@@ -152,9 +151,10 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
     items = []
     enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
+    fit = await domain_fit.lookup(session, {row[0].company_id for row in rows})
     for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out, account_origin, account_channel, account_events in rows:
         account = AccountRef(id=p.company_id, name=name, domain=domain, status=status, lead_origin=account_origin, marketing_channel=account_channel, events=list(account_events or [])) if p.company_id and name else None
-        mismatch = domain_mismatch(p.email, domain, aliases) if account else False
+        mismatch = domain_mismatch(p.email, domain, aliases, fit.aliases(p.company_id)) if account else False
         items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch, worked_out), campaign=enrolled.get(p.id)))
     return Page(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
@@ -233,7 +233,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     account = None
     if a is not None and a.deleted_at is None:
         account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=account_status, lead_origin=a.lead_origin, marketing_channel=a.marketing_channel, events=list(a.events or []))
-    mismatch = domain_mismatch(p.email, a.domain, a.additional_domains) if account else False
+    mismatch = domain_mismatch(p.email, a.domain, a.additional_domains, (await domain_fit.lookup(session, [a.id])).aliases(a.id)) if account else False
     phones = [
         PhoneNumber(number=str(item.get("number")), label=item.get("label"))
         for item in (p.additional_phones or [])
