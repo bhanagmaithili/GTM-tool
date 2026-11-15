@@ -21,6 +21,7 @@ from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.schemas import FirstMeeting, Scorecard
 from gtm.modules.alerts import trends
+from gtm.modules.events.logistics_alerts import goodies_shortfall
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
@@ -284,6 +285,7 @@ CHECKS = {
     "plan_milestone": plan_milestone,
     "plan_watch": plan_watch,
     "team_activity_drop": team_activity_drop,
+    "goodies_shortfall": goodies_shortfall,
 }
 
 

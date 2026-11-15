@@ -98,5 +98,9 @@ RULES: list[RuleDef] = [
             "Only the people below. Checked once a week.",
             [SettingField("weekday", "Check on", "weekday", 0), SettingField("drop_percent", "When down by", "number", 25, unit="%", min=5, max=90),
              _people("notify", "Tell")]),
+    RuleDef("goodies_shortfall", "An event's goodies are short",
+            "An event within the weeks below (four by default) has goodies allocated, and the inventory holds fewer than every upcoming event takes. Told once per event and item.",
+            "The people below and the event's own people.",
+            [SettingField("weeks_before", "Check from", "number", 4, unit="weeks", min=1, max=26), _people("notify", "Tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}
