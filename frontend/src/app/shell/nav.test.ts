@@ -103,6 +103,16 @@ describe("shell navigation", () => {
   });
 });
 
+describe("the Marketing menu", () => {
+  it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
+    const items = navFor(() => true, "marketing").flatMap((group) => group.items);
+    expect(items.map((item) => item.to)).toEqual(["/marketing", "/marketing/inbound", "/training"]);
+    expect(isActive(items[0], "/marketing")).toBe(true);
+    expect(isActive(items[0], "/marketing/inbound")).toBe(false);
+    expect(isActive(items[1], "/marketing/inbound")).toBe(true);
+  });
+});
+
 describe("every workspace has a menu", () => {
   it("has a nav per registered workspace, with no empty group and no sales-only item outside Sales", async () => {
     const { WORKSPACE_IDS } = await import("@/shared/session/workspace");

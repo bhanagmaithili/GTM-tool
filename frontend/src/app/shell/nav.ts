@@ -33,6 +33,8 @@ export interface NavItem {
   badge?: "due" | "sales_sourcing" | "partner_sourcing" | "review";
   /** Only for admins and people with this permission. */
   capability?: string;
+  /** Lit only on its own path, not on the pages under it (the Marketing home sits above its inbox). */
+  exact?: boolean;
 }
 
 export interface NavGroup {
@@ -143,8 +145,16 @@ export const PARTNER_NAV: NavGroup[] = [
   },
 ];
 
-/** Marketing's menu: a placeholder until its pages exist (W1/W2). No route reaches it yet, and it is not offered to anyone. */
-export const MARKETING_NAV: NavGroup[] = [];
+/** Marketing's menu (W1): the dashboard is home, the lead inbox beside it. Both read the same data as their Sales versions. */
+export const MARKETING_NAV: NavGroup[] = [
+  {
+    items: [
+      { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
+      { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
+    ],
+  },
+  { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
+];
 
 /** The menu of every workspace in the registry. */
 const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PARTNER_NAV, marketing: MARKETING_NAV };
@@ -165,6 +175,7 @@ export const MORE_PAGES: NavItem[] = [
 ];
 
 export function isActive(item: NavItem, pathname: string): boolean {
+  if (item.exact) return pathname === item.to;
   const paths = [item.to, ...(item.also ?? [])];
   // Prospect records live under /account-sourcing/contacts, which mustn't light up Accounts.
   if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;

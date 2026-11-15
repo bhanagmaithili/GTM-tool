@@ -2,7 +2,7 @@ import { useLayoutEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { useMe } from "@/shared/session/me";
-import { HOME, asWorkspace, pathIn, setWorkingIn, workingIn, type Workspace } from "@/shared/session/workspace";
+import { HOME, WORKSPACES, asWorkspace, pathIn, setWorkingIn, workingIn, type Workspace } from "@/shared/session/workspace";
 
 /** Says which workspace the page on screen is in, so the sidebar and shared pages follow it. */
 function InWorkspace({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
@@ -34,7 +34,8 @@ export function WorkspacePage({ workspace, children }: { workspace: Workspace; c
   const { data: me } = useMe();
   if (!me) return null;
   if (!me.workspaces?.includes(workspace)) {
-    const sales = pathIn("sales", `${location.pathname}${location.search}`);
+    // Only a workspace that mirrors Sales pages has a Sales version of its path; Marketing's own pages (/marketing/inbound) have none, so they land on My day.
+    const sales = WORKSPACES[workspace].mirrored.length ? pathIn("sales", `${location.pathname}${location.search}`) : `${location.pathname}${location.search}`;
     return <Navigate to={sales === `${location.pathname}${location.search}` ? HOME.sales : sales} replace />;
   }
   return <InWorkspace workspace={workspace}>{children}</InWorkspace>;

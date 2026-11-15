@@ -38,4 +38,9 @@ describe("a new-tab person link keeps the workspace it was clicked in", () => {
     expect(workspaceHref("/prospects/p1")).toBe("/prospects/p1");
     setWorkingIn("sales");
   });
+
+  it("keeps the /marketing root on a Marketing page's own paths", () => {
+    at("/marketing");
+    expect(workspaceHref("/marketing/inbound")).toBe("/marketing/inbound");
+  });
 });

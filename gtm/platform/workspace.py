@@ -35,6 +35,8 @@ from sqlalchemy.orm import Mapper, ORMExecuteState, Session, with_loader_criteri
 from sqlalchemy.orm.util import LoaderCriteriaOption
 from sqlalchemy.sql.expression import ColumnClause, TableClause
 
+from gtm.platform.db import DbSession
+
 Workspace = Literal["sales", "partner", "marketing"]
 WORKSPACES: tuple[str, ...] = get_args(Workspace)
 SALES: Workspace = "sales"
@@ -43,8 +45,8 @@ MARKETING: Workspace = "marketing"
 HEADER = "X-Workspace"
 # The capability that opens each workspace besides Sales (which is open to everyone). A new workspace is one more entry.
 CAPABILITIES: dict[str, str] = {PARTNER: "partner_workspace", MARKETING: "marketing_workspace"}
-# Workspaces people are offered (``workspaces_of``). Marketing's foundation ships first (W0) and is opened to people in W1.
-OPEN_WORKSPACES: frozenset[str] = frozenset({SALES, PARTNER})
+# Workspaces people are offered (``workspaces_of``). Marketing's foundation shipped in W0 and opened to people in W1.
+OPEN_WORKSPACES: frozenset[str] = frozenset({SALES, PARTNER, MARKETING})
 CAPABILITY = CAPABILITIES[PARTNER]  # Partnerships' own; kept for the code that means exactly that
 ALL_WORKSPACES: dict[str, Any] = {"all_workspaces": True}
 # Tables whose every row belongs to one workspace, by their `workspace` column.
@@ -103,6 +105,11 @@ def workspaces_of(actor: Any) -> list[str]:
 
 # Who leads sales opens in Sales even when given Partnerships (46.3, Rakesh 2 Nov).
 SALES_LEADS = frozenset({"ceo", "sales_head"})
+# Roles whose home is Marketing (W1, Rakesh 15 Nov), when they hold the capability and have made no choice.
+MARKETING_ROLES = frozenset({"marketing", "marketing_head"})
+# Sales data a request in the Marketing workspace may never change: marketing reads it, it doesn't write it (W1).
+SALES_DATA_PREFIXES = ("/deals", "/accounts", "/partner-accounts", "/prospects", "/sequences", "/deal-cycle", "/plan")
+_READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def home_workspace(actor: Any, last: Any, *, given: bool) -> Workspace:
@@ -114,7 +121,10 @@ def home_workspace(actor: Any, last: Any, *, given: bool) -> Workspace:
     mine = workspaces_of(actor)
     if last in mine:
         return last  # type: ignore[no-any-return]
-    # Only Partnerships opens by a personal grant; Marketing opens by what someone last chose, or Sales.
+    # Marketing opens by role: the marketing team (not admins) lands there until they choose otherwise.
+    if MARKETING in mine and actor.role in MARKETING_ROLES:
+        return MARKETING
+    # Only Partnerships opens by a personal grant.
     return PARTNER if given and PARTNER in mine and actor.role not in SALES_LEADS else SALES
 
 
@@ -132,6 +142,29 @@ async def partnerships_team(session: Any) -> set[uuid.UUID]:
 
 async def on_partnerships_team(session: Any, user_id: uuid.UUID) -> bool:
     return user_id in await partnerships_team(session)
+
+
+async def reads_sales_view(request: Request, session: DbSession) -> None:
+    """FastAPI dependency for an endpoint that shows Sales data to Marketing (W1), read-only.
+
+    A GET runs this request's reads as the Sales workspace whatever ``X-Workspace`` says, so a marketing page sees the same
+    deals and accounts a sales page does. Anything else under the Marketing header is refused (403): marketing never
+    writes Sales rows.
+    """
+    from gtm.platform.errors import Forbidden
+
+    if request.method not in _READS:
+        if (request.headers.get(HEADER) or "").strip().lower() == MARKETING:
+            raise Forbidden("Marketing can look at Sales and Partnerships but not change them.")
+        return
+    scope(session, SALES)
+
+
+async def acts_in_sales(session: DbSession) -> None:
+    """FastAPI dependency for the writes Marketing already does on the lead inbox (approve, overturn, import, routing): they
+    work on Sales rows, so they run as the Sales workspace whatever ``X-Workspace`` says. Without it a new row made under the
+    Marketing header would be tagged Marketing."""
+    scope(session, SALES)
 
 
 def _registries() -> list[Any]:
@@ -273,6 +306,10 @@ def install(app: FastAPI) -> None:
             user_id = _subject(request)
             if user_id is None or not await may_work_in(request.app, user_id, wanted):
                 return problem_response(403, "Not allowed", f"{LABELS[wanted]} is only open to its team.")
+        if wanted == MARKETING and request.method not in _READS:
+            path = request.url.path.removeprefix(request.scope.get("root_path", ""))
+            if any(path.startswith(f"/api/v{n}{prefix}") for n in (1, 2) for prefix in SALES_DATA_PREFIXES):
+                return problem_response(403, "Not allowed", "Marketing can look at Sales and Partnerships but not change them.")
         token = _current.set(wanted)
         try:
             return await call_next(request)

@@ -219,7 +219,19 @@
   transition: box-shadow var(--ui-duration-slow) var(--ui-ease-out);
 }
 
-/* Per-workspace accent (set as data-workspace on the shell root). Sales keeps the base tokens above. Partnerships' tint comes with its What's new note in W1 (a visible change). */
+/* Per-workspace accent (set as data-workspace on the shell root). Sales keeps the base tokens above. */
+[data-workspace="partner"] {
+  --ui-accent: #0a6b6b;
+  --ui-accent-hover: #085757;
+  --ui-accent-soft: #d8eeee;
+  --ui-accent-edge: #064646;
+}
+:root[data-theme="dark"] [data-workspace="partner"] {
+  --ui-accent: #3cc4c4;
+  --ui-accent-hover: #66d6d6;
+  --ui-accent-soft: #0f2a2a;
+  --ui-accent-edge: #1f8f8f;
+}
 [data-workspace="marketing"] {
   --ui-accent: #6d4bd1;
   --ui-accent-hover: #5a3bb5;

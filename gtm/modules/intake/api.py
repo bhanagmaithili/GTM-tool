@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 
 from gtm.modules.intake import activity, automation, keys, location, routing, service, side as lead_side
@@ -24,6 +24,7 @@ from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.picklists import PicklistOption
+from gtm.platform.workspace import acts_in_sales, reads_sales_view
 
 router = APIRouter(prefix="/intake", tags=["intake"])
 
@@ -55,7 +56,7 @@ async def receive_leads(body: LeadBatch | LeadIn, session: DbSession, key: keys.
     return await service.receive(session, body.leads if isinstance(body, LeadBatch) else [body], key=key)
 
 
-@router.get("/leads", response_model=Inbox)
+@router.get("/leads", response_model=Inbox, dependencies=[Depends(reads_sales_view)])
 async def get_lead_inbox(
     session: DbSession,
     actor: CurrentActor,
@@ -75,7 +76,7 @@ async def get_lead_inbox(
     return page
 
 
-@router.get("/leads/{lead_id}/history", response_model=list[LeadEvent])
+@router.get("/leads/{lead_id}/history", response_model=list[LeadEvent], dependencies=[Depends(reads_sales_view)])
 async def get_lead_history(lead_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[LeadEvent]:
     """What happened to a lead, oldest first: when it arrived, what qualified it, who it went to and how, and every decision."""
     if await session.get(service.Lead, lead_id) is None:
@@ -99,7 +100,7 @@ async def get_lead_automation(session: DbSession, actor: CurrentActor) -> Automa
     return await _automation_view(session)
 
 
-@router.put("/automation", response_model=AutomationView)
+@router.put("/automation", response_model=AutomationView, dependencies=[Depends(acts_in_sales)])
 async def save_lead_automation(body: AutomationChange, session: DbSession, actor: CurrentActor) -> AutomationView:
     """Turn lead automation on or off, and set the Exa cap. Turning qualification on never touches leads that arrived before that moment."""
     _admin_only(actor, "change")
@@ -111,21 +112,21 @@ def _rules_view(rows: list) -> SequenceRules:
     return SequenceRules(rules=[SequenceRule.model_validate({**{f: getattr(r, f) for f in SequenceRule.model_fields}}) for r in rows])
 
 
-@router.get("/automation/sequence-rules", response_model=SequenceRules)
+@router.get("/automation/sequence-rules", response_model=SequenceRules, dependencies=[Depends(reads_sales_view)])
 async def get_sequence_rules(session: DbSession, actor: CurrentActor) -> SequenceRules:
     """Which sequence an assigned marketing lead joins: the first active rule, in this order, that matches. A blank field matches anything."""
     _admin_only(actor, "see")
     return _rules_view(await automation.sequence_rules(session))
 
 
-@router.put("/automation/sequence-rules", response_model=SequenceRules)
+@router.put("/automation/sequence-rules", response_model=SequenceRules, dependencies=[Depends(acts_in_sales)])
 async def save_sequence_rules(body: SequenceRules, session: DbSession, actor: CurrentActor) -> SequenceRules:
     """Replace the rule list (order matters). Targets must be Review and send sequences; nothing is enrolled until the switch is on and the sequence is published."""
     _admin_only(actor, "change")
     return _rules_view(await automation.save_sequence_rules(session, actor, body))
 
 
-@router.post("/leads/{lead_id}/overturn", status_code=200)
+@router.post("/leads/{lead_id}/overturn", status_code=200, dependencies=[Depends(acts_in_sales)])
 async def overturn_not_a_fit(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> dict[str, str]:
     """Overturn a Not a fit: the lead follows the fit path in full (territory, SDR), and its history says who did it."""
     from gtm.platform.types import utc_now_naive
@@ -134,7 +135,7 @@ async def overturn_not_a_fit(lead_id: uuid.UUID, session: DbSession, actor: Curr
     return {"result": await automation.overturn(session, actor, lead_id, utc_now_naive())}
 
 
-@router.post("/leads/{lead_id}/side", status_code=204)
+@router.post("/leads/{lead_id}/side", status_code=204, dependencies=[Depends(acts_in_sales)])
 async def set_lead_side(lead_id: uuid.UUID, body: SideChange, session: DbSession, actor: CurrentActor) -> Response:
     """Which side a lead is on (Sales or Partnership, with its motion), until it is accepted. Every move is in its history."""
     await _triage(session, actor)
@@ -142,7 +143,7 @@ async def set_lead_side(lead_id: uuid.UUID, body: SideChange, session: DbSession
     return Response(status_code=204)
 
 
-@router.post("/leads/{lead_id}/decision", status_code=204)
+@router.post("/leads/{lead_id}/decision", status_code=204, dependencies=[Depends(acts_in_sales)])
 async def decide_inbound_lead(lead_id: uuid.UUID, body: Decision, session: DbSession, actor: CurrentActor) -> Response:
     """Record what happened to a lead: accepted (with the prospect it became), rejected with a reason, a duplicate, or back to pending."""
     await _triage(session, actor)
@@ -150,21 +151,21 @@ async def decide_inbound_lead(lead_id: uuid.UUID, body: Decision, session: DbSes
     return Response(status_code=204)
 
 
-@router.post("/import", response_model=IntakeResult)
+@router.post("/import", response_model=IntakeResult, dependencies=[Depends(acts_in_sales)])
 async def import_leads(body: ImportRequest, session: DbSession, actor: CurrentActor) -> IntakeResult:
     """An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows)."""
     await _triage(session, actor)
     return await service.import_rows(session, actor, body)
 
 
-@router.post("/leads/add", response_model=AddLeadResult)
+@router.post("/leads/add", response_model=AddLeadResult, dependencies=[Depends(acts_in_sales)])
 async def add_lead(body: LeadIn, session: DbSession, actor: CurrentActor) -> AddLeadResult:
     """One lead typed in by hand (source "Added by hand"). The same email, or LinkedIn profile, already in the inbox is returned instead of added again."""
     await _triage(session, actor)
     return await service.add_one(session, actor, body)
 
 
-@router.get("/leads/{lead_id}/routing", response_model=RoutingSuggestion)
+@router.get("/leads/{lead_id}/routing", response_model=RoutingSuggestion, dependencies=[Depends(reads_sales_view)])
 async def get_lead_routing(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor,
                            country: Annotated[str | None, Query(max_length=80, description="Where a new company is based.")] = None) -> RoutingSuggestion:  # fmt: skip
     """Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based."""
@@ -172,13 +173,13 @@ async def get_lead_routing(lead_id: uuid.UUID, session: DbSession, actor: Curren
     return await routing.suggest(session, lead_id, country)
 
 
-@router.get("/routing", response_model=RoutingView)
+@router.get("/routing", response_model=RoutingView, dependencies=[Depends(reads_sales_view)])
 async def get_lead_routing_settings(session: DbSession, _actor: CurrentActor) -> RoutingView:
     """Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule."""
     return await routing.view(session)
 
 
-@router.put("/routing", response_model=RoutingView)
+@router.put("/routing", response_model=RoutingView, dependencies=[Depends(acts_in_sales)])
 async def save_lead_routing_settings(body: RoutingSettings, session: DbSession, actor: CurrentActor) -> RoutingView:
     """Save lead routing: admins and whoever can manage the team (the sales head)."""
     if not actor.can("manage_routing"):
@@ -186,7 +187,7 @@ async def save_lead_routing_settings(body: RoutingSettings, session: DbSession, 
     return await routing.save(session, actor, body)
 
 
-@router.get("/sources", response_model=list[PicklistOption])
+@router.get("/sources", response_model=list[PicklistOption], dependencies=[Depends(reads_sales_view)])
 async def get_lead_sources(session: DbSession, _actor: CurrentActor) -> list[PicklistOption]:
     """The marketing sources leads can be filed under."""
     return await service.sources(session)

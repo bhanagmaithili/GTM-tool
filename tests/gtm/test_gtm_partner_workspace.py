@@ -175,10 +175,10 @@ async def test_me_says_where_someone_works_and_opens(api, db_session):
     assert me["workspaces"] == ["sales"] and me["home_workspace"] == "sales"
     # An admin has it by role and opens in Sales; one given it personally is on the partnerships team.
     me = (await api.get("/api/v2/me", headers=admin)).json()
-    assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
+    assert me["workspaces"] == ["sales", "partner", "marketing"] and me["home_workspace"] == "sales"
     assert (await api.get("/api/v2/me", headers=partner_admin)).json()["home_workspace"] == "partner"
     me = (await api.get("/api/v2/me", headers=ceo)).json()
-    assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
+    assert me["workspaces"] == ["sales", "partner", "marketing"] and me["home_workspace"] == "sales"
     await api.put("/api/v2/me/preferences/workspace.last", headers=ceo, json={"value": "partner"})
     assert (await api.get("/api/v2/me", headers=ceo)).json()["home_workspace"] == "partner"
 
