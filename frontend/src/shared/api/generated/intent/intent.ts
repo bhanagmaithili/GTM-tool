@@ -34,6 +34,7 @@ import type {
   ListMarketingSignalsParams,
   MarketingBatch,
   MarketingResult,
+  PartnerIntentPreview200Item,
   ResolveAlert,
   SnoozeAlert
 } from '.././model';
@@ -646,6 +647,107 @@ export const useReceiveMarketingSignals = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Dry run for switching partner intent on: which Partnerships accounts would be checked, in which segment, and which rows move out of Sales. Writes nothing.
+ * @summary Partner Intent Preview
+ */
+export const getPartnerIntentPreviewUrl = () => {
+
+
+  
+
+  return `/api/v2/intent/partner-preview`
+}
+
+export const partnerIntentPreview = async ( options?: RequestInit): Promise<PartnerIntentPreview200Item[]> => {
+  
+  return apiFetch<PartnerIntentPreview200Item[]>(getPartnerIntentPreviewUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPartnerIntentPreviewQueryKey = () => {
+    return [
+    `/api/v2/intent/partner-preview`
+    ] as const;
+    }
+
+    
+export const getPartnerIntentPreviewQueryOptions = <TData = Awaited<ReturnType<typeof partnerIntentPreview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPartnerIntentPreviewQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof partnerIntentPreview>>> = ({ signal }) => partnerIntentPreview({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PartnerIntentPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof partnerIntentPreview>>>
+export type PartnerIntentPreviewQueryError = unknown
+
+
+export function usePartnerIntentPreview<TData = Awaited<ReturnType<typeof partnerIntentPreview>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerIntentPreview>>,
+          TError,
+          Awaited<ReturnType<typeof partnerIntentPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerIntentPreview<TData = Awaited<ReturnType<typeof partnerIntentPreview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerIntentPreview>>,
+          TError,
+          Awaited<ReturnType<typeof partnerIntentPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerIntentPreview<TData = Awaited<ReturnType<typeof partnerIntentPreview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Partner Intent Preview
+ */
+
+export function usePartnerIntentPreview<TData = Awaited<ReturnType<typeof partnerIntentPreview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerIntentPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPartnerIntentPreviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Intent Settings
  */
 export const getGetIntentSettingsUrl = () => {

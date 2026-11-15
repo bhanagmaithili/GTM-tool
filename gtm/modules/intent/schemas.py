@@ -65,6 +65,8 @@ class CheckStarted(BaseModel):
 class IntentSettings(BaseModel):
     enabled: bool
     marketing_signals_enabled: bool = False
+    partner_intent_enabled: bool = False
+    partner_nightly_cap: int = 40
     run_time: str
     timezone: str
     nightly_cap: int
@@ -82,6 +84,8 @@ class IntentSettings(BaseModel):
 class IntentSettingsChange(BaseModel):
     enabled: bool | None = None
     marketing_signals_enabled: bool | None = None
+    partner_intent_enabled: bool | None = None
+    partner_nightly_cap: int | None = Field(default=None, ge=1, le=1000)
     run_time: str | None = None
     timezone: str | None = None
     nightly_cap: int | None = Field(default=None, ge=1, le=1000)

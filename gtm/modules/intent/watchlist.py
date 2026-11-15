@@ -26,7 +26,9 @@ from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAY
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+from gtm.modules.intent import partner_watch
 from gtm.modules.sourcing import returning
+from gtm.modules.sourcing.settings import load as load_settings
 
 _w = IntentWatchRecord
 # The stage a watched account with no deal shows.
@@ -44,6 +46,7 @@ class _Candidate:
     sourcing_account_id: uuid.UUID | None = None
     entered: date | None = None
     reason: str = "entered_stage"
+    workspace: str = "sales"
 
 
 RETURNED = "returned"  # a returning account that re-qualified (sourcing/returning.py)
@@ -61,7 +64,7 @@ def _better(new: _Candidate, old: _Candidate | None) -> bool:
     return ranks[0] < ranks[1] or (ranks[0] == ranks[1] and (new.entered or date.min) > (old.entered or date.min))
 
 
-async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Candidate], set[str], list[uuid.UUID]]:
+async def _candidates(session: AsyncSession, today: date, partner: bool = False) -> tuple[dict[str, _Candidate], set[str], list[uuid.UUID]]:
     """What should be on the list, by domain, the domains that must never be, and flagged deals someone asked not to watch."""
     pipeline = await deal_stages.load(session)
     groups = {stage.id: stage.group for stage in pipeline.stages}
@@ -101,12 +104,12 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
     blocked = set((await session.scalars(returning.unwatched_ids())).all())
     # A backlog row whose account was deleted or merged away doesn't keep it watched: the account's gone (5 Nov).
     rows = (await session.execute(
-        select(SourcingAccountRecord.id, SourcingAccountRecord.domain, SourcingAccountRecord.company_name, SourcingAccountRecord.company_id, SourcingAccountRecord.status, SourcingAccountRecord.backlog_at)
+        select(SourcingAccountRecord.id, SourcingAccountRecord.domain, SourcingAccountRecord.company_name, SourcingAccountRecord.company_id, SourcingAccountRecord.status, SourcingAccountRecord.backlog_at, SourcingAccountRecord.section)
         .outerjoin(AccountRecord, AccountRecord.id == SourcingAccountRecord.company_id)
         .where(SourcingAccountRecord.status.in_(UNASSIGNED_STATUSES), SourcingAccountRecord.is_test.is_(False), or_(SourcingAccountRecord.company_id.is_(None), AccountRecord.deleted_at.is_(None)))
     )).all()  # fmt: skip
     for row in rows:
-        if not root_domain(row.domain) or row.company_id in blocked:
+        if not root_domain(row.domain) or row.company_id in blocked or (partner and row.section == "partner"):
             continue
         candidate = _Candidate(row.domain, "hot", row.status, row.company_id, row.company_name, sourcing_account_id=row.id, entered=row.backlog_at.date() if row.backlog_at else None, reason="approved")
         if _better(candidate, found.get(row.domain)):
@@ -142,6 +145,12 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         candidate = _Candidate(domain, "hot", RETURNED, company.id, company.name, entered=company.approved_at.date(), reason=RETURNED)
         if _better(candidate, found.get(domain)):
             found[domain] = candidate
+    if partner:
+        # Partnerships' own accounts, segments and exclusions. A Sales deal on the same company keeps it in Sales; anything else (the account-only rows the
+        # Sales agent was watching under the wrong segments) moves to the partner runner.
+        for domain, candidate in (await partner_watch.candidates(session, today, lambda *a, **k: _Candidate(*a, workspace="partner", **k))).items():
+            if domain not in excluded and (found.get(domain) is None or found[domain].deal_id is None):
+                found[domain] = candidate
     return found, excluded, not_watched
 
 
@@ -153,7 +162,8 @@ async def _clear_high_intent(session: AsyncSession, deal_id: uuid.UUID, now: dat
 async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
     """Bring the list in step. Safe to run every minute: it writes only what's different."""
     today = now.date()
-    found, excluded, not_watched = await _candidates(session, today)
+    partner_on = bool(((await load_settings(session)).intent or {}).get("partner_intent_enabled"))
+    found, excluded, not_watched = await _candidates(session, today, partner_on)
     existing = {row.domain: row for row in (await session.scalars(select(_w))).all()}
     tally = {"added": 0, "moved": 0, "removed": 0}
     for deal_id in not_watched:
@@ -176,14 +186,14 @@ async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
             triggered = candidate.segment in CHECKED_SEGMENTS and (recent or candidate.reason == "mql_gate")
             session.add(IntentWatchRecord(
                 domain=domain, company_name=candidate.company_name, company_id=candidate.company_id, deal_id=candidate.deal_id, sourcing_account_id=candidate.sourcing_account_id,
-                segment=candidate.segment, stage=candidate.stage, trigger_reason=candidate.reason if triggered else None, triggered_at=now if triggered else None,
+                segment=candidate.segment, stage=candidate.stage, workspace=candidate.workspace, trigger_reason=candidate.reason if triggered else None, triggered_at=now if triggered else None,
                 sweep_state={}, created_at=now, updated_at=now,
             ))  # fmt: skip
             tally["added"] += 1
             continue
         moved_stage = row.stage != candidate.stage
         record_changed = row.deal_id != candidate.deal_id or row.sourcing_account_id != candidate.sourcing_account_id
-        if not (moved_stage or record_changed or row.segment != candidate.segment or row.company_id != candidate.company_id or row.company_name != candidate.company_name):
+        if not (moved_stage or record_changed or row.workspace != candidate.workspace or row.segment != candidate.segment or row.company_id != candidate.company_id or row.company_name != candidate.company_name):
             continue
         # Moving into active work or a win means someone's on it: the alert has done its job (spec 7.2).
         if moved_stage and row.deal_id and candidate.segment in ("active", "client") and row.segment != candidate.segment:
@@ -191,6 +201,7 @@ async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
         # Dropping to no deal (a deal closed or deleted, a backlog row assigned) isn't news: the account waits for its turn.
         if moved_stage and candidate.segment in CHECKED_SEGMENTS and candidate.stage != NO_DEAL and not row.trigger_reason:
             row.trigger_reason, row.triggered_at = candidate.reason, now
+        row.workspace = candidate.workspace
         row.segment, row.stage, row.deal_id, row.sourcing_account_id, row.company_id, row.company_name, row.updated_at = (
             candidate.segment, candidate.stage, candidate.deal_id, candidate.sourcing_account_id, candidate.company_id, candidate.company_name, now,
         )  # fmt: skip
@@ -198,3 +209,19 @@ async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
     if not_watched or any(tally.values()):
         await session.commit()
     return tally
+
+
+async def partner_preview(session: AsyncSession, now: datetime) -> list[dict[str, str | None]]:
+    """The dry run for turning partner intent on: every account that would be checked by the partner runner, what it is on the list as now, and where it moves. Writes nothing."""
+    found, excluded, _ = await _candidates(session, now.date(), True)
+    existing = {row.domain: row for row in (await session.scalars(select(_w))).all()}
+    out = []
+    for domain, candidate in sorted(found.items()):
+        if candidate.workspace != "partner" or domain in excluded:
+            continue
+        now_row = existing.get(domain)
+        out.append({
+            "domain": domain, "company": candidate.company_name, "stage": candidate.stage, "segment": candidate.segment,
+            "on_list_now": None if now_row is None else f"{now_row.workspace}/{now_row.segment}", "change": "added" if now_row is None else ("moves from Sales" if now_row.workspace != "partner" else "already partner"),
+        })  # fmt: skip
+    return out
