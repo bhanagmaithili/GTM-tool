@@ -39,13 +39,29 @@ describe("PersonLink", () => {
     expect(onRow).not.toHaveBeenCalled();
   });
 
-  it.each([[null], ["https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH"], ["https://www.linkedin.com/in/ACoAAB1234567890abc"], ["https://evil.example/in/dana"]])("shows a disabled icon for %s", (url) => {
-    const onRow = show(url);
-    expect(screen.queryByRole("link", { name: /LinkedIn profile/ })).toBeNull();
+  it("shows a disabled icon only when there is no address at all", () => {
+    const onRow = show(null);
+    expect(screen.queryByRole("link", { name: /LinkedIn/ })).toBeNull();
     const icon = screen.getByLabelText("No LinkedIn address for Dana Reyes");
     expect(icon).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(icon);
     expect(onRow).not.toHaveBeenCalled();
+  });
+
+  it.each([["https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH"], ["https://www.linkedin.com/in/ACoAAB1234567890abc"]])("says a stored non-public address is a link, and opens it: %s", (url) => {
+    const onRow = show(url);
+    expect(screen.queryByLabelText(/No LinkedIn address/)).toBeNull();
+    const icon = screen.getByRole("link", { name: "LinkedIn link for Dana Reyes (not a public profile)" });
+    expect(icon).toHaveAttribute("href", url);
+    expect(icon).toHaveAttribute("target", "_blank");
+    fireEvent.click(icon);
+    expect(onRow).not.toHaveBeenCalled();
+  });
+
+  it("says a saved address that is not a linkedin.com link does not open", () => {
+    show("https://evil.example/in/dana");
+    expect(screen.queryByRole("link", { name: /LinkedIn/ })).toBeNull();
+    expect(screen.getByLabelText("No LinkedIn address for Dana Reyes")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows a live link for the http:// form Watchtower stores", () => {

@@ -23,6 +23,6 @@ export interface AddressFinding {
   suggestion_id?: AddressFindingSuggestionId;
   /** The suggested public profile, linkedin.com/in/<name>. */
   url?: AddressFindingUrl;
-  /** Which search found it. */
+  /** Which search found it, or crm when another record of them at the account already holds it (nothing was searched or billed). */
   via?: AddressFindingVia;
 }

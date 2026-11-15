@@ -62,7 +62,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   // A step held for Not a fit or a rejected person can't be approved, alone or together (4 Nov 2026).
   const fitHeld = isHeld(card);
   // A LinkedIn step for someone with no profile address can't be opened or matched: say so on the row, where the name link goes to their page to add it.
-  const noAddress = lacksAddress(card) && card.status !== "sent";
+  const noAddress = lacksAddress(card) && card.status !== "sent" && !card.address_hint?.known_url;
   // A Sales Navigator address can't be matched to a public profile; Watchtower links it when the rep opens the profile once.
   const salesNav = (card.channel === "linkedin_connect" || card.channel === "linkedin_message") && card.status !== "sent" && /\/sales\//.test(card.contact.linkedin_url ?? "") && !/\/in\//.test(card.contact.linkedin_url ?? "");
   const byHand = isHandTouch(card.channel); // sent by the rep themselves: never approved, so never ticked

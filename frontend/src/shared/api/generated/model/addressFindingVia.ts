@@ -6,6 +6,6 @@
  */
 
 /**
- * Which search found it.
+ * Which search found it, or crm when another record of them at the account already holds it (nothing was searched or billed).
  */
-export type AddressFindingVia = 'google' | 'exa' | 'none' | null;
+export type AddressFindingVia = 'google' | 'exa' | 'none' | 'crm' | null;

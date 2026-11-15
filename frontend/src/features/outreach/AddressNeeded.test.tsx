@@ -7,11 +7,11 @@ import { TooltipProvider } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 import { DraftRow } from "./DraftRow";
 
-const api = vi.hoisted(() => ({ find: vi.fn(), answer: vi.fn(), notFound: vi.fn(), open: vi.fn(), approve: vi.fn() }));
+const api = vi.hoisted(() => ({ find: vi.fn(), answer: vi.fn(), notFound: vi.fn(), open: vi.fn(), approve: vi.fn(), save: vi.fn() }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   approveOutreachDraft: api.approve, outreachDraftLinkedinOpened: vi.fn(), discardOutreachDraft: vi.fn(), editOutreachDraft: vi.fn(), markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: vi.fn(), regenerateOutreachDraft: vi.fn(), sendOutreachDraftManually: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: vi.fn(),
-  outreachDraftFindLinkedin: api.find, outreachDraftFindLinkedinAnswer: api.answer, outreachDraftFindLinkedinNotFound: api.notFound, outreachDraftLinkedinAddress: vi.fn(),
+  outreachDraftFindLinkedin: api.find, outreachDraftFindLinkedinAnswer: api.answer, outreachDraftFindLinkedinNotFound: api.notFound, outreachDraftLinkedinAddress: api.save,
 })); // prettier-ignore
 vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
 
@@ -109,5 +109,29 @@ describe("Find their LinkedIn wherever a LinkedIn step has no address (14 Nov 20
     cleanup();
     panel(card({ channel: "email", channel_label: "Email", subject: "Hi" }), false);
     expect(await screen.findByText(/Do not send: not graded A or B/)).toBeInTheDocument();
+  });
+});
+
+describe("a known address from another record of them (15 Nov 2026)", () => {
+  const twin = { known_url: "https://www.linkedin.com/in/sunny-dhingra-deal" };
+  beforeEach(() => vi.clearAllMocks());
+
+  it("offers it instead of No LinkedIn address, and Use it saves it like a pasted address", async () => {
+    api.save.mockResolvedValue(card());
+    const changed = row(card({ address_hint: twin }));
+    expect(screen.queryByText(/No LinkedIn address: add it/)).toBeNull();
+    expect(screen.getByText(/has this address\. Use it here\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use it" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("d1", { linkedin_url: "https://www.linkedin.com/in/sunny-dhingra-deal" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(api.answer).not.toHaveBeenCalled(); // no suggestion row for a known address
+  });
+
+  it("Not them stores nothing and puts Find their LinkedIn back", async () => {
+    row(card({ address_hint: twin }));
+    fireEvent.click(screen.getByRole("button", { name: "Not them" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Find their LinkedIn/ })).toBeInTheDocument());
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.answer).not.toHaveBeenCalled();
   });
 });

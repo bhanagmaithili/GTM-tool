@@ -219,6 +219,7 @@ export * from './addressFindingSuggestionId';
 export * from './addressFindingUrl';
 export * from './addressFindingVia';
 export * from './addressHint';
+export * from './addressHintKnownUrl';
 export * from './addressHintSuggestionId';
 export * from './addressHintUrl';
 export * from './addressHintVia';

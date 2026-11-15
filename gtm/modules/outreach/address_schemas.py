@@ -13,7 +13,7 @@ class AddressFinding(BaseModel):
     )
     suggestion_id: uuid.UUID | None = Field(None, description="What to answer Yes or No to, when state is found.")
     url: str | None = Field(None, description="The suggested public profile, linkedin.com/in/<name>.")
-    via: Literal["google", "exa", "none"] | None = Field(None, description="Which search found it.")
+    via: Literal["google", "exa", "none", "crm"] | None = Field(None, description="Which search found it, or crm when another record of them at the account already holds it (nothing was searched or billed).")
     name: str = Field(description="Who it was searched for.")
     company: str = Field(description="Their company, as searched.")
     message: str | None = Field(None, description="Plain words for the rep when there is nothing to check.")
@@ -29,4 +29,5 @@ class AddressHint(BaseModel):
     suggestion_id: uuid.UUID | None = None
     url: str | None = Field(None, description="A kept suggestion waiting for Accept or Reject.")
     via: str | None = None
+    known_url: str | None = Field(None, description="Another record of them at the same account holds this public page; Use it saves it on this prospect, only if it still has none.")
     not_found: bool = Field(False, description="The rep said they can't be found; no card asks again.")
