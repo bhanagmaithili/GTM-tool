@@ -1,7 +1,7 @@
 """What's new: Partnerships pipeline by close date, partner figure explanations, and the Tools group in the Partnerships menu (Rakesh, 14 Nov).
 
-Revision ID: 530
-Revises: 513
+Revision ID: 532
+Revises: 531
 Create Date: 2026-11-14
 
 No schema change: a What's new row only. Number and parent are Build's to set in landing order.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "530"
-down_revision = "513"
+revision = "532"
+down_revision = "531"
 branch_labels = None
 depends_on = None
 
