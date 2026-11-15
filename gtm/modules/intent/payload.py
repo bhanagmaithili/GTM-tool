@@ -26,7 +26,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.identity import UserRecord
 
 _recotap = table("recotap_accounts", column("company_id", UUID), column("score"), column("journey_stage", String), column("crm_journey_stage", String))
-_EXTERNAL_SOURCES = ("crm_engagement", "recotap", "salesnav", "signado", "events", "job_board", "news_feed", "migration")
+_EXTERNAL_SOURCES = ("crm_engagement", "recotap", "salesnav", "signado", "events", "job_board", "news_feed", "migration", "marketing")
 
 
 def _uploaded_signals(account_signals: Any) -> list[str]:
@@ -40,6 +40,14 @@ def _uploaded_signals(account_signals: Any) -> list[str]:
             if isinstance(item, dict) and item.get("value"):
                 lines.append(f"{mark} {item.get('label') or item.get('key') or 'signal'}: {item['value']}")
     return lines
+
+
+def _marketing_fields(signal: IntentSignalRecord) -> dict[str, Any]:
+    """Extra keys only marketing signals carry (contract: marketing_engagement). Other sources add nothing, so today's agents see no change."""
+    if signal.source != "marketing":
+        return {}
+    info = (signal.extra or {}).get("marketing") or {}
+    return {"strength": signal.strength, "campaign": info.get("campaign"), "asset": info.get("asset"), "workspace": info.get("workspace")}
 
 
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
@@ -74,7 +82,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         checked_found = [signal for signal in own if signal.source == "intent_agent"]
         previous = (_uploaded_signals(accounts.get(row.company_id)) + [f"{'+' if signal.polarity == 'positive' else '-'} {signal.type or 'signal'}: {signal.detail}" for signal in checked_found if signal.detail])[:PREVIOUS_SIGNALS]
         external = [
-            {"source": signal.source, "type": signal.type, "person": signal.person, "title": signal.title, "detail": signal.detail, "date": signal.date, "url": signal.source_url}
+            {"source": signal.source, "type": signal.type, "person": signal.person, "title": signal.title, "detail": signal.detail, "date": signal.date, "url": signal.source_url, **_marketing_fields(signal)}
             for signal in own
             if signal.source in _EXTERNAL_SOURCES and (row.last_checked_at is None or signal.created_at > row.last_checked_at)
         ][:SIGNALS_PER_ITEM]
