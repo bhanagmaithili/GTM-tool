@@ -116,5 +116,10 @@ RULES: list[RuleDef] = [
             "An event within the weeks below (four by default) has goodies allocated, and the inventory holds fewer than every upcoming event takes. Told once per event and item.",
             "The people below and the event's own people.",
             [SettingField("weeks_before", "Check from", "number", 4, unit="weeks", min=1, max=26), _people("notify", "Tell")]),
+    RuleDef("event_accounts_unowned", "An event's accounts have no owner",
+            "An event starts within the weeks set in Settings → Events (four by default) and a company on its account list has no AE and no SDR. Said once a week per event"
+            " until every company has someone. It only tells; it never assigns anyone.",
+            "The people going to the event, and the people below.",
+            [_people("notify", "Also tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

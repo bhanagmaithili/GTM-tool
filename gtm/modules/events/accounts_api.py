@@ -1,0 +1,177 @@
+"""The event page's pre-event pieces: the account list and its import, owners, sequences, and the booth schedule.
+
+Anyone can read. Changing needs ``manage_event_accounts`` (AEs, SDRs and marketing have it by default).
+"""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Query, status
+
+from gtm.modules.events import accounts_booth as booth
+from gtm.modules.events import accounts_fit as fit
+from gtm.modules.events import accounts_import as imports
+from gtm.modules.events import accounts_sequences as sequences
+from gtm.modules.events import accounts_service as service
+from gtm.modules.events.accounts_schemas import (
+    AccountList, AccountsSettings, FitSummary, SlotRunStarted, BoothSchedule, BoothSlot, ImportDone, ImportIn, ImportPreview, LinkIn, OwnerChange, SequenceStarted, SequenceStartIn, EventSequence, BoothSlotBook, BoothSlotChange, BoothSlotIn,
+)
+from sqlalchemy import select
+
+from gtm.modules.events.accounts_models import EventFitRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord
+from gtm.platform import workspace
+from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/events", tags=["event accounts"])
+CAPABILITY = "manage_event_accounts"
+
+
+def _may_edit(actor: Actor) -> None:
+    if not actor.can(CAPABILITY):
+        raise Forbidden("Running an event's account list isn't part of your role.")
+
+
+def _may_run_studio(actor: Actor) -> None:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Starting a Studio run isn't part of your role.")
+
+
+@router.get("/settings/accounts", response_model=AccountsSettings)
+async def get_event_account_settings(session: DbSession, _actor: CurrentActor) -> AccountsSettings:
+    return await service.settings_of(session)
+
+
+@router.put("/settings/accounts", response_model=AccountsSettings)
+async def put_event_account_settings(body: AccountsSettings, session: DbSession, actor: CurrentActor) -> AccountsSettings:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up events isn't part of your role.")
+    return await service.save_settings(session, actor.user_id, body)
+
+
+@router.get("/{event_id}/accounts", response_model=AccountList)
+async def list_event_accounts(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, group: str | None = Query(None, description="Only this group.")) -> AccountList:
+    return await service.list_accounts(session, event_id, can_edit=actor.can(CAPABILITY), group=group)
+
+
+@router.post("/{event_id}/accounts/import/preview", response_model=ImportPreview)
+async def preview_event_account_import(event_id: uuid.UUID, body: ImportIn, session: DbSession, actor: CurrentActor) -> ImportPreview:
+    """The dry run: what the import would add and every row it would hold back. It writes nothing, and never creates an account."""
+    _may_edit(actor)
+    return imports.preview_of(await imports.plan(session, event_id, body))
+
+
+@router.post("/{event_id}/accounts/import", response_model=ImportDone, status_code=status.HTTP_201_CREATED)
+async def commit_event_account_import(event_id: uuid.UUID, body: ImportIn, session: DbSession, actor: CurrentActor) -> ImportDone:
+    _may_edit(actor)
+    return await imports.commit(session, event_id, body, actor.user_id)
+
+
+@router.post("/{event_id}/accounts/from-sweep", response_model=ImportDone)
+async def add_event_accounts_from_sweep(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ImportDone:
+    """Put the companies the participation sweep found on the list."""
+    _may_edit(actor)
+    added = await service.add_from_sweep(session, event_id, actor.user_id)
+    return ImportDone(import_id=uuid.UUID(int=0), added=added, already_there=0, unmatched=0)
+
+
+@router.put("/{event_id}/accounts/{row_id}/owners", status_code=status.HTTP_204_NO_CONTENT)
+async def set_event_account_owners(event_id: uuid.UUID, row_id: uuid.UUID, body: OwnerChange, session: DbSession, actor: CurrentActor) -> None:
+    _may_edit(actor)
+    await service.set_owners(session, event_id, row_id, body)
+
+
+@router.put("/{event_id}/accounts/{row_id}/match", status_code=status.HTTP_204_NO_CONTENT)
+async def match_event_account(event_id: uuid.UUID, row_id: uuid.UUID, body: LinkIn, session: DbSession, actor: CurrentActor) -> None:
+    """A person decides which existing account a company on the list is."""
+    _may_edit(actor)
+    await service.link_account(session, event_id, row_id, body.account_id)
+
+
+@router.get("/{event_id}/sequences", response_model=list[EventSequence])
+async def list_event_sequences(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[EventSequence]:
+    await service.event_of(session, event_id)
+    return await sequences.listing(session, event_id)
+
+
+@router.post("/{event_id}/sequences", response_model=SequenceStarted, status_code=status.HTTP_201_CREATED)
+async def start_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, session: DbSession, actor: CurrentActor) -> SequenceStarted:
+    """Start a reviewed sequence for one group's people. Nothing sends: every step waits for the rep."""
+    _may_edit(actor)
+    return await sequences.start(session, actor, event_id, body)
+
+
+@router.get("/{event_id}/booth", response_model=BoothSchedule)
+async def get_event_booth(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BoothSchedule:
+    return await booth.schedule(session, event_id, can_edit=actor.can(CAPABILITY))
+
+
+@router.get("/{event_id}/booth/unconfirmed", response_model=list[BoothSlot])
+async def list_event_booth_unconfirmed(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[BoothSlot]:
+    """Booked booth meetings nobody has confirmed, once the event is within two days (or the days set in Settings → Events)."""
+    return await booth.unconfirmed(session, event_id)
+
+
+@router.post("/{event_id}/booth", response_model=BoothSchedule, status_code=status.HTTP_201_CREATED)
+async def add_event_booth_time(event_id: uuid.UUID, body: BoothSlotIn, session: DbSession, actor: CurrentActor) -> BoothSchedule:
+    _may_edit(actor)
+    await booth.create(session, event_id, actor.user_id, body)
+    return await booth.schedule(session, event_id, can_edit=True)
+
+
+@router.patch("/{event_id}/booth/{slot_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def change_event_booth_time(event_id: uuid.UUID, slot_id: uuid.UUID, body: BoothSlotChange, session: DbSession, actor: CurrentActor) -> None:
+    _may_edit(actor)
+    await booth.change(session, event_id, slot_id, body)
+
+
+@router.delete("/{event_id}/booth/{slot_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_event_booth_time(event_id: uuid.UUID, slot_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    _may_edit(actor)
+    await booth.remove_open(session, event_id, slot_id)
+
+
+@router.post("/{event_id}/booth/{slot_id}/book", response_model=BoothSchedule)
+async def book_event_booth_time(event_id: uuid.UUID, slot_id: uuid.UUID, body: BoothSlotBook, session: DbSession, actor: CurrentActor) -> BoothSchedule:
+    """Book a booth meeting into a time. It is an event meeting, so no deal is made from it."""
+    _may_edit(actor)
+    await booth.book(session, event_id, slot_id, actor.user_id, body)
+    return await booth.schedule(session, event_id, can_edit=True)
+
+
+@router.post("/{event_id}/booth/{slot_id}/confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_event_booth_meeting(event_id: uuid.UUID, slot_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    _may_edit(actor)
+    await booth.confirm(session, event_id, slot_id)
+
+
+@router.get("/{event_id}/fit", response_model=FitSummary)
+async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> FitSummary:
+    await service.event_of(session, event_id)
+    row = await session.scalar(select(EventFitRecord).where(EventFitRecord.event_id == event_id, workspace.mine(EventFitRecord.workspace, session)))
+    slot = await session.get(StudioJobSlotRecord, fit.FIT_SLOT)
+    ready = slot is not None and slot.ready
+    if row is None:
+        return FitSummary(event_id=event_id, scored=False, slot_ready=ready)
+    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=row.accounts, recommendation=row.recommendation, slot_ready=ready)
+
+
+@router.post("/{event_id}/fit/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
+async def score_event_fit(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SlotRunStarted:
+    """Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up."""
+    _may_run_studio(actor)
+    run = await fit.queue(session, await service.event_of(session, event_id), fit.FIT_SLOT, utc_now_naive(), started_by=actor.user_id)
+    await session.commit()
+    return SlotRunStarted(run_id=run.id)
+
+
+@router.post("/{event_id}/not-attending/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
+async def rank_event_not_attending(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, region: str | None = Query(None), passes_left: int | None = Query(None, ge=0)) -> SlotRunStarted:
+    """Ask Studio which companies that are not going should be. Off until the events.not_attending_rank slot is set up."""
+    _may_run_studio(actor)
+    run = await fit.queue(session, await service.event_of(session, event_id), fit.RANK_SLOT, utc_now_naive(), started_by=actor.user_id, extra={"region": region, "passes_left": passes_left})
+    await session.commit()
+    return SlotRunStarted(run_id=run.id)

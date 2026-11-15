@@ -1,7 +1,7 @@
 """What's new: the Pricing calculator opens for everyone in Partnerships (15 Nov 2026). A What's new row only.
 
-Revision ID: 535
-Revises: 534
+Revision ID: 538
+Revises: 537
 Create Date: 2026-11-14
 """
 import json
@@ -11,8 +11,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "535"
-down_revision = "534"
+revision = "538"
+down_revision = "537"
 branch_labels = None
 depends_on = None
 
