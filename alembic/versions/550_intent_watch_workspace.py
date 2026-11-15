@@ -1,7 +1,7 @@
 """Intent watchlist: which workspace's Studio workflow checks a row (M3, partner intent runner).
 
-Revision ID: 546
-Revises: 545
+Revision ID: 550
+Revises: 549
 Create Date: 2026-11-15
 
 Adds intent_watch.workspace (sales by default, so every existing row and Sales behaviour is unchanged). The number is a placeholder until Build renumbers it.
@@ -9,8 +9,8 @@ Adds intent_watch.workspace (sales by default, so every existing row and Sales b
 import sqlalchemy as sa
 from alembic import op
 
-revision = "546"
-down_revision = "545"
+revision = "550"
+down_revision = "549"
 branch_labels = None
 depends_on = None
 
