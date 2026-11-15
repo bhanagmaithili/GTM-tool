@@ -46,6 +46,7 @@ class Utm(BaseModel):
     medium: str | None = Field(default=None, max_length=100)
     campaign: str | None = Field(default=None, max_length=200)
     content: str | None = Field(default=None, max_length=200)
+    term: str | None = Field(default=None, max_length=200)
 
 
 class MarketingEvent(BaseModel):
@@ -59,7 +60,13 @@ class MarketingEvent(BaseModel):
     campaign: str | None = Field(default=None, max_length=200)
     asset: str | None = Field(default=None, max_length=200, description="The asset, form, page or event named.")
     url: str | None = Field(default=None, max_length=1000)
-    utm: Utm | None = None
+    utm: Utm | None = Field(default=None, description="Nested form, accepted for convenience. The flat utm_* fields below win when both are sent.")
+    utm_source: str | None = Field(default=None, max_length=100)
+    utm_medium: str | None = Field(default=None, max_length=100)
+    utm_campaign: str | None = Field(default=None, max_length=200)
+    utm_content: str | None = Field(default=None, max_length=200)
+    utm_term: str | None = Field(default=None, max_length=200)
+    landing_page_url: str | None = Field(default=None, max_length=1000, description="Same name as lead intake. Falls back to `url`.")
     detail: str | None = Field(default=None, max_length=500)
     lead_id: uuid.UUID | None = Field(default=None, description="The inbound lead this came from, if any.")
     workspace: Literal["auto", "sales", "partner"] = "auto"
@@ -77,6 +84,13 @@ class MarketingResult(BaseModel):
     flagged: int = Field(0, description="Accounts made due for the next nightly check by a strong event.")
     failed: int = 0
     disabled: bool = Field(False, description="The switch is off: nothing was stored.")
+
+
+def _utm(event: MarketingEvent) -> dict[str, str]:
+    """One vocabulary with lead intake: flat utm_* names win over the nested form."""
+    nested = event.utm.model_dump(exclude_none=True) if event.utm else {}
+    flat = {key: getattr(event, f"utm_{key}") for key in ("source", "medium", "campaign", "content", "term")}
+    return {f"utm_{key}": value for key, value in {**nested, **{k: v for k, v in flat.items() if v}}.items()}
 
 
 def strength_of(event: MarketingEvent) -> str:
@@ -117,11 +131,11 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime) ->
     occurred = (event.occurred_at.astimezone(UTC).replace(tzinfo=None) if event.occurred_at and event.occurred_at.tzinfo else event.occurred_at) or now
     info = {
         "source": event.source, "campaign": event.campaign, "asset": event.asset, "lead_id": str(event.lead_id) if event.lead_id else None,
-        "utm": event.utm.model_dump(exclude_none=True) if event.utm else None, "workspace": await _workspace(session, event, domain, watch),
+        "utm": _utm(event) or None, "landing_page_url": event.landing_page_url or event.url, "workspace": await _workspace(session, event, domain, watch),
     }  # fmt: skip
     values = dict(
         id=uuid.uuid4(), domain=domain or None, deal_id=watch.deal_id if watch else None, sourcing_account_id=watch.sourcing_account_id if watch else None, source=MARKETING_SOURCE,
-        polarity="positive", type=event.type, detail=event.detail or event.asset or event.campaign, date=occurred.date().isoformat(), source_url=event.url, strength=strength,
+        polarity="positive", type=event.type, detail=event.detail or event.asset or event.campaign, date=occurred.date().isoformat(), source_url=event.landing_page_url or event.url, strength=strength,
         is_trigger=False, signal_key=event.event_id, contact_id=contact_id, company_id=watch.company_id if watch else None, person=event.person.name if event.person else None,
         person_url=event.person.linkedin_url if event.person else None, company_name=(watch.company_name if watch else None) or event.company.name, captured_at=occurred,
         triage=None if watch else "unmatched", extra={"marketing": info}, created_at=now,
@@ -162,6 +176,6 @@ def view(row: IntentSignalRecord) -> dict[str, Any]:
     info = (row.extra or {}).get("marketing") or {}
     return {
         "id": row.id, "event_id": row.signal_key, "type": row.type, "domain": row.domain, "company": row.company_name, "person": row.person, "strength": row.strength, "detail": row.detail, "date": row.date,
-        "url": row.source_url, "source": info.get("source"), "campaign": info.get("campaign"), "asset": info.get("asset"), "utm": info.get("utm"), "lead_id": info.get("lead_id"), "workspace": info.get("workspace"),
+        "url": row.source_url, "source": info.get("source"), "campaign": info.get("campaign"), "asset": info.get("asset"), "utm": info.get("utm"), "landing_page_url": info.get("landing_page_url"), "lead_id": info.get("lead_id"), "workspace": info.get("workspace"),
         "matched": row.triage is None, "created_at": row.created_at,
     }  # fmt: skip

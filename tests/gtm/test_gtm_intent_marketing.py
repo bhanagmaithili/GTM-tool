@@ -50,3 +50,13 @@ async def test_once_per_event_flags_strong_only_and_creates_no_alert(api, db_ses
     listed = await api.get(f"{URL}?workspace=sales&domain=acme.com", headers=bearer(admin))
     assert {row["event_id"] for row in listed.json()} == {"ad-1", "f-1"}
     assert await api.get(f"{URL}?workspace=partner", headers=bearer(admin)) is not None
+
+
+async def test_flat_utm_names_win_over_nested(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    send = await _sender(api, admin)
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    sent = await api.post(URL, json={"events": [_event("u-1", utm={"source": "old", "medium": "paid"}, utm_source="linkedin", utm_term="cpq", landing_page_url="https://beacon.li/x")]}, headers=send)
+    assert sent.json()["stored"] == 1
+    row = (await api.get(f"{URL}?domain=acme.com", headers=bearer(admin))).json()[0]
+    assert row["utm"] == {"utm_source": "linkedin", "utm_medium": "paid", "utm_term": "cpq"} and row["landing_page_url"] == "https://beacon.li/x"
