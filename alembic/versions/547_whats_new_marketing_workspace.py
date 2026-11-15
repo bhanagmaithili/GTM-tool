@@ -1,7 +1,7 @@
 """What's new: the Marketing workspace opens (15 Nov).
 
-Revision ID: 544
-Revises: 543
+Revision ID: 547
+Revises: 546
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Deploy renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "544"
-down_revision = "543"
+revision = "547"
+down_revision = "546"
 branch_labels = None
 depends_on = None
 
