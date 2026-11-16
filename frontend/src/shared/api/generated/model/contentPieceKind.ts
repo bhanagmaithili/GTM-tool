@@ -29,5 +29,7 @@ export const ContentPieceKind = {
   review_ask: 'review_ask',
   advocacy_ask: 'advocacy_ask',
   briefing: 'briefing',
+  comparison_page: 'comparison_page',
+  founder_post: 'founder_post',
   other: 'other',
 } as const;

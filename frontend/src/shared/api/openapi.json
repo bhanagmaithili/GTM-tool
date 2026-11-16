@@ -17897,6 +17897,8 @@
               "review_ask",
               "advocacy_ask",
               "briefing",
+              "comparison_page",
+              "founder_post",
               "other"
             ],
             "title": "Kind",
@@ -18098,6 +18100,8 @@
                   "review_ask",
                   "advocacy_ask",
                   "briefing",
+                  "comparison_page",
+                  "founder_post",
                   "other"
                 ],
                 "type": "string"
@@ -18245,6 +18249,8 @@
               "review_ask",
               "advocacy_ask",
               "briefing",
+              "comparison_page",
+              "founder_post",
               "other"
             ],
             "title": "Kind",
@@ -18435,6 +18441,8 @@
               "review_ask",
               "advocacy_ask",
               "briefing",
+              "comparison_page",
+              "founder_post",
               "other"
             ],
             "title": "Kind",
@@ -19016,6 +19024,8 @@
                   "review_ask",
                   "advocacy_ask",
                   "briefing",
+                  "comparison_page",
+                  "founder_post",
                   "other"
                 ],
                 "type": "string"
@@ -19161,6 +19171,8 @@
               "review_ask",
               "advocacy_ask",
               "briefing",
+              "comparison_page",
+              "founder_post",
               "other"
             ],
             "title": "Piece Kind",

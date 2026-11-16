@@ -30,7 +30,7 @@ from gtm.platform.types import utc_now_naive
 
 router = APIRouter(tags=["content"])  # included by gtm.modules.content.api, before its /{piece_id} routes
 LINK_KEY, APPROVERS_KEY, LINK_DAYS, TOKEN_TYPE = "content_email_link_approval", "content_kind_approvers", 3, "content-approve"
-ASSET_KIND = {"post": "post", "newsletter": "newsletter", "page": "page", "article": "article", "case_study": "article", "ad_copy": "ad", "video": "video", "share_kit": "share_kit"}
+ASSET_KIND = {"post": "post", "newsletter": "newsletter", "page": "page", "article": "article", "case_study": "article", "ad_copy": "ad", "video": "video", "share_kit": "share_kit", "comparison_page": "page", "founder_post": "post"}
 
 
 async def _settings(session: DbSession) -> ContentApprovalSettings:

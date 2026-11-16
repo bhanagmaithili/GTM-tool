@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ContentPieceChangeKind = 'post' | 'newsletter' | 'page' | 'article' | 'case_study' | 'ad_copy' | 'budget_move' | 'video' | 'webinar' | 'share_kit' | 'pitch' | 'message' | 'listing' | 'site_fix' | 'account_page' | 'email_template' | 'review_ask' | 'advocacy_ask' | 'briefing' | 'other' | null;
+export type ContentPieceChangeKind = 'post' | 'newsletter' | 'page' | 'article' | 'case_study' | 'ad_copy' | 'budget_move' | 'video' | 'webinar' | 'share_kit' | 'pitch' | 'message' | 'listing' | 'site_fix' | 'account_page' | 'email_template' | 'review_ask' | 'advocacy_ask' | 'briefing' | 'comparison_page' | 'founder_post' | 'other' | null;

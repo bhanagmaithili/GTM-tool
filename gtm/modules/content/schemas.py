@@ -10,7 +10,7 @@ from gtm.platform.schemas import PersonRef
 
 Kind = Literal[
     "post", "newsletter", "page", "article", "case_study", "ad_copy", "budget_move", "video", "webinar", "share_kit", "pitch", "message", "listing", "site_fix", "account_page",
-    "email_template", "review_ask", "advocacy_ask", "briefing", "other",
+    "email_template", "review_ask", "advocacy_ask", "briefing", "comparison_page", "founder_post", "other",
 ]
 Status = Literal["draft", "in_review", "sent_back", "approved", "posted"]
 Scope = Literal["mine", "approving", "authored", "all"]

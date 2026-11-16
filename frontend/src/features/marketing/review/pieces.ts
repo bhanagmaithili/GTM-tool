@@ -20,6 +20,8 @@ export const KINDS = [
   { value: "review_ask", label: "Review ask" },
   { value: "advocacy_ask", label: "Advocacy ask" },
   { value: "briefing", label: "Analyst or PR briefing" },
+  { value: "comparison_page", label: "Comparison page" },
+  { value: "founder_post", label: "Founder or leader post" },
   { value: "other", label: "Other" },
 ] as const;
 
