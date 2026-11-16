@@ -95,7 +95,7 @@ class ItemChange(BaseModel):
     status: ItemStatus | None = None
 
 
-class MarkPosted(BaseModel):
+class PlanItemPosted(BaseModel):
     url: str = Field(min_length=8, max_length=2000, description="Where it was posted: an http(s) address. Required.")
 
 

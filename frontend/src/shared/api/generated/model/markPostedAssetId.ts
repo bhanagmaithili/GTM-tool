@@ -8,4 +8,4 @@
 /**
  * An existing asset to write the URL to; left out, an asset is made from the piece.
  */
-export type GtmModulesContentSchemasMarkPostedAssetId = string | null;
+export type MarkPostedAssetId = string | null;

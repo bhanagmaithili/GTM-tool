@@ -44274,6 +44274,35 @@
         "title": "MapRow",
         "type": "object"
       },
+      "MarkPosted": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing asset to write the URL to; left out, an asset is made from the piece.",
+            "title": "Asset Id"
+          },
+          "url": {
+            "description": "Where it was posted: an http(s) address. Required.",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "MarkPosted",
+        "type": "object"
+      },
       "MarkSent": {
         "properties": {
           "note": {
@@ -59166,6 +59195,22 @@
           "count"
         ],
         "title": "PlanFunnelStage",
+        "type": "object"
+      },
+      "PlanItemPosted": {
+        "properties": {
+          "url": {
+            "description": "Where it was posted: an http(s) address. Required.",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PlanItemPosted",
         "type": "object"
       },
       "PlanItemResult": {
@@ -87767,35 +87812,6 @@
         "title": "ZoneCount",
         "type": "object"
       },
-      "gtm__modules__content__schemas__MarkPosted": {
-        "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "An existing asset to write the URL to; left out, an asset is made from the piece.",
-            "title": "Asset Id"
-          },
-          "url": {
-            "description": "Where it was posted: an http(s) address. Required.",
-            "maxLength": 2000,
-            "minLength": 8,
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "title": "MarkPosted",
-        "type": "object"
-      },
       "gtm__modules__deals__schemas__StageOption": {
         "properties": {
           "color": {
@@ -87951,22 +87967,6 @@
           "status"
         ],
         "title": "Decision",
-        "type": "object"
-      },
-      "gtm__modules__marketing_plan__edit_schemas__MarkPosted": {
-        "properties": {
-          "url": {
-            "description": "Where it was posted: an http(s) address. Required.",
-            "maxLength": 2000,
-            "minLength": 8,
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "title": "MarkPosted",
         "type": "object"
       },
       "gtm__modules__marketing_plan__edit_schemas__MotionChange": {
@@ -98778,7 +98778,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/gtm__modules__content__schemas__MarkPosted"
+                "$ref": "#/components/schemas/MarkPosted"
               }
             }
           },
@@ -118695,7 +118695,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/gtm__modules__marketing_plan__edit_schemas__MarkPosted"
+                "$ref": "#/components/schemas/PlanItemPosted"
               }
             }
           },

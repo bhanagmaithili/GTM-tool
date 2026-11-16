@@ -43,10 +43,10 @@ import type {
   ContentSequenceSettings,
   ContentSequenceSettingsChange,
   ContentStepIn,
-  GtmModulesContentSchemasMarkPosted,
   HTTPValidationError,
   ListContentPiecesParams,
   ListContentSequencesParams,
+  MarkPosted,
   Say
 } from '.././model';
 
@@ -982,7 +982,7 @@ export const getMarkContentPiecePostedUrl = (pieceId: string,) => {
 }
 
 export const markContentPiecePosted = async (pieceId: string,
-    gtmModulesContentSchemasMarkPosted: GtmModulesContentSchemasMarkPosted, options?: RequestInit): Promise<ContentPieceDetail> => {
+    markPosted: MarkPosted, options?: RequestInit): Promise<ContentPieceDetail> => {
   
   return apiFetch<ContentPieceDetail>(getMarkContentPiecePostedUrl(pieceId),
   {      
@@ -990,7 +990,7 @@ export const markContentPiecePosted = async (pieceId: string,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      gtmModulesContentSchemasMarkPosted,)
+      markPosted,)
   }
 );}
 
@@ -998,8 +998,8 @@ export const markContentPiecePosted = async (pieceId: string,
 
 
 export const getMarkContentPiecePostedMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: GtmModulesContentSchemasMarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: GtmModulesContentSchemasMarkPosted}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext> => {
 
 const mutationKey = ['markContentPiecePosted'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1011,7 +1011,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markContentPiecePosted>>, {pieceId: string;data: GtmModulesContentSchemasMarkPosted}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markContentPiecePosted>>, {pieceId: string;data: MarkPosted}> = (props) => {
           const {pieceId,data} = props ?? {};
 
           return  markContentPiecePosted(pieceId,data,requestOptions)
@@ -1023,18 +1023,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type MarkContentPiecePostedMutationResult = NonNullable<Awaited<ReturnType<typeof markContentPiecePosted>>>
-    export type MarkContentPiecePostedMutationBody = GtmModulesContentSchemasMarkPosted
+    export type MarkContentPiecePostedMutationBody = MarkPosted
     export type MarkContentPiecePostedMutationError = HTTPValidationError
 
     /**
  * @summary Mark Content Piece Posted
  */
 export const useMarkContentPiecePosted = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: GtmModulesContentSchemasMarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof markContentPiecePosted>>,
         TError,
-        {pieceId: string;data: GtmModulesContentSchemasMarkPosted},
+        {pieceId: string;data: MarkPosted},
         TContext
       > => {
 

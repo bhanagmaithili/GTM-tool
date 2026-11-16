@@ -9,7 +9,7 @@ from sqlalchemy import select
 from gtm.modules.marketing_plan import edit, edit_items, service
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.edit_schemas import (
-    ChannelBody, ChannelChange, ChannelState, ChannelStateResult, ItemBody, ItemChange, MarkPosted, MotionChange, PlanItemResult, PlanLogEntry, PlanTrailEntry, VerdictBody,
+    ChannelBody, ChannelChange, ChannelState, ChannelStateResult, ItemBody, ItemChange, PlanItemPosted, MotionChange, PlanItemResult, PlanLogEntry, PlanTrailEntry, VerdictBody,
 )
 from gtm.modules.marketing_plan.models import ChannelRecord, LogRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanMotionHeader
@@ -97,7 +97,7 @@ async def control_change_item(key: str, item_id: uuid.UUID, body: ItemChange, se
 
 
 @router.post("/motions/{key}/items/{item_id}/posted", response_model=PlanItemResult)
-async def control_mark_item_posted(key: str, item_id: uuid.UUID, body: MarkPosted, session: DbSession, actor: MarketingAdmin) -> PlanItemResult:
+async def control_mark_item_posted(key: str, item_id: uuid.UUID, body: PlanItemPosted, session: DbSession, actor: MarketingAdmin) -> PlanItemResult:
     """Mark as posted: closes the item and writes where it was posted (on its Review and send piece too). A person posts; nothing is sent from here."""
     motion = await edit.motion_of(session, key)
     await edit_items.mark_posted(session, motion, item_id, actor.user_id, body.url)

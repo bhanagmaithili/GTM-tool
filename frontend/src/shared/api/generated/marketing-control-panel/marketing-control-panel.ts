@@ -36,7 +36,6 @@ import type {
   ControlReviewLogParams,
   ExperimentBody,
   ExperimentChange,
-  GtmModulesMarketingPlanEditSchemasMarkPosted,
   GtmModulesMarketingPlanEditSchemasMotionChange,
   HTTPValidationError,
   ItemBody,
@@ -44,6 +43,7 @@ import type {
   PlanChannelRow,
   PlanConversion,
   PlanExperiment,
+  PlanItemPosted,
   PlanItemResult,
   PlanLogEntry,
   PlanMetricBody,
@@ -1183,7 +1183,7 @@ export const getControlMarkItemPostedUrl = (key: string,
 
 export const controlMarkItemPosted = async (key: string,
     itemId: string,
-    gtmModulesMarketingPlanEditSchemasMarkPosted: GtmModulesMarketingPlanEditSchemasMarkPosted, options?: RequestInit): Promise<PlanItemResult> => {
+    planItemPosted: PlanItemPosted, options?: RequestInit): Promise<PlanItemResult> => {
   
   return apiFetch<PlanItemResult>(getControlMarkItemPostedUrl(key,itemId),
   {      
@@ -1191,7 +1191,7 @@ export const controlMarkItemPosted = async (key: string,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      gtmModulesMarketingPlanEditSchemasMarkPosted,)
+      planItemPosted,)
   }
 );}
 
@@ -1199,8 +1199,8 @@ export const controlMarkItemPosted = async (key: string,
 
 
 export const getControlMarkItemPostedMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: GtmModulesMarketingPlanEditSchemasMarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: GtmModulesMarketingPlanEditSchemasMarkPosted}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext> => {
 
 const mutationKey = ['controlMarkItemPosted'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1212,7 +1212,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlMarkItemPosted>>, {key: string;itemId: string;data: GtmModulesMarketingPlanEditSchemasMarkPosted}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlMarkItemPosted>>, {key: string;itemId: string;data: PlanItemPosted}> = (props) => {
           const {key,itemId,data} = props ?? {};
 
           return  controlMarkItemPosted(key,itemId,data,requestOptions)
@@ -1224,18 +1224,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ControlMarkItemPostedMutationResult = NonNullable<Awaited<ReturnType<typeof controlMarkItemPosted>>>
-    export type ControlMarkItemPostedMutationBody = GtmModulesMarketingPlanEditSchemasMarkPosted
+    export type ControlMarkItemPostedMutationBody = PlanItemPosted
     export type ControlMarkItemPostedMutationError = HTTPValidationError
 
     /**
  * @summary Control Mark Item Posted
  */
 export const useControlMarkItemPosted = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: GtmModulesMarketingPlanEditSchemasMarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof controlMarkItemPosted>>,
         TError,
-        {key: string;itemId: string;data: GtmModulesMarketingPlanEditSchemasMarkPosted},
+        {key: string;itemId: string;data: PlanItemPosted},
         TContext
       > => {
 
