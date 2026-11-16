@@ -11,6 +11,7 @@ import type { SectionProps } from "../sectionProps";
 import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
+import { MarketingAdminCard } from "./MarketingAdminCard";
 import { PersonalPermissions } from "./PersonalPermissions";
 
 const ROLES = ["ae", "sdr", "marketing"] as const;
@@ -129,6 +130,7 @@ export function PermissionsSection({ canEdit }: SectionProps) {
           </table>
         </div>
       </SettingsCard>
+      <MarketingAdminCard view={view} editable={editable} />
       <PersonalPermissions view={view} editable={editable} />
       <SettingsCard
         title="How the team works"

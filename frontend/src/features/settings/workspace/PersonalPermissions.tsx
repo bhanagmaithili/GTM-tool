@@ -16,7 +16,7 @@ const ADMINS: string[] = [...ADMIN_ROLES];
  * Admins can already do everything, so what's worth giving them is their job: reviewing (My day then leads with it), or
  * working in Partnerships, which makes Partnerships where they open (spec 46.3).
  */
-const ADMIN_JOBS = ["review_sales_sourcing", "review_partner_sourcing", "partner_workspace"];
+const ADMIN_JOBS = ["review_sales_sourcing", "review_partner_sourcing", "partner_workspace", "marketing_admin"];
 
 /** A permission given to, or taken from, one person on top of their role: John managing teammates, Annie approving leads. */
 export function PersonalPermissions({ view, editable }: { view: AccessView; editable: boolean }) {
