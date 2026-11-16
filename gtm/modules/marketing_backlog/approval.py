@@ -110,7 +110,7 @@ async def request(session: AsyncSession, actor: Actor, item: Item, now: datetime
     if item.status != "suggested" or item.awaiting_approval:
         raise Conflict("Only a Suggested idea that isn't already waiting can be sent for approval.")
     item.awaiting_approval, item.updated_at = True, now
-    service.log(session, item, actor.user_id, "approval_requested", "Accepted by the owner; waiting for the approval step.", now)
+    service.log(session, item, actor.user_id, "approval_asked", "Accepted by the owner; waiting for the approval step.", now)
     await _task(session, item, channel, await approver_of(session), now)
     return item
 

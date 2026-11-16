@@ -60,7 +60,7 @@ async def test_an_agent_suggestion_waits_for_the_approver_who_approves_or_declin
     assert approved.status_code == 200 and (approved.json()["status"], approved.json()["awaiting_approval"], approved.json()["accepted_by"]["id"]) == ("accepted", False, str(approver))
     assert (await api.post(f"{URL}/items/{first.id}/approve", headers=theirs)).status_code == 409  # no longer waiting
     assert [t.status for t in await _step_tasks(db_session, first.id)] == ["dismissed"]
-    assert [e["kind"] for e in approved.json()["events"]] == ["approval_requested", "approved"]
+    assert [e["kind"] for e in approved.json()["events"]] == ["approval_asked", "approved"]
 
     await api.post(f"{URL}/items/{second.id}/accept", headers=mine)
     assert (await api.post(f"{URL}/items/{second.id}/decline", headers=theirs, json={"reason": "x"})).status_code == 422  # a reason is required

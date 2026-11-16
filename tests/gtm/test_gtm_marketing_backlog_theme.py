@@ -95,6 +95,7 @@ async def test_an_idea_is_done_once_its_piece_is_posted_and_goes_back_if_its_run
     other.status, other.run_id = "scheduled", run.id
     await db_session.commit()
     assert await theme.release(db_session, run.id, utc_now_naive()) == 1
+    await db_session.commit()  # release() leaves the commit to its caller
     await db_session.refresh(other)
     assert (other.status, other.run_id, other.sequence_id) == ("accepted", None, None)
     assert (await db_session.scalar(select(BacklogItemRecord.status).where(BacklogItemRecord.id == idea.id))) == "done"  # a done idea is left alone
