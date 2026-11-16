@@ -1,0 +1,31 @@
+{
+  "id": "settings-permissions-marketing-plan",
+  "title": "See who can run the marketing plan",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.78-ctrlmatrix",
+  "version": "v5.78-ctrlmatrix",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Read the Run the marketing plan row in Settings, Permissions.",
+  "learned": [
+    "Who can run the marketing plan and how to give it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "Open Settings, then Permissions. The row Run the marketing plan says the CEO has it by role and everyone else, admins included, only by a personal grant by name. To give or remove it, use the Control panel access card below the table.",
+      "action": "next"
+    }
+  ]
+}
