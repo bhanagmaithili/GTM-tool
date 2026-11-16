@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.advocacy import permissions as permission_rules
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.client_facts import anonymise
+from gtm.modules.client_facts import brief as brief_facts
 from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing.tables import companies
@@ -42,13 +43,12 @@ async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[st
 
 
 async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
-    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in.
+    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in. ``approved_facts`` are the piece account's facts, else the customer's the theme, notes or title name, else all usable ones (at most 40, newest first; ``approved_facts_note`` says when no customer matched).
 
     The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
     partner default for M3 and M5). ``tier`` is the account's ABM tier, else "unknown". ``source_library`` is always empty today: the CRM has no source library to send yet."""
     accounts: list[dict[str, Any]] = []
-    facts: list[dict[str, Any]] = []
     permissions: list[dict[str, Any]] = []
     tier = ""
     if piece is not None and piece.account_id is not None:
@@ -56,9 +56,10 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         accounts = [{"id": str(piece.account_id), "name": name}]
         tier_column = companies.c.get("abm_tier")
         tier = str(await session.scalar(select(tier_column).where(companies.c.id == piece.account_id)) or "") if tier_column is not None else ""
-        facts = [f.model_dump(mode="json") for f in await fact_rules.for_studio(session, piece.account_id, True)]
         found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
         permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
+    chosen = await brief_facts.for_brief(session, piece.account_id if piece is not None else None, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
+    facts = [f.model_dump(mode="json") for f in chosen.facts]
     motion = (sales_motion or "").strip().upper()
     typed = (motion_text or "").strip()
     motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
@@ -70,7 +71,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         accounts = [{"id": a["id"], "name": next(iter(names.values()))} for a in accounts]  # the id stays; the name never goes to Studio
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
-        "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
+        "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

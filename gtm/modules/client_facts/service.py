@@ -167,6 +167,11 @@ async def for_studio(session: AsyncSession, account_id: uuid.UUID | None, confir
     """What a Studio run receives: each fact still in play with its confirmed flag, so an unconfirmed one is labelled, never presented as approved. Asked for by account, or by the typed customer name."""
     where = Fact.account_id == account_id if account_id else func.lower(Fact.customer_name) == (customer_name or "").strip().lower()
     rows = (await session.scalars(select(Fact).where(where, Fact.status != "retired").order_by(Fact.updated_at.desc(), Fact.id))).all()
+    return await studio_facts(session, list(rows), confirmed_only)
+
+
+async def studio_facts(session: AsyncSession, rows: list[Fact], confirmed_only: bool) -> list[StudioFact]:
+    """The Studio form of these facts: an anonymised one never carries its customer's name, source or an unscrubbed wording."""
     accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_({f.account_id for f in rows if f.account_id})))).all()} if rows else {}
     out = []
     for f in rows:
