@@ -1,7 +1,7 @@
 """What's new: upload an ads export on the Marketing dashboard (16 Nov).
 
-Revision ID: 574
-Revises: 573
+Revision ID: 610
+Revises: 609
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number is a placeholder: Build re-parents it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "574"
-down_revision = "573"
+revision = "610"
+down_revision = "609"
 branch_labels = None
 depends_on = None
 
