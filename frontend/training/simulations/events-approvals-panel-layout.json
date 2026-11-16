@@ -1,0 +1,53 @@
+{
+  "id": "events-approvals-panel-layout",
+  "title": "Approvals on the event page: decide first, history folded",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approvals"
+  ],
+  "release": "v5.51-evapprpnl",
+  "version": "v5.51-evapprpnl",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Approvals on the event page are shorter. Each request is a small card, the buttons to answer come first and the history is folded. Nothing is sent.",
+  "learned": [
+    "Finding the waiting requests at the top",
+    "Answering a request before reading its history",
+    "Opening the history when you need it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-approvals",
+      "text": "Each request is a small card with what it is, the amount and where it stands. Requests that are still waiting come first; answered ones fold into a single line you can open.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-approvals",
+      "text": "If it is your turn, the Go, Go with changes, No go and More info buttons sit right under the request, with a box for your reason. A reason is optional for Go. If it is not your turn, the card says who it is waiting for.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-approvals",
+      "text": "Under the buttons, History shows how many answers there are. Open it to read each answer with its date and time.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-approvals",
+      "text": "To ask for something new, fill in the labelled boxes at the bottom of the card: what to ask for, amount, currency, what it is for, the vendor and a note. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
