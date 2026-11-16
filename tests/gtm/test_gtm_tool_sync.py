@@ -16,8 +16,8 @@ from gtm.integrations.brevo import Brevo, ToolError
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.tasks.repo import tasks
 from gtm.modules.tool_sync import registry, service
-from gtm.modules.tool_sync.models import ToolSyncRun
-from tests.gtm.factories import make_user
+from gtm.modules.tool_sync.models import ToolConnection, ToolSyncRun
+from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_marketing_control import _person, _plan
 
 BASE = "/api/v2/marketing/tools"
@@ -224,3 +224,22 @@ async def test_the_real_brevo_client_only_reads_and_does_not_leak_the_key():
     with pytest.raises(ToolError, match="refused the key") as caught:
         await refused.account()
     assert caught.value.access and "KEY-123" not in str(caught.value)
+
+
+# ---- Settings has no Marketing workspace header; empty tables must still list (the Brevo card went missing on train 337) ---------------------------------
+
+
+async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_without_any_saved_rows(api, db_session, sealed):
+    ceo = token_for(await make_user(db_session, role="ceo"), "ceo")
+    admin = token_for(await make_user(db_session, role="admin"), "admin")  # an admin without the marketing_admin grant
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    assert (await api.get(BASE, headers=bearer(rep))).status_code == 403
+    assert (await api.get(BASE, headers=bearer(admin))).status_code == 403
+    for headers in (bearer(ceo), {**bearer(ceo), "X-Workspace": "sales"}):  # what the Settings page sends: no header, or the Sales workspace
+        first = await api.get(BASE, headers=headers)
+        assert first.status_code == 200
+        brevo = first.json()["items"][0]
+        assert brevo["tool"] == "brevo" and brevo["enabled"] is False and brevo["ready"] is False and brevo["fields"][0]["saved"] is False
+    assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0  # reading a list saves nothing
+    saved = await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=bearer(ceo))  # writing from Settings works too
+    assert saved.status_code == 200 and saved.json()["ready"] is True

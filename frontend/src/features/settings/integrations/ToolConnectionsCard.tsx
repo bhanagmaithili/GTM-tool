@@ -12,7 +12,7 @@ import {
 import type { ToolConnectionView, ToolDryRunResult, ToolTestResult } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
-import { Button, Field, Input, Skeleton, toast } from "@/shared/ui";
+import { Button, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
 
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
@@ -101,7 +101,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
 export function ToolConnectionsCard() {
   const list = useListToolConnections();
   if (list.isPending) return <Skeleton className="h-48" />;
-  if (list.isError || !list.data) return null;
+  if (list.isError || !list.data) return <ErrorState title="The marketing tool connections could not load" action={<Button size="sm" onClick={() => void list.refetch()}>Try again</Button>} />;
   return (
     <>
       {list.data.items.map((t) => (
