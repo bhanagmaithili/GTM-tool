@@ -1,7 +1,7 @@
 """Content pieces: the publish step (a page or article goes to the website staging copy; a team member deploys it in Framer; the CRM sees it is live).
 
-Revision ID: 727
-Revises: 726
+Revision ID: 730
+Revises: 729
 Create Date: 2026-11-17
 
 Additive: nullable columns and a state that starts at 'none', so every existing piece behaves as before. The Studio call that moves a piece past 'none' is not built yet.

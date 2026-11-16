@@ -1,7 +1,7 @@
 """What's new: a page or article goes to the website staging area; the website check marks it live. Also seeds the Studio Publisher slot, OFF.
 
-Revision ID: 728
-Revises: 727
+Revision ID: 731
+Revises: 730
 Create Date: 2026-11-17
 
 Seeds the slot marketing.content_publish (a workflow slot: an admin pastes the webhook in Settings, Agents & Workflows, once Studio has made the trigger) as OFF, and a What's new row.
