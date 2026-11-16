@@ -138,6 +138,6 @@ async def test_the_task_takes_the_owners_workspace_and_the_checklist_sync_catche
     item = (await api.post(url(event, "/booth"), json={"group": "Structure", "name": "Banner", "owner_id": str(users["marketing"]), "due_date": "2026-11-25"}, headers=head["marketing"])).json()["booth"][0]
     assert await tasks_of(db_session, "booth", item["id"]) == []  # made while the switch was off
     await switch(db_session, users["admin"])
-    assert await checklist.sync_tasks(db_session, event, NOW) == 1  # the checklist's own sync picks it up
+    assert await checklist.sync_tasks(db_session, event, NOW) == 0  # switching on already swept the older item
     assert [r.workspace for r in await tasks_of(db_session, "booth", item["id"])] == ["marketing"]
     assert await checklist.sync_tasks(db_session, event, NOW) == 0  # idempotent

@@ -67,6 +67,7 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
             if mode not in v.APPROVAL_MODES:
                 raise Unprocessable("An approval is answered in order (sequence) or by all of them (all).")
         stored["approval_mode"] = dict(approval_mode)
+    switched_on = bool(tasks_enabled) and not stored.get("tasks_enabled", False)
     if tasks_enabled is not None:
         stored["tasks_enabled"] = tasks_enabled
     if lead_end_statuses is not None:
@@ -86,4 +87,9 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
     row.event_sweeps = stored
     row.updated_by_id, row.updated_at = actor_id, now
     await session.commit()
+    if switched_on:  # OFF -> ON: make the tasks for the items already there, once (idempotent)
+        from gtm.modules.events import task_sweep
+
+        await task_sweep.sweep(session, now)
+        await session.commit()
     return await get(session)
