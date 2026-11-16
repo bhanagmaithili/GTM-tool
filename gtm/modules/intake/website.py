@@ -186,7 +186,7 @@ async def repeat_of(session: AsyncSession, form_key: str, submission_id: str | N
                                                                   WebsiteCaptureRecord.id != this, WebsiteCaptureRecord.outcome.in_(("lead", "duplicate", "spam"))).limit(1))  # fmt: skip
 
 
-async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadAutomationRecord, now: datetime) -> str:
+async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadAutomationRecord, now: datetime, page: str | None = None) -> str:
     """Steps 3 and 4. Returns the capture's outcome. Raises nothing the route needs to handle: a failure is written on the capture by ``process``."""
     try:
         payload = json.loads(row.body)
@@ -194,6 +194,8 @@ async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadA
         row.outcome, row.error = "error", "The body wasn't JSON; it is kept here."
         return row.outcome
     flat = flatten(payload)
+    if page and not any(_BY_ALIAS.get(_squash(label)) == "landing_page_url" and str(value or "").strip() for label, value in flat.items()):
+        flat["landing_page_url"] = page[:2000]  # the form sent no page: the page the delivery came from (X-4), so every website lead has one when the browser says
     form = await session.scalar(select(WebsiteFormRecord).where(WebsiteFormRecord.form_key == row.form_key, WebsiteFormRecord.active.is_(True)))
     lead_in = to_lead(flat, form, row.form_key, row.submission_id)
     channel = form.channel if form else None
@@ -229,14 +231,14 @@ async def _keep_anyway(session: AsyncSession, lead_in: LeadIn, channel: str | No
     return lead
 
 
-async def process(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadAutomationRecord, now: datetime) -> str:
+async def process(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadAutomationRecord, now: datetime, page: str | None = None) -> str:
     """Make the lead. Anything that goes wrong leaves the capture, says what, and is still a success to Framer."""
     if (earlier := await repeat_of(session, row.form_key, row.submission_id, row.id)) is not None:
         row.outcome, row.lead_id = "duplicate", earlier.lead_id
         return row.outcome
     capture_id = row.id
     try:
-        outcome = await make_lead(session, row, cfg, now)  # receive() commits the lead itself, so no savepoint here
+        outcome = await make_lead(session, row, cfg, now, page)  # receive() commits the lead itself, so no savepoint here
         await session.commit()
         return outcome
     except Exception as error:  # noqa: BLE001 - the capture was committed first and is the safety net

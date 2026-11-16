@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
+from gtm.modules.intake import activity, automation, by_page, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
     AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
@@ -76,6 +76,13 @@ async def get_lead_inbox(
     page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
     return page
+
+
+@router.get("/leads/by-page", response_model=by_page.LeadsByPage, dependencies=[Depends(reads_sales_view)])
+async def leads_by_page(session: DbSession, actor: CurrentActor) -> by_page.LeadsByPage:
+    """Leads per landing page and per asset (Marketing side)."""
+    await _triage(session, actor)
+    return await by_page.count(session)
 
 
 @router.get("/leads/{lead_id}/history", response_model=list[LeadEvent], dependencies=[Depends(reads_sales_view)])
@@ -285,7 +292,7 @@ async def framer_webhook(form_key: str, request: Request, session: DbSession) ->
     if hook is not None:
         hook.last_delivery_at = now
     try:
-        outcome = await website.process(session, row, cfg, now)
+        outcome = await website.process(session, row, cfg, now, page=_first(request, ("referer", "origin")))
         await session.commit()
     except Exception as error:  # noqa: BLE001 - the capture was committed first; say what went wrong on it
         await session.rollback()
