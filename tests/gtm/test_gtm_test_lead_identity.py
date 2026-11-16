@@ -75,3 +75,34 @@ async def test_a_chosen_type_decides_the_side_and_the_qualifier_cannot_move_it(a
     assert (await db_session.get(Lead, uuid.UUID(partner.json()["id"]))).side == "partnership"
     untyped = await api.post("/api/v2/intake/leads/add", json={"email": "u@other.example", "company": "Other Co"}, headers=head)
     assert (await db_session.get(Lead, uuid.UUID(untyped.json()["id"]))).side_set_by_id is None
+
+
+async def test_a_non_target_lead_with_an_unclear_side_is_set_aside_but_a_possible_partner_is_kept(db_session):
+    from gtm.modules.intake import automation
+
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    await service.receive(db_session, [LeadIn(email="a@nothing.example", company="Nothing Co", name="A One"), LeadIn(email="b@maybe.example", company="Maybe Co", name="B Two")], imported_by=admin)
+    nothing, maybe = [(await db_session.scalar(select(Lead).where(Lead.company_name == name))) for name in ("Nothing Co", "Maybe Co")]
+    (await automation.load(db_session)).auto_accept_on = True
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="marketing.qualify", workflow_id="w", status="running", section="sales", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"run_type": "qualify", "lead_ids": [str(nothing.id), str(maybe.id)]})
+    db_session.add(run)
+    await db_session.flush()
+    await qualify_leads.end(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": [
+        {"domain": "nothing.example", "verdict": "Non-target", "reason": "Not our buyer"},
+        {"domain": "maybe.example", "verdict": "Non-target", "reason": "Not a buyer", "side": "partnership", "motion": "M3", "partner_fit": "possible"}]})
+    await db_session.commit()
+    await db_session.refresh(nothing)
+    await db_session.refresh(maybe)
+    assert nothing.status == "not_a_fit" and maybe.status == "pending"
+    assert run.counts["qualified_count"] == 2  # the run log shows what was answered
+
+
+async def test_a_test_lead_makes_no_partner_account_and_posts_nothing(db_session):
+    from gtm.modules.intake import follow_up, side
+
+    lead = Lead(source="import", email="rakesh+zztest2@beacon.li", company_name="ZZ Test Partner Co", domain="zztestpartnerco.example", is_test=True, status="pending", side="partnership", motion="M3", raw={}, received_at=datetime(2026, 12, 1, tzinfo=UTC))
+    db_session.add(lead)
+    await db_session.flush()
+    assert await side.accept_partner(db_session, lead, None, None, NOW) == "test" and lead.account_id is None
+    assert await follow_up.chat_post(db_session, lead, None, type("C", (), {"chat_post_on": True})(), NOW) == "test"

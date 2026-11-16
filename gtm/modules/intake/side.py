@@ -204,6 +204,9 @@ async def accept_partner(session: AsyncSession, lead: Lead, sdr_id: uuid.UUID | 
     prospect for the person. Never a sales owner or sales SDR, and no Sales sourcing row. A person's accept (actor_id) records the motion as theirs."""
     from gtm.modules.accounts import motion as account_motion
 
+    if lead.is_test:  # test data never reaches Partnerships: no company, no Partnerships row, no partner prospect
+        activity.add(session, lead.id, "research_started", "A test lead: no partner account or Partnerships row was made.", agent=AGENT, actor_id=actor_id)
+        return "test"
     domain = (lead.domain or "").strip().lower()
     if not domain:
         activity.add(session, lead.id, "research_started", "No company web address on the lead, so no partner account was made.", agent=AGENT, actor_id=actor_id)

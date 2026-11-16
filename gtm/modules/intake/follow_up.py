@@ -62,6 +62,9 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     """"Marketing lead received, assigned to <SDR>", tagging them. Off until the switch and the space are both on."""
     if not cfg.chat_post_on:
         return "off"
+    if lead.is_test:  # a test lead never posts to a chat, Sales or Partnerships
+        activity.add(session, lead.id, "chat_posted", "A test lead: nothing was posted to the chat.", agent="Lead automation", detail={"ok": None, "test": True}, at=now.replace(tzinfo=UTC))
+        return "test"
     space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == SPACE_KEY).limit(1))
     if notification_settings.can_post(space) is not None:
         return "no_space"

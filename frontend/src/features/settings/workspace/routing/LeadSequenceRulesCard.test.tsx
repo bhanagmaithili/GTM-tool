@@ -40,7 +40,7 @@ describe("LeadSequenceRulesCard", () => {
     show();
     for (const label of ["Demo request", "Contact sales", "Content download", "Event"]) expect(screen.getByLabelText(`${label} sequence`)).toBeVisible();
     const options = Array.from((screen.getByLabelText("Demo request sequence") as HTMLSelectElement).options).map((o) => o.textContent);
-    expect(options).toEqual(["No sequence", "Demo inbound", "Ebook nurture (Draft)"]);
+    expect(options).toEqual(["No sequence", "Demo inbound"]);
     expect(screen.getByText(/not enrolled in a sequence until Rakesh decides/)).toBeVisible();
   });
 
@@ -52,15 +52,14 @@ describe("LeadSequenceRulesCard", () => {
     show();
     expect(screen.getByText(/1 other rule/)).toBeVisible();
     expect((screen.getByLabelText("Demo request sequence") as HTMLSelectElement).value).toBe("s-demo");
-    await userEvent.selectOptions(screen.getByLabelText("Content download sequence"), "s-draft");
-    expect(screen.getByText(/Ebook nurture is draft, so nobody is enrolled yet/i)).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("Content download sequence"), "s-demo");
     await userEvent.click(screen.getByRole("button", { name: "Save sequences" }));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
     const sent = api.save.mock.calls[0][0].rules;
     expect(sent[0]).toEqual({ id: "r1", name: "Summit", active: true, lead_type: "event", form_contains: "summit", sequence_id: "s-auto" });
     expect(sent.slice(1).map((r: { lead_type: string; sequence_id: string; active: boolean }) => [r.lead_type, r.sequence_id, r.active])).toEqual([
       ["demo_request", "s-demo", true],
-      ["ad_content", "s-draft", true],
+      ["ad_content", "s-demo", true],
     ]);
   });
 

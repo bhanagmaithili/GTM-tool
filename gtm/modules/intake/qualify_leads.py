@@ -102,6 +102,11 @@ async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
     return {"run_type": RUN_TYPE, "accounts": list(items.values())[: BATCH]}
 
 
+def _could_be_partner(lead: Lead) -> bool:
+    """A Non-target lead is set aside unless it might be a partner: only a partnership side, a flag, or a strong or possible partner fit keeps it for a person (an Unclear side alone does not)."""
+    return lead.side == "partnership" or bool(lead.also_partner) or lead.partner_fit in ("strong", "possible")
+
+
 async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[str, Any] | None, now: datetime) -> int:
     """Read the answers. Without the auto-accept switch they are only written to each lead's history."""
     cfg = await automation.load(session)
@@ -138,7 +143,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
                 activity.add(session, lead.id, "fit", f"Fit: a {answer['partner_fit']} partner fit.", agent=AGENT)
         elif verdict == "Target":
             activity.add(session, lead.id, "fit", "Fit: a Target account.", agent=AGENT)
-        elif verdict == "Non-target" and cfg.auto_accept_on and lead.side != "unclear":
+        elif verdict == "Non-target" and cfg.auto_accept_on and not (_could_be_partner(lead) or (lead.side == "unclear" and answer is not None)):  # a contradictory side answer is a person's call; no side signal at all is not
             lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
             activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
     return answered
@@ -147,5 +152,6 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
 async def end(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a marketing.qualify run and take in its answers. A failed run changes nothing: each lead is tried again later, then waits for a person."""
     run.status, run.ended_at, run.error = status, now, error
-    run.counts = {**(run.counts or {}), "answered": await finish(session, run, output=output, now=now)}
+    answered = await finish(session, run, output=output, now=now)
+    run.counts = {**(run.counts or {}), "answered": answered, "qualified_count": answered}  # the run log reads qualified_count: it said 0 though every verdict was written
     run.ingested_at = now
