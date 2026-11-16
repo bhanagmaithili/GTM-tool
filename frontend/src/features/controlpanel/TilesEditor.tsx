@@ -19,7 +19,7 @@ export function TilesEditor({ motionKey, onClose }: { motionKey: string; onClose
   const kinds = query.data?.kinds ?? {};
   const back = () => setMode({ kind: "list" });
 
-  if (mode.kind === "tile") return <TileForm motionKey={motionKey} tile={mode.tile} kinds={kinds} readers={query.data?.crm_readers} onClose={back} />;
+  if (mode.kind === "tile") return <TileForm motionKey={motionKey} tile={mode.tile} kinds={kinds} readers={query.data?.crm_readers} eventReaders={query.data?.event_readers} events={query.data?.events} onClose={back} />;
   if (mode.kind === "import") return <MetricsImport onClose={back} />;
   if (mode.kind === "value") return <ValueForm tile={mode.tile} onClose={back} />;
   return (

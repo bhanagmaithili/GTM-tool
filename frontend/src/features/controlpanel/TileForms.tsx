@@ -10,12 +10,13 @@ const LABELS: Record<string, string> = { manual: "Typed number", metric: "Outsid
 const REF_HELP: Record<string, string> = { metric: "Metric key, e.g. recotap_engaged", asset_metric: "Metric name, e.g. clicks", ads_spend: "linkedin, reddit, or empty for all" };
 
 /** Add a tile or change one: its label, where its number comes from, its target and window. */
-export function TileForm({ motionKey, tile, kinds, readers = {}, onClose }: { motionKey: string; tile?: PlanTileConfig; kinds: Record<string, string>; readers?: Record<string, string>; onClose: () => void }) {
+export function TileForm({ motionKey, tile, kinds, readers = {}, eventReaders = [], events = [], onClose }: { motionKey: string; tile?: PlanTileConfig; kinds: Record<string, string>; readers?: Record<string, string>; eventReaders?: string[]; events?: { id: string; name: string; starts?: string | null }[]; onClose: () => void }) {
   const [f, setF] = useState({ label: tile?.label ?? "", kind: tile?.source_kind ?? "manual", ref: tile?.source_ref ?? "", target: tile?.target?.toString() ?? "", context: tile?.context ?? "", window: tile?.window_days?.toString() ?? "" });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
   const add = useControlAddTile();
   const change = useControlChangeTile();
+  const reader = f.ref.split(":")[0];
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const options = Object.keys(kinds).filter((k) => k in LABELS || k === tile?.source_kind).map((k) => ({ value: k, label: LABELS[k] ?? k }));
   const done = { onSuccess: () => { toast.success(tile ? "Tile saved" : "Tile added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
@@ -31,7 +32,8 @@ export function TileForm({ motionKey, tile, kinds, readers = {}, onClose }: { mo
       <div className="flex flex-col gap-3">
         <Field label="Label"><Input value={f.label} onChange={(e) => set("label")(e.target.value)} /></Field>
         <Field label="Where the number comes from"><Choice label="Where the number comes from" value={f.kind} options={options} onChange={set("kind")} /></Field>
-        {f.kind === "crm_record" ? <Field label="What it counts" hint="Counted from CRM records, read-only. Nothing to type."><Choice label="What it counts" value={f.ref} none="Pick what it counts" options={Object.entries(readers).map(([value, label]) => ({ value, label }))} onChange={set("ref")} /></Field> : null}
+        {f.kind === "crm_record" ? <Field label="What it counts" hint="Counted from CRM records, read-only. Nothing to type."><Choice label="What it counts" value={reader} none="Pick what it counts" options={Object.entries(readers).map(([value, label]) => ({ value, label }))} onChange={(v) => setF({ ...f, ref: eventReaders.includes(v) ? `${v}:` : v })} /></Field> : null}
+        {f.kind === "crm_record" && eventReaders.includes(reader) ? <Field label="Which event" hint="The event this tile counts."><Choice label="Which event" value={f.ref.split(":")[1] ?? ""} none="Pick an event" options={events.map((e) => ({ value: e.id, label: e.starts ? `${e.name} (${e.starts})` : e.name }))} onChange={(v) => setF({ ...f, ref: `${reader}:${v}` })} /></Field> : null}
         {f.kind !== "manual" && f.kind !== "crm_record" ? <Field label="Source detail" hint={REF_HELP[f.kind]}><Input value={f.ref} onChange={(e) => set("ref")(e.target.value)} /></Field> : null}
         <Field label="Target"><Input inputMode="decimal" value={f.target} onChange={(e) => set("target")(e.target.value)} /></Field>
         <Field label="Window in days" hint="For asset metrics and ad spend; 30 when empty."><Input inputMode="numeric" value={f.window} onChange={(e) => set("window")(e.target.value)} /></Field>

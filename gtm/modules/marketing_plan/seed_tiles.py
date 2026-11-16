@@ -32,7 +32,7 @@ METRIC_KEYS = frozenset({
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
-WAITING = "waiting: no CRM reader for this yet, so it is not created"
+WAITING = "waiting: not created here (no reader for it yet, or it needs an event or lead rule picked in the tile editor)"
 
 
 def _check(t: dict) -> str | None:
@@ -66,7 +66,7 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
         elif motion is None:
             line["action"] = "skipped: the motion is not loaded"
             counts["skipped"] += 1
-        elif t["kind"] == "crm_record" and t.get("ref") not in crm_readers.READERS:
+        elif t["kind"] == "crm_record" and not crm_readers.valid(t.get("ref")):
             line["action"] = WAITING
             counts["waiting for the CRM record tile kind"] += 1
         else:

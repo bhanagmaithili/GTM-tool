@@ -21,6 +21,7 @@ from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.marketing_plan import crm_event_readers
 from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
@@ -126,9 +127,19 @@ READERS: dict[str, tuple[str, Callable[[AsyncSession, TileRecord], Awaitable[Res
     "reference_pool": ("Reference customers (granted reference permission)", reference_pool),
     "expansion_opened": ("Expansion plays opened", expansion_opened),
 }
-LABELS = {k: v[0] for k, v in READERS.items()}
+LABELS = {**{k: v[0] for k, v in READERS.items()}, **{k: v[0] for k, v in crm_event_readers.EVENT_READERS.items()}}
+
+
+def valid(ref: str | None) -> bool:
+    """A known reader; an event reader also needs its event id (reader:<id>)."""
+    name, event_id = crm_event_readers.split(ref)
+    return (name in READERS and ":" not in (ref or "")) or (name in crm_event_readers.EVENT_READERS and event_id is not None)
 
 
 async def read(session: AsyncSession, tile: TileRecord) -> Result:
+    name, event_id = crm_event_readers.split(tile.source_ref)
+    if name in crm_event_readers.EVENT_READERS:
+        event = await crm_event_readers.event_of(session, event_id) if event_id else None
+        return await crm_event_readers.EVENT_READERS[name][1](session, tile, event) if event else None
     reader = READERS.get(tile.source_ref or "")
     return await reader[1](session, tile) if reader else None
