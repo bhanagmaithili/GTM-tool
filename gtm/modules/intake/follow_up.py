@@ -72,7 +72,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     if not url or not google_chat.allowed_here(url):
         return "not_allowed"
     settings = await session.scalar(select(NotificationSettingsRecord).limit(1))
-    who = audience.mention(person.email, settings) if settings is not None and person.email else person.name
+    who = audience.mention_or_name(person.email, person.name, settings)  # a real tag only with their numeric Chat ID, else their name in plain words
     name = " ".join(filter(None, [lead.first_name, lead.last_name])) or lead.email or "A lead"
     company = lead.company_name or lead.domain
     try:
