@@ -1,0 +1,33 @@
+{
+  "id": "events-booth-capture-menu",
+  "title": "Booth capture in the Marketing menu",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-booth-capture-menu"
+  ],
+  "release": "v5.60-evboothnav",
+  "version": "v5.60-evboothnav",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing",
+    "/events/during"
+  ],
+  "summary": "Booth capture is in the Marketing menu, under Events. It opens the booth phone screen.",
+  "learned": [
+    "Where Booth capture is in the Marketing menu",
+    "Who is told about a hot lead nobody followed up"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "target": "nav-events-during",
+      "text": "Booth capture now sits in the Marketing menu, right under Events. It opens the phone screen you use at the booth to add a lead.",
+      "action": "next"
+    }
+  ]
+}

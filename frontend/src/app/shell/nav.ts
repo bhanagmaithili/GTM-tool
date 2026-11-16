@@ -1,4 +1,4 @@
-import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2 } from "lucide-react";
+import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2 } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -175,6 +175,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Tier 1 report", icon: Table2, to: "/marketing/tier1-report" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
+      // The booth phone screen (the same /events/during page the event's own button opens), for people who may capture leads; the hot-lead alert goes to whoever captured.
+      { label: "Booth capture", icon: ScanLine, to: "/events/during", capability: "work_event_leads" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
       { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
@@ -220,6 +222,8 @@ export function isActive(item: NavItem, pathname: string): boolean {
   if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;
   // Event spend is its own menu item; it mustn't also light up Events.
   if (item.to === "/events" && (pathname === "/events/spend" || pathname.startsWith("/events/spend/"))) return false;
+  // Booth capture is its own menu item too.
+  if (item.to === "/events" && (pathname === "/events/during" || pathname.startsWith("/events/during/"))) return false;
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
