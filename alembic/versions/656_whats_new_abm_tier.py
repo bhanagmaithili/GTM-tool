@@ -1,7 +1,7 @@
 """What's new: the ABM tier and the Tier 1 hunt list (G-04, 16 Nov 2026).
 
-Revision ID: 617
-Revises: 616
+Revision ID: 656
+Revises: 655
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "617"
-down_revision = "616"
+revision = "656"
+down_revision = "655"
 branch_labels = None
 depends_on = None
 

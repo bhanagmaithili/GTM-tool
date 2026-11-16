@@ -335,7 +335,7 @@ export function useListFactCustomers<TData = Awaited<ReturnType<typeof listFactC
 
 
 /**
- * What a Studio run receives for one customer: each live fact with its confirmed flag. An unconfirmed fact is labelled UNCONFIRMED and must never be presented as approved.
+ * What a Studio run receives for one customer: by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved.
  * @summary Get Facts For Studio
  */
 export const getGetFactsForStudioUrl = (params: GetFactsForStudioParams,) => {
