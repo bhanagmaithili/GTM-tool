@@ -26,6 +26,10 @@ KNOWN = (
     {"key": "event_fit_score", "name": "Event account fit check", "motion": "events", "kind": "studio", "slot": "events.fit_score", "schedule": "after_import", "off": True},  # the Events agent calls trigger after each import and each new Proposed event
     {"key": "event_review", "name": "Post-event review", "motion": "events", "kind": "studio", "slot": "events.review", "schedule": "after_event", "off": True},  # the Events agent calls trigger when an event is Done plus 5 days
     {"key": "event_readiness", "name": "Event readiness report", "motion": "events", "kind": "crm_report", "slot": "events.readiness", "blocked_reason": "Report not built yet (E46-4, Events agent)"},
+    # X-10 (17 Nov): claims on site pages is its own audit (the Site Audit agent), so each audit's findings close on their own run only; website sanity is the Marketing agent's Studio side.
+    {"key": "claims_site", "name": "Claims audit, site pages", "motion": "advocacy", "kind": "studio", "agent_id": "6afa70727a5225503b498520", "slot": "marketing.audit.claims_site", "schedule": "monthly", "off": True},
+    {"key": "website_sanity", "name": "Website sanity check", "motion": "be-found", "kind": "studio", "slot": "marketing.audit.website_sanity", "schedule": "weekly", "day": 0, "off": True},  # also after every Framer deploy (the publish flow calls trigger('after_deploy'))
+    {"key": "assurance_schedule", "name": "Audits that did not run on schedule", "motion": "be-found", "kind": "crm_report", "slot": "marketing.audit.assurance_schedule", "schedule": "daily", "off": True},
     {"key": "abm_coverage", "name": "ABM coverage report", "motion": "abm", "kind": "crm_report"},
     {"key": "advocacy_ask_outcome", "name": "Advocacy ask outcome report", "motion": "advocacy", "kind": "crm_report", "blocked_reason": "Needs the ask log, which does not exist yet"},
 )

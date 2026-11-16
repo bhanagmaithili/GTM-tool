@@ -99,6 +99,8 @@ class PlanChannelRow(BaseModel):
     result_source: str | None
     result_as_of: UtcDatetime | None
     counts: PlanCounts
+    open_findings: int = Field(0, description="Open audit findings filed under this channel.")
+    high_findings: int = Field(0, description="Of those, the high-severity ones.")
 
 
 class PlanTileRow(BaseModel):

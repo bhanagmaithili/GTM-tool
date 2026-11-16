@@ -113,7 +113,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         access = dataclasses.replace(await connection.agent_access(session), callback_url=_callback_url())
     except StudioError as problem:
         raise Unprocessable(str(problem)) from None
-    clients = None
+    clients, pages = None, None
+    if audit.key == "website_sanity":  # the pages the CRM knows; Studio adds the sitemap
+        from gtm.modules.marketing_plan import audits_sanity
+
+        pages = await audits_sanity.pages(session)
     if audit.key == "expansion_triggers":  # the CRM picks who the agent may look at: holds, open deals and plays already in hand are left out here, not by the model
         from gtm.modules.marketing_plan import audits_advocacy
 
@@ -126,7 +130,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
             return run
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

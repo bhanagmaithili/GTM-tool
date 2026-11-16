@@ -15,6 +15,7 @@ const SCHEDULES = [
   { value: "after_posted", label: "After a piece is posted" },
   { value: "after_import", label: "After an event import" },
   { value: "after_event", label: "After an event is done" },
+  { value: "after_deploy", label: "After the site is deployed" },
 ];
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((label, i) => ({ value: String(i), label }));
 

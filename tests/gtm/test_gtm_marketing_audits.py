@@ -320,3 +320,40 @@ async def test_the_expansion_sweep_leaves_out_customers_with_an_open_deal_or_a_p
     db_session.add(ExpansionPlayRecord(account_id=played, milestone_id=miles[played].id, title="Play", status="proposed"))
     await db_session.commit()
     assert [c["name"] for c in await audits_advocacy.expansion_clients(db_session)] == ["Free Co"]
+
+
+async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_assurance_report_and_late_check_say_what_ran(api, db_session, studio):
+    from gtm.modules.marketing_plan import audits_assurance, findings
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    await api.patch(f"{BASE}/audits/website_sanity", json={"agent_id": "san1", "enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/website_sanity/run", headers=ceo)).json()
+    assert studio.calls[-1]["query"]["idempotency_key"] == run["id"]
+    rows = [{"url": "https://beacon.li/a", "check": "broken_link", "title": "Broken link on /a", "severity": "high", "excerpt": "404", "screenshot_url": "https://shots/1.png", "fingerprint": "a|broken_link"},
+            {"url": "https://beacon.li/b", "title": "Typo on /b", "severity": "low", "fingerprint": "b|typo"}]
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
+    await db_session.commit()
+    blocking = await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a", "https://beacon.li/b"])
+    assert [f.asset_ref for f in blocking] == ["https://beacon.li/a"] and blocking[0].screenshot_url == "https://shots/1.png"  # only the high one, about a page asked about
+    assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/other"]) == [] and await findings.open_blocking_findings(db_session) == []
+    await api.post(f"{BASE}/findings/{blocking[0].id}/dismiss", headers=ceo)
+    assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a"]) == []  # dismissed: unblocked
+    report = (await api.get(f"{BASE}/audits/assurance", headers=ceo)).json()
+    sanity = next(r for r in report["rows"] if r["key"] == "website_sanity")
+    assert sanity["new"] == 2 and sanity["open"] == 1 and sanity["low"] == 1 and sanity["runs_this_week"] == 1
+    _, ae = await _person(db_session, "ae")
+    assert (await api.get(f"{BASE}/audits/assurance", headers=ae)).status_code == 403
+    # a weekly audit with an agent but no run this period is late once the grace has passed
+    await api.patch(f"{BASE}/audits/ads", json={"agent_id": "ads1", "enabled": True, "schedule": "daily"}, headers=ceo)
+    ads = await db_session.scalar(text("SELECT id FROM mp_audit WHERE key = 'ads'"))
+    assert ads is not None
+    from gtm.modules.marketing_plan.audit_models import AuditRecord
+    from sqlalchemy import select
+
+    audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "ads"))
+    late_at = utc_now_naive().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1, hours=1) - timedelta(days=1) + timedelta(hours=2)
+    assert await audits_assurance.missed(db_session, audit, late_at) is True
+    assert await audits_assurance.missed(db_session, audit, late_at.replace(hour=0, minute=30)) is False  # inside the one-day grace

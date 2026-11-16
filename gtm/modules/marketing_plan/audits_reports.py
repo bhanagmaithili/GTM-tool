@@ -20,6 +20,10 @@ ROLES = {"economic_buyer": "an economic buyer", "champion": "a champion"}
 async def compute(session: AsyncSession, audit: AuditRecord) -> dict[str, Any]:
     if audit.key == "abm_coverage":
         return await abm_coverage(session)
+    if audit.key == "assurance_schedule":
+        from gtm.modules.marketing_plan import audits_assurance
+
+        return await audits_assurance.schedule_findings(session)
     if audit.key == "reference_pool":
         from gtm.modules.marketing_plan import audits_advocacy
 

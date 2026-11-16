@@ -52,6 +52,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Measured by", cell: (r) => r.measured_by ?? "—" },
     { head: "Result so far", cell: (r) => <Result r={r} /> },
     { head: period, cell: (r) => <CountsText counts={r.counts} /> },
+    { head: "Audit findings", cell: (r) => (r.open_findings ? <span className={r.high_findings ? "font-medium text-red-600" : undefined}>{r.open_findings} open{r.high_findings ? `, ${r.high_findings} high` : ""}</span> : <span className="text-fg-subtle">None</span>) },
     { head: "State", cell: (r) => <StatePill channel={r} /> },
     ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
   ];

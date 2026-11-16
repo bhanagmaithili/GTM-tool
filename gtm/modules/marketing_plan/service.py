@@ -5,7 +5,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_plan import campaigns, pointer, items as items_mod, roles, period as period_mod, tile_values
@@ -58,6 +58,23 @@ async def _point(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     found = {k: await pointer.summary(session, k, named[k], today) for k in targets if k in named}
     for r in rows:
         r.pointer = found.get(r.points_to_motion or "")
+
+
+async def _with_findings(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
+    """Open audit findings per channel (by the motion the audit belongs to and the channel the finding is filed under), shown on the channel's row."""
+    from gtm.modules.marketing_plan.audit_models import AuditRecord, FindingRecord
+
+    query = select(MotionRecord.key, func.coalesce(FindingRecord.channel, AuditRecord.channel), FindingRecord.severity, func.count()).select_from(FindingRecord).join(AuditRecord, AuditRecord.id == FindingRecord.audit_id).join(MotionRecord, MotionRecord.id == AuditRecord.motion_id, isouter=True).where(FindingRecord.status == "open").group_by(MotionRecord.key, func.coalesce(FindingRecord.channel, AuditRecord.channel), FindingRecord.severity)  # fmt: skip
+    by: dict[tuple[str | None, str], list[int]] = {}
+    for motion, channel, severity, n in (await session.execute(query)).all():
+        if channel:
+            both = by.setdefault((motion, channel), [0, 0])
+            both[0] += n
+            both[1] += n if severity == "high" else 0
+    for r in rows:
+        got = by.get((r.motion_key, r.name))
+        if got:
+            r.open_findings, r.high_findings = got
 
 
 def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> PlanChannelRow:
@@ -113,6 +130,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
         tiles_of[t.motion_id].append(t)
     headers = [_header(m, people, tiles_of[m.id], _counts(grouped[m.id], start, end)) for m in motions]
     rows = [_channel(c, by_id[c.motion_id], people, _counts([i for i in grouped[c.motion_id] if i.channel == c.name], start, end)) for c in channels]
+    await _with_findings(session, rows)
     await _point(session, rows)
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
@@ -137,6 +155,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     mine = _by_program(await items_mod.read(session, now=now), motions)[motion.id]
     my_tiles = [t for t in tiles if t.motion_id == motion.id]
     rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
+    await _with_findings(session, rows)
     await _point(session, rows)
     parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
     item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))

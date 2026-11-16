@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { PlanChannelRow, PlanItemRow, PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { Card, CardBody, CardHeader, EmptyState } from "@/shared/ui";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
+import { AssuranceReport } from "./AssuranceReport";
 import { FridaySummary } from "./FridaySummary";
 import { UnassignedQueue } from "./UnassignedQueue";
 import type { Period } from "./useUiState";
@@ -81,6 +82,7 @@ export function OverviewTab({ data, periodText, period }: { data: PlanOverview; 
           )}
         </CardBody>
       </Card>
+      <AssuranceReport />
     </div>
   );
 }

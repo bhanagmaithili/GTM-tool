@@ -48,7 +48,8 @@ def read(raw: Any) -> list[dict[str, Any]]:
             continue
         severity = str(row.get("severity") or "medium").lower()
         out.append({"title": str(row["title"]).strip()[:300], "detail": (str(row["detail"]).strip() if row.get("detail") else None), "channel": (str(row["channel"]).strip()[:200] or None) if row.get("channel") else None,
-                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row})  # fmt: skip
+                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row,
+                    "asset_ref": (str(row.get("asset_ref") or row.get("asset") or row.get("url") or "").strip()[:2000] or None), "screenshot_url": (str(row.get("screenshot_url") or "").strip()[:2000] or None)})  # fmt: skip
     return out
 
 
@@ -98,14 +99,17 @@ async def _task_is_open(session: AsyncSession, task_id: uuid.UUID | None) -> boo
     return (await session.scalar(select(tasks.c.status).where(tasks.c.id == task_id))) == "open"
 
 
-async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecord, by: uuid.UUID | None) -> uuid.UUID | None:
+async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecord, by: uuid.UUID | None, about: str | None = None) -> uuid.UUID | None:
     """The Marketing task for a finding, under the audit's motion. None while tasks cannot carry a program (the finding is kept either way)."""
     if not await items_mod.writable(session) or audit.motion_id is None:
         return None
     from gtm.modules.tasks.repo import tasks
 
     motion = await session.get(MotionRecord, audit.motion_id)
-    owner = await _owner(session, motion, finding.channel or audit.channel, by, audit.owner_user_id)
+    named = audit.owner_user_id
+    if about:  # a finding about another audit (did not run on schedule) goes to that audit's named owner
+        named = await session.scalar(select(AuditRecord.owner_user_id).where(AuditRecord.key == about)) or named
+    owner = await _owner(session, motion, finding.channel or audit.channel, by, named)
     if owner is None:
         return None
     channel = finding.channel or audit.channel
@@ -134,22 +138,25 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         found = existing.get(fp)
         reopen = found is not None and (found.status == "fixed" or (found.status == "dismissed" and found.detail_hash != _hash(row["detail"])))
         if found is None:
-            found = FindingRecord(audit_id=audit.id, run_id=run.id, fingerprint=fp, title=row["title"], detail=row["detail"], channel=row["channel"], severity=row["severity"], first_seen_at=now)
+            found = FindingRecord(audit_id=audit.id, run_id=run.id, fingerprint=fp, title=row["title"], detail=row["detail"], channel=row["channel"], severity=row["severity"], first_seen_at=now,
+                                  asset_ref=row["asset_ref"], screenshot_url=row["screenshot_url"])  # fmt: skip
             session.add(found)
             await session.flush()
             new += 1
         elif reopen:
             found.status, found.closed_at, found.closed_by_id, found.flagged = "open", None, None, False
             found.title, found.detail, found.channel, found.severity = row["title"], row["detail"], row["channel"], row["severity"]
+            found.asset_ref, found.screenshot_url = row["asset_ref"], row["screenshot_url"]
             new += 1
         elif found.status == "open":
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
+            found.asset_ref, found.screenshot_url = row["asset_ref"] or found.asset_ref, row["screenshot_url"] or found.screenshot_url
         found.last_run_id, found.last_seen_at = run.id, now
         if audit.key == audits_scout.KEY:  # the scout's finding is a thread to answer: a community card with the answerer's task, not a generic audit task
             if found.status == "open" and found.task_id is None:
                 found.task_id = await audits_scout.card_for(session, audit, row["raw"], run.started_by_id)
         elif found.status == "open" and (found.task_id is None or (reopen and not await _task_is_open(session, found.task_id))):  # one task per finding; a person closing it does not make a new one each run
-            found.task_id = await _task(session, audit, found, run.started_by_id)
+            found.task_id = await _task(session, audit, found, run.started_by_id, str(row["raw"].get("owner_audit") or "") or None)
     fixed = 0
     if complete:
         for fp, found in existing.items():
@@ -165,3 +172,20 @@ async def dismiss(session: AsyncSession, finding: FindingRecord, by: uuid.UUID) 
     if finding.status == "dismissed":
         return
     finding.status, finding.closed_at, finding.closed_by_id, finding.detail_hash = "dismissed", utc_now_naive(), by, _hash(finding.detail)
+
+
+BLOCKING_AUDITS = ("claims", "claims_site", "website_sanity")
+
+
+async def open_blocking_findings(session: AsyncSession, *, urls: tuple[str, ...] | list[str] = (), asset_ids: tuple[str, ...] | list[str] = ()) -> list[FindingRecord]:
+    """Open high-severity findings of the claims and website-sanity audits about these pages or assets. Empty means 'Assured' (gate G10): the publish flow may show 'Staged - ready to go live'.
+
+    A marketing admin can dismiss a finding (with its reason in the log), which unblocks it. Severity is what the audit said; nothing is re-graded here.
+    """
+    refs = {r.strip() for r in (*urls, *asset_ids) if r and r.strip()}
+    if not refs:
+        return []
+    keys = list(await session.scalars(select(AuditRecord.id).where(AuditRecord.key.in_(BLOCKING_AUDITS))))
+    if not keys:
+        return []
+    return list(await session.scalars(select(FindingRecord).where(FindingRecord.audit_id.in_(keys), FindingRecord.status == "open", FindingRecord.severity == "high", FindingRecord.asset_ref.in_(refs)).order_by(FindingRecord.first_seen_at)))
