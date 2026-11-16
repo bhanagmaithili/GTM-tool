@@ -11,6 +11,29 @@ export const CURRENCIES = ["USD", "GBP", "INR", "EUR"] as const;
 export const ITEM_STATUS = { pending: "Pending", done: "Done", not_needed: "Not needed" } as const;
 export const BOOTH_STATUS = { have: "Have it", covered_by_package: "Covered by the package", to_buy: "To buy", to_ship: "To ship" } as const;
 
+const ALL_LABELS: Record<string, string> = {
+  ...ITEM_STATUS, ...BOOTH_STATUS,
+  planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned", in_progress: "In progress",
+};
+
+/** "in_transit" becomes "In transit": the raw value, made readable. */
+export function humanise(value: string): string {
+  const text = value.replace(/[_-]+/g, " ").trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : value;
+}
+
+export interface SelectOption { value: string; label: string; disabled?: boolean }
+
+/**
+ * The options of a status dropdown. When the stored value is not one of them (an older value, or one this screen has no
+ * choice for) it is added as a visible, disabled option, so a dropdown never shows blank for a value that is set.
+ */
+export function optionsWith(value: string | null | undefined, map: Record<string, string>): SelectOption[] {
+  const options: SelectOption[] = Object.entries(map).map(([key, label]) => ({ value: key, label }));
+  if (value && !(value in map)) options.push({ value, label: ALL_LABELS[value] ?? humanise(value), disabled: true });
+  return options;
+}
+
 /** What an event's logistics tabs read, and a way to run a change: the screen takes the answer the server sends back. */
 export function useLogistics(eventId: string) {
   const queryClient = useQueryClient();

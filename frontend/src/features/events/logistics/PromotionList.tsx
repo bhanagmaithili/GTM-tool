@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { eventLogisticsAddPromotion, eventLogisticsChangePromotion, eventLogisticsRemovePromotion } from "@/shared/api/generated/event-logistics/event-logistics";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { Button, Card, CardBody, CardHeader, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
-import { useLogistics } from "./shared";
+import { Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { Panel, StatusOptions } from "./Section";
+import { humanise, useLogistics } from "./shared";
 
 const TYPES = { post: "Post", ad: "LinkedIn ad", email: "Email", landing: "Landing page", tag: "Website tag", signature: "Email signature" } as const;
 const STATUS = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
@@ -18,43 +19,40 @@ export function PromotionList({ eventId }: { eventId: string }) {
   if (query.isLoading) return <Skeleton className="h-32" />;
   if (!data) return null;
   return (
-    <Card data-tour="event-promotion">
-      <CardHeader title="Promotion" actions={<span className="text-xs text-fg-muted">{data.summary.promotion_done} of {data.summary.promotion_total} done</span>} />
-      <CardBody className="flex flex-col gap-2">
+    <Panel title="Promotion" tour="event-promotion" summary={`${data.summary.promotion_done} of ${data.summary.promotion_total} done`}>
         {data.promotions.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
             {data.promotions.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2 py-1.5">
-                <Tag>{TYPES[p.type as keyof typeof TYPES]}</Tag>
+                <Tag>{TYPES[p.type as keyof typeof TYPES] ?? humanise(p.type)}</Tag>
                 <span className="min-w-40 flex-1">{p.title || "Untitled"}</span>
                 <span className="text-xs text-fg-muted">{[p.owner?.name, p.due_at ? `due ${p.due_at.slice(0, 10)}` : null].filter(Boolean).join(" · ")}</span>
                 {p.link && /^https?:\/\//i.test(p.link) ? <a href={p.link} target="_blank" rel="noreferrer noopener" className="text-xs text-accent hover:underline">Link</a> : null}
                 {data.can_edit ? (
                   <>
-                    <Select aria-label={`${p.title ?? p.type} status`} className="w-32" value={p.status} disabled={busy} onChange={(e) => void change(() => eventLogisticsChangePromotion(eventId, p.id, { status: e.target.value as never }))}>
-                      {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    <Select aria-label={`${p.title ?? p.type} status`} className="w-auto min-w-36" value={p.status} disabled={busy} onChange={(e) => void change(() => eventLogisticsChangePromotion(eventId, p.id, { status: e.target.value as never }))}>
+                      <StatusOptions value={p.status} map={STATUS} />
                     </Select>
                     <Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(async () => { await eventLogisticsRemovePromotion(eventId, p.id); })}>Remove</Button>
                   </>
-                ) : <Tag color={p.status === "done" ? "green" : "gray"}>{STATUS[p.status as keyof typeof STATUS]}</Tag>}
+                ) : <Tag color={p.status === "done" ? "green" : "gray"}>{STATUS[p.status as keyof typeof STATUS] ?? humanise(p.status)}</Tag>}
               </li>
             ))}
           </ul>
         ) : <EmptyState title="No promotion planned yet" />}
         {data.can_edit ? (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void change(() => eventLogisticsAddPromotion(eventId, { type, title: title.trim() || null, owner_id: owner || null })).then(() => setTitle("")); }}>
-            <Select aria-label="Kind of promotion" className="w-40" value={type} onChange={(e) => setType(e.target.value as keyof typeof TYPES)}>
+            <Select aria-label="Kind of promotion" className="w-auto min-w-44" value={type} onChange={(e) => setType(e.target.value as keyof typeof TYPES)}>
               {Object.entries(TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
             <Input aria-label="Promotion title" placeholder="What it is" className="w-56" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <Select aria-label="Promotion owner" className="w-40" value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <Select aria-label="Promotion owner" className="w-auto min-w-44" value={owner} onChange={(e) => setOwner(e.target.value)}>
               <option value="">No owner yet</option>
               {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </Select>
             <Button type="submit" size="sm" disabled={busy}>Add</Button>
           </form>
         ) : null}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }
