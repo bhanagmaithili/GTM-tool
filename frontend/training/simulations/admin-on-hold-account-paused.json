@@ -1,0 +1,44 @@
+{
+  "id": "admin-on-hold-account-paused",
+  "title": "No outreach while a deal is on hold",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.36-onholdacct",
+  "version": "v5.36-onholdacct",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "No route adds people at an on-hold account to a campaign, and nobody can override it.",
+  "learned": [
+    "Which deals pause an account",
+    "Which routes are covered",
+    "How the pause ends"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "An account with a deal On hold is paused for outreach. None of its people can be added to any campaign, by hand, with Start campaign, from events, by lead automation or by the Monday drafts. This applies to admins too, and there is no override.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/sequences",
+      "text": "Only On hold pauses an account. Deals in Nurture, Backlog or Cold do not, and the rules for open deals are unchanged.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sequences",
+      "text": "For campaigns already running, steps that come due wait in Needs you with the note. No campaign is ended and no existing draft was changed by this release. When the deal moves out of On hold, the held steps return to the rep's Review to approve again, with nobody pressing anything.",
+      "action": "next"
+    }
+  ]
+}

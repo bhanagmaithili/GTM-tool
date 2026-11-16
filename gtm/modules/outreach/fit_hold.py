@@ -24,7 +24,7 @@ from gtm.modules.outreach import delivery
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import NOT_A_PERSONA, is_finance_title
-from gtm.modules.sequences import rules
+from gtm.modules.sequences import deal_people, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 
 CODE = "not_a_fit"
@@ -38,6 +38,9 @@ PARTNER_NOTE = NOTE_START + "{account} is marked {status} in Partnerships." + NO
 FINANCE_END = " End the campaign."
 FINANCE_NOTE = NOTE_START + "finance titles aren't targeted." + FINANCE_END
 GONE_NOTE = NOTE_START + "their account was deleted." + FINANCE_END
+# An account with a deal on hold (sequences/deal_people.py): every due step is held, never ended, and goes back to the rep to approve again
+# once the deal leaves On hold. No override lets it past.
+ON_HOLD_NOTE = NOTE_START + deal_people.REASON[:1].lower() + deal_people.REASON[1:]
 _d, _e, _t = OutreachDraftRecord, EnrollmentRecord, delivery.tasks
 
 
@@ -92,7 +95,8 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
         let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
         # An override lets someone past Not a fit, never past a finance title or a deleted account.
         held = {enrollment_id: note for enrollment_id, contact, account, here in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account, here=here))}
-    return {**await _partner_holds(session, enrollment_ids), **held}
+    on_hold = dict.fromkeys(await deal_people.paused_enrollments(session, enrollment_ids), ON_HOLD_NOTE)
+    return {**on_hold, **await _partner_holds(session, enrollment_ids), **held}
 
 
 async def _partner_holds(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -137,7 +141,7 @@ async def release(session: AsyncSession, now: datetime) -> int:
             delivery.clear(draft, now)
             released += 1
     for run in runs:
-        if run.enrollment_id not in still and (run.attention or "").endswith((NOTE_END, FINANCE_END)):
+        if run.enrollment_id not in still and ((run.attention or "").endswith((NOTE_END, FINANCE_END)) or run.attention == ON_HOLD_NOTE):
             if run.task_id:
                 await session.execute(update(_t).where(_t.c.id == run.task_id, _t.c.status == "open").values(status="dismissed", completed_at=now, updated_at=now))
             run.status, run.attention, run.task_id, run.updated_at = "scheduled", None, None, now

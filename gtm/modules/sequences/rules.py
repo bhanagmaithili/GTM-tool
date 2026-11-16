@@ -27,6 +27,7 @@ from gtm.modules.prospects.persona import is_finance_title
 from gtm.modules.sequences import touch_kinds
 from gtm.modules.sequences import holds as account_holds, stops, touches
 from gtm.modules.sequences.owners import NOBODY, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
+from gtm.modules.sequences import deal_people
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.access_log import AccessEventRecord
@@ -273,6 +274,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         select(_deal_contacts.c.contact_id, _deals.c.name, _deals.c.workspace).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
         .where(_deal_contacts.c.contact_id.in_(prospect_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(closed))
     )).all()} if everyone else {}  # fmt: skip
+    deal_on_hold = await deal_people.paused(session, prospect_ids)  # nobody at an account with a deal on hold, however they are added (16 Nov 2026)
     late_stages = set(outreach_settings(settings)["late_stages"])
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
@@ -327,6 +329,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = stops.REASONS[stop]
         elif lasting := never(contact, account):
             reason = lasting
+        elif prospect_id in deal_on_hold:
+            reason = deal_people.REASON
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
         # Instantly's "pushed" no longer holds anyone back: we don't send through it any more (Rakesh, 5 Nov 2026).

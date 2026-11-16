@@ -1,0 +1,37 @@
+{
+  "id": "partner-on-hold-account-paused",
+  "title": "No outreach while a deal is on hold",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.36-onholdacct",
+  "version": "v5.36-onholdacct",
+  "duration_min": 1,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/sequences"
+  ],
+  "summary": "An account with a deal On hold, in Sales or Partnerships, is paused for outreach.",
+  "learned": [
+    "Which accounts are paused",
+    "What happens to a campaign already running"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/sequences",
+      "text": "While an account has a deal that is On hold, in Sales or in Partnerships, nobody at that account can be added to a sequence in Partnerships. There is no override.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/partners/sequences",
+      "text": "If someone at the account is already in a campaign, each step that comes due waits in Needs you with the note This account has an on-hold deal: outreach paused until it moves out of on hold. The campaign is not ended, and the steps come back to Review to approve again when the deal moves out of On hold.",
+      "action": "next"
+    }
+  ]
+}
