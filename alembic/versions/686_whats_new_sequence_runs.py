@@ -1,6 +1,6 @@
 """What's new: Marketing sequences, runs in progress and the step editor.
 
-Revision ID: 691
+Revision ID: 686
 Revises: 670
 Create Date: 2026-11-16
 
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "691"
-down_revision = "690"
+revision = "686"
+down_revision = "685"
 branch_labels = None
 depends_on = None
 

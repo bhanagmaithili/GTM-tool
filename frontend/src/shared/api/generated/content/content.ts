@@ -28,6 +28,7 @@ import type {
   ApproveByLink,
   ContentApprovalSettings,
   ContentApprovalSettingsChange,
+  ContentChannelLoad,
   ContentPiece,
   ContentPieceChange,
   ContentPieceCounts,
@@ -35,6 +36,7 @@ import type {
   ContentPieceDetail,
   ContentRunChange,
   ContentRunItem,
+  ContentRunProgress,
   ContentSequenceChange,
   ContentSequenceCreate,
   ContentSequenceDetail,
@@ -1365,6 +1367,208 @@ export const useCreateContentSequence = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * For each program and channel the approved sequences use: how many sequences, how many of their step tasks are due today or earlier (each counts as one action item), how many are late, and in how many runs.
+ * @summary List Content Load By Channel
+ */
+export const getListContentLoadByChannelUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/by-channel`
+}
+
+export const listContentLoadByChannel = async ( options?: RequestInit): Promise<ContentChannelLoad[]> => {
+  
+  return apiFetch<ContentChannelLoad[]>(getListContentLoadByChannelUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContentLoadByChannelQueryKey = () => {
+    return [
+    `/api/v2/content-sequences/by-channel`
+    ] as const;
+    }
+
+    
+export const getListContentLoadByChannelQueryOptions = <TData = Awaited<ReturnType<typeof listContentLoadByChannel>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentLoadByChannelQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentLoadByChannel>>> = ({ signal }) => listContentLoadByChannel({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContentLoadByChannelQueryResult = NonNullable<Awaited<ReturnType<typeof listContentLoadByChannel>>>
+export type ListContentLoadByChannelQueryError = unknown
+
+
+export function useListContentLoadByChannel<TData = Awaited<ReturnType<typeof listContentLoadByChannel>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentLoadByChannel>>,
+          TError,
+          Awaited<ReturnType<typeof listContentLoadByChannel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentLoadByChannel<TData = Awaited<ReturnType<typeof listContentLoadByChannel>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentLoadByChannel>>,
+          TError,
+          Awaited<ReturnType<typeof listContentLoadByChannel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentLoadByChannel<TData = Awaited<ReturnType<typeof listContentLoadByChannel>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Content Load By Channel
+ */
+
+export function useListContentLoadByChannel<TData = Awaited<ReturnType<typeof listContentLoadByChannel>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentLoadByChannel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContentLoadByChannelQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day.
+ * @summary List Runs In Progress
+ */
+export const getListRunsInProgressUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/in-progress`
+}
+
+export const listRunsInProgress = async ( options?: RequestInit): Promise<ContentRunProgress[]> => {
+  
+  return apiFetch<ContentRunProgress[]>(getListRunsInProgressUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListRunsInProgressQueryKey = () => {
+    return [
+    `/api/v2/content-sequences/runs/in-progress`
+    ] as const;
+    }
+
+    
+export const getListRunsInProgressQueryOptions = <TData = Awaited<ReturnType<typeof listRunsInProgress>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRunsInProgressQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRunsInProgress>>> = ({ signal }) => listRunsInProgress({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRunsInProgressQueryResult = NonNullable<Awaited<ReturnType<typeof listRunsInProgress>>>
+export type ListRunsInProgressQueryError = unknown
+
+
+export function useListRunsInProgress<TData = Awaited<ReturnType<typeof listRunsInProgress>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRunsInProgress>>,
+          TError,
+          Awaited<ReturnType<typeof listRunsInProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRunsInProgress<TData = Awaited<ReturnType<typeof listRunsInProgress>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRunsInProgress>>,
+          TError,
+          Awaited<ReturnType<typeof listRunsInProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRunsInProgress<TData = Awaited<ReturnType<typeof listRunsInProgress>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Runs In Progress
+ */
+
+export function useListRunsInProgress<TData = Awaited<ReturnType<typeof listRunsInProgress>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunsInProgress>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRunsInProgressQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Fill in what the theme step asks for: the theme, notes and references of one period. Anyone on the Marketing team may.
  * @summary Change Content Run
  */

@@ -29,6 +29,7 @@ import type {
   AuditRow,
   AuditRunView,
   AuditSwitch,
+  BodyControlImportMetrics,
   ChannelBody,
   ChannelChange,
   ChannelState,
@@ -46,6 +47,8 @@ import type {
   HTTPValidationError,
   ItemBody,
   ItemChange,
+  MetricImportResult,
+  NeedsAttention,
   PlanChannelRow,
   PlanConversion,
   PlanExperiment,
@@ -74,6 +77,107 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * What needs the marketing head's attention: action items past their due date and approvals waiting more than two days.
+ * @summary Marketing Attention
+ */
+export const getMarketingAttentionUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/attention`
+}
+
+export const marketingAttention = async ( options?: RequestInit): Promise<NeedsAttention> => {
+  
+  return apiFetch<NeedsAttention>(getMarketingAttentionUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMarketingAttentionQueryKey = () => {
+    return [
+    `/api/v2/marketing/attention`
+    ] as const;
+    }
+
+    
+export const getMarketingAttentionQueryOptions = <TData = Awaited<ReturnType<typeof marketingAttention>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMarketingAttentionQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof marketingAttention>>> = ({ signal }) => marketingAttention({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MarketingAttentionQueryResult = NonNullable<Awaited<ReturnType<typeof marketingAttention>>>
+export type MarketingAttentionQueryError = unknown
+
+
+export function useMarketingAttention<TData = Awaited<ReturnType<typeof marketingAttention>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof marketingAttention>>,
+          TError,
+          Awaited<ReturnType<typeof marketingAttention>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMarketingAttention<TData = Awaited<ReturnType<typeof marketingAttention>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof marketingAttention>>,
+          TError,
+          Awaited<ReturnType<typeof marketingAttention>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMarketingAttention<TData = Awaited<ReturnType<typeof marketingAttention>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Marketing Attention
+ */
+
+export function useMarketingAttention<TData = Awaited<ReturnType<typeof marketingAttention>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingAttention>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMarketingAttentionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 
@@ -1102,6 +1206,83 @@ export const useControlAddMetric = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getControlAddMetricMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Headings: source, key, value, as_of (date); optional unit, motion, note. Run it as a dry run, read the list, then run it again with dry_run=false.
+ * @summary Control Import Metrics
+ */
+export const getControlImportMetricsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/metrics/import`
+}
+
+export const controlImportMetrics = async (bodyControlImportMetrics: BodyControlImportMetrics, options?: RequestInit): Promise<MetricImportResult> => {
+    const formData = new FormData();
+if(bodyControlImportMetrics.dry_run !== undefined) {
+ formData.append(`dry_run`, bodyControlImportMetrics.dry_run.toString())
+ }
+formData.append(`file`, bodyControlImportMetrics.file)
+
+  return apiFetch<MetricImportResult>(getControlImportMetricsUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getControlImportMetricsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlImportMetrics>>, TError,{data: BodyControlImportMetrics}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlImportMetrics>>, TError,{data: BodyControlImportMetrics}, TContext> => {
+
+const mutationKey = ['controlImportMetrics'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlImportMetrics>>, {data: BodyControlImportMetrics}> = (props) => {
+          const {data} = props ?? {};
+
+          return  controlImportMetrics(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlImportMetricsMutationResult = NonNullable<Awaited<ReturnType<typeof controlImportMetrics>>>
+    export type ControlImportMetricsMutationBody = BodyControlImportMetrics
+    export type ControlImportMetricsMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Import Metrics
+ */
+export const useControlImportMetrics = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlImportMetrics>>, TError,{data: BodyControlImportMetrics}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlImportMetrics>>,
+        TError,
+        {data: BodyControlImportMetrics},
+        TContext
+      > => {
+
+      const mutationOptions = getControlImportMetricsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

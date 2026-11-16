@@ -17391,6 +17391,57 @@
         "title": "ContentApprovalSettingsChange",
         "type": "object"
       },
+      "ContentChannelLoad": {
+        "description": "What the approved sequences ask of one channel: tasks due today or earlier, how many of them are late, and the runs they belong to.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "due_items": {
+            "title": "Due Items",
+            "type": "integer"
+          },
+          "overdue_items": {
+            "title": "Overdue Items",
+            "type": "integer"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "runs_in_progress": {
+            "title": "Runs In Progress",
+            "type": "integer"
+          },
+          "sequences": {
+            "title": "Sequences",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequences",
+          "due_items",
+          "overdue_items",
+          "runs_in_progress"
+        ],
+        "title": "ContentChannelLoad",
+        "type": "object"
+      },
       "ContentPiece": {
         "properties": {
           "account": {
@@ -18380,6 +18431,166 @@
         "title": "ContentRunItem",
         "type": "object"
       },
+      "ContentRunProgress": {
+        "description": "One period still in progress: which step it is at, whether that step has passed its day, and where its draft piece is.",
+        "properties": {
+          "agent_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Message"
+          },
+          "agent_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent State"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "days_late": {
+            "default": 0,
+            "title": "Days Late",
+            "type": "integer"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day that step is due.",
+            "title": "Due On"
+          },
+          "overdue": {
+            "description": "The step's day has passed and it is still open.",
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "piece_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Status"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "step_kind": {
+            "title": "Step Kind",
+            "type": "string"
+          },
+          "step_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Label"
+          },
+          "step_position": {
+            "description": "The step the run is at (1 = the first).",
+            "title": "Step Position",
+            "type": "integer"
+          },
+          "step_total": {
+            "title": "Step Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "sequence_id",
+          "sequence_name",
+          "period_start",
+          "step_position",
+          "step_total",
+          "step_kind",
+          "overdue"
+        ],
+        "title": "ContentRunProgress",
+        "type": "object"
+      },
       "ContentSequenceChange": {
         "description": "Only the fields sent change. Changing an approved sequence puts it back to awaiting approval.",
         "properties": {
@@ -19067,6 +19278,42 @@
             "description": "A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on.",
             "title": "Agent"
           },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An Approve step only: who approves it; the sequence's approver when left out.",
+            "title": "Approver Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This step's own channel, one of the sequence's program's channels; the sequence's channel when left out.",
+            "title": "Channel"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -19157,6 +19404,32 @@
             ],
             "description": "A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on.",
             "title": "Agent"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An Approve step only: who approves it; the sequence's approver when left out.",
+            "title": "Approver Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This step's own channel, one of the sequence's program's channels; the sequence's channel when left out.",
+            "title": "Channel"
           },
           "kind": {
             "enum": [
@@ -99817,6 +100090,58 @@
           }
         },
         "summary": "Create Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/by-channel": {
+      "get": {
+        "description": "For each program and channel the approved sequences use: how many sequences, how many of their step tasks are due today or earlier (each counts as one action item), how many are late, and in how many runs.",
+        "operationId": "list_content_load_by_channel",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContentChannelLoad"
+                  },
+                  "title": "Response List Content Load By Channel",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Content Load By Channel",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/runs/in-progress": {
+      "get": {
+        "description": "Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day.",
+        "operationId": "list_runs_in_progress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContentRunProgress"
+                  },
+                  "title": "Response List Runs In Progress",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Runs In Progress",
         "tags": [
           "content"
         ]

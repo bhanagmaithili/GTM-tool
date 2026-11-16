@@ -1,7 +1,7 @@
 """What's new: the Control panel can import outside-tool numbers from a CSV (16 Nov).
 
-Revision ID: 679
-Revises: 678
+Revision ID: 683
+Revises: 682
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Provisional number; Build renumbers it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "679"
-down_revision = "678"
+revision = "683"
+down_revision = "682"
 branch_labels = None
 depends_on = None
 
