@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, side as lead_side, test_identity
+from gtm.modules.intake import calculator
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
@@ -271,7 +272,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, is_test=bool(r.is_test), reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
-        side=r.side, motion=r.motion, also_partner=bool(r.also_partner), partner_fit=r.partner_fit, importance=r.importance, importance_reason=r.importance_reason, late=lead_side.is_late(r, events.get(r.id, []), now),
+        side=r.side, motion=r.motion, also_partner=bool(r.also_partner), partner_fit=r.partner_fit, importance=r.importance, importance_reason=r.importance_reason, calculator=calculator.rows_for(r.raw, r.side), late=lead_side.is_late(r, events.get(r.id, []), now),
         side_set_by=PersonRef(id=r.side_set_by_id, name=people[r.side_set_by_id]) if r.side_set_by_id in people else None,
     ) for r in rows]  # fmt: skip
     return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(n for k, n in counts.items() if k != "test"), counts=counts)

@@ -1,0 +1,36 @@
+{
+  "id": "lead-roi-calculator",
+  "title": "Read a calculator lead",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.81-roicalc",
+  "version": "v5.81-roicalc",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/inbound"
+  ],
+  "summary": "See what a calculator lead typed in and got.",
+  "learned": [
+    "What the person entered",
+    "Where the result shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/inbound",
+      "text": "In the lead inbox, find a lead from the ROI calculator.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Under the message you see the calculator's inputs and its result, so you can open the conversation with their own numbers.",
+      "action": "next"
+    }
+  ]
+}
