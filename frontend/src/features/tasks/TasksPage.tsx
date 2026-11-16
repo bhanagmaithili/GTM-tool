@@ -126,6 +126,7 @@ export function TasksPage() {
           <option value="contact">Prospects</option>
           <option value="deal">Deals</option>
           <option value="company">Accounts</option>
+          {marketing ? <option value="event">Events</option> : null}
         </Select>
         {state.scope === "team" ? (
           <Select aria-label="Assignee" value={state.assignee} onChange={(e) => update({ assignee: e.target.value })} className="h-8 w-auto">

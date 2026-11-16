@@ -21,7 +21,7 @@ depends_on = None
 
 VERSION = "v5.41-mktapprove"
 _NOTES = {
-    "marketing": "A task with an approver is no longer finished when you tick it: it moves to Needs approval and the approver approves it or sends it back with a note. Tasks waiting for you show on Tasks and as a count on My day, which also lists your next five tasks. A weekly or monthly task makes its next one, due a week or a month after the last due date, once it is approved. Nothing is sent.",
+    "marketing": "A task with an approver is no longer finished when you tick it: it moves to Needs approval and the approver approves it or sends it back with a note. Tasks waiting for you show on Tasks and as a count on My day, which also lists your next five tasks. A weekly or monthly task makes its next one, due a week or a month after the last due date, once it is approved. The New task form now always shows Program and Channel (greyed out, with a hint, until an admin adds programs) and can be about an event as well as an account; Tasks can be filtered by Events. Nothing is sent.",
     "admin": "Marketing's My day has a Default approver box: the person the task form offers as the approver (Raghav until you choose). Approving or sending back is limited to the named approver and admins.",
 }
 _SIMULATIONS = {"marketing-approvals": ["marketing"], "marketing-approvals-admin": ["admin"]}

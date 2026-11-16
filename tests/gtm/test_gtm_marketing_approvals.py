@@ -113,3 +113,17 @@ async def test_the_default_approver_is_raghav_until_an_admin_chooses_and_only_ma
     assert chosen["default_approver"]["id"] == str(other) and chosen["chosen"] is True
     sales = {k: v for k, v in admin_h.items() if k.lower() != "x-workspace"}
     assert (await api.post(f"/api/v2/tasks/marketing/{uuid.uuid4()}/approve", headers=sales)).status_code == 403
+
+
+async def test_a_task_about_an_event_is_found_by_the_events_filter_in_marketing_only(api, db_session):
+    from tests.gtm.test_gtm_events_foundation import new_event
+
+    owner, headers = await _marketer(db_session)
+    event = await new_event(db_session)
+    made = await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "Book the booth", "link_type": "event", "link_id": str(event.id)})
+    assert made.status_code == 201, made.text
+    assert (await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "Plain"})).status_code == 201
+    found = (await api.get("/api/v2/tasks/queue?scope=mine&status=open&entity_type=event", headers=headers)).json()["items"]
+    assert [t["title"] for t in found] == ["Book the booth"]
+    sales = {k: v for k, v in headers.items() if k.lower() != "x-workspace"}
+    assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open&entity_type=event", headers=sales)).json()["items"] == []

@@ -52,7 +52,7 @@ async def test_the_queue_is_mine_what_i_handed_over_or_the_teams_with_counts_by_
 
     mine = await queue("scope=mine")
     assert [item["id"] for item in mine["items"]] == [str(overdue), str(tonight), str(upcoming), str(undated)]
-    assert mine["counts"] == {"open": 4, "overdue": 1, "today": 1, "upcoming": 1, "no_date": 1, "done": 1}
+    assert mine["counts"] == {"open": 4, "overdue": 1, "today": 1, "upcoming": 1, "no_date": 1, "done": 1, "needs_approval": 0}
     assert mine["items"][0]["prospect"]["phone"] == "+15550100" and mine["items"][0]["record"]["subtitle"] == "Queue Co"
     assert [item["id"] for item in (await queue("scope=delegated"))["items"]] == [str(handed)]
     assert {str(handed), str(theirs), str(overdue)} <= {item["id"] for item in (await queue("scope=team"))["items"]}

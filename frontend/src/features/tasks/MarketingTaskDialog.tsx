@@ -53,7 +53,7 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
           ...(approver ? { approver_id: approver } : {}),
           ...(doneWhen.trim() ? { done_when: doneWhen.trim() } : {}),
           ...(repeats ? { recurrence: repeats } : {}),
-          ...(account ? { link_type: "company" as const, link_id: account.id } : {}),
+          ...(account && (account.type === "event" || account.type === "company") ? { link_type: account.type, link_id: account.id } : {}),
         },
       });
       toast.success("Task added");
@@ -89,40 +89,38 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
         <Field label="What needs doing">
           <Input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Send the Encore artwork to the supplier" />
         </Field>
-        {programs.length ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Program (optional)">
-              <Select
-                value={program}
-                onChange={(event) => {
-                  setProgram(event.target.value);
-                  setChannel("");
-                }}
-              >
-                <option value="">No program</option>
-                {programs.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {channels.length ? (
-              <Field label="Channel (optional)">
-                <Select value={channel} onChange={(event) => setChannel(event.target.value)}>
-                  <option value="">No channel</option>
-                  {channels.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-          </div>
-        ) : null}
-        <Field label="About an account (optional)">
-          <RecordPicker value={account} onChange={setAccount} types={["company"]} placeholder="An account, or leave empty" />
+        <div className="flex flex-col gap-3">
+          <Field label="Program (optional)">
+            <Select
+              disabled={!programs.length}
+              value={program}
+              onChange={(event) => {
+                setProgram(event.target.value);
+                setChannel("");
+              }}
+            >
+              <option value="">No program</option>
+              {programs.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {!programs.length ? <p className="-mt-1 text-xs text-fg-muted">No programs yet: an admin adds them in Settings &gt; Fields &amp; options &gt; Marketing programs.</p> : null}
+          <Field label="Channel (optional)">
+            <Select disabled={!channels.length} value={channel} onChange={(event) => setChannel(event.target.value)}>
+              <option value="">{program && !channels.length ? "This program has no channels" : "No channel"}</option>
+              {channels.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Field label="About an event or an account (optional)">
+          <RecordPicker value={account} onChange={setAccount} types={["event", "company"]} placeholder="An event or an account, or leave empty" />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Due">
