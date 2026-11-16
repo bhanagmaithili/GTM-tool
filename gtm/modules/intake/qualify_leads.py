@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts import icp_verdict
-from gtm.modules.intake import activity, automation, side
+from gtm.modules.intake import activity, automation, side, test_identity
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadActivityRecord as Event
 from gtm.modules.intake.models import LeadAutomationRecord
@@ -33,7 +33,11 @@ SLOT = "marketing.qualify"  # its own Studio workflow and slot (Rakesh, 16 Nov):
 
 
 def _domain(lead: Lead) -> str | None:
-    return normalize_domain(lead.domain or "") or None
+    """The company web address the qualifier judges. A test lead never goes by our own domain: it is judged as the company typed on it (test_identity)."""
+    domain = normalize_domain(lead.domain or "") or None
+    if lead.is_test and (domain is None or test_identity.is_own_domain(domain)):
+        return test_identity.stand_in(lead.company_name)
+    return domain
 
 
 async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
@@ -91,7 +95,8 @@ async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
         domain = _domain(lead)
         if domain and domain not in items:
             items[domain] = {"domain": domain, "company_name": lead.company_name or domain, "signals": [], "past_context": {"lead": {"title": lead.title, "country": lead.country, "form": lead.form, "channel": lead.channel, "source": "marketing",
-                                                                                                                 "message": (lead.message or "").strip()[:800] or None, "email_domain_kind": _email_kind(lead)}}}
+                                                                                                                 "message": (lead.message or "").strip()[:800] or None, "email_domain_kind": _email_kind(lead),
+                                                                                                                 "lead_type": (lead.raw or {}).get("lead_type"), "test_lead": bool(lead.is_test)}}}
     if not items:
         raise StudioError("Those leads have gone since this was queued.")
     return {"run_type": RUN_TYPE, "accounts": list(items.values())[: BATCH]}

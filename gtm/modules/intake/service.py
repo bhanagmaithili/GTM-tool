@@ -13,7 +13,7 @@ from sqlalchemy import JSON, Integer, case, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import activity, routing, side as lead_side
+from gtm.modules.intake import activity, routing, side as lead_side, test_identity
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
@@ -32,6 +32,7 @@ FREE_MAIL = frozenset({"gmail.com", "googlemail.com", "yahoo.com", "outlook.com"
                        "proton.me", "protonmail.com", "yandex.com", "zoho.com", "gmx.com", "mail.com", "rediffmail.com"})  # fmt: skip
 HAND = "Added by hand"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+CHOSEN_SIDE = {"demo_request": "sales", "contact_sales": "sales", "content_download": "sales", "event": "sales", "partnership": "partnership"}  # the side a chosen type means
 REPEAT_WINDOW = timedelta(days=30)  # the same person still waiting from within this is a duplicate
 _settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSON))
 
@@ -135,6 +136,8 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         if waiting and not test:
             result.duplicates += 1
             continue
+        if test and fields["email"] and fields["domain"] == fields["email"].split("@")[1]:
+            fields["domain"] = test_identity.stand_in(fields["company_name"])  # never our own domain: each test lead is the company typed on it
         raw = lead.model_dump(mode="json", exclude_none=True)
         tracked = merge(normalise(lead.model_dump()), attribution or {})
         if attribution:  # the list's defaults fill what the row lacks, and the filled fields are normalised with the landing page last
@@ -186,9 +189,11 @@ async def add_one(session: AsyncSession, actor: Actor, lead: LeadIn) -> AddLeadR
     result = await receive(session, [lead.model_copy(update={"form": HAND, "channel": None, "external_id": None})], form=HAND, channel=f"other:{HAND}", imported_by=actor.user_id)
     if not result.ids:
         raise Unprocessable(result.errors[0].message if result.errors else "That lead wasn't added.")
-    if lead.lead_type == "partnership":  # filed on the partnership side, as a partnership form's lead is
+    if lead.lead_type in CHOSEN_SIDE:  # the type a person chose decides the side, and the qualifier's answer never overrides it (a person can still move it)
         added = await session.get(Lead, result.ids[0])
-        added.side = "partnership"
+        added.side, added.motion, added.side_set_by_id = CHOSEN_SIDE[lead.lead_type], lead_side.DEFAULT_MOTION[CHOSEN_SIDE[lead.lead_type]], actor.user_id
+        activity.add(session, added.id, "side_set", f"Filed on the {lead_side.SIDE_LABEL[added.side]} side by {actor.name}: the type chosen was {lead.lead_type.replace('_', ' ')}.", actor_id=actor.user_id,
+                     detail={"side": added.side, "motion": added.motion, "lead_type": lead.lead_type})  # fmt: skip
         await session.commit()
     return AddLeadResult(id=result.ids[0], existing=False, status=None)
 
