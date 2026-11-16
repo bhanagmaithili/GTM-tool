@@ -40,7 +40,7 @@ CAPABILITY = "marketing_admin"
 
 REACHES = {"yes": "Yes", "partly": "Partly", "no": "No"}
 # The lead fields a source can be mapped by: the tidied attribution fields, and the channel or form the lead came in on. "field=value".
-KEY_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "campaign", "asset", "channel", "form", "lead_type")
+KEY_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "campaign", "asset", "channel", "form", "lead_type", "landing_page_url")
 
 ITEM_TYPES = {"task": "Task", "content": "Content", "campaign": "Campaign", "event_checklist": "Event checklist item", "conversion_fix": "Conversion fix"}
 ITEM_SOURCES = {"person": "Person", "audit_finding": "Audit finding", "sequence": "Sequence", "checklist": "Checklist"}

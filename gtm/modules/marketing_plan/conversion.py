@@ -37,6 +37,9 @@ def _one(field: str, value: str):
     if field in ("channel", "form"):
         column = getattr(Lead, field)
         return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
+    if field == "landing_page_url":  # matched by the page's path: no host, no query, no fragment
+        path = func.regexp_replace(func.regexp_replace(func.coalesce(Lead.attribution["landing_page_url"].astext, ""), r"^[A-Za-z]+://[^/]+", ""), r"[?#].*$", "")
+        return path.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else path == value
     return (Lead.raw["lead_type"].astext if field == "lead_type" else Lead.attribution[field].astext) == value
 
 

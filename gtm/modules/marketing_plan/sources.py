@@ -36,6 +36,8 @@ def parse_key(key: str | None) -> Rule | None:
             raise Unprocessable(HELP)
         if any(field == f for f, _ in rule):
             raise Unprocessable(f"{field} appears twice: put its values together with |.")
+        if field == "landing_page_url" and any(not v.startswith("/") for v in values):
+            raise Unprocessable("Give the page path, starting with / (for example /case-study/*): the address is matched by its path, not its host.")
         if field in FIXED_VALUES and (bad := [v for v in values if v not in FIXED_VALUES[field]]):
             raise Unprocessable(f"{bad[0]} is not a {field}. Pick one of: {', '.join(FIXED_VALUES[field])}.")
         rule.append((field, values))
