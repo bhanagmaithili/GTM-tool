@@ -56,8 +56,8 @@ export default function ApprovalsPage() {
   };
   const body = (() => {
     if (query.isLoading) return <Skeleton className="h-64" />;
-    if (query.error || !query.data) return <ErrorState title="Approvals didn't load" />;
-    if (query.data.items.length === 0) return <EmptyState title={show === "waiting" ? "Nothing is waiting" : "No approval requests yet"} description="Requests appear here when someone asks for an approval on an event." />;
+    if (query.error || !query.data) return <ErrorState title="Approvals didn't load" description="Check your connection and try again." action={<Button size="sm" variant="secondary" onClick={() => query.refetch?.()}>Try again</Button>} />;
+    if (query.data.items.length === 0) return <EmptyState title={show === "waiting" ? "Nothing is waiting" : "No approval requests yet"} description={show === "waiting" ? "Nothing needs an answer right now. Choose All to see the ones already answered." : "Requests appear here when someone asks for an approval on an event."} />;
     return (
       <div className="space-y-3" data-tour="approvals-list">
         {query.data.items.map((approval) => (
@@ -72,14 +72,16 @@ export default function ApprovalsPage() {
         icon={<IconMark><BadgeCheck /></IconMark>}
         title="Approvals"
         description="Event approval requests in one place: what each is for, the amount, who has answered and who is still needed. Nothing here sends anything."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {meCan(me, "manage_sourcing") ? <Button size="sm" variant="ghost" onClick={sendTest}>Send a test email to me</Button> : null}
-            <Segmented<Show> label="Show" value={show} onChange={setShow} options={[{ value: "waiting", label: query.data && show === "waiting" ? `Waiting (${query.data.waiting})` : "Waiting" }, { value: "all", label: "All" }]} />
-          </div>
-        }
+        actions={meCan(me, "manage_sourcing") ? <Button size="sm" variant="ghost" onClick={sendTest}>Send a test email to me</Button> : undefined}
       />
-      {body}
+      <div className="w-full min-w-0 space-y-3 px-4 py-4 md:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-xs font-medium text-fg-muted">Show</span>
+          <Segmented<Show> label="Show" value={show} onChange={setShow} options={[{ value: "waiting", label: query.data && show === "waiting" ? `Waiting (${query.data.waiting})` : "Waiting" }, { value: "all", label: "All" }]} />
+          {query.data ? <span className="text-xs text-fg-muted">{show === "waiting" ? `${query.data.waiting} waiting for an answer, ${query.data.total} in all` : `${query.data.total} requests, newest first`}</span> : null}
+        </div>
+        {body}
+      </div>
     </Page>
   );
 }
