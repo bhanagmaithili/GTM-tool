@@ -8,7 +8,7 @@ import csv
 import io
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from pydantic import BaseModel, Field
