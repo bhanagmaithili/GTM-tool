@@ -1,7 +1,7 @@
 """What's new: booth items, travel and shipments have an owner and a due date (Rakesh, 16 Nov).
 
-Revision ID: 587
-Revises: 586
+Revision ID: 608
+Revises: 607
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "587"
-down_revision = "586"
+revision = "608"
+down_revision = "607"
 branch_labels = None
 depends_on = None
 
