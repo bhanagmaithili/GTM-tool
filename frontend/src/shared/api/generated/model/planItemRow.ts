@@ -6,11 +6,14 @@
  */
 import type { PlanItemRowApprover } from './planItemRowApprover';
 import type { PlanItemRowChannel } from './planItemRowChannel';
+import type { PlanItemRowDoneAt } from './planItemRowDoneAt';
 import type { PlanItemRowDoneWhen } from './planItemRowDoneWhen';
 import type { PlanItemRowDueAt } from './planItemRowDueAt';
 import type { PlanItemRowMotionKey } from './planItemRowMotionKey';
 import type { PlanItemRowMotionName } from './planItemRowMotionName';
 import type { PlanItemRowOwner } from './planItemRowOwner';
+import type { PlanItemRowPublishedLink } from './planItemRowPublishedLink';
+import type { PlanItemRowSourceRef } from './planItemRowSourceRef';
 
 export interface PlanItemRow {
   approver: PlanItemRowApprover;
@@ -18,14 +21,19 @@ export interface PlanItemRow {
   /** Its channel is parked or blocked: the admin decides whether to cancel or keep the item. */
   channel_parked?: boolean;
   conversion?: boolean;
+  done_at?: PlanItemRowDoneAt;
   done_when: PlanItemRowDoneWhen;
   due_at: PlanItemRowDueAt;
   id: string;
+  item_type?: string;
   motion_key: PlanItemRowMotionKey;
   motion_name: PlanItemRowMotionName;
   overdue: boolean;
   owner: PlanItemRowOwner;
-  /** todo, needs_approval, blocked or done; overdue is derived (overdue=true), never stored. */
+  published_link?: PlanItemRowPublishedLink;
+  source?: string;
+  source_ref?: PlanItemRowSourceRef;
+  /** todo, in_review, needs_approval, blocked, ready_to_post or done; overdue is derived (overdue=true), never stored. */
   status: string;
   status_label: string;
   title: string;

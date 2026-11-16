@@ -11,6 +11,9 @@ import type { ItemBodyDueAt } from './itemBodyDueAt';
 import type { ItemBodyItemType } from './itemBodyItemType';
 import type { ItemBodyOwnerId } from './itemBodyOwnerId';
 import type { ItemBodyRecurrence } from './itemBodyRecurrence';
+import type { ItemBodySource } from './itemBodySource';
+import type { ItemBodySourceRef } from './itemBodySourceRef';
+import type { ItemBodyStatus } from './itemBodyStatus';
 
 export interface ItemBody {
   approver_id?: ItemBodyApproverId;
@@ -20,6 +23,10 @@ export interface ItemBody {
   item_type?: ItemBodyItemType;
   owner_id?: ItemBodyOwnerId;
   recurrence?: ItemBodyRecurrence;
+  source?: ItemBodySource;
+  /** What made it: the audit finding, the sequence run or the checklist row. */
+  source_ref?: ItemBodySourceRef;
+  status?: ItemBodyStatus;
   /**
    * @minLength 1
    * @maxLength 500

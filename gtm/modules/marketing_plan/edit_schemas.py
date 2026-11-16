@@ -11,7 +11,9 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
 Verdict = Literal["working", "too_early", "not_working"]
-ItemType = Literal["task", "content", "campaign", "conversion_fix"]
+ItemType = Literal["task", "content", "campaign", "event_checklist", "conversion_fix"]
+ItemSource = Literal["person", "audit_finding", "sequence", "checklist"]
+ItemStatus = Literal["todo", "in_review", "blocked", "ready_to_post"]
 
 
 class VerdictBody(BaseModel):
@@ -75,6 +77,9 @@ class ItemBody(BaseModel):
     done_when: str | None = Field(None, max_length=2000)
     recurrence: Literal["weekly", "monthly"] | None = None
     item_type: ItemType = "task"
+    source: ItemSource = "person"
+    source_ref: str | None = Field(None, max_length=200, description="What made it: the audit finding, the sequence run or the checklist row.")
+    status: ItemStatus = "todo"
 
 
 class ItemChange(BaseModel):
@@ -87,6 +92,11 @@ class ItemChange(BaseModel):
     due_at: UtcDatetime | None = None
     done_when: str | None = Field(None, max_length=2000)
     recurrence: Literal["weekly", "monthly"] | None = None
+    status: ItemStatus | None = None
+
+
+class MarkPosted(BaseModel):
+    url: str = Field(min_length=8, max_length=2000, description="Where it was posted: an http(s) address. Required.")
 
 
 class PlanLogEntry(BaseModel):

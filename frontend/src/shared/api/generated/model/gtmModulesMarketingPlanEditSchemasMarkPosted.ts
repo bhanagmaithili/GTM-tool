@@ -4,11 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { MarkPostedAssetId } from './markPostedAssetId';
 
-export interface MarkPosted {
-  /** An existing asset to write the URL to; left out, an asset is made from the piece. */
-  asset_id?: MarkPostedAssetId;
+export interface GtmModulesMarketingPlanEditSchemasMarkPosted {
   /**
    * Where it was posted: an http(s) address. Required.
    * @minLength 8

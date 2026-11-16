@@ -10,6 +10,7 @@ import type { ItemChangeDoneWhen } from './itemChangeDoneWhen';
 import type { ItemChangeDueAt } from './itemChangeDueAt';
 import type { ItemChangeOwnerId } from './itemChangeOwnerId';
 import type { ItemChangeRecurrence } from './itemChangeRecurrence';
+import type { ItemChangeStatus } from './itemChangeStatus';
 import type { ItemChangeTitle } from './itemChangeTitle';
 
 /**
@@ -22,5 +23,6 @@ export interface ItemChange {
   due_at?: ItemChangeDueAt;
   owner_id?: ItemChangeOwnerId;
   recurrence?: ItemChangeRecurrence;
+  status?: ItemChangeStatus;
   title?: ItemChangeTitle;
 }

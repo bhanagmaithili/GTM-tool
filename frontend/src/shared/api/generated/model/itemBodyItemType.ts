@@ -13,5 +13,6 @@ export const ItemBodyItemType = {
   task: 'task',
   content: 'content',
   campaign: 'campaign',
+  event_checklist: 'event_checklist',
   conversion_fix: 'conversion_fix',
 } as const;

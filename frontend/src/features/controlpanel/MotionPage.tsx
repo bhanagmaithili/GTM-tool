@@ -10,6 +10,7 @@ import { ConversionBody } from "./ConversionSection";
 import { ChannelDialog, StateDialog } from "./ChannelDialogs";
 import { ExperimentsSection } from "./ExperimentsSection";
 import { ItemDialog } from "./ItemDialog";
+import { PostedDialog } from "./PostedDialog";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
 import { TilesEditor } from "./TilesEditor";
@@ -18,6 +19,7 @@ import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
 import { Section, sectionDomId } from "./Section";
 import { usePersisted, type Period } from "./useUiState";
 
+const SOURCE_LABEL: Record<string, string> = { audit_finding: "an audit finding", sequence: "a sequence", checklist: "a checklist" };
 const SECTIONS = [
   { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" },
 ] as const;
@@ -67,7 +69,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   const [group, setGroup] = useGroup();
   const [owner, setOwner] = useState("all");
   const [editing, setEditing] = useState(false);
-  const [dialog, setDialog] = useState<"motion" | "channel" | "item" | null>(null);
+  const [dialog, setDialog] = useState<"motion" | "channel" | "item" | "posted" | null>(null);
   const [picked, setPicked] = useState<PlanChannelRow | PlanItemRow | null>(null);
   const [stateOf, setStateOf] = useState<PlanChannelRow | null>(null);
   const [tilesOpen, setTilesOpen] = useState(false);
@@ -84,12 +86,12 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   };
   const items = owner === "all" ? page.items : page.items.filter((i) => i.owner?.id === owner);
   const itemCols: Col<PlanItemRow>[] = [
-    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}</span> },
+    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
     { head: "Owner", cell: (i) => i.owner?.name ?? "—" },
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
     { head: "Approver", cell: (i) => i.approver?.name ?? <span className="text-fg-subtle">None</span> },
-    ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button><HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
+    ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button>{i.status === "done" ? null : <Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("posted"); }}>Mark as posted</Button>}<HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
   ];
   const channelActions = (r: PlanChannelRow) => (
     <span className="flex flex-wrap gap-1">
@@ -135,6 +137,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </Section>
       {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
       {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
+      {dialog === "posted" ? <PostedDialog motionKey={motionKey} item={picked as PlanItemRow} onClose={close} /> : null}
       {dialog === "item" ? <ItemDialog motionKey={motionKey} channels={page.channels} item={(picked as PlanItemRow | null) ?? undefined} onClose={close} /> : null}
       {tilesOpen ? <TilesEditor motionKey={motionKey} onClose={() => setTilesOpen(false)} /> : null}
       {stateOf ? <StateDialog channel={stateOf} states={page.states ?? []} onClose={() => setStateOf(null)} /> : null}

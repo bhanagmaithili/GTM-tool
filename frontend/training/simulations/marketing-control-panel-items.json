@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-items",
+  "title": "File an action item and mark it as posted",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.71-ctrlitems",
+  "version": "v5.71-ctrlitems",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Add a Content action item under a motion, set its status, and mark it as posted with a link.",
+  "learned": [
+    "How action items carry a type, source and status"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "Open a motion in the Control panel and choose Edit plan, then Add action item. Pick a type (Content also opens a draft in Review and send), a source and a status. When the work is posted, choose Mark as posted and paste the link: the item closes and keeps the link. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
