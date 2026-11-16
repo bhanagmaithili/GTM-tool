@@ -1,0 +1,36 @@
+{
+  "id": "admin-test-leads-add-lead",
+  "title": "Add a lead, and test leads",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "Add a lead now asks what type of lead it is and which asset it came from, and an email alone is enough. A lead from an internal address (a test) runs the whole flow but is labelled TEST and never sent anywhere.",
+  "learned": [
+    "Where the Type of lead and Asset fields are",
+    "How to find test leads, and why nothing is sent for them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Marketing inbound, Add lead: pick the Type of lead (demo request, contact sales, partnership or content download) and, for a content download, the Asset it came from. A first or last name is optional now; an email is enough.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A lead from an internal address, such as name+zztest-1@beacon.li, is a test. It is qualified, accepted and given an SDR like any lead, and joins the sequence for its type, but it is listed only under the Tests tab with a TEST tag, left out of every count and dashboard, and its drafts say TEST. Nothing for a test lead is ever sent outside.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R21"
+  ],
+  "release": "v5.41-testleads",
+  "version": "v5.41-testleads",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}
