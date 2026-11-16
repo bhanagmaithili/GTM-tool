@@ -80,13 +80,15 @@ async def change_reference_pool_entry(pool_id: uuid.UUID, body: PoolChange, sess
 
 
 @router.get("/requests", response_model=list[ReferenceRequest])
-async def list_reference_requests(session: DbSession, actor: CurrentActor, status: RequestStatus | None = None, mine: bool = False, waiting_on_me: bool = False) -> list[ReferenceRequest]:
-    """Requests, newest first. 'waiting_on_me' is the account owner's list and needs no Marketing access: only requests addressed to you."""
-    if not waiting_on_me:
+async def list_reference_requests(session: DbSession, actor: CurrentActor, status: RequestStatus | None = None, mine: bool = False, waiting_on_me: bool = False, addressed_to_me: bool = False) -> list[ReferenceRequest]:
+    """Requests, newest first. 'waiting_on_me' (the ones waiting for your answer) and 'addressed_to_me' (every one addressed to you, answered or not: the Reference requests page) are the account owner's lists and need no Marketing access: only requests addressed to you."""
+    if not (waiting_on_me or addressed_to_me):
         permissions.require_marketing(actor)
     query = select(Request).order_by(Request.created_at.desc()).limit(500)
     if waiting_on_me:
         query = query.where(Request.owner_id == actor.user_id, Request.status == "waiting_owner")
+    if addressed_to_me:
+        query = query.where(Request.owner_id == actor.user_id)
     if status:
         query = query.where(Request.status == status)
     if mine:

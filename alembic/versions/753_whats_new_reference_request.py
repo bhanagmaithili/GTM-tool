@@ -20,8 +20,8 @@ depends_on = None
 
 VERSION = "v5.57-refrequest"
 _NOTES = {
-    "ae": "Reference requests: when a colleague wants to name one of your customers as a reference for a prospect, you get a bell. Open it to see who asked and why, then approve or decline. Nothing reaches the customer until you approve, and an approved request counts as one use and starts the 90-day cool-down for that customer.",
-    "sdr": "Reference requests: when a colleague wants to name one of your customers as a reference for a prospect, you get a bell. Open it to see who asked and why, then approve or decline. Nothing reaches the customer until you approve, and an approved request counts as one use and starts the 90-day cool-down for that customer.",
+    "ae": "Reference requests: when a colleague wants to name one of your customers as a reference for a prospect, you get a bell, and it opens the Reference requests page. There you see who asked and why, then approve or decline, and the page keeps the history of the ones you answered. Nothing reaches the customer until you approve, and an approved request counts as one use and starts the 90-day cool-down for that customer.",
+    "sdr": "Reference requests: when a colleague wants to name one of your customers as a reference for a prospect, you get a bell, and it opens the Reference requests page. There you see who asked and why, then approve or decline, and the page keeps the history of the ones you answered. Nothing reaches the customer until you approve, and an approved request counts as one use and starts the 90-day cool-down for that customer.",
 }
 _SIMULATIONS = {"rep-reference-request": ["ae", "sdr"]}
 

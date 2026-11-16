@@ -267,7 +267,7 @@ async def choose(session: AsyncSession, actor: Actor, request: Request, pool_id:
     from gtm.modules.dealcycle import tell  # noqa: PLC0415
 
     name = (await names_of(session, {entry.account_id})).get(entry.account_id, "a customer")
-    await tell.bell(session, owner, "reference_request", f"Reference request: {name}", f"{actor.name} would like to use {name} as a reference ({request.need[:200]}). Nothing is sent to them until you approve.", None, now, dedupe=f"reference:{request.id}", side=workspace.SALES)
+    await tell.bell(session, owner, "reference_request", f"Reference request: {name}", f"{actor.name} would like to use {name} as a reference ({request.need[:200]}). Nothing is sent to them until you approve.", None, now, dedupe=f"reference:{request.id}", side=workspace.SALES, url="/reference-requests")
     return request
 
 
