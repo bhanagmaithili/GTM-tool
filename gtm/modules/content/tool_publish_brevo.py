@@ -1,0 +1,184 @@
+"""Publish to a tool, Brevo newsletter: an approved newsletter becomes a draft campaign in Brevo, and a person sends it there.
+
+On final approval the CRM makes one draft campaign for the slot's list (never a second while it knows of one). Send test asks Brevo for its own test email, to the slot's
+internal addresses only. The hourly check turns the piece Sent only when Brevo says the campaign was sent, and for two weeks after counts the replies in the slot's reply mailbox.
+
+It never sends or schedules a campaign to its list: there is no such button here and the client has no such call. It adds no tracking of its own to the links, changes
+nothing in a mailbox, and never keeps, shows or logs a key.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import Boolean, String, column, func, select, table
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations import gmail_search
+from gtm.integrations.brevo_campaigns import BrevoCampaigns
+from gtm.integrations.gmail import GmailError, gmail_client, linked_html
+from gtm.modules.content import tool_publish as rules
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content.tool_publish import Action, Adapter, Call, NotConnected, Outcome, ToolSaysNo
+from gtm.modules.content.tool_publish_connect import values_for
+from gtm.modules.content.tool_publish_models import ToolPublishRecord as Row
+from gtm.modules.meetings.repo import internal_domains
+from gtm.modules.outreach import inbox_limits, main_mailbox
+from gtm.modules.outreach.models import OutreachInboxRecord
+from gtm.modules.outreach.vocabulary import NOT_IN_USE
+from gtm.platform.domains import addresses, is_internal_address
+
+SLOT = "marketing.email_publish"
+TOOL = "brevo"
+WATCH_DAYS = 14
+NEEDED = {"list_id": "the Brevo list", "sender_name": "the sender's name", "sender_email": "the sender's address"}
+GONE = "The draft is no longer in Brevo. Try again makes a new one."
+NO_TEST_ADDRESS = "No internal test address is set on the slot."
+NO_REPLY_MAILBOX = "The reply mailbox isn't connected, so replies are not counted."
+REPLIES_NOT_READ = "The reply mailbox couldn't be read, so replies were not counted this time."
+_OPEN_IN_BREVO = ("draft", "queued", "in_process", "suspended")
+_connections = table("user_email_connections", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
+
+
+def _text(settings: dict[str, Any], name: str) -> str:
+    return str(settings.get(name) or "").strip()
+
+
+def _missing(settings: dict[str, Any]) -> str | None:
+    """What an admin still has to set on the slot, in plain words. None when the three are there."""
+    lacking = [words for name, words in NEEDED.items() if not _text(settings, name)]
+    return f"An admin needs to set {', '.join(lacking)} on the Brevo newsletter slot." if lacking else None
+
+
+def _list_id(settings: dict[str, Any]) -> int:
+    try:
+        return int(_text(settings, "list_id"))
+    except ValueError:
+        raise ToolSaysNo("The Brevo list on the slot must be the list's number. An admin needs to set it.") from None
+
+
+def _subject(piece: Piece, row: Row) -> str:
+    return str((row.details or {}).get("subject") or "").strip() or piece.title.strip()
+
+
+async def _connect(session: AsyncSession, piece: Piece, settings: dict[str, Any], now: datetime) -> Any:
+    return BrevoCampaigns((await values_for(session, TOOL, ("api_key",)))["api_key"])
+
+
+async def _why_not(session: AsyncSession, settings: dict[str, Any]) -> str | None:
+    try:
+        await values_for(session, TOOL, ("api_key",))
+    except NotConnected as error:
+        return rules.words_of(error)
+    return _missing(settings)
+
+
+async def _start(call: Call, piece: Piece, row: Row) -> Outcome:
+    """On final approval: one draft campaign in Brevo. A draft the row already knows of is never made twice."""
+    if lacking := _missing(call.settings):
+        raise ToolSaysNo(lacking)
+    list_id = _list_id(call.settings)
+    if not (piece.body or "").strip():
+        raise ToolSaysNo("The newsletter has no text yet, so no draft was made in Brevo.")
+    if row.external_id:
+        return Outcome(state="staged")
+    campaign_id = await call.client.create_draft(
+        name=piece.title.strip()[:200], subject=_subject(piece, row), html=linked_html(piece.body), sender_name=_text(call.settings, "sender_name"), sender_email=_text(call.settings, "sender_email"),
+        list_id=list_id, reply_to=_text(call.settings, "reply_to") or None, tag=row.key,
+    )  # fmt: skip
+    return Outcome(state="staged", external_id=str(campaign_id), note=None, details={"campaign_id": campaign_id, "list_id": list_id})
+
+
+async def internal_only(session: AsyncSession, given: Any) -> list[str]:
+    """The addresses on the workspace's own domains (Settings: internal domains). Every other address is dropped."""
+    internal = await internal_domains(session)
+    found = [address for value in (given if isinstance(given, list | tuple) else [given]) for address in addresses(value)]
+    return list(dict.fromkeys(address for address in found if is_internal_address(address, internal)))
+
+
+async def _test(call: Call, piece: Piece, row: Row) -> Outcome:
+    """Send test: Brevo's own test of the draft, to the slot's internal addresses only."""
+    if not row.external_id:
+        raise ToolSaysNo(GONE)
+    to = await internal_only(call.session, call.settings.get("test_addresses"))
+    if not to:
+        raise ToolSaysNo(NO_TEST_ADDRESS)
+    await call.client.send_test(int(row.external_id), to)
+    return Outcome(details={"test_sent_at": call.now.isoformat(), "test_sent_to": to})
+
+
+def _sent_at(value: Any) -> datetime | None:
+    try:
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when.astimezone(timezone.utc).replace(tzinfo=None) if when.tzinfo else when
+
+
+def _recipients(campaign: dict[str, Any]) -> int | None:
+    stats = campaign.get("statistics")
+    if not isinstance(stats, dict):
+        return None
+    for found in ((stats.get("globalStats") or {}).get("sent"), sum(int((one or {}).get("sent") or 0) for one in stats.get("campaignStats") or [])):
+        if isinstance(found, int) and found > 0:
+            return found
+    return None
+
+
+async def reply_token(session: AsyncSession, address: str, now: datetime) -> str | None:
+    """A read token for the reply mailbox when it is connected here: an outreach inbox, or a mailbox from Settings, Connections. None when it isn't."""
+    wanted = address.strip().lower()
+    gmail = gmail_client()
+    inboxes = (await session.scalars(select(OutreachInboxRecord).where(func.lower(OutreachInboxRecord.email) == wanted, OutreachInboxRecord.status.not_in(NOT_IN_USE)).order_by(OutreachInboxRecord.kind.desc()))).all()
+    if inboxes:
+        return await inbox_limits.access_token(session, gmail, inboxes[0], now)
+    found = (await session.execute(select(_connections.c.id, _connections.c.user_id).where(func.lower(_connections.c.email_address) == wanted, _connections.c.is_active.is_(True)).limit(1))).first()
+    return await main_mailbox.access_token(session, gmail, found.user_id, now, found.id) if found else None
+
+
+async def _replies(call: Call, piece: Piece, row: Row) -> Outcome | None:
+    """For a sent newsletter still being watched: how many answers ("Re: <subject>") reached the reply mailbox since it went out. Read-only; a mailbox problem is a note."""
+    mailbox = _text(call.settings, "reply_mailbox")
+    if not mailbox:
+        return None
+    details = row.details or {}
+    try:
+        token = await reply_token(call.session, mailbox, call.now)
+        if token is None:
+            return Outcome(details={"replies_note": NO_REPLY_MAILBOX})
+        query = gmail_search.reply_query(str(details.get("sent_subject") or "") or _subject(piece, row), row.live_at or call.now)
+        ids = await gmail_search.message_ids(gmail_client(), token, query)
+    except GmailError:
+        return Outcome(details={"replies_note": REPLIES_NOT_READ})
+    return Outcome(details={"replies": len(ids), "replies_checked_at": call.now.isoformat(), **({"replies_note": None} if details.get("replies_note") else {})})
+
+
+async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
+    """Read-only. Staged: has a person sent it in Brevo, or is the draft gone. Live and watched: count the replies."""
+    if row.state == "live":
+        return await _replies(call, piece, row)
+    if not row.external_id:
+        return Outcome(state="failed", note=GONE)
+    campaign = await call.client.campaign(int(row.external_id))
+    if campaign is None:
+        row.external_id = None  # an Outcome can't clear it; with it gone, Try again makes a new draft
+        return Outcome(state="failed", note=GONE)
+    status = str(campaign.get("status") or "").lower()
+    if status == "sent":
+        details: dict[str, Any] = {"brevo_status": status, "watch_until": (call.now + timedelta(days=WATCH_DAYS)).isoformat()}
+        if (recipients := _recipients(campaign)) is not None:
+            details["recipients"] = recipients
+        if sent_subject := str(campaign.get("subject") or "").strip():
+            details["sent_subject"] = sent_subject[:500]
+        link = str(campaign.get("shareLink") or "").strip()
+        return Outcome(state="live", at=_sent_at(campaign.get("sentDate")), url=link or None, note=None, details=details)
+    return Outcome(details={"brevo_status": status}) if status in _OPEN_IN_BREVO else None
+
+
+ADAPTER = Adapter(
+    slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
+    actions=(Action("test", "Send test", ("staged",), _test, who="author"),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
+    setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox"), detail_names=("subject",),
+    words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
+)  # fmt: skip
