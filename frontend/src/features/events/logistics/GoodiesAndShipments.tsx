@@ -6,9 +6,10 @@ import {
   eventLogisticsAllocateGoodies, eventLogisticsChangeAllocation, eventLogisticsChangeShipment, eventLogisticsRemoveAllocation, eventLogisticsRemoveShipment,
   useEventGoodsListGoodiesInventory,
 } from "@/shared/api/generated/event-logistics/event-logistics";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { Badge, Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { Panel, StatusOptions } from "./Section";
 import { CostFields } from "./CostFields";
-import { costBody, emptyCost, money, useLogistics } from "./shared";
+import { costBody, emptyCost, humanise, money, useLogistics } from "./shared";
 
 const LOCATION = { sf_office: "SF office", india_office: "India office" } as const;
 const SHIPMENT = { planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned" } as const;
@@ -23,16 +24,14 @@ export function GoodiesInventory({ canEdit }: { canEdit: boolean }) {
   if (isLoading) return <Skeleton className="h-24" />;
   const save = async (work: () => ReturnType<typeof eventGoodsListGoodiesInventory>) => queryClient.setQueryData(getEventGoodsListGoodiesInventoryQueryKey(), await work());
   return (
-    <Card data-tour="event-inventory">
-      <CardHeader title="Goodies inventory" />
-      <CardBody className="flex flex-col gap-2">
+    <Panel title="Goodies inventory" tour="event-inventory">
         {data?.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
             {data.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center gap-2 py-1.5">
                 <span className="min-w-40 flex-1 font-medium">{row.item}</span>
                 <Tag>{row.kind}</Tag>
-                <span className="text-xs text-fg-muted">{LOCATION[row.location as keyof typeof LOCATION]} · {row.condition}{row.reusable ? " · reusable" : ""}</span>
+                <span className="text-xs text-fg-muted">{LOCATION[row.location as keyof typeof LOCATION] ?? humanise(row.location)} · {row.condition}{row.reusable ? " · reusable" : ""}</span>
                 {canEdit ? <Input aria-label={`${row.item} quantity`} type="number" min={0} className="w-24" defaultValue={row.quantity} onBlur={(e) => { if (Number(e.target.value) !== row.quantity) void save(() => eventGoodsChangeGoodiesItem(row.id, { quantity: Number(e.target.value) })); }} /> : <span>{row.quantity}</span>}
                 {(row.allocated_to_upcoming ?? 0) > row.quantity ? <Badge tone="danger">Short by {(row.allocated_to_upcoming ?? 0) - row.quantity}</Badge> : row.allocated_to_upcoming ? <span className="text-xs text-fg-muted">{row.allocated_to_upcoming} planned for events</span> : null}
               </li>
@@ -43,18 +42,17 @@ export function GoodiesInventory({ canEdit }: { canEdit: boolean }) {
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (item.trim()) void save(() => eventGoodsAddGoodiesItem({ item: item.trim(), quantity: Number(quantity) || 0, location })).then(() => setItem("")); }}>
             <Input aria-label="Item" placeholder="Item" className="w-48" value={item} onChange={(e) => setItem(e.target.value)} />
             <Input aria-label="Quantity" type="number" min={0} className="w-24" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-            <Select aria-label="Where it is" className="w-36" value={location} onChange={(e) => setLocation(e.target.value as keyof typeof LOCATION)}>
+            <Select aria-label="Where it is" className="w-auto min-w-40" value={location} onChange={(e) => setLocation(e.target.value as keyof typeof LOCATION)}>
               {Object.entries(LOCATION).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
             <Button type="submit" size="sm" disabled={!item.trim()}>Add to inventory</Button>
           </form>
         ) : null}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }
 
-function Goodies({ eventId }: { eventId: string }) {
+export function Goodies({ eventId }: { eventId: string }) {
   const { data, busy, change } = useLogistics(eventId);
   const stock = useEventGoodsListGoodiesInventory().data ?? [];
   const [pick, setPick] = useState("");
@@ -62,9 +60,7 @@ function Goodies({ eventId }: { eventId: string }) {
   const [guest, setGuest] = useState("");
   if (!data) return null;
   return (
-    <Card data-tour="event-goodies">
-      <CardHeader title="Goodies for this event" />
-      <CardBody className="flex flex-col gap-2">
+    <Panel title="Goodies for this event" tour="event-goodies">
         {data.goodies.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
             {data.goodies.map((g) => (
@@ -83,7 +79,7 @@ function Goodies({ eventId }: { eventId: string }) {
         ) : <EmptyState title="No goodies allocated yet" />}
         {data.can_edit ? (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (pick) void change(() => eventLogisticsAllocateGoodies(eventId, { item_id: pick, qty: Number(qty) || 1, assigned_guest: guest.trim() || null })).then(() => setGuest("")); }}>
-            <Select aria-label="Goodie" className="w-48" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <Select aria-label="Goodie" className="w-auto min-w-52" value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">Take from inventory</option>
               {stock.map((s) => <option key={s.id} value={s.id}>{s.item} ({s.quantity})</option>)}
             </Select>
@@ -92,12 +88,11 @@ function Goodies({ eventId }: { eventId: string }) {
             <Button type="submit" size="sm" disabled={!pick || busy}>Allocate</Button>
           </form>
         ) : null}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }
 
-function Shipments({ eventId }: { eventId: string }) {
+export function Shipments({ eventId }: { eventId: string }) {
   const { data, busy, change } = useLogistics(eventId);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -106,9 +101,7 @@ function Shipments({ eventId }: { eventId: string }) {
   const [cost, setCost] = useState(emptyCost());
   if (!data) return null;
   return (
-    <Card data-tour="event-shipments">
-      <CardHeader title="Shipments" />
-      <CardBody className="flex flex-col gap-2">
+    <Panel title="Shipments" tour="event-shipments">
         {data.shipments.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
             {data.shipments.map((s) => (
@@ -117,12 +110,12 @@ function Shipments({ eventId }: { eventId: string }) {
                 <span className="text-xs text-fg-muted">{[s.carrier, s.tracking, s.eta ? `arrives ${s.eta}` : null, s.return_label ? "return label" : null, money(s.amount, s.currency, s.vat_included)].filter(Boolean).join(" · ")}</span>
                 {data.can_edit ? (
                   <>
-                    <Select aria-label={`Shipment ${s.from_place ?? ""} status`} className="w-32" value={s.status} disabled={busy} onChange={(e) => void change(() => eventLogisticsChangeShipment(eventId, s.id, { status: e.target.value as never }))}>
-                      {Object.entries(SHIPMENT).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    <Select aria-label={`Shipment ${s.from_place ?? ""} status`} className="w-auto min-w-40" value={s.status} disabled={busy} onChange={(e) => void change(() => eventLogisticsChangeShipment(eventId, s.id, { status: e.target.value as never }))}>
+                      <StatusOptions value={s.status} map={SHIPMENT} />
                     </Select>
                     <Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(async () => { await eventLogisticsRemoveShipment(eventId, s.id); })}>Remove</Button>
                   </>
-                ) : <Tag>{SHIPMENT[s.status as keyof typeof SHIPMENT]}</Tag>}
+                ) : <Tag>{SHIPMENT[s.status as keyof typeof SHIPMENT] ?? humanise(s.status)}</Tag>}
               </li>
             ))}
           </ul>
@@ -137,8 +130,7 @@ function Shipments({ eventId }: { eventId: string }) {
             <Button type="submit" size="sm" disabled={busy || !(from || to)}>Add shipment</Button>
           </form>
         ) : null}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }
 

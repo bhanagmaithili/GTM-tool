@@ -1,5 +1,6 @@
 import { eventLogisticsChangeOnsiteCheck, eventLogisticsGenerateOnsite } from "@/shared/api/generated/event-logistics/event-logistics";
-import { Button, Card, CardBody, CardHeader, EmptyState, Skeleton, Tag } from "@/shared/ui";
+import { Button, EmptyState, Skeleton, Tag } from "@/shared/ui";
+import { Panel } from "./Section";
 import { useLogistics } from "./shared";
 
 /** The QR code, scanner licences and phone capture, each tried before the doors open. */
@@ -8,9 +9,7 @@ export function OnsiteChecks({ eventId }: { eventId: string }) {
   if (query.isLoading) return <Skeleton className="h-24" />;
   if (!data) return null;
   return (
-    <Card data-tour="event-onsite">
-      <CardHeader title="On-site tools" actions={<span className="text-xs text-fg-muted">{data.summary.onsite_done} of {data.summary.onsite_total} tested</span>} />
-      <CardBody>
+    <Panel title="On-site tools" tour="event-onsite" summary={`${data.summary.onsite_done} of ${data.summary.onsite_total} tested`}>
         {data.onsite.length === 0 ? (
           <EmptyState title="No on-site tests yet" action={data.can_edit ? <Button size="sm" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateOnsite(eventId))}>Add the standard tests</Button> : undefined} />
         ) : (
@@ -26,7 +25,6 @@ export function OnsiteChecks({ eventId }: { eventId: string }) {
             ))}
           </ul>
         )}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }

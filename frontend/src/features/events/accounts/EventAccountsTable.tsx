@@ -110,6 +110,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                         >
                           <option value="">No one</option>
                           {people}
+                          {item[slot] && !(team ?? []).some((person) => person.id === item[slot]?.id) ? <option value={item[slot]!.id} disabled>{item[slot]!.name}</option> : null}
                         </Select>
                       ) : (
                         <span>{item[slot]?.name ?? "No one"}</span>

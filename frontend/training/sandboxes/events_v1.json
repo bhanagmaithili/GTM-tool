@@ -652,7 +652,209 @@
       "can_note": true,
       "can_link": true,
       "can_edit": true
-    }
+    },
+    "/api/v2/events/{event_id}/logistics": {
+      "can_edit": true,
+      "summary": {
+        "travel_items_total": 4,
+        "travel_items_done": 2,
+        "booth_total": 4,
+        "booth_decided": 3,
+        "booth_covered": 1,
+        "goodies_short": 0,
+        "shipments_open": 1,
+        "promotion_done": 1,
+        "promotion_total": 2,
+        "onsite_done": 1,
+        "onsite_total": 2
+      },
+      "travellers": [
+        {
+          "id": "12000000-0000-4000-8000-000000000501",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "international": true,
+          "region": "london",
+          "items": [
+            {
+              "key": "flights",
+              "label": "Flights booked",
+              "status": "done",
+              "note": null,
+              "amount": "412.50",
+              "currency": "USD",
+              "vat_included": false
+            },
+            {
+              "key": "hotel",
+              "label": "Hotel booked",
+              "status": "done",
+              "note": "Near the venue"
+            },
+            {
+              "key": "transport",
+              "label": "Local transport",
+              "status": "pending",
+              "suggestion": "public transport"
+            },
+            {
+              "key": "pass",
+              "label": "Event pass",
+              "status": "not_needed"
+            }
+          ]
+        }
+      ],
+      "booth": [
+        {
+          "id": "12000000-0000-4000-8000-000000000501",
+          "group": "Structure",
+          "key": "backdrop_frame",
+          "name": "Backdrop frame",
+          "status": "covered_by_package",
+          "qty": 1,
+          "amount": "1128.00",
+          "currency": "GBP",
+          "vat_included": true,
+          "supplier": null,
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000502",
+          "group": "Furniture",
+          "key": "table",
+          "name": "6-foot table",
+          "status": "have",
+          "qty": 2,
+          "amount": null,
+          "currency": null,
+          "vat_included": null,
+          "supplier": null,
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000503",
+          "group": "Furniture",
+          "key": "chairs",
+          "name": "Chairs",
+          "status": "to_buy",
+          "qty": 4,
+          "amount": null,
+          "currency": null,
+          "vat_included": null,
+          "supplier": null,
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000504",
+          "group": "Engagement",
+          "key": "raffle",
+          "name": "Raffle prize",
+          "status": null,
+          "qty": 1,
+          "amount": null,
+          "currency": null,
+          "vat_included": null,
+          "supplier": null,
+          "note": null
+        }
+      ],
+      "goodies": [
+        {
+          "id": "12000000-0000-4000-8000-000000000601",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "item_id": "12000000-0000-4000-8000-000000000701",
+          "item": "Notebook",
+          "qty": 20,
+          "assigned_guest": null,
+          "given_at": null,
+          "on_hand": 50,
+          "shortfall": 0
+        }
+      ],
+      "shipments": [
+        {
+          "id": "12000000-0000-4000-8000-000000000801",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "from_place": "SF office",
+          "to_place": "Venue",
+          "carrier": "DHL",
+          "tracking": null,
+          "eta": "2026-12-01",
+          "status": "in_transit",
+          "items": "Backdrop",
+          "return_label": true,
+          "amount": "90.00",
+          "currency": "GBP",
+          "vat_included": false
+        }
+      ],
+      "promotions": [
+        {
+          "id": "12000000-0000-4000-8000-000000000901",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "type": "email",
+          "title": "What to expect",
+          "link": null,
+          "status": "done",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "due_at": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000902",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "type": "post",
+          "title": "See us at the booth",
+          "link": null,
+          "status": "planned",
+          "owner": null,
+          "due_at": null
+        }
+      ],
+      "onsite": [
+        {
+          "id": "12000000-0000-4000-8000-000000000a01",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "key": "meeting_qr",
+          "name": "Meeting QR code works",
+          "status": "done",
+          "tested_at": "2026-11-20T10:00:00Z",
+          "tested_by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000a02",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "key": "scanner",
+          "name": "Badge scanner licence works",
+          "status": "pending",
+          "tested_at": null,
+          "tested_by": null,
+          "note": null
+        }
+      ]
+    },
+    "/api/v2/event-goodies": [
+      {
+        "id": "12000000-0000-4000-8000-000000000701",
+        "item": "Notebook",
+        "kind": "swag",
+        "quantity": 50,
+        "location": "sf_office",
+        "condition": "new",
+        "reusable": false,
+        "allocated_to_upcoming": 20
+      }
+    ]
   },
   "writes": {
     "POST /api/v2/events/{event_id}/sequences/preview": {
