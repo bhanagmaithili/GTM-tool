@@ -1,7 +1,7 @@
 """What's new: the Marketing campaigns (M2, item 7; 16 Nov).
 
-Revision ID: 619
-Revises: 618
+Revision ID: 664
+Revises: 663
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number and parent are placeholders: Build re-parents it behind the migrations before it
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "619"
-down_revision = "618"
+revision = "664"
+down_revision = "663"
 branch_labels = None
 depends_on = None
 

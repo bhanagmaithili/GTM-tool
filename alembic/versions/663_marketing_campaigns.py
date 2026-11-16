@@ -1,7 +1,7 @@
 """Marketing campaigns: a goal, a budget cap and a tracked link, that briefs and assets can belong to (M2, item 7; 16 Nov).
 
-Revision ID: 618
-Revises: 617
+Revision ID: 663
+Revises: 662
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. A new table and a nullable campaign_id on marketing_briefs and marketing_assets; no
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "618"
-down_revision = "617"
+revision = "663"
+down_revision = "662"
 branch_labels = None
 depends_on = None
 
