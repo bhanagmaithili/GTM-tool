@@ -25,6 +25,7 @@ from gtm.modules.tasks.repo import tasks
 from gtm.modules.tool_sync.models import ToolConnection, ToolSyncRun
 from gtm.modules.tool_sync.registry import SPECS
 from gtm.modules.tool_sync.schemas import (
+    RecotapFeedStatus,
     RecotapTierStatus,
     ToolConnectionList,
     ToolConnectionView,
@@ -320,3 +321,21 @@ async def set_recotap_tier(session: AsyncSession, enabled: bool) -> RecotapTierS
     (await row_of(session, RECOTAP_TIER)).enabled = enabled
     await session.flush()
     return await recotap_tier_status(session)
+
+
+# ---- Recotap feed switch: today's Recotap numbers + signals, written only when this is on ---------------------------------------------------------------
+
+
+RECOTAP_FEED = "recotap_feed"
+
+
+async def recotap_feed_status(session: AsyncSession) -> RecotapFeedStatus:
+    row = await row_of(session, RECOTAP_FEED)
+    count = await session.scalar(text("SELECT count(*) FROM recotap_accounts WHERE source = 'recotap'"))
+    return RecotapFeedStatus(enabled=row.enabled, accounts_pulled=int(count or 0))
+
+
+async def set_recotap_feed(session: AsyncSession, enabled: bool) -> RecotapFeedStatus:
+    (await row_of(session, RECOTAP_FEED)).enabled = enabled
+    await session.flush()
+    return await recotap_feed_status(session)

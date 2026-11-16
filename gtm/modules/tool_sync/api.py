@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.tool_sync import service
 from gtm.modules.tool_sync.schemas import (
+    RecotapFeedStatus,
     RecotapTierStatus,
     ToolConnectionList,
     ToolConnectionView,
@@ -24,6 +25,20 @@ router = APIRouter(prefix="/marketing/tools", tags=["marketing tool connections"
 async def list_tool_connections(session: DbSession, actor: MarketingAdmin) -> ToolConnectionList:
     """Every tool the CRM can read: its fields (secrets show only whether they are saved), the switch and when it last synced."""
     return await service.listing(session)
+
+
+@router.get("/recotap-feed", response_model=RecotapFeedStatus)
+async def recotap_feed_status(session: DbSession, actor: MarketingAdmin) -> RecotapFeedStatus:
+    """Whether Recotap's daily numbers and signals are written, and how many Recotap accounts the pull holds."""
+    return await service.recotap_feed_status(session)
+
+
+@router.put("/recotap-feed/switch", response_model=RecotapFeedStatus)
+async def switch_recotap_feed(body: ToolSwitchBody, session: DbSession, actor: MarketingAdmin) -> RecotapFeedStatus:
+    """Turn writing Recotap's numbers and signals on or off. Off by default; nothing is sent to Recotap either way."""
+    out = await service.set_recotap_feed(session, body.enabled)
+    await session.commit()
+    return out
 
 
 @router.get("/recotap-tier", response_model=RecotapTierStatus)

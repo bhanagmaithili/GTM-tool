@@ -24,7 +24,8 @@ async def main(path: str | None) -> int:
     rows = [
         r
         for r in out["results"]
-        if "ABM Tier" in json.dumps(r.get("payload") or {}) or "customFields" in (r.get("payload") or {})
+        if out["abm_tier"]["field_key"]
+        and out["abm_tier"]["field_key"] in ((r.get("payload") or {}).get("customFields") or {})
     ]
     print(
         json.dumps(
@@ -32,6 +33,7 @@ async def main(path: str | None) -> int:
                 "accounts_with_tier": out["abm_tier"]["accounts_with_tier"],
                 "would_send_tier": len(rows),
                 "custom_field_key": out["abm_tier"]["field_key"],
+                "left_out": out["abm_tier"]["left_out"],
                 "dry_run": out["dry_run"],
             }
         )

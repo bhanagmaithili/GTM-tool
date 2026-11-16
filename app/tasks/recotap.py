@@ -50,13 +50,13 @@ FEED_TIMEOUT_SECONDS = 120
 
 
 async def _feed_isolated() -> dict[str, Any]:
-    """The metric/signal feed, never raising. Its own session, its own time limit."""
+    """The metric/signal feed, never raising: its imports, its session and its run are all inside the try, with a time limit. An import error here is logged and swallowed."""
     import asyncio
 
-    from app.database import task_session
-    from gtm.modules.recotap_feed.service import feed
-
     async def _run() -> dict[str, Any]:
+        from app.database import task_session
+        from gtm.modules.recotap_feed.service import feed
+
         async with task_session() as session:
             return await feed(session)
 

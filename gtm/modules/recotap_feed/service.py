@@ -56,8 +56,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 def signal_events(rows: list[Any], now: datetime) -> tuple[list[MarketingEvent], dict[str, dict[str, Any]]]:
-    """One event per account, kind and ISO week for accounts Recotap moved in the last 7 days. Newest first, capped."""
-    week = now.isocalendar()
+    """One event per account, kind and Recotap activity date for accounts Recotap moved in the last 7 days: the key is the activity date itself, so the same activity is one signal however many days it stays "recent". Newest first, capped."""
     events, links = [], {}
     recent = [r for r in rows if (moved := _aware(r.last_account_date)) is not None and now - moved <= RECENT]
     for r in sorted(recent, key=lambda r: _aware(r.last_account_date), reverse=True):
@@ -65,7 +64,9 @@ def signal_events(rows: list[Any], now: datetime) -> tuple[list[MarketingEvent],
             value = getattr(r, column) or 0
             if value <= 0:
                 continue
-            key = hashlib.sha1(f"{r.domain}|{kind}|{week.year}-{week.week}".encode()).hexdigest()[:20]  # noqa: S324  a fingerprint, not a secret
+            key = hashlib.sha1(
+                f"{r.domain}|{kind}|{_aware(r.last_account_date).date().isoformat()}".encode()
+            ).hexdigest()[:20]  # noqa: S324  a fingerprint, not a secret
             event = MarketingEvent(
                 event_id=f"recotap-feed:{key}", type=kind, occurred_at=_aware(r.last_account_date), company=Company(domain=r.domain, name=r.name), source=source,
                 detail=f"{label} {value}",
@@ -78,9 +79,30 @@ def signal_events(rows: list[Any], now: datetime) -> tuple[list[MarketingEvent],
     return events, links
 
 
+async def switch_on(session: AsyncSession) -> bool:
+    """The feed's own switch (marketing_tool_connections, tool ``recotap_feed``). A missing table or row is OFF; a failed read is OFF and leaves the transaction as it was."""
+    try:
+        async with session.begin_nested():
+            return bool(
+                await session.scalar(text("SELECT enabled FROM marketing_tool_connections WHERE tool = 'recotap_feed'"))
+            )
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def feed(session: AsyncSession, now: datetime | None = None) -> dict[str, Any]:
-    """The step after the daily pull: write today's numbers, then the week's signals. Commits."""
+    """The step after the daily pull: write today's numbers, then the week's signals. Commits. Does NOTHING while its own switch (tool row ``recotap_feed``) is off."""
     now = now or datetime.now(UTC)
+    if not await switch_on(session):
+        return {
+            "switch_off": True,
+            "accounts": 0,
+            "numbers_written": 0,
+            "numbers_skipped_manual": 0,
+            "signals_stored": 0,
+            "signals_duplicate": 0,
+            "signals_off": True,
+        }
     rows = (await session.execute(_ROWS)).all()
     written, skipped = await write_values(
         session, datetime.combine(now.date(), datetime.min.time()), SOURCE, numbers(rows)

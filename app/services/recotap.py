@@ -799,13 +799,14 @@ async def push_crm_status(
     field_key = None
     if not dry_run:
         field_key = await resolve_crm_stage_field_key(session, client)
-    # The ABM tier rides along only when its switch is on (OFF by default), or when a dry run asks to see it (with_tier=True). Any failure here leaves the push exactly as it was.
+    # The ABM tier rides along only when its switch is on (OFF by default), or when a dry run asks to see it (with_tier=True). It goes as the custom field "Beacon ABM tier" only: with
+    # no such field in Recotap it is left out and the result says so (no tag fallback). The reads use savepoints; any failure here leaves the push exactly as it was.
     tiers: dict = {}
     tier_field_key = None
     try:
         if with_tier if with_tier is not None else await recotap_tier.enabled(session):
             tiers = await recotap_tier.tier_by_company(session)
-            tier_field_key = await recotap_tier.resolve_tier_field_key(session, client, create=not dry_run)
+            tier_field_key = await recotap_tier.resolve_tier_field_key(session, client, create=not dry_run) if tiers else None
     except Exception as exc:  # noqa: BLE001
         logger.warning("recotap: ABM tier left out of this push: %s", str(exc)[:200])
         tiers, tier_field_key = {}, None
@@ -883,7 +884,7 @@ async def push_crm_status(
         # True when the stage went as a structured custom field rather than the
         # legacy free-text tag — the whole point of resolving the field.
         "structured": bool(field_key),
-        "abm_tier": {"accounts_with_tier": len(tiers), "field_key": tier_field_key},
+        "abm_tier": {"accounts_with_tier": len(tiers), "field_key": tier_field_key, "left_out": recotap_tier.left_out(tiers, tier_field_key, dry_run)},
         "results": results,
     }
 

@@ -14,6 +14,7 @@ import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, Field, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "../ui/SettingsCard";
+import { RecotapFeedCard } from "./RecotapFeedCard";
 import { RecotapTierCard } from "./RecotapTierCard";
 
 const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
@@ -109,6 +110,7 @@ export function ToolConnectionsCard() {
         <Tool key={t.tool} tool={t} canSave={list.data.can_save_secrets} />
       ))}
       <RecotapTierCard />
+      <RecotapFeedCard />
     </>
   );
 }

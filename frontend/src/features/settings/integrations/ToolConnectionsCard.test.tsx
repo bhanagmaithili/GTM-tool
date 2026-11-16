@@ -17,6 +17,9 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
   useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
   useRecotapTierStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_with_tier: 3 } }),
   useSwitchRecotapTier: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`tier:${v.data.enabled}`); o.onSuccess(); } }),
+  useRecotapFeedStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_pulled: 120 } }),
+  useSwitchRecotapFeed: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`feed:${v.data.enabled}`); o.onSuccess(); } }),
+  getRecotapFeedStatusQueryKey: () => ["feed"],
   getRecotapTierStatusQueryKey: () => ["tier"],
   useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
 }));
@@ -65,5 +68,15 @@ describe("ToolConnectionsCard", () => {
     const buttons = screen.getAllByRole("button", { name: "Turn on" });
     fireEvent.click(buttons[buttons.length - 1]);
     expect(state.calls).toEqual(["tier:true"]);
+  });
+
+  it("shows the Recotap daily numbers switch Off with the count, and turns it on", () => {
+    state.calls = [];
+    show();
+    expect(screen.getByText("Recotap: daily numbers and signals")).toBeInTheDocument();
+    expect(screen.getByText("120 Recotap accounts are in the CRM now.")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Turn on" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(state.calls).toEqual(["feed:true"]);
   });
 });

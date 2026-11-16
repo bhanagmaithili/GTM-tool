@@ -1,0 +1,31 @@
+{
+  "id": "admin-recotap-feed",
+  "title": "Turn on Recotap's daily numbers",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.71-rtpfeed",
+  "version": "v5.71-rtpfeed",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where the Recotap numbers switch is and what it writes.",
+  "learned": [
+    "Where the switch is",
+    "Why it ships Off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the Recotap: daily numbers and signals card (marketing admins only). It is Off. Turning it On writes Recotap's numbers (accounts scored, Hot, Warm, engaged, average score) into the Control panel after the daily pull, and signals onto accounts if marketing signals are on. Nothing is sent to Recotap. Off means nothing is written.",
+      "action": "next"
+    }
+  ]
+}
