@@ -19,6 +19,14 @@ from app.models.job_health import JobHealth
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
+def utc_iso(value: datetime | None) -> str | None:
+    """A stored time as ISO text that says it is UTC. The database keeps naive UTC; without the offset a browser reads it as
+    the viewer's own time, so in India every job looked like it last ran about six hours ago."""
+    if value is None:
+        return None
+    return (value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)).isoformat()
+
+
 def _expected_gap_seconds(sched) -> float:
     """Rough max-expected gap between runs, used only for staleness."""
     if isinstance(sched, (int, float)):
@@ -82,12 +90,10 @@ async def get_job_health(session: DBSession, _admin: AdminUser) -> dict:
             "beat_name": beat_name,
             "task": task,
             "schedule": _schedule_label(sched),
-            "last_run_at": last_run.isoformat() if last_run else None,
-            "last_success_at": r.last_success_at.isoformat() if r and r.last_success_at else None,
+            "last_run_at": utc_iso(last_run),
+            "last_success_at": utc_iso(r.last_success_at) if r else None,
             # When the job last did real work, as opposed to merely running.
-            "last_effective_at": (
-                r.last_effective_at.isoformat() if r and r.last_effective_at else None
-            ),
+            "last_effective_at": utc_iso(r.last_effective_at) if r else None,
             "last_skip_reason": r.last_skip_reason if r else None,
             "last_status": r.last_status if r else None,
             "last_error": r.last_error if r else None,
@@ -100,4 +106,4 @@ async def get_job_health(session: DBSession, _admin: AdminUser) -> dict:
 
     order = {"failing": 0, "stale": 1, "idle": 2, "unknown": 3, "ok": 4}
     jobs.sort(key=lambda j: order.get(j["staleness"], 9))
-    return {"jobs": jobs, "as_of": now.isoformat()}
+    return {"jobs": jobs, "as_of": utc_iso(now)}
