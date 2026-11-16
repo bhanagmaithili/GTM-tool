@@ -1,7 +1,7 @@
 """Content sequences S2 follow-up: the Marketing Content Pipeline slot is a workflow slot, started through its webhook like marketing.qualify.
 
-Revision ID: 672
-Revises: 671
+Revision ID: 682
+Revises: 681
 Create Date: 2026-11-16
 
 Studio could not confirm that a workflow with no trigger can be started by its id, so the slot becomes kind "workflow" (the sealed webhook address is pasted by an admin in Settings,
@@ -10,8 +10,8 @@ Agents & Workflows, once Studio has made the trigger). It stays OFF; a slot that
 import sqlalchemy as sa
 from alembic import op
 
-revision = "672"
-down_revision = "671"
+revision = "682"
+down_revision = "681"
 branch_labels = None
 depends_on = None
 

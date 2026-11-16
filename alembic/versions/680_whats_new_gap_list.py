@@ -1,7 +1,7 @@
 """What's new: the Motion A gap list on the Marketing Calendar page (16 Nov).
 
-Revision ID: 678
-Revises: 677
+Revision ID: 680
+Revises: 679
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Provisional number; Build renumbers it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "678"
-down_revision = "677"
+revision = "680"
+down_revision = "679"
 branch_labels = None
 depends_on = None
 

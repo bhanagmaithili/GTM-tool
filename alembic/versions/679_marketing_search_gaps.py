@@ -1,7 +1,7 @@
 """Motion A gap list: Search Console Queries/Pages uploads and their rows.
 
-Revision ID: 677
-Revises: 676
+Revision ID: 679
+Revises: 678
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. New tables only.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "677"
-down_revision = "676"
+revision = "679"
+down_revision = "678"
 branch_labels = None
 depends_on = None
 
