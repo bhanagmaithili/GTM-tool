@@ -1,0 +1,30 @@
+{
+  "id": "marketing-step-channel",
+  "title": "Step channel by name",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktstepch",
+  "version": "v5.52-mktstepch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "A sequence step now shows the channel it uses by name.",
+  "learned": [
+    "That a step without its own channel uses the sequence's, shown by name"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Open a content sequence and look at its steps. A step with no channel of its own now shows the one it uses by name, for example Pillar pages (5) - from sequence. If the sequence has no channel it says No channel set, and a step with its own channel shows just that name. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

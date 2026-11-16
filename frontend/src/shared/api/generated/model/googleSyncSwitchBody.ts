@@ -5,4 +5,6 @@
  * OpenAPI spec version: 2
  */
 
-export type ImportRowRole = string | null;
+export interface GoogleSyncSwitchBody {
+  enabled: boolean;
+}

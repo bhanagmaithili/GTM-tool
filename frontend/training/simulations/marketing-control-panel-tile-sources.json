@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-tile-sources",
+  "title": "Bind a tile to its source",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.81-tilesource",
+  "version": "v5.81-tilesource",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "See which tiles have no source yet and bind them in Edit tiles and numbers.",
+  "learned": [
+    "How every tile is bound to a source or says No source yet"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion page, a tile with no source says No source yet instead of zero. Open Edit plan, Edit tiles and numbers, then Edit on that tile: pick CRM records and what it counts (or an event or lead source), or an outside-tool metric key. The number then shows where it came from.",
+      "action": "next"
+    }
+  ]
+}

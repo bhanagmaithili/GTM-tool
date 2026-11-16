@@ -8,7 +8,7 @@ import type { ImportInCsv } from './importInCsv';
 import type { ImportInDoNotContactText } from './importInDoNotContactText';
 import type { ImportInFilename } from './importInFilename';
 import type { ImportInLinks } from './importInLinks';
-import type { ImportRow } from './importRow';
+import type { ImportRowInput } from './importRowInput';
 
 /**
  * A list as rows, or as the text of a CSV or TSV file with a header row. Both are read the same way.
@@ -27,5 +27,5 @@ export interface ImportIn {
   /** The list is companies that should be at the event but aren't (for example past attendees): they go in the Not attending but should group. */
   not_attending?: boolean;
   /** @maxItems 2000 */
-  rows?: ImportRow[];
+  rows?: ImportRowInput[];
 }

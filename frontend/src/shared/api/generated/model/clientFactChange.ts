@@ -8,6 +8,7 @@ import type { ClientFactChangeApproverId } from './clientFactChangeApproverId';
 import type { ClientFactChangeClaim } from './clientFactChangeClaim';
 import type { ClientFactChangeExpiresOn } from './clientFactChangeExpiresOn';
 import type { ClientFactChangeKind } from './clientFactChangeKind';
+import type { ClientFactChangeNamed } from './clientFactChangeNamed';
 import type { ClientFactChangeNotes } from './clientFactChangeNotes';
 import type { ClientFactChangeSourceUrl } from './clientFactChangeSourceUrl';
 import type { ClientFactChangeValue } from './clientFactChangeValue';
@@ -20,6 +21,7 @@ export interface ClientFactChange {
   claim?: ClientFactChangeClaim;
   expires_on?: ClientFactChangeExpiresOn;
   kind?: ClientFactChangeKind;
+  named?: ClientFactChangeNamed;
   notes?: ClientFactChangeNotes;
   source_url?: ClientFactChangeSourceUrl;
   value?: ClientFactChangeValue;

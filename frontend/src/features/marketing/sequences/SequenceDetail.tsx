@@ -73,6 +73,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         team={team}
         canEdit={sequence.can_edit}
         program={sequence.program}
+        channel={sequence.channel}
         saving={putSteps.isPending}
         onSave={(rows) => void run(() => putSteps.mutateAsync({ sequenceId: sequence.id, data: rows }), sequence.status === "approved" ? "Saved. It needs approving again" : "Steps saved")}
       />

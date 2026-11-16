@@ -1,0 +1,31 @@
+{
+  "id": "admin-tool-connections",
+  "title": "Connect a marketing tool",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 6"
+  ],
+  "release": "v5.68-toolconn",
+  "version": "v5.68-toolconn",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings/integrations"
+  ],
+  "summary": "Where a tool key goes, how to test it, and the switch.",
+  "learned": [
+    "Where tools are connected",
+    "Why Dry run comes before the switch"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the Brevo card (marketing admins only). Paste a read-only Brevo API key (it is never shown again), press Save, then Test connection and Dry run to see what a day would write. Only then turn it On. It reads once a day and never changes anything in Brevo. Numbers someone uploaded or typed are kept.",
+      "action": "next"
+    }
+  ]
+}

@@ -53,3 +53,6 @@ export type ApproverRoleName = (typeof APPROVER_ROLES)[number]["value"];
 export const approverValue = (id: string | null | undefined, role: string | null | undefined) => (role ? `role:${role}` : (id ?? ""));
 export const approverPart = (value: string): { id: string | null; role: ApproverRoleName | null } =>
   value.startsWith("role:") ? { id: null, role: value.slice(5) as ApproverRoleName } : { id: value || null, role: null };
+
+/** What a step without a channel of its own uses: the sequence's channel, named, or a plain "No channel set". */
+export const inheritedChannelLabel = (sequenceChannel: string | null | undefined) => (sequenceChannel ? `${sequenceChannel} - from sequence` : "No channel set");

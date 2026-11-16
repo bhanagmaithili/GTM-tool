@@ -15,6 +15,7 @@ import { PostedDialog } from "./PostedDialog";
 import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { LastSynced } from "./GoogleSyncTab";
 import { TilesEditor } from "./TilesEditor";
 import { VerdictControl } from "./VerdictControl";
 import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
@@ -33,7 +34,7 @@ function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
       {tiles.map((t) => (
         <div key={t.id} className="rounded-md border border-line-subtle p-3" title={t.source ? `${t.source}${t.as_of ? `, as of ${formatDateTime(t.as_of)}` : ""}` : undefined}>
           <div className="text-xs text-fg-muted">{t.label}</div>
-          <div className="mt-1 text-xl font-semibold tabular-nums">{t.value ?? "—"}</div>
+          <div className={t.value == null ? "mt-1 text-sm text-fg-muted" : "mt-1 text-xl font-semibold tabular-nums"}>{t.value ?? (t.bound ? "No value yet" : "No source yet")}</div>
           <div className="text-xs text-fg-muted">{t.target != null ? `Target ${t.target}` : t.context ?? ""}</div>
           {t.progress != null ? <Bar className="mt-2 w-full" parts={[[t.progress, "fill-accent"]]} /> : null}
         </div>
@@ -116,6 +117,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </div>
       <Section id="results" title="1. Results against target" count={`${page.tiles.length} tiles`} subtitle="Fed automatically from execution and connected tools." open={isOpen("results")} onToggle={() => toggle("results")}>
         {editing ? <Button size="sm" className="self-start" onClick={() => setTilesOpen(true)}>Edit tiles and numbers</Button> : null}
+        <LastSynced />
         <Tiles tiles={page.tiles} />
       </Section>
       <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>

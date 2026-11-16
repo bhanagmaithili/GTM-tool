@@ -23,13 +23,15 @@ async def check_links(session: AsyncSession, account_id: uuid.UUID | None, fact_
         await facts.need_customer(session, account_id)
     if not fact_ids:
         return
-    if account_id is None:
-        raise Unprocessable("Pick the customer first: facts belong to a customer.")
     rows = {f.id: f for f in (await session.scalars(select(Fact).where(Fact.id.in_(set(fact_ids))))).all()}
     for fact_id in fact_ids:
         fact = rows.get(fact_id)
         if fact is None:
             raise NotFound("One of those facts doesn't exist.")
+        if fact.account_id is None:
+            continue  # a fact about a customer that is only a typed name is not tied to an account, so any piece may use it
+        if account_id is None:
+            raise Unprocessable("Pick the customer first: facts belong to a customer.")
         if fact.account_id != account_id:
             raise Unprocessable(f"“{fact.claim[:60]}” is about a different customer.")
 

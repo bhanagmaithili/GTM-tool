@@ -1,0 +1,56 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { ToolConnectionsCard } from "./ToolConnectionsCard";
+
+const state = vi.hoisted(() => ({
+  tool: { tool: "brevo", label: "Brevo (email)", about: "Reads sent-campaign statistics.", cadence: "daily", enabled: false, ready: false, csv_fallback: "Type the numbers in the Control panel.", last_synced_at: null, last_period: null, last_status: null, last_error: null, recent: [], fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: false, value: null }] } as Record<string, unknown>,
+  canSave: true,
+  calls: [] as string[],
+}));
+vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connections", () => ({
+  getListToolConnectionsQueryKey: () => ["tools"],
+  useListToolConnections: () => ({ isPending: false, isError: false, data: { items: [state.tool], can_save_secrets: state.canSave } }),
+  useSaveToolValues: () => ({ isPending: false, mutate: (v: { data: { values: Record<string, string> } }, o: { onSuccess: () => void }) => { state.calls.push(`save:${JSON.stringify(v.data.values)}`); o.onSuccess(); } }),
+  useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ ok: true, message: "working: Beacon" }) }),
+  useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
+  useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
+}));
+
+const show = () => render(<QueryClientProvider client={new QueryClient()}><ToolConnectionsCard /></QueryClientProvider>);
+
+describe("ToolConnectionsCard", () => {
+  it("starts Off with the switch locked, saves a key write-only, and clears the box", () => {
+    state.calls = [];
+    show();
+    expect(screen.getByText(/Brevo \(email\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "xkeysib-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.calls).toEqual(['save:{"api_key":"xkeysib-1"}']);
+    expect((screen.getByLabelText("Brevo API key (v3)") as HTMLInputElement).value).toBe("");
+  });
+
+  it("tests, shows a dry run that keeps nothing, and turns on once saved", () => {
+    state.calls = [];
+    state.tool = { ...state.tool, ready: true, fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: true, value: null }] };
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(screen.getByText("working: Beacon")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dry run" }));
+    expect(screen.getByText(/nothing was kept. It would write 8 numbers \(1 left alone because someone entered them\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    expect(state.calls).toEqual(["switch:true"]);
+  });
+
+  it("warns when the CRM has no encryption key and will not save a secret", () => {
+    state.canSave = false;
+    state.tool = { ...state.tool, ready: false, fields: [{ name: "api_key", label: "Brevo API key (v3)", secret: true, saved: false, value: null }] };
+    show();
+    expect(screen.getByText(/no encryption key set/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "k" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});

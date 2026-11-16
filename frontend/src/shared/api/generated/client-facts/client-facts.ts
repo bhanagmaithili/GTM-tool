@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BodyApplyFactsImport,
+  BodyCheckFactsImport,
   ClientFact,
   ClientFactChange,
   ClientFactCreate,
@@ -31,6 +33,7 @@ import type {
   CustomerRef,
   GetFactsForStudioParams,
   HTTPValidationError,
+  ImportResult,
   ListClientFactsParams,
   ListFactCustomersParams,
   Retire,
@@ -227,7 +230,7 @@ export const useCreateClientFact = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Customer accounts (a live Closed Won deal) to record a fact against, by name.
+ * Any account in the CRM to record a fact against, by name (a Closed Won deal is not needed). A customer that is not in the CRM is typed as a name instead.
  * @summary List Fact Customers
  */
 export const getListFactCustomersUrl = (params?: ListFactCustomersParams,) => {
@@ -335,10 +338,10 @@ export function useListFactCustomers<TData = Awaited<ReturnType<typeof listFactC
 
 
 /**
- * What a Studio run receives for one customer: by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved.
+ * What a Studio run receives for one customer (an account, or a typed customer name): by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved.
  * @summary Get Facts For Studio
  */
-export const getGetFactsForStudioUrl = (params: GetFactsForStudioParams,) => {
+export const getGetFactsForStudioUrl = (params?: GetFactsForStudioParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -353,7 +356,7 @@ export const getGetFactsForStudioUrl = (params: GetFactsForStudioParams,) => {
   return stringifiedParams.length > 0 ? `/api/v2/client-facts/for-studio?${stringifiedParams}` : `/api/v2/client-facts/for-studio`
 }
 
-export const getFactsForStudio = async (params: GetFactsForStudioParams, options?: RequestInit): Promise<StudioFacts> => {
+export const getFactsForStudio = async (params?: GetFactsForStudioParams, options?: RequestInit): Promise<StudioFacts> => {
   
   return apiFetch<StudioFacts>(getGetFactsForStudioUrl(params),
   {      
@@ -375,7 +378,7 @@ export const getGetFactsForStudioQueryKey = (params?: GetFactsForStudioParams,) 
     }
 
     
-export const getGetFactsForStudioQueryOptions = <TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(params: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetFactsForStudioQueryOptions = <TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(params?: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -398,7 +401,7 @@ export type GetFactsForStudioQueryError = HTTPValidationError
 
 
 export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(
- params: GetFactsForStudioParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>> & Pick<
+ params: undefined |  GetFactsForStudioParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFactsForStudio>>,
           TError,
@@ -408,7 +411,7 @@ export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsF
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(
- params: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>> & Pick<
+ params?: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFactsForStudio>>,
           TError,
@@ -418,7 +421,7 @@ export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsF
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(
- params: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -426,7 +429,7 @@ export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsF
  */
 
 export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsForStudio>>, TError = HTTPValidationError>(
- params: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: GetFactsForStudioParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFactsForStudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -443,6 +446,157 @@ export function useGetFactsForStudio<TData = Awaited<ReturnType<typeof getFactsF
 
 
 /**
+ * Create the new facts from a CSV that was checked, as drafts for someone else to approve. A fact that already exists is never changed; refused rows are listed, not dropped.
+ * @summary Apply Facts Import
+ */
+export const getApplyFactsImportUrl = () => {
+
+
+  
+
+  return `/api/v2/client-facts/import/apply`
+}
+
+export const applyFactsImport = async (bodyApplyFactsImport: BodyApplyFactsImport, options?: RequestInit): Promise<ImportResult> => {
+    const formData = new FormData();
+if(bodyApplyFactsImport.confirm_sha !== undefined) {
+ formData.append(`confirm_sha`, bodyApplyFactsImport.confirm_sha)
+ }
+formData.append(`file`, bodyApplyFactsImport.file)
+
+  return apiFetch<ImportResult>(getApplyFactsImportUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getApplyFactsImportMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyFactsImport>>, TError,{data: BodyApplyFactsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyFactsImport>>, TError,{data: BodyApplyFactsImport}, TContext> => {
+
+const mutationKey = ['applyFactsImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyFactsImport>>, {data: BodyApplyFactsImport}> = (props) => {
+          const {data} = props ?? {};
+
+          return  applyFactsImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyFactsImportMutationResult = NonNullable<Awaited<ReturnType<typeof applyFactsImport>>>
+    export type ApplyFactsImportMutationBody = BodyApplyFactsImport
+    export type ApplyFactsImportMutationError = HTTPValidationError
+
+    /**
+ * @summary Apply Facts Import
+ */
+export const useApplyFactsImport = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyFactsImport>>, TError,{data: BodyApplyFactsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof applyFactsImport>>,
+        TError,
+        {data: BodyApplyFactsImport},
+        TContext
+      > => {
+
+      const mutationOptions = getApplyFactsImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.
+ * @summary Check Facts Import
+ */
+export const getCheckFactsImportUrl = () => {
+
+
+  
+
+  return `/api/v2/client-facts/import/dry-run`
+}
+
+export const checkFactsImport = async (bodyCheckFactsImport: BodyCheckFactsImport, options?: RequestInit): Promise<ImportResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyCheckFactsImport.file)
+
+  return apiFetch<ImportResult>(getCheckFactsImportUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getCheckFactsImportMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFactsImport>>, TError,{data: BodyCheckFactsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkFactsImport>>, TError,{data: BodyCheckFactsImport}, TContext> => {
+
+const mutationKey = ['checkFactsImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFactsImport>>, {data: BodyCheckFactsImport}> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkFactsImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckFactsImportMutationResult = NonNullable<Awaited<ReturnType<typeof checkFactsImport>>>
+    export type CheckFactsImportMutationBody = BodyCheckFactsImport
+    export type CheckFactsImportMutationError = HTTPValidationError
+
+    /**
+ * @summary Check Facts Import
+ */
+export const useCheckFactsImport = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFactsImport>>, TError,{data: BodyCheckFactsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkFactsImport>>,
+        TError,
+        {data: BodyCheckFactsImport},
+        TContext
+      > => {
+
+      const mutationOptions = getCheckFactsImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * May content use these facts? Only approved, unexpired ones pass; each failure says why. (Content approval asks this.)
  * @summary Check Facts For Use
  */

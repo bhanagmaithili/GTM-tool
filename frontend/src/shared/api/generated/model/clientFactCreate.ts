@@ -4,7 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ClientFactCreateAccountId } from './clientFactCreateAccountId';
 import type { ClientFactCreateApproverId } from './clientFactCreateApproverId';
+import type { ClientFactCreateCustomerName } from './clientFactCreateCustomerName';
 import type { ClientFactCreateExpiresOn } from './clientFactCreateExpiresOn';
 import type { ClientFactCreateKind } from './clientFactCreateKind';
 import type { ClientFactCreateNotes } from './clientFactCreateNotes';
@@ -12,7 +14,8 @@ import type { ClientFactCreateSourceUrl } from './clientFactCreateSourceUrl';
 import type { ClientFactCreateValue } from './clientFactCreateValue';
 
 export interface ClientFactCreate {
-  account_id: string;
+  /** Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM. */
+  account_id?: ClientFactCreateAccountId;
   /** Who must approve it; anyone but its author when left out. */
   approver_id?: ClientFactCreateApproverId;
   /**
@@ -20,8 +23,12 @@ export interface ClientFactCreate {
    * @maxLength 500
    */
   claim: string;
+  /** A typed customer name, only used when there is no account_id. */
+  customer_name?: ClientFactCreateCustomerName;
   expires_on?: ClientFactCreateExpiresOn;
   kind?: ClientFactCreateKind;
+  /** False = anonymised: the customer's name is never printed in a draft or sent to Studio. */
+  named?: boolean;
   notes?: ClientFactCreateNotes;
   source_url?: ClientFactCreateSourceUrl;
   value?: ClientFactCreateValue;

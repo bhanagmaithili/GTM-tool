@@ -1,0 +1,31 @@
+{
+  "id": "admin-google-sync",
+  "title": "Set up the Google sync",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 5"
+  ],
+  "release": "v5.67-googlesync",
+  "version": "v5.67-googlesync",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/google-sync"
+  ],
+  "summary": "Where the Google key goes, how to test it, and the switch.",
+  "learned": [
+    "Where the sync is set up",
+    "Why Dry run comes before the switch"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/google-sync",
+      "text": "Control panel, Google sync. Add the service account's email as a user of Search Console (beacon.li) and GA4, paste its key (it is never shown again), press Test connection, then Dry run to see what a week would write. Only then turn the sync On. It reads Google every Tuesday and never changes anything there. Numbers someone uploaded or typed are kept.",
+      "action": "next"
+    }
+  ]
+}

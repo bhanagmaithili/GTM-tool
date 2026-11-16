@@ -3,8 +3,8 @@
 Tiles come from tiles.json, rules from attribution_rules.json (both inside the package, so they ship in the image). What it does:
 - A tile whose kind the CRM can read today (metric, manual, asset_metric, ads_spend) is created if it is not there. A tile that is already there is never changed: an admin may
   have edited it ("differs, left alone" says so). A metric tile whose key is not a known outside-tool key is REFUSED, and a refusal stops an apply before anything is written.
-- A tile that needs the "CRM record" tile kind (Tier 1 fields, signals, meetings, deals, approved facts, reference pool, expansion, event checklist, accounts, meetings, spend, lead
-  counts by source) is listed as waiting and not created: that kind is not built yet, and no typed figure stands in for it.
+- A "CRM record" tile is created bound to its reader (crm_readers). One that needs an event picked, or has no reader yet, is created as a tile with no source: it shows
+  "No source yet" (never zero) until an admin binds it in the tile editor, and no typed figure stands in for it. "reader:@Lead source" is resolved to that source's id.
 - A "Counted by" rule is checked as field=value against the real lead fields and set only on a source that has no mapping yet; an admin's own mapping is never changed.
 - Everything it writes is journaled: a trail row per tile and a System line in the motion's Review log.
 """
@@ -18,13 +18,13 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import sources as sources_mod, trail
+from gtm.modules.marketing_plan import crm_readers, sources as sources_mod, trail
 from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord, TileRecord
 from gtm.platform.errors import Unprocessable
 
 HERE = Path(__file__).resolve().parent
 TILES_FILE, RULES_FILE = HERE / "tiles.json", HERE / "attribution_rules.json"  # inside the package: the image leaves docs/ out
-READABLE = ("manual", "metric", "asset_metric", "ads_spend")
+READABLE = ("manual", "metric", "asset_metric", "ads_spend", "crm_record")
 METRIC_KEYS = frozenset({
     *(f"beacontrack_mention_rate_{e}" for e in ("chatgpt", "perplexity", "gemini", "claude", "google_ai_overviews", "copilot", "all")), "beacontrack_prompts_tracked", "beacontrack_prompts_mentioned",
     *(f"search_console_{k}" for k in ("clicks", "nonbrand_clicks", "impressions", "ctr", "avg_position", "indexed_pages", "page_errors")),
@@ -32,7 +32,6 @@ METRIC_KEYS = frozenset({
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
-WAITING = "waiting: the CRM record tile kind is not built, so it is not created"
 
 
 def _check(t: dict) -> str | None:
@@ -42,7 +41,7 @@ def _check(t: dict) -> str | None:
         return f"refused: unknown metric key {ref!r}"
     if kind == "ads_spend" and ref and ref.lower() not in ADS_PLATFORMS:
         return f"refused: unknown ads platform {ref!r}"
-    if kind not in (*READABLE, "crm_record"):
+    if kind not in READABLE:
         return f"refused: unknown tile kind {kind!r}"
     return None
 
@@ -57,8 +56,15 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
     motions = {m.key: m for m in (await session.scalars(select(MotionRecord))).all()}
     next_order: dict[str, int] = {}
     for t in plan:
+        t = dict(t)
         line = {"motion": t["motion"], "label": t["label"], "kind": t["kind"], "source_ref": t.get("ref"), "target": t["target"], "window_days": t.get("window_days")}
         motion = motions.get(t["motion"])
+        missing = False
+        if t["kind"] == "crm_record" and ":@" in (t.get("ref") or ""):  # "reader:@Lead source name" is resolved to that source's id
+            reader, _, name = t["ref"].partition(":@")
+            found = await session.scalar(select(SourceRecord.id).where(SourceRecord.source == name))
+            t["ref"], missing = (f"{reader}:{found}" if found else None), found is None
+            line["source_ref"] = t["ref"]
         refused = _check(t)
         if refused:
             line["action"] = refused
@@ -66,20 +72,24 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
         elif motion is None:
             line["action"] = "skipped: the motion is not loaded"
             counts["skipped"] += 1
-        elif t["kind"] == "crm_record":
-            line["action"] = WAITING
-            counts["waiting for the CRM record tile kind"] += 1
+        elif missing:
+            line["action"] = "skipped: the lead source is not loaded"
+            counts["skipped"] += 1
         else:
+            unbound = t["kind"] == "crm_record" and not crm_readers.valid(t.get("ref"))
+            if unbound:  # no reader for it yet, or it needs an event picked: made as a tile with no source, which shows 'No source yet' until an admin binds it
+                t["kind"], t["ref"] = "manual", None
+                t["context"] = f"{t.get('context') or ''} (No source yet: bind it in Edit tiles and numbers.)".strip()
             row = await session.scalar(select(TileRecord).where(TileRecord.motion_id == motion.id, TileRecord.label == t["label"]))
             if row is None:
-                line["action"] = "create"
-                counts["to create"] += 1
+                line["action"] = "create, no source yet" if unbound else "create"
+                counts["to create, no source yet" if unbound else "to create"] += 1
                 if t["motion"] not in next_order:
                     next_order[t["motion"]] = (await session.scalar(select(func.max(TileRecord.sort_order)).where(TileRecord.motion_id == motion.id)) or 0)
                 next_order[t["motion"]] += 1
                 line["_new"] = TileRecord(motion_id=motion.id, label=t["label"], source_kind=t["kind"], source_ref=t.get("ref"), target=None if t["target"] is None else Decimal(str(t["target"])),
                                           context=t.get("context"), window_days=t.get("window_days"), sort_order=next_order[t["motion"]])
-            elif _same(row, t):
+            elif _same(row, t) or unbound:
                 line["action"] = "already there"
                 counts["already there"] += 1
             else:
@@ -89,14 +99,19 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
     return out, counts
 
 
-async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[list[dict], Counter]:
+async def _rules(session: AsyncSession, rules: dict[str, str | None], records: dict[str, str], notes: dict[str, str]) -> tuple[list[dict], Counter]:
     out, counts = [], Counter()
     for name, key in rules.items():
         line = {"source": name, "rule": key}
+        if name in notes:
+            line["note"] = notes[name]
         rows = (await session.scalars(select(SourceRecord).where(SourceRecord.source == name))).all()
-        if not key:
-            line["action"] = "no rule given yet"
-            counts["rules not given"] += 1
+        if name in records and not key:
+            line["action"] = records[name]
+            counts["rules that are records, not lead fields"] += 1
+        elif not key:
+            line["action"] = "no rule: not mappable to one lead field"
+            counts["rules not mappable"] += 1
         elif not rows:
             line["action"] = "skipped: the source is not loaded"
             counts["rules skipped"] += 1
@@ -110,7 +125,7 @@ async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[l
                 todo = [r for r in rows if not r.attribution_key]
                 line["action"] = "set" if todo else "already mapped, left alone"
                 counts["rules to set" if todo else "rules already mapped"] += 1
-                line["_rows"], line["_value"] = todo, f"{parsed[0]}={parsed[1]}"
+                line["_rows"], line["_value"] = todo, sources_mod.format_rule(parsed)
         out.append(line)
     return out, counts
 
@@ -118,7 +133,8 @@ async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[l
 async def apply(session: AsyncSession, *, dry_run: bool, tiles_file: Path = TILES_FILE, rules_file: Path = RULES_FILE) -> dict:
     plan = json.loads(tiles_file.read_text())
     tiles, tile_counts = await _tiles(session, plan["tiles"], dry_run)
-    rules, rule_counts = await _rules(session, json.loads(rules_file.read_text())["rules"])
+    spec = json.loads(rules_file.read_text())
+    rules, rule_counts = await _rules(session, spec["rules"], spec.get("records", {}), spec.get("notes", {}))
     refused = [t for t in tiles if t["action"].startswith("refused")] + [r for r in rules if r["action"].startswith("refused")]
     if not dry_run:
         if refused:

@@ -4,10 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { CustomerRef } from './customerRef';
+import type { StudioFactsAccount } from './studioFactsAccount';
 import type { StudioFact } from './studioFact';
 
 export interface StudioFacts {
-  account: CustomerRef;
+  /** The account asked for; empty when the facts were asked for by a typed customer name. */
+  account: StudioFactsAccount;
+  customer: string;
   facts: StudioFact[];
 }

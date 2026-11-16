@@ -1,0 +1,37 @@
+{
+  "id": "marketing-audit-schedules",
+  "title": "Schedule audits and name who gets the findings",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-7"
+  ],
+  "release": "v5.75-audits",
+  "version": "v5.75-audits",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Set when an audit runs and who gets its action items.",
+  "learned": [
+    "When audits run",
+    "Who gets the findings",
+    "What closes an item"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control",
+      "text": "In the Control panel, open Audits and press Edit on an audit. Runs sets when it happens by itself; Findings go to names the person who gets each action item.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A finding that comes back is one item, not many. When a later run no longer shows the problem, the item closes by itself. Audits stay off until you switch each on, and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

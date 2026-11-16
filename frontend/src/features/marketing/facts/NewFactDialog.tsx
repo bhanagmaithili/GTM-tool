@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/
 import { KINDS } from "./facts";
 
 type Kind = (typeof KINDS)[number]["value"];
+const TYPED = "__typed__"; // the customer is not an account in the CRM: its name is typed
 
 /** Add a fact about a customer. It starts as a draft that can't be used: someone else approves it once it has its figure and its source. Nothing is sent. */
 export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
@@ -12,14 +13,17 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
   const [query, setQuery] = useState("");
   const customers = useListFactCustomers({ q: query });
   const [account, setAccount] = useState("");
+  const [typedName, setTypedName] = useState("");
   const [kind, setKind] = useState<Kind>("number");
+  const [named, setNamed] = useState(true);
   const [claim, setClaim] = useState("");
   const [value, setValue] = useState("");
   const [source, setSource] = useState("");
   const [expires, setExpires] = useState("");
   const [notes, setNotes] = useState("");
   const [tried, setTried] = useState(false);
-  const problem = !account ? "Pick the customer" : !claim.trim() ? "Say what the fact is" : null;
+  const typed = account === TYPED;
+  const problem = !account ? "Pick the customer" : typed && !typedName.trim() ? "Type the customer's name" : !claim.trim() ? "Say what the fact is" : null;
 
   const save = async () => {
     setTried(true);
@@ -27,8 +31,9 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
     try {
       const made = await create.mutateAsync({
         data: {
-          account_id: account,
+          ...(typed ? { customer_name: typedName.trim() } : { account_id: account }),
           kind,
+          ...(named ? {} : { named: false }),
           claim: claim.trim(),
           ...(value.trim() ? { value: value.trim() } : {}),
           ...(source.trim() ? { source_url: source.trim() } : {}),
@@ -48,7 +53,7 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
       open
       onOpenChange={(open) => !open && !create.isPending && onClose()}
       title="Add a fact"
-      description="A number or claim about a customer. Only customers (a Closed Won deal) can have one."
+      description="A number or claim about a customer: any account in the CRM, or a customer that is not in the CRM, typed by name."
       footer={
         <>
           {tried && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
@@ -66,12 +71,13 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
           void save();
         }}
       >
-        <Field label="Find a customer">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customers by name" />
+        <Field label="Find an account">
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search accounts by name" />
         </Field>
         <Field label="Customer">
           <Select value={account} onChange={(event) => setAccount(event.target.value)}>
             <option value="">Pick a customer</option>
+            <option value={TYPED}>Not in the CRM: type the name</option>
             {customers.data?.map((customer) => (
               <option key={customer.id} value={customer.id}>
                 {customer.name}
@@ -79,6 +85,18 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
             ))}
           </Select>
         </Field>
+        {typed ? (
+          <Field label="Customer name">
+            <Input value={typedName} onChange={(event) => setTypedName(event.target.value)} placeholder="Keka" />
+          </Field>
+        ) : null}
+        <Field label="Show the customer's name?">
+          <Select value={named ? "named" : "anonymised"} onChange={(event) => setNamed(event.target.value === "named")}>
+            <option value="named">Named: content may name them</option>
+            <option value="anonymised">Anonymised: never named or sent</option>
+          </Select>
+        </Field>
+        {named ? null : <p className="text-sm text-fg-muted">Write the fact without the customer's name. It can't be approved while the words still name them.</p>}
         <Field label="The fact, in words">
           <Input value={claim} onChange={(event) => setClaim(event.target.value)} placeholder="Cut onboarding from 14 to 6 weeks" />
         </Field>

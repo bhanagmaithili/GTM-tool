@@ -58,9 +58,10 @@ async def load_known(session: AsyncSession) -> int:
     added = 0
     for order, row in enumerate(audits_known.KNOWN):
         if row["key"] in have:
-            continue
+            continue  # an existing audit is never touched, so an edit stays
         session.add(AuditRecord(key=row["key"], name=row["name"], kind=row["kind"], agent_id=row.get("agent_id"), mode=row.get("mode"), motion_id=motions.get(row["motion"]),
-                                blocked_reason=row.get("blocked_reason"), sort_order=order))  # fmt: skip
+                                blocked_reason=row.get("blocked_reason"), sort_order=order,
+                                slot=row.get("slot"), schedule=row.get("schedule", "manual"), schedule_day=row.get("day"), enabled=not row.get("off", False)))  # fmt: skip
         added += 1
     return added
 
@@ -82,7 +83,7 @@ async def _running(session: AsyncSession, audit: AuditRecord) -> bool:
     return bool(await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.status == "running")))
 
 
-async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID) -> AuditRunRecord:
+async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None) -> AuditRunRecord:
     """Start one run. Raises with the reason when it cannot. The run row is saved before Studio is called, so the answer always finds it."""
     await expire(session)
     reason = blocked(audit, await enabled(session))
@@ -107,7 +108,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID) -> Aud
         raise Unprocessable(str(problem)) from None
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

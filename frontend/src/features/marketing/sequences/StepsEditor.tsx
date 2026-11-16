@@ -4,13 +4,13 @@ import { useState } from "react";
 import type { ContentStep, ContentStepIn, TeamMember } from "@/shared/api/generated/model";
 import { useListPrograms } from "@/shared/api/generated/tasks/tasks";
 import { Button, Field, Input, Select } from "@/shared/ui";
-import { AGENTS, STEP_KINDS } from "./sequences";
+import { AGENTS, inheritedChannelLabel, STEP_KINDS } from "./sequences";
 
 type Row = ContentStepIn;
 const toRows = (steps: ContentStep[]): Row[] => steps.map((s) => ({ kind: s.kind, label: s.label ?? null, user_id: s.user_id ?? null, offset_days: s.offset_days, agent: s.agent ?? null, channel: s.channel ?? null, approver_id: s.approver_id ?? null }));
 
 /** The steps, in order: what, who (the sequence's owner when left empty) and how many days after the period starts. Saving a change to an approved sequence sends it back for approval. */
-export function StepsEditor({ steps, team, canEdit, saving, onSave, program }: { steps: ContentStep[]; team: TeamMember[] | undefined; canEdit: boolean; saving: boolean; onSave: (rows: Row[]) => void; program?: string | null }) {
+export function StepsEditor({ steps, team, canEdit, saving, onSave, program, channel }: { steps: ContentStep[]; team: TeamMember[] | undefined; canEdit: boolean; saving: boolean; onSave: (rows: Row[]) => void; program?: string | null; channel?: string | null }) {
   const channels = useListPrograms({ query: { staleTime: 60_000 } }).data?.find((p) => p.value === program)?.channels ?? [];
   const [rows, setRows] = useState<Row[]>(() => toRows(steps));
   const dirty = JSON.stringify(rows) !== JSON.stringify(toRows(steps));
@@ -72,9 +72,9 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program }: {
                 </Field>
               ) : null}
               {channels.length > 0 ? (
-                <Field label="Channel for this step">
+                <Field label="Channel for this step" className="sm:col-span-2">
                   <Select value={row.channel ?? ""} disabled={!canEdit} onChange={(event) => set(i, { channel: event.target.value || null })}>
-                    <option value="">The sequence's channel</option>
+                    <option value="">{inheritedChannelLabel(channel)}</option>
                     {channels.map((channel) => (
                       <option key={channel} value={channel}>
                         {channel}
@@ -82,7 +82,11 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program }: {
                     ))}
                   </Select>
                 </Field>
-              ) : null}
+              ) : (
+                <Field label="Channel for this step" className="sm:col-span-2">
+                  <Input value={row.channel ?? inheritedChannelLabel(channel)} readOnly className="bg-surface-raised" />
+                </Field>
+              )}
               <Field label={row.kind === "measure" ? "Days after it is posted" : "Days after the period starts"}>
                 <Input type="number" min={0} max={365} value={row.offset_days ?? 0} readOnly={!canEdit} className={canEdit ? undefined : "bg-surface-raised"} onChange={(event) => set(i, { offset_days: Math.max(0, Number(event.target.value) || 0) })} />
               </Field>

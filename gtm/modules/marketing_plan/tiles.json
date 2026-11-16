@@ -31,7 +31,7 @@
    "motion": "be-found",
    "label": "Demo requests from organic",
    "kind": "crm_record",
-   "ref": "leads_by_source:visits-from-search",
+   "ref": "leads_by_source:@Visits from search and AI answers",
    "target": 8,
    "window_days": 30,
    "context": "Lead count through the Visits from search and AI answers attribution rule"
@@ -49,7 +49,7 @@
    "motion": "be-there",
    "label": "Ad cost per lead, 30 days",
    "kind": "crm_record",
-   "ref": "ads_cost_per_lead",
+   "ref": "ads_cost_per_lead:@LinkedIn lead forms on ads",
    "target": 6000,
    "window_days": 30,
    "context": "INR; ads exports spend divided by ad leads"
@@ -58,7 +58,7 @@
    "motion": "be-there",
    "label": "Ad leads, 30 days",
    "kind": "crm_record",
-   "ref": "leads_by_source:ads",
+   "ref": "leads_by_source:@LinkedIn lead forms on ads",
    "target": 60,
    "window_days": 30,
    "context": "Leads through the LinkedIn lead forms on ads rule"
@@ -148,7 +148,7 @@
    "motion": "events",
    "label": "London checklist done",
    "kind": "crm_record",
-   "ref": "event_checklist_london",
+   "ref": "event_checklist",
    "target": null,
    "window_days": null,
    "context": "Events checklist, done of total"
@@ -179,6 +179,87 @@
    "target": 40000,
    "window_days": null,
    "context": "CRM event spend; budget 40,000"
+  },
+  {
+   "motion": "abm",
+   "label": "Signals acted on within 2 days",
+   "kind": "crm_record",
+   "ref": "signals_acted_on",
+   "target": null,
+   "window_days": 30,
+   "context": "Tier 1 signals a person logged an activity on within 2 days"
+  },
+  {
+   "motion": "abm",
+   "label": "Signals that led to meetings",
+   "kind": "crm_record",
+   "ref": "signals_to_meetings",
+   "target": null,
+   "window_days": 30,
+   "context": "Tier 1 signals followed by a meeting within 30 days"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Clients with a recorded permission",
+   "kind": "crm_record",
+   "ref": "clients_with_permission",
+   "target": null,
+   "window_days": null,
+   "context": "Customers with any granted, unexpired permission"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Numbers signed off",
+   "kind": "crm_record",
+   "ref": "numbers_signed_off",
+   "target": null,
+   "window_days": null,
+   "context": "Approved, unexpired customer numbers"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Stories live, used in deals",
+   "kind": "crm_record",
+   "ref": "stories_live",
+   "target": null,
+   "window_days": null,
+   "context": "Case studies posted with a link; use in deals needs the deal's asset (not read yet)"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Reviews published",
+   "kind": "crm_record",
+   "ref": "reviews_published",
+   "target": null,
+   "window_days": 30,
+   "context": "Review asks that ended done"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Reference calls given",
+   "kind": "crm_record",
+   "ref": "reference_calls_given",
+   "target": null,
+   "window_days": 30,
+   "context": "Reference asks that ended done"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Expansion pipeline, USD thousand",
+   "kind": "crm_record",
+   "ref": "expansion_pipeline",
+   "target": null,
+   "window_days": null,
+   "context": "Open deals on accounts with an accepted expansion play"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Champions attending",
+   "kind": "crm_record",
+   "ref": "event_champions",
+   "target": null,
+   "window_days": null,
+   "context": "Accounts on a fireside event's list with a champion contact (pick the event)"
   }
  ],
  "overview_not_loaded": [
