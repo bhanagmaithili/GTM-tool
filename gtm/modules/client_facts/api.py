@@ -75,7 +75,7 @@ async def create_client_fact(body: ClientFactCreate, session: DbSession, actor: 
     await service.need_user(session, body.approver_id)
     now = utc_now_naive()
     fact = Record(
-        id=uuid.uuid4(), account_id=body.account_id, customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
+        id=uuid.uuid4(), account_id=body.account_id, named=body.named, customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
         approver_id=body.approver_id, expires_on=body.expires_on, notes=service.tidy(body.notes), status="draft", created_by_id=actor.user_id, created_at=now, updated_at=now,
     )  # fmt: skip
     session.add(fact)
@@ -100,8 +100,8 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
     sent = body.model_dump(exclude_unset=True)
     old = {f: getattr(fact, f) for f in service.FIELDS}
     new = {f: (service.tidy(sent[f]) if isinstance(sent.get(f), str) else sent[f]) if f in sent else old[f] for f in service.FIELDS}
-    if new["kind"] is None or new["claim"] is None:
-        new["kind"], new["claim"] = new["kind"] or old["kind"], new["claim"] or old["claim"]
+    if new["kind"] is None or new["claim"] is None or new["named"] is None:
+        new["kind"], new["claim"], new["named"] = new["kind"] or old["kind"], new["claim"] or old["claim"], old["named"] if new["named"] is None else new["named"]
     await service.need_user(session, new["approver_id"])
     changed = service.describe(old, new)
     if changed:
@@ -121,7 +121,7 @@ async def approve_client_fact(fact_id: uuid.UUID, session: DbSession, actor: Cur
     """Approve a draft fact: the named approver (or, when none is named, anyone but its author) or an admin. It needs its figure and its source."""
     service.require_marketing(actor)
     fact = await service.get(session, fact_id)
-    service.check_approvable(fact, actor)
+    service.check_approvable(fact, actor, await service.customer_names(session, fact))
     fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
     service.log(session, fact, actor, "approved", None)
     await session.commit()

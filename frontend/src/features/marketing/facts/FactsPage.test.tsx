@@ -22,7 +22,7 @@ vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
 
 const row = (over = {}) => ({
-  id: "f1", account: { id: "a1", name: "Encore Co" }, customer: "Encore Co", kind: "number", claim: "Cut onboarding from 14 to 6 weeks", value: "6 weeks", source_url: "https://mail.example/t/1", status: "approved", recorded_status: "approved",
+  id: "f1", account: { id: "a1", name: "Encore Co" }, customer: "Encore Co", named: true, kind: "number", claim: "Cut onboarding from 14 to 6 weeks", value: "6 weeks", source_url: "https://mail.example/t/1", status: "approved", recorded_status: "approved",
   usable: true, approver: null, approved_by: { id: "u2", name: "Raghav" }, approved_at: "2026-11-02T00:00:00", expires_on: null, notes: null, created_by: null, created_at: "2026-11-01T00:00:00", updated_at: "2026-11-01T00:00:00", ...over,
 });
 
@@ -76,6 +76,19 @@ describe("Approved facts", () => {
     await userEvent.type(screen.getByLabelText("The fact, in words"), "Cut setup to 4 weeks");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(api.create).toHaveBeenCalledWith({ data: { customer_name: "Keka", kind: "number", claim: "Cut setup to 4 weeks" } });
+  });
+
+  it("marks an anonymised fact in the list and sends the flag when one is added", async () => {
+    api.list.mockReturnValue([row({ id: "f3", named: false, claim: "A mid-size HRTech cut setup to 4 weeks" })]);
+    show();
+    expect(screen.getByText("Anonymised")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Add a fact/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Customer"), "a1");
+    await userEvent.selectOptions(screen.getByLabelText("Show the customer's name?"), "anonymised");
+    expect(screen.getByText(/can't be approved while the words still name them/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("The fact, in words"), "A mid-size HRTech cut setup to 4 weeks");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.create).toHaveBeenCalledWith({ data: { account_id: "a1", kind: "number", named: false, claim: "A mid-size HRTech cut setup to 4 weeks" } });
   });
 
   it("lets someone approve a waiting fact from its panel", async () => {

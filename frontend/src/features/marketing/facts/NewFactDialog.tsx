@@ -15,6 +15,7 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
   const [account, setAccount] = useState("");
   const [typedName, setTypedName] = useState("");
   const [kind, setKind] = useState<Kind>("number");
+  const [named, setNamed] = useState(true);
   const [claim, setClaim] = useState("");
   const [value, setValue] = useState("");
   const [source, setSource] = useState("");
@@ -32,6 +33,7 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
         data: {
           ...(typed ? { customer_name: typedName.trim() } : { account_id: account }),
           kind,
+          ...(named ? {} : { named: false }),
           claim: claim.trim(),
           ...(value.trim() ? { value: value.trim() } : {}),
           ...(source.trim() ? { source_url: source.trim() } : {}),
@@ -88,6 +90,13 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
             <Input value={typedName} onChange={(event) => setTypedName(event.target.value)} placeholder="Keka" />
           </Field>
         ) : null}
+        <Field label="Show the customer's name?">
+          <Select value={named ? "named" : "anonymised"} onChange={(event) => setNamed(event.target.value === "named")}>
+            <option value="named">Named: content may name the customer</option>
+            <option value="anonymised">Anonymised: the name is never printed or sent</option>
+          </Select>
+        </Field>
+        {named ? null : <p className="text-sm text-fg-muted">Write the fact without the customer's name. It can't be approved while the words still name them.</p>}
         <Field label="The fact, in words">
           <Input value={claim} onChange={(event) => setClaim(event.target.value)} placeholder="Cut onboarding from 14 to 6 weeks" />
         </Field>

@@ -56,6 +56,7 @@ export function FactsPage() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{item.customer}</span>
                       <Tag color="gray">{kindLabel(item.kind)}</Tag>
+                      {item.named ? null : <Tag color="blue">Anonymised</Tag>}
                       <Tag color={status.color}>{status.label}</Tag>
                     </span>
                     <span className="text-sm">{item.claim}</span>

@@ -23,6 +23,7 @@ class ClientFact(BaseModel):
     id: uuid.UUID
     account: CustomerRef | None = Field(description="The CRM account it is about; empty when the customer was only typed as a name.")
     customer: str = Field(description="The customer's name for display: the account's, else the name that was typed.")
+    named: bool = Field(description="False = anonymised: the customer's name is never printed in a draft or sent to Studio.")
     kind: Kind
     claim: str
     value: str | None
@@ -55,6 +56,7 @@ class ClientFactDetail(ClientFact):
 class ClientFactCreate(BaseModel):
     account_id: uuid.UUID | None = Field(None, description="Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM.")
     customer_name: str | None = Field(None, max_length=200, description="A typed customer name, only used when there is no account_id.")
+    named: bool = Field(True, description="False = anonymised: the customer's name is never printed in a draft or sent to Studio.")
     kind: Kind = "number"
     claim: str = Field(min_length=1, max_length=500)
     value: str | None = Field(None, max_length=200)
@@ -74,6 +76,7 @@ class ClientFactChange(BaseModel):
     """Only the fields sent change; an empty text clears one. Changing what an approved fact says sends it back to draft for a new approval."""
 
     kind: Kind | None = None
+    named: bool | None = None
     claim: str | None = Field(None, min_length=1, max_length=500)
     value: str | None = Field(None, max_length=200)
     source_url: str | None = Field(None, max_length=2000)
@@ -88,10 +91,12 @@ class Retire(BaseModel):
 
 class StudioFact(BaseModel):
     id: uuid.UUID
+    customer: str = Field(description="The customer's name, or 'a customer' for an anonymised fact. Quote this, never the account's name.")
+    named: bool
     kind: Kind
     claim: str
     value: str | None
-    source_url: str | None
+    source_url: str | None = Field(description="Empty for an anonymised fact: its source can name the customer.")
     confirmed: bool = Field(description="True when approved and not expired. An unconfirmed fact must never be presented as approved.")
     label: str = Field(description="'Confirmed' or 'UNCONFIRMED: do not present as approved', for the run to quote.")
     expires_on: date | None
