@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   detail: vi.fn(),
   approve: vi.fn(),
+  change: vi.fn(),
   back: vi.fn(),
   submit: vi.fn(),
   mark: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useGetContentPieceCounts: () => ({ data: { waiting_on_me: 1, approving: 1 } }),
   useGetContentPiece: () => ({ data: api.detail(), isLoading: false, error: null }),
   useCreateContentPiece: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useChangeContentPiece: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useChangeContentPiece: () => ({ mutateAsync: api.change, isPending: false }),
   useCommentOnContentPiece: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useApproveContentPiece: () => ({ mutateAsync: api.approve, isPending: false }),
   useSendBackContentPiece: () => ({ mutateAsync: api.back, isPending: false }),
@@ -38,13 +39,17 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   getListContentPiecesQueryKey: () => ["pieces"],
   getGetContentPieceCountsQueryKey: () => ["piece-counts"],
 }));
+vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({
+  useListFactCustomers: () => ({ data: [{ id: "c1", name: "Encore Co" }] }),
+  useListClientFacts: () => ({ data: [{ id: "f1", claim: "Cut onboarding from 14 to 6 weeks" }, { id: "f2", claim: "Saved $2M" }] }),
+}));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "marketing_head", is_admin: false } }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
 
 const PERSON = { id: "u1", name: "Raghav" };
 const piece = (over: Partial<ContentPieceDetail> = {}): ContentPieceDetail => ({
   id: "p1", kind: "post", title: "Encore launch post", channel: "LinkedIn company page", program: null, body: "We are at Encore.", link: null, status: "in_review", author: { id: "u2", name: "Harika" },
-  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, asset_id: null, created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
+  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, asset_id: null, account: null, facts: [], created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
   can_edit: false, can_submit: false, can_review: true, can_post: false, events: [{ id: "e1", kind: "submitted", by: { id: "u2", name: "Harika" }, body: null, created_at: "2026-11-16T05:00:00" }], ...over,
 });
 
@@ -148,5 +153,24 @@ describe("Marketing Review & send", () => {
     show();
     await user.click(screen.getByText("Encore launch post"));
     expect(screen.getByRole("button", { name: "Copy approval link" })).toBeInTheDocument();
+  });
+
+  it("says in plain words why approval is blocked", async () => {
+    api.approve.mockRejectedValue(new Error("Can't approve yet: No sign-off is recorded for this customer."));
+    api.detail.mockReturnValue(piece({ kind: "case_study", account: { id: "c1", name: "Encore Co" } }));
+    show();
+    await userEvent.click(screen.getByText("Encore launch post"));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No sign-off is recorded for this customer.");
+  });
+
+  it("lets the author pick the customer and the approved facts, and flags a fact that would block approval", async () => {
+    api.detail.mockReturnValue(piece({ status: "draft", can_edit: true, can_review: false, account: { id: "c1", name: "Encore Co" }, facts: [{ id: "f2", claim: "Saved $2M", value: null, status: "draft" }] }));
+    show();
+    await userEvent.click(screen.getByText("Encore launch post"));
+    expect(await screen.findByRole("combobox", { name: "Customer it is about" })).toHaveValue("c1");
+    expect(screen.getByRole("alert")).toHaveTextContent("“Saved $2M” is not approved yet");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cut onboarding from 14 to 6 weeks" }));
+    expect(api.change).toHaveBeenCalledWith({ pieceId: "p1", data: { fact_ids: ["f2", "f1"] } });
   });
 });

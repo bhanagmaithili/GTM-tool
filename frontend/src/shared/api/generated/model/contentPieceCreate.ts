@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentPieceCreateAccountId } from './contentPieceCreateAccountId';
 import type { ContentPieceCreateApproverId } from './contentPieceCreateApproverId';
 import type { ContentPieceCreateChannel } from './contentPieceCreateChannel';
 import type { ContentPieceCreateKind } from './contentPieceCreateKind';
@@ -11,6 +12,8 @@ import type { ContentPieceCreateLink } from './contentPieceCreateLink';
 import type { ContentPieceCreateProgram } from './contentPieceCreateProgram';
 
 export interface ContentPieceCreate {
+  /** The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off. */
+  account_id?: ContentPieceCreateAccountId;
   /** Who approves it; needed before it can be sent for review. */
   approver_id?: ContentPieceCreateApproverId;
   /**
@@ -19,6 +22,11 @@ export interface ContentPieceCreate {
    */
   body?: string;
   channel?: ContentPieceCreateChannel;
+  /**
+   * Approved facts about that customer it uses; each must be approved and unexpired when it is approved.
+   * @maxItems 30
+   */
+  fact_ids?: string[];
   kind?: ContentPieceCreateKind;
   /** Where the draft lives, if it is not pasted here. */
   link?: ContentPieceCreateLink;

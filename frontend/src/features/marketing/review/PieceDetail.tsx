@@ -18,6 +18,7 @@ import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { PieceLinks } from "./PieceLinks";
 import { PostPanel } from "./PostPanel";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
 
@@ -35,6 +36,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(piece.body);
   const [note, setNote] = useState("");
+  const [blocked, setBlocked] = useState<string | null>(null);
   const change = useChangeContentPiece();
   const submit = useSubmitContentPiece();
   const approve = useApproveContentPiece();
@@ -53,10 +55,13 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
     try {
       await action();
       toast.success(done);
+      setBlocked(null);
       if (clear) setNote("");
       refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That didn't go through");
+      const message = error instanceof Error ? error.message : "That didn't go through";
+      setBlocked(message);
+      toast.error(message);
     }
   };
   const save = () => change.mutateAsync({ pieceId: piece.id, data: { body: text } });
@@ -84,6 +89,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
           Open the draft link
         </a>
       ) : null}
+      <PieceLinks piece={piece} busy={busy} save={(data) => void run(() => change.mutateAsync({ pieceId: piece.id, data }), "Saved")} />
       <Field label="Draft">
         <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
       </Field>
@@ -130,6 +136,11 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
           Comment
         </Button>
       </div>
+      {blocked ? (
+        <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
+          {blocked}
+        </p>
+      ) : null}
       <PostPanel piece={piece} busy={busy} run={run} />
       <section aria-label="History">
         <h3 className="mb-2 text-sm font-medium">History</h3>

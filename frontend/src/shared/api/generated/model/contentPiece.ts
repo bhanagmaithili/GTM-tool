@@ -4,11 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentPieceAccount } from './contentPieceAccount';
 import type { ContentPieceApprovedAt } from './contentPieceApprovedAt';
 import type { ContentPieceApprover } from './contentPieceApprover';
 import type { ContentPieceAssetId } from './contentPieceAssetId';
 import type { ContentPieceAuthor } from './contentPieceAuthor';
 import type { ContentPieceChannel } from './contentPieceChannel';
+import type { LinkedFact } from './linkedFact';
 import type { ContentPieceKind } from './contentPieceKind';
 import type { ContentPieceLink } from './contentPieceLink';
 import type { ContentPieceOwner } from './contentPieceOwner';
@@ -18,6 +20,8 @@ import type { ContentPieceProgram } from './contentPieceProgram';
 import type { ContentPieceStatus } from './contentPieceStatus';
 
 export interface ContentPiece {
+  /** The customer it is about. */
+  account: ContentPieceAccount;
   approved_at: ContentPieceApprovedAt;
   approver: ContentPieceApprover;
   /** The marketing asset the posted URL was written to. */
@@ -34,6 +38,8 @@ export interface ContentPiece {
   can_submit: boolean;
   channel: ContentPieceChannel;
   created_at: string;
+  /** The facts it uses, with what each is today. */
+  facts: LinkedFact[];
   id: string;
   kind: ContentPieceKind;
   link: ContentPieceLink;

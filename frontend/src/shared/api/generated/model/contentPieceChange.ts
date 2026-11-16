@@ -4,9 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentPieceChangeAccountId } from './contentPieceChangeAccountId';
 import type { ContentPieceChangeApproverId } from './contentPieceChangeApproverId';
 import type { ContentPieceChangeBody } from './contentPieceChangeBody';
 import type { ContentPieceChangeChannel } from './contentPieceChangeChannel';
+import type { ContentPieceChangeFactIds } from './contentPieceChangeFactIds';
 import type { ContentPieceChangeKind } from './contentPieceChangeKind';
 import type { ContentPieceChangeLink } from './contentPieceChangeLink';
 import type { ContentPieceChangeProgram } from './contentPieceChangeProgram';
@@ -16,9 +18,11 @@ import type { ContentPieceChangeTitle } from './contentPieceChangeTitle';
  * Only the fields sent change. Sending null (or an empty text) clears channel, program, link and approver.
  */
 export interface ContentPieceChange {
+  account_id?: ContentPieceChangeAccountId;
   approver_id?: ContentPieceChangeApproverId;
   body?: ContentPieceChangeBody;
   channel?: ContentPieceChangeChannel;
+  fact_ids?: ContentPieceChangeFactIds;
   kind?: ContentPieceChangeKind;
   link?: ContentPieceChangeLink;
   program?: ContentPieceChangeProgram;
