@@ -1,0 +1,33 @@
+{
+  "id": "events-post-event-review",
+  "title": "Reading last edition's review",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-post-event-review"
+  ],
+  "release": "v5.62-evreview",
+  "version": "v5.62-evreview",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301?tab=results"
+  ],
+  "summary": "Results has Last edition's lessons: what to repeat, what to stop, and the numbers compared.",
+  "learned": [
+    "Where last edition's lessons are",
+    "How to read the numbers compared"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301?tab=results",
+      "target": "event-results-lessons",
+      "text": "Last edition's lessons shows the review of this event's earlier edition: the suggestion, what to repeat, what to stop or change, notes for next time, and the agent's numbers beside the CRM's own count with any difference flagged. Re-run asks again; with the agent not set up the button is off and says so. It is a draft: nothing changes and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

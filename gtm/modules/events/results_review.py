@@ -3,7 +3,7 @@
 The CRM sends the earlier edition's goals and what actually happened (the same figures the Results tab shows), Studio answers, and the CRM stores the answer as a draft
 review on the event whose page asked. Nothing is sent, no status or lead changes, and the agent's own numbers show beside the CRM's. The slot ships OFF with no agent ID.
 
-Payload (flat ``event_id`` = the REVIEWED, earlier edition; ``data`` is a JSON string): ``{event_id, for_event_id, event{...}, previous_of{...}, goals{...}, actuals{...}, funnel{...}, by_group[...], leads[...], truncated_by_crm, notes[]}``.
+Payload (flat ``event_id`` = the REVIEWED, earlier edition; ``data`` is a JSON string): ``{event_id, for_event_id, event{...}, previous_of{...}, goals{...}, actuals{...}, funnel{captured, touched_in_2_days, demo_scheduled, cold, no_show, untouched}, logistics_cost{travel, booth, goodies, shipping: {currency: cents}}, by_group[...], unmatched_scans, leads[...], truncated_by_crm, notes[]}``.
 Answer: ``{summary, vs_goal, what_worked[], what_didnt[], recommendation: repeat|drop|change, reasons[], next_year_notes}``.
 """
 from __future__ import annotations
@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.events import accounts_fit as fit
-from gtm.modules.events import results, results_goals
+from gtm.modules.events import results, results_goals, results_review_data
 from gtm.modules.events.during_models import EventLeadDetailRecord as D
 from gtm.modules.events.models import EventRecord
 from gtm.modules.events.results_models import EventReviewRecord
-from gtm.modules.events.results_schemas import Lessons, PreviousEdition
+from gtm.modules.events.results_schemas import Lessons, PreviousEdition, ReviewedActuals
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform import workspace
@@ -72,8 +72,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "event": _brief(earlier), "previous_of": _brief(current),
         "goals": {"meetings_target": goals.meetings, "demos_target": goals.demos, "pipeline_target": str(goals.pipeline_amount) if goals.pipeline_amount is not None else None, "pipeline_currency": goals.pipeline_currency,
                   "cost_target": str(goals.cost_target) if goals.cost_target is not None else None, "cost_currency": goals.cost_currency},
-        "actuals": actuals.model_dump(mode="json"), "by_group": [g.model_dump(mode="json") for g in groups], "unmatched_scans": unmatched.count, "leads": sent, "truncated_by_crm": len(rows) > MAX_LEADS,
-        "notes": ["Amounts are in the stated currency; mixed currencies are listed per currency and never converted."],
+        "actuals": actuals.model_dump(mode="json"), "by_group": [g.model_dump(mode="json") for g in groups], "unmatched_scans": unmatched.count, "funnel": await results_review_data.funnel(session, ranked), "logistics_cost": await results_review_data.logistics_cost(session, earlier), "leads": sent, "truncated_by_crm": len(rows) > MAX_LEADS,
+        "notes": ["Amounts are in the stated currency; mixed currencies are listed per currency and never converted. logistics_cost is in cents per currency."],
     }  # fmt: skip
     return {"data": json.dumps(data), "event_id": str(earlier.id)}
 
@@ -116,5 +116,9 @@ async def lessons(session: AsyncSession, event: EventRecord) -> Lessons:
     row = await session.scalar(select(EventReviewRecord).where(EventReviewRecord.event_id == event.id, EventReviewRecord.workspace == workspace.current(session)))
     out = Lessons(previous=previous, status=state, error=last.error if last and last.status == "failed" else None, asked_at=last.queued_at if last else None)
     if row is not None:
-        out = out.model_copy(update={"summary": row.summary, "recommendation": row.recommendation, "vs_goal": row.vs_goal or {}, "what_worked": row.what_worked or [], "what_didnt": row.what_didnt or [], "reasons": row.reasons or [], "next_year_notes": row.next_year_notes})
+        mine = None
+        if earlier is not None:
+            actuals, _groups, _tier, _unmatched = await results.compute(session, earlier)
+            mine = ReviewedActuals(meetings=actuals.meetings, demos=actuals.demos, leads=actuals.leads.total, deals=actuals.deals.count, pipeline=actuals.deals.amounts, cost=actuals.spend.cost)
+        out = out.model_copy(update={"crm_actuals": mine, "summary": row.summary, "recommendation": row.recommendation, "vs_goal": row.vs_goal or {}, "what_worked": row.what_worked or [], "what_didnt": row.what_didnt or [], "reasons": row.reasons or [], "next_year_notes": row.next_year_notes})
     return out

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { LessonsAskedAt } from './lessonsAskedAt';
+import type { LessonsCrmActuals } from './lessonsCrmActuals';
 import type { LessonsError } from './lessonsError';
 import type { LessonsNextYearNotes } from './lessonsNextYearNotes';
 import type { LessonsPrevious } from './lessonsPrevious';
@@ -14,6 +15,8 @@ import type { LessonsVsGoal } from './lessonsVsGoal';
 
 export interface Lessons {
   asked_at?: LessonsAskedAt;
+  /** The CRM's own count for the reviewed edition; only once a review is stored. */
+  crm_actuals?: LessonsCrmActuals;
   error?: LessonsError;
   next_year_notes?: LessonsNextYearNotes;
   previous?: LessonsPrevious;

@@ -10,6 +10,7 @@ import { plural, SectionStack, type StackSection } from "../SectionStack";
 import { SlotButton } from "../SlotRun";
 import { moneyText, totalsText } from "../spendLines";
 import { GoalsForm } from "./GoalsForm";
+import { LessonsPanel } from "./LessonsPanel";
 
 const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
 const cents = (n: number, code: string) => moneyText(n / 100, code);
@@ -126,23 +127,10 @@ function UnmatchedSection({ data }: { data: EventResults }) {
 function LessonsSection({ eventId, data, refresh }: { eventId: string; data: EventResults; refresh: () => unknown }) {
   const mayAsk = useCan("manage_sourcing");
   const l = data.lessons;
-  return (
-    <div className="flex min-w-0 flex-col gap-3" data-tour="event-results-lessons">
-      <p className="text-sm text-fg-muted">{l.previous ? `Last edition: ${l.previous.name}${l.previous.date_start ? `, ${formatDay(l.previous.date_start)}` : ""}.` : "There is no earlier edition of this event in the CRM."}</p>
-      {mayAsk && l.previous ? <SlotButton slot="events.review" run={() => showLastEditionsLessons(eventId)} refresh={refresh} disabled={l.status === "queued" || l.status === "running"} note="Asked. The lessons show here when ready.">Show last edition's lessons</SlotButton> : null}
-      {l.status === "failed" ? <p role="alert" className="text-sm text-danger">{l.error ?? "The last attempt failed."}</p> : null}
-      {l.summary ? (
-        <div className="flex min-w-0 flex-col gap-2 text-sm" aria-label="Last edition's lessons">
-          <p className="break-words">{l.summary}</p>
-          {l.recommendation ? <p className="font-medium">Suggestion: {l.recommendation}</p> : null}
-          {(l.what_worked ?? []).length ? <div><p className="text-xs font-medium text-fg-muted">What worked</p><ul className="list-disc pl-5">{l.what_worked!.map((t) => <li key={t} className="break-words">{t}</li>)}</ul></div> : null}
-          {(l.what_didnt ?? []).length ? <div><p className="text-xs font-medium text-fg-muted">What didn't</p><ul className="list-disc pl-5">{l.what_didnt!.map((t) => <li key={t} className="break-words">{t}</li>)}</ul></div> : null}
-          {l.next_year_notes ? <p className="break-words text-fg-muted">{l.next_year_notes}</p> : null}
-          <p className="text-xs text-fg-muted">A draft for people to read. It changes nothing and sends nothing.</p>
-        </div>
-      ) : null}
-    </div>
-  );
+  const action = mayAsk && l.previous ? (
+    <SlotButton slot="events.review" run={() => showLastEditionsLessons(eventId)} refresh={refresh} disabled={l.status === "queued" || l.status === "running"} note="Asked. The lessons show here when ready.">{l.summary ? "Re-run" : "Show last edition's lessons"}</SlotButton>
+  ) : null;
+  return <LessonsPanel l={l} action={action} />;
 }
 
 /** An event's Results: goals beside what happened, leads and deals, spend, groups, scans not in the CRM and last edition's lessons. One column, every section folds. */
