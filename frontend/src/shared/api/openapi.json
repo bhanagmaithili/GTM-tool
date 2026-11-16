@@ -10000,6 +10000,20 @@
         "title": "Body_upload_newsletter_replies",
         "type": "object"
       },
+      "Body_upload_recotap_accounts": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_recotap_accounts",
+        "type": "object"
+      },
       "Body_upload_search_console_rows": {
         "properties": {
           "as_of": {
@@ -13664,6 +13678,24 @@
             "title": "Label",
             "type": "string"
           },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account_owner",
+                  "author",
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
           "state": {
             "enum": [
               "done",
@@ -13677,6 +13709,7 @@
         "required": [
           "label",
           "approver",
+          "role",
           "state"
         ],
         "title": "ChainState",
@@ -13684,10 +13717,6 @@
       },
       "ChainStep": {
         "properties": {
-          "account_owner": {
-            "title": "Account Owner",
-            "type": "boolean"
-          },
           "approver": {
             "anyOf": [
               {
@@ -13701,24 +13730,41 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account_owner",
+                  "author",
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [
           "label",
           "approver",
-          "account_owner"
+          "role",
+          "optional"
         ],
         "title": "ChainStep",
         "type": "object"
       },
       "ChainStepIn": {
         "properties": {
-          "account_owner": {
-            "default": false,
-            "description": "The step goes to the owner of the customer account the piece is about.",
-            "title": "Account Owner",
-            "type": "boolean"
-          },
           "approver_id": {
             "anyOf": [
               {
@@ -13729,7 +13775,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who approves this step. Leave out when the step goes to the account's owner.",
+            "description": "Who approves this step. Leave out when the step goes to a role.",
             "title": "Approver Id"
           },
           "label": {
@@ -13738,6 +13784,31 @@
             "minLength": 1,
             "title": "Label",
             "type": "string"
+          },
+          "optional": {
+            "default": false,
+            "description": "An optional step is skipped when its role has nobody behind it yet; a required one stops the piece being sent for review.",
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account_owner",
+                  "author",
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.",
+            "title": "Role"
           }
         },
         "required": [
@@ -17521,12 +17592,21 @@
             "description": "Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.",
             "title": "Email Link Approval",
             "type": "boolean"
+          },
+          "role_holders": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "description": "The person behind the product and named-answerer roles, if an admin named them.",
+            "title": "Role Holders",
+            "type": "object"
           }
         },
         "required": [
           "email_link_approval",
           "approvers",
-          "chains"
+          "chains",
+          "role_holders"
         ],
         "title": "ContentApprovalSettings",
         "type": "object"
@@ -17591,6 +17671,36 @@
               }
             ],
             "title": "Email Link Approval"
+          },
+          "role_holders": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "product",
+                    "client",
+                    "named_answerer"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role -> the person behind it; null clears it.",
+            "title": "Role Holders"
           }
         },
         "title": "ContentApprovalSettingsChange",
@@ -39881,6 +39991,19 @@
             "title": "Client Every Days",
             "type": "integer"
           },
+          "content_reply_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing setting: who gets a reply task when neither the account nor the newsletter channel has a Marketing owner. Empty by default.",
+            "title": "Content Reply Owner Id"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -40007,6 +40130,18 @@
               }
             ],
             "title": "Client Every Days"
+          },
+          "content_reply_owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A user id; an empty string clears it.",
+            "title": "Content Reply Owner Id"
           },
           "enabled": {
             "anyOf": [
@@ -69294,6 +69429,66 @@
         "title": "RecotapIntent",
         "type": "object"
       },
+      "RecotapUploadResult": {
+        "properties": {
+          "bad": {
+            "default": 0,
+            "title": "Bad",
+            "type": "integer"
+          },
+          "disabled": {
+            "default": false,
+            "description": "The marketing-signals switch is off: nothing was kept.",
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "default": 0,
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "The first rows that were refused, and why.",
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "on_account": {
+            "default": 0,
+            "description": "Of those, tied to a company the CRM knows (they show on its timeline).",
+            "title": "On Account",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "stored": {
+            "default": 0,
+            "description": "Signals kept.",
+            "title": "Stored",
+            "type": "integer"
+          },
+          "unmatched": {
+            "default": 0,
+            "description": "Kept in triage: no company or watch for this domain.",
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "RecotapUploadResult",
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "id": {
@@ -70586,6 +70781,14 @@
               "$ref": "#/components/schemas/RowNote"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "owner_notes": {
+            "description": "Why some tasks went to the uploader: the account, the channel and the Content reply owner setting had no Marketing owner to give them to.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Owner Notes",
             "type": "array"
           },
           "rows": {
@@ -115908,6 +116111,74 @@
           }
         },
         "summary": "Receive Marketing Signals",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/recotap-upload": {
+      "post": {
+        "description": "A Recotap export of engaged (ad) or visiting (website) accounts: a domain column and, optionally, name, type, date, campaign, page, score, journey stage.\n\nEach row becomes one signal on that account, once. `kind` is what a row means when it has no type column. Dry run first: it reports what would be kept and writes nothing.\nWhile the marketing-signals switch is off nothing is kept.",
+        "operationId": "upload_recotap_accounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "ad_engagement",
+              "enum": [
+                "ad_engagement",
+                "high_intent_page_visit"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_recotap_accounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Recotap Accounts",
         "tags": [
           "intent"
         ]

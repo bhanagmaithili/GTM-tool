@@ -6,6 +6,7 @@
  */
 import type { ContentApprovalSettingsApprovers } from './contentApprovalSettingsApprovers';
 import type { ContentApprovalSettingsChains } from './contentApprovalSettingsChains';
+import type { ContentApprovalSettingsRoleHolders } from './contentApprovalSettingsRoleHolders';
 
 export interface ContentApprovalSettings {
   /** The standing approver for each kind of piece; the New piece form offers them. */
@@ -14,4 +15,6 @@ export interface ContentApprovalSettings {
   chains: ContentApprovalSettingsChains;
   /** Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way. */
   email_link_approval: boolean;
+  /** The person behind the product and named-answerer roles, if an admin named them. */
+  role_holders: ContentApprovalSettingsRoleHolders;
 }

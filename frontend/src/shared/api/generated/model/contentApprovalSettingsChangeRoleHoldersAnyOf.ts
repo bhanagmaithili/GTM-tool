@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ApprovalSettingsChangeRoleHoldersAnyOf = {[key: string]: string | null};
+export type ContentApprovalSettingsChangeRoleHoldersAnyOf = {[key: string]: string | null};
