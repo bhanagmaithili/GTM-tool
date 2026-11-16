@@ -1,7 +1,7 @@
 """What's new: tracked links for marketing assets (M2 phase 2, item 11; 16 Nov).
 
-Revision ID: 576
-Revises: 575
+Revision ID: 612
+Revises: 611
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number and parent are placeholders: Build re-parents it behind the marketing_assets
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "576"
-down_revision = "575"
+revision = "612"
+down_revision = "611"
 branch_labels = None
 depends_on = None
 
