@@ -1,4 +1,4 @@
-import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Table2, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -163,6 +163,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
+      { label: "Tier 1 report", icon: Table2, to: "/marketing/tier1-report" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },

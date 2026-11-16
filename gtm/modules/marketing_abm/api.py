@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, Response
 
-from gtm.modules.marketing_abm import service
-from gtm.modules.marketing_abm.schemas import Exclusion, HuntList, LogLine, SetupResult, TierChange
+from gtm.modules.marketing_abm import report, service
+from gtm.modules.marketing_abm.schemas import CoverageReport, Exclusion, HuntList, LogLine, SetupResult, TierChange
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -27,6 +28,18 @@ async def export_hunt_list(session: DbSession, actor: CurrentActor) -> Response:
     """Export for LinkedIn: Tier 1 accounts that are not left out, as a company list. The run is logged."""
     content, _ = await service.export_linkedin(session, actor)
     return Response(content="﻿" + content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="tier-1-linkedin-{utc_now_naive():%Y-%m-%d}.csv"'})
+
+
+@router.get("/coverage", response_model=CoverageReport, dependencies=[Depends(reads_sales_view)])
+async def get_coverage(session: DbSession, actor: CurrentActor, week: date | None = None) -> CoverageReport:
+    """Weekly Tier 1 coverage: per account the week's touches, replies, meetings and intent signals. Read-only; `week` is any day in the week (Monday to Sunday)."""
+    return await report.coverage(session, week)
+
+
+@router.get("/coverage/export", dependencies=[Depends(reads_sales_view)], response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_coverage(session: DbSession, actor: CurrentActor, week: date | None = None) -> Response:
+    data = await report.coverage(session, week)
+    return Response(content="\ufeff" + report.to_csv(data), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="tier-1-coverage-{data.week}.csv"'})
 
 
 @router.put("/{account_id}/tier", response_model=SetupResult)

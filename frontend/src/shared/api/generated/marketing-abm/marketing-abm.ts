@@ -24,7 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CoverageReport,
   Exclusion,
+  ExportCoverageParams,
+  GetCoverageParams,
   HTTPValidationError,
   HuntList,
   LogLine,
@@ -36,6 +39,221 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * Weekly Tier 1 coverage: per account the week's touches, replies, meetings and intent signals. Read-only; `week` is any day in the week (Monday to Sunday).
+ * @summary Get Coverage
+ */
+export const getGetCoverageUrl = (params?: GetCoverageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/abm/coverage?${stringifiedParams}` : `/api/v2/marketing/abm/coverage`
+}
+
+export const getCoverage = async (params?: GetCoverageParams, options?: RequestInit): Promise<CoverageReport> => {
+  
+  return apiFetch<CoverageReport>(getGetCoverageUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetCoverageQueryKey = (params?: GetCoverageParams,) => {
+    return [
+    `/api/v2/marketing/abm/coverage`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetCoverageQueryOptions = <TData = Awaited<ReturnType<typeof getCoverage>>, TError = HTTPValidationError>(params?: GetCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoverageQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoverage>>> = ({ signal }) => getCoverage(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCoverageQueryResult = NonNullable<Awaited<ReturnType<typeof getCoverage>>>
+export type GetCoverageQueryError = HTTPValidationError
+
+
+export function useGetCoverage<TData = Awaited<ReturnType<typeof getCoverage>>, TError = HTTPValidationError>(
+ params: undefined |  GetCoverageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCoverage>>,
+          TError,
+          Awaited<ReturnType<typeof getCoverage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCoverage<TData = Awaited<ReturnType<typeof getCoverage>>, TError = HTTPValidationError>(
+ params?: GetCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCoverage>>,
+          TError,
+          Awaited<ReturnType<typeof getCoverage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCoverage<TData = Awaited<ReturnType<typeof getCoverage>>, TError = HTTPValidationError>(
+ params?: GetCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Coverage
+ */
+
+export function useGetCoverage<TData = Awaited<ReturnType<typeof getCoverage>>, TError = HTTPValidationError>(
+ params?: GetCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCoverageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Export Coverage
+ */
+export const getExportCoverageUrl = (params?: ExportCoverageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/abm/coverage/export?${stringifiedParams}` : `/api/v2/marketing/abm/coverage/export`
+}
+
+export const exportCoverage = async (params?: ExportCoverageParams, options?: RequestInit): Promise<string> => {
+  
+  return apiFetch<string>(getExportCoverageUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getExportCoverageQueryKey = (params?: ExportCoverageParams,) => {
+    return [
+    `/api/v2/marketing/abm/coverage/export`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportCoverageQueryOptions = <TData = Awaited<ReturnType<typeof exportCoverage>>, TError = HTTPValidationError>(params?: ExportCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportCoverageQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportCoverage>>> = ({ signal }) => exportCoverage(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportCoverageQueryResult = NonNullable<Awaited<ReturnType<typeof exportCoverage>>>
+export type ExportCoverageQueryError = HTTPValidationError
+
+
+export function useExportCoverage<TData = Awaited<ReturnType<typeof exportCoverage>>, TError = HTTPValidationError>(
+ params: undefined |  ExportCoverageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportCoverage>>,
+          TError,
+          Awaited<ReturnType<typeof exportCoverage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportCoverage<TData = Awaited<ReturnType<typeof exportCoverage>>, TError = HTTPValidationError>(
+ params?: ExportCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportCoverage>>,
+          TError,
+          Awaited<ReturnType<typeof exportCoverage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportCoverage<TData = Awaited<ReturnType<typeof exportCoverage>>, TError = HTTPValidationError>(
+ params?: ExportCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export Coverage
+ */
+
+export function useExportCoverage<TData = Awaited<ReturnType<typeof exportCoverage>>, TError = HTTPValidationError>(
+ params?: ExportCoverageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportCoverage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportCoverageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

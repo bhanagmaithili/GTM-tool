@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -48,3 +48,26 @@ class LogLine(BaseModel):
 class SetupResult(BaseModel):
     tier: Tier | None
     tasks_created: int = Field(description="Setup tasks made for a first Tier 1; 0 when they already existed.")
+
+
+class CoverageRow(BaseModel):
+    account_id: uuid.UUID
+    name: str
+    domain: str
+    touches: int = Field(description="Our touches that week (mail sent, calls, LinkedIn, WhatsApp), as the account timeline counts them. Meetings are counted apart.")
+    replies: int = Field(description="Replies from their people that week.")
+    meetings: int = Field(description="Meetings held that week.")
+    signals: int = Field(description="Intent signals that reached the account's timeline that week.")
+    roles_touched: list[str] = Field(description="Buying roles (role tag, else persona) of the people touched or replying that week.")
+    roles_missing: list[str] = Field(description="Required roles (economic buyer, champion) nobody was in touch with that week.")
+
+
+class CoverageReport(BaseModel):
+    week: date = Field(description="The Monday the week starts.")
+    week_end: date
+    rows: list[CoverageRow]
+    touches: int
+    replies: int
+    meetings: int
+    signals: int
+    untouched: int = Field(description="Tier 1 accounts with no touch, reply or meeting that week.")
