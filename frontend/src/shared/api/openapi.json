@@ -8461,6 +8461,63 @@
               }
             ],
             "title": "Mode"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person its findings go to first; empty clears it. Must be an active Marketing user.",
+            "title": "Owner Id"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "daily",
+                  "weekly",
+                  "monthly",
+                  "before_event",
+                  "before_publish"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule"
+          },
+          "schedule_day": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Day"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Community scout: what to watch, one subreddit, forum, channel or keyword per line; empty clears it.",
+            "title": "Watch"
           }
         },
         "title": "AuditEdit",
@@ -8599,6 +8656,79 @@
           "open_findings": {
             "title": "Open Findings",
             "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who its findings go to first.",
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "schedule": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "daily",
+              "weekly",
+              "monthly",
+              "before_event",
+              "before_publish"
+            ],
+            "title": "Schedule",
+            "type": "string"
+          },
+          "schedule_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Weekly only: 0 Monday to 6 Sunday.",
+            "title": "Schedule Day"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the rest of the CRM calls it by, e.g. marketing.audit.site.",
+            "title": "Slot"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The community scout's watch list, one per line.",
+            "title": "Watch"
           }
         },
         "required": [
