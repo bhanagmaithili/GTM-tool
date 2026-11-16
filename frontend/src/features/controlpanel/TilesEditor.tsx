@@ -5,9 +5,10 @@ import type { PlanTileConfig } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, Skeleton, toast } from "@/shared/ui";
 import { problem, useRefreshPlan } from "./forms";
+import { MetricsImport } from "./MetricsImport";
 import { TileForm, ValueForm } from "./TileForms";
 
-type Mode = { kind: "list" } | { kind: "tile"; tile?: PlanTileConfig } | { kind: "value"; tile: PlanTileConfig };
+type Mode = { kind: "list" } | { kind: "import" } | { kind: "tile"; tile?: PlanTileConfig } | { kind: "value"; tile: PlanTileConfig };
 
 /** Edit a motion's Results tiles: where each number comes from, its target, and typed numbers with their source and as-of date. Marketing admins only. */
 export function TilesEditor({ motionKey, onClose }: { motionKey: string; onClose: () => void }) {
@@ -19,11 +20,15 @@ export function TilesEditor({ motionKey, onClose }: { motionKey: string; onClose
   const back = () => setMode({ kind: "list" });
 
   if (mode.kind === "tile") return <TileForm motionKey={motionKey} tile={mode.tile} kinds={kinds} onClose={back} />;
+  if (mode.kind === "import") return <MetricsImport onClose={back} />;
   if (mode.kind === "value") return <ValueForm tile={mode.tile} onClose={back} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title="Results tiles" description="Each tile reads its number from a source. Typed numbers need a source and the date they are true for." footer={<Button onClick={onClose}>Done</Button>}>
       <div className="flex flex-col gap-3">
-        <Button size="sm" className="self-start" onClick={() => setMode({ kind: "tile" })}>Add tile</Button>
+        <span className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setMode({ kind: "tile" })}>Add tile</Button>
+          <Button size="sm" variant="secondary" onClick={() => setMode({ kind: "import" })}>Import numbers from a CSV</Button>
+        </span>
         {query.isPending ? <Skeleton className="h-20 w-full" /> : null}
         {query.data?.items.length === 0 ? <p className="text-sm text-fg-muted">No tiles yet.</p> : null}
         <ul className="flex flex-col gap-2">
