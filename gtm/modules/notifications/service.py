@@ -69,7 +69,7 @@ def _tokens_for(details: dict[str, Any], *, chat: bool, tags: list[str], setting
     owner = details.get("owner")
     if "owner" in (details.get("tokens") or {}) or owner is not None or details.get("has_owner_line"):
         name = (owner or {}).get("name") or "none"
-        tokens["owner"] = who.mention(owner["email"], settings) if chat and owner and not test else (render.chat_safe(name) if chat else name)
+        tokens["owner"] = who.mention(owner["email"], settings, render.chat_safe(name)) if chat and owner and not test else (render.chat_safe(name) if chat else name)
         note = "" if owner else f" · {NO_OWNER_TEXT}"
         if chat and not test and not owner and tags:
             note = f"{note} {' '.join(who.mention(email, settings) for email in tags)}"
