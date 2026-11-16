@@ -1,7 +1,7 @@
 """What's new: an account with a deal on hold gets no campaign outreach (Rakesh, 16 Nov).
 
-Revision ID: 556
-Revises: 555
+Revision ID: 571
+Revises: 570
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. Nothing is applied to campaigns or drafts that already exist; the rule is read when someone is
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "556"
-down_revision = "555"
+revision = "571"
+down_revision = "570"
 branch_labels = None
 depends_on = None
 
