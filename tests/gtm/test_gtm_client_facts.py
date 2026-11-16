@@ -117,13 +117,13 @@ async def test_a_studio_run_gets_each_live_fact_with_its_confirmed_flag_and_an_u
     gone = (await api.post(URL, headers=mine, json=_fact(customer, claim="Old number"))).json()
     await api.post(f"{URL}/{gone['id']}/retire", headers=mine, json={})
 
-    got = (await api.get(f"{URL}/for-studio?account_id={customer}", headers=mine)).json()
+    default = (await api.get(f"{URL}/for-studio?account_id={customer}", headers=mine)).json()
+    assert [f["claim"] for f in default["facts"]] == ["Cut onboarding from 14 to 6 weeks"]  # approved only unless asked otherwise
+    got = (await api.get(f"{URL}/for-studio?account_id={customer}&confirmed_only=false", headers=mine)).json()
     flags = {f["claim"]: (f["confirmed"], f["label"]) for f in got["facts"]}
     assert got["account"]["name"] == "Encore Co" and set(flags) == {"Cut onboarding from 14 to 6 weeks", "Saved $2M"}  # the retired one never reaches a run
     assert flags["Cut onboarding from 14 to 6 weeks"] == (True, "Confirmed")
     assert flags["Saved $2M"] == (False, "UNCONFIRMED: do not present as approved")
-    only = (await api.get(f"{URL}/for-studio?account_id={customer}&confirmed_only=true", headers=mine)).json()
-    assert [f["claim"] for f in only["facts"]] == ["Cut onboarding from 14 to 6 weeks"]
     assert unsure["status"] == "draft"
 
 
