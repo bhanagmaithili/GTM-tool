@@ -8,11 +8,11 @@ import { ChecklistPanel } from "./ChecklistPanel";
 import { ITEM_STATUS_LABELS } from "./labels";
 
 const add = vi.fn();
-vi.mock("@/shared/api/generated/events/events", () => ({ changeEventChecklistItem: vi.fn(), commentOnEventChecklistItem: vi.fn(), generateEventChecklist: vi.fn(), addEventChecklistItem: (...args: unknown[]) => add(...args) }));
+vi.mock("@/shared/api/generated/events/events", () => ({ changeEventChecklistItem: vi.fn(), commentOnEventChecklistItem: vi.fn(), generateEventChecklist: vi.fn(), addEventChecklistItem: (...args: unknown[]) => add(...args), getEventChecklistSuggestionsQueryKey: () => ["s"], tailorEventChecklist: vi.fn(), useEventChecklistSuggestions: () => ({ data: undefined }), useGetEventSlotStatus: () => ({ data: [], isError: false }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Bhavya Chandrasekharan" }] }) }));
 
 const item = (over: Partial<ChecklistItemView> & { id: string }) => ({ label: `Task ${over.id}`, status: "pending", bucket: "due", required: false, stage: "Quoted", owner_kind: "marketing", history: [], ...over }) as unknown as ChecklistItemView;
-const view = (items: ChecklistItemView[], canEdit = true) => render(<ChecklistPanel eventId="e1" canEdit={canEdit} items={items} onChange={() => undefined} />);
+const view = (items: ChecklistItemView[], canEdit = true) => render(<QueryClientProvider client={new QueryClient()}><ChecklistPanel eventId="e1" canEdit={canEdit} items={items} onChange={() => undefined} /></QueryClientProvider>);
 
 describe("checklist layout", () => {
   beforeEach(() => add.mockReset());

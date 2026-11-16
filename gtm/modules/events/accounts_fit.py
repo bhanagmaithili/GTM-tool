@@ -29,6 +29,7 @@ from gtm.platform.types import utc_now_naive
 
 FIT_SLOT, RANK_SLOT = "events.fit_score", "events.not_attending_rank"
 SLOTS = (FIT_SLOT, RANK_SLOT)
+CHUNK = 50  # participants per fit run: a big event (London has 258 accounts) is scored in several runs, one after the other, and merged into the one summary
 CANDIDATES = 200
 CRM_STATUS = {v.NEW: "none", v.PROSPECTED: "prospecting", v.ACTIVE_DEAL: "active_deal", v.CUSTOMER: "customer"}
 
@@ -47,6 +48,45 @@ async def queue(session: AsyncSession, event: EventRecord, slot_key: str, now: d
     return run
 
 
+async def _participants(session: AsyncSession, event_id: uuid.UUID) -> list[tuple[EventParticipationRecord, str | None]]:
+    """The event's confirmed participants in a fixed order, so every chunk is the same slice each time it is read."""
+    return [(p, domain) for p, domain in (await session.execute(
+        select(EventParticipationRecord, AccountRecord.domain).join(AccountRecord, AccountRecord.id == EventParticipationRecord.company_id)
+        .where(EventParticipationRecord.event_id == event_id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False))
+        .order_by(EventParticipationRecord.company_id, EventParticipationRecord.id)
+    )).all()]  # fmt: skip
+
+
+async def fit_chunks(session: AsyncSession, event_id: uuid.UUID) -> int:
+    """How many runs of CHUNK participants it takes to score the event (at least one)."""
+    return max(1, -(-len(await _participants(session, event_id)) // CHUNK))
+
+
+async def queue_fit(session: AsyncSession, event: EventRecord, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
+    """Start scoring: the first chunk now, the rest one after another as each finishes. The caller commits."""
+    return await queue(session, event, FIT_SLOT, now, started_by=started_by, extra={"chunk": 0, "chunks": await fit_chunks(session, event.id)})
+
+
+def merge_summary(old: dict[str, Any], new: dict[str, Any], old_weight: int, new_weight: int) -> dict[str, Any]:
+    """Fold one chunk's summary into the earlier ones: counts add up, a decimal is averaged by how many participants each chunk held, lists join, nested figures merge, text keeps the first."""
+    out = dict(old)
+    for key, value in new.items():
+        before = out.get(key)
+        if key not in out or before is None:
+            out[key] = value
+        elif isinstance(before, bool) or isinstance(value, bool):
+            continue
+        elif isinstance(before, int) and isinstance(value, int):
+            out[key] = before + value
+        elif isinstance(before, int | float) and isinstance(value, int | float):
+            out[key] = round((before * old_weight + value * new_weight) / max(1, old_weight + new_weight), 4)
+        elif isinstance(before, dict) and isinstance(value, dict):
+            out[key] = merge_summary(before, value, old_weight, new_weight)
+        elif isinstance(before, list) and isinstance(value, list):
+            out[key] = before + [x for x in value if x not in before]
+    return out
+
+
 def _event_of(run: StudioRunRecord) -> uuid.UUID:
     return uuid.UUID(str((run.request or {}).get("event_id")))
 
@@ -59,17 +99,15 @@ async def build_fit(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     event = await session.get(EventRecord, _event_of(run))
     if event is None:
         raise StudioError("That event was deleted before its scoring started.")
-    rows = (await session.execute(
-        select(EventParticipationRecord, AccountRecord.domain).join(AccountRecord, AccountRecord.id == EventParticipationRecord.company_id)
-        .where(EventParticipationRecord.event_id == event.id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False))
-    )).all()  # fmt: skip
+    chunk = int((run.request or {}).get("chunk") or 0)
+    rows = (await _participants(session, event.id))[chunk * CHUNK:(chunk + 1) * CHUNK]
     states = await match.states_of(session, [p.company_id for p, _ in rows])
     participants = [
         {"company_id": str(p.company_id), "domain": domain, "role": p.role, "edition_year": p.edition_year, "titles": [x["title"] for x in (p.people or []) if x.get("title")] or ([p.title] if p.title else [])}
         for p, domain in rows
     ]  # fmt: skip
     status = {str(cid): CRM_STATUS[s.group] for cid, s in states.items()}
-    data = {"event": _event_view(event), "participants": participants, "motions": {code: MOTION_LABELS[code] for code in ("M1", "M2", "M3", "M4", "M5")}, "personas": [o.value for o in PERSONAS], "crm_status": status}
+    data = {"event": _event_view(event), "participants": participants, "part": {"chunk": chunk, "chunks": int((run.request or {}).get("chunks") or 1)}, "motions": {code: MOTION_LABELS[code] for code in ("M1", "M2", "M3", "M4", "M5")}, "personas": [o.value for o in PERSONAS], "crm_status": status}
     return {"data": json.dumps(data), "event_id": str(event.id)}
 
 
@@ -92,7 +130,19 @@ async def finish_fit(session: AsyncSession, run: StudioRunRecord, *, status: str
             if row is None:
                 row = EventFitRecord(id=uuid.uuid4(), event_id=event_id, workspace=ws)
                 session.add(row)
-            row.summary, row.accounts, row.recommendation, row.scored_at, row.run_id = summary, accounts, str(output.get("recommendation") or "") or None, now, run.id
+            chunk, total = int((run.request or {}).get("chunk") or 0), len(await _participants(session, event_id))
+            recommendation = str(output.get("recommendation") or "") or None
+            if chunk == 0:  # the first part starts a new summary; each later part is folded into it
+                row.summary, row.accounts, row.recommendation = summary, accounts, recommendation
+            else:
+                size = max(1, min(CHUNK, total - chunk * CHUNK))
+                seen = {str(a.get("company_id")) for a in accounts}
+                row.summary = merge_summary(row.summary or {}, summary, chunk * CHUNK, size)
+                row.accounts = [a for a in (row.accounts or []) if str(a.get("company_id")) not in seen] + accounts
+                row.recommendation = "\n\n".join(dict.fromkeys(x for x in [*(row.recommendation or "").split("\n\n"), recommendation] if x)) or None
+            row.scored_at, row.run_id = now, run.id
+            if status == "succeeded" and not partial and (chunk + 1) * CHUNK < total:
+                await _queue_next_chunk(session, run, chunk + 1, now)
             for item in accounts:
                 try:
                     company_id = uuid.UUID(str(item.get("company_id")))
@@ -105,6 +155,15 @@ async def finish_fit(session: AsyncSession, run: StudioRunRecord, *, status: str
         run.counts = {**(run.counts or {}), "scored": len(output.get("accounts") or []), "partial": partial}
         run.health = output.get("health") if isinstance(output.get("health"), dict) else run.health
     run.status, run.ended_at, run.error = status, now, error
+
+
+async def _queue_next_chunk(session: AsyncSession, run: StudioRunRecord, chunk: int, now: datetime) -> None:
+    """The next 50 participants, as a run of its own that follows this one. Nothing is queued if the slot has been switched off meanwhile."""
+    slot = await session.get(StudioJobSlotRecord, FIT_SLOT)
+    if slot is None or not slot.ready:
+        return
+    request = {**(run.request or {}), "chunk": chunk}
+    session.add(StudioRunRecord(id=uuid.uuid4(), job_slot=FIT_SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, started_by_id=run.started_by_id, queued_at=now, counts={}, skipped=[], request=request))
 
 
 async def build_rank(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:

@@ -281,7 +281,7 @@ class ChecklistItemView(BaseModel):
 
 class ChecklistItemChange(BaseModel):
     comment: str | None = Field(default=None, max_length=5000)
-    status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship"] | None = None
+    status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship", "not_needed"] | None = None
     owner_id: uuid.UUID | None = None
     due_date: date | None = None
     organiser_deadline: date | None = None

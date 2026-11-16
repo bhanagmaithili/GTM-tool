@@ -124,6 +124,11 @@ export function useDecideSuggestion(eventId: string) {
   });
 }
 
+/** Ask the debrief agent to propose updates for the day's leads. It only proposes: each answer shows on its lead and a person applies or dismisses it. */
+export function useRunDebrief(eventId: string) {
+  return useMutation({ mutationFn: (body: { day?: string | null; transcript?: string | null }) => apiFetch<{ run_id: string }>(`${BASE}/${eventId}/debrief/run`, { method: "POST", ...json(body) }) });
+}
+
 export function useEditGuest(eventId: string) {
   const queryClient = useQueryClient();
   return useMutation({

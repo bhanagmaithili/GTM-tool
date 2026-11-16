@@ -6,13 +6,24 @@
  */
 import type { FitSummaryAccountsItem } from './fitSummaryAccountsItem';
 import type { FitSummaryRecommendation } from './fitSummaryRecommendation';
+import type { FitSummaryRunError } from './fitSummaryRunError';
+import type { FitSummaryRunStatus } from './fitSummaryRunStatus';
 import type { FitSummaryScoredAt } from './fitSummaryScoredAt';
 import type { FitSummarySummary } from './fitSummarySummary';
 
 export interface FitSummary {
   accounts?: FitSummaryAccountsItem[];
   event_id: string;
+  /** While running: how many parts of the scoring are finished. */
+  parts_done?: number;
+  /** While running: how many parts the scoring has. */
+  parts_total?: number;
   recommendation?: FitSummaryRecommendation;
+  run_error?: FitSummaryRunError;
+  /** The last scoring run's status. */
+  run_status?: FitSummaryRunStatus;
+  /** A scoring run is in line or going. Big events are scored 50 participants at a time. */
+  running?: boolean;
   scored: boolean;
   scored_at?: FitSummaryScoredAt;
   slot_ready?: boolean;

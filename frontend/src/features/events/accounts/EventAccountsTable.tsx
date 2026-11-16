@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { getListEventAccountsQueryKey, matchEventAccount, setEventAccountOwners, useListEventAccounts } from "@/shared/api/generated/event-accounts/event-accounts";
+import { getListEventAccountsQueryKey, matchEventAccount, rankEventNotAttending, setEventAccountOwners, useListEventAccounts } from "@/shared/api/generated/event-accounts/event-accounts";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
+import { useCan } from "@/shared/session/me";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
 
+import { SlotButton } from "../SlotRun";
 import { crmState, matchLabel } from "./format";
 import { ImportAccountsDialog } from "./ImportAccountsDialog";
 import { OwnerPicker } from "./OwnerPicker";
@@ -27,6 +29,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   const [starting, setStarting] = useState(false);
   const [ownRow, setOwnRow] = useState<{ id: string; group: GroupKey } | null>(null);
   const { data, isLoading, isError } = useListEventAccounts(eventId);
+  const mayRank = useCan("manage_sourcing");
   const { data: team } = useListTeamMembers();
   useEffect(() => setLimit(PAGE_SIZE), [group]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
@@ -58,6 +61,12 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
         ))}
         {data.unowned ? <Badge tone="danger">{data.unowned} with no owner</Badge> : null}
       </div>
+      {mayRank ? (
+        <div className="flex min-w-0 flex-col gap-1" data-tour="event-rank-not-attending">
+          <SlotButton slot="events.not_attending_rank" run={() => rankEventNotAttending(eventId)} refresh={refresh} note="Asked. Ranked companies show in the list below when it is ready.">Rank companies not going</SlotButton>
+          <span className="text-xs text-fg-muted">Scores companies we work that are not on this list. It only adds a score and a reason to companies marked not attending; no owner changes.</span>
+        </div>
+      ) : null}
       {data.can_edit ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" onClick={() => setImporting(true)} data-tour="event-import">
@@ -90,6 +99,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
                     <div className="font-medium break-words text-fg">{item.name}</div>
                     {item.domain ? <div className="text-xs break-words text-fg-muted">{item.domain}</div> : null}
                     <div className="text-xs text-fg-muted">{matchLabel(item.match_kind)}</div>
+                    {item.rank_score != null ? <div className="text-xs break-words text-fg-muted" data-testid="rank-line">Rank score {item.rank_score}{item.offer_ticket ? " · Offer a ticket" : ""}{item.rank_reason ? ` · ${item.rank_reason}` : ""}</div> : null}
                     {!item.matched && item.suggested_id && data.can_edit ? (
                       <button type="button" className="mt-0.5 block text-left text-xs break-words text-accent underline" onClick={() => guarded(() => matchEventAccount(eventId, item.id, { account_id: item.suggested_id! }))}>
                         Same as {item.suggested_name}? Link it

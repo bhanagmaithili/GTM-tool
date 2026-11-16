@@ -37,6 +37,8 @@ import type {
   ChecklistItemChange,
   ChecklistItemNew,
   ChecklistItemView,
+  ChecklistSuggestions,
+  ChecklistTailorStarted,
   DocumentLink,
   DocumentView,
   EmailReplyTest,
@@ -62,6 +64,7 @@ import type {
   MemberFunction,
   Participant,
   PayableView,
+  SlotStatus,
   StatusMove,
   SweepStarted
 } from '.././model';
@@ -1808,6 +1811,107 @@ export const useSaveEventSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Which of the seven event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled.
+ * @summary Get Event Slot Status
+ */
+export const getGetEventSlotStatusUrl = () => {
+
+
+  
+
+  return `/api/v2/events/slot-status`
+}
+
+export const getEventSlotStatus = async ( options?: RequestInit): Promise<SlotStatus[]> => {
+  
+  return apiFetch<SlotStatus[]>(getGetEventSlotStatusUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventSlotStatusQueryKey = () => {
+    return [
+    `/api/v2/events/slot-status`
+    ] as const;
+    }
+
+    
+export const getGetEventSlotStatusQueryOptions = <TData = Awaited<ReturnType<typeof getEventSlotStatus>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventSlotStatusQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventSlotStatus>>> = ({ signal }) => getEventSlotStatus({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventSlotStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getEventSlotStatus>>>
+export type GetEventSlotStatusQueryError = unknown
+
+
+export function useGetEventSlotStatus<TData = Awaited<ReturnType<typeof getEventSlotStatus>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventSlotStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getEventSlotStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventSlotStatus<TData = Awaited<ReturnType<typeof getEventSlotStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventSlotStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getEventSlotStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventSlotStatus<TData = Awaited<ReturnType<typeof getEventSlotStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Slot Status
+ */
+
+export function useGetEventSlotStatus<TData = Awaited<ReturnType<typeof getEventSlotStatus>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventSlotStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventSlotStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Per event and per category, with one total per currency. No conversion; only approved requests count as approved spend; no payments.
  * @summary Event Spend
  */
@@ -2469,6 +2573,178 @@ export const useGenerateEventChecklist = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getGenerateEventChecklistMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What the checklist agent last suggested that the checklist does not hold yet. Reading adds nothing.
+ * @summary Event Checklist Suggestions
+ */
+export const getEventChecklistSuggestionsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist/suggestions`
+}
+
+export const eventChecklistSuggestions = async (eventId: string, options?: RequestInit): Promise<ChecklistSuggestions> => {
+  
+  return apiFetch<ChecklistSuggestions>(getEventChecklistSuggestionsUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventChecklistSuggestionsQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/checklist/suggestions`
+    ] as const;
+    }
+
+    
+export const getEventChecklistSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventChecklistSuggestionsQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventChecklistSuggestions>>> = ({ signal }) => eventChecklistSuggestions(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventChecklistSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof eventChecklistSuggestions>>>
+export type EventChecklistSuggestionsQueryError = HTTPValidationError
+
+
+export function useEventChecklistSuggestions<TData = Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventChecklistSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof eventChecklistSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventChecklistSuggestions<TData = Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventChecklistSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof eventChecklistSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventChecklistSuggestions<TData = Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Checklist Suggestions
+ */
+
+export function useEventChecklistSuggestions<TData = Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventChecklistSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventChecklistSuggestionsQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Ask the checklist agent for extra items. 409 while its slot is off. It only suggests: nothing is added, changed or closed until a person adds an item.
+ * @summary Tailor Event Checklist
+ */
+export const getTailorEventChecklistUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/checklist/tailor`
+}
+
+export const tailorEventChecklist = async (eventId: string, options?: RequestInit): Promise<ChecklistTailorStarted> => {
+  
+  return apiFetch<ChecklistTailorStarted>(getTailorEventChecklistUrl(eventId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getTailorEventChecklistMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorEventChecklist>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tailorEventChecklist>>, TError,{eventId: string}, TContext> => {
+
+const mutationKey = ['tailorEventChecklist'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tailorEventChecklist>>, {eventId: string}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  tailorEventChecklist(eventId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TailorEventChecklistMutationResult = NonNullable<Awaited<ReturnType<typeof tailorEventChecklist>>>
+    
+    export type TailorEventChecklistMutationError = HTTPValidationError
+
+    /**
+ * @summary Tailor Event Checklist
+ */
+export const useTailorEventChecklist = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorEventChecklist>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tailorEventChecklist>>,
+        TError,
+        {eventId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getTailorEventChecklistMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

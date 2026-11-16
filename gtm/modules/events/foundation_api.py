@@ -5,13 +5,14 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.events import approval_email, approvals, checklist, config, detail, documents, summary
+from gtm.modules.events import approval_email, approvals, checklist, checklist_run, config, detail, documents, slot_status, summary
 from gtm.modules.events import stages as stage_rules
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.schemas import (
     ApprovalAnswer, ApprovalAsk, ApprovalComment, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ItemComment, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
     EventStatusSummary, MemberFunction, PayableView, StatusMove,
 )  # fmt: skip
+from gtm.modules.events.slot_schemas import ChecklistSuggestion, ChecklistSuggestions, ChecklistTailorStarted, SlotStatus
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
@@ -46,6 +47,12 @@ def _config_view(stored: dict) -> EventConfig:
 async def get_event_config(session: DbSession, _actor: CurrentActor) -> EventConfig:
     """The approval order and the task switch (both empty or off until set up)."""
     return _config_view(await config.get(session))
+
+
+@router.get("/slot-status", response_model=list[SlotStatus])
+async def get_event_slot_status(session: DbSession, _actor: CurrentActor) -> list[SlotStatus]:
+    """Which of the seven event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled."""
+    return await slot_status.statuses(session)
 
 
 @router.put("/config", response_model=EventConfig)
@@ -194,6 +201,23 @@ async def generate_event_checklist(event_id: uuid.UUID, session: DbSession, acto
     await checklist.generate(session, await _event(session, event_id), utc_now_naive())
     await session.commit()
     return await _checklist(session, event_id)
+
+
+@router.post("/{event_id}/checklist/tailor", response_model=ChecklistTailorStarted, status_code=status.HTTP_202_ACCEPTED)
+async def tailor_event_checklist(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ChecklistTailorStarted:
+    """Ask the checklist agent for extra items. 409 while its slot is off. It only suggests: nothing is added, changed or closed until a person adds an item."""
+    _may_edit(actor)
+    run = await checklist_run.queue(session, await _event(session, event_id), utc_now_naive(), started_by=actor.user_id)
+    await session.commit()
+    return ChecklistTailorStarted(run_id=run.id)
+
+
+@router.get("/{event_id}/checklist/suggestions", response_model=ChecklistSuggestions)
+async def event_checklist_suggestions(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> ChecklistSuggestions:
+    """What the checklist agent last suggested that the checklist does not hold yet. Reading adds nothing."""
+    await _event(session, event_id)
+    run_status, found, error = await checklist_run.suggestions(session, event_id)
+    return ChecklistSuggestions(status=run_status, items=[ChecklistSuggestion(**s) for s in found], error=error)
 
 
 @router.post("/{event_id}/checklist", response_model=list[ChecklistItemView], status_code=status.HTTP_201_CREATED)

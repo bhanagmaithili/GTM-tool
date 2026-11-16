@@ -33,7 +33,9 @@ vi.mock("@/shared/api/generated/event-logistics/event-logistics", () => ({
   eventGoodsAddGoodiesItem: (...a: unknown[]) => fn("addItem", () => [])(...a),
   eventGoodsChangeGoodiesItem: (...a: unknown[]) => fn("changeItem", () => [])(...a),
   eventGoodsListGoodiesInventory: vi.fn(),
+  eventLogisticsAskForGoodiesSuggestion: vi.fn(), getEventLogisticsGoodiesSuggestionQueryKey: () => ["suggestion"], useEventLogisticsGoodiesSuggestion: () => ({ data: undefined }),
 }));
+vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: [], isError: false }) }));
 
 const base = (fields: object = {}) => ({
   can_edit: true,

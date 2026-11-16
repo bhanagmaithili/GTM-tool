@@ -12903,7 +12903,8 @@
                   "done",
                   "covered_by_package",
                   "to_buy",
-                  "to_ship"
+                  "to_ship",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -13149,6 +13150,104 @@
           "required"
         ],
         "title": "ChecklistItemView",
+        "type": "object"
+      },
+      "ChecklistSuggestion": {
+        "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "owner_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Function"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "stage",
+          "title"
+        ],
+        "title": "ChecklistSuggestion",
+        "type": "object"
+      },
+      "ChecklistSuggestions": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChecklistSuggestion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "status": {
+            "description": "The last tailoring run: none, queued, running, succeeded or failed.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ChecklistSuggestions",
+        "type": "object"
+      },
+      "ChecklistTailorStarted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "ChecklistTailorStarted",
         "type": "object"
       },
       "CitedApproach": {
@@ -27614,6 +27713,18 @@
             "title": "Event Id",
             "type": "string"
           },
+          "parts_done": {
+            "default": 0,
+            "description": "While running: how many parts of the scoring are finished.",
+            "title": "Parts Done",
+            "type": "integer"
+          },
+          "parts_total": {
+            "default": 0,
+            "description": "While running: how many parts the scoring has.",
+            "title": "Parts Total",
+            "type": "integer"
+          },
           "recommendation": {
             "anyOf": [
               {
@@ -27624,6 +27735,35 @@
               }
             ],
             "title": "Recommendation"
+          },
+          "run_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Error"
+          },
+          "run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last scoring run's status.",
+            "title": "Run Status"
+          },
+          "running": {
+            "default": false,
+            "description": "A scoring run is in line or going. Big events are scored 50 participants at a time.",
+            "title": "Running",
+            "type": "boolean"
           },
           "scored": {
             "title": "Scored",
@@ -65927,6 +66067,37 @@
         "title": "SlotRunStarted",
         "type": "object"
       },
+      "SlotStatus": {
+        "properties": {
+          "ready": {
+            "description": "The slot is on and has an agent ID, so its button can run.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the button is disabled, when it is.",
+            "title": "Reason"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "ready"
+        ],
+        "title": "SlotStatus",
+        "type": "object"
+      },
       "SnapshotConfirm": {
         "properties": {
           "note": {
@@ -90054,6 +90225,32 @@
         ]
       }
     },
+    "/api/v2/events/slot-status": {
+      "get": {
+        "description": "Which of the seven event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled.",
+        "operationId": "get_event_slot_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SlotStatus"
+                  },
+                  "title": "Response Get Event Slot Status",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Event Slot Status",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v2/events/spend": {
       "get": {
         "description": "Per event and per category, with one total per currency. No conversion; only approved requests count as approved spend; no payments.",
@@ -91731,6 +91928,94 @@
           }
         },
         "summary": "Generate Event Checklist",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/checklist/suggestions": {
+      "get": {
+        "description": "What the checklist agent last suggested that the checklist does not hold yet. Reading adds nothing.",
+        "operationId": "event_checklist_suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Checklist Suggestions",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/checklist/tailor": {
+      "post": {
+        "description": "Ask the checklist agent for extra items. 409 while its slot is off. It only suggests: nothing is added, changed or closed until a person adds an item.",
+        "operationId": "tailor_event_checklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistTailorStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tailor Event Checklist",
         "tags": [
           "events"
         ]

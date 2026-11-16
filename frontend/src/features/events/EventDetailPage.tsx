@@ -3,7 +3,9 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
+import { useGetEventFit } from "@/shared/api/generated/event-accounts/event-accounts";
 import { getEventDetailQueryKey, moveEventStatus, useEventDetail } from "@/shared/api/generated/events/events";
+import { useBriefPackDrafts } from "@/shared/api/generated/events-during/events-during";
 import type { EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDay } from "@/shared/lib/format";
@@ -13,7 +15,9 @@ import { EventTasks } from "./EventTasks";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
-import { FitSummary, fitFigureCount } from "./FitSummary";
+import { BriefPackSection } from "./BriefPackSection";
+import { FitSection } from "./FitSection";
+import { fitFigureCount } from "./FitSummary";
 import { ProgressPanel, progressDone } from "./ProgressPanel";
 import { plural, SectionStack, type StackSection } from "./SectionStack";
 import { DocumentsPanel } from "./DocumentsPanel";
@@ -33,6 +37,8 @@ export default function EventDetailPage() {
   const [params, setParams] = useSearchParams();
   const mayCapture = useCan("work_event_leads");
   const [editing, setEditing] = useState(false);
+  const fit = useGetEventFit(id);
+  const drafts = useBriefPackDrafts(id, { query: { enabled: mayCapture } });
   if (query.isLoading) return <Page><Skeleton className="h-96" /></Page>;
   if (query.error || !query.data) return <Page><ErrorState title="This event didn't load" /></Page>;
   const detail = query.data;
@@ -56,11 +62,12 @@ export default function EventDetailPage() {
   const itemsDone = items.filter((i) => i.status === "done" || i.status === "not_needed").length;
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
   const sections: StackSection[] = [
-    { id: "fit", title: "Fit summary", tour: "event-fit", count: fitFigureCount(detail.fit_summary) ? plural(fitFigureCount(detail.fit_summary), "figure") : "Not built yet", render: () => <FitSummary summary={detail.fit_summary} /> },
+    { id: "fit", title: "Fit summary", tour: "event-fit", count: fitFigureCount(fit.data?.summary) ? plural(fitFigureCount(fit.data?.summary), "figure") : "Not built yet", render: () => <FitSection eventId={id} /> },
     ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} /> }] : []),
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
     { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} /></div> },
+    ...(mayCapture ? [{ id: "brief", title: "Brief packs", tour: "event-brief-packs", count: drafts.data ? plural(drafts.data.length, "draft") : undefined, render: () => <BriefPackSection eventId={id} /> }] : []),
     { id: "tasks", title: "Tasks", tour: "event-tasks", render: () => <EventTasks eventId={id} name={event.name} canEdit={detail.can_edit} /> },
   ];
   return (

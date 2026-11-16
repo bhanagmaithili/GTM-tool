@@ -2,11 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
-  eventGoodsAddGoodiesItem, eventGoodsChangeGoodiesItem, eventGoodsListGoodiesInventory, getEventGoodsListGoodiesInventoryQueryKey, eventLogisticsAddShipment,
+  eventGoodsAddGoodiesItem, eventGoodsChangeGoodiesItem, eventGoodsListGoodiesInventory, getEventGoodsListGoodiesInventoryQueryKey, eventLogisticsAddShipment, eventLogisticsAskForGoodiesSuggestion, getEventLogisticsGoodiesSuggestionQueryKey, useEventLogisticsGoodiesSuggestion,
   eventLogisticsAllocateGoodies, eventLogisticsChangeAllocation, eventLogisticsChangeShipment, eventLogisticsRemoveAllocation, eventLogisticsRemoveShipment,
   useEventGoodsListGoodiesInventory,
 } from "@/shared/api/generated/event-logistics/event-logistics";
 import { Badge, Button, EmptyState, Field, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { SlotButton } from "../SlotRun";
+import { suggestionText } from "../suggestionText";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { OwnerDue } from "./OwnerDue";
 import { Panel, StatusOptions } from "./Section";
@@ -54,6 +56,29 @@ export function GoodiesInventory({ canEdit }: { canEdit: boolean }) {
   );
 }
 
+/** What the goodies agent last suggested to take, with the button that asks it. A suggestion only: nothing is allocated from it. */
+function GoodiesSuggestion({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const { data } = useEventLogisticsGoodiesSuggestion(eventId, { query: { refetchInterval: (query) => (["queued", "running"].includes(query.state.data?.status ?? "") ? 6000 : false) } });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getEventLogisticsGoodiesSuggestionQueryKey(eventId) });
+  const rows = [...(data?.items ?? []), ...(data?.premium_gifts ?? [])] as Record<string, unknown>[];
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-tour="event-goodies-suggest">
+      <SlotButton slot="events.goodies_qty" run={() => eventLogisticsAskForGoodiesSuggestion(eventId)} refresh={refresh} disabled={data?.status === "queued" || data?.status === "running"} note="Asked. Suggested quantities show below when ready.">Suggest quantities</SlotButton>
+      {data?.status === "failed" && data.error ? <p role="alert" className="min-w-0 text-sm break-words text-danger">The last suggestion failed: {data.error}</p> : null}
+      {rows.length ? (
+        <div className="min-w-0 rounded-md border border-line bg-surface-overlay p-3">
+          <h4 className="text-sm font-medium text-fg">Suggested by the agent ({rows.length})</h4>
+          <p className="text-xs text-fg-muted">For reference only: nothing is allocated from it. Allocate below.</p>
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+            {rows.map((one, index) => { const line = suggestionText(one); return <li key={index} className="min-w-0 break-words"><span className="font-medium text-fg">{line.name}</span>{line.detail ? <span className="block text-xs text-fg-muted">{line.detail}</span> : null}</li>; })}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Goodies({ eventId }: { eventId: string }) {
   const { data, busy, change } = useLogistics(eventId);
   const stock = useEventGoodsListGoodiesInventory().data ?? [];
@@ -63,6 +88,7 @@ export function Goodies({ eventId }: { eventId: string }) {
   if (!data) return null;
   return (
     <Panel title="Goodies for this event" tour="event-goodies">
+        {data.can_edit ? <GoodiesSuggestion eventId={eventId} /> : null}
         {data.goodies.length ? (
           <ul className="divide-y divide-line-subtle text-sm">
             {data.goodies.map((g) => (

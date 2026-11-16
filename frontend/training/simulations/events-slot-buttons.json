@@ -1,0 +1,55 @@
+{
+  "id": "events-slot-buttons",
+  "title": "Agent buttons and Not needed on an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-slot-buttons"
+  ],
+  "release": "v5.58-evslotbtns",
+  "version": "v5.58-evslotbtns",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Each of an event's agents has a button. It stays off with 'Agent not set up' until an admin sets the agent up, and an answer only shows as a suggestion or a draft. A checklist row that is not needed is marked Not needed, never deleted.",
+  "learned": [
+    "Where each agent button is and why it can be off",
+    "That an agent's answer only suggests, and you decide",
+    "Marking a checklist row Not needed instead of deleting it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-fit",
+      "text": "On the Overview, the Fit summary has a Run fit score button. If it is off, the note beside it says Agent not set up: an admin turns the agent on first. A big event is scored 50 companies at a time and the parts merge into this one summary. It changes no account and no owner.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-checklist",
+      "text": "The Checklist has Tailor with agent. It only suggests extra rows, shown under the checklist, and a row is added only when you press Add to checklist. Rows can't be deleted.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-checklist",
+      "text": "For a row this event doesn't need, press Not needed on it. It counts as done, its task closes, and you can reopen it from the status list. That is how you take a row off: there is no delete.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-tab-accounts",
+      "text": "Accounts has Rank companies not going and, under Passes, Suggest who gets a pass. Logistics has Suggest quantities for goodies, Overview has Make brief pack, and At the event has Run debrief. Each answer shows as a suggestion or a draft for you to act on; nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
