@@ -12,6 +12,8 @@ leaves out, or an answer or confidence it doesn't know, is unsure. Company names
 Never asked and never accepted, whatever the agent says: a personal or free mail domain, one of ours, and a domain that belongs to another account.
 A domain two or more of the account's contacts already use is known with no call (unless it is another account's). A person always wins: a row someone removed is never asked or
 accepted again, and this code writes only its own table, so a rep's decision, a check's verdict, a bounce and every hold stay as they are.
+The web look is a backup only (Rakesh, 16 Nov 2026): a pair the first agent itself calls unsure goes once to a second agent that may search the web
+(slot ``email.domain_fit_web``, seeded OFF; prospect_runs/domain_fit_web.py), with the same payload, answers and accept rule.
 Nothing here runs in a read: screens read ``lookup`` (two reads), and the tick's ``plan`` does the asking. With the switch off, ``lookup`` is empty.
 """
 from __future__ import annotations
@@ -41,6 +43,9 @@ from gtm.platform.config import get_settings
 from gtm.platform.domains import PERSONAL_MAIL, is_ours
 
 SLOT = "email.domain_fit"
+WEB_SLOT = "email.domain_fit_web"  # the backup: asked only about pairs the first agent called unsure
+SLOTS = (SLOT, WEB_SLOT)
+REASONING, WEB = "reasoning", "web"
 RUN_TYPE = "domain_fit"
 SWITCH = "email_domain_ai_check"
 BATCH = 20
@@ -109,6 +114,11 @@ def accepts(row: AcceptedEmailDomainRecord) -> bool:
 
 def in_flight(row: AcceptedEmailDomainRecord) -> bool:
     return row.asked_at is not None and (row.answered_at is None or row.answered_at < row.asked_at)
+
+
+def wants_web(row: AcceptedEmailDomainRecord) -> bool:
+    """The first agent answered, and its answer was unsure: the one case the web backup is for. Once per answer, and never a removed pair."""
+    return row.removed_at is None and row.asked_at is not None and not in_flight(row) and row.verdict == UNSURE and row.confidence is not None and row.web_asked_at is None and not never(row.domain)
 
 
 def due(row: AcceptedEmailDomainRecord | None, now: datetime, current_hash: str) -> bool:
@@ -199,8 +209,8 @@ async def lookup(session: AsyncSession, company_ids: Iterable[uuid.UUID | None])
 
 
 async def asked_since(session: AsyncSession, since: datetime) -> int:
-    """Studio runs write no usage rows, so the cap counts the pairs asked."""
-    return await session.scalar(select(func.count()).select_from(_d).where(_d.asked_at >= since)) or 0
+    """Studio runs write no usage rows, so the cap counts the pairs asked. The web backup's asks have their own, smaller cap."""
+    return await session.scalar(select(func.count()).select_from(_d).where(_d.asked_at >= since, _d.web_asked_at.is_(None))) or 0
 
 
 async def _to_ask(session: AsyncSession, now: datetime) -> list[tuple[Any, str, AcceptedEmailDomainRecord | None]]:
@@ -235,7 +245,7 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         if row is None:
             row = AcceptedEmailDomainRecord(id=uuid.uuid4(), company_id=company.id, domain=domain)
             session.add(row)
-        row.asked_at, row.run_id, row.domains_hash = now, run_id, domains_hash(company.domain, company.additional_domains)
+        row.asked_at, row.run_id, row.domains_hash, row.web_asked_at = now, run_id, domains_hash(company.domain, company.additional_domains), None
         ids.append(str(row.id))
     session.add(StudioRunRecord(
         id=run_id, job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={"pairs": len(ids)}, skipped=[],
@@ -279,6 +289,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         if verdict == PLAUSIBLE and (never(row.domain) or belongs_elsewhere(row.domain, row.company_id, owned)):
             verdict, relation, reason = NOT_PLAUSIBLE, "none", PERSONAL if never(row.domain) else OTHER_ACCOUNT
         row.verdict, row.confidence, row.reason, row.relation, row.answered_at = verdict, confidence, reason, relation, now
+        row.source = None if confidence is None else WEB if run.job_slot == WEB_SLOT and str((answers.get(str(row.id)) or {}).get("source") or "").strip().lower() == WEB else REASONING
         accepted += accepts(row)
     run.ingested_at = run.ingested_at or now
     run.counts = {**(run.counts or {}), "answered": len(answers), "accepted": accepted, "flagged": len(rows) - accepted}
@@ -288,7 +299,7 @@ async def note_failure(session: AsyncSession, run: StudioRunRecord, now: datetim
     """Nothing's coming: each pair still out is unsure, so its people stay flagged as today and a paid check isn't held back for them."""
     for row in await _asked(session, run, lock=True):
         if row.run_id == run.id and in_flight(row):
-            row.verdict, row.confidence, row.reason, row.relation, row.answered_at = UNSURE, None, None, None, now
+            row.verdict, row.confidence, row.reason, row.relation, row.source, row.answered_at = UNSURE, None, None, None, None, now
 
 
 async def waiting(session: AsyncSession, people: Iterable[tuple[Any, Any]], now: datetime) -> set[uuid.UUID]:
@@ -306,7 +317,9 @@ async def waiting(session: AsyncSession, people: Iterable[tuple[Any, Any]], now:
     if not flagged:
         return set()
     rows, owned = await _rows(session, {account.id for account, _ in flagged.values()}), await owners(session)
+    backup = await session.get(StudioJobSlotRecord, WEB_SLOT)
+    web = backup is not None and backup.ready
     return {
         contact_id for contact_id, (account, found) in flagged.items()
-        if not belongs_elsewhere(found, account.id, owned) and ((row := rows.get((account.id, found))) is None or in_flight(row) or due(row, now, domains_hash(account.domain, account.additional_domains)))
+        if not belongs_elsewhere(found, account.id, owned) and ((row := rows.get((account.id, found))) is None or in_flight(row) or (web and wants_web(row)) or due(row, now, domains_hash(account.domain, account.additional_domains)))
     }  # fmt: skip
