@@ -12,6 +12,7 @@ import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { HoursFields } from "./HoursFields";
 import { LeadAutomationCard } from "./LeadAutomationCard";
+import { LeadSequenceRulesCard } from "./LeadSequenceRulesCard";
 import { RoutingMembers } from "./RoutingMembers";
 
 const settingsOf = (view: RoutingView): RoutingSettings => ({
@@ -182,6 +183,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
         </SettingRow>
       </SettingsCard>
       <LeadAutomationCard />
+      <LeadSequenceRulesCard />
       {view.updated_by ? <p className="px-1 text-xs text-fg-subtle">Last changed by {view.updated_by.name}.</p> : null}
     </div>
   );

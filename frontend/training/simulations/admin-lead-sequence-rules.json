@@ -1,0 +1,36 @@
+{
+  "id": "admin-lead-sequence-rules",
+  "title": "Pick a sequence for each lead type",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings, Lead routing has a new card where you choose which Review and send sequence a marketing lead joins, for each lead type. It replaces the one-time settings call.",
+  "learned": [
+    "Where the sequence for each lead type is chosen",
+    "Why a draft sequence enrols nobody"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings, Lead routing, Marketing sequences by lead type: for Demo request, Contact sales, Content download and Event, pick the sequence and press Save sequences. Only Review and send sequences are listed, so every step lands in the SDR's Review as a draft and nothing sends by itself.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A sequence marked Draft can be saved but enrols nobody until it is published, and nothing starts until the Start marketing sequences switch above is on. Partnership leads stay held. Rules narrower than a lead type are kept as they are and checked first.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R21"
+  ],
+  "release": "v5.42-leadrules",
+  "version": "v5.42-leadrules",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}
