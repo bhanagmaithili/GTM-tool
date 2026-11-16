@@ -89,7 +89,9 @@ async def test_not_needed_closes_the_item_and_its_task_counts_as_done_and_is_nev
     assert out.status_code == 200
     row = next(r for r in out.json() if r["id"] == str(item.id))
     assert (row["status"], row["bucket"]) == ("not_needed", "done") and row["done_at"] is not None
-    assert (await db_session.execute(select(task_table.c.status).where(task_table.c.system_key == key))).scalar() == "completed"
+    # A task the item itself closed gives up its key (":closed"), so look under both.
+    closed = select(task_table.c.status).where(task_table.c.system_key.in_([key, key + checklist.CLOSED_BY_ITEM]))
+    assert (await db_session.execute(closed)).scalar() == "completed"
     assert len(out.json()) == total  # the row stays: there is no delete
     assert (await api.delete(f"{V2}/{event.id}/checklist/{item.id}", headers=head)).status_code == 405
     reopened = await api.patch(f"{V2}/{event.id}/checklist/{item.id}", json={"status": "pending"}, headers=head)
