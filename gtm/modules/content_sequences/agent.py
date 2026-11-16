@@ -224,8 +224,7 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
         said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"Its own check: {draft['check']}. " if draft["check"] else "") + ("Waiting for its approver." if waiting else "Pick who approves it, then send it for review.")
         session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
-        if number == 1:
-            checker.apply(piece, checked, now)
+        checker.apply(piece, checked if number == 1 else None, now, replaced=True)  # the check is about the first draft; a replaced body never keeps an older verdict
     if notes:
         run.notes = f"{run.notes}\n\n" if run.notes else ""
         run.notes += f"Research notes (agent): {notes}"

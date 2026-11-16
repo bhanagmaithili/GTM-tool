@@ -62,8 +62,10 @@ def parse(found: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"verdict": verdict, "issues": issues, "raw": _raw(part)}
 
 
-def apply(piece: Piece, checked: dict[str, Any] | None, now: datetime) -> None:
-    """Keep the check on the piece; nothing changes when the answer had none."""
+def apply(piece: Piece, checked: dict[str, Any] | None, now: datetime, *, replaced: bool = False) -> None:
+    """Keep the check on the piece; nothing changes when the answer had none, unless the body was replaced: a verdict about the old text must not stay on the new one."""
     if not checked:
+        if replaced:
+            piece.check_verdict, piece.check_issues, piece.check_raw, piece.check_at = None, [], None, None
         return
     piece.check_verdict, piece.check_issues, piece.check_raw, piece.check_at = checked["verdict"], checked["issues"], checked["raw"], now
