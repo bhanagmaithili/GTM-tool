@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import edit, items as items_mod, trail
+from gtm.modules.marketing_plan import campaigns, edit, items as items_mod, trail
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.platform.types import utc_now_naive
 from gtm.platform.errors import NotFound, Unprocessable
@@ -32,7 +32,8 @@ async def add_item(session: AsyncSession, motion: MotionRecord, actor_id: uuid.U
     task_id = await items_mod.create(
         session, program=motion.program_value or motion.key, by=actor_id, title=title, channel=body.channel, owner_id=body.owner_id, approver_id=body.approver_id,
         due_at=body.due_at, done_when=(body.done_when or "").strip() or None, recurrence=body.recurrence, item_type=body.item_type,
-        extra={"source": body.source if body.source != "person" else None, "source_ref": (body.source_ref or "").strip() or None, "plan_status": body.status if body.status != "todo" else None})
+        extra={"source": body.source if body.source != "person" else None, "source_ref": (body.source_ref or "").strip() or None, "plan_status": body.status if body.status != "todo" else None,
+               "campaign_ref": await campaigns.check(session, body.campaign_ref) if body.item_type == "campaign" else None})
     if body.item_type == "content":
         await _file_for_review(session, motion, task_id, actor_id, body, title)
     trail.created(session, by=actor_id, motion_id=motion.id, kind="item", record_id=task_id, name=title)
@@ -69,11 +70,13 @@ async def mark_posted(session: AsyncSession, motion: MotionRecord, task_id: uuid
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise Unprocessable("Give the address where it was posted (starting with http:// or https://).")
     payload = await items_mod.payload_of(session, task_id)
+    piece = await session.scalar(select(ContentPieceRecord).where(ContentPieceRecord.id == uuid.UUID(payload["piece_id"]))) if payload.get("piece_id") else None
+    if piece is not None and piece.status not in ("approved", "posted"):
+        raise Unprocessable("This item's draft isn't approved yet. Approve it in Review and send first, then mark it as posted.")
     await items_mod.complete(session, task_id)
     await items_mod.merge_payload(session, task_id, {"published_link": link, "plan_status": None})
-    if payload.get("piece_id"):
-        piece = await session.scalar(select(ContentPieceRecord).where(ContentPieceRecord.id == uuid.UUID(payload["piece_id"])))
-        if piece is not None and not piece.posted_url:
+    if piece is not None:
+        if not piece.posted_url:
             piece.posted_url, piece.posted_at = link, utc_now_naive()
     trail.changes(session, by=actor_id, motion_id=motion.id, kind="item", record_id=task_id, action="posted", diffs={"published_link": (None, link), "status": ("open", "done")})
     trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Marked \"{now['title']}\" as posted: {link}")
@@ -91,6 +94,7 @@ async def change_item(session: AsyncSession, motion: MotionRecord, task_id: uuid
     await edit.require_users(session, sent.get("owner_id"), sent.get("approver_id"))
     await _channel_ok(session, motion, sent.get("channel"))
     status = sent.pop("status", None) if "status" in sent else None
+    link = sent.pop("campaign_ref", False) if "campaign_ref" in sent else False
     diffs = {k: (now[k], v) for k, v in sent.items()}
     owner_changed = "owner_id" in sent and sent["owner_id"] != now["owner_id"]
     due_changed = "due_at" in sent and (sent["due_at"].replace(tzinfo=None) if sent["due_at"] else None) != now["due_at"]
@@ -98,6 +102,11 @@ async def change_item(session: AsyncSession, motion: MotionRecord, task_id: uuid
         diffs["owner_id"] = (await edit.name_of(session, now["owner_id"]), await edit.name_of(session, sent["owner_id"]))
     if sent:
         await items_mod.change(session, task_id, sent)
+    if link is not False:
+        before = (await items_mod.payload_of(session, task_id)).get("campaign_ref")
+        after = await campaigns.check(session, link)
+        await items_mod.merge_payload(session, task_id, {"campaign_ref": after})
+        diffs["campaign_ref"] = (before, after)
     if status is not None:
         before = (await items_mod.payload_of(session, task_id)).get("plan_status") or "todo"
         await items_mod.merge_payload(session, task_id, {"plan_status": status if status != "todo" else None})

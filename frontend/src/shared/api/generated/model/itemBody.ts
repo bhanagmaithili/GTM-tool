@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ItemBodyApproverId } from './itemBodyApproverId';
+import type { ItemBodyCampaignRef } from './itemBodyCampaignRef';
 import type { ItemBodyChannel } from './itemBodyChannel';
 import type { ItemBodyDoneWhen } from './itemBodyDoneWhen';
 import type { ItemBodyDueAt } from './itemBodyDueAt';
@@ -17,6 +18,8 @@ import type { ItemBodyStatus } from './itemBodyStatus';
 
 export interface ItemBody {
   approver_id?: ItemBodyApproverId;
+  /** Optional, Campaign items only: sequence:<id> or content_sequence:<id>. Read-only link; nothing is written to the campaign. */
+  campaign_ref?: ItemBodyCampaignRef;
   channel?: ItemBodyChannel;
   done_when?: ItemBodyDoneWhen;
   due_at?: ItemBodyDueAt;

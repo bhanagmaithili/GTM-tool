@@ -40,6 +40,8 @@ class PlanItemRow(BaseModel):
     source: str = "person"
     source_ref: str | None = None
     published_link: str | None = None
+    campaign_ref: str | None = Field(None, description="The outreach campaign or marketing run a Campaign item points at (read-only link).")
+    campaign_name: str | None = None
     done_at: UtcDatetime | None = None
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
 

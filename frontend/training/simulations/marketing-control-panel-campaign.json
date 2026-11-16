@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-campaign",
+  "title": "Link a Campaign item to its campaign",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.72-ctrlcamp",
+  "version": "v5.72-ctrlcamp",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Link a Campaign action item to an outreach campaign or marketing run, read-only.",
+  "learned": [
+    "How a Campaign item points at its campaign"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "In Edit plan, Add action item, pick the type Campaign and choose a Linked campaign. It only points at the outreach campaign or marketing run; nothing changes there. Mark as posted on a Content item waits for its draft to be approved in Review and send.",
+      "action": "next"
+    }
+  ]
+}

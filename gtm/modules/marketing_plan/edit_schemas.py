@@ -80,6 +80,7 @@ class ItemBody(BaseModel):
     source: ItemSource = "person"
     source_ref: str | None = Field(None, max_length=200, description="What made it: the audit finding, the sequence run or the checklist row.")
     status: ItemStatus = "todo"
+    campaign_ref: str | None = Field(None, max_length=80, description="Optional, Campaign items only: sequence:<id> or content_sequence:<id>. Read-only link; nothing is written to the campaign.")
 
 
 class ItemChange(BaseModel):
@@ -93,6 +94,14 @@ class ItemChange(BaseModel):
     done_when: str | None = Field(None, max_length=2000)
     recurrence: Literal["weekly", "monthly"] | None = None
     status: ItemStatus | None = None
+    campaign_ref: str | None = Field(None, max_length=80)
+
+
+class CampaignChoice(BaseModel):
+    ref: str
+    kind: str
+    kind_label: str
+    name: str
 
 
 class PlanItemPosted(BaseModel):

@@ -6,10 +6,10 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.marketing_plan import edit, edit_items, service
+from gtm.modules.marketing_plan import campaigns, edit, edit_items, service
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.edit_schemas import (
-    ChannelBody, ChannelChange, ChannelState, ChannelStateResult, ItemBody, ItemChange, PlanItemPosted, MotionChange, PlanItemResult, PlanLogEntry, PlanTrailEntry, VerdictBody,
+    ChannelBody, ChannelChange, ChannelState, ChannelStateResult, ItemBody, CampaignChoice, ItemChange, PlanItemPosted, MotionChange, PlanItemResult, PlanLogEntry, PlanTrailEntry, VerdictBody,
 )
 from gtm.modules.marketing_plan.models import ChannelRecord, LogRecord, MotionRecord, TrailRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanMotionHeader
@@ -94,6 +94,12 @@ async def control_change_item(key: str, item_id: uuid.UUID, body: ItemChange, se
     await edit_items.change_item(session, motion, item_id, actor.user_id, body.model_dump(exclude_unset=True))
     await session.commit()
     return PlanItemResult(item=next(i for i in (await _page(session, key)).items if i.id == item_id))
+
+
+@router.get("/campaigns")
+async def control_campaign_choices(session: DbSession, actor: MarketingAdmin) -> list[CampaignChoice]:
+    """Outreach campaigns and marketing runs a Campaign item can point at. Read-only."""
+    return [CampaignChoice(**c) for c in await campaigns.options(session)]
 
 
 @router.post("/motions/{key}/items/{item_id}/posted", response_model=PlanItemResult)

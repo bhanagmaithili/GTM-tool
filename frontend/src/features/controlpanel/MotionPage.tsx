@@ -86,7 +86,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   };
   const items = owner === "all" ? page.items : page.items.filter((i) => i.owner?.id === owner);
   const itemCols: Col<PlanItemRow>[] = [
-    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
+    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.campaign_name ? <span className="block text-xs font-normal text-fg-muted">Linked: {i.campaign_name}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
     { head: "Owner", cell: (i) => i.owner?.name ?? "—" },
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
