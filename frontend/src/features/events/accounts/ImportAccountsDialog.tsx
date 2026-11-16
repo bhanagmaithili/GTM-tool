@@ -6,6 +6,7 @@ import { commitEventAccountImport, getListEventAccountsQueryKey, previewEventAcc
 import { isApiError } from "@/shared/api/http";
 import { Badge, Button, Dialog, Field, Spinner, Switch, Textarea, toast } from "@/shared/ui";
 
+import { matchLabel } from "./format";
 import { GROUPS, GROUP_LABEL, GROUP_TONE } from "./labels";
 
 /**
@@ -80,7 +81,13 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
       }
     >
       <div className="flex flex-col gap-3">
-        <input type="file" accept=".csv,.tsv,.txt" aria-label="Choose a file" onChange={(event) => void readFile(event.target.files?.[0])} className="text-sm" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-line bg-surface px-3 text-sm font-medium text-fg shadow-card hover:bg-surface-hover focus-within:ring-3 focus-within:ring-ring-soft">
+            <input type="file" accept=".csv,.tsv,.txt" aria-label="Choose a file" onChange={(event) => void readFile(event.target.files?.[0])} className="sr-only" />
+            Choose a file
+          </label>
+          <span className="min-w-0 text-sm break-words text-fg-muted">{filename ?? "No file chosen"}</span>
+        </div>
         <Field label="Or paste the list" hint="First row: Company, Domain (and optionally Role).">
           <Textarea rows={5} value={csv} placeholder={"Company,Domain\nAcme,acme.com"} onChange={(event) => { setCsv(event.target.value); setPreview(null); }} />
         </Field>
@@ -88,15 +95,30 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
           <Textarea rows={3} value={dnc} onChange={(event) => { setDnc(event.target.value); setPreview(null); }} />
         </Field>
         <span className="flex items-center gap-2 text-sm text-fg">
-          <Switch checked={notAttending} label="They aren't going" onChange={(next) => { setNotAttending(next); setPreview(null); }} />
+          <Switch checked={notAttending} label="These should be there but aren't (past attendees)" onChange={(next) => { setNotAttending(next); setPreview(null); }} />
           These should be there but aren't (past attendees)
         </span>
         {busy && !preview ? <Spinner /> : null}
         {preview ? (
           <div className="flex flex-col gap-2" data-tour="event-import-result">
-            <p className="text-sm text-fg">
-              {preview.matched} matched to an existing account, {preview.unmatched} not in the CRM yet ({preview.suggested} with a suggestion), {preview.already_on_event} already on this list, {preview.repeats} repeated, {preview.empty} empty, {preview.excluded_do_not_contact} left out by the do-not-contact list. {preview.unowned} would have no owner. No account is created. {preview.will_go_to_review ?? preview.will_add} would be sent to review: none joins the event's list until an approver adds it.
-            </p>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-3" data-tour="event-import-counts">
+              {([
+                ["Matched to an existing account", preview.matched],
+                ["Not in the CRM yet", preview.unmatched],
+                ["With a suggestion", preview.suggested],
+                ["Already on this list", preview.already_on_event],
+                ["Repeated", preview.repeats],
+                ["Empty", preview.empty],
+                ["Left out: do not contact", preview.excluded_do_not_contact],
+                ["Would have no owner", preview.unowned],
+              ] as [string, number | undefined][]).map(([label, value]) => (
+                <div key={label} className="flex min-w-0 flex-col rounded-md bg-surface-overlay px-2 py-1">
+                  <dt className="text-xs break-words text-fg-muted">{label}</dt>
+                  <dd className="font-medium text-fg tabular-nums">{value ?? 0}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-fg-muted">No account is created.</p>
             <div className="flex flex-wrap gap-1">
               {GROUPS.filter((group) => preview.by_group[group]).map((group) => (
                 <Badge key={group} tone={GROUP_TONE[group]}>
@@ -104,21 +126,25 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
                 </Badge>
               ))}
             </div>
-            <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-md border border-line text-sm">
+            <ul className="divide-y divide-line rounded-md border border-line text-sm">
               {preview.lines.map((line) => (
-                <li key={line.row} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
-                  <span className="w-6 text-fg-subtle">{line.row}</span>
-                  <span className="min-w-0 flex-1 truncate">{line.account_name ?? (line.company || line.domain)}</span>
-                  {line.outcome === "suggest" && line.suggested_id ? (
-                    <label className="flex items-center gap-1 text-xs text-fg-muted">
-                      <input type="checkbox" checked={links[String(line.row)] === line.suggested_id} onChange={(event) => { setLinks({ ...links, [String(line.row)]: event.target.checked ? line.suggested_id! : null }); setPreview(null); }} />
-                      Same as {line.suggested_name}
-                    </label>
-                  ) : (
-                    <span className="text-xs text-fg-muted">{line.note ?? (line.outcome === "match" ? `Matched by ${line.match_kind}` : "Not in the CRM")}</span>
-                  )}
-                  {line.group ? <Badge tone={GROUP_TONE[line.group]}>{GROUP_LABEL[line.group]}</Badge> : null}
-                  <span className="w-28 truncate text-xs text-fg-muted">{line.ae?.name ?? line.sdr?.name ?? "No owner"}</span>
+                <li key={line.row} className="flex flex-col gap-1 px-3 py-2">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 text-xs text-fg-subtle tabular-nums">{line.row}</span>
+                    <span className="min-w-0 font-medium break-words text-fg">{line.account_name ?? (line.company || line.domain)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs text-fg-muted">
+                    {line.outcome === "suggest" && line.suggested_id ? (
+                      <label className="flex items-start gap-1.5 break-words">
+                        <input type="checkbox" className="mt-0.5" checked={links[String(line.row)] === line.suggested_id} onChange={(event) => { setLinks({ ...links, [String(line.row)]: event.target.checked ? line.suggested_id! : null }); setPreview(null); }} />
+                        <span>{matchLabel("near")}: same as {line.suggested_name}</span>
+                      </label>
+                    ) : (
+                      <span className="break-words">{line.note ?? (line.outcome === "match" ? matchLabel(line.match_kind) : "Not in the CRM")}</span>
+                    )}
+                    {line.group ? <Badge tone={GROUP_TONE[line.group]}>{GROUP_LABEL[line.group]}</Badge> : null}
+                    <span className="break-words">{line.ae?.name ?? line.sdr?.name ?? "No owner"}</span>
+                  </div>
                 </li>
               ))}
             </ul>

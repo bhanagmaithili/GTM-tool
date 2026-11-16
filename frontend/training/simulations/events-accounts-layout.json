@@ -1,0 +1,61 @@
+{
+  "id": "events-accounts-layout",
+  "title": "The Accounts tab on an event",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-accounts-layout"
+  ],
+  "release": "v5.44-evaccounts",
+  "version": "v5.44-evaccounts",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Accounts tab on an event is one column of sections under a jump bar: the event list, To review, Booth schedule and Passes. Each section has a title and a count and can be folded away. Owners show in full, and Booth and Passes fit on a phone.",
+  "learned": [
+    "Jumping to Booth schedule or Passes from the bar at the top",
+    "Folding a section away and opening it again",
+    "Reading an owner's whole name, even one who has left the team"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "section-nav",
+      "text": "The jump bar lists the sections: Event list, To review, Booth schedule and Passes (and Ignored when something is ignored). The number on each is how many it holds. Click a name to go straight there.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-accounts",
+      "text": "On a phone each company is a card with its group, where it stands in the CRM, and its AE and SDR. On a wide screen it is a row. Owners show in full; one who has left the team is marked as no longer on the team.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-booth-section",
+      "text": "Booth schedule now has its own title and count, such as how many meetings still need confirming. Click the header to fold it away or open it again.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "event-passes-section",
+      "text": "Passes has its own title too, with how many of the passes in the package are used. Nothing was removed: every action is still in its section.",
+      "action": "next"
+    }
+  ]
+}

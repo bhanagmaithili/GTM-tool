@@ -1154,6 +1154,41 @@
       "years": [
         2026
       ]
+    },
+    "/api/v2/events/{event_id}/booth": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "can_edit": true,
+      "unconfirmed": 1,
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000a01",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "starts_at": "2026-12-02T10:00:00Z",
+          "ends_at": "2026-12-02T10:30:00Z",
+          "open": true,
+          "confirmed": false,
+          "host": null,
+          "account_id": null,
+          "account_name": null,
+          "meeting_id": null,
+          "meeting_title": null,
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000a02",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "starts_at": "2026-12-02T11:00:00Z",
+          "ends_at": "2026-12-02T11:30:00Z",
+          "open": false,
+          "confirmed": false,
+          "host": null,
+          "account_id": "12000000-0000-4000-8000-000000000801",
+          "account_name": "Northwind",
+          "meeting_id": null,
+          "meeting_title": "Booth meeting with Northwind",
+          "note": null
+        }
+      ]
     }
   },
   "writes": {

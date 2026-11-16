@@ -35,8 +35,8 @@
     {
       "id": "s2",
       "target": "event-review-tab",
-      "text": "Imported companies wait in To review. The number is how many wait for an approver. They are not in the event's list, its counts, the booth schedule or a sequence start yet.",
-      "action": "click"
+      "text": "Imported companies wait in the To review section. The number is how many wait for an approver. They are not in the event's list, its counts, the booth schedule or a sequence start yet.",
+      "action": "next"
     },
     {
       "id": "s3",
