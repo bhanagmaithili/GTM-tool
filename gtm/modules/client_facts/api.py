@@ -15,7 +15,7 @@ from gtm.modules.client_facts.schemas import (
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/client-facts", tags=["client-facts"])
@@ -117,6 +117,8 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
     new = {f: (service.tidy(sent[f]) if isinstance(sent.get(f), str) else sent[f]) if f in sent else old[f] for f in service.FIELDS}
     if new["kind"] is None or new["claim"] is None or new["named"] is None:
         new["kind"], new["claim"], new["named"] = new["kind"] or old["kind"], new["claim"] or old["claim"], old["named"] if new["named"] is None else new["named"]
+    if fact.chain and fact.status == "draft" and new["approver_id"] != old["approver_id"] and not actor.is_admin:
+        raise Conflict("Its approvers are set by the approval steps while it is being approved: it can't be reassigned now.")
     await service.need_user(session, new["approver_id"])
     if new["anonymised_name"] != old["anonymised_name"]:
         await service.need_display_clean(session, Record(account_id=fact.account_id, customer_name=fact.customer_name, anonymised_name=new["anonymised_name"]))
@@ -130,6 +132,9 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
             fact.status, fact.approved_by_id, fact.approved_at = "draft", None, None
             chain.reset(fact)
             service.log(session, fact, actor, "reopened", "What it says changed, so it needs a new approval.")
+        elif fact.status == "draft" and fact.chain and any(old[f] != new[f] for f in service.CONTENT):
+            chain.reset(fact)  # earlier steps approved what it said before: they do not carry over to the new wording
+            service.log(session, fact, actor, "chain_restarted", "What it says changed mid-approval, so the approval steps start again.")
         await session.commit()
     return await service.detail(session, fact)
 

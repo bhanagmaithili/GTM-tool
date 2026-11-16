@@ -57,12 +57,16 @@ def advance(session: AsyncSession, actor: Actor, fact: Fact) -> bool:
         fact.approver_id = uuid.UUID(chain[fact.chain_step]["approver_id"])
         fact.updated_at = utc_now_naive()
         return False
+    if chain:
+        fact.approver_id = None  # the last step's person was only the approver for that step: a later reopen starts its own chain
     fact.chain, fact.chain_step = None, 0
     return True
 
 
 def reset(fact: Fact) -> None:
-    """An approved fact changed and went back to draft: its next approval starts the edit chain from the top."""
+    """The fact changed (an approved one went back to draft, or a draft changed mid-chain): earlier approvals no longer count and its next approval starts the chain from the top."""
+    if fact.chain:
+        fact.approver_id = None  # it came from the chain: prepare() names the first step's person again
     fact.chain, fact.chain_step = None, 0
 
 
