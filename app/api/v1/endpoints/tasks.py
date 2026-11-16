@@ -32,6 +32,7 @@ from app.models.user import User
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.repositories.deal import DealRepository
+from gtm.modules.tasks import flow
 from app.services.deal_stages import get_stage_label_map, stage_display_label
 from app.services.sequences import complete_cadence_step, skip_cadence_step
 from app.services.tasks import (
@@ -617,6 +618,8 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         cadence_close = update_data.pop("status")
     if "status" in update_data:
         _validate_status(update_data["status"])
+        # A Marketing task with an approver is not finished by its owner: it waits for the approver (gtm/modules/tasks/flow.py).
+        update_data["status"] = flow.gate(task, update_data["status"], current_user.id)
         if update_data["status"] in {"completed", "dismissed"} and not task.completed_at:
             task.completed_at = datetime.utcnow()
         elif update_data["status"] == "open":
@@ -629,6 +632,8 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
     for key, value in update_data.items():
         setattr(task, key, value)
     task.updated_at = datetime.utcnow()
+    if update_data.get("status") == "completed":
+        flow.stamp_approval(task, current_user.id, task.updated_at)
     session.add(task)
     # The deal cycle's commitment behind this task stays open on the deal, the day review and the marker until it closes too.
     if task.recommended_action == "deal_commitment" and update_data.get("status") in _COMMITMENT_STATUS:
@@ -644,6 +649,9 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         await session.flush()
         await skip_cadence_step(session, task_id=task.id)
     else:
+        await session.commit()
+    if update_data.get("status") == "completed" and task.recurrence:
+        await flow.spawn_next(session, task.id)  # a repeating Marketing task makes its next one
         await session.commit()
     await session.refresh(task)
     reads = await _build_task_reads(session, [task])

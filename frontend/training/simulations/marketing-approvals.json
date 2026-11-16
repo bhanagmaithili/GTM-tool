@@ -1,0 +1,32 @@
+{
+  "id": "marketing-approvals",
+  "title": "Approvals and repeating tasks",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.41-mktapprove",
+  "version": "v5.41-mktapprove",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/tasks"
+  ],
+  "summary": "A task with an approver waits for them; a repeating task makes its next one.",
+  "learned": [
+    "What Needs approval means",
+    "How a repeating task carries on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-my-day",
+      "text": "My day now shows your next five tasks and how many are waiting for your approval. When you finish a task that has an approver, it moves to Needs approval; they approve it or send it back with a note. A weekly or monthly task makes its next one when it is approved.",
+      "action": "next"
+    }
+  ]
+}

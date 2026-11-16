@@ -24,12 +24,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApprovalSettings,
+  ApprovalSettingsChange,
   GetTaskQueueParams,
   HTTPValidationError,
   ListRecordTasksParams,
   MarketingTaskChange,
   MarketingTaskCreate,
   ProgramOption,
+  SendBack,
   TaskDetail,
   TaskItem,
   TaskQueue
@@ -223,6 +226,179 @@ export const useCreateMarketingTask = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Who the form offers as the approver.
+ * @summary Get Approval Settings
+ */
+export const getGetApprovalSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/tasks/marketing/settings`
+}
+
+export const getApprovalSettings = async ( options?: RequestInit): Promise<ApprovalSettings> => {
+  
+  return apiFetch<ApprovalSettings>(getGetApprovalSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetApprovalSettingsQueryKey = () => {
+    return [
+    `/api/v2/tasks/marketing/settings`
+    ] as const;
+    }
+
+    
+export const getGetApprovalSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getApprovalSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetApprovalSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getApprovalSettings>>> = ({ signal }) => getApprovalSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetApprovalSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getApprovalSettings>>>
+export type GetApprovalSettingsQueryError = unknown
+
+
+export function useGetApprovalSettings<TData = Awaited<ReturnType<typeof getApprovalSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApprovalSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getApprovalSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetApprovalSettings<TData = Awaited<ReturnType<typeof getApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApprovalSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getApprovalSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetApprovalSettings<TData = Awaited<ReturnType<typeof getApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Approval Settings
+ */
+
+export function useGetApprovalSettings<TData = Awaited<ReturnType<typeof getApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetApprovalSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins choose the default approver.
+ * @summary Put Approval Settings
+ */
+export const getPutApprovalSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/tasks/marketing/settings`
+}
+
+export const putApprovalSettings = async (approvalSettingsChange: ApprovalSettingsChange, options?: RequestInit): Promise<ApprovalSettings> => {
+  
+  return apiFetch<ApprovalSettings>(getPutApprovalSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutApprovalSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext> => {
+
+const mutationKey = ['putApprovalSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putApprovalSettings>>, {data: ApprovalSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putApprovalSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutApprovalSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putApprovalSettings>>>
+    export type PutApprovalSettingsMutationBody = ApprovalSettingsChange
+    export type PutApprovalSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Approval Settings
+ */
+export const usePutApprovalSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putApprovalSettings>>,
+        TError,
+        {data: ApprovalSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutApprovalSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Change a Marketing task's plan fields: the owner, its creator or an admin may. Only the fields sent change; an empty value clears one.
  * @summary Change Marketing Task
  */
@@ -292,6 +468,150 @@ export const useChangeMarketingTask = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getChangeMarketingTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Approve a task that is waiting: it is completed with your name and the time, and a repeating task makes its next one.
+ * @summary Approve Marketing Task
+ */
+export const getApproveMarketingTaskUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/tasks/marketing/${taskId}/approve`
+}
+
+export const approveMarketingTask = async (taskId: string, options?: RequestInit): Promise<TaskItem> => {
+  
+  return apiFetch<TaskItem>(getApproveMarketingTaskUrl(taskId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getApproveMarketingTaskMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveMarketingTask>>, TError,{taskId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveMarketingTask>>, TError,{taskId: string}, TContext> => {
+
+const mutationKey = ['approveMarketingTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveMarketingTask>>, {taskId: string}> = (props) => {
+          const {taskId} = props ?? {};
+
+          return  approveMarketingTask(taskId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveMarketingTaskMutationResult = NonNullable<Awaited<ReturnType<typeof approveMarketingTask>>>
+    
+    export type ApproveMarketingTaskMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Marketing Task
+ */
+export const useApproveMarketingTask = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveMarketingTask>>, TError,{taskId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveMarketingTask>>,
+        TError,
+        {taskId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveMarketingTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Send a waiting task back to its owner with what needs changing.
+ * @summary Send Marketing Task Back
+ */
+export const getSendMarketingTaskBackUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/tasks/marketing/${taskId}/send-back`
+}
+
+export const sendMarketingTaskBack = async (taskId: string,
+    sendBack: SendBack, options?: RequestInit): Promise<TaskItem> => {
+  
+  return apiFetch<TaskItem>(getSendMarketingTaskBackUrl(taskId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sendBack,)
+  }
+);}
+
+
+
+
+export const getSendMarketingTaskBackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMarketingTaskBack>>, TError,{taskId: string;data: SendBack}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMarketingTaskBack>>, TError,{taskId: string;data: SendBack}, TContext> => {
+
+const mutationKey = ['sendMarketingTaskBack'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMarketingTaskBack>>, {taskId: string;data: SendBack}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  sendMarketingTaskBack(taskId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMarketingTaskBackMutationResult = NonNullable<Awaited<ReturnType<typeof sendMarketingTaskBack>>>
+    export type SendMarketingTaskBackMutationBody = SendBack
+    export type SendMarketingTaskBackMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Marketing Task Back
+ */
+export const useSendMarketingTaskBack = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMarketingTaskBack>>, TError,{taskId: string;data: SendBack}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendMarketingTaskBack>>,
+        TError,
+        {taskId: string;data: SendBack},
+        TContext
+      > => {
+
+      const mutationOptions = getSendMarketingTaskBackMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

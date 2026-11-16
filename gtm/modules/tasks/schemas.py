@@ -52,7 +52,7 @@ class TaskItem(BaseModel):
     id: uuid.UUID
     title: str
     description: str | None
-    status: str = Field(description="open, completed or dismissed")
+    status: str = Field(description="open, needs_approval, completed or dismissed")
     priority: str | None
     kind: TaskKind = Field(description="Added by a person, a sequence step, or suggested by the CRM.")
     due_at: UtcDatetime | None
@@ -97,6 +97,7 @@ class QueueCounts(BaseModel):
     upcoming: int
     no_date: int
     done: int
+    needs_approval: int = Field(0, description="Marketing: tasks in the view that are done and waiting for their approver.")
 
 
 class TaskQueue(BaseModel):

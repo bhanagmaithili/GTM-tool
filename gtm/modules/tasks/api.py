@@ -13,6 +13,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
 from gtm.modules.tasks import repo
+from gtm.modules.tasks.flow import NEEDS_APPROVAL
 from gtm.modules.tasks.repo import DONE, OPEN, tasks
 from gtm.modules.tasks.schemas import EntityType, QueueCounts, TaskDetail, TaskItem, TaskKind, TaskQueue
 from gtm.platform.auth import CurrentActor
@@ -22,7 +23,7 @@ from gtm.platform.errors import NotFound
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
-Scope = Literal["mine", "delegated", "team"]
+Scope = Literal["mine", "delegated", "team", "approving"]
 TimeZone = Query("UTC", max_length=64, description="Your time zone: 'today' and 'overdue' follow your clock.")
 
 
@@ -48,7 +49,7 @@ async def get_task_queue(
     session: DbSession,
     actor: CurrentActor,
     scope: Scope = "mine",
-    status: Literal["open", "done"] = "open",
+    status: Literal["open", "done", "needs_approval"] = "open",
     kind: TaskKind | None = None,
     entity_type: EntityType | None = None,
     assignee: uuid.UUID | None = Query(None, description="The team view, narrowed to one person."),
@@ -66,6 +67,7 @@ async def get_task_queue(
         "mine": tasks.c.assigned_to_id == actor.user_id,
         "delegated": (tasks.c.created_by_id == actor.user_id) & (tasks.c.assigned_to_id.is_distinct_from(actor.user_id)),
         "team": tasks.c.id.is_not(None) if assignee is None else tasks.c.assigned_to_id == assignee,
+        "approving": tasks.c.approver_id == actor.user_id,  # Marketing: what is waiting for you to approve
     }[scope]
     filters = [who, repo.listed()]
     if kind == "sequence":
@@ -90,12 +92,13 @@ async def get_task_queue(
                 func.count().filter(tasks.c.status == OPEN, due >= day.end),
                 func.count().filter(tasks.c.status == OPEN, due.is_(None)),
                 func.count().filter(tasks.c.status.in_(DONE)),
+                func.count().filter(tasks.c.status == NEEDS_APPROVAL),
             ).where(*filters)
         )
     ).one()
-    counts = QueueCounts(open=counted[0], overdue=counted[1], today=counted[2], upcoming=counted[3], no_date=counted[4], done=counted[5])
-    if status == "open":
-        stmt = repo.base_query().where(*filters, tasks.c.status == OPEN).order_by(*repo.open_order())
+    counts = QueueCounts(open=counted[0], overdue=counted[1], today=counted[2], upcoming=counted[3], no_date=counted[4], done=counted[5], needs_approval=counted[6])
+    if status in ("open", "needs_approval"):
+        stmt = repo.base_query().where(*filters, tasks.c.status == (OPEN if status == "open" else NEEDS_APPROVAL)).order_by(*repo.open_order())
     else:
         stmt = (
             repo.base_query()

@@ -5,7 +5,7 @@ import type { DueBucket } from "./taskDue";
 
 export type Scope = "mine" | "delegated" | "team";
 export type Kind = "" | "task" | "sequence";
-export type Entity = "" | "contact" | "deal" | "company";
+export type Entity = "" | "contact" | "deal" | "company" | "event";
 
 export interface TaskListState {
   scope: Scope;
@@ -26,7 +26,7 @@ export function useTaskListState() {
     scope: oneOf(params.get("scope"), ["mine", "delegated", "team"] as const, "mine"),
     status: oneOf(params.get("status"), ["open", "done"] as const, "open"),
     kind: oneOf(params.get("kind"), ["", "task", "sequence"] as const, ""),
-    entity: oneOf(params.get("entity"), ["", "contact", "deal", "company"] as const, ""),
+    entity: oneOf(params.get("entity"), ["", "contact", "deal", "company", "event"] as const, ""),
     q: params.get("q") ?? "",
     due: oneOf(params.get("due"), ["", "overdue", "today", "tomorrow", "week", "later", "none"] as const, ""),
     assignee: params.get("assignee") ?? "",

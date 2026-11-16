@@ -12,6 +12,7 @@ import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { usePageWorkspace } from "@/shared/session/workspace";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@/shared/ui";
+import { ApprovalPanel } from "./ApprovalPanel";
 import { MarketingTaskDialog } from "./MarketingTaskDialog";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskBulkBar } from "./TaskBulkBar";
@@ -125,6 +126,7 @@ export function TasksPage() {
           <option value="contact">Prospects</option>
           <option value="deal">Deals</option>
           <option value="company">Accounts</option>
+          {marketing ? <option value="event">Events</option> : null}
         </Select>
         {state.scope === "team" ? (
           <Select aria-label="Assignee" value={state.assignee} onChange={(e) => update({ assignee: e.target.value })} className="h-8 w-auto">
@@ -139,6 +141,7 @@ export function TasksPage() {
         <span className="flex-1" />
         <Segmented label="Status" value={state.status} onChange={(status) => update({ status, due: "" })} options={[{ value: "open", label: "To do" }, { value: "done", label: `Done${c ? ` · ${c.done}` : ""}` }]} />
       </div>
+      {marketing ? <ApprovalPanel onOpen={setOpenTask} /> : null}
       {state.status === "open" ? (
         <div className="flex flex-wrap gap-2 px-4 pt-3 md:px-6">
           {BUCKETS.filter((b) => b.key === "overdue" || b.key === "today" || perBucket.get(b.key)).map((b) =>

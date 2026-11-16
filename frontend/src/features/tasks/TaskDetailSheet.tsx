@@ -81,7 +81,7 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
       ) : (
         <div className="flex flex-col gap-5 text-sm">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Tag color={t.status === "open" ? "blue" : "green"}>{t.status === "open" ? "Open" : t.status === "completed" ? "Done" : "Dismissed"}</Tag>
+            <Tag color={t.status === "open" ? "blue" : t.status === "needs_approval" ? "amber" : "green"}>{t.status === "open" ? "Open" : t.status === "needs_approval" ? "Needs approval" : t.status === "completed" ? "Done" : "Dismissed"}</Tag>
             {t.kind === "sequence" && t.step ? <Tag color="blue">{t.step.sequence_name} · step {t.step.number}/{t.step.total}</Tag> : null}
             {t.kind === "suggested" ? <Tag color="purple">Suggested by the CRM</Tag> : null}
             <span className="text-xs text-fg-muted">
