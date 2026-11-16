@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ContentSequenceChangeApproverId } from './contentSequenceChangeApproverId';
+import type { ContentSequenceChangeApproverRole } from './contentSequenceChangeApproverRole';
 import type { ContentSequenceChangeChannel } from './contentSequenceChangeChannel';
 import type { ContentSequenceChangeIntervalDays } from './contentSequenceChangeIntervalDays';
 import type { ContentSequenceChangeName } from './contentSequenceChangeName';
@@ -12,6 +13,8 @@ import type { ContentSequenceChangeOwnerId } from './contentSequenceChangeOwnerI
 import type { ContentSequenceChangePieceKind } from './contentSequenceChangePieceKind';
 import type { ContentSequenceChangeProgram } from './contentSequenceChangeProgram';
 import type { ContentSequenceChangeRhythm } from './contentSequenceChangeRhythm';
+import type { ContentSequenceChangeSecondApproverId } from './contentSequenceChangeSecondApproverId';
+import type { ContentSequenceChangeSecondApproverRole } from './contentSequenceChangeSecondApproverRole';
 import type { ContentSequenceChangeStartDate } from './contentSequenceChangeStartDate';
 import type { ContentSequenceChangeThemeRequest } from './contentSequenceChangeThemeRequest';
 
@@ -20,6 +23,7 @@ import type { ContentSequenceChangeThemeRequest } from './contentSequenceChangeT
  */
 export interface ContentSequenceChange {
   approver_id?: ContentSequenceChangeApproverId;
+  approver_role?: ContentSequenceChangeApproverRole;
   channel?: ContentSequenceChangeChannel;
   interval_days?: ContentSequenceChangeIntervalDays;
   name?: ContentSequenceChangeName;
@@ -27,6 +31,8 @@ export interface ContentSequenceChange {
   piece_kind?: ContentSequenceChangePieceKind;
   program?: ContentSequenceChangeProgram;
   rhythm?: ContentSequenceChangeRhythm;
+  second_approver_id?: ContentSequenceChangeSecondApproverId;
+  second_approver_role?: ContentSequenceChangeSecondApproverRole;
   start_date?: ContentSequenceChangeStartDate;
   theme_request?: ContentSequenceChangeThemeRequest;
 }

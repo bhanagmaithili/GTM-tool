@@ -19002,6 +19002,22 @@
             ],
             "title": "Approver Id"
           },
+          "approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
+          },
           "channel": {
             "anyOf": [
               {
@@ -19113,6 +19129,34 @@
             ],
             "title": "Rhythm"
           },
+          "second_approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approver Id"
+          },
+          "second_approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approver Role"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -19154,6 +19198,23 @@
               }
             ],
             "title": "Approver Id"
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instead of a person: whoever holds this role when it is sent for approval.",
+            "title": "Approver Role"
           },
           "channel": {
             "anyOf": [
@@ -19249,6 +19310,35 @@
             "title": "Rhythm",
             "type": "string"
           },
+          "second_approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional second approval, after the first.",
+            "title": "Second Approver Id"
+          },
+          "second_approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approver Role"
+          },
           "start_date": {
             "format": "date",
             "title": "Start Date",
@@ -19277,6 +19367,12 @@
       },
       "ContentSequenceDetail": {
         "properties": {
+          "approval_stage": {
+            "default": 0,
+            "description": "0: waiting for the approver. 1: the approver is done and the second approver is next.",
+            "title": "Approval Stage",
+            "type": "integer"
+          },
           "approved_at": {
             "anyOf": [
               {
@@ -19298,6 +19394,22 @@
                 "type": "null"
               }
             ]
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
           },
           "can_approve": {
             "title": "Can Approve",
@@ -19403,6 +19515,32 @@
             "title": "Runs",
             "type": "array"
           },
+          "second_approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second_approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approver Role"
+          },
           "start_date": {
             "format": "date",
             "title": "Start Date",
@@ -19466,6 +19604,12 @@
       },
       "ContentSequenceItem": {
         "properties": {
+          "approval_stage": {
+            "default": 0,
+            "description": "0: waiting for the approver. 1: the approver is done and the second approver is next.",
+            "title": "Approval Stage",
+            "type": "integer"
+          },
           "approved_at": {
             "anyOf": [
               {
@@ -19487,6 +19631,22 @@
                 "type": "null"
               }
             ]
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
           },
           "can_approve": {
             "title": "Can Approve",
@@ -19584,6 +19744,32 @@
           "rhythm": {
             "title": "Rhythm",
             "type": "string"
+          },
+          "second_approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second_approver_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "product",
+                  "client",
+                  "named_answerer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Approver Role"
           },
           "start_date": {
             "format": "date",
@@ -101764,7 +101950,7 @@
     },
     "/api/v2/content-sequences/{sequence_id}/approve": {
       "post": {
-        "description": "Its approver or an admin. Not its owner, unless an admin.",
+        "description": "Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin.",
         "operationId": "approve_content_sequence",
         "parameters": [
           {

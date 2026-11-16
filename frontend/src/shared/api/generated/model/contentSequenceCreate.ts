@@ -5,16 +5,21 @@
  * OpenAPI spec version: 2
  */
 import type { ContentSequenceCreateApproverId } from './contentSequenceCreateApproverId';
+import type { ContentSequenceCreateApproverRole } from './contentSequenceCreateApproverRole';
 import type { ContentSequenceCreateChannel } from './contentSequenceCreateChannel';
 import type { ContentSequenceCreateIntervalDays } from './contentSequenceCreateIntervalDays';
 import type { ContentSequenceCreateOwnerId } from './contentSequenceCreateOwnerId';
 import type { ContentSequenceCreatePieceKind } from './contentSequenceCreatePieceKind';
 import type { ContentSequenceCreateProgram } from './contentSequenceCreateProgram';
 import type { ContentSequenceCreateRhythm } from './contentSequenceCreateRhythm';
+import type { ContentSequenceCreateSecondApproverId } from './contentSequenceCreateSecondApproverId';
+import type { ContentSequenceCreateSecondApproverRole } from './contentSequenceCreateSecondApproverRole';
 import type { ContentSequenceCreateThemeRequest } from './contentSequenceCreateThemeRequest';
 
 export interface ContentSequenceCreate {
   approver_id?: ContentSequenceCreateApproverId;
+  /** Instead of a person: whoever holds this role when it is sent for approval. */
+  approver_role?: ContentSequenceCreateApproverRole;
   channel?: ContentSequenceCreateChannel;
   /** Custom rhythm: days between periods. */
   interval_days?: ContentSequenceCreateIntervalDays;
@@ -28,6 +33,9 @@ export interface ContentSequenceCreate {
   piece_kind?: ContentSequenceCreatePieceKind;
   program?: ContentSequenceCreateProgram;
   rhythm?: ContentSequenceCreateRhythm;
+  /** Optional second approval, after the first. */
+  second_approver_id?: ContentSequenceCreateSecondApproverId;
+  second_approver_role?: ContentSequenceCreateSecondApproverRole;
   start_date: string;
   /** What the run's first (theme) task asks for, in your words. The standard wording when left out. */
   theme_request?: ContentSequenceCreateThemeRequest;

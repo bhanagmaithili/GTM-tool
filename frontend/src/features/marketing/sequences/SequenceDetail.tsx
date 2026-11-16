@@ -15,10 +15,13 @@ import type { ContentSequenceDetail, TeamMember } from "@/shared/api/generated/m
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel } from "../review/pieces";
+import { Approvers } from "./Approvers";
 import { RunCard } from "./RunCard";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { StepsEditor } from "./StepsEditor";
 import { ThemeRequest } from "./ThemeRequest";
+
+const first = (s: ContentSequenceDetail) => `${s.approver?.id ?? ""}${s.approver_role ?? ""}${s.second_approver?.id ?? ""}${s.second_approver_role ?? ""}${s.approval_stage}`;
 
 /** One sequence: its rhythm and approver, its steps, the buttons its status allows you, and its latest periods. */
 export function SequenceDetail({ id, team, onClose }: { id: string; team: TeamMember[] | undefined; onClose: () => void }) {
@@ -60,9 +63,9 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         <Tag color={status.color}>{status.label}</Tag>
         <span>{rhythmText(sequence.rhythm, sequence.interval_days)}, from {formatDate(sequence.start_date)}</span>
         <span>Owner {sequence.owner?.name ?? "nobody"}</span>
-        <span>Approver {sequence.approver?.name ?? "not set"}</span>
         {sequence.next_due ? <span>Next period {formatDate(sequence.next_due)}</span> : null}
       </div>
+      <Approvers key={`${sequence.id}:${first(sequence)}`} sequence={sequence} team={team} onSaved={refresh} />
       <ThemeRequest key={`${sequence.id}:${sequence.theme_request ?? ""}`} sequenceId={sequence.id} value={sequence.theme_request} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
       <StepsEditor
         key={sequence.step_list.map((s) => s.id).join()}
@@ -85,7 +88,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
           </Button>
         ) : null}
         {sequence.can_edit && !sequence.can_submit && ["draft", "paused"].includes(sequence.status) ? (
-          <span className="self-center text-sm text-fg-muted">{!sequence.approver ? "Set an approver and add a step to send it for approval." : "Add a step to send it for approval."}</span>
+          <span className="self-center text-sm text-fg-muted">{!sequence.approver && !sequence.approver_role ? "Set an approver and add a step to send it for approval." : "Add a step to send it for approval."}</span>
         ) : null}
       </div>
       {sequence.can_approve ? (

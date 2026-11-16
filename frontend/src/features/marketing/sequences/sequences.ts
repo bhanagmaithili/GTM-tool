@@ -40,3 +40,15 @@ export const AGENT_STATE: Record<string, { label: string; color: TagColor }> = {
   packaged: { label: "Packaged", color: "green" },
   package_failed: { label: "Packaging failed", color: "amber" },
 };
+
+/** An approver is a person or a role someone holds (named in Review and send > Approval settings). The select's value is a user id, or "role:<name>". */
+export const APPROVER_ROLES = [
+  { value: "product", label: "The product reviewer" },
+  { value: "client", label: "The person who gets the client's sign-off" },
+  { value: "named_answerer", label: "The named answerer" },
+] as const;
+export type ApproverRoleName = (typeof APPROVER_ROLES)[number]["value"];
+
+export const approverValue = (id: string | null | undefined, role: string | null | undefined) => (role ? `role:${role}` : (id ?? ""));
+export const approverPart = (value: string): { id: string | null; role: ApproverRoleName | null } =>
+  value.startsWith("role:") ? { id: null, role: value.slice(5) as ApproverRoleName } : { id: value || null, role: null };

@@ -5,7 +5,8 @@ import type { ContentSequenceCreateRhythm, TeamMember } from "@/shared/api/gener
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { KINDS } from "../review/pieces";
 import { ProgramChannel } from "./ProgramChannel";
-import { RHYTHMS } from "./sequences";
+import { ApproverSelect } from "./ApproverSelect";
+import { approverPart, RHYTHMS } from "./sequences";
 
 interface Props {
   team: TeamMember[] | undefined;
@@ -26,6 +27,7 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
   const [days, setDays] = useState("7");
   const [start, setStart] = useState(today());
   const [approver, setApprover] = useState("");
+  const [second, setSecond] = useState("");
   const [themeRequest, setThemeRequest] = useState("");
   const [tried, setTried] = useState(false);
   const problem = name.trim().length < 3 ? "Give the sequence a name" : rhythm === "custom" && !(Number(days) >= 1) ? "Say how many days between periods" : null;
@@ -43,7 +45,8 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
           ...(rhythm === "custom" ? { interval_days: Number(days) } : {}),
           ...(channel.trim() ? { channel: channel.trim() } : {}),
           ...(program ? { program } : {}),
-          ...(approver ? { approver_id: approver } : {}),
+          ...(approver ? (({ id, role }) => (id ? { approver_id: id } : { approver_role: role! }))(approverPart(approver)) : {}),
+          ...(second ? (({ id, role }) => (id ? { second_approver_id: id } : { second_approver_role: role! }))(approverPart(second)) : {}),
           ...(themeRequest.trim() ? { theme_request: themeRequest.trim() } : {}),
         },
       });
@@ -116,14 +119,10 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
             <Input type="date" value={start} onChange={(event) => setStart(event.target.value)} />
           </Field>
           <Field label="Approved by">
-            <Select value={approver} onChange={(event) => setApprover(event.target.value)}>
-              <option value="">Pick someone</option>
-              {team?.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </Select>
+            <ApproverSelect value={approver} onChange={setApprover} team={team} empty="Pick someone" />
+          </Field>
+          <Field label="Then approved by (optional)">
+            <ApproverSelect value={second} onChange={setSecond} team={team} empty="No second approver" />
           </Field>
         </div>
         <Field label="Theme request" hint="What the first task asks for. Leave it empty for the usual wording.">

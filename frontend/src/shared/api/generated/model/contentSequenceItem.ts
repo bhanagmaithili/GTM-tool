@@ -6,18 +6,24 @@
  */
 import type { ContentSequenceItemApprovedAt } from './contentSequenceItemApprovedAt';
 import type { ContentSequenceItemApprover } from './contentSequenceItemApprover';
+import type { ContentSequenceItemApproverRole } from './contentSequenceItemApproverRole';
 import type { ContentSequenceItemChannel } from './contentSequenceItemChannel';
 import type { ContentSequenceItemIntervalDays } from './contentSequenceItemIntervalDays';
 import type { ContentSequenceItemLastRun } from './contentSequenceItemLastRun';
 import type { ContentSequenceItemNextDue } from './contentSequenceItemNextDue';
 import type { ContentSequenceItemOwner } from './contentSequenceItemOwner';
 import type { ContentSequenceItemProgram } from './contentSequenceItemProgram';
+import type { ContentSequenceItemSecondApprover } from './contentSequenceItemSecondApprover';
+import type { ContentSequenceItemSecondApproverRole } from './contentSequenceItemSecondApproverRole';
 import type { ContentSequenceItemStatus } from './contentSequenceItemStatus';
 import type { ContentSequenceItemThemeRequest } from './contentSequenceItemThemeRequest';
 
 export interface ContentSequenceItem {
+  /** 0: waiting for the approver. 1: the approver is done and the second approver is next. */
+  approval_stage?: number;
   approved_at: ContentSequenceItemApprovedAt;
   approver: ContentSequenceItemApprover;
+  approver_role?: ContentSequenceItemApproverRole;
   can_approve: boolean;
   can_edit: boolean;
   can_submit: boolean;
@@ -32,6 +38,8 @@ export interface ContentSequenceItem {
   piece_kind: string;
   program: ContentSequenceItemProgram;
   rhythm: string;
+  second_approver?: ContentSequenceItemSecondApprover;
+  second_approver_role?: ContentSequenceItemSecondApproverRole;
   start_date: string;
   status: ContentSequenceItemStatus;
   steps: number;

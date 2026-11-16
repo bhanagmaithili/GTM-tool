@@ -2058,7 +2058,7 @@ export const useChangeContentSequence = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Its approver or an admin. Not its owner, unless an admin.
+ * Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin.
  * @summary Approve Content Sequence
  */
 export const getApproveContentSequenceUrl = (sequenceId: string,) => {

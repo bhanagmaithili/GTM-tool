@@ -1,0 +1,30 @@
+{
+  "id": "marketing-sequence-approvers",
+  "title": "Set who approves a sequence",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.47-mktseqappr",
+  "version": "v5.47-mktseqappr",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Choose the person (or role) who approves a content sequence, and an optional second approver who goes after them.",
+  "learned": [
+    "Where to set a sequence's approver and second approver"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Open a sequence. Approved by is the person who approves it; Then approved by is an optional second approval that comes after the first. Either can be a role, like the product reviewer: it means whoever holds that role when you send the sequence for approval. Changing them on an approved sequence needs approving again. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

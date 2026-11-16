@@ -6,6 +6,7 @@
  */
 import type { ContentSequenceDetailApprovedAt } from './contentSequenceDetailApprovedAt';
 import type { ContentSequenceDetailApprover } from './contentSequenceDetailApprover';
+import type { ContentSequenceDetailApproverRole } from './contentSequenceDetailApproverRole';
 import type { ContentSequenceDetailChannel } from './contentSequenceDetailChannel';
 import type { ContentSequenceDetailIntervalDays } from './contentSequenceDetailIntervalDays';
 import type { ContentSequenceDetailLastRun } from './contentSequenceDetailLastRun';
@@ -13,13 +14,18 @@ import type { ContentSequenceDetailNextDue } from './contentSequenceDetailNextDu
 import type { ContentSequenceDetailOwner } from './contentSequenceDetailOwner';
 import type { ContentSequenceDetailProgram } from './contentSequenceDetailProgram';
 import type { ContentRunItem } from './contentRunItem';
+import type { ContentSequenceDetailSecondApprover } from './contentSequenceDetailSecondApprover';
+import type { ContentSequenceDetailSecondApproverRole } from './contentSequenceDetailSecondApproverRole';
 import type { ContentSequenceDetailStatus } from './contentSequenceDetailStatus';
 import type { ContentStep } from './contentStep';
 import type { ContentSequenceDetailThemeRequest } from './contentSequenceDetailThemeRequest';
 
 export interface ContentSequenceDetail {
+  /** 0: waiting for the approver. 1: the approver is done and the second approver is next. */
+  approval_stage?: number;
   approved_at: ContentSequenceDetailApprovedAt;
   approver: ContentSequenceDetailApprover;
+  approver_role?: ContentSequenceDetailApproverRole;
   can_approve: boolean;
   can_edit: boolean;
   can_submit: boolean;
@@ -35,6 +41,8 @@ export interface ContentSequenceDetail {
   program: ContentSequenceDetailProgram;
   rhythm: string;
   runs: ContentRunItem[];
+  second_approver?: ContentSequenceDetailSecondApprover;
+  second_approver_role?: ContentSequenceDetailSecondApproverRole;
   start_date: string;
   status: ContentSequenceDetailStatus;
   step_list: ContentStep[];
