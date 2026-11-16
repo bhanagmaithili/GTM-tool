@@ -14,6 +14,8 @@ vi.mock("@/shared/api/generated/tasks/tasks", () => ({
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
+// The Events deliverables list has its own tests; here it is left out so this page needs no query client.
+vi.mock("@/features/events/MyDeliverablesDue", () => ({ MyDeliverablesDue: () => null }));
 
 describe("MarketingMyDayPage", () => {
   it("counts what waits for your approval and lists only your next five tasks", () => {
