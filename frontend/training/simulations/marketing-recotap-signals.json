@@ -24,7 +24,7 @@
     {
       "id": "s1",
       "route": "/marketing/replies",
-      "text": "Marketing > Newsletter replies has a Recotap accounts card. Upload a Recotap export of engaged or visiting accounts (a domain column; optional name, activity type, date, campaign, page, score, stage), press Check the file, then Add. Each row becomes one signal on that account, once. It follows the marketing-signals switch in Intent settings, which ships off; nothing is sent and no alert is raised.",
+      "text": "Marketing > Newsletter replies has a Recotap accounts card. Upload a Recotap export of engaged or visiting accounts (a domain column; optional name, activity type, date, campaign, page, score, stage), press Check the file, then Add. Each row becomes one signal, once, and shows on that account's timeline for everyone who can see the account; a signal a marketing tool posts one at a time shows there too. It follows the marketing-signals switch in Intent settings, which ships off, so nothing shows until an admin turns it on. Nothing is sent and no alert is raised.",
       "action": "next"
     }
   ]
