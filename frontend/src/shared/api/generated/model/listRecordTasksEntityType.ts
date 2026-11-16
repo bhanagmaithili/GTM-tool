@@ -13,4 +13,5 @@ export const ListRecordTasksEntityType = {
   contact: 'contact',
   deal: 'deal',
   company: 'company',
+  event: 'event',
 } as const;

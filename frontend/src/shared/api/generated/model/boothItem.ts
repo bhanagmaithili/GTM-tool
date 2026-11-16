@@ -6,8 +6,10 @@
  */
 import type { BoothItemAmount } from './boothItemAmount';
 import type { BoothItemCurrency } from './boothItemCurrency';
+import type { BoothItemDueDate } from './boothItemDueDate';
 import type { BoothItemKey } from './boothItemKey';
 import type { BoothItemNote } from './boothItemNote';
+import type { BoothItemOwner } from './boothItemOwner';
 import type { BoothItemStatus } from './boothItemStatus';
 import type { BoothItemSupplier } from './boothItemSupplier';
 import type { BoothItemVatIncluded } from './boothItemVatIncluded';
@@ -15,11 +17,13 @@ import type { BoothItemVatIncluded } from './boothItemVatIncluded';
 export interface BoothItem {
   amount?: BoothItemAmount;
   currency?: BoothItemCurrency;
+  due_date?: BoothItemDueDate;
   group: string;
   id: string;
   key?: BoothItemKey;
   name: string;
   note?: BoothItemNote;
+  owner?: BoothItemOwner;
   qty: number;
   status?: BoothItemStatus;
   supplier?: BoothItemSupplier;

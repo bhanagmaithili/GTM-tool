@@ -10,7 +10,7 @@ from sqlmodel import Field, SQLModel
 from app.models.meeting import to_naive_utc
 
 
-TASK_ENTITY_TYPES = {"company", "contact", "deal"}
+TASK_ENTITY_TYPES = {"company", "contact", "deal", "event"}
 TASK_STATUSES = {"open", "completed", "dismissed"}
 TASK_PRIORITIES = {"low", "medium", "high"}
 TASK_ASSIGNED_ROLES = {"admin", "ae", "sdr"}

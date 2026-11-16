@@ -1,0 +1,37 @@
+{
+  "id": "admin-migration-tick-off",
+  "title": "Migration job switched off",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.47-migdone",
+  "version": "v5.47-migdone",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "The migration is finished, so its background job no longer runs or shows in System health.",
+  "learned": [
+    "Why the migration row is gone from System health",
+    "What was kept, and what no longer starts"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "The migration is finished: every job is done. Its background job, which ran every 20 seconds, has been switched off.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings",
+      "text": "The migration-tick row is gone from Settings, System health. Settings, Migration still shows every job, batch and the unmatched rows as they were, and nothing was deleted. Actions there that waited for the background job, such as retry, resume or approving older accounts, no longer start anything.",
+      "action": "next"
+    }
+  ]
+}

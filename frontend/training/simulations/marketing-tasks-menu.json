@@ -1,0 +1,32 @@
+{
+  "id": "marketing-tasks-menu",
+  "title": "Tasks in the Marketing menu",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.39-mkttasknav",
+  "version": "v5.39-mkttasknav",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day",
+    "/marketing/tasks"
+  ],
+  "summary": "Tasks is in the Marketing menu under My day.",
+  "learned": [
+    "Where Tasks is in the Marketing workspace"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-tasks",
+      "text": "Tasks now sits right under My day in the Marketing menu. Open it to see and add your own tasks.",
+      "action": "next"
+    }
+  ]
+}

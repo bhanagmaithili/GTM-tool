@@ -158,8 +158,9 @@ export const PARTNER_NAV: NavGroup[] = [
 export const MARKETING_NAV: NavGroup[] = [
   {
     items: [
-      // My day (W2e): leads waiting on Sales and the person's own tasks; Tasks opens from inside it.
-      { label: "My day", icon: Sun, to: "/marketing/my-day", also: ["/marketing/tasks"] },
+      // My day (W2e): leads waiting on Sales and the person's own counts. Tasks has its own entry, so each lights only on its own page.
+      { label: "My day", icon: Sun, to: "/marketing/my-day" },
+      { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Content pieces (posts, newsletters, pages) waiting for a look; a separate page from the email-draft Review & send (R1).

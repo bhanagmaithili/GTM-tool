@@ -9,7 +9,7 @@
 import { apiBlob, apiFetch } from "./http";
 
 export interface TaskWrite {
-  entity_type: "contact" | "deal" | "company";
+  entity_type: "contact" | "deal" | "company" | "event";
   entity_id: string;
   title: string;
   description?: string;

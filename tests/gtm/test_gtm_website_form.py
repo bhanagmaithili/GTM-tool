@@ -49,12 +49,12 @@ async def _count(db_session, model):
 # ---- the pure parts --------------------------------------------------------------------------------------------------------------------------
 
 
-def test_signature_accepts_body_plus_submission_id_and_plain_body_and_rejects_the_rest():
+def test_signature_accepts_only_body_plus_submission_id():
     body = b'{"a": 1}'
     good = hmac.new(SECRET.encode(), body + b"s1", hashlib.sha256).hexdigest()
     plain = hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
     assert website.signature_ok([SECRET], body, "s1", "sha256=" + good) and website.signature_ok([SECRET], body, "s1", good)
-    assert website.signature_ok([SECRET], body, None, plain)
+    assert not website.signature_ok([SECRET], body, "s1", plain) and not website.signature_ok([SECRET], body, None, plain) and not website.signature_ok([SECRET], body, None, good)
     assert not website.signature_ok([SECRET], body, "s1", None) and not website.signature_ok([SECRET], body, "s1", "")
     assert not website.signature_ok([SECRET], body + b" ", "s1", good) and not website.signature_ok(["other"], body, "s1", good) and not website.signature_ok([], body, "s1", good)
 
@@ -66,7 +66,7 @@ def test_the_signature_is_compared_in_constant_time(monkeypatch):
     body = b"{}"
     good = hmac.new(SECRET.encode(), body + b"s", hashlib.sha256).hexdigest()
     assert website.signature_ok([SECRET, "second"], body, "s", good)
-    assert len(calls) == 4  # every candidate of every secret is compared, even after the first matched
+    assert len(calls) == 2  # every secret is compared, even after the first matched
 
 
 def test_a_timestamp_outside_the_window_is_stale_and_none_is_fine():

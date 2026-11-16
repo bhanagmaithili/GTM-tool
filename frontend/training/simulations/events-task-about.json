@@ -1,0 +1,43 @@
+{
+  "id": "events-task-about",
+  "title": "A task about an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-task-about"
+  ],
+  "release": "v5.55-evtasksubj",
+  "version": "v5.55-evtasksubj",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "A task can now be about an event. An event page has a Tasks section, and the New task form lets you pick an event.",
+  "learned": [
+    "Seeing an event's tasks on its own page",
+    "Adding a task about an event",
+    "Opening the event from a task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tasks",
+      "text": "Every event page now has a Tasks section. It lists the tasks about this event, with who they are for and when they are due.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-tasks",
+      "text": "Type what needs doing and press Add, or use Details to choose who it is for and when. In the New task form, About now lets you pick an event as well as a prospect, deal or account. A task about an event shows the event's name; click it to open the event.",
+      "action": "next"
+    }
+  ]
+}

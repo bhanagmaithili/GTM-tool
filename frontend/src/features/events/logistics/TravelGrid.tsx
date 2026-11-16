@@ -5,10 +5,27 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import type { Traveller } from "@/shared/api/generated/model";
 import { Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
 import { Panel, StatusOptions } from "./Section";
-import { humanise, ITEM_STATUS, money, useLogistics } from "./shared";
+import { dueWords, humanise, isLate, ITEM_STATUS, money, useLogistics } from "./shared";
+import { cn } from "@/shared/lib/cn";
+import { Field } from "@/shared/ui";
 
 const REGIONS = { california: "California", central_us: "Central US", east_coast: "East Coast", london: "London", other: "Other" } as const;
 const COLOR: Record<string, "amber" | "green" | "gray"> = { pending: "amber", done: "green", not_needed: "gray" };
+
+/** When a trip's arrangements should be done by. Its owner is the traveller. Late is red once any item is still pending past the date. */
+function TripDue({ t, editable, busy, onChange }: { t: Traveller; editable: boolean; busy: boolean; onChange: (due: string | null) => void }) {
+  const open = t.items.some((item) => item.status === "pending");
+  const late = isLate(t.due_date, open);
+  if (!editable) return t.due_date ? <p className={cn("mb-2 text-xs text-fg-muted", late && "font-medium text-danger")}>Owner: {t.user.name} · Due: {dueWords(t.due_date)}{late ? " (late)" : ""}</p> : null;
+  return (
+    <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:[&>*]:flex-1">
+      <p className="text-xs text-fg-muted sm:self-end">Owner: {t.user.name} (the traveller)</p>
+      <Field label="Due date" hint={t.due_date ? <span className={cn(late && "font-medium text-danger")}>{dueWords(t.due_date)}{late ? " (late)" : ""}</span> : undefined}>
+        <Input type="date" aria-label={`${t.user.name} due date`} defaultValue={t.due_date ?? ""} disabled={busy} onChange={(e) => onChange(e.target.value || null)} />
+      </Field>
+    </div>
+  );
+}
 
 /** One row per traveller; each travel item is pending, done or not needed, with a note and a cost. */
 export function TravelGrid({ eventId }: { eventId: string }) {
@@ -31,6 +48,7 @@ export function TravelGrid({ eventId }: { eventId: string }) {
                   <div className="min-w-48 flex-1"><p className="text-sm font-medium">{t.user.name}</p><p className="text-xs text-fg-muted">{t.international ? "International" : "Domestic"}{t.region ? ` · ${REGIONS[t.region]}` : ""}</p></div>
                   {editable ? <Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(async () => { await eventLogisticsRemoveTraveller(eventId, t.id); })}>Remove</Button> : null}
                 </div>
+                <TripDue t={t} editable={editable} busy={busy} onChange={(due) => void change(() => eventLogisticsChangeTraveller(eventId, t.id, { due_date: due }))} />
                 <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))]">
                   {t.items.map((item) => (
                     <div key={item.key} className="flex min-w-0 flex-col gap-1">

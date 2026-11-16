@@ -7,6 +7,7 @@ from fastapi import APIRouter, status
 
 from gtm.modules.events import logistics_goodies as goodies
 from gtm.modules.events import logistics_service as service
+from gtm.modules.events import logistics_tasks as tasks
 from gtm.modules.events.logistics_models import (
     EventBoothItemRecord, EventGoodiesAllocRecord, EventOnsiteCheckRecord, EventPromotionRecord, EventShipmentRecord, EventTravellerRecord,
 )
@@ -55,7 +56,9 @@ async def event_logistics_change_traveller(event_id: uuid.UUID, traveller_id: uu
 @router.delete("/travellers/{traveller_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def event_logistics_remove_traveller(event_id: uuid.UUID, traveller_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     _may_edit(actor)
-    await session.delete(await service.row_of(session, EventTravellerRecord, event_id, traveller_id))
+    row = await service.row_of(session, EventTravellerRecord, event_id, traveller_id)
+    await tasks.close(session, "traveller", row.id, utc_now_naive())  # a removed item leaves no open task behind
+    await session.delete(row)
     await session.commit()
 
 
@@ -87,7 +90,9 @@ async def event_logistics_change_booth_item(event_id: uuid.UUID, item_id: uuid.U
 @router.delete("/booth/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def event_logistics_remove_booth_item(event_id: uuid.UUID, item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     _may_edit(actor)
-    await session.delete(await service.row_of(session, EventBoothItemRecord, event_id, item_id))
+    row = await service.row_of(session, EventBoothItemRecord, event_id, item_id)
+    await tasks.close(session, "booth", row.id, utc_now_naive())  # a removed item leaves no open task behind
+    await session.delete(row)
     await session.commit()
 
 
@@ -148,7 +153,9 @@ async def event_logistics_change_shipment(event_id: uuid.UUID, shipment_id: uuid
 @router.delete("/shipments/{shipment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def event_logistics_remove_shipment(event_id: uuid.UUID, shipment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     _may_edit(actor)
-    await session.delete(await service.row_of(session, EventShipmentRecord, event_id, shipment_id))
+    row = await service.row_of(session, EventShipmentRecord, event_id, shipment_id)
+    await tasks.close(session, "shipment", row.id, utc_now_naive())  # a removed item leaves no open task behind
+    await session.delete(row)
     await session.commit()
 
 

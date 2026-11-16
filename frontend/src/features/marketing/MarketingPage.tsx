@@ -12,6 +12,8 @@ import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { useMarketingLinks } from "./useMarketingLinks";
 import { Beacon, Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
+import { AssetsPanel } from "./assets/AssetsPanel";
+import { AdsUpload } from "./ads/AdsUpload";
 import { AttributionTable } from "./AttributionTable";
 import { ChannelTable } from "./ChannelTable";
 import { LeadFunnel } from "./LeadFunnel";
@@ -103,6 +105,8 @@ export function MarketingPage() {
               />
             </div>
             <AttributionTable days={range.days} />
+            <AdsUpload />
+            <AssetsPanel />
           </>
         )}
       </div>

@@ -7,9 +7,11 @@
 import type { ShipmentCreateAmount } from './shipmentCreateAmount';
 import type { ShipmentCreateCarrier } from './shipmentCreateCarrier';
 import type { ShipmentCreateCurrency } from './shipmentCreateCurrency';
+import type { ShipmentCreateDueDate } from './shipmentCreateDueDate';
 import type { ShipmentCreateEta } from './shipmentCreateEta';
 import type { ShipmentCreateFromPlace } from './shipmentCreateFromPlace';
 import type { ShipmentCreateItems } from './shipmentCreateItems';
+import type { ShipmentCreateOwnerId } from './shipmentCreateOwnerId';
 import type { ShipmentCreateStatus } from './shipmentCreateStatus';
 import type { ShipmentCreateToPlace } from './shipmentCreateToPlace';
 import type { ShipmentCreateTracking } from './shipmentCreateTracking';
@@ -19,9 +21,13 @@ export interface ShipmentCreate {
   amount?: ShipmentCreateAmount;
   carrier?: ShipmentCreateCarrier;
   currency?: ShipmentCreateCurrency;
+  /** When it has to be sent by (the arrival date stays in eta). */
+  due_date?: ShipmentCreateDueDate;
   eta?: ShipmentCreateEta;
   from_place?: ShipmentCreateFromPlace;
   items?: ShipmentCreateItems;
+  /** Who gets this shipped; an active person. */
+  owner_id?: ShipmentCreateOwnerId;
   return_label?: boolean;
   status?: ShipmentCreateStatus;
   to_place?: ShipmentCreateToPlace;

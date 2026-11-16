@@ -49,7 +49,7 @@ def marketing_owner_names(company: Company) -> tuple[Optional[str], Optional[str
     return company.marketing_ae_name, company.marketing_sdr_name
 
 
-ATTRIBUTION_KEYS = ("campaign", "asset", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page_url")
+ATTRIBUTION_KEYS = ("campaign", "asset", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "landing_page_url", "asset_id")
 
 
 def clean_attribution(value: object) -> Optional[dict]:

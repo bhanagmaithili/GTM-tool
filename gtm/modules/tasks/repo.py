@@ -5,7 +5,7 @@ import uuid
 from collections import Counter
 from typing import Any
 
-from sqlalchemy import Boolean, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
+from sqlalchemy import Boolean, Date, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -32,7 +32,7 @@ tasks = table(
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
     column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String), column("action_payload", JSONB),
     column("program", String), column("channel", String), column("approver_id", UUID), column("done_when", Text), column("recurrence", String),
-    column("depends_on_id", UUID), column("approved_at"), column("approved_by_id", UUID),
+    column("depends_on_id", UUID), column("approved_at"), column("approved_by_id", UUID), column("import_key"),
 )  # fmt: skip
 _events = table("access_events", column("action", String), column("target_id", String), column("detail", JSONB))
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
@@ -47,6 +47,7 @@ _deals = workspace.table("deals", column("id", UUID), column("name", String), co
 _companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
 _enrollments = table("enrollments", column("id", UUID), column("sequence_id", UUID))
 _sequences = table("sequences", column("id", UUID), column("name", String))
+_crm_events = table("events", column("id", UUID), column("name", String), column("date_start", Date))
 _steps = table(
     "sequence_steps", column("id", UUID), column("sequence_id", UUID), column("version_id", UUID), column("order", Integer), column("type", String),
     column("send_via", String), column("linkedin_category", String), column("email_mode", String),
@@ -122,7 +123,7 @@ def _name(first: str | None, last: str | None) -> str:
 
 async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
     """Every task's record, and the prospect itself for prospect tasks."""
-    ids: dict[str, set[uuid.UUID]] = {"contact": set(), "deal": set(), "company": set(), "sequence": set()}
+    ids: dict[str, set[uuid.UUID]] = {"contact": set(), "deal": set(), "company": set(), "sequence": set(), "event": set()}
     for row in rows:
         if row.entity_type in ids:
             ids[row.entity_type].add(row.entity_id)
@@ -137,6 +138,9 @@ async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
         records[("company", row.id)] = TaskRecord(type="company", id=row.id, name=row.name, subtitle=row.domain)
     for row in (await session.execute(select(_sequences).where(_sequences.c.id.in_(list(ids["sequence"]))))).all() if ids["sequence"] else []:
         records[("sequence", row.id)] = TaskRecord(type="sequence", id=row.id, name=row.name, subtitle="Campaign")
+    for row in (await session.execute(select(_crm_events.c.id, _crm_events.c.name, _crm_events.c.date_start).where(_crm_events.c.id.in_(list(ids["event"]))))).all() if ids["event"] else []:
+        # An event task (the checklist's, or one made by hand) names the event and its first day; a deleted event leaves no record, and the row copes.
+        records[("event", row.id)] = TaskRecord(type="event", id=row.id, name=row.name, subtitle=f"{row.date_start:%b} {row.date_start.day}, {row.date_start.year}" if row.date_start else None)
     for row in contact_rows:
         name = _name(row.first_name, row.last_name)
         subtitle = " · ".join(part for part in (row.title, account_names.get(row.company_id)) if part) or None

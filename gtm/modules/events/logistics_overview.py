@@ -26,7 +26,7 @@ async def overview(session: AsyncSession, event_id: uuid.UUID, can_edit: bool, n
     ships = await rows(EventShipmentRecord, EventShipmentRecord.eta.nulls_last(), EventShipmentRecord.created_at)
     promos = await rows(EventPromotionRecord, EventPromotionRecord.due_at.nulls_last(), EventPromotionRecord.created_at)
     checks = await rows(EventOnsiteCheckRecord, EventOnsiteCheckRecord.created_at)
-    found = await s.names(session, {t.user_id for t in travellers} | {p.owner_id for p in promos} | {c.tested_by_id for c in checks})
+    found = await s.names(session, {t.user_id for t in travellers} | {p.owner_id for p in promos} | {b.owner_id for b in booth} | {x.owner_id for x in ships} | {c.tested_by_id for c in checks})
     views = [s.traveller_view(t, found) for t in travellers]
     gifts = await goodies.allocations(session, event_id, now.date())
     items = [item for t in views for item in t.items if item.status != "not_needed"]
@@ -37,6 +37,6 @@ async def overview(session: AsyncSession, event_id: uuid.UUID, can_edit: bool, n
         promotion_total=len(promos), promotion_done=sum(p.status == "done" for p in promos), onsite_total=len(checks), onsite_done=sum(c.status == "done" for c in checks),
     )
     return Logistics(
-        can_edit=can_edit, summary=summary, travellers=views, booth=[s.booth_view(b) for b in booth], goodies=gifts, shipments=[s.shipment_view(x) for x in ships],
+        can_edit=can_edit, summary=summary, travellers=views, booth=[s.booth_view(b, found) for b in booth], goodies=gifts, shipments=[s.shipment_view(x, found) for x in ships],
         promotions=[s.promotion_view(p, found) for p in promos], onsite=[s.onsite_view(c, found) for c in checks],
     )
