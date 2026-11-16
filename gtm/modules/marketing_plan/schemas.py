@@ -81,6 +81,21 @@ class PlanGates(BaseModel):
     met: int
 
 
+class PlanChainStep(BaseModel):
+    label: str
+    who: str | None = Field(description="The person's name, or for a role step the name of whoever holds the role.")
+    role_label: str | None = Field(description="For a role step, the role in words (the product reviewer, the piece's author, the account owner).")
+    nobody: bool = Field(description="A role step nobody holds yet: it stops a piece being sent and shows on Needs a person.")
+    optional: bool
+    stage: int = Field(1, description="The stage the step belongs to (video chains have more than one).")
+
+
+class PlanChain(BaseModel):
+    kind: str
+    kind_label: str
+    steps: list[PlanChainStep] = Field(description="Every step, in the order the Marketing workspace stores them.")
+
+
 class PlanPointerEvent(BaseModel):
     name: str
     starts: date | None
@@ -104,6 +119,7 @@ class PlanChannelRow(BaseModel):
     owner_note: str | None
     points_to_motion: str | None = Field(None, description="Set on a channel that only points at another motion; it then reads that motion.")
     pointer: PlanPointer | None = None
+    approval_chains: list[PlanChain] = Field(default_factory=list, description="The approval chain of each content kind the channel uses, as stored (Approval settings).")
     gates: PlanGates | None = Field(None, description="The build gates G0 to G10 for the channel.")
     standard: PlanStandard | None = Field(None, description="The 7-point Standard read from the CRM, per channel.")
     owner_role: str | None = None

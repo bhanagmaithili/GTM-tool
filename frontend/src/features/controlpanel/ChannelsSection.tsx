@@ -4,6 +4,7 @@ import type { PlanChannelRow } from "@/shared/api/generated/model";
 import { Link } from "react-router-dom";
 
 import { formatDay } from "@/shared/lib/format";
+import { ChainText } from "./ChainText";
 import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
 import { StandardStrip } from "./StandardStrip";
 
@@ -28,7 +29,7 @@ function Pointer({ r }: { r: PlanChannelRow }) {
     </span>
   );
 }
-const Approver = ({ r }: { r: PlanChannelRow }) => <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>;
+const Approver = ({ r }: { r: PlanChannelRow }) => (r.approval_chains?.length ? <ChainText chains={r.approval_chains} /> : <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>);
 const Result = ({ r }: { r: PlanChannelRow }) => (r.result_so_far ? <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span> : <span className="text-fg-subtle">—</span>);
 
 export function ChannelFilter({ rows, value, onChange }: { rows: PlanChannelRow[]; value: Group; onChange: (v: Group) => void }) {

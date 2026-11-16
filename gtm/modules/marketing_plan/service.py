@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, gates, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, chain_view, gates, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -117,6 +117,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     await _point(session, rows)
     await standard.attach(session, rows)
     await gates.attach(session, rows)
+    await chain_view.attach(session, rows)
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
     late = [_item(i, m, people) for i, m in everything if i.overdue]
@@ -143,6 +144,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     await _point(session, rows)
     await standard.attach(session, rows)
     await gates.attach(session, rows)
+    await chain_view.attach(session, rows)
     parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
     item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
     linked = await campaigns.names(session, {r.campaign_ref for r in item_rows if r.campaign_ref})

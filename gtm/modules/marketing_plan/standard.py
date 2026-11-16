@@ -52,6 +52,16 @@ async def _checker(session: AsyncSession) -> dict[tuple, tuple[int, int]] | None
     return {(prog, name): (int(checked), int(flags)) for prog, name, checked, flags in rows}
 
 
+async def channel_kinds(session: AsyncSession) -> dict[tuple, set[str]]:
+    """Per (program, channel): the content kinds it uses, from its content sequences and its pieces."""
+    kinds: dict[tuple, set[str]] = {}
+    for s in (await session.scalars(select(ContentSequenceRecord))).all():
+        kinds.setdefault((s.program, s.channel), set()).add(s.piece_kind)
+    for prog, name, kind in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind).distinct())).all():
+        kinds.setdefault((prog, name), set()).add(kind)
+    return kinds
+
+
 async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     if not rows:
         return
