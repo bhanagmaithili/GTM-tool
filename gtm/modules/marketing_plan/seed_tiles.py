@@ -1,0 +1,144 @@
+"""Load the Results tiles and the lead-source "Counted by" rules (Control panel). Dry run unless told to apply; applying is a production write held for Rakesh's word.
+
+Tiles come from tiles.json, rules from attribution_rules.json (both inside the package, so they ship in the image). What it does:
+- A tile whose kind the CRM can read today (metric, manual, asset_metric, ads_spend) is created if it is not there. A tile that is already there is never changed: an admin may
+  have edited it ("differs, left alone" says so). A metric tile whose key is not a known outside-tool key is REFUSED, and a refusal stops an apply before anything is written.
+- A tile that needs the "CRM record" tile kind (Tier 1 fields, signals, meetings, deals, approved facts, reference pool, expansion, event checklist, accounts, meetings, spend, lead
+  counts by source) is listed as waiting and not created: that kind is not built yet, and no typed figure stands in for it.
+- A "Counted by" rule is checked as field=value against the real lead fields and set only on a source that has no mapping yet; an admin's own mapping is never changed.
+- Everything it writes is journaled: a trail row per tile and a System line in the motion's Review log.
+"""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_plan import sources as sources_mod, trail
+from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord, TileRecord
+from gtm.platform.errors import Unprocessable
+
+HERE = Path(__file__).resolve().parent
+TILES_FILE, RULES_FILE = HERE / "tiles.json", HERE / "attribution_rules.json"  # inside the package: the image leaves docs/ out
+READABLE = ("manual", "metric", "asset_metric", "ads_spend")
+METRIC_KEYS = frozenset({
+    *(f"beacontrack_mention_rate_{e}" for e in ("chatgpt", "perplexity", "gemini", "claude", "google_ai_overviews", "copilot", "all")), "beacontrack_prompts_tracked", "beacontrack_prompts_mentioned",
+    *(f"search_console_{k}" for k in ("clicks", "nonbrand_clicks", "impressions", "ctr", "avg_position", "indexed_pages", "page_errors")),
+    *(f"linkedin_company_{k}" for k in ("followers", "impressions", "unique_visitors", "clicks", "reactions", "engagement_rate")),
+    "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
+})  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
+ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
+WAITING = "waiting: the CRM record tile kind is not built, so it is not created"
+
+
+def _check(t: dict) -> str | None:
+    """Why this tile would be refused, or None."""
+    kind, ref = t["kind"], t.get("ref")
+    if kind == "metric" and ref not in METRIC_KEYS:
+        return f"refused: unknown metric key {ref!r}"
+    if kind == "ads_spend" and ref and ref.lower() not in ADS_PLATFORMS:
+        return f"refused: unknown ads platform {ref!r}"
+    if kind not in (*READABLE, "crm_record"):
+        return f"refused: unknown tile kind {kind!r}"
+    return None
+
+
+def _same(row: TileRecord, t: dict) -> bool:
+    target = None if t["target"] is None else Decimal(str(t["target"]))
+    return (row.source_kind, row.source_ref, row.target, row.window_days) == (t["kind"], t.get("ref"), target, t.get("window_days"))
+
+
+async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tuple[list[dict], Counter]:
+    out, counts = [], Counter()
+    motions = {m.key: m for m in (await session.scalars(select(MotionRecord))).all()}
+    next_order: dict[str, int] = {}
+    for t in plan:
+        line = {"motion": t["motion"], "label": t["label"], "kind": t["kind"], "source_ref": t.get("ref"), "target": t["target"], "window_days": t.get("window_days")}
+        motion = motions.get(t["motion"])
+        refused = _check(t)
+        if refused:
+            line["action"] = refused
+            counts["refused"] += 1
+        elif motion is None:
+            line["action"] = "skipped: the motion is not loaded"
+            counts["skipped"] += 1
+        elif t["kind"] == "crm_record":
+            line["action"] = WAITING
+            counts["waiting for the CRM record tile kind"] += 1
+        else:
+            row = await session.scalar(select(TileRecord).where(TileRecord.motion_id == motion.id, TileRecord.label == t["label"]))
+            if row is None:
+                line["action"] = "create"
+                counts["to create"] += 1
+                if t["motion"] not in next_order:
+                    next_order[t["motion"]] = (await session.scalar(select(func.max(TileRecord.sort_order)).where(TileRecord.motion_id == motion.id)) or 0)
+                next_order[t["motion"]] += 1
+                line["_new"] = TileRecord(motion_id=motion.id, label=t["label"], source_kind=t["kind"], source_ref=t.get("ref"), target=None if t["target"] is None else Decimal(str(t["target"])),
+                                          context=t.get("context"), window_days=t.get("window_days"), sort_order=next_order[t["motion"]])
+            elif _same(row, t):
+                line["action"] = "already there"
+                counts["already there"] += 1
+            else:
+                line["action"] = "differs, left alone"
+                counts["differs, left alone"] += 1
+        out.append(line)
+    return out, counts
+
+
+async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[list[dict], Counter]:
+    out, counts = [], Counter()
+    for name, key in rules.items():
+        line = {"source": name, "rule": key}
+        rows = (await session.scalars(select(SourceRecord).where(SourceRecord.source == name))).all()
+        if not key:
+            line["action"] = "no rule given yet"
+            counts["rules not given"] += 1
+        elif not rows:
+            line["action"] = "skipped: the source is not loaded"
+            counts["rules skipped"] += 1
+        else:
+            try:
+                parsed = sources_mod.parse_key(key)
+            except Unprocessable as e:
+                line["action"] = f"refused: {e}"
+                counts["rules refused"] += 1
+            else:
+                todo = [r for r in rows if not r.attribution_key]
+                line["action"] = "set" if todo else "already mapped, left alone"
+                counts["rules to set" if todo else "rules already mapped"] += 1
+                line["_rows"], line["_value"] = todo, f"{parsed[0]}={parsed[1]}"
+        out.append(line)
+    return out, counts
+
+
+async def apply(session: AsyncSession, *, dry_run: bool, tiles_file: Path = TILES_FILE, rules_file: Path = RULES_FILE) -> dict:
+    plan = json.loads(tiles_file.read_text())
+    tiles, tile_counts = await _tiles(session, plan["tiles"], dry_run)
+    rules, rule_counts = await _rules(session, json.loads(rules_file.read_text())["rules"])
+    refused = [t for t in tiles if t["action"].startswith("refused")] + [r for r in rules if r["action"].startswith("refused")]
+    if not dry_run:
+        if refused:
+            raise Unprocessable(f"Refused, nothing written: {len(refused)} entries are not valid ({'; '.join(str(r.get('label') or r.get('source')) + ' ' + r['action'] for r in refused)}).")
+        by_motion: Counter = Counter()
+        motions = {m.key: m for m in (await session.scalars(select(MotionRecord))).all()}
+        for t in tiles:
+            if "_new" in t:
+                session.add(t["_new"])
+                await session.flush()
+                trail.created(session, by=None, motion_id=t["_new"].motion_id, kind="tile", record_id=t["_new"].id, name=t["label"])
+                by_motion[t["motion"]] += 1
+        for key, n in by_motion.items():
+            trail.log(session, by=None, motion_id=motions[key].id, kind="data_load", text=f"Results tiles loaded from the plan: {n} {'tile' if n == 1 else 'tiles'}.")
+        for r in rules:
+            for row in r.get("_rows", []):
+                row.attribution_key = r["_value"]
+                trail.log(session, by=None, motion_id=row.motion_id, kind="data_load", text=f"Lead source {row.source}: counted by {r['_value']} (loaded from the plan).")
+        await session.commit()
+    for line in (*tiles, *rules):
+        line.pop("_new", None), line.pop("_rows", None), line.pop("_value", None)
+    return {"dry_run": dry_run, "tiles": tiles, "tile counts": dict(tile_counts), "rules": rules, "rule counts": dict(rule_counts),
+            "overview tiles not loaded (no Overview motion to hold them)": plan.get("overview_not_loaded", [])}

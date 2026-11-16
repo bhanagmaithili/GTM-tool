@@ -1,0 +1,24 @@
+{
+ "_note": "Counted-by rules per lead source: 'field=value' (a lead field from KEY_FIELDS) or null. The 19 plain-language rules the Marketing agent posted at 05:08 PST were not in the shared doc this tool could read, so none is entered: nothing is guessed. Fill a source's key here (or map it in Edit plan) and re-run; a source an admin has already mapped is never changed. Sources that are records, not lead fields (Recotap signals, ask log outcomes, expansion deals, event badge import, replies on sequences) stay null: they need the CRM record tile kind or a record-based count.",
+ "rules": {
+  "Demo and contact forms on the site": null,
+  "Content downloads (Big Book, Go-Lives and Oh-Nos)": null,
+  "Visits from search and AI answers": null,
+  "ROI calculator": null,
+  "LinkedIn lead forms on ads": null,
+  "Ad and post clicks to the site": null,
+  "Newsletter replies and clicks": null,
+  "Community answers": null,
+  "Replies to one-to-one outreach": null,
+  "Accounts engaging with ads": null,
+  "Tier 1 accounts visiting the site": null,
+  "Meetings at events": null,
+  "Review and reference asks": null,
+  "Expansion conversations": null,
+  "Case study readers who ask for a demo": null,
+  "Booth conversations": null,
+  "Replies to pre-event outreach": null,
+  "Scanned badges": null,
+  "Post-event follow-up": null
+ }
+}
