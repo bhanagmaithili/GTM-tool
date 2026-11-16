@@ -195,3 +195,30 @@ async def test_call_mentions_come_from_the_pipeline_reader_when_it_exists_with_n
 
     monkeypatch.setattr(inputs, "_find_mentions_for_window", lambda: broken)
     assert await inputs.call_mentions(db_session) == []  # a failing reader never fails the request
+
+
+async def test_call_mentions_import_by_the_pipeline_modules_name_and_the_claims_competitors_are_registered_with_it_when_it_exists(db_session, monkeypatch):
+    import sys
+    import types
+    from datetime import date
+
+    assert inputs._MENTION_MODULES == ("gtm.modules.call_mentions",)  # the module the Pipeline session built
+    registered: list = []
+    module = types.ModuleType("gtm.modules.call_mentions")
+
+    async def mentions_for_window(session, days):
+        return [{"date": date(2026, 11, 12), "account": "Encore Co", "account_id": "11111111-1111-1111-1111-111111111111", "kind": "sales", "topic": "pricing", "competitor": "Rival", "question": "Cost?", "quote_excerpt": "x"}]
+
+    module.mentions_for_window = mentions_for_window
+    comp = types.ModuleType("gtm.modules.call_mentions.competitors")
+    comp.register = registered.append
+    module.competitors = comp
+    monkeypatch.setitem(sys.modules, "gtm.modules.call_mentions", module)
+    monkeypatch.setitem(sys.modules, "gtm.modules.call_mentions.competitors", comp)
+    got = await inputs.call_mentions(db_session)
+    assert got == [{"date": "2026-11-12", "account": "Encore Co", "kind": "sales", "topic": "pricing", "competitor": "Rival", "question": "Cost?", "quote_excerpt": ""}]  # no account id, no quote
+    inputs._register_competitors()
+    assert registered == [inputs.claim_competitors]
+    monkeypatch.delitem(sys.modules, "gtm.modules.call_mentions")
+    monkeypatch.delitem(sys.modules, "gtm.modules.call_mentions.competitors")
+    assert await inputs.call_mentions(db_session) == []  # absent: an empty list

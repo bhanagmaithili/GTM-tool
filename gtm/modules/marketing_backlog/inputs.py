@@ -26,12 +26,12 @@ def mention(*, day: date, account: str | None, kind: Literal["sales", "partner"]
 
 
 MENTION_DAYS = 90
-_MENTION_MODULES = ("gtm.modules.pipeline.mentions", "gtm.modules.pipeline.call_mentions", "gtm.modules.meetings.mentions", "gtm.modules.pipeline")  # where the Pipeline session may put it; first hit wins
+_MENTION_MODULES = ("gtm.modules.call_mentions",)  # the Pipeline session's module (branch claude/call-mentions): ``from gtm.modules.call_mentions import mentions_for_window``
 
 
 def _find_mentions_for_window():
-    """The Pipeline session's reader, found by name so this file never fails to import without it. Expected: ``async def mentions_for_window(session, days) -> list[dict]``, one row per meeting with
-    topic / competitor / question (and optionally date, account and kind sales|partner). None while it does not exist."""
+    """The Pipeline session's reader, found by name so this file never fails to import without it: ``async def mentions_for_window(session, days) -> [{date, account, account_id, kind, topic, competitor,
+    question, quote_excerpt}]``, one row per meeting. Only the account NAME is kept (no id), and the quote is dropped. None while the module does not exist."""
     import importlib
 
     for name in _MENTION_MODULES:
@@ -81,3 +81,22 @@ async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[
         else:
             out.append({"id": str(f.id), "display_name": anonymise.GENERIC, "wording": anonymise.scrub(text, anonymise.names_for(accounts.get(f.account_id), f.customer_name)) or ""})
     return out
+
+
+async def claim_competitors(session: AsyncSession) -> list[str]:
+    """The competitor names in the claims library (not retired), so a call that mentions one is matched. Registered with the call-mentions reader below when that module exists."""
+    from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Claim
+
+    return [name for name in (await session.scalars(select(Claim.competitor).where(Claim.status != "retired").distinct())).all() if name]
+
+
+def _register_competitors() -> None:
+    try:
+        from gtm.modules.call_mentions import competitors
+
+        competitors.register(claim_competitors)
+    except Exception:  # noqa: BLE001 - no call-mentions module yet: nothing to register
+        return
+
+
+_register_competitors()
