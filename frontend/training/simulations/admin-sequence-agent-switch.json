@@ -1,0 +1,30 @@
+{
+  "id": "admin-sequence-agent-switch",
+  "title": "The agent drafting switch",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.44-mktagent",
+  "version": "v5.44-mktagent",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Turn agent drafting for sequences on or off.",
+  "learned": [
+    "Why agent drafting is off by default"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "On Sequences, the Agent drafting switch (admins only) lets the Studio content agents draft Draft steps. Every agent draft is a Studio run and spends tokens, so it is off until you turn it on, and the two Studio slots must be on in Settings too. Results only land as pieces in Review & send.",
+      "action": "next"
+    }
+  ]
+}

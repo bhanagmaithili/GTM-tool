@@ -24,11 +24,12 @@ export function SequencesPage() {
   const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
   const saveSettings = usePutContentSequenceSettings();
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
-  const toggle = async (on: boolean) => {
+  const toggle = async (key: "runner_on" | "agent_on", on: boolean) => {
+    const what = key === "runner_on" ? "The daily runner" : "Agent drafting";
     try {
-      await saveSettings.mutateAsync({ data: { runner_on: on } });
+      await saveSettings.mutateAsync({ data: { [key]: on } });
       await queryClient.invalidateQueries({ queryKey: getGetContentSequenceSettingsQueryKey() });
-      toast.success(on ? "The daily runner is on" : "The daily runner is off");
+      toast.success(`${what} is ${on ? "on" : "off"}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That wasn't saved");
     }
@@ -52,12 +53,24 @@ export function SequencesPage() {
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         {me.data?.is_admin && settings.data ? (
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-line bg-surface p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Daily runner</p>
-              <p className="text-sm text-fg-muted">When on, each approved sequence gets its tasks and a draft piece when a period starts. Off until you turn it on. It never posts or sends anything.</p>
+          <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Daily runner</p>
+                <p className="text-sm text-fg-muted">When on, each approved sequence gets its tasks and a draft piece when a period starts. Off until you turn it on. It never posts or sends anything.</p>
+              </div>
+              <Switch label="Daily runner" checked={settings.data.runner_on} disabled={saveSettings.isPending} onChange={(on) => void toggle("runner_on", on)} />
             </div>
-            <Switch label="Daily runner" checked={settings.data.runner_on} disabled={saveSettings.isPending} onChange={(on) => void toggle(on)} />
+            <div className="flex items-start justify-between gap-3 border-t border-line-subtle pt-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Agent drafting</p>
+                <p className="text-sm text-fg-muted">
+                  When on, a Draft step that names an agent is drafted in Studio and lands in Review &amp; send for the approver. Every draft is a Studio run and spends tokens, so it is off until you turn it on. Otherwise the step stays a task for a person.
+                </p>
+                {!settings.data.agent_ready ? <p className="text-sm text-warning">The two Studio slots (Marketing content pipeline, Content sequence run) are not both on yet. Switch them on in Settings → Agents &amp; Workflows.</p> : null}
+              </div>
+              <Switch label="Agent drafting" checked={settings.data.agent_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("agent_on", on)} />
+            </div>
           </div>
         ) : null}
         {sequences.isLoading ? (

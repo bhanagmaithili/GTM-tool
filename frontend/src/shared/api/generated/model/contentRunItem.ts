@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentRunItemAgentMessage } from './contentRunItemAgentMessage';
+import type { ContentRunItemAgentState } from './contentRunItemAgentState';
 import type { ContentRunItemNotes } from './contentRunItemNotes';
 import type { ContentRunItemPieceId } from './contentRunItemPieceId';
 import type { ContentRunItemPieceStatus } from './contentRunItemPieceStatus';
@@ -11,6 +13,12 @@ import type { ContentRunItemReferences } from './contentRunItemReferences';
 import type { ContentRunItemTheme } from './contentRunItemTheme';
 
 export interface ContentRunItem {
+  /** What the agent is doing, or why it didn't, in plain words. */
+  agent_message?: ContentRunItemAgentMessage;
+  /** Every piece the agent made for this period (all wait in Review and send). */
+  agent_piece_ids?: string[];
+  /** What the agent step is at: waiting, queued, drafted, failed, package_queued, packaged, package_failed. Empty when a person drafts it. */
+  agent_state?: ContentRunItemAgentState;
   created_at: string;
   id: string;
   notes?: ContentRunItemNotes;

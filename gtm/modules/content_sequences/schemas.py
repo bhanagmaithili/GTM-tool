@@ -12,6 +12,7 @@ from gtm.platform.schemas import PersonRef
 ContentRhythm = Literal["weekly", "monthly", "custom"]
 ContentSeqStatus = Literal["draft", "awaiting_approval", "approved", "paused"]
 ContentStepKind = Literal["theme_request", "agent", "review", "approve", "publish", "measure"]
+ContentStepAgent = Literal["pipeline", "sequence_run"]
 
 
 class ContentStepIn(BaseModel):
@@ -19,6 +20,7 @@ class ContentStepIn(BaseModel):
     label: str | None = Field(None, max_length=200)
     user_id: uuid.UUID | None = Field(None, description="Who does it; the sequence's owner when left out.")
     offset_days: int = Field(0, ge=0, le=365, description="Days after the period starts.")
+    agent: ContentStepAgent | None = Field(None, description="A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on.")
 
 
 class ContentStep(ContentStepIn):
@@ -36,6 +38,9 @@ class ContentRunItem(BaseModel):
     piece_id: uuid.UUID | None = None
     piece_status: str | None = None
     open_steps: int = 0
+    agent_state: str | None = Field(None, description="What the agent step is at: waiting, queued, drafted, failed, package_queued, packaged, package_failed. Empty when a person drafts it.")
+    agent_message: str | None = Field(None, description="What the agent is doing, or why it didn't, in plain words.")
+    agent_piece_ids: list[uuid.UUID] = Field(default_factory=list, description="Every piece the agent made for this period (all wait in Review and send).")
     created_at: datetime
 
 
@@ -103,7 +108,10 @@ class ContentSequenceNote(BaseModel):
 
 class ContentSequenceSettings(BaseModel):
     runner_on: bool = Field(description="Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.")
+    agent_on: bool = Field(False, description="Whether Draft steps that name an agent are drafted by Studio. Off until an admin turns it on: every draft spends tokens.")
+    agent_ready: bool = Field(False, description="Whether both Studio slots (marketing.content_pipeline, marketing.content_sequence_run) are on in Settings.")
 
 
 class ContentSequenceSettingsChange(BaseModel):
     runner_on: bool | None = None
+    agent_on: bool | None = None

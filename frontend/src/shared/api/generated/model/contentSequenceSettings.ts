@@ -6,6 +6,10 @@
  */
 
 export interface ContentSequenceSettings {
+  /** Whether Draft steps that name an agent are drafted by Studio. Off until an admin turns it on: every draft spends tokens. */
+  agent_on?: boolean;
+  /** Whether both Studio slots (marketing.content_pipeline, marketing.content_sequence_run) are on in Settings. */
+  agent_ready?: boolean;
   /** Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on. */
   runner_on: boolean;
 }

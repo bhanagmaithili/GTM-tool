@@ -3,10 +3,10 @@ import { useState } from "react";
 
 import type { ContentStep, ContentStepIn, TeamMember } from "@/shared/api/generated/model";
 import { Button, Field, Input, Select } from "@/shared/ui";
-import { STEP_KINDS } from "./sequences";
+import { AGENTS, STEP_KINDS } from "./sequences";
 
 type Row = ContentStepIn;
-const toRows = (steps: ContentStep[]): Row[] => steps.map((s) => ({ kind: s.kind, label: s.label ?? null, user_id: s.user_id ?? null, offset_days: s.offset_days }));
+const toRows = (steps: ContentStep[]): Row[] => steps.map((s) => ({ kind: s.kind, label: s.label ?? null, user_id: s.user_id ?? null, offset_days: s.offset_days, agent: s.agent ?? null }));
 
 /** The steps, in order: what, who (the sequence's owner when left empty) and how many days after the period starts. Saving a change to an approved sequence sends it back for approval. */
 export function StepsEditor({ steps, team, canEdit, saving, onSave }: { steps: ContentStep[]; team: TeamMember[] | undefined; canEdit: boolean; saving: boolean; onSave: (rows: Row[]) => void }) {
@@ -28,7 +28,7 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave }: { steps: C
           <li key={i} className="flex flex-col gap-2 rounded-lg border border-line p-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <Field label={`Step ${i + 1}`}>
-                <Select value={row.kind} disabled={!canEdit} onChange={(event) => set(i, { kind: event.target.value as Row["kind"] })}>
+                <Select value={row.kind} disabled={!canEdit} onChange={(event) => set(i, { kind: event.target.value as Row["kind"], ...(event.target.value === "agent" ? {} : { agent: null }) })}>
                   {STEP_KINDS.map((kind) => (
                     <option key={kind.value} value={kind.value}>
                       {kind.label}
@@ -46,6 +46,17 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave }: { steps: C
                   ))}
                 </Select>
               </Field>
+              {row.kind === "agent" ? (
+                <Field label="Who drafts it" className="sm:col-span-2" hint={row.agent ? "Starts once the theme is in, only while an admin has Agent drafting on. The draft goes to Review & send; nothing is posted or sent. If the agent can't, this becomes a task for the person above." : undefined}>
+                  <Select value={row.agent ?? ""} disabled={!canEdit} onChange={(event) => set(i, { agent: (event.target.value || null) as Row["agent"] })}>
+                    {AGENTS.map((agent) => (
+                      <option key={agent.value} value={agent.value}>
+                        {agent.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
               <Field label="Days after the period starts">
                 <Input type="number" min={0} max={365} value={row.offset_days ?? 0} readOnly={!canEdit} className={canEdit ? undefined : "bg-surface-raised"} onChange={(event) => set(i, { offset_days: Math.max(0, Number(event.target.value) || 0) })} />
               </Field>

@@ -1438,6 +1438,77 @@ export const useChangeContentRun = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Start the Studio agent for this period now (instead of waiting for the daily runner). Its owner, creator or an admin; only while agent drafting is on and the theme is in. The draft lands in Review and send.
+ * @summary Draft Content Run Now
+ */
+export const getDraftContentRunNowUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}/draft`
+}
+
+export const draftContentRunNow = async (runId: string, options?: RequestInit): Promise<ContentRunItem> => {
+  
+  return apiFetch<ContentRunItem>(getDraftContentRunNowUrl(runId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDraftContentRunNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftContentRunNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftContentRunNow>>, TError,{runId: string}, TContext> => {
+
+const mutationKey = ['draftContentRunNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftContentRunNow>>, {runId: string}> = (props) => {
+          const {runId} = props ?? {};
+
+          return  draftContentRunNow(runId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftContentRunNowMutationResult = NonNullable<Awaited<ReturnType<typeof draftContentRunNow>>>
+    
+    export type DraftContentRunNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Draft Content Run Now
+ */
+export const useDraftContentRunNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftContentRunNow>>, TError,{runId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof draftContentRunNow>>,
+        TError,
+        {runId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDraftContentRunNowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Content Sequence Settings
  */
 export const getGetContentSequenceSettingsUrl = () => {
@@ -1538,7 +1609,7 @@ export function useGetContentSequenceSettings<TData = Awaited<ReturnType<typeof 
 
 
 /**
- * Admins only: turn the daily runner on or off (default off).
+ * Admins only: turn the daily runner, and agent drafting (every agent draft is a Studio run that spends tokens), on or off. Both default off.
  * @summary Put Content Sequence Settings
  */
 export const getPutContentSequenceSettingsUrl = () => {

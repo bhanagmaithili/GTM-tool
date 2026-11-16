@@ -4,11 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentStepInAgent } from './contentStepInAgent';
 import type { ContentStepInKind } from './contentStepInKind';
 import type { ContentStepInLabel } from './contentStepInLabel';
 import type { ContentStepInUserId } from './contentStepInUserId';
 
 export interface ContentStepIn {
+  /** A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on. */
+  agent?: ContentStepInAgent;
   kind: ContentStepInKind;
   label?: ContentStepInLabel;
   /**

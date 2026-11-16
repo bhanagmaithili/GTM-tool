@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
-from gtm.modules.content_sequences import runner, service
+from gtm.modules.content_sequences import agent, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -37,19 +37,26 @@ async def list_content_sequences(session: DbSession, actor: CurrentActor, status
 @router.get("/settings", response_model=ContentSequenceSettings)
 async def get_content_sequence_settings(session: DbSession, actor: CurrentActor) -> ContentSequenceSettings:
     service.require_marketing(actor)
-    return ContentSequenceSettings(runner_on=await runner.runner_on(session))
+    return await _settings(session)
+
+
+async def _settings(session: DbSession) -> ContentSequenceSettings:
+    return ContentSequenceSettings(runner_on=await runner.runner_on(session), agent_on=await agent.switch_on(session), agent_ready=await agent.slots_ready(session))
 
 
 @router.put("/settings", response_model=ContentSequenceSettings)
 async def put_content_sequence_settings(body: ContentSequenceSettingsChange, session: DbSession, actor: CurrentActor) -> ContentSequenceSettings:
-    """Admins only: turn the daily runner on or off (default off)."""
+    """Admins only: turn the daily runner, and agent drafting (every agent draft is a Studio run that spends tokens), on or off. Both default off."""
     service.require_marketing(actor)
     service.need(actor.is_admin, "Only an admin changes these settings.")
     row = await load_settings(session)
     if body.runner_on is not None:
         row.event_sweeps = {**(row.event_sweeps or {}), runner.SETTING_KEY: body.runner_on}
+    if body.agent_on is not None:
+        row.event_sweeps = {**(row.event_sweeps or {}), agent.SWITCH_KEY: body.agent_on}
+    if body.runner_on is not None or body.agent_on is not None:
         await session.commit()
-    return ContentSequenceSettings(runner_on=await runner.runner_on(session))
+    return await _settings(session)
 
 
 @router.post("", response_model=ContentSequenceDetail, status_code=201)
@@ -78,7 +85,25 @@ async def change_content_run(run_id: uuid.UUID, body: ContentRunChange, session:
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(run, field, (value or "").strip() or None)
     await session.commit()
-    return ContentRunItem(id=run.id, period_start=run.period_start, theme=run.theme, notes=run.notes, references=run.references, piece_id=run.piece_id, created_at=run.created_at)
+    return service.run_item(run)
+
+
+@router.post("/runs/{run_id}/draft", response_model=ContentRunItem)
+async def draft_content_run_now(run_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentRunItem:
+    """Start the Studio agent for this period now (instead of waiting for the daily runner). Its owner, creator or an admin; only while agent drafting is on and the theme is in. The draft lands in Review and send."""
+    service.require_marketing(actor)
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise NotFound("That run doesn't exist.")
+    seq = await service.get(session, run.sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can start the agent.")
+    service.need_status(seq, "approved")
+    why = await agent.start_draft(session, seq, run, await service.steps_of(session, seq.id), utc_now_naive())
+    if why is not None:
+        await session.commit()  # keeps a "waiting for the theme" note; nothing else changed
+        raise Conflict(why)
+    await session.commit()
+    return service.run_item(run)
 
 
 @router.get("/{sequence_id}", response_model=ContentSequenceDetail)
@@ -120,10 +145,12 @@ async def put_content_sequence_steps(sequence_id: uuid.UUID, body: list[ContentS
         raise Unprocessable("A sequence has at most 20 steps.")
     if any(step.kind not in service.S1_KINDS for step in body):
         raise Unprocessable("Measuring isn't available yet.")
+    if any(step.agent and step.kind != "agent" for step in body):
+        raise Unprocessable("Only a Draft step can name an agent.")
     await service.check_people(session, *[step.user_id for step in body])
     await session.execute(delete(ContentStep).where(ContentStep.sequence_id == seq.id))
     await session.flush()
-    session.add_all(ContentStep(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=(s.label or "").strip() or None, user_id=s.user_id, offset_days=s.offset_days) for i, s in enumerate(body))
+    session.add_all(ContentStep(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=(s.label or "").strip() or None, user_id=s.user_id, offset_days=s.offset_days, agent=s.agent) for i, s in enumerate(body))
     service.reopen(seq)
     await session.commit()
     return await service.detail(session, actor, seq, _today())

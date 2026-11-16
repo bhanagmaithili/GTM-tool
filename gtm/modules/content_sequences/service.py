@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import calendar
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,7 @@ from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequen
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.content_sequences.schemas import ContentRunItem, ContentSequenceDetail, ContentSequenceItem, ContentStep as StepOut
 from gtm.modules.tasks.repo import tasks
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -23,6 +24,25 @@ from gtm.platform.types import utc_now_naive
 
 S1_KINDS = ("theme_request", "agent", "review", "approve", "publish")  # measuring comes later (S3)
 TASK_SOURCE = "content_sequence"
+
+
+STEP_TITLES = {"theme_request": "Give the theme for", "agent": "Draft", "review": "Review", "approve": "Approve", "publish": "Publish and mark as posted:"}
+
+
+def step_title(seq: Sequence, kind: str, label: str | None, period: date) -> str:
+    return f"{seq.name}: {label}"[:500] if label else f"{STEP_TITLES.get(kind, kind)} {seq.name} ({period.isoformat()})"[:500]
+
+
+async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Step, period: date, now: datetime, note: str | None = None) -> None:
+    """The Marketing task for one step of one run. Keyed on the run and the step, so making it twice makes one."""
+    key = task_key(run.id, st.id)
+    if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key)) is not None:
+        return
+    task_id = uuid.uuid4()
+    await session.execute(tasks.insert().values(
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=note, status="open", priority="medium", source=TASK_SOURCE,
+        system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=seq.channel,
+        approver_id=seq.approver_id if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
 
 
 def task_key(run_id: uuid.UUID, step_id: uuid.UUID) -> str:
@@ -112,6 +132,11 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
     return out
 
 
+def run_item(r: Run, piece_status: str | None = None, open_steps: int = 0) -> ContentRunItem:
+    return ContentRunItem(id=r.id, period_start=r.period_start, theme=r.theme, notes=r.notes, references=r.references, piece_id=r.piece_id, piece_status=piece_status, open_steps=open_steps,
+                          agent_state=r.agent_state, agent_message=r.agent_message, agent_piece_ids=[uuid.UUID(str(i)) for i in r.agent_piece_ids or []], created_at=r.created_at)  # fmt: skip
+
+
 async def detail(session: AsyncSession, actor: Actor, seq: Sequence, today: date) -> ContentSequenceDetail:
     steps = await steps_of(session, seq.id)
     who = await people(session, *[st.user_id for st in steps])
@@ -124,8 +149,8 @@ async def detail(session: AsyncSession, actor: Actor, seq: Sequence, today: date
     base = (await items(session, actor, [seq], today))[0]
     return ContentSequenceDetail(
         **base.model_dump(),
-        step_list=[StepOut(id=st.id, position=st.position, kind=st.kind, label=st.label, user_id=st.user_id, offset_days=st.offset_days, user=_ref(who.get(st.user_id))) for st in steps],
-        runs=[ContentRunItem(id=r.id, period_start=r.period_start, theme=r.theme, notes=r.notes, references=r.references, piece_id=r.piece_id, piece_status=pieces.get(r.piece_id), open_steps=open_by_run[r.id], created_at=r.created_at) for r in runs],
+        step_list=[StepOut(id=st.id, position=st.position, kind=st.kind, label=st.label, user_id=st.user_id, offset_days=st.offset_days, user=_ref(who.get(st.user_id)), agent=st.agent) for st in steps],
+        runs=[run_item(r, pieces.get(r.piece_id), open_by_run[r.id]) for r in runs],
     )  # fmt: skip
 
 

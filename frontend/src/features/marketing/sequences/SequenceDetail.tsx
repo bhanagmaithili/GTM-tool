@@ -107,7 +107,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         ) : (
           <ul className="flex flex-col gap-3">
             {sequence.runs.map((run) => (
-              <RunCard key={run.id} run={run} onSaved={refresh} />
+              <RunCard key={run.id} run={run} onSaved={refresh} hasAgent={sequence.step_list.some((step) => step.kind === "agent" && Boolean(step.agent))} canStart={sequence.can_edit && sequence.status === "approved"} />
             ))}
           </ul>
         )}

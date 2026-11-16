@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from gtm.modules.content import links, service
+from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
 from gtm.modules.marketing_assets import service as assets
@@ -152,5 +153,6 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     link.used_at = utc_now_naive()
     piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
     service.log(session, piece, actor, "approved_by_link")
+    await content_agent.start_package(session, piece, link.used_at)
     await session.commit()
     return await service.detail(session, actor, piece)

@@ -1,0 +1,264 @@
+"""Content sequences, S2: a Draft step drafted by a Studio agent, behind an OFF switch (every draft spends tokens).
+
+Two agents: ``pipeline`` = the Marketing Content Pipeline workflow (brief, draft, check; and, once the piece is approved, package) and ``sequence_run`` = the content sequence agent
+(research notes and up to 5 drafts). What they make only ever lands as content pieces in Review and send, for the approver to check. Nothing here posts, publishes or sends. When
+the switch is off, or a Studio call fails, the Draft step is an ordinary task for a person (the step is never lost).
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations.studio import StudioError
+from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import service
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.platform.identity import UserRecord
+
+PIPELINE_SLOT, AGENT_SLOT = "marketing.content_pipeline", "marketing.content_sequence_run"
+SLOTS = {"pipeline": PIPELINE_SLOT, "sequence_run": AGENT_SLOT}
+RUN_TYPE = "content_sequence"
+SWITCH_KEY = "content_sequences_agent_on"  # beside the runner switch in the Marketing settings map: no migration
+MAX_DRAFTS = 5
+LABEL = {"pipeline": "the Marketing content pipeline", "sequence_run": "the content sequence agent"}
+
+
+async def switch_on(session: AsyncSession) -> bool:
+    return bool(((await load_settings(session)).event_sweeps or {}).get(SWITCH_KEY))
+
+
+async def slots_ready(session: AsyncSession) -> bool:
+    slots = [await session.get(StudioJobSlotRecord, key) for key in SLOTS.values()]
+    return all(slot is not None and slot.ready for slot in slots)
+
+
+async def unavailable(session: AsyncSession, agent: str) -> str | None:
+    """Why this agent can't be started now, in plain words; None when it can."""
+    if not await switch_on(session):
+        return "Agent drafting is switched off, so this Draft step is for a person to write."
+    slot = await session.get(StudioJobSlotRecord, SLOTS[agent])
+    if slot is None or not slot.ready:
+        return f"The Studio slot for {LABEL[agent]} isn't on yet, so this Draft step is for a person to write."
+    return None
+
+
+def agent_step(steps: list[Step]) -> Step | None:
+    return next((st for st in steps if st.kind == "agent" and st.agent in SLOTS), None)
+
+
+def _queue(session: AsyncSession, run: Run, *, agent: str, stage: str, now: datetime, extra: dict[str, Any] | None = None, slot: StudioJobSlotRecord) -> StudioRunRecord:
+    studio = StudioRunRecord(
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={}, skipped=[],
+        request={"run_type": RUN_TYPE, "stage": stage, "agent": agent, "content_run_id": str(run.id), **(extra or {})},
+    )  # fmt: skip
+    session.add(studio)
+    return studio
+
+
+async def ensure_piece(session: AsyncSession, seq: Sequence, run: Run, drafter: uuid.UUID | None, now: datetime) -> Piece:
+    """The piece the draft goes into: the run's own, made if the sequence's steps didn't already make one."""
+    piece = await session.get(Piece, run.piece_id) if run.piece_id else None
+    if piece is not None:
+        return piece
+    piece = Piece(id=uuid.uuid4(), kind=seq.piece_kind, title=f"{seq.name} ({run.period_start.isoformat()})"[:300], channel=seq.channel, program=seq.program, body="", status="draft", author_id=drafter,
+                  owner_id=drafter, approver_id=seq.approver_id, created_by_id=seq.owner_id, created_at=now, updated_at=now)  # fmt: skip
+    session.add(piece)
+    await session.flush()
+    session.add(PieceEvent(piece_id=piece.id, kind="created", by_id=None, body=f"Started by the sequence {seq.name}", created_at=now))
+    run.piece_id = piece.id
+    return piece
+
+
+def theme_missing(steps: list[Step], run: Run) -> bool:
+    return any(st.kind == "theme_request" for st in steps) and not (run.theme or "").strip()
+
+
+async def start_draft(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], now: datetime) -> str | None:
+    """Queue the first call for this run. Returns why it couldn't, in plain words (the run is then left for a person), or None once queued."""
+    step = agent_step(steps)
+    if step is None:
+        return "This sequence has no agent Draft step."
+    if run.agent_state not in (None, "waiting", "failed"):
+        return "The agent already drafted this period."
+    why = await unavailable(session, step.agent or "pipeline")
+    if why:
+        return why
+    if theme_missing(steps, run):
+        run.agent_state, run.agent_message = "waiting", "Waiting for the theme: the agent starts once it is filled in."
+        return run.agent_message
+    drafter = step.user_id or seq.owner_id
+    piece = await ensure_piece(session, seq, run, drafter, now)
+    slot = await session.get(StudioJobSlotRecord, SLOTS[step.agent or "pipeline"])
+    studio = _queue(session, run, agent=step.agent or "pipeline", stage="draft", now=now, extra={"piece_id": str(piece.id)}, slot=slot)  # type: ignore[arg-type]
+    run.agent_state, run.agent_run_id = "queued", studio.id
+    run.agent_message = f"Drafting with {LABEL[step.agent or 'pipeline']} in Studio. The draft will appear in Review and send."
+    return None
+
+
+async def start_due(session: AsyncSession, today: date, now: datetime) -> int:
+    """For the daily sweep: start every run that was waiting for its agent, once its theme is in and its day has come."""
+    started = 0
+    waiting = (await session.scalars(select(Run).where(Run.agent_state == "waiting").order_by(Run.period_start).limit(20))).all()
+    for run in waiting:
+        seq = await session.get(Sequence, run.sequence_id)
+        if seq is None or seq.status != "approved":
+            continue
+        steps = await service.steps_of(session, seq.id)
+        step = agent_step(steps)
+        if step is None or run.period_start + timedelta(days=step.offset_days) > today or theme_missing(steps, run):
+            continue
+        if await start_draft(session, seq, run, steps, now) is None:
+            started += 1
+    return started
+
+
+def _run_of(studio: StudioRunRecord) -> uuid.UUID | None:
+    value = (studio.request or {}).get("content_run_id")
+    return uuid.UUID(str(value)) if value else None
+
+
+async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -> dict[str, Any]:
+    """What Studio gets: the sequence, the period, the theme, notes and references; for the package call, the approved piece and who approved it."""
+    run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None
+    seq = await session.get(Sequence, run.sequence_id) if run else None
+    if run is None or seq is None:
+        raise StudioError("That sequence run has gone since this was queued.")
+    request = studio.request or {}
+    payload: dict[str, Any] = {
+        "run_type": RUN_TYPE, "stage": request.get("stage"), "agent": request.get("agent"), "content_run_id": str(run.id), "period_start": run.period_start.isoformat(),
+        "sequence": {"name": seq.name, "channel": seq.channel, "program": seq.program, "piece_kind": seq.piece_kind, "rhythm": seq.rhythm},
+        "theme": run.theme, "notes": run.notes, "references": run.references, "nothing_is_sent": True,
+    }  # fmt: skip
+    if request.get("agent") == "sequence_run":
+        payload["max_drafts"] = MAX_DRAFTS
+    piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
+    if request.get("stage") == "package" and piece is not None:
+        who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
+        payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
+        payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
+        payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
+    return payload
+
+
+def drafts_in(output: Any) -> tuple[list[dict[str, str]], str | None]:
+    """The drafts (up to 5) and the research notes in what Studio answered; tolerant of the answer being plain text or a list."""
+    if isinstance(output, str):
+        try:
+            output = json.loads(output)
+        except ValueError:
+            output = {"body": output}
+    if not isinstance(output, dict):
+        return [], None
+    raw = output.get("drafts") if isinstance(output.get("drafts"), list) else [output] if (output.get("body") or output.get("draft")) else []
+    found = []
+    for item in raw[:MAX_DRAFTS]:
+        item = item if isinstance(item, dict) else {"body": str(item)}
+        body = str(item.get("body") or item.get("draft") or item.get("text") or "").strip()
+        if body:
+            found.append({"title": str(item.get("title") or "").strip()[:300], "body": body, "check": json.dumps(item["check"] if "check" in item else item.get("checks"), default=str) if (item.get("check") or item.get("checks")) else ""})
+    notes = output.get("research_notes") or output.get("notes") or output.get("brief")
+    return found, (str(notes).strip() if notes else None)
+
+
+async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[Step], message: str, now: datetime) -> None:
+    """The agent step is never lost: when the agent can't do it, the step becomes the ordinary Draft task for a person."""
+    step = agent_step(steps)
+    run.agent_state, run.agent_message = "failed", message
+    if step is not None:
+        await service.make_step_task(session, seq, run, step, run.period_start, now, note=message)
+
+
+async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence) -> None:
+    steps = await service.steps_of(session, seq.id)
+    found, notes = drafts_in(output) if status == "succeeded" else ([], None)
+    if status != "succeeded" or not found:
+        why = error or "Studio finished but sent back no draft text."
+        await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)
+        return
+    step = agent_step(steps)
+    drafter = (step.user_id if step else None) or seq.owner_id
+    pieces: list[Piece] = [await ensure_piece(session, seq, run, drafter, now)]
+    for _ in found[1:]:
+        extra = Piece(id=uuid.uuid4(), kind=seq.piece_kind, title="", channel=seq.channel, program=seq.program, body="", status="draft", author_id=drafter, owner_id=drafter, approver_id=seq.approver_id,
+                      created_by_id=seq.owner_id, created_at=now, updated_at=now)  # fmt: skip
+        session.add(extra)
+        pieces.append(extra)
+    await session.flush()
+    who = LABEL[(studio.request or {}).get("agent") or "pipeline"]
+    for number, (piece, draft) in enumerate(zip(pieces, found, strict=False), start=1):
+        suffix = f" (draft {number})" if len(found) > 1 else ""
+        piece.title = (draft["title"] or f"{seq.name} ({run.period_start.isoformat()}){suffix}")[:300]
+        piece.body, piece.updated_at = draft["body"], now
+        waiting = piece.approver_id is not None
+        piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
+        said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"Its own check: {draft['check']}. " if draft["check"] else "") + ("Waiting for its approver." if waiting else "Pick who approves it, then send it for review.")
+        session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
+    if notes:
+        run.notes = f"{run.notes}\n\n" if run.notes else ""
+        run.notes += f"Research notes (agent): {notes}"
+    run.agent_piece_ids = [str(p.id) for p in pieces]
+    run.agent_state = "drafted"
+    run.agent_message = f"Drafted by {who}: {len(pieces)} piece{'s' if len(pieces) != 1 else ''} in Review and send, waiting for the approver. Nothing is posted or sent."
+
+
+async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> None:
+    """When a piece the pipeline drafted is approved, make the second call (package) with the approver set. A failure to queue never blocks the approval."""
+    run = await session.scalar(select(Run).where(Run.piece_id == piece.id, Run.agent_state == "drafted"))
+    if run is None:
+        return
+    seq = await session.get(Sequence, run.sequence_id)
+    step = agent_step(await service.steps_of(session, run.sequence_id))
+    if seq is None or step is None or step.agent != "pipeline":
+        return
+    if (why := await unavailable(session, "pipeline")) is not None:
+        run.agent_message = f"Approved. Not packaged: {why.split(',')[0].lower()}."
+        return
+    slot = await session.get(StudioJobSlotRecord, PIPELINE_SLOT)
+    studio = _queue(session, run, agent="pipeline", stage="package", now=now, extra={"piece_id": str(piece.id)}, slot=slot)  # type: ignore[arg-type]
+    run.agent_state, run.agent_run_id = "package_queued", studio.id
+    run.agent_message = "Approved. The pipeline is packaging it in Studio. Nothing is posted or sent."
+
+
+async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run) -> None:
+    piece = await session.get(Piece, run.piece_id) if run.piece_id else None
+    if status == "succeeded" and output:
+        run.package, run.agent_state = output if isinstance(output, dict) else {"result": output}, "packaged"
+        run.agent_message = "Packaged by the content pipeline after approval. The package is kept here; nothing is posted or sent."
+        said = "The content pipeline packaged this piece after approval. Nothing was posted or sent."
+    else:
+        run.agent_state = "package_failed"
+        run.agent_message = f"The approved piece could not be packaged ({(error or 'Studio sent back nothing').rstrip('.')}). It is still approved and ready to post by hand."
+        said = run.agent_message
+    if piece is not None:
+        session.add(PieceEvent(piece_id=piece.id, kind="comment", by_id=None, body=said, created_at=now))
+
+
+async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, partial: bool = False) -> None:
+    """Take in what Studio answered, once (the run is stamped), into pieces in Review and send; a failure is shown in words and leaves a task for a person."""
+    studio.status, studio.ended_at, studio.error = status, now, error
+    if studio.ingested_at is not None:
+        return
+    studio.ingested_at = now
+    run = await session.get(Run, _run_of(studio)) if _run_of(studio) else None
+    seq = await session.get(Sequence, run.sequence_id) if run else None
+    if run is None or seq is None:
+        return
+    if (studio.request or {}).get("stage") == "package":
+        await finish_package(session, studio, status=status, output=output, error=error, now=now, run=run)
+    else:
+        await finish_draft(session, studio, status=status, output=output, error=error, now=now, run=run, seq=seq)
+
+
+def task_note(step: Step) -> str | None:
+    return "Agent drafting is switched off, so this Draft step is for a person to write." if step.kind == "agent" and step.agent else None
+

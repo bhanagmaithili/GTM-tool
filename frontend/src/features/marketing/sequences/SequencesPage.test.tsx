@@ -7,7 +7,7 @@ import type { ContentSequenceItem } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false } }, me: { data: { is_admin: false } }, put: vi.fn() }));
+const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn() }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useGetContentSequenceSettings: () => api.settings,
@@ -57,5 +57,15 @@ describe("Marketing Sequences", () => {
     show();
     expect(screen.getByText("Daily runner")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Daily runner" })).not.toBeChecked();
+  });
+
+  it("shows an admin the Agent drafting switch, off, and says the Studio slots are not on yet", async () => {
+    api.me.data = { is_admin: true };
+    api.list.data = [SEQ];
+    show();
+    expect(screen.getByRole("switch", { name: "Agent drafting" })).not.toBeChecked();
+    expect(screen.getByText(/slots .* are not both on yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Agent drafting" }));
+    expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
   });
 });

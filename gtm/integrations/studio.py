@@ -45,7 +45,7 @@ class AgentAccess:
 class Studio(Protocol):
     async def trigger_workflow(self, url: str, body: dict[str, Any]) -> None: ...
 
-    async def run_agent(self, access: AgentAccess, *, agent_id: str, query: str, metadata: dict[str, str]) -> None: ...
+    async def run_agent(self, access: AgentAccess, *, agent_id: str, query: str, metadata: dict[str, str], kind: str = "agent") -> None: ...
 
 
 class StudioClient:
@@ -70,9 +70,10 @@ class StudioClient:
         """Start a workflow. Studio only says it heard: the result comes back on its own, carrying ``crm_run_id``."""
         await self._post(url, body, "starting a workflow")
 
-    async def run_agent(self, access: AgentAccess, *, agent_id: str, query: str, metadata: dict[str, str]) -> None:
+    async def run_agent(self, access: AgentAccess, *, agent_id: str, query: str, metadata: dict[str, str], kind: str = "agent") -> None:
+        """Start an agent by its id. ``kind="workflow"`` starts a workflow that has no webhook the same way, by its id (used by the Marketing Content Pipeline)."""
         callback = {"url": access.callback_url, "method": "POST", "headers": {"Authorization": f"Bearer {access.callback_token}"}, "requestMetadata": {"metadata": metadata}}
-        body = {"id": agent_id, "type": "agent", "metadata": {}, "query": query, "source": "beacon-crm", "createNewSession": True, "callback": {"transport": "https", "config": callback}}
+        body = {"id": agent_id, "type": kind, "metadata": {}, "query": query, "source": "beacon-crm", "createNewSession": True, "callback": {"transport": "https", "config": callback}}
         if access.user_id:
             body["userId"] = access.user_id
         await self._post(f"{self._base_url}/api/v1/runAgent", body, "starting an agent", {"X-Api-Key": access.api_key, "X-Api-Secret": access.api_secret})

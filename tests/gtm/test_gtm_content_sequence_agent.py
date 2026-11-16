@@ -1,0 +1,192 @@
+"""Content sequences S2: a Draft step drafted by a Studio agent. Off by default (the step stays a task for a person and says so); with the switch and slots on, the draft lands as a piece in
+Review and send for the approver, approval triggers the package call, a failure leaves a task for a person, and nothing is ever sent. Studio is never called: runs are only queued and finished by hand."""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import date, datetime
+
+import httpx
+from sqlalchemy import select, text
+
+from gtm.integrations.studio import AgentAccess, StudioClient
+from gtm.modules.content.models import ContentPieceEventRecord, ContentPieceRecord
+from gtm.modules.content_sequences import agent, runner
+from gtm.modules.content_sequences.models import ContentRunRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.platform import workspace
+from tests.gtm.factories import bearer, make_user, token_for
+
+MARKETING = {workspace.HEADER: "marketing"}
+BASE = "/api/v2/content-sequences"
+STEPS = [{"kind": "theme_request", "offset_days": 0}, {"kind": "agent", "label": "Draft the post", "offset_days": 1, "agent": "pipeline"}, {"kind": "review", "offset_days": 2}]
+
+
+async def _marketer(session, role="marketing"):
+    user = await make_user(session, role=role)
+    await session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": user})
+    return user, {**bearer(token_for(user, role)), **MARKETING}
+
+
+async def _slots(session, ready=True):
+    for key in agent.SLOTS.values():
+        slot = await session.get(StudioJobSlotRecord, key) or StudioJobSlotRecord(key=key, kind="agent", schedule="")
+        slot.enabled, slot.studio_id = ready, f"id-{key}"
+        session.add(slot)
+    await session.flush()
+
+
+async def _setup(api, db_session, steps=STEPS):
+    owner, mine = await _marketer(db_session)
+    approver, theirs = await _marketer(db_session, "marketing_head")
+    made = await api.post(BASE, headers=mine, json={"name": "Weekly post", "channel": "LinkedIn company page", "start_date": "2026-11-16", "approver_id": str(approver)})
+    sid = made.json()["id"]
+    await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(owner)} for s in steps])
+    await api.post(f"{BASE}/{sid}/submit", headers=mine)
+    await api.post(f"{BASE}/{sid}/approve", headers=theirs)
+    admin = await make_user(db_session, role="admin")
+    return sid, owner, mine, theirs, {**bearer(token_for(admin, "admin")), **MARKETING}
+
+
+async def _on(api, admin, runner_on=True, agent_on=True):
+    return await api.put(f"{BASE}/settings", headers=admin, json={"runner_on": runner_on, "agent_on": agent_on})
+
+
+async def _the_run(api, mine, sid):
+    return (await api.get(f"{BASE}/{sid}", headers=mine)).json()["runs"][0]
+
+
+async def test_with_the_switch_off_the_draft_step_stays_a_task_for_a_person_and_says_so(api, db_session):
+    sid, _, mine, _, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin, agent_on=False)
+    assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
+    run = await _the_run(api, mine, sid)
+    assert run["agent_state"] is None and "switched off" in run["agent_message"]
+    items = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]
+    assert any("Draft the post" in t["title"] for t in items)  # the step is a task, as before
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # and nothing reached Studio
+
+
+async def test_the_draft_waits_for_the_theme_then_one_studio_run_is_queued_and_the_piece_goes_to_review(api, db_session):
+    sid, _, mine, theirs, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    assert (await _on(api, admin)).json() == {"runner_on": True, "agent_on": True, "agent_ready": True}
+    assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
+    run = await _the_run(api, mine, sid)
+    assert run["agent_state"] == "waiting"
+    items = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]
+    assert not any("Draft the post" in t["title"] for t in items), "an agent-drafted step makes no task while the agent is on it"
+    assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)).status_code == 409  # no theme yet: plain words, nothing queued
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []
+
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "Encore recap", "references": "https://example.com/x"})
+    await runner.sweep(db_session, date(2026, 11, 18))
+    queued = (await db_session.scalars(select(StudioRunRecord))).all()
+    assert len(queued) == 1 and queued[0].job_slot == agent.PIPELINE_SLOT and queued[0].request["stage"] == "draft"
+    await runner.sweep(db_session, date(2026, 11, 19))
+    assert len((await db_session.scalars(select(StudioRunRecord))).all()) == 1, "a second sweep does not queue a second run"
+
+    payload = await agent.build(db_session, queued[0], datetime(2026, 11, 18))
+    assert (payload["stage"], payload["theme"], payload["sequence"]["name"], payload["nothing_is_sent"]) == ("draft", "Encore recap", "Weekly post", True)
+
+    out = {"title": "Encore: 6 weeks, not 14", "body": "We cut onboarding from 14 to 6 weeks.", "checks": ["facts ok"]}
+    await agent.finish(db_session, queued[0], status="succeeded", output=out, error=None, now=datetime(2026, 11, 18, 9))
+    await agent.finish(db_session, queued[0], status="succeeded", output={"body": "again"}, error=None, now=datetime(2026, 11, 18, 10))  # once only
+    run = await _the_run(api, mine, sid)
+    piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
+    assert run["agent_state"] == "drafted" and (piece["status"], piece["title"], piece["body"]) == ("in_review", "Encore: 6 weeks, not 14", "We cut onboarding from 14 to 6 weeks.")
+    assert piece["owner"]["id"] == piece["approver"]["id"] and piece["posted_url"] is None  # waits on its approver; nothing posted
+
+
+async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(api, db_session):
+    sid, _, mine, theirs, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "t"})
+    assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)).json()["agent_state"] == "queued"
+    draft = (await db_session.scalars(select(StudioRunRecord))).one()
+    now = datetime(2026, 11, 18, 9)
+    await agent.finish(db_session, draft, status="succeeded", output={"body": "Hello"}, error=None, now=now)
+
+    approved = await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/approve", headers=theirs)
+    assert approved.status_code == 200, approved.text
+    runs = (await db_session.scalars(select(StudioRunRecord).order_by(StudioRunRecord.queued_at))).all()
+    package = next(r for r in runs if r.request["stage"] == "package")
+    payload = await agent.build(db_session, package, now)
+    assert payload["approver"]["id"] and payload["approver"]["name"] and payload["piece"]["body"] == "Hello" and payload["stage"] == "package"
+    await agent.finish(db_session, package, status="succeeded", output={"variants": ["a", "b"]}, error=None, now=now)
+    run = await _the_run(api, mine, sid)
+    assert run["agent_state"] == "packaged"
+    row = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
+    assert row.package == {"variants": ["a", "b"]}
+    events = (await db_session.scalars(select(ContentPieceEventRecord.body).where(ContentPieceEventRecord.piece_id == row.piece_id))).all()
+    assert any("packaged" in (e or "") and "Nothing was posted" in e for e in events)
+
+
+async def test_a_failed_agent_leaves_the_step_as_a_task_for_a_person_and_says_why(api, db_session):
+    sid, _, mine, _, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "t"})
+    await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)
+    draft = (await db_session.scalars(select(StudioRunRecord))).one()
+    await agent.finish(db_session, draft, status="failed", output=None, error="Studio timed out", now=datetime(2026, 11, 18, 9))
+    run = await _the_run(api, mine, sid)
+    assert run["agent_state"] == "failed" and "Studio timed out" in run["agent_message"] and "task was made for a person" in run["agent_message"]
+    items = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]
+    assert sum("Draft the post" in t["title"] for t in items) == 1
+    piece = await db_session.get(ContentPieceRecord, uuid.UUID(run["piece_id"]))
+    assert piece.status == "draft" and piece.body == ""  # nothing half-written
+
+
+async def test_the_sequence_agent_makes_up_to_five_pieces_and_adds_research_notes(api, db_session):
+    steps = [{"kind": "agent", "offset_days": 0, "agent": "sequence_run"}]
+    sid, _, mine, theirs, admin = await _setup(api, db_session, steps)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    assert (await _the_run(api, mine, sid))["agent_state"] == "queued"  # no theme step: it starts on the day
+    studio = (await db_session.scalars(select(StudioRunRecord))).one()
+    assert studio.job_slot == agent.AGENT_SLOT
+    payload = await agent.build(db_session, studio, datetime(2026, 11, 18))
+    assert payload["max_drafts"] == 5
+    drafts = [{"title": f"Idea {i}", "body": f"Body {i}"} for i in range(8)]
+    await agent.finish(db_session, studio, status="succeeded", output={"research_notes": "Three angles", "drafts": drafts}, error=None, now=datetime(2026, 11, 18, 9))
+    run = await _the_run(api, mine, sid)
+    assert len(run["agent_piece_ids"]) == 5 and "Three angles" in run["notes"]
+    pieces = (await db_session.scalars(select(ContentPieceRecord).where(ContentPieceRecord.id.in_([uuid.UUID(i) for i in run["agent_piece_ids"]])))).all()
+    assert {p.status for p in pieces} == {"in_review"} and all(p.posted_url is None for p in pieces)
+
+
+async def test_the_agent_switch_and_the_draft_button_are_for_the_right_people_and_leak_nowhere(api, db_session):
+    sid, _, mine, theirs, admin = await _setup(api, db_session)
+    assert (await api.put(f"{BASE}/settings", headers=mine, json={"agent_on": True})).status_code == 403  # admins only
+    assert (await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{"kind": "review", "agent": "pipeline"}])).status_code == 422  # only a Draft step names an agent
+    await _on(api, admin, runner_on=True)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=theirs)).status_code == 403  # the approver does not start the agent
+    for role in ("ae", "sdr", "partnerships", "viewer"):
+        user = await make_user(db_session, role=role)
+        for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), workspace.HEADER: "marketing"}, {**bearer(token_for(user, role)), workspace.HEADER: "partner"}):
+            for call in (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=headers), await api.put(f"{BASE}/settings", headers=headers, json={"agent_on": True}), await api.get(f"{BASE}/settings", headers=headers)):
+                assert call.status_code == 403, (role, call.text)
+
+
+async def test_a_workflow_with_no_trigger_is_started_by_its_id_through_the_run_agent_call():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(202)
+
+    client = StudioClient("https://studio.example", httpx.MockTransport(handler))
+    access = AgentAccess(api_key="k", api_secret="s", user_id=None, callback_url="https://crm.example/cb", callback_token="t")
+    await client.run_agent(access, agent_id="6afa9be548f78db8f95bd38e", query="{}", metadata={}, kind="workflow")
+    await client.run_agent(access, agent_id="6afa710a99722414920c661a", query="{}", metadata={})
+    assert [(b["id"], b["type"]) for b in seen] == [("6afa9be548f78db8f95bd38e", "workflow"), ("6afa710a99722414920c661a", "agent")]

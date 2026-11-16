@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -49,6 +49,7 @@ class ContentStepRecord(Base):
     label: Mapped[str | None] = mapped_column(String(200))
     user_id: Mapped[uuid.UUID | None] = _user()  # who does it; the sequence's owner when empty
     offset_days: Mapped[int] = mapped_column(Integer, server_default="0")  # days after the period starts
+    agent: Mapped[str | None] = mapped_column(String(24))  # an 'agent' step only: pipeline | sequence_run (the Studio agent that drafts it); empty = a person drafts it
 
 
 class ContentRunRecord(Base):
@@ -64,4 +65,9 @@ class ContentRunRecord(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     references: Mapped[str | None] = mapped_column(Text)
     piece_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_pieces.id", ondelete="SET NULL"))
+    agent_state: Mapped[str | None] = mapped_column(String(20))  # waiting | queued | drafted | failed | package_queued | packaged | package_failed (empty = a person drafts it)
+    agent_message: Mapped[str | None] = mapped_column(Text)  # what the agent is doing, or why it didn't, in plain words
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the Studio run that drafted it
+    package: Mapped[dict | None] = mapped_column(JSONB)  # what the pipeline's package call returned, once the piece was approved
+    agent_piece_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # every piece the agent made (the sequence agent makes up to 5)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

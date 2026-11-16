@@ -4,8 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ContentSequenceSettingsChangeAgentOn } from './contentSequenceSettingsChangeAgentOn';
 import type { ContentSequenceSettingsChangeRunnerOn } from './contentSequenceSettingsChangeRunnerOn';
 
 export interface ContentSequenceSettingsChange {
+  agent_on?: ContentSequenceSettingsChangeAgentOn;
   runner_on?: ContentSequenceSettingsChangeRunnerOn;
 }
