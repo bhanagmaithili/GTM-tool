@@ -14,7 +14,7 @@ from gtm.modules.tasks.repo import tasks
 from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.test_gtm_content_measure import BASE, _posted
 from tests.gtm.test_gtm_content_sequences import BASE as SEQ_BASE
-from tests.gtm.test_gtm_content_sequences import MARKETING, STEPS, _marketer, _sequence
+from tests.gtm.test_gtm_content_sequences import MARKETING, _marketer, _sequence
 
 
 async def _measure_tasks(session):
