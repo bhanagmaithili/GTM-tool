@@ -346,6 +346,34 @@
         "source": "phone",
         "captured_at": "2026-12-02T09:10:00Z",
         "captured_by": "Sam"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000404",
+        "name": "Alexandria Montgomery-Featherstonehaugh",
+        "company": "Northwind Global Industrial Logistics and Freight Holdings",
+        "title": "Senior Vice President of Customer Onboarding and Implementation",
+        "status": "marketing_lead",
+        "rating": "hot",
+        "next_step": "Send the security questionnaire, then book a technical walkthrough with their implementation team for the week after the event",
+        "next_step_due": "2026-12-09",
+        "outcome": "demo_scheduled",
+        "source": "phone",
+        "captured_at": "2026-12-02T11:45:00Z",
+        "captured_by": "Sam"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000405",
+        "name": "Bo Chen",
+        "company": null,
+        "title": null,
+        "status": "rejected",
+        "rating": null,
+        "next_step": null,
+        "next_step_due": null,
+        "outcome": "no_show",
+        "source": "phone",
+        "captured_at": "2026-12-02T13:00:00Z",
+        "captured_by": null
       }
     ],
     "/api/v2/team/members": [

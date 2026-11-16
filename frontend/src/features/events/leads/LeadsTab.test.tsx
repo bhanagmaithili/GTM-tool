@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -55,5 +55,51 @@ describe("event Leads tab", () => {
     expect(screen.getByText("On hold")).toBeInTheDocument();
     expect(screen.getByText("Odd outcome")).toBeInTheDocument();
     expect(screen.getByText("1 other")).toBeInTheDocument();
+  });
+
+  it("stacks each lead as a card at narrow widths with every column's content, and keeps the table from md", () => {
+    api.result = { data: [lead({})], isLoading: false, error: null };
+    const { container } = show();
+    const row = container.querySelector("tbody tr") as HTMLElement;
+    expect(row.className).toContain("flex-col");
+    expect(row.className).toContain("md:table-row");
+    expect(container.querySelector("thead")?.className).toContain("hidden");
+    expect(within(row).getByText("Send the demo link")).toBeInTheDocument();
+    expect(within(row).getByText("Next step")).toBeInTheDocument();
+    expect(within(row).getByText("Captured")).toBeInTheDocument();
+    expect(within(row).getByText("Ada")).toBeInTheDocument();
+    expect(within(row).getAllByText(/Dec/).length).toBe(2);
+  });
+
+  it("has no fixed widths or sideways scrolling classes", () => {
+    api.result = { data: [lead({})], isLoading: false, error: null };
+    const { container } = show();
+    const classes = Array.from(container.querySelectorAll("[class]")).map((node) => node.getAttribute("class") ?? "").join(" ");
+    expect(classes).not.toMatch(/overflow-x-|min-w-\[|(^|\s)w-\d|(^|\s)w-\[/);
+  });
+
+  it("shows dates and unknown values as words, never raw ISO or snake_case", () => {
+    api.result = { data: [lead({ status: "weird_status", outcome: "odd_outcome", rating: "lukewarm" })], isLoading: false, error: null };
+    const { container } = show();
+    expect(container.textContent).not.toMatch(/2026-12|T15:00|_/);
+    expect(screen.getByText("Weird status")).toBeInTheDocument();
+    expect(screen.getByText("Odd outcome")).toBeInTheDocument();
+    expect(screen.getByText("Lukewarm")).toBeInTheDocument();
+    expect(screen.getByText(/Due .*Dec/)).toBeInTheDocument();
+  });
+
+  it("gives the rating as a badge with words, and shows the time when the capturer is missing", () => {
+    api.result = { data: [lead({}), lead({ lead_id: "l2", name: "Di Ray", rating: "warm", captured_by: null })], isLoading: false, error: null };
+    show();
+    expect(screen.getByText("Hot")).toBeInTheDocument();
+    expect(screen.getByText("Warm")).toBeInTheDocument();
+    expect(screen.getAllByText(/Dec/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("Unknown")).toBeNull();
+  });
+
+  it("lets long names and notes wrap", () => {
+    api.result = { data: [lead({ name: "Alexandria Montgomery-Featherstonehaugh", next_step: "Call back ".repeat(30) })], isLoading: false, error: null };
+    const { container } = show();
+    expect(container.querySelectorAll("td.break-words").length).toBeGreaterThanOrEqual(5);
   });
 });
