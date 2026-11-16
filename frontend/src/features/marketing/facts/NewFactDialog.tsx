@@ -92,8 +92,8 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
         ) : null}
         <Field label="Show the customer's name?">
           <Select value={named ? "named" : "anonymised"} onChange={(event) => setNamed(event.target.value === "named")}>
-            <option value="named">Named: content may name the customer</option>
-            <option value="anonymised">Anonymised: the name is never printed or sent</option>
+            <option value="named">Named: content may name them</option>
+            <option value="anonymised">Anonymised: never named or sent</option>
           </Select>
         </Field>
         {named ? null : <p className="text-sm text-fg-muted">Write the fact without the customer's name. It can't be approved while the words still name them.</p>}

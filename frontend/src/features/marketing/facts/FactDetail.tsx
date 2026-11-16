@@ -74,8 +74,8 @@ function Body({ fact }: { fact: ClientFactDetail }) {
       <div className="grid gap-3">
         <Field label="Show the customer's name?">
           <Select value={named ? "named" : "anonymised"} disabled={closed} onChange={(event) => setNamed(event.target.value === "named")}>
-            <option value="named">Named: content may name the customer</option>
-            <option value="anonymised">Anonymised: the name is never printed or sent</option>
+            <option value="named">Named: content may name them</option>
+            <option value="anonymised">Anonymised: never named or sent</option>
           </Select>
         </Field>
         <Field label="The fact, in words">
