@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ItemChangeApproverId } from './itemChangeApproverId';
+import type { ItemChangeCampaignRef } from './itemChangeCampaignRef';
 import type { ItemChangeChannel } from './itemChangeChannel';
 import type { ItemChangeDoneWhen } from './itemChangeDoneWhen';
 import type { ItemChangeDueAt } from './itemChangeDueAt';
@@ -18,6 +19,7 @@ import type { ItemChangeTitle } from './itemChangeTitle';
  */
 export interface ItemChange {
   approver_id?: ItemChangeApproverId;
+  campaign_ref?: ItemChangeCampaignRef;
   channel?: ItemChangeChannel;
   done_when?: ItemChangeDoneWhen;
   due_at?: ItemChangeDueAt;

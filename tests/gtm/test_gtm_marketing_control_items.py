@@ -1,9 +1,13 @@
 """Action item model (Ask 1): type, source, status, Content also opens its Review and send piece, Mark as posted closes it and writes the link."""
 from __future__ import annotations
 
+import uuid
+from datetime import date
+
 from sqlalchemy import select, text
 
 from gtm.modules.content.models import ContentPieceRecord
+from gtm.platform.types import utc_now_naive
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
 
@@ -23,9 +27,16 @@ async def test_a_content_item_opens_its_piece_and_mark_as_posted_closes_both(api
     assert (await api.patch(f"{url}/{made['id']}", json={"status": "nonsense"}, headers=ceo)).status_code == 422
     posted_url = f"{url}/{made['id']}/posted"
     assert (await api.post(posted_url, json={"url": "not a link"}, headers=ceo)).status_code == 422
+    gate = await api.post(posted_url, json={"url": "https://example.com/blog/onboarding"}, headers=ceo)
+    assert gate.status_code == 422 and "Approve it in Review and send first" in gate.text  # the customer sign-off gate cannot be bypassed
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :i"), {"i": made["id"]})).scalar() == "open"
+    await db_session.execute(text("UPDATE content_pieces SET status = 'approved' WHERE id = :i"), {"i": piece.id})
+    await db_session.commit()
+    await db_session.refresh(piece)
     done = (await api.post(posted_url, json={"url": "https://example.com/blog/onboarding"}, headers=ceo)).json()["item"]
     assert done["status"] == "done" and done["published_link"] == "https://example.com/blog/onboarding" and done["done_at"]
     await db_session.refresh(piece)
+    assert piece.status == "approved"
     assert piece.posted_url == "https://example.com/blog/onboarding" and piece.posted_at is not None
     trail = (await api.get(f"{BASE}/trail", params={"record_id": made["id"]}, headers=ceo)).json()
     assert {t["action"] for t in trail} >= {"posted", "edit"}
@@ -53,3 +64,31 @@ async def test_only_marketing_admins_can_mark_posted(api, db_session):
     for headers in (plain, (await _person(db_session, "admin"))[1], (await _person(db_session, "sales_head"))[1]):
         assert (await api.post(f"{BASE}/motions/be-found/items/{row['id']}/posted", json={"url": "https://example.com/x"}, headers=headers)).status_code == 403
     assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :i"), {"i": row["id"]})).scalar() == "open"
+
+
+async def test_a_campaign_item_can_link_read_only_to_an_outreach_campaign_or_a_marketing_run(api, db_session):
+    from gtm.modules.content_sequences.models import ContentSequenceRecord
+    from gtm.modules.sequences.models import SequenceRecord
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, plain = await _person(db_session, "marketing")
+    await _plan(db_session, harika)
+    seq, run = SequenceRecord(name="Tier 1 intro", owner_id=harika, created_at=utc_now_naive(), updated_at=utc_now_naive()), ContentSequenceRecord(name="Company post", interval_days=7, start_date=date(2026, 11, 16))
+    db_session.add_all([seq, run, SequenceRecord(name="Partner intro", owner_id=harika, workspace="partner", created_at=utc_now_naive(), updated_at=utc_now_naive())])
+    await db_session.commit()
+    choices = (await api.get(f"{BASE}/campaigns", headers=ceo)).json()
+    assert {(c["ref"], c["kind"], c["name"]) for c in choices} == {(f"sequence:{seq.id}", "sequence", "Tier 1 intro"), (f"content_sequence:{run.id}", "content_sequence", "Company post")}
+    assert (await api.get(f"{BASE}/campaigns", headers=plain)).status_code == 403
+    url = f"{BASE}/motions/be-found/items"
+    assert (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{uuid.uuid4()}"}, headers=ceo)).status_code == 422
+    made = (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{seq.id}"}, headers=ceo)).json()["item"]
+    page = (await api.get(f"{BASE}/motions/be-found", headers=ceo)).json()
+    row = next(i for i in page["items"] if i["id"] == made["id"])
+    assert row["campaign_ref"] == f"sequence:{seq.id}" and row["campaign_name"] == "Outreach campaign: Tier 1 intro"
+    moved = (await api.patch(f"{url}/{made['id']}", json={"campaign_ref": f"content_sequence:{run.id}"}, headers=ceo)).json()["item"]
+    assert moved["campaign_ref"] == f"content_sequence:{run.id}"
+    assert (await api.patch(f"{url}/{made['id']}", json={"campaign_ref": None}, headers=ceo)).json()["item"]["campaign_ref"] is None
+    await db_session.refresh(seq)
+    assert seq.name == "Tier 1 intro"  # never written to
+    other = (await api.post(url, json={"title": "Task", "campaign_ref": f"sequence:{seq.id}"}, headers=ceo)).json()["item"]
+    assert other["campaign_ref"] is None  # only Campaign items carry the link

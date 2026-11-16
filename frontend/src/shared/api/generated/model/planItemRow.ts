@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { PlanItemRowApprover } from './planItemRowApprover';
+import type { PlanItemRowCampaignName } from './planItemRowCampaignName';
+import type { PlanItemRowCampaignRef } from './planItemRowCampaignRef';
 import type { PlanItemRowChannel } from './planItemRowChannel';
 import type { PlanItemRowDoneAt } from './planItemRowDoneAt';
 import type { PlanItemRowDoneWhen } from './planItemRowDoneWhen';
@@ -17,6 +19,9 @@ import type { PlanItemRowSourceRef } from './planItemRowSourceRef';
 
 export interface PlanItemRow {
   approver: PlanItemRowApprover;
+  campaign_name?: PlanItemRowCampaignName;
+  /** The outreach campaign or marketing run a Campaign item points at (read-only link). */
+  campaign_ref?: PlanItemRowCampaignRef;
   channel: PlanItemRowChannel;
   /** Its channel is parked or blocked: the admin decides whether to cancel or keep the item. */
   channel_parked?: boolean;

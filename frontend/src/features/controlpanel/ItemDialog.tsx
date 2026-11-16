@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useControlAddItem, useControlChangeItem } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
+import { useControlAddItem, useControlCampaignChoices, useControlChangeItem } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { PlanChannelRow, PlanItemRow } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
 import { Choice, PersonChoice, dayOf, dueOf, problem, useRefreshPlan } from "./forms";
@@ -15,17 +15,18 @@ const REPEATS = [{ value: "weekly", label: "Every week" }, { value: "monthly", l
 export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: string; channels: PlanChannelRow[]; item?: PlanItemRow; onClose: () => void }) {
   const [f, setF] = useState({
     title: item?.title ?? "", channel: item?.channel ?? "", owner: item?.owner?.id ?? "", approver: item?.approver?.id ?? "", due: dayOf(item?.due_at), done_when: item?.done_when ?? "",
-    type: "task", source: "person", source_ref: "", status: item && OPEN_STATUS.has(item.status) ? item.status : "todo", repeats: "",
+    type: item?.item_type ?? "task", campaign: item?.campaign_ref ?? "", source: "person", source_ref: "", status: item && OPEN_STATUS.has(item.status) ? item.status : "todo", repeats: "",
   });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
+  const campaigns = useControlCampaignChoices({ query: { enabled: f.type === "campaign" } });
   const add = useControlAddItem();
   const change = useControlChangeItem();
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const done = { onSuccess: () => { toast.success(item ? "Action item saved" : "Action item added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
   const save = () => {
     if (!f.title.trim()) { setError("An action item needs a title."); return; }
-    const shared = { title: f.title, channel: f.channel || null, approver_id: f.approver || null, due_at: dueOf(f.due), done_when: f.done_when || null, recurrence: (f.repeats || null) as "weekly" | null, status: f.status as "todo" };
+    const shared = { title: f.title, channel: f.channel || null, approver_id: f.approver || null, due_at: dueOf(f.due), done_when: f.done_when || null, recurrence: (f.repeats || null) as "weekly" | null, status: f.status as "todo", ...(f.type === "campaign" ? { campaign_ref: f.campaign || null } : {}) };
     if (item) {
       if (!f.owner) { setError("An action item needs an owner."); return; }
       change.mutate({ key: motionKey, itemId: item.id, data: { ...shared, owner_id: f.owner } }, done);
@@ -41,6 +42,7 @@ export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: 
         <Field label="Approver"><PersonChoice label="Approver" value={f.approver} onChange={set("approver")} none="No approver" /></Field>
         <Field label="Due"><Input type="date" value={f.due} onChange={(e) => set("due")(e.target.value)} /></Field>
         {item ? null : <Field label="Type" hint="Content also opens a draft in Review and send."><Choice label="Type" value={f.type} options={TYPES} onChange={set("type")} /></Field>}
+        {f.type === "campaign" ? <Field label="Linked campaign" hint="Optional, read-only: it points at an outreach campaign or a marketing run and changes nothing there."><Choice label="Linked campaign" value={f.campaign} none="No linked campaign" options={(campaigns.data ?? []).map((c) => ({ value: c.ref, label: `${c.kind_label}: ${c.name}` }))} onChange={set("campaign")} /></Field> : null}
         {item?.status === "done" || item?.status === "needs_approval" ? null : <Field label="Status"><Choice label="Status" value={f.status} options={STATUSES} onChange={set("status")} /></Field>}
         {item ? null : <Field label="Source"><Choice label="Source" value={f.source} options={SOURCES} onChange={set("source")} /></Field>}
         {item || f.source === "person" ? null : <Field label="Source reference"><Input value={f.source_ref} onChange={(e) => set("source_ref")(e.target.value)} /></Field>}

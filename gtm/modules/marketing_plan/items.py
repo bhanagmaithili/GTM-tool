@@ -48,6 +48,7 @@ class Item:
     plan_status: str | None = None
     published_link: str | None = None
     done_at: datetime | None = None
+    campaign_ref: str | None = None
 
 
 async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
@@ -62,7 +63,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
-    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.completed_at, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
+    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.completed_at, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
         t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
     items = []
     for r in (await session.execute(query)).all():
@@ -70,7 +71,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
                           overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type, source=r.source, source_ref=r.source_ref,
-                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None))
+                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref))
     return items
 
 
