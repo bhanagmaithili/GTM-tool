@@ -11,10 +11,11 @@ from fastapi import APIRouter, Query, status
 from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
+from gtm.modules.events import accounts_sequence_preview as sequence_preview
 from gtm.modules.events import accounts_sequences as sequences
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events.accounts_schemas import (
-    AccountList, AccountsSettings, FitSummary, SlotRunStarted, BoothSchedule, BoothSlot, ImportDone, ImportIn, ImportPreview, LinkIn, OwnerChange, SequenceStarted, SequenceStartIn, EventSequence, BoothSlotBook, BoothSlotChange, BoothSlotIn,
+    AccountList, AccountsSettings, FitSummary, SlotRunStarted, BoothSchedule, BoothSlot, ImportDone, ImportIn, ImportPreview, LinkIn, OwnerChange, SequenceStarted, SequenceStartIn, SequencePreview, EventSequence, BoothSlotBook, BoothSlotChange, BoothSlotIn,
 )
 from sqlalchemy import select
 
@@ -114,6 +115,20 @@ async def start_my_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, se
     """A rep starts a reviewed sequence for their own event accounts (named in account_ids). Same reviewed enrol path; every step waits for the rep."""
     _may_work(actor)
     return await sequences.start(session, actor, event_id, body, own_only=True)
+
+
+@router.post("/{event_id}/sequences/preview", response_model=SequencePreview)
+async def preview_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, session: DbSession, actor: CurrentActor) -> SequencePreview:
+    """Who a group start would pick and who is left out and why. Read-only: nothing is enrolled."""
+    _may_edit(actor)
+    return await sequence_preview.preview(session, actor, event_id, body)
+
+
+@router.post("/{event_id}/sequences/mine/preview", response_model=SequencePreview)
+async def preview_my_event_sequence(event_id: uuid.UUID, body: SequenceStartIn, session: DbSession, actor: CurrentActor) -> SequencePreview:
+    """The same look for a rep's own accounts, with the same own-accounts rule as the start."""
+    _may_work(actor)
+    return await sequence_preview.preview(session, actor, event_id, body, own_only=True)
 
 
 @router.get("/{event_id}/booth", response_model=BoothSchedule)

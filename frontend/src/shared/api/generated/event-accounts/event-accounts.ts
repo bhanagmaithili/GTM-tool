@@ -41,6 +41,7 @@ import type {
   ListEventAccountsParams,
   OwnerChange,
   RankEventNotAttendingParams,
+  SequencePreview,
   SequenceStartIn,
   SequenceStarted,
   SlotRunStarted
@@ -1764,6 +1765,152 @@ export const useStartMyEventSequence = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getStartMyEventSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The same look for a rep's own accounts, with the same own-accounts rule as the start.
+ * @summary Preview My Event Sequence
+ */
+export const getPreviewMyEventSequenceUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/sequences/mine/preview`
+}
+
+export const previewMyEventSequence = async (eventId: string,
+    sequenceStartIn: SequenceStartIn, options?: RequestInit): Promise<SequencePreview> => {
+  
+  return apiFetch<SequencePreview>(getPreviewMyEventSequenceUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sequenceStartIn,)
+  }
+);}
+
+
+
+
+export const getPreviewMyEventSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext> => {
+
+const mutationKey = ['previewMyEventSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewMyEventSequence>>, {eventId: string;data: SequenceStartIn}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  previewMyEventSequence(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewMyEventSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof previewMyEventSequence>>>
+    export type PreviewMyEventSequenceMutationBody = SequenceStartIn
+    export type PreviewMyEventSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview My Event Sequence
+ */
+export const usePreviewMyEventSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewMyEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewMyEventSequence>>,
+        TError,
+        {eventId: string;data: SequenceStartIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewMyEventSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Who a group start would pick and who is left out and why. Read-only: nothing is enrolled.
+ * @summary Preview Event Sequence
+ */
+export const getPreviewEventSequenceUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/sequences/preview`
+}
+
+export const previewEventSequence = async (eventId: string,
+    sequenceStartIn: SequenceStartIn, options?: RequestInit): Promise<SequencePreview> => {
+  
+  return apiFetch<SequencePreview>(getPreviewEventSequenceUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sequenceStartIn,)
+  }
+);}
+
+
+
+
+export const getPreviewEventSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext> => {
+
+const mutationKey = ['previewEventSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewEventSequence>>, {eventId: string;data: SequenceStartIn}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  previewEventSequence(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewEventSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof previewEventSequence>>>
+    export type PreviewEventSequenceMutationBody = SequenceStartIn
+    export type PreviewEventSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview Event Sequence
+ */
+export const usePreviewEventSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewEventSequence>>, TError,{eventId: string;data: SequenceStartIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewEventSequence>>,
+        TError,
+        {eventId: string;data: SequenceStartIn},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewEventSequenceMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

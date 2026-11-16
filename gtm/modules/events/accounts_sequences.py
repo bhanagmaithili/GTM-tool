@@ -6,10 +6,13 @@ recent touch, who may enroll whom) apply to each person, and anyone they stop is
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import select, true, update
+from sqlalchemy import column, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.partner_only import partner_only_ids
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events.accounts_models import EventSequenceRecord
 from gtm.modules.events.accounts_schemas import EventSequence, SequenceLeftOut, SequenceStarted, SequenceStartIn
@@ -27,7 +30,26 @@ from gtm.platform.types import utc_now_naive
 CHUNK = 500
 
 
-async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> SequenceStarted:
+PARTNER_ONLY = "Partnerships-only account: not started from here."
+
+
+@dataclass
+class Chosen:
+    """Who a start (or its preview) would work on: the people to check, and the partner-only ones kept out before any check."""
+
+    sequence: SequenceRecord
+    accounts: list[Any]
+    people: list[Any]  # ProspectRecord rows in creation order, partner-only people already removed
+    partner: list[Any]  # the partner-only people, left out for good
+    account_names: dict[uuid.UUID, str]
+
+
+def person_name(p: Any) -> str:
+    return " ".join(x for x in (p.first_name, p.last_name) if x) or p.email or "Prospect"
+
+
+async def choose(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> Chosen:
+    """The one place that picks the people, so the real start and its read-only preview can never disagree."""
     await service.event_of(session, event_id)
     sequence = await get_sequence(session, actor, body.sequence_id)
     if not sequence.reviewed:
@@ -42,12 +64,23 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: 
     accounts = [i for i in listed.items if i.account_id and (not chosen or i.id in chosen)]
     if not accounts:
         raise Unprocessable("No matched accounts in that group. Companies that aren't tied to an account yet have no people to start.")
-    people = (await session.scalars(select(ProspectRecord.id).where(ProspectRecord.company_id.in_([i.account_id for i in accounts])).order_by(ProspectRecord.created_at, ProspectRecord.id))).all() if accounts else []
-    if not people:
+    rows = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_([i.account_id for i in accounts])).order_by(ProspectRecord.created_at, ProspectRecord.id))).all()
+    if not rows:
         raise Unprocessable("None of these accounts has a person to start yet.")
+    # Companies only Partnerships works are never started from the Sales event page.
+    partner_ids = set((await session.scalars(partner_only_ids().where(column("company_id").in_([r.company_id for r in rows])))).all())
+    return Chosen(sequence, accounts, [r for r in rows if r.company_id not in partner_ids], [r for r in rows if r.company_id in partner_ids], {i.account_id: i.name for i in accounts})
+
+
+async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> SequenceStarted:
+    picked = await choose(session, actor, event_id, body, own_only=own_only)
+    sequence, accounts = picked.sequence, picked.accounts
+    people = [p.id for p in picked.people]
+    left: list[SequenceLeftOut] = [SequenceLeftOut(name=f"{person_name(p)} at {picked.account_names.get(p.company_id, 'a Partnerships account')}", reason=PARTNER_ONLY) for p in picked.partner]
+    if not people:
+        return SequenceStarted(group=body.group, sequence_id=sequence.id, accounts=len(accounts), people=0, enrolled=0, queued=0, left_out=left)
     before = set((await session.scalars(select(EnrollmentRecord.id).where(EnrollmentRecord.sequence_id == sequence.id, EnrollmentRecord.contact_id.in_(list(people))))).all())
     enrolled = queued = 0
-    left: list[SequenceLeftOut] = []
     for at in range(0, len(people), CHUNK):
         result = await sequence_enroll.enroll(session, actor, sequence.id, EnrollIn(prospect_ids=list(people[at:at + CHUNK])))
         enrolled, queued = enrolled + result.enrolled, queued + result.queued

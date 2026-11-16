@@ -252,6 +252,139 @@
         "avatar_url": null,
         "is_active": true
       }
+    ],
+    "/api/v2/events/{event_id}/accounts": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "can_edit": true,
+      "total": 3,
+      "unowned": 3,
+      "by_group": {
+        "new_to_beacon": 1,
+        "already_prospected": 2,
+        "active_deal": 0,
+        "existing_customer": 0,
+        "not_attending_but_should": 0
+      },
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000701",
+          "account_id": "12000000-0000-4000-8000-000000000801",
+          "name": "Northwind",
+          "domain": "northwind.example",
+          "matched": true,
+          "match_kind": "domain",
+          "group": "already_prospected",
+          "crm_group": "already_prospected",
+          "attending": true,
+          "source": "import",
+          "ae": null,
+          "sdr": null,
+          "owner_set_here": false,
+          "unowned": true,
+          "mine": false
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000702",
+          "account_id": "12000000-0000-4000-8000-000000000802",
+          "name": "Contoso",
+          "domain": "contoso.example",
+          "matched": true,
+          "match_kind": "domain",
+          "group": "already_prospected",
+          "crm_group": "already_prospected",
+          "attending": true,
+          "source": "import",
+          "ae": null,
+          "sdr": null,
+          "owner_set_here": false,
+          "unowned": true,
+          "mine": false
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000703",
+          "account_id": "12000000-0000-4000-8000-000000000803",
+          "name": "Fabrikam",
+          "domain": "fabrikam.example",
+          "matched": true,
+          "match_kind": "domain",
+          "group": "new_to_beacon",
+          "crm_group": "new_to_beacon",
+          "attending": true,
+          "source": "import",
+          "ae": null,
+          "sdr": null,
+          "owner_set_here": false,
+          "unowned": true,
+          "mine": false
+        }
+      ]
+    },
+    "/api/v2/sequences": [
+      {
+        "id": "12000000-0000-4000-8000-000000000901",
+        "name": "Event follow-up",
+        "reviewed": true,
+        "closed_to_new": false,
+        "status": "active"
+      }
     ]
+  },
+  "writes": {
+    "POST /api/v2/events/{event_id}/sequences/preview": {
+      "group": "already_prospected",
+      "sequence_id": "12000000-0000-4000-8000-000000000901",
+      "counts": {
+        "people": 4,
+        "will_start": 3,
+        "left_out": 1,
+        "accounts": 2
+      },
+      "people": [
+        {
+          "prospect_id": "12000000-0000-4000-8000-000000000910",
+          "name": "Ann Lee",
+          "title": "VP Services",
+          "account_id": null,
+          "account_name": "Contoso",
+          "status": "will_start",
+          "reason": null,
+          "flags": []
+        },
+        {
+          "prospect_id": "12000000-0000-4000-8000-000000000911",
+          "name": "Cy Foe",
+          "title": "CEO",
+          "account_id": null,
+          "account_name": "Northwind",
+          "status": "will_start",
+          "reason": null,
+          "flags": [
+            "ceo"
+          ]
+        },
+        {
+          "prospect_id": "12000000-0000-4000-8000-000000000912",
+          "name": "Di Ray",
+          "title": "Analyst",
+          "account_id": null,
+          "account_name": "Northwind",
+          "status": "will_start",
+          "reason": null,
+          "flags": [
+            "below_director"
+          ]
+        },
+        {
+          "prospect_id": "12000000-0000-4000-8000-000000000913",
+          "name": "Ed Moss",
+          "title": "Director",
+          "account_id": null,
+          "account_name": "Contoso",
+          "status": "left_out",
+          "reason": "Their account is marked do not contact.",
+          "flags": []
+        }
+      ]
+    }
   }
 }
