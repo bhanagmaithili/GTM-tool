@@ -88,18 +88,22 @@ def _money(cents: int | None, currency: str) -> str:
 
 async def edit(session: AsyncSession, approval_id: uuid.UUID, actor: Actor, body: ApprovalEdit, *, now: datetime) -> tuple[EventApprovalRecord, list[str]]:
     """Whoever asked (or an admin) corrects the amount, currency, vendor or purpose while it still waits. Each changed field is one history line, before and after.
-    The answers already given stay as they are. The caller commits."""
+    Changing the amount or currency after someone said yes resets those yes answers (they stay as history, they no longer count); the vendor and the purpose never do. The caller commits."""
     row = await approvals._locked(session, approval_id)
     if not may_edit(row, actor):
         raise Forbidden("Only whoever asked, or an admin, can change a request, and only while it is waiting.")
     sent, changes = body.model_fields_set, []
+    before_money = _money(row.amount_cents, row.currency)
+    money_changed = []
     if "amount_cents" in sent and body.amount_cents is not None and body.amount_cents != row.amount_cents:
         changes.append(("amount_cents", f"Amount: {_money(row.amount_cents, row.currency)} -> {_money(body.amount_cents, row.currency)}", row.amount_cents, body.amount_cents))
         row.amount_cents = body.amount_cents
+        money_changed.append("amount")
     if "currency" in sent and body.currency and body.currency.upper() != row.currency:
         new = body.currency.upper()
         changes.append(("currency", f"Currency: {row.currency} -> {new}", row.currency, new))
         row.currency = new
+        money_changed.append("currency")
     if "vendor" in sent and (body.vendor or "").strip() != (row.vendor or ""):
         new = (body.vendor or "").strip() or None
         changes.append(("vendor", f"Vendor: {row.vendor or 'the event organiser'} -> {new or 'the event organiser'}", row.vendor, new))
@@ -112,4 +116,9 @@ async def edit(session: AsyncSession, approval_id: uuid.UUID, actor: Actor, body
         row.description = new
     for field, text, before, after in changes:
         await approval_activity.record(session, row, "change", text, actor.user_id, now, {"field": field, "from": before, "to": after})
-    return row, [text for _, text, _, _ in changes]
+    texts = [text for _, text, _, _ in changes]
+    if money_changed:  # money-safety: a changed amount or currency voids the yes answers already given (nothing is deleted; see approvals.reset_yes_answers)
+        reset = f"{' and '.join(money_changed)} changed from {before_money} to {_money(row.amount_cents, row.currency)}: approvals reset"
+        if await approvals.reset_yes_answers(session, row, actor.user_id, reset, now):
+            texts.insert(0, reset)
+    return row, texts

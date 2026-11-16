@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import approvals, checklist, documents, service, stages
 from gtm.modules.events import vocabulary as v
-from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventApprovalDecisionRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
+from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventApprovalRecord, EventChecklistItemRecord, EventDocumentRecord, EventPayableRecord, EventRecord, EventStatusHistoryRecord
 from gtm.modules.events.schemas import ApprovalView, ChecklistItemView, EventProgress, ItemHistoryView, DecisionView, DocumentView, EventDetail, EventTab, PayableView, EventStatusChange
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
@@ -65,10 +65,8 @@ async def checklist_views(session: AsyncSession, event: EventRecord, today: date
 async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord], actor: Actor) -> list[ApprovalView]:
     if not rows:
         return []
-    decisions = list((await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id.in_([r.id for r in rows])).order_by(EventApprovalDecisionRecord.decided_at))).all())
-    by_approval: dict[uuid.UUID, list[EventApprovalDecisionRecord]] = {}
-    for d in decisions:
-        by_approval.setdefault(d.approval_id, []).append(d)
+    by_approval = await approvals.live_decisions(session, [r.id for r in rows])  # answers set aside by an amount/currency reset are history only
+    decisions = [d for ds in by_approval.values() for d in ds]
     waiting = {r.id: await approvals.current_approvers(session, r, by_approval.get(r.id, [])) for r in rows}
     names = await names_of(session, {r.requested_by_id for r in rows} | {d.decided_by_id for d in decisions} | {u for ids in waiting.values() for u in ids})
     out = []
