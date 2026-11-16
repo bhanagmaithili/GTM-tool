@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import FinanceShell from "./FinanceShell";
 
+const logout = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/session/auth", () => ({ useAuth: () => ({ user: { name: "Fiona Finance", role: "finance" }, logout }) }));
 vi.mock("@/shared/session/theme", () => ({ useTheme: () => ["light", vi.fn()] }));
 vi.mock("./AccountMenu", () => ({ AccountMenu: () => <div>Account menu</div> }));
 vi.mock("./ViewAs", () => ({ ViewAsChip: () => <div>View as chip</div> }));
@@ -57,5 +59,23 @@ describe("the Finance frame", () => {
     open(path);
     expect(screen.getByText("Approvals page")).toBeInTheDocument();
     expect(screen.queryByText("Some other page")).toBeNull();
+  });
+
+  it("shows who is signed in with a role, and a visible way to sign out", () => {
+    open("/approvals");
+    const chip = screen.getByTestId("finance-account-chip");
+    expect(chip).toHaveTextContent("Fiona Finance");
+    expect(chip).toHaveTextContent(/finance/i);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(logout).toHaveBeenCalled();
+  });
+
+  it("marks the current item clearly and lets the menu wrap rather than cut words", () => {
+    open("/approvals/abc");
+    expect(screen.getByRole("link", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Approvals" }).className).toContain("text-accent");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav.innerHTML).not.toContain("truncate");
+    expect(nav.querySelectorAll("a")).toHaveLength(2);
   });
 });

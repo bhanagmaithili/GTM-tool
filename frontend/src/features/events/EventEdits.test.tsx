@@ -25,22 +25,22 @@ describe("Edit details dialog", () => {
     render(<EditDetailsDialog eventId="e1" event={event as never} onClose={vi.fn()} onSaved={onSaved} />);
     fireEvent.change(screen.getByLabelText("Owner"), { target: { value: "u2" } });
     fireEvent.change(screen.getByLabelText("Expected cost"), { target: { value: "40000" } });
-    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "gbp" } });
+    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "GBP" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     await waitFor(() => expect(api.update).toHaveBeenCalled());
     expect(api.update).toHaveBeenCalledWith("e1", { owner_id: "u2", expected_cost_cents: 4000000, currency: "GBP" });
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it("refuses an end date before the start and a bad currency, sending nothing", async () => {
+  it("refuses an end date before the start and a cost that is not a number, sending nothing", async () => {
     render(<EditDetailsDialog eventId="e1" event={event as never} onClose={vi.fn()} onSaved={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-11-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     expect(await screen.findByText("The end date is before the start date")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-12-03" } });
-    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "US" } });
+    fireEvent.change(screen.getByLabelText("Expected cost"), { target: { value: "lots" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
-    expect(await screen.findByText("Currency is three letters, like USD")).toBeInTheDocument();
+    expect(await screen.findByText("Expected cost must be a number, like 33500")).toBeInTheDocument();
     expect(api.update).not.toHaveBeenCalled();
   });
 });

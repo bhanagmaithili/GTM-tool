@@ -62,6 +62,7 @@ class TaskItem(BaseModel):
     assignee: PersonRef | None
     created_by: PersonRef | None
     record: TaskRecord | None
+    program: str | None = Field(None, description="A Marketing task's program, from the admin-edited list; null for every other task.")
     prospect: TaskProspect | None
     step: TaskStep | None
     comment_count: int

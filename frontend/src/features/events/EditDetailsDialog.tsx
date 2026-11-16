@@ -6,6 +6,13 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { toCents } from "./labels";
+import { CURRENCIES, optionsWith } from "./logistics/shared";
+
+const CURRENCY_LABELS: Record<string, string> = Object.fromEntries(CURRENCIES.map((code) => [code, code]));
+const day = (iso: string) => {
+  const date = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+};
 
 /** Edit the facts about an event that no other screen sets: dates, place, organiser, owner and the expected cost. The name stays as it is. */
 export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventId: string; event: EventRow; onClose: () => void; onSaved: () => void }) {
@@ -21,12 +28,27 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const cents = toCents(cost);
-  const problem = start && end && end < start ? "The end date is before the start date" : cents === undefined ? "Expected cost must be a number" : !/^[A-Za-z]{3}$/.test(currency.trim()) ? "Currency is three letters, like USD" : null;
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
 
-  const save = async () => {
-    setTried(true);
-    if (problem) return;
+  // The owner list: "No owner", the team, and the current owner when they are not in the team (left, inactive, or the team is still loading), so the select never reads "No owner" while an owner is set.
+  const ownerLabels: Record<string, string> = { "": "No owner" };
+  for (const person of team) ownerLabels[person.id] = person.name;
+  const ownerId = event.owner?.id;
+  if (ownerId && !(ownerId in ownerLabels)) ownerLabels[ownerId] = event.owner?.name ? event.owner.name : `Current owner (${ownerId.slice(0, 8)})`;
+  const ownerOptions = optionsWith(owner, ownerLabels);
+  const offList = !!owner && !team.some((person) => person.id === owner);
+  // A native select and a text box cut a long value to one line, so the full text is also written under the field.
+  const ownerHint = owner ? `${ownerLabels[owner] ?? ""}${offList ? " (not in the team list)" : ""}` : undefined;
+
+  const cents = toCents(cost);
+  const dateProblem = start && end && end < start ? "The end date is before the start date" : null;
+  const costProblem = cents === undefined ? "Expected cost must be a number, like 33500" : null;
+  const currencyProblem = !/^[A-Za-z]{3}$/.test(currency.trim()) ? "Choose a currency" : null;
+  const problem = dateProblem ?? costProblem ?? currencyProblem;
+
+  /** Only what the person changed: an owner they never touched is not sent, so it can't be cleared by accident. */
+  const changes = (): EventChange => {
     const body: EventChange = {};
     const text = (value: string) => value.trim() || null;
     if ((start || null) !== (event.date_start ?? null)) body.date_start = start || null;
@@ -37,6 +59,16 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
     if ((owner || null) !== (event.owner?.id ?? null)) body.owner_id = owner || null;
     if ((cents ?? null) !== (event.expected_cost_cents ?? null)) body.expected_cost_cents = cents ?? null;
     if (currency.trim().toUpperCase() !== (event.currency ?? "USD")) body.currency = currency.trim().toUpperCase();
+    return body;
+  };
+  const dirty = Object.keys(changes()).length > 0;
+  const close = () => (dirty && !discarding ? setDiscarding(true) : onClose());
+
+  const save = async () => {
+    setTried(true);
+    setApiError(null);
+    if (problem) return;
+    const body = changes();
     if (!Object.keys(body).length) return onClose();
     setSaving(true);
     try {
@@ -45,7 +77,7 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
       onSaved();
       onClose();
     } catch (error) {
-      toast.error(isApiError(error) ? error.message : "The details didn't save.");
+      setApiError(isApiError(error) ? error.message : "The details didn't save. Try again.");
     } finally {
       setSaving(false);
     }
@@ -54,33 +86,46 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && !saving && onClose()}
+      onOpenChange={(open) => !open && !saving && close()}
       title="Edit details"
       description="Changing the start date starts the pre-event alerts again. Nothing is sent from here."
       footer={
         <>
-          {tried && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={saving} onClick={() => void save()}>Save details</Button>
+          {apiError ? <p role="alert" className="w-full text-sm text-danger [overflow-wrap:anywhere]">{apiError}</p> : null}
+          {discarding ? <p className="w-full text-sm text-fg">You have changes that are not saved. Leave without saving them?</p> : null}
+          {discarding ? (
+            <>
+              <Button className="w-full sm:w-auto" onClick={() => setDiscarding(false)}>Keep editing</Button>
+              <Button className="w-full sm:w-auto" variant="danger" onClick={onClose}>Discard changes</Button>
+            </>
+          ) : (
+            <>
+              <Button className="w-full sm:w-auto" onClick={close}>Cancel</Button>
+              <Button className="w-full sm:w-auto" variant="primary" loading={saving} onClick={() => void save()}>Save details</Button>
+            </>
+          )}
         </>
       }
     >
-      <form className="grid grid-cols-2 gap-3" onSubmit={(submitted) => { submitted.preventDefault(); void save(); }}>
-        <Field label="Start date"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-        <Field label="End date"><Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+      <form className="flex flex-col gap-3" onSubmit={(submitted) => { submitted.preventDefault(); void save(); }}>
+        <Field label="Start date" hint={start ? day(start) : undefined}><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+        <Field label="End date" hint={end ? day(end) : undefined} error={dateProblem ?? undefined}><Input type="date" min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
         <Field label="Location"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
         <Field label="City"><Input value={city} onChange={(e) => setCity(e.target.value)} /></Field>
-        <Field label="Organiser"><Input value={organiser} onChange={(e) => setOrganiser(e.target.value)} /></Field>
-        <Field label="Owner">
+        <Field label="Organiser" hint={organiser.length > 28 ? organiser : undefined}><Input value={organiser} onChange={(e) => setOrganiser(e.target.value)} /></Field>
+        <Field label="Owner" hint={ownerHint}>
           <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">No owner</option>
-            {team.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+            {ownerOptions.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
           </Select>
         </Field>
-        <Field label="Expected cost" hint="In whole currency units, like 33500">
+        <Field label="Expected cost" hint="The amount in the currency below, like 33500 or 33500.50" error={tried ? costProblem ?? undefined : undefined}>
           <Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
         </Field>
-        <Field label="Currency"><Input maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} /></Field>
+        <Field label="Currency" error={tried ? currencyProblem ?? undefined : undefined}>
+          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {optionsWith(currency, CURRENCY_LABELS).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+          </Select>
+        </Field>
         <button type="submit" hidden />
       </form>
     </Dialog>

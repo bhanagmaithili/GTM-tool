@@ -12,6 +12,7 @@ import type { TaskDetailDescription } from './taskDetailDescription';
 import type { TaskDetailDueAt } from './taskDetailDueAt';
 import type { TaskDetailKind } from './taskDetailKind';
 import type { TaskDetailPriority } from './taskDetailPriority';
+import type { TaskDetailProgram } from './taskDetailProgram';
 import type { TaskDetailProspect } from './taskDetailProspect';
 import type { TaskDetailRecommendedAction } from './taskDetailRecommendedAction';
 import type { TaskDetailRecord } from './taskDetailRecord';
@@ -34,6 +35,8 @@ export interface TaskDetail {
   /** Added by a person, a sequence step, or suggested by the CRM. */
   kind: TaskDetailKind;
   priority: TaskDetailPriority;
+  /** A Marketing task's program, from the admin-edited list; null for every other task. */
+  program?: TaskDetailProgram;
   prospect: TaskDetailProspect;
   /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskDetailRecommendedAction;

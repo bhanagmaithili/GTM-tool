@@ -1,7 +1,7 @@
 """A test lead runs the whole flow: inbound_leads.is_test (16 Nov 2026).
 
-Revision ID: 574
-Revises: 573
+Revision ID: 589
+Revises: 588
 Create Date: 2026-11-16
 
 A lead from an internal address used to be parked with status "test" and nothing ran. Now it keeps the status the flow gives it (pending, marketing_lead,
@@ -11,8 +11,8 @@ every count. Rows already parked as "test" are flagged too and keep their status
 import sqlalchemy as sa
 from alembic import op
 
-revision = "574"
-down_revision = "573"
+revision = "589"
+down_revision = "588"
 branch_labels = None
 depends_on = None
 

@@ -45,6 +45,9 @@ export function BoothChecklist({ eventId }: { eventId: string }) {
         {total === 0 ? (
           <EmptyState title="No booth checklist yet" action={data.can_edit ? <Button size="sm" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateBooth(eventId))}>Start the booth checklist</Button> : undefined} />
         ) : (
+          <p className="-mb-2 text-xs text-fg-subtle">Have it = done</p>
+        )}
+        {total === 0 ? null : (
           [...GROUPS, ...new Set(data.booth.map((i) => i.group).filter((g) => !GROUPS.includes(g)))].map((group) => {
             const items = data.booth.filter((i) => i.group === group);
             return items.length ? (

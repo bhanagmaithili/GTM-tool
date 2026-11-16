@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { isApiError } from "@/shared/api/http";
-import { Button, Field, Input, Textarea } from "@/shared/ui";
+import { Button, Field, Input, Textarea, toast } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 
 import { useCapture, type CaptureResult, type Rating } from "./api";
@@ -34,7 +34,11 @@ export function CaptureForm({ eventId, eventName }: { eventId: string; eventName
           setDraft(EMPTY);
           setRating(null);
         },
-        onError: (problem) => setError(isApiError(problem) ? problem.message : "That didn't save. Try again."),
+        onError: (problem) => {
+          const message = isApiError(problem) ? problem.message : "That didn't save. Try again.";
+          setError(message);
+          toast.error(message);
+        },
       },
     );
   };
@@ -75,7 +79,7 @@ export function CaptureForm({ eventId, eventName }: { eventId: string; eventName
       </Field>
       {error ? <p role="alert" className="text-danger">{error}</p> : null}
       <Button variant="primary" className="h-12 w-full text-base" disabled={!ready || capture.isPending} onClick={save}>
-        Save lead
+        {capture.isPending ? "Saving..." : "Save lead"}
       </Button>
       {saved.length ? (
         <ul className="flex flex-col gap-2" aria-label="Saved in this session">

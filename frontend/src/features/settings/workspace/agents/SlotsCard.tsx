@@ -10,6 +10,9 @@ import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 
 type Saved = (view: SourcingSettingsView) => void;
 
+/** Plain names for slots that have one; the key stays visible beside it. */
+const SLOT_LABELS: Record<string, string> = { "marketing.qualify": "Marketing lead qualification" };
+
 function complain(error: unknown, fallback: string) {
   toast.error(isApiError(error) ? error.message : fallback);
 }
@@ -54,7 +57,7 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 font-mono text-sm break-all text-fg">{slot.key}</span>
+        <span className="min-w-0 text-sm break-all text-fg">{SLOT_LABELS[slot.key] ? <>{SLOT_LABELS[slot.key]} <span className="font-mono text-xs text-fg-muted">({slot.key})</span></> : <span className="font-mono">{slot.key}</span>}</span>
         <Switch checked={slot.enabled} disabled={!editable || busy} label={`${slot.key} ${slot.enabled ? "on" : "off"}`} onChange={(enabled) => save({ enabled })} />
       </div>
       <div className="grid gap-2 xl:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)]">

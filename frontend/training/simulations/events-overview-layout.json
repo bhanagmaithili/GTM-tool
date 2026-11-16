@@ -1,0 +1,49 @@
+{
+  "id": "events-overview-layout",
+  "title": "The Overview of an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-overview-layout"
+  ],
+  "release": "v5.46-evoverview",
+  "version": "v5.46-evoverview",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Overview of an event is one column of sections: Fit summary, Progress, Approvals, Documents and Checklist. A jump bar takes you to each, and each can be folded away.",
+  "learned": [
+    "Jumping to a section of the Overview",
+    "Folding a section away and opening it again",
+    "Reading the fit summary as plain lines"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-overview-jump",
+      "text": "The Overview is one column. The jump bar lists every section: Fit summary, Progress, Approvals, Documents and Checklist. Click a name to scroll to that section.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-fit",
+      "text": "Each section has a header with its title and how many it holds. Click the header to fold the section away or open it again; the page remembers what you folded. The fit summary here reads as plain lines such as Accounts and People, with no code on screen.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-approvals",
+      "text": "Approvals, documents and the checklist are in their own sections below. Everything you could do before is still here.",
+      "action": "next"
+    }
+  ]
+}

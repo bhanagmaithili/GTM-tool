@@ -258,7 +258,7 @@ class KeyCreated(KeyRead):
 
 
 class AutomationView(BaseModel):
-    qualify_on: bool = Field(description="Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too).")
+    qualify_on: bool = Field(description="Leads that arrive are sent to the qualification agent (the marketing.qualify slot must be on too).")
     location_on: bool = Field(description="A fit lead whose form gave no country is looked up (MoltSets, then Exa); the marketing.location slot must be on too.")
     auto_accept_on: bool = Field(description="A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.")
     chat_post_on: bool = Field(description="A chat post for a new lead (needs the chat space set in Settings).")

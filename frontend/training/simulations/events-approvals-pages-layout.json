@@ -1,0 +1,54 @@
+{
+  "id": "events-approvals-pages-layout",
+  "title": "Approvals pages, easier to read",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approvals-page"
+  ],
+  "release": "v5.52-evapprpg",
+  "version": "v5.52-evapprpg",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/approvals",
+    "/approvals/12000000-0000-4000-8000-000000000501"
+  ],
+  "summary": "The Approvals list shows each request as a short card, and a request opens as one column: the answer bar first, then folding sections for details, documents, history and notes. Nothing is sent.",
+  "learned": [
+    "Reading a request at a glance on the Approvals list",
+    "Answering first, then reading the history on the request page",
+    "Jumping between the sections of a request"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/approvals",
+      "target": "approvals-list",
+      "text": "Each request is a short card: what kind, the event, the amount, its state, who asked and when, the vendor and who is still needed. Use Show to switch between Waiting and All.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "approval-request",
+      "text": "Open the request from its card. A reason is needed to say No go or More info: press the button without one and the box is highlighted for you. Nothing is sent.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/approvals/12000000-0000-4000-8000-000000000501",
+      "target": "approval-request-decide",
+      "text": "The answer bar is at the top. If it is not your turn it says who the request is waiting for.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "approval-request-history",
+      "text": "History is one timeline of notes, comments and answers with who and when. Fold a section to keep just its heading and count; the bar above jumps between sections.",
+      "action": "next"
+    }
+  ]
+}

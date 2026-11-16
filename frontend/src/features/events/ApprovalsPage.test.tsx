@@ -12,10 +12,12 @@ const state = vi.hoisted(() => ({
   comment: vi.fn(),
   test: vi.fn(),
   params: vi.fn(),
+  error: false,
+  refetch: vi.fn(),
 }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/api/generated/events/events", () => ({
-  useListAllEventApprovals: (params: unknown) => (state.params(params), { data: state.data, isLoading: false, error: null }),
+  useListAllEventApprovals: (params: unknown) => (state.params(params), { data: state.error ? undefined : state.data, isLoading: false, error: state.error ? new Error("x") : null, refetch: state.refetch }),
   getListAllEventApprovalsQueryKey: () => ["/api/v2/events/approvals"],
   decideFromTheApprovalsPage: state.decide,
   commentFromTheApprovalsPage: state.comment,
@@ -39,6 +41,8 @@ beforeEach(() => {
   state.decide.mockReset().mockResolvedValue({});
   state.comment.mockReset().mockResolvedValue({});
   state.params.mockReset();
+  state.refetch.mockReset();
+  state.error = false;
   state.test.mockReset().mockResolvedValue({ queued: 1, sent_to: "me@beacon.test", detail: "Test queued." });
   state.role = "marketing";
   state.me = { role: "marketing", is_admin: false, capabilities: ["manage_events"] };
@@ -52,7 +56,7 @@ describe("Approvals page", () => {
     expect(screen.getByText("$33,500")).toBeInTheDocument();
     expect(screen.getByText(/London · .*Example Organiser/)).toBeInTheDocument();
     expect(screen.getByText("Sponsorship package")).toBeInTheDocument();
-    expect(screen.getByText(/Asked by Abhinav on/)).toBeInTheDocument();
+    expect(screen.getByText(/Asked by Abhinav, /)).toBeInTheDocument();
     expect(screen.getByText(/Satish: Approve\. Within budget/)).toBeInTheDocument();
     expect(screen.getByText("Still needed: Rakesh")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Quote\.pdf/ })).toHaveAttribute("href", "https://drive.google.com/file/d/abc/view");
@@ -82,7 +86,7 @@ describe("Approvals page", () => {
     state.role = "finance";
     state.data = { items: [request({ can_decide: true })], waiting: 1, total: 1 };
     open();
-    expect(screen.getByRole("button", { name: "No go" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "No go" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
     await waitFor(() => expect(state.decide).toHaveBeenCalledWith("a1", { decision: "go", reason: null }));
   });
@@ -96,7 +100,7 @@ describe("Approvals page", () => {
   it("sends a comment without answering", async () => {
     open();
     const button = screen.getByRole("button", { name: "Comment" });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Comment"), { target: { value: " Is VAT recoverable? " } });
     fireEvent.click(button);
     await waitFor(() => expect(state.comment).toHaveBeenCalledWith("a1", { text: "Is VAT recoverable?" }));
@@ -131,5 +135,82 @@ describe("Approvals page", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Send a test email to me" }));
     await waitFor(() => expect(state.test).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("Approvals page layout", () => {
+  it("shows each request as a compact card: kind, status, amount, event, who asked and when, vendor and who is still needed", () => {
+    state.data = { items: [request({ kind: "expense", vendor: "Venue Co", still_needed: [{ id: "u2", name: "Rakesh" }, { id: "u4", name: "Satish" }] })], waiting: 1, total: 1 };
+    open();
+    const card = screen.getByRole("heading", { name: "Example Summit" }).closest("section") as HTMLElement;
+    expect(card).toHaveTextContent("Small request");
+    expect(card).toHaveTextContent("waiting");
+    expect(card).toHaveTextContent("$33,500");
+    expect(card).toHaveTextContent("Vendor: Venue Co");
+    expect(card).toHaveTextContent("Still needed: Rakesh, Satish");
+    expect(card).toHaveTextContent(/Asked by Abhinav, .*\(.*\)/);
+    expect(card.className).toContain("min-w-0");
+  });
+
+  it("says No amount instead of a bare currency code", () => {
+    state.data = { items: [request({ amount_cents: null })], waiting: 1, total: 1 };
+    open();
+    expect(screen.getByText("No amount")).toBeInTheDocument();
+    expect(screen.queryByText("USD")).toBeNull();
+  });
+
+  it("labels the filter and shows its value", () => {
+    open();
+    expect(screen.getAllByText("Show").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radiogroup", { name: "Show" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Waiting (1)" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("keeps long text wrapping and the files list breaking long names, with no fixed widths", () => {
+    state.data = { items: [request({ purpose: "A very long purpose ".repeat(20), documents: [{ id: "d9", kind: "quote", filename: "x".repeat(120) + ".pdf", url: "https://example.test/f", created_at: "2026-11-09T10:00:00Z", archived: false }] })], waiting: 1, total: 1 };
+    const { container } = open();
+    expect(screen.getByRole("list", { name: "Event files" }).querySelector("li")?.className).toContain("break-all");
+    expect(container.innerHTML).not.toMatch(/\bw-(64|72|80|96)\b|w-\[\d+px\]/);
+  });
+
+  it("explains an empty All list and an empty Waiting list differently", () => {
+    state.data = { items: [], waiting: 0, total: 0 };
+    open();
+    expect(screen.getByText("Nothing is waiting")).toBeInTheDocument();
+    expect(screen.getByText(/Choose All/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.getByText("No approval requests yet")).toBeInTheDocument();
+  });
+
+  it("shows an error with Try again", () => {
+    state.error = true;
+    open();
+    expect(screen.getByText("Approvals didn't load")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetch).toHaveBeenCalled();
+  });
+});
+
+describe("Approvals page: buttons that need a reason", () => {
+  it("stays solid, sends nothing when empty, focuses the box, hints, and sends the same payload with a reason", async () => {
+    state.data = { items: [request({ can_decide: true })], waiting: 1, total: 1 };
+    open();
+    const no = screen.getByRole("button", { name: "No go" });
+    expect(no).not.toBeDisabled();
+    fireEvent.click(no);
+    expect(state.decide).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a reason to use this");
+    expect(document.activeElement).toBe(screen.getByLabelText("Reason"));
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Over budget" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(no);
+    await waitFor(() => expect(state.decide).toHaveBeenCalledWith("a1", { decision: "no_go", reason: "Over budget" }));
+  });
+
+  it("gives non-deciders no answer buttons", () => {
+    open();
+    expect(screen.queryByRole("button", { name: "No go" })).toBeNull();
   });
 });

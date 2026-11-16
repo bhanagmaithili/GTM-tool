@@ -1,0 +1,39 @@
+{
+  "id": "events-list-layout",
+  "title": "The Events list",
+  "personas": ["ae", "sdr", "marketing", "admin"],
+  "feature": "events",
+  "spec_sections": ["events-list-layout"],
+  "release": "v5.48-evlist",
+  "version": "v5.48-evlist",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": ["/events"],
+  "summary": "Every event is listed on the Events page, even one with an unusual stage. The list is one column that fits a phone, each stage can be folded away, and a bar at the top jumps to a stage.",
+  "learned": [
+    "Finding an event with an unusual stage under Other",
+    "Jumping to a stage and folding it away",
+    "Reading an event's place, date, cost and owner on a phone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "events-jump",
+      "text": "The bar at the top lists every group of events with how many are in it. Click a name to scroll to that group.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "events-group-header",
+      "text": "Each group has a header with its stage and count. Click it to fold the group away or open it again. An event with an unusual or missing stage is never hidden: it sits under Other or No stage.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "events-list",
+      "text": "Each event shows its name, place, date and organiser, then its type, progress, cost and owner. Click the name to open the event.",
+      "action": "next"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ export interface AutomationView {
   partner_alert_on?: boolean;
   /** A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them. */
   partner_route_on?: boolean;
-  /** Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too). */
+  /** Leads that arrive are sent to the qualification agent (the marketing.qualify slot must be on too). */
   qualify_on: boolean;
   qualify_slot_ready?: boolean;
   /** An assigned lead's person is added as a prospect and joins the reviewed sequence set for its lead type; every step lands in the SDR's Review. */

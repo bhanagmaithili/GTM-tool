@@ -1,0 +1,31 @@
+{
+  "id": "marketing-standalone-task",
+  "title": "Your own tasks in Marketing",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.38-mkttasks",
+  "version": "v5.38-mkttasks",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/tasks"
+  ],
+  "summary": "Add Marketing tasks that are not about a prospect or a deal.",
+  "learned": [
+    "How to add a Marketing task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-my-day",
+      "text": "Your tasks are under My day. Open Tasks and choose New task to add one that is not about a prospect or a deal: a title, a due date, who it is for, and optionally an account and a program.",
+      "action": "next"
+    }
+  ]
+}

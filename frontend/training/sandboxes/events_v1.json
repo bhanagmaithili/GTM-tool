@@ -60,6 +60,62 @@
               "archived": false
             }
           ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000502",
+          "kind": "expense",
+          "status": "waiting",
+          "amount_cents": null,
+          "currency": "USD",
+          "purpose": "Banner printing for the booth, long description that wraps onto a second line on a phone",
+          "note": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "decided_at": null,
+          "outcome": null,
+          "event": {
+            "id": "12000000-0000-4000-8000-000000000301",
+            "name": "Example Summit",
+            "date_start": "2026-12-01",
+            "date_end": "2026-12-03",
+            "organiser": "Example Organiser",
+            "city": "London",
+            "location": "London, UK"
+          },
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000601",
+            "name": "Ada"
+          },
+          "still_needed": [
+            {
+              "id": "12000000-0000-4000-8000-000000000602",
+              "name": "Sam"
+            }
+          ],
+          "can_decide": false,
+          "decisions": [
+            {
+              "step": 0,
+              "decision": "approve",
+              "reason": "Within budget",
+              "decided_by": {
+                "id": "12000000-0000-4000-8000-000000000603",
+                "name": "Cy"
+              },
+              "decided_at": "2026-11-11T09:30:00Z"
+            }
+          ],
+          "documents": [
+            {
+              "id": "12000000-0000-4000-8000-000000000701",
+              "kind": "quote",
+              "filename": "Quote.pdf",
+              "url": "https://drive.google.com/file/d/example/view",
+              "uploaded_by_name": "Ada",
+              "created_at": "2026-11-09T10:00:00Z",
+              "archived": false
+            }
+          ],
+          "vendor": "Print Shop Ltd"
         }
       ],
       "waiting": 1,
@@ -99,6 +155,62 @@
           "owner": null,
           "progress_done": 3,
           "progress_total": 16
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000350",
+          "name": "Example Roundtable (archived)",
+          "website": null,
+          "location": "London, UK",
+          "date_start": "2026-12-01",
+          "date_end": "2026-12-03",
+          "edition_year": 2026,
+          "beacon_attending": true,
+          "beacon_people": [],
+          "notes": null,
+          "last_swept_at": null,
+          "last_run_status": null,
+          "last_run_error": null,
+          "sweeping": false,
+          "confirmed_count": 0,
+          "unconfirmed_count": 0,
+          "type": "webinar",
+          "status": "Archived",
+          "organiser": "Example Organiser",
+          "city": "London",
+          "booth_options": null,
+          "expected_cost_cents": 0,
+          "currency": "USD",
+          "owner": null,
+          "progress_done": 0,
+          "progress_total": 0
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000351",
+          "name": "Example Webinar (no stage)",
+          "website": null,
+          "location": "London, UK",
+          "date_start": "2026-12-01",
+          "date_end": "2026-12-03",
+          "edition_year": 2026,
+          "beacon_attending": true,
+          "beacon_people": [],
+          "notes": null,
+          "last_swept_at": null,
+          "last_run_status": null,
+          "last_run_error": null,
+          "sweeping": false,
+          "confirmed_count": 0,
+          "unconfirmed_count": 0,
+          "type": "webinar",
+          "status": null,
+          "organiser": "Example Organiser",
+          "city": "London",
+          "booth_options": null,
+          "expected_cost_cents": 0,
+          "currency": "USD",
+          "owner": null,
+          "progress_done": 0,
+          "progress_total": 0
         }
       ]
     },
@@ -212,6 +324,66 @@
               "decided_at": "2026-11-11T10:00:00Z"
             }
           ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000403",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "kind": "commercial",
+          "status": "waiting",
+          "step": 0,
+          "steps": 1,
+          "waiting_on": [
+            {
+              "id": "12000000-0000-4000-8000-000000000902",
+              "name": "Sam Lee"
+            }
+          ],
+          "amount_cents": null,
+          "currency": "USD",
+          "description": "Sponsor terms review",
+          "note": null,
+          "outcome": null,
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000901",
+            "name": "Priya Rao"
+          },
+          "created_at": "2026-11-12T10:00:00Z",
+          "decided_at": null,
+          "can_decide": true,
+          "decisions": []
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000404",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "kind": "qualification",
+          "status": "approved",
+          "step": 1,
+          "steps": 1,
+          "waiting_on": [],
+          "amount_cents": null,
+          "currency": "USD",
+          "description": "Worth attending",
+          "note": null,
+          "outcome": "go",
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000901",
+            "name": "Priya Rao"
+          },
+          "created_at": "2026-11-05T10:00:00Z",
+          "decided_at": "2026-11-06T09:00:00Z",
+          "can_decide": false,
+          "decisions": [
+            {
+              "step": 0,
+              "decision": "go",
+              "reason": null,
+              "decided_by": {
+                "id": "12000000-0000-4000-8000-000000000902",
+                "name": "Sam Lee"
+              },
+              "decided_at": "2026-11-06T09:00:00Z"
+            }
+          ]
         }
       ],
       "documents": [
@@ -222,6 +394,15 @@
           "url": "https://drive.example/quote",
           "uploaded_by_name": null,
           "created_at": "2026-11-10T10:00:00Z",
+          "archived": false
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000502",
+          "kind": "order",
+          "filename": "Example-Summit-2026-Booth-Order-Final-Signed-Version-3-with-Appendix.pdf",
+          "url": "https://drive.example/order",
+          "uploaded_by_name": "Priya Rao",
+          "created_at": "2026-11-12T10:00:00Z",
           "archived": false
         }
       ],
@@ -242,6 +423,40 @@
           "bucket": "due",
           "history": [],
           "owner_function": "finance"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000602",
+          "stage": "Quoted",
+          "group": "Booth",
+          "label": "Send the booth artwork to the printer before the print deadline",
+          "status": "pending",
+          "required": true,
+          "owner": null,
+          "due_date": "2026-11-10",
+          "organiser_deadline": null,
+          "overdue": true,
+          "owner_kind": "marketing",
+          "template_key": null,
+          "bucket": "overdue",
+          "history": [],
+          "owner_function": "marketing"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000603",
+          "stage": "Proposed",
+          "group": "Planning",
+          "label": "Confirm who from the team is travelling",
+          "status": "done",
+          "required": false,
+          "owner": null,
+          "due_date": "2026-11-05",
+          "organiser_deadline": null,
+          "overdue": false,
+          "owner_kind": "marketing",
+          "template_key": null,
+          "bucket": "done",
+          "history": [],
+          "owner_function": "marketing"
         }
       ],
       "tabs": [
@@ -266,7 +481,14 @@
           "ready": false
         }
       ],
-      "fit_summary": null,
+      "fit_summary": {
+        "accounts": 12,
+        "people": 40,
+        "top_titles": [
+          "VP Services",
+          "CIO"
+        ]
+      },
       "progress": {
         "overall": {
           "done": 3,
@@ -346,6 +568,34 @@
         "source": "phone",
         "captured_at": "2026-12-02T09:10:00Z",
         "captured_by": "Sam"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000404",
+        "name": "Alexandria Montgomery-Featherstonehaugh",
+        "company": "Northwind Global Industrial Logistics and Freight Holdings",
+        "title": "Senior Vice President of Customer Onboarding and Implementation",
+        "status": "marketing_lead",
+        "rating": "hot",
+        "next_step": "Send the security questionnaire, then book a technical walkthrough with their implementation team for the week after the event",
+        "next_step_due": "2026-12-09",
+        "outcome": "demo_scheduled",
+        "source": "phone",
+        "captured_at": "2026-12-02T11:45:00Z",
+        "captured_by": "Sam"
+      },
+      {
+        "lead_id": "12000000-0000-4000-8000-000000000405",
+        "name": "Bo Chen",
+        "company": null,
+        "title": null,
+        "status": "rejected",
+        "rating": null,
+        "next_step": null,
+        "next_step_due": null,
+        "outcome": "no_show",
+        "source": "phone",
+        "captured_at": "2026-12-02T13:00:00Z",
+        "captured_by": null
       }
     ],
     "/api/v2/team/members": [
@@ -445,10 +695,89 @@
     ],
     "/api/v2/events/{event_id}/passes": {
       "event_id": "12000000-0000-4000-8000-000000000301",
-      "included": 0,
-      "used": 0,
-      "left": 0,
-      "items": [],
+      "included": 6,
+      "used": 2,
+      "left": 4,
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000b01",
+          "person": "Dana Whitfield",
+          "company_name": "Northwind",
+          "state": "approved_by_head_of_sales",
+          "sponsored": false,
+          "can_approve": true,
+          "can_decline": true,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-10T09:00:00Z"
+            },
+            {
+              "state": "approved_by_head_of_sales",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Jo Park"
+              },
+              "at": "2026-11-11T10:30:00Z"
+            }
+          ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000b02",
+          "person": "Lee Carter",
+          "company_name": "Contoso",
+          "state": "arranged",
+          "sponsored": true,
+          "can_approve": false,
+          "can_decline": true,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-10T09:00:00Z"
+            },
+            {
+              "state": "arranged",
+              "actor": null,
+              "at": "2026-11-12T08:00:00Z"
+            }
+          ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000b03",
+          "person": "Priya Nair",
+          "company_name": "Fabrikam",
+          "state": "declined",
+          "sponsored": false,
+          "can_approve": false,
+          "can_decline": false,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-09T09:00:00Z"
+            },
+            {
+              "state": "declined",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Mia Chen"
+              },
+              "at": "2026-11-12T15:00:00Z"
+            }
+          ]
+        }
+      ],
       "can_nominate": true,
       "can_arrange": true,
       "can_set_included": true,
@@ -647,6 +976,16 @@
             "name": "Cy"
           },
           "at": "2026-11-11T09:30:00Z"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000801",
+          "kind": "note",
+          "text": "Quote attached",
+          "by": {
+            "id": "12000000-0000-4000-8000-000000000601",
+            "name": "Ada"
+          },
+          "at": "2026-11-10T11:00:00Z"
         }
       ],
       "can_note": true,
@@ -1036,6 +1375,48 @@
       "years": [
         2026
       ]
+    },
+    "/api/v2/events/{event_id}/booth": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "can_edit": true,
+      "unconfirmed": 1,
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000a01",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "starts_at": "2026-12-02T10:00:00Z",
+          "ends_at": "2026-12-02T10:30:00Z",
+          "open": true,
+          "confirmed": false,
+          "host": null,
+          "account_id": null,
+          "account_name": null,
+          "meeting_id": null,
+          "meeting_title": null,
+          "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000a02",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "starts_at": "2026-12-02T11:00:00Z",
+          "ends_at": "2026-12-02T11:30:00Z",
+          "open": false,
+          "confirmed": false,
+          "host": null,
+          "account_id": "12000000-0000-4000-8000-000000000801",
+          "account_name": "Northwind",
+          "meeting_id": null,
+          "meeting_title": "Booth meeting with Northwind",
+          "note": null
+        }
+      ]
+    },
+    "/api/v2/events/config": {
+      "approval_chain": {},
+      "approval_mode": {},
+      "tasks_enabled": false,
+      "approval_email_enabled": false,
+      "approval_email_cc": []
     }
   },
   "writes": {

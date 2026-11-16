@@ -1,24 +1,34 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { getListEventAccountsQueryKey, matchEventAccount, setEventAccountOwners, useListEventAccounts } from "@/shared/api/generated/event-accounts/event-accounts";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
-import { Badge, Button, EmptyState, ErrorState, Select, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
 
+import { crmState, matchLabel } from "./format";
 import { ImportAccountsDialog } from "./ImportAccountsDialog";
+import { OwnerPicker } from "./OwnerPicker";
 import { SequenceStartDialog } from "./SequenceStartDialog";
 import { GROUPS, GROUP_LABEL, GROUP_TONE, type GroupKey } from "./labels";
+
+/** The list shows this many companies at first and the rest on "Show more", so a 250-company list is not one endless page. */
+export const PAGE_SIZE = 50;
+/** One row: a stacked card below lg, a grid row with these columns from lg up. */
+const ROW_GRID = "lg:grid lg:grid-cols-[minmax(0,2fr)_12rem_minmax(8rem,1.1fr)_minmax(14rem,1.5fr)_minmax(14rem,1.5fr)_auto] lg:items-start lg:gap-x-3";
+const CELL_LABEL = "text-xs font-medium text-fg-muted lg:sr-only";
 
 /** The event's account list: a chip per group, each company's CRM state, and AE and SDR pickers. Exported for the event page's Accounts tab. */
 export function EventAccountsTable({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const [group, setGroup] = useState<GroupKey | null>(null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [importing, setImporting] = useState(false);
   const [starting, setStarting] = useState(false);
   const [ownRow, setOwnRow] = useState<{ id: string; group: GroupKey } | null>(null);
   const { data, isLoading, isError } = useListEventAccounts(eventId);
   const { data: team } = useListTeamMembers();
+  useEffect(() => setLimit(PAGE_SIZE), [group]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
   const guarded = async (work: () => Promise<unknown>) => {
     try {
@@ -31,11 +41,8 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   if (isLoading) return <Skeleton className="h-40" />;
   if (isError || !data) return <ErrorState title="Couldn't load this event's accounts" />;
   const items = data.items.filter((item) => !group || item.group === group);
-  const people = (team ?? []).map((person) => (
-    <option key={person.id} value={person.id}>
-      {person.name}
-    </option>
-  ));
+  const shown = items.slice(0, limit);
+  const members = team ?? [];
   return (
     <div className="flex flex-col gap-3" data-tour="event-accounts">
       <div className="flex flex-wrap items-center gap-2">
@@ -50,84 +57,85 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
           </button>
         ))}
         {data.unowned ? <Badge tone="danger">{data.unowned} with no owner</Badge> : null}
-        <span className="flex-1" />
-        {data.can_edit ? (
-          <>
-            <Button variant="ghost" disabled={!group} onClick={() => setStarting(true)} data-tour="event-start-sequence">
-              Start sequence
-            </Button>
-            <Button variant="primary" onClick={() => setImporting(true)} data-tour="event-import">
-              Import list
-            </Button>
-          </>
-        ) : null}
       </div>
+      {data.can_edit ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" onClick={() => setImporting(true)} data-tour="event-import">
+            Import list
+          </Button>
+          <Button variant="ghost" disabled={!group} onClick={() => setStarting(true)} data-tour="event-start-sequence">
+            Start sequence for a group
+          </Button>
+          {!group ? <span className="text-xs text-fg-muted">Pick a group above first.</span> : <span className="text-xs text-fg-muted">For {GROUP_LABEL[group]}.</span>}
+        </div>
+      ) : null}
       {items.length === 0 ? (
         <EmptyState title="No accounts here yet" description="Import a list of past attendees or sponsors to start." />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-line">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-surface-overlay text-xs text-fg-muted">
-              <tr>
-                <th className="px-3 py-2">Company</th>
-                <th className="px-3 py-2">Group</th>
-                <th className="px-3 py-2">In the CRM</th>
-                <th className="px-3 py-2">AE</th>
-                <th className="px-3 py-2">SDR</th>
-                <th className="px-3 py-2"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-fg">{item.name}</div>
-                    <div className="text-xs text-fg-muted">{item.domain}</div>
-                    {!item.matched ? (
-                      <div className="text-xs text-fg-muted">
-                        Not matched to an account.{" "}
-                        {item.suggested_id && data.can_edit ? (
-                          <button type="button" className="text-accent underline" onClick={() => guarded(() => matchEventAccount(eventId, item.id, { account_id: item.suggested_id! }))}>
-                            Same as {item.suggested_name}?
-                          </button>
-                        ) : null}
-                      </div>
+        <div role="table" aria-label="Accounts for this event" className="rounded-md border border-line text-sm" data-layout="cards-below-lg">
+          <div role="row" className={`${ROW_GRID} hidden bg-surface-overlay px-3 py-2 text-xs text-fg-muted`}>
+            <span role="columnheader">Company</span>
+            <span role="columnheader">Group</span>
+            <span role="columnheader">In the CRM</span>
+            <span role="columnheader">AE</span>
+            <span role="columnheader">SDR</span>
+            <span role="columnheader"><span className="sr-only">Actions</span></span>
+          </div>
+          <ul role="rowgroup" className="divide-y divide-line">
+            {shown.map((item) => {
+              const state = crmState(item);
+              return (
+                <li key={item.id} role="row" className={`flex flex-col gap-2 px-3 py-3 ${ROW_GRID}`}>
+                  <div role="cell" className="min-w-0">
+                    <div className="font-medium break-words text-fg">{item.name}</div>
+                    {item.domain ? <div className="text-xs break-words text-fg-muted">{item.domain}</div> : null}
+                    <div className="text-xs text-fg-muted">{matchLabel(item.match_kind)}</div>
+                    {!item.matched && item.suggested_id && data.can_edit ? (
+                      <button type="button" className="mt-0.5 block text-left text-xs break-words text-accent underline" onClick={() => guarded(() => matchEventAccount(eventId, item.id, { account_id: item.suggested_id! }))}>
+                        Same as {item.suggested_name}? Link it
+                      </button>
                     ) : null}
-                  </td>
-                  <td className="px-3 py-2">
+                  </div>
+                  <div role="cell" className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={GROUP_TONE[item.group]}>{GROUP_LABEL[item.group]}</Badge>
-                  </td>
-                  <td className="px-3 py-2 text-xs text-fg-muted">
-                    {item.deal_stage ? `Deal at ${item.deal_stage.replace(/_/g, " ")}${item.deal_owner ? `, ${item.deal_owner.name}` : ""}` : item.status ? item.status.replace(/_/g, " ") : "Nothing yet"}
-                  </td>
+                  </div>
+                  <div role="cell" className="flex min-w-0 flex-col items-start gap-0.5">
+                    <span className={CELL_LABEL}>In the CRM</span>
+                    <Badge tone={state.tone}>{state.label}</Badge>
+                    {state.detail ? <span className="text-xs break-words text-fg-muted">{state.detail}</span> : null}
+                  </div>
                   {(["ae", "sdr"] as const).map((slot) => (
-                    <td key={slot} className="px-3 py-2">
+                    <div key={slot} role="cell" className="flex min-w-0 flex-col gap-0.5">
+                      <span className={CELL_LABEL}>{slot.toUpperCase()}</span>
                       {data.can_edit ? (
-                        <Select
-                          aria-label={`${slot.toUpperCase()} for ${item.name}`}
-                          value={item[slot]?.id ?? ""}
-                          onChange={(event) => guarded(() => setEventAccountOwners(eventId, item.id, slot === "ae" ? { set_ae: true, ae_id: event.target.value || null } : { set_sdr: true, sdr_id: event.target.value || null }))}
-                        >
-                          <option value="">No one</option>
-                          {people}
-                          {item[slot] && !(team ?? []).some((person) => person.id === item[slot]?.id) ? <option value={item[slot]!.id} disabled>{item[slot]!.name}</option> : null}
-                        </Select>
+                        <OwnerPicker
+                          label={`${slot.toUpperCase()} for ${item.name}`}
+                          owner={item[slot]}
+                          team={members}
+                          onPick={(id) => guarded(() => setEventAccountOwners(eventId, item.id, slot === "ae" ? { set_ae: true, ae_id: id } : { set_sdr: true, sdr_id: id }))}
+                        />
                       ) : (
-                        <span>{item[slot]?.name ?? "No one"}</span>
+                        <span className="break-words">{item[slot]?.name ?? "No one"}</span>
                       )}
-                    </td>
+                    </div>
                   ))}
-                  <td className="px-3 py-2">
+                  <div role="cell">
                     {item.mine && item.matched && !data.can_edit ? (
                       <Button variant="ghost" onClick={() => setOwnRow({ id: item.id, group: item.group })}>
                         Start sequence
                       </Button>
                     ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > shown.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs text-fg-muted">
+              <span>Showing {shown.length} of {items.length}</span>
+              <Button variant="ghost" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>Show {Math.min(PAGE_SIZE, items.length - shown.length)} more</Button>
+            </div>
+          ) : null}
         </div>
       )}
       <ImportAccountsDialog eventId={eventId} open={importing} onClose={() => setImporting(false)} />
