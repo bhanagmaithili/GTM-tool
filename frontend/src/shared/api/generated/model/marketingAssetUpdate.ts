@@ -8,6 +8,7 @@ import type { MarketingAssetUpdateAssetKey } from './marketingAssetUpdateAssetKe
 import type { MarketingAssetUpdateAuthorId } from './marketingAssetUpdateAuthorId';
 import type { MarketingAssetUpdateAuthorName } from './marketingAssetUpdateAuthorName';
 import type { MarketingAssetUpdateCampaign } from './marketingAssetUpdateCampaign';
+import type { MarketingAssetUpdateCampaignId } from './marketingAssetUpdateCampaignId';
 import type { MarketingAssetUpdateChannel } from './marketingAssetUpdateChannel';
 import type { MarketingAssetUpdateKind } from './marketingAssetUpdateKind';
 import type { MarketingAssetUpdateOwnerId } from './marketingAssetUpdateOwnerId';
@@ -29,6 +30,7 @@ export interface MarketingAssetUpdate {
   author_id?: MarketingAssetUpdateAuthorId;
   author_name?: MarketingAssetUpdateAuthorName;
   campaign?: MarketingAssetUpdateCampaign;
+  campaign_id?: MarketingAssetUpdateCampaignId;
   channel?: MarketingAssetUpdateChannel;
   kind?: MarketingAssetUpdateKind;
   owner_id?: MarketingAssetUpdateOwnerId;

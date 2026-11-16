@@ -7,6 +7,7 @@
 import type { MarketingBriefWriteAssetId } from './marketingBriefWriteAssetId';
 import type { MarketingBriefWriteAssetKind } from './marketingBriefWriteAssetKind';
 import type { MarketingBriefWriteAudience } from './marketingBriefWriteAudience';
+import type { MarketingBriefWriteCampaignId } from './marketingBriefWriteCampaignId';
 import type { MarketingBriefWriteChannel } from './marketingBriefWriteChannel';
 import type { MarketingBriefWriteDueOn } from './marketingBriefWriteDueOn';
 import type { MarketingBriefWriteGoal } from './marketingBriefWriteGoal';
@@ -22,6 +23,8 @@ export interface MarketingBriefWrite {
   /** Make a draft asset record of this kind and link it (when no asset_id is given). */
   asset_kind?: MarketingBriefWriteAssetKind;
   audience?: MarketingBriefWriteAudience;
+  /** The campaign this brief belongs to. */
+  campaign_id?: MarketingBriefWriteCampaignId;
   channel?: MarketingBriefWriteChannel;
   due_on?: MarketingBriefWriteDueOn;
   goal?: MarketingBriefWriteGoal;

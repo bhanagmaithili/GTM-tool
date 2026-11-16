@@ -23,6 +23,7 @@ class MarketingBriefWrite(BaseModel):
     owner_id: uuid.UUID | None = Field(None, description="Who makes it; you, when left out.")
     status: BriefStatus = "planned"
     asset_id: uuid.UUID | None = Field(None, description="An existing asset this brief is for.")
+    campaign_id: uuid.UUID | None = Field(None, description="The campaign this brief belongs to.")
     asset_kind: str | None = Field(None, max_length=40, description="Make a draft asset record of this kind and link it (when no asset_id is given).")
     source: Literal["manual", "gap_list"] = Field("manual", description="gap_list when it is made from the Motion A gap list's Create brief action.")
     source_ref: str | None = Field(None, max_length=300, description="What it was made from, e.g. the gap row's name.")
@@ -40,6 +41,7 @@ class MarketingBriefUpdate(BaseModel):
     owner_id: uuid.UUID | None = None
     status: BriefStatus | None = None
     asset_id: uuid.UUID | None = None
+    campaign_id: uuid.UUID | None = None
 
 
 class MarketingBrief(BaseModel):
@@ -54,6 +56,7 @@ class MarketingBrief(BaseModel):
     status: str
     asset_id: uuid.UUID | None
     asset_title: str | None = None
+    campaign_id: uuid.UUID | None = None
     source: str
     source_ref: str | None
     task_id: uuid.UUID | None

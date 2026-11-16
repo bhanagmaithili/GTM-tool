@@ -7,6 +7,7 @@
 import type { MarketingAssetAuthorId } from './marketingAssetAuthorId';
 import type { MarketingAssetAuthorName } from './marketingAssetAuthorName';
 import type { MarketingAssetCampaign } from './marketingAssetCampaign';
+import type { MarketingAssetCampaignId } from './marketingAssetCampaignId';
 import type { MarketingAssetChannel } from './marketingAssetChannel';
 import type { MarketingAssetCreatedById } from './marketingAssetCreatedById';
 import type { MarketingAssetOwnerId } from './marketingAssetOwnerId';
@@ -23,6 +24,7 @@ export interface MarketingAsset {
   author_id: MarketingAssetAuthorId;
   author_name: MarketingAssetAuthorName;
   campaign: MarketingAssetCampaign;
+  campaign_id?: MarketingAssetCampaignId;
   channel: MarketingAssetChannel;
   created_at: string;
   created_by_id: MarketingAssetCreatedById;

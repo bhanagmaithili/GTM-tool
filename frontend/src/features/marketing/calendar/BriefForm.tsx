@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { MarketingBriefWrite } from "@/shared/api/generated/model";
+import { useListMarketingCampaigns } from "@/shared/api/generated/marketing-campaigns/marketing-campaigns";
 import { useListMarketingAssets } from "@/shared/api/generated/marketing-assets/marketing-assets";
 import { useListPrograms } from "@/shared/api/generated/tasks/tasks";
 import { Button, Field, Input, Select, Textarea } from "@/shared/ui";
@@ -18,6 +19,8 @@ export function BriefForm({ day, saving, onSave, onCancel }: Props) {
   const [audience, setAudience] = useState("");
   const [dueOn, setDueOn] = useState(day ?? "");
   const [assetKind, setAssetKind] = useState("");
+  const [campaignId, setCampaignId] = useState("");
+  const campaigns = useListMarketingCampaigns({ query: { retry: false } }).data?.items ?? [];
   const channels = programs.find((p) => p.value === program)?.channels ?? [];
 
   return (
@@ -27,7 +30,7 @@ export function BriefForm({ day, saving, onSave, onCancel }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!title.trim()) return;
-        onSave({ title, program: program || null, channel: channel || null, goal: goal.trim() || null, audience: audience.trim() || null, due_on: dueOn || null, asset_kind: assetKind || null });
+        onSave({ title, program: program || null, channel: channel || null, goal: goal.trim() || null, audience: audience.trim() || null, due_on: dueOn || null, asset_kind: assetKind || null, campaign_id: campaignId || null });
       }}
     >
       <Field label="Title">
@@ -61,6 +64,16 @@ export function BriefForm({ day, saving, onSave, onCancel }: Props) {
       </Field>
       <Field label="Audience">
         <Textarea rows={2} value={audience} onChange={(event) => setAudience(event.target.value)} />
+      </Field>
+      <Field label="Campaign">
+        <Select value={campaignId} onChange={(event) => setCampaignId(event.target.value)}>
+          <option value="">None</option>
+          {campaigns.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Make a draft asset">
         <Select value={assetKind} onChange={(event) => setAssetKind(event.target.value)}>

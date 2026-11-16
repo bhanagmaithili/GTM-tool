@@ -1,0 +1,31 @@
+{
+  "id": "admin-campaigns",
+  "title": "Campaigns with a goal, a cap and a tracked link",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.40-campaigns",
+  "version": "v5.40-campaigns",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/calendar"
+  ],
+  "summary": "Add a campaign, put briefs in it and copy its tracked link.",
+  "learned": [
+    "Where campaigns are",
+    "What the budget cap is for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/calendar",
+      "text": "Marketing's Calendar page has a Campaigns card (marketing_campaigns, /marketing/campaigns; marketing roles and admins only). An asset put in a campaign takes the campaign's key, so its tracked link and lead matching carry it. The budget cap is informational; nothing enforces it and nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

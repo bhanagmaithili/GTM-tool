@@ -81,3 +81,59 @@ async def test_only_marketing_roles_and_admins_reach_briefs_and_the_calendar(api
         ]
         assert [r.status_code for r in got] == [403] * 6, role
     assert (await api.get(BRIEFS)).status_code == 401
+
+
+# ---- campaigns -----------------------------------------------------------------------------------------------------------------------------------------
+
+CAMPAIGNS = "/api/v2/marketing/campaigns"
+
+
+async def test_a_campaign_holds_a_goal_a_cap_and_a_tracked_link_and_ties_to_briefs_and_assets(api, db_session):
+    _, mkt = await _who(db_session, "marketing")
+    made = await api.post(CAMPAIGNS, json={"name": "Big Book launch", "goal": "200 downloads", "budget_cap": "5000.50", "currency": "gbp", "starts_on": "2026-12-01", "ends_on": "2026-12-31",
+                                           "landing_url": "https://beacon.li/big-book?ref=x", "utm_source": "LinkedIn", "utm_medium": "Paid Social"}, headers=bearer(mkt))
+    assert made.status_code == 201
+    camp = made.json()
+    assert camp["campaign_key"] == "big-book-launch" and camp["currency"] == "GBP" and camp["budget_cap"] == "5000.50" and (camp["briefs"], camp["assets"]) == (0, 0)
+    assert (await api.post(CAMPAIGNS, json={"name": "Other", "campaign_key": "Big Book Launch"}, headers=bearer(mkt))).status_code == 409
+
+    link = (await api.post(f"{CAMPAIGNS}/{camp['id']}/tracked-link", headers=bearer(mkt))).json()
+    assert link["link"] == "https://beacon.li/big-book?ref=x&utm_source=linkedin&utm_medium=paid-social&utm_campaign=big-book-launch"
+    assert (await api.post(f"{CAMPAIGNS}/{camp['id']}/tracked-link", headers=bearer(mkt))).json()["link"] == link["link"]  # asking twice gives the same link
+
+    brief = (await api.post(BRIEFS, json={"title": "Big Book page", "campaign_id": camp["id"], "asset_kind": "page", "due_on": "2026-12-05"}, headers=bearer(mkt))).json()
+    assert brief["campaign_id"] == camp["id"]
+    asset = (await api.get(f"{ASSETS}/{brief['asset_id']}", headers=bearer(mkt))).json()
+    assert asset["campaign_id"] == camp["id"] and asset["campaign"] == "big-book-launch"  # a tracked link on the asset then carries the campaign
+    loose = (await api.post(ASSETS, json={"title": "Reddit post", "kind": "post", "campaign_id": camp["id"]}, headers=bearer(mkt))).json()
+    assert loose["campaign"] == "big-book-launch"
+    assert (await api.get(f"{CAMPAIGNS}/{camp['id']}", headers=bearer(mkt))).json()["briefs"] == 1
+    assert (await api.get(f"{CAMPAIGNS}/{camp['id']}", headers=bearer(mkt))).json()["assets"] == 2
+    assert [c["id"] for c in (await api.get(CAMPAIGNS, headers=bearer(mkt))).json()["items"]] == [camp["id"]]
+
+
+async def test_campaign_validation_and_changes(api, db_session):
+    _, mkt = await _who(db_session, "marketing")
+    assert (await api.post(CAMPAIGNS, json={"name": "X", "starts_on": "2026-12-05", "ends_on": "2026-12-01"}, headers=bearer(mkt))).status_code == 422
+    assert (await api.post(CAMPAIGNS, json={"name": "X", "landing_url": "javascript:alert(1)"}, headers=bearer(mkt))).status_code == 422
+    assert (await api.post(CAMPAIGNS, json={"name": "X", "budget_cap": "-1"}, headers=bearer(mkt))).status_code == 422
+    assert (await api.post(BRIEFS, json={"title": "X", "campaign_id": "00000000-0000-0000-0000-000000000001"}, headers=bearer(mkt))).status_code == 404
+    assert (await api.post(ASSETS, json={"title": "X", "kind": "post", "campaign_id": "00000000-0000-0000-0000-000000000001"}, headers=bearer(mkt))).status_code == 404
+    camp = (await api.post(CAMPAIGNS, json={"name": "Q4", "goal": "g", "budget_cap": "100"}, headers=bearer(mkt))).json()
+    assert (await api.post(f"{CAMPAIGNS}/{camp['id']}/tracked-link", headers=bearer(mkt))).json()["link"] is None
+    changed = (await api.patch(f"{CAMPAIGNS}/{camp['id']}", json={"goal": None, "budget_cap": None, "status": "active", "name": " Q4  push "}, headers=bearer(mkt))).json()
+    assert (changed["goal"], changed["budget_cap"], changed["status"], changed["name"], changed["campaign_key"]) == (None, None, "active", "Q4 push", "q4")
+    assert (await api.get(f"{CAMPAIGNS}/00000000-0000-0000-0000-000000000001", headers=bearer(mkt))).status_code == 404
+
+
+async def test_only_marketing_roles_and_admins_reach_campaigns(api, db_session):
+    _, admin = await _who(db_session, "admin")
+    camp = (await api.post(CAMPAIGNS, json={"name": "Admin campaign"}, headers=bearer(admin))).json()
+    for role in ("sdr", "ae", "finance"):
+        _, token = await _who(db_session, role)
+        got = [
+            await api.get(CAMPAIGNS, headers=bearer(token)), await api.get(f"{CAMPAIGNS}/{camp['id']}", headers=bearer(token)), await api.post(CAMPAIGNS, json={"name": "No"}, headers=bearer(token)),
+            await api.patch(f"{CAMPAIGNS}/{camp['id']}", json={"name": "No"}, headers=bearer(token)), await api.post(f"{CAMPAIGNS}/{camp['id']}/tracked-link", headers=bearer(token)),
+        ]
+        assert [r.status_code for r in got] == [403] * 5, role
+    assert (await api.get(CAMPAIGNS)).status_code == 401

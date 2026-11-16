@@ -8,6 +8,7 @@ import type { MarketingAssetWriteAssetKey } from './marketingAssetWriteAssetKey'
 import type { MarketingAssetWriteAuthorId } from './marketingAssetWriteAuthorId';
 import type { MarketingAssetWriteAuthorName } from './marketingAssetWriteAuthorName';
 import type { MarketingAssetWriteCampaign } from './marketingAssetWriteCampaign';
+import type { MarketingAssetWriteCampaignId } from './marketingAssetWriteCampaignId';
 import type { MarketingAssetWriteChannel } from './marketingAssetWriteChannel';
 import type { MarketingAssetWriteOwnerId } from './marketingAssetWriteOwnerId';
 import type { MarketingAssetWritePostedAt } from './marketingAssetWritePostedAt';
@@ -25,6 +26,8 @@ export interface MarketingAssetWrite {
   author_id?: MarketingAssetWriteAuthorId;
   author_name?: MarketingAssetWriteAuthorName;
   campaign?: MarketingAssetWriteCampaign;
+  /** A campaign record this asset belongs to; its key becomes the asset's campaign when none is set. */
+  campaign_id?: MarketingAssetWriteCampaignId;
   channel?: MarketingAssetWriteChannel;
   /**
    * One of the kinds in Settings (page, post, article, newsletter, community_card, share_kit, ad, video, other by default).

@@ -1,0 +1,31 @@
+{
+  "id": "marketing-campaigns",
+  "title": "Campaigns with a goal, a cap and a tracked link",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.40-campaigns",
+  "version": "v5.40-campaigns",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/calendar"
+  ],
+  "summary": "Add a campaign, put briefs in it and copy its tracked link.",
+  "learned": [
+    "Where campaigns are",
+    "What the budget cap is for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/calendar",
+      "text": "Under the Calendar there is now a Campaigns card. Press Add campaign, give it a name, a goal, a budget cap and currency, dates and the landing address, then Copy tracked link: the link is that address with the campaign's utm source, medium and campaign, so leads that come through it carry the campaign. Pick the campaign when you add a brief and its draft asset joins it. The cap is a number to compare spend against; nothing is spent or sent.",
+      "action": "next"
+    }
+  ]
+}
