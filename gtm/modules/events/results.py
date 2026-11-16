@@ -54,7 +54,7 @@ def _amounts(pot: Pot) -> list[SpendAmount]:
 
 
 def _tier1(value: Any) -> bool:
-    return isinstance(value, str) and value.strip().lower().replace(" ", "").replace("-", "") in {"1", "tier1", "t1"}
+    return isinstance(value, str) and value.strip().lower().replace(" ", "").replace("-", "").replace("_", "") in {"1", "tier1", "t1"}
 
 
 async def _meeting_rows(session: AsyncSession, event_id: uuid.UUID) -> list[Any]:

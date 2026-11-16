@@ -35,6 +35,7 @@ STAYS = {
     "deal_contacts": "people are moved one by one, those the survivor lacks",
     "deal_cycle_state": "one per deal: the other deal's stays with it",
     "recotap_deal_pushes": "one per deal: the other deal's stays with it",
+    "expansion_milestones": "one per deal and kind (a go-live belongs to the deal that went live): the other deal's stays with it",
     "deal_contact_detach_backup_124": "a past clean-up's backup",
     "deal_contact_detach_backup_211": "a past clean-up's backup",
     "deal_contact_detach_backup_212": "a past clean-up's backup",

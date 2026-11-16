@@ -54,7 +54,7 @@ def gate(task: Any, wanted: str, actor_id: uuid.UUID) -> str:
 
 def stamp_approval(task: Any, actor_id: uuid.UUID, now: datetime) -> None:
     """When the approver finishes it themselves, that is the approval."""
-    if task.workspace == workspace.MARKETING and task.approver_id == actor_id and task.approved_at is None and task.status == "completed":
+    if getattr(task, "workspace", None) == workspace.MARKETING and getattr(task, "approver_id", None) == actor_id and getattr(task, "approved_at", None) is None and task.status == "completed":
         task.approved_at, task.approved_by_id = now, actor_id
 
 
