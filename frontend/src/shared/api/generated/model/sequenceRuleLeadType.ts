@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type SequenceRuleLeadType = 'demo_request' | 'contact_sales' | 'event' | 'ad_content' | null;
+export type SequenceRuleLeadType = 'demo_request' | 'event' | 'ad_content' | null;
