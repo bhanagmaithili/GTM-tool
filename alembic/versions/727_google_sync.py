@@ -1,7 +1,7 @@
 """Google sync: its settings row (switch OFF, sealed key), its run log, and 'ga4' as a metric source.
 
-Revision ID: 722
-Revises: 721
+Revision ID: 727
+Revises: 726
 Create Date: 2026-11-16
 
 The number is a placeholder until Build renumbers it onto its train. Nothing is switched on and nothing calls Google.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "722"
-down_revision = "721"
+revision = "727"
+down_revision = "726"
 branch_labels = None
 depends_on = None
 

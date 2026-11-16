@@ -1,7 +1,7 @@
 """What's new: the Google sync screen on the Control panel (switch OFF).
 
-Revision ID: 723
-Revises: 722
+Revision ID: 728
+Revises: 727
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "723"
-down_revision = "722"
+revision = "728"
+down_revision = "727"
 branch_labels = None
 depends_on = None
 
