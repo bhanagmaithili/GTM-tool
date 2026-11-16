@@ -7,6 +7,7 @@ in the inbox, acceptable by hand, the whole time.
 """
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -102,6 +103,14 @@ async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
     return {"run_type": RUN_TYPE, "accounts": list(items.values())[: BATCH]}
 
 
+def _tidy(reason: str | None) -> str | None:
+    """The agent's reason as a sentence part: no code words (not_a_fit -> not a fit), no stray spaces, and no full stop at the end (the line adds its own, never two)."""
+    if not reason:
+        return reason
+    words = re.sub(r"\b(not_a_fit|non_target|needs_review|a_fit)\b", lambda m: m.group(1).replace("_", " "), reason, flags=re.I)
+    return re.sub(r"\s+", " ", words).strip().rstrip(".。 ") or None
+
+
 def _could_be_partner(lead: Lead) -> bool:
     """A Non-target lead is set aside unless it might be a partner: only a partnership side, a flag, or a strong or possible partner fit keeps it for a person (an Unclear side alone does not)."""
     return lead.side == "partnership" or bool(lead.also_partner) or lead.partner_fit in ("strong", "possible")
@@ -125,14 +134,14 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
         verdict = qualify._verdict(item.get("verdict")) if item else None
         if verdict is None:
             continue  # no answer: it is sent again by the next tick, up to 3 tries
-        reason = qualify._text(item.get("reason")) if item else None
+        reason = _tidy(qualify._text(item.get("reason")) if item else None)
         if verdict == "Needs review" and lead.is_test and test_identity.is_marked_test(lead.email, _domain(lead)):
-            verdict, reason = "Target", "A marked test lead: counted as verified so accept, SDR, chat and sequence can be exercised. It never sends." + (f" The agent said: {reason}" if reason else "")  # the .example site can't be checked
+            verdict, reason = "Target", "A marked test lead: counted as verified so accept, SDR, chat and sequence can be exercised. It never sends" + (f"; the agent said: {reason}" if reason else "")  # the .example site can't be checked
         tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
         answer = side.parse(item)
         await side.store_importance(session, lead, item)
         partner = answer is not None and answer["side"] == "partnership" and lead.side_set_by_id is None
-        said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}" if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
+        said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}." if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
         if partner:
             said = side.headline(verdict, answer, reason) + " The customer verdict doesn't apply: it waits for a person."  # a customer Non-target is never the headline for a partner
         activity.add(session, lead.id, "qualification_run", said, agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": str(run.id), "domain": _domain(lead)})
