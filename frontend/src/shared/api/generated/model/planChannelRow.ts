@@ -14,6 +14,8 @@ import type { PlanChannelRowOwner } from './planChannelRowOwner';
 import type { PlanChannelRowOwnerNote } from './planChannelRowOwnerNote';
 import type { PlanChannelRowOwnerRole } from './planChannelRowOwnerRole';
 import type { PlanChannelRowOwnerRoleLabel } from './planChannelRowOwnerRoleLabel';
+import type { PlanChannelRowPointer } from './planChannelRowPointer';
+import type { PlanChannelRowPointsToMotion } from './planChannelRowPointsToMotion';
 import type { PlanChannelRowResultAsOf } from './planChannelRowResultAsOf';
 import type { PlanChannelRowResultSoFar } from './planChannelRowResultSoFar';
 import type { PlanChannelRowResultSource } from './planChannelRowResultSource';
@@ -42,6 +44,9 @@ export interface PlanChannelRow {
   owner_note: PlanChannelRowOwnerNote;
   owner_role?: PlanChannelRowOwnerRole;
   owner_role_label?: PlanChannelRowOwnerRoleLabel;
+  pointer?: PlanChannelRowPointer;
+  /** Set on a channel that only points at another motion; it then reads that motion. */
+  points_to_motion?: PlanChannelRowPointsToMotion;
   result_as_of: PlanChannelRowResultAsOf;
   result_so_far: PlanChannelRowResultSoFar;
   result_source: PlanChannelRowResultSource;

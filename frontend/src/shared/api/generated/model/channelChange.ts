@@ -12,6 +12,7 @@ import type { ChannelChangeName } from './channelChangeName';
 import type { ChannelChangeOwnerNote } from './channelChangeOwnerNote';
 import type { ChannelChangeOwnerRole } from './channelChangeOwnerRole';
 import type { ChannelChangeOwnerUserId } from './channelChangeOwnerUserId';
+import type { ChannelChangePointsToMotion } from './channelChangePointsToMotion';
 import type { ChannelChangeRhythm } from './channelChangeRhythm';
 import type { ChannelChangeTool } from './channelChangeTool';
 import type { ChannelChangeWorksIn } from './channelChangeWorksIn';
@@ -29,6 +30,7 @@ export interface ChannelChange {
   /** A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent. */
   owner_role?: ChannelChangeOwnerRole;
   owner_user_id?: ChannelChangeOwnerUserId;
+  points_to_motion?: ChannelChangePointsToMotion;
   rhythm?: ChannelChangeRhythm;
   tool?: ChannelChangeTool;
   works_in?: ChannelChangeWorksIn;

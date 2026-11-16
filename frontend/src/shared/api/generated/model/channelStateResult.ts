@@ -10,4 +10,6 @@ export interface ChannelStateResult {
   channel: PlanChannelRow;
   /** Open action items under the channel: when it is parked these are flagged for the admin to cancel or keep. */
   open_items: number;
+  /** Recurring items made again because the channel restarted: one for each series left without an open item while it was stopped. */
+  resumed?: number;
 }

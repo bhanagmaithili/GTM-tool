@@ -20,6 +20,8 @@ import type { PlanItemRowOwner } from './planItemRowOwner';
 import type { PlanItemRowOwnerRole } from './planItemRowOwnerRole';
 import type { PlanItemRowOwnerRoleLabel } from './planItemRowOwnerRoleLabel';
 import type { PlanItemRowPublishedLink } from './planItemRowPublishedLink';
+import type { PlanItemRowRecurrence } from './planItemRowRecurrence';
+import type { PlanItemRowRecurrenceLabel } from './planItemRowRecurrenceLabel';
 import type { PlanItemRowSourceRef } from './planItemRowSourceRef';
 
 export interface PlanItemRow {
@@ -46,6 +48,8 @@ export interface PlanItemRow {
   owner_role?: PlanItemRowOwnerRole;
   owner_role_label?: PlanItemRowOwnerRoleLabel;
   published_link?: PlanItemRowPublishedLink;
+  recurrence?: PlanItemRowRecurrence;
+  recurrence_label?: PlanItemRowRecurrenceLabel;
   source?: string;
   source_ref?: PlanItemRowSourceRef;
   /** todo, in_review, needs_approval, blocked, ready_to_post or done; overdue is derived (overdue=true), never stored. */

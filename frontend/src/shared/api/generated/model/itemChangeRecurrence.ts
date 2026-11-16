@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ItemChangeRecurrence = 'weekly' | 'monthly' | null;
+export type ItemChangeRecurrence = 'weekly' | 'fortnightly' | 'twice_weekly' | 'three_weekly' | 'monthly' | null;

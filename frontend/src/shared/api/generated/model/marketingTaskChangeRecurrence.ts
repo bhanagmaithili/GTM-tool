@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MarketingTaskChangeRecurrence = 'weekly' | 'monthly' | null;
+export type MarketingTaskChangeRecurrence = 'weekly' | 'fortnightly' | 'twice_weekly' | 'three_weekly' | 'monthly' | null;

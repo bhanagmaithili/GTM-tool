@@ -30,7 +30,7 @@ class OwnerCounts(BaseModel):
     overdue: int
 
 
-class WaitingItem(BaseModel):
+class ReportWaitingItem(BaseModel):
     id: uuid.UUID
     title: str
     owner: PersonRef | None
@@ -53,7 +53,7 @@ class MotionSummary(BaseModel):
     verdict_reason: str | None
     verdict_due: bool
     owners: list[OwnerCounts]
-    waiting: list[WaitingItem]
+    waiting: list[ReportWaitingItem]
     escalations: list[Escalation]
     sections: list[str] = Field(description="Which of these parts the motion's report holds; the Friday summary shows all.")
 

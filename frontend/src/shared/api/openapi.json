@@ -13910,6 +13910,19 @@
             ],
             "title": "Owner User Id"
           },
+          "points_to_motion": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Make this a channel that points at another motion (for example events), read-only.",
+            "title": "Points To Motion"
+          },
           "rhythm": {
             "anyOf": [
               {
@@ -14070,6 +14083,18 @@
               }
             ],
             "title": "Owner User Id"
+          },
+          "points_to_motion": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points To Motion"
           },
           "rhythm": {
             "anyOf": [
@@ -14348,6 +14373,12 @@
           "open_items": {
             "description": "Open action items under the channel: when it is parked these are flagged for the admin to cancel or keep.",
             "title": "Open Items",
+            "type": "integer"
+          },
+          "resumed": {
+            "default": 0,
+            "description": "Recurring items made again because the channel restarted: one for each series left without an open item while it was stopped.",
+            "title": "Resumed",
             "type": "integer"
           }
         },
@@ -28131,6 +28162,41 @@
         "title": "EnrollmentView",
         "type": "object"
       },
+      "Escalation": {
+        "properties": {
+          "days_overdue": {
+            "title": "Days Overdue",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "owner",
+          "days_overdue"
+        ],
+        "title": "Escalation",
+        "type": "object"
+      },
       "EscalationChange": {
         "properties": {
           "first_after_days": {
@@ -35453,6 +35519,27 @@
         "title": "ForecastRow",
         "type": "object"
       },
+      "FridaySummary": {
+        "properties": {
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/MotionSummary"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_label",
+          "motions"
+        ],
+        "title": "FridaySummary",
+        "type": "object"
+      },
       "FromChange": {
         "properties": {
           "inbox_id": {
@@ -36601,6 +36688,131 @@
           "person"
         ],
         "title": "GuestIn",
+        "type": "object"
+      },
+      "Guide": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/GuideBlock"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "live": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Who owns what, live from the plan: each person's channels and open action items, by the first word of their row.",
+            "title": "Live",
+            "type": "object"
+          }
+        },
+        "required": [
+          "blocks",
+          "live"
+        ],
+        "title": "Guide",
+        "type": "object"
+      },
+      "GuideBlock": {
+        "properties": {
+          "edited": {
+            "description": "False while the block still reads from the shipped default.",
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "heads": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Heads",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "note",
+          "heads",
+          "rows",
+          "edited",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "GuideBlock",
+        "type": "object"
+      },
+      "GuideChange": {
+        "properties": {
+          "rows": {
+            "description": "Every row of the block; each row has one cell per column and a first cell that is not empty.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 40,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "GuideChange",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -41093,6 +41305,9 @@
               {
                 "enum": [
                   "weekly",
+                  "fortnightly",
+                  "twice_weekly",
+                  "three_weekly",
                   "monthly"
                 ],
                 "type": "string"
@@ -41266,6 +41481,9 @@
               {
                 "enum": [
                   "weekly",
+                  "fortnightly",
+                  "twice_weekly",
+                  "three_weekly",
                   "monthly"
                 ],
                 "type": "string"
@@ -49013,6 +49231,9 @@
               {
                 "enum": [
                   "weekly",
+                  "fortnightly",
+                  "twice_weekly",
+                  "three_weekly",
                   "monthly"
                 ],
                 "type": "string"
@@ -49174,6 +49395,9 @@
               {
                 "enum": [
                   "weekly",
+                  "fortnightly",
+                  "twice_weekly",
+                  "three_weekly",
                   "monthly"
                 ],
                 "type": "string"
@@ -52966,6 +53190,98 @@
         "title": "MotionSize",
         "type": "object"
       },
+      "MotionSummary": {
+        "properties": {
+          "escalations": {
+            "items": {
+              "$ref": "#/components/schemas/Escalation"
+            },
+            "title": "Escalations",
+            "type": "array"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerCounts"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
+          "sections": {
+            "description": "Which of these parts the motion's report holds; the Friday summary shows all.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "verdict_due": {
+            "title": "Verdict Due",
+            "type": "boolean"
+          },
+          "verdict_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Label"
+          },
+          "verdict_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Reason"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ReportWaitingItem"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "motion_key",
+          "motion_name",
+          "verdict",
+          "verdict_label",
+          "verdict_reason",
+          "verdict_due",
+          "owners",
+          "waiting",
+          "escalations",
+          "sections"
+        ],
+        "title": "MotionSummary",
+        "type": "object"
+      },
       "MoveDeal": {
         "properties": {
           "id": {
@@ -56172,6 +56488,40 @@
           "user_id"
         ],
         "title": "OwnerChoice",
+        "type": "object"
+      },
+      "OwnerCounts": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "owner",
+          "done",
+          "due",
+          "overdue"
+        ],
+        "title": "OwnerCounts",
         "type": "object"
       },
       "OwnersAfterProspecting": {
@@ -61026,6 +61376,28 @@
             ],
             "title": "Owner Role Label"
           },
+          "pointer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanPointer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points_to_motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set on a channel that only points at another motion; it then reads that motion.",
+            "title": "Points To Motion"
+          },
           "result_as_of": {
             "anyOf": [
               {
@@ -61682,6 +62054,28 @@
               }
             ],
             "title": "Published Link"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrence"
+          },
+          "recurrence_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrence Label"
           },
           "source": {
             "default": "person",
@@ -62396,6 +62790,77 @@
           "plan_role"
         ],
         "title": "PlanPersonUpdate",
+        "type": "object"
+      },
+      "PlanPointer": {
+        "properties": {
+          "checklist_done": {
+            "title": "Checklist Done",
+            "type": "integer"
+          },
+          "checklist_total": {
+            "title": "Checklist Total",
+            "type": "integer"
+          },
+          "events": {
+            "description": "Upcoming events the Events module holds (Partnerships events are not counted).",
+            "title": "Events",
+            "type": "integer"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "next_event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanPointerEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "motion_key",
+          "motion_name",
+          "events",
+          "next_event",
+          "checklist_done",
+          "checklist_total"
+        ],
+        "title": "PlanPointer",
+        "type": "object"
+      },
+      "PlanPointerEvent": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          }
+        },
+        "required": [
+          "name",
+          "starts"
+        ],
+        "title": "PlanPointerEvent",
         "type": "object"
       },
       "PlanQuota": {
@@ -71317,6 +71782,104 @@
         "title": "ReplyUploadResult",
         "type": "object"
       },
+      "ReportChange": {
+        "properties": {
+          "recipients": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipients"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          }
+        },
+        "title": "ReportChange",
+        "type": "object"
+      },
+      "ReportConfig": {
+        "properties": {
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "recipients": {
+            "description": "Who it is for. Nothing is sent to them yet; this is the list the send will use once an admin switches it on.",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "section_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Section Labels",
+            "type": "object"
+          },
+          "sections": {
+            "description": "The parts the report holds: verdict, owners, waiting, escalations.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "motion_key",
+          "sections",
+          "section_labels",
+          "recipients",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "ReportConfig",
+        "type": "object"
+      },
       "ReportEmail": {
         "properties": {
           "html": {
@@ -71491,6 +72054,53 @@
           "notes_until"
         ],
         "title": "ReportSwitch",
+        "type": "object"
+      },
+      "ReportWaitingItem": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waited_days": {
+            "description": "Whole days since it last changed: time to approve is not recorded, so this is how long it has waited so far.",
+            "title": "Waited Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "owner",
+          "approver",
+          "waited_days"
+        ],
+        "title": "ReportWaitingItem",
         "type": "object"
       },
       "ResearchRun": {
@@ -121392,6 +122002,130 @@
         ]
       }
     },
+    "/api/v2/marketing/control/friday-summary": {
+      "get": {
+        "description": "Raghav's Friday review: for each motion, done, due and overdue by owner, what waits for approval, what is more than 7 days late, and the verdict status.",
+        "operationId": "control_friday_summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "enum": [
+                "week",
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FridaySummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Friday Summary",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/guide": {
+      "get": {
+        "description": "The How it feeds blocks (shipped defaults until edited) and who owns what, live from the plan.",
+        "operationId": "control_guide",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guide"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Control Guide",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/guide/{block}": {
+      "put": {
+        "description": "Replace the rows of one block. Marketing admins only; the page keeps the change without a release.",
+        "operationId": "control_change_guide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "title": "Block",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuideChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guide"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Change Guide",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/metrics": {
       "get": {
         "operationId": "control_metrics",
@@ -122087,6 +122821,158 @@
         "summary": "Control Review Log",
         "tags": [
           "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/motions/{key}/report": {
+      "get": {
+        "description": "What this motion's report holds and who it is for.",
+        "operationId": "control_report_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Report Config",
+        "tags": [
+          "marketing control panel"
+        ]
+      },
+      "put": {
+        "description": "Choose the parts of the report and its recipients. Recorded in the trail and the Review log. Nothing is sent.",
+        "operationId": "control_change_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Change Report",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/motions/{key}/report/preview": {
+      "get": {
+        "description": "The report as it reads now for the period.",
+        "operationId": "control_report_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "enum": [
+                "week",
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MotionSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Report Preview",
+        "tags": [
           "marketing control panel"
         ]
       }
