@@ -33,8 +33,10 @@ WAITING = {
 
 
 def _match(field: str, value: str):
-    if field in ("channel", "form"):
-        return getattr(Lead, field) == value
+    """channel, form and lead_type are columns of the lead; the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:* for every LinkedIn ads form)."""
+    if field in ("channel", "form", "lead_type"):
+        column = getattr(Lead, field)
+        return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
     return Lead.attribution[field].astext == value
 
 

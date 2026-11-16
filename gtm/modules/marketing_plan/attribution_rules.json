@@ -1,14 +1,14 @@
 {
- "_note": "Counted-by rules per lead source: 'field=value' (a lead field from KEY_FIELDS) or null. The 19 plain-language rules the Marketing agent posted at 05:08 PST were not in the shared doc this tool could read, so none is entered: nothing is guessed. Fill a source's key here (or map it in Edit plan) and re-run; a source an admin has already mapped is never changed. Sources that are records, not lead fields (Recotap signals, ask log outcomes, expansion deals, event badge import, replies on sequences) stay null: they need the CRM record tile kind or a record-based count.",
+ "_note": "Counted-by rules per lead source (the Marketing agent's 17 Nov repost). rules: 'field=value' with the field a real lead field (utm_source, utm_medium, utm_campaign, utm_content, utm_term, campaign, asset, channel, form, lead_type; a value ending in * matches by its start) or null. records: the source is counted from a record, not a lead field. notes: what is left open. A source an admin has already mapped is never changed.",
  "rules": {
   "Demo and contact forms on the site": null,
-  "Content downloads (Big Book, Go-Lives and Oh-Nos)": null,
-  "Visits from search and AI answers": null,
+  "Content downloads (Big Book, Go-Lives and Oh-Nos)": "lead_type=content_download",
+  "Visits from search and AI answers": "utm_medium=organic",
   "ROI calculator": null,
-  "LinkedIn lead forms on ads": null,
+  "LinkedIn lead forms on ads": "channel=linkedin_ads:*",
   "Ad and post clicks to the site": null,
-  "Newsletter replies and clicks": null,
-  "Community answers": null,
+  "Newsletter replies and clicks": "utm_source=newsletter",
+  "Community answers": "utm_medium=community",
   "Replies to one-to-one outreach": null,
   "Accounts engaging with ads": null,
   "Tier 1 accounts visiting the site": null,
@@ -16,9 +16,31 @@
   "Review and reference asks": null,
   "Expansion conversations": null,
   "Case study readers who ask for a demo": null,
-  "Booth conversations": null,
+  "Booth conversations": "channel=events:*",
   "Replies to pre-event outreach": null,
   "Scanned badges": null,
   "Post-event follow-up": null
+ },
+ "records": {
+  "Replies to one-to-one outreach": "record: replies on Tier 1 account sequences (outreach activities with an email_reply, joined to Tier 1 accounts)",
+  "Accounts engaging with ads": "record: Recotap ad_engagement signals (intent signals)",
+  "Tier 1 accounts visiting the site": "record: Recotap high_intent_page_visit signals (intent signals)",
+  "Meetings at events": "record: meetings tied to an event on a Tier 1 account (meetings + events)",
+  "Review and reference asks": "record: the ask log outcomes (advocacy asks)",
+  "Expansion conversations": "record: expansion deals on customer accounts (deals + expansion plays)",
+  "Replies to pre-event outreach": "record: replies on the event's pre-event sequences",
+  "Scanned badges": "record: the event badge import (event accounts / event leads)",
+  "Post-event follow-up": "record: replies on post-event sequences"
+ },
+ "notes": {
+  "Demo and contact forms on the site": "Two lead types (demo_request OR contact_sales): one field=value cannot say that. Needs an 'any of' rule or two sources.",
+  "Visits from search and AI answers": "Mapped on the first part only (first-touch utm_medium organic). The 'or referrer is a search or AI engine' part is not a lead field the intake stores.",
+  "ROI calculator": "The form field holds the form's label as the website form sent it; the exact label for the ROI calculator is not known. Give me the label.",
+  "LinkedIn lead forms on ads": "Prefix match: the CSV upload and the relay both store the channel as linkedin_ads:<form>.",
+  "Ad and post clicks to the site": "Two sources (linkedin or reddit) and two media (paid or social): one field=value cannot say that. Needs an 'any of' rule.",
+  "Newsletter replies and clicks": "Mapped on utm_source newsletter only; a newsletter reply record is a record, not a lead field.",
+  "Case study readers who ask for a demo": "The asset field exists, but the case-study asset names are not known and there are several. Give me the asset value(s) or a landing page rule.",
+  "Booth conversations": "Prefix match: Booth capture stores the channel as events:<event name>. Event lead imports share that channel, so this counts every event lead.",
+  "Content downloads (Big Book, Go-Lives and Oh-Nos)": "lead_type content_download covers every content download form, not only these three titles."
  }
 }

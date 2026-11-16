@@ -89,14 +89,19 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
     return out, counts
 
 
-async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[list[dict], Counter]:
+async def _rules(session: AsyncSession, rules: dict[str, str | None], records: dict[str, str], notes: dict[str, str]) -> tuple[list[dict], Counter]:
     out, counts = [], Counter()
     for name, key in rules.items():
         line = {"source": name, "rule": key}
+        if name in notes:
+            line["note"] = notes[name]
         rows = (await session.scalars(select(SourceRecord).where(SourceRecord.source == name))).all()
-        if not key:
-            line["action"] = "no rule given yet"
-            counts["rules not given"] += 1
+        if name in records and not key:
+            line["action"] = records[name]
+            counts["rules that are records, not lead fields"] += 1
+        elif not key:
+            line["action"] = "no rule: not mappable to one lead field"
+            counts["rules not mappable"] += 1
         elif not rows:
             line["action"] = "skipped: the source is not loaded"
             counts["rules skipped"] += 1
@@ -118,7 +123,8 @@ async def _rules(session: AsyncSession, rules: dict[str, str | None]) -> tuple[l
 async def apply(session: AsyncSession, *, dry_run: bool, tiles_file: Path = TILES_FILE, rules_file: Path = RULES_FILE) -> dict:
     plan = json.loads(tiles_file.read_text())
     tiles, tile_counts = await _tiles(session, plan["tiles"], dry_run)
-    rules, rule_counts = await _rules(session, json.loads(rules_file.read_text())["rules"])
+    spec = json.loads(rules_file.read_text())
+    rules, rule_counts = await _rules(session, spec["rules"], spec.get("records", {}), spec.get("notes", {}))
     refused = [t for t in tiles if t["action"].startswith("refused")] + [r for r in rules if r["action"].startswith("refused")]
     if not dry_run:
         if refused:
