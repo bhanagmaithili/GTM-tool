@@ -6,6 +6,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { Button, Field, Input, Select, toast } from "@/shared/ui";
 import { STAGES } from "./labels";
+import { optionsWith } from "./logistics/shared";
 
 /** One more item on the checklist: what, by which stage, who and when. Nothing is sent from here. */
 export function AddChecklistItemForm({ eventId, onAdded, onCancel }: { eventId: string; onAdded: () => void; onCancel: () => void }) {
@@ -37,24 +38,23 @@ export function AddChecklistItemForm({ eventId, onAdded, onCancel }: { eventId: 
     }
   };
 
+  const stageMap = Object.fromEntries(STAGES.map((name) => [name, name]));
+  const ownerMap: Record<string, string> = { "": "No owner", ...Object.fromEntries(team.map((person) => [person.id, person.name])) };
   return (
-    <form data-tour="event-checklist-add-form" className="grid gap-3 rounded-md border border-line-subtle p-3 sm:grid-cols-3" onSubmit={(submitted) => { submitted.preventDefault(); void save(); }}>
-      <Field label="What needs doing" error={tried ? problem ?? undefined : undefined} className="sm:col-span-3"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Booth artwork to the printer" /></Field>
+    <form data-tour="event-checklist-add-form" className="grid grid-cols-1 gap-3 rounded-md border border-line-subtle p-3 sm:grid-cols-2" onSubmit={(submitted) => { submitted.preventDefault(); void save(); }}>
+      <Field label="What needs doing" error={tried ? problem ?? undefined : undefined} className="sm:col-span-2"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Booth artwork to the printer" /></Field>
       <Field label="Stage">
-        <Select value={stage} onChange={(e) => setStage(e.target.value as (typeof STAGES)[number])}>{STAGES.map((name) => <option key={name} value={name}>{name}</option>)}</Select>
+        <Select value={stage} onChange={(e) => setStage(e.target.value as (typeof STAGES)[number])}>{optionsWith(stage, stageMap).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}</Select>
       </Field>
       <Field label="Group (optional)"><Input value={group} onChange={(e) => setGroup(e.target.value)} /></Field>
       <Field label="Owner">
-        <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
-          <option value="">No owner</option>
-          {team.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </Select>
+        <Select value={owner} onChange={(e) => setOwner(e.target.value)}>{optionsWith(owner, ownerMap).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}</Select>
       </Field>
       <Field label="Due date"><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
-      <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> Required</label>
-      <div className="flex items-end justify-end gap-2 sm:col-span-1">
-        <Button type="button" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" size="sm" variant="primary" loading={saving}>Add item</Button>
+      <div className="flex flex-wrap items-center gap-x-2 text-sm sm:col-span-2"><label className="flex items-center gap-2"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> Required</label><span className="text-xs text-fg-muted">A required item must be closed before its stage can close.</span></div>
+      <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+        <Button type="button" size="sm" className="w-full sm:w-auto" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" size="sm" variant="primary" className="w-full sm:w-auto" loading={saving}>Add item</Button>
       </div>
     </form>
   );

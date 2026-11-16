@@ -1,0 +1,49 @@
+{
+  "id": "events-checklist-layout",
+  "title": "The checklist on an event",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-checklist-layout"
+  ],
+  "release": "v5.47-evchklist",
+  "version": "v5.47-evchklist",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The checklist on an event reads one item per block, with its owner, due date and status together. Groups such as Overdue and Done fold away, and Done starts folded.",
+  "learned": [
+    "Folding a group of checklist items away",
+    "Reading an item's owner, due date and status together",
+    "Adding an item to the checklist"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-checklist",
+      "text": "The checklist sits on the event page. Each item is a block: what has to happen, then its stage, group, owner and due date, then its status and History.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-checklist-overdue",
+      "text": "Items are grouped as Overdue, Due, Not ready yet and Done, each with a count. Click a group heading to fold it away or open it again. Done starts folded.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-checklist-add",
+      "text": "Add item opens a short form with a label on every field. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
