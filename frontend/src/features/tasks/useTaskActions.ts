@@ -50,7 +50,7 @@ export function useTaskActions() {
       run(
         id,
         () => updateTask(id, { due_at: due ? due.toISOString() : null }),
-        due ? `Moved to ${due.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "Due date cleared",
+        due ? `Moved to ${due.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}` : "Due date cleared",
         previous === undefined ? undefined : () => updateTask(id, { due_at: previous }),
       ),
     update: (id: string, change: TaskChange, done = "Saved") => run(id, () => updateTask(id, change), done),
