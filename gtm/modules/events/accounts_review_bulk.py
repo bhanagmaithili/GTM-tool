@@ -23,12 +23,13 @@ async def sorted_pending(session: AsyncSession, event_id: uuid.UUID) -> list[tup
     rows = await service.rows_of(session, event_id, (state.PENDING,))
     items = await service.items_of(session, rows)
     facts = await flags_lib.facts_of(session, [r.account_id for r in rows])
+    gone = await flags_lib.deleted_ids(session, [r.account_id for r in rows])
     out = []
     for row, item in zip(rows, items, strict=True):
         account = facts.get(row.account_id) if row.account_id else None
         ae_id = row.owner_ae_id or (account.account.assigned_to_id if account else None)
         sdr_id = row.owner_sdr_id or (account.account.sdr_id if account else None)
-        found = flags_lib.flags_of(account, suggested_name=item.suggested_name, ae_id=ae_id, sdr_id=sdr_id)
+        found = flags_lib.flags_of(account, suggested_name=item.suggested_name, ae_id=ae_id, sdr_id=sdr_id, account_deleted=row.account_id in gone)
         out.append((row, item.group, [f.key for f in flags_lib.blocking(found)]))
     return out
 
@@ -62,5 +63,5 @@ async def approve_group(session: AsyncSession, event_id: uuid.UUID, group: str, 
 
 
 def _why(keys: list[str]) -> str:
-    words = {"unmatched": "not tied to an account", "loose_match": "only a loose-name match", "dnd": "account is do not disturb", "not_a_fit": "account is not a fit", "set_aside": "account is set aside", "hold": "account is on hold", "partner_only": "Partnerships-only account"}
+    words = {"account_deleted": "the account was deleted", "unmatched": "not tied to an account", "loose_match": "only a loose-name match", "dnd": "account is do not disturb", "not_a_fit": "account is not a fit", "set_aside": "account is set aside", "hold": "account is on hold", "partner_only": "Partnerships-only account"}
     return ", ".join(dict.fromkeys(words.get(k, k) for k in keys if k not in ("dnd", "not_a_fit") or "set_aside" not in keys))

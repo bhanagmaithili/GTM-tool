@@ -31,6 +31,8 @@ class RuleDef:
     starts_on: bool = False
     # Sent the moment it happens (by the code that sees it), not by the hourly run.
     on_event: bool = False
+    # The hourly job also sends a browser push with the bell row; False keeps a rule in the bell only.
+    push: bool = True
 
     def defaults(self) -> dict[str, Any]:
         return {f.key: f.default for f in self.fields}
@@ -125,6 +127,6 @@ RULES: list[RuleDef] = [
             "An event has imported accounts waiting for an approver. One alert per event per day while any wait, with how many, linking to the event's Accounts tab; it clears when none are waiting."
             " In the bell only: nothing is emailed or posted to chat, and nothing is approved for anyone. Off until an admin switches it on.",
             "Everyone who may approve an event's accounts (a personal grant in Settings → Permissions, or an admin-level role), and the people below.",
-            [_people("notify", "Also tell")]),
+            [_people("notify", "Also tell")], push=False),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}
