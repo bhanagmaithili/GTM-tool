@@ -62,7 +62,10 @@ async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
     listed = (await api.post(f"{BASE}/audits/load", headers=ceo)).json()
-    assert len(listed["audits"]) == 9 and listed["enabled"] is False
+    assert len(listed["audits"]) == 15 and listed["enabled"] is False
+    new = {a["key"]: a for a in listed["audits"]}
+    assert all(new[k]["enabled"] is False and new[k]["slot"] for k in ("ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers"))  # the new slots are registered OFF
+    assert new["site"]["slot"] == "marketing.audit.site" and new["site"]["schedule"] == "weekly" and new["site"]["schedule_day"] == 0
     assert (await api.post(f"{BASE}/audits/load", headers=ceo)).json()["audits"] == listed["audits"]  # again: nothing added or changed
     site = next(a for a in listed["audits"] if a["key"] == "site")
     assert site["can_run"] is False and "switched off" in site["blocked_reason"] and site["motion_key"] == "be-found"
@@ -201,3 +204,43 @@ async def test_an_admin_edits_an_audits_agent_id_mode_channel_and_turns_one_audi
     assert cleared["channel"] is None and cleared["can_run"] is True
     _, ae = await _person(db_session, "ae")
     assert (await api.patch(f"{BASE}/audits/links", json={"agent_id": "x"}, headers=ae)).status_code == 403
+
+
+async def test_a_named_owner_gets_the_task_it_is_closed_when_the_check_passes_and_a_repeat_makes_no_second_task(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    vinay, _ = await _person(db_session, "marketing")
+    done = (await api.patch(f"{BASE}/audits/links", json={"owner_id": str(vinay), "schedule": "weekly", "schedule_day": 2}, headers=ceo)).json()
+    assert done["owner_id"] == str(vinay) and done["schedule"] == "weekly" and done["schedule_day"] == 2
+    _, ae = await _person(db_session, "ae")
+    assert (await api.patch(f"{BASE}/audits/links", json={"owner_id": str(owner)}, headers=ae)).status_code == 403
+    rows = [{"title": "Page is missing a title"}]
+    for _ in range(2):  # the same finding twice
+        run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
+        await db_session.commit()
+    tasks = (await db_session.execute(text("SELECT assigned_to_id, status FROM tasks WHERE source = 'audit_finding'"))).all()
+    assert len(tasks) == 1 and tasks[0][0] == vinay and tasks[0][1] == "open"
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)  # the live check no longer shows it
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'audit_finding'"))).scalar() == "done"
+
+
+async def test_due_audits_start_once_a_period_only_while_both_switches_are_on(api, db_session, studio):
+    from gtm.modules.marketing_plan import audits_schedule
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
+    assert await audits_schedule.run_due(db_session) == []  # the audit switch is off
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    assert await audits_schedule.run_due(db_session) == ["links"]
+    assert await audits_schedule.run_due(db_session) == []  # already ran today, whatever the outcome
+    assert len(studio.calls) == 1
+    monday = utc_now_naive().replace(hour=9) - timedelta(days=utc_now_naive().weekday())
+    assert audits_schedule.period_start("weekly", 0, monday).weekday() == 0 and audits_schedule.period_start("monthly", None, monday).day == 1
+    assert await audits_schedule.trigger(db_session, "before_event") == []  # none is set to run before an event
