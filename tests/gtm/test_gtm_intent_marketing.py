@@ -78,3 +78,30 @@ async def test_a_logged_reply_becomes_one_signal_and_is_off_with_the_switch(api,
     await db_session.commit()
     rows = (await db_session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "reply:r1"))).all()
     assert len(rows) == 1 and (rows[0].type, rows[0].source, rows[0].strength) == ("post_reply", "marketing", "medium")
+
+
+async def test_newsletter_reply_csv_keeps_each_row_once_on_the_account(api, db_session):
+    from tests.gtm.factories import make_account, make_prospect
+
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    account = await make_account(db_session, name="Acme", domain="acme.com")
+    await make_prospect(db_session, account, email="pat@acme.com")
+    await db_session.commit()
+    csv_text = "email,reply,date,newsletter\npat@acme.com,Loved the CPQ piece. Can we talk?,2026-11-14,Nov issue\nnobody@gmail.com,hi,2026-11-14,Nov issue\nbad,hi,,x\n"
+    url = f"{URL}/upload"
+
+    def send(**params):
+        return api.post(url, files={"file": ("replies.csv", csv_text, "text/csv")}, params=params, headers=bearer(admin))
+
+    assert (await send()).json()["disabled"] is True
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    dry = (await send(dry_run="true")).json()
+    assert (dry["stored"], dry["no_account"], dry["bad"], dry["dry_run"]) == (1, 1, 1, True)
+    assert await db_session.scalar(select(func.count()).select_from(IntentSignalRecord)) == 0
+    first = (await send()).json()
+    assert (first["stored"], first["duplicates"]) == (1, 0)
+    again = (await send()).json()
+    assert (again["stored"], again["duplicates"]) == (0, 1)
+    row = await db_session.scalar(select(IntentSignalRecord))
+    assert (row.type, row.company_id, row.triage, row.domain) == ("newsletter_reply", account, None, "acme.com") and row.contact_id is not None
+    assert (await api.post(url, files={"file": ("r.csv", csv_text, "text/csv")}, headers=bearer(token_for(await make_user(db_session, role="rep"), "rep")))).status_code == 403

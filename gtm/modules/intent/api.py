@@ -5,13 +5,13 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intake import keys
-from gtm.modules.intent import alerts, marketing, schedule, watchlist
+from gtm.modules.intent import alerts, marketing, reply_upload, schedule, watchlist
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
 from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
@@ -110,6 +110,32 @@ async def receive_marketing_signals(body: marketing.MarketingBatch, session: DbS
     """
     result = await marketing.ingest(session, body.events, utc_now_naive())
     await session.commit()
+    return result
+
+
+def _require_marketing(actor: Actor) -> None:
+    if not (actor.can("marketing_workspace") or actor.can("manage_sourcing")):
+        raise Forbidden("Marketing signals are for the Marketing team.")
+
+
+@router.post("/marketing-signals/upload", response_model=reply_upload.ReplyUploadResult)
+async def upload_newsletter_replies(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), dry_run: bool = False) -> reply_upload.ReplyUploadResult:
+    """A CSV of newsletter replies (columns: email, reply, date, optional name and newsletter). Each row becomes one signal on that person's account, once.
+
+    Dry run first: it reports what would be kept and writes nothing. While the marketing-signals switch is off nothing is kept.
+    """
+    _require_marketing(actor)
+    content = await file.read(reply_upload.MAX_BYTES + 1)
+    if len(content) > reply_upload.MAX_BYTES:
+        raise Unprocessable("That file is too large (2 MB at most).")
+    try:
+        result = await reply_upload.upload(session, content, utc_now_naive(), dry_run=dry_run)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    if dry_run:
+        await session.rollback()
+    else:
+        await session.commit()
     return result
 
 

@@ -120,7 +120,7 @@ async def _workspace(session: AsyncSession, event: MarketingEvent, domain: str, 
     return "partner" if section == "partner" else "sales"
 
 
-async def _store(session: AsyncSession, event: MarketingEvent, now: datetime) -> tuple[bool, bool, bool]:
+async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, link: dict[str, Any] | None = None) -> tuple[bool, bool, bool]:
     """(stored, matched, flagged). One event, in the caller's savepoint."""
     domain = root_domain(event.company.domain)
     watch = await session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == domain)) if domain else None
@@ -128,6 +128,9 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime) ->
     contact_id = None
     if event.person and event.person.email:
         contact_id = await session.scalar(select(_contacts.c.id).where(_contacts.c.email == event.person.email.strip().lower()).limit(1))
+    link = link or {}
+    contact_id = link.get("contact_id") or contact_id
+    company_id = (watch.company_id if watch else None) or link.get("company_id")
     occurred = (event.occurred_at.astimezone(UTC).replace(tzinfo=None) if event.occurred_at and event.occurred_at.tzinfo else event.occurred_at) or now
     info = {
         "source": event.source, "campaign": event.campaign, "asset": event.asset, "lead_id": str(event.lead_id) if event.lead_id else None,
@@ -136,9 +139,9 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime) ->
     values = dict(
         id=uuid.uuid4(), domain=domain or None, deal_id=watch.deal_id if watch else None, sourcing_account_id=watch.sourcing_account_id if watch else None, source=MARKETING_SOURCE,
         polarity="positive", type=event.type, detail=event.detail or event.asset or event.campaign, date=occurred.date().isoformat(), source_url=event.landing_page_url or event.url, strength=strength,
-        is_trigger=False, signal_key=event.event_id, contact_id=contact_id, company_id=watch.company_id if watch else None, person=event.person.name if event.person else None,
+        is_trigger=False, signal_key=event.event_id, contact_id=contact_id, company_id=company_id, person=event.person.name if event.person else None,
         person_url=event.person.linkedin_url if event.person else None, company_name=(watch.company_name if watch else None) or event.company.name, captured_at=occurred,
-        triage=None if watch else "unmatched", extra={"marketing": info}, created_at=now,
+        triage=None if watch or company_id else "unmatched", extra={"marketing": info}, created_at=now,
     )  # fmt: skip
     done = await session.execute(insert(IntentSignalRecord).values(**values).on_conflict_do_nothing(index_elements=["signal_key"], index_where=_ONE_PER_KEY))
     if not done.rowcount:
@@ -161,7 +164,7 @@ async def record_reply(session: AsyncSession, *, reply_id: str, domain: str | No
     return await ingest(session, [event], now)
 
 
-async def ingest(session: AsyncSession, events: list[MarketingEvent], now: datetime) -> MarketingResult:
+async def ingest(session: AsyncSession, events: list[MarketingEvent], now: datetime, links: dict[str, dict[str, Any]] | None = None) -> MarketingResult:
     """Keep each event once. The caller commits. A failing event never fails the batch or blocks another (never lose a lead)."""
     result = MarketingResult(received=len(events))
     if not await enabled(session):
@@ -169,7 +172,7 @@ async def ingest(session: AsyncSession, events: list[MarketingEvent], now: datet
     for event in events:
         try:
             async with session.begin_nested():
-                stored, matched, flagged = await _store(session, event, now)
+                stored, matched, flagged = await _store(session, event, now, (links or {}).get(event.event_id))
         except Exception:  # noqa: BLE001  one bad event must not stop the rest
             result.failed += 1
             continue
@@ -177,7 +180,7 @@ async def ingest(session: AsyncSession, events: list[MarketingEvent], now: datet
             result.duplicates += 1
             continue
         result.stored += 1
-        result.unmatched += 0 if matched else 1
+        result.unmatched += 0 if matched or (links or {}).get(event.event_id, {}).get("company_id") else 1
         result.flagged += 1 if flagged else 0
     return result
 
