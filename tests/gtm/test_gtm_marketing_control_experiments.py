@@ -1,7 +1,6 @@
 """The Control panel's experiments (CP1e): written down, changed, decided only with a result, with a trail; marketing admins only."""
 from __future__ import annotations
 
-from sqlalchemy import select
 
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from tests.gtm.test_gtm_marketing_control import _person
