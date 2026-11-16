@@ -104,3 +104,20 @@ def test_two_anonymised_clients_with_the_same_stand_in_stay_two_entries_with_the
     got = shapes.client_permissions(found, labels.__getitem__, lambda _: True, [one, two], lambda f: owners[f.id])
     assert len(got) == 2 and all(e["client"] == "a customer" and e["numbers_ok"] and not e["name_ok"] for e in got)
     assert sorted((e["logo_ok"], e["quote_ok"]) for e in got) == [(False, True), (True, False)], "flags are not merged between the two"
+
+
+def test_claims_audit_inputs_has_exactly_these_keys_and_leaves_the_three_lists_alone():
+    assert shapes.AUDIT_FACT_KEYS == ("fact_id", "expires_on", "approved_wording", "display_name")
+    assert shapes.AUDIT_PERMISSION_KEYS == ("client", "display_name", "named")
+    named = _fact_for("Encore Co")
+    hidden = StudioFact(id=uuid.uuid4(), customer="a UK payroll provider", named=False, kind="number", claim="Cut setup to 4 weeks", value="4 weeks", source_url=None, confirmed=True, label="Confirmed", expires_on=date(2027, 1, 31))  # type: ignore[arg-type]
+    permissions = shapes.client_permissions([], label, lambda _: False, [named, hidden], None)
+    before = (shapes.approved_facts([named, hidden]), permissions)
+    out = shapes.claims_audit_inputs([named, hidden], permissions, {"a UK payroll provider"})
+    assert set(out) == {"facts", "permissions"} and all(tuple(f) == shapes.AUDIT_FACT_KEYS for f in out["facts"]) and all(tuple(p) == shapes.AUDIT_PERMISSION_KEYS for p in out["permissions"])
+    assert [f["fact_id"] for f in out["facts"]] == [f["fact_id"] for f in before[0]], "the same facts, same ids"
+    assert out["facts"][0]["expires_on"] is None and out["facts"][1]["expires_on"] == "2027-01-31"
+    assert out["facts"][1] == {"fact_id": str(hidden.id), "expires_on": "2027-01-31", "approved_wording": "Cut setup to 4 weeks (4 weeks)", "display_name": "a UK payroll provider"}
+    assert [(p["client"], p["display_name"], p["named"]) for p in out["permissions"]] == [("Encore Co", "Encore Co", True), ("a UK payroll provider", "a UK payroll provider", False)]
+    assert (shapes.approved_facts([named, hidden]), permissions) == before, "the three lists are unchanged by building the audit key"
+    assert tuple(before[0][0]) == shapes.FACT_KEYS and all(tuple(p) == shapes.PERMISSION_KEYS for p in permissions)

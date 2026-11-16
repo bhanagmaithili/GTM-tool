@@ -66,6 +66,7 @@ async def test_a_client_with_an_approved_fact_and_no_permission_record_has_numbe
     piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Pillar 1", notes=None)
     assert got["client_permissions"] == [{"client": "Encore Co", "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}]
+    assert got["claims_audit_inputs"]["permissions"] == [{"client": "Encore Co", "display_name": "Encore Co", "named": True}] and got["claims_audit_inputs"]["facts"][0]["display_name"] == "Encore Co"
 
 
 async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_the_permissions(api, db_session):
@@ -77,7 +78,10 @@ async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_th
     await _grant(api, mine, account, "case_study", scope="Keka may be quoted", expires="2099-01-01")
     piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Keka story", notes=None)
-    assert "keka" not in json.dumps(got).lower()
+    assert "keka" not in json.dumps(got).lower()  # nowhere in the payload, the claims_audit_inputs key included
+    audit = got["claims_audit_inputs"]
+    assert set(audit) == {"facts", "permissions"} and audit["facts"][0]["display_name"] == STANDS and audit["facts"][0]["fact_id"] == got["approved_facts"][0]["fact_id"]
+    assert [(p["client"], p["display_name"], p["named"]) for p in audit["permissions"]] == [(STANDS, STANDS, False)]
     assert [e["type"] for e in got["source_library"]] == ["approved_fact", "client_permission"]
     assert STANDS in got["source_library"][1]["summary"] and got["client_permissions"][0]["client"] == STANDS and got["accounts"][0]["name"] == STANDS
     assert got["client_permissions"][0]["name_ok"] is False and got["client_permissions"][0]["numbers_ok"] is True  # an anonymised client's name is never allowed; its approved number is signed off

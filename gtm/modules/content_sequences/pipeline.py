@@ -54,7 +54,8 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
     partner default for M3 and M5). ``tier`` is the ABM tier of the piece's account, else of the one customer the facts are about, else "unknown". ``source_library`` carries the approved facts sent
-    and the client permissions in force (granted, not expired) for the customers they are about. The three lists have exactly Studio's shapes (see ``studio_shapes``): approved_facts [{fact_id, text, source_id}], client_permissions [{client, name_ok, quote_ok, numbers_ok, logo_ok, notes}], source_library [{source_id, title, type, summary, url}]."""
+    and the client permissions in force (granted, not expired) for the customers they are about. The three lists have exactly Studio's shapes (see ``studio_shapes``): approved_facts [{fact_id, text, source_id}], client_permissions [{client, name_ok, quote_ok, numbers_ok, logo_ok, notes}], source_library [{source_id, title, type, summary, url}].
+    ``claims_audit_inputs`` {facts: [{fact_id, expires_on, approved_wording, display_name}], permissions: [{client, display_name, named}]} is a separate additive key for the claims-audit call; nothing in it names an anonymised customer."""
     accounts: list[dict[str, Any]] = []
     own = piece.account_id if piece is not None else None
     chosen = await brief_facts.for_brief(session, own, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
@@ -71,6 +72,8 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id], chosen.facts, lambda fact: chosen.owners.get(fact.id))  # exactly Studio's shape; a client with a fact sent has numbers_ok true; one with nothing in force and no fact is not listed
     facts = shapes.approved_facts(chosen.facts)
     library = shapes.source_library(chosen.facts, found, label)
+    stand_ins = {label(a) for a in named if label(a) != named[a]} | {f.customer for f in chosen.facts if not f.named}  # what stands in for an anonymised customer
+    audit = shapes.claims_audit_inputs(chosen.facts, permissions, stand_ins)  # a key of its own, used only by the claims-audit call
     motion = (sales_motion or "").strip().upper()
     typed = (motion_text or "").strip()
     motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
@@ -81,7 +84,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         accounts = [{"id": a["id"], "name": next((names[v.lower()] for v in anonymise.names_for(a["name"]) if v.lower() in names), a["name"])} for a in accounts]  # the id stays; an anonymised customer's name never goes to Studio
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
-        "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
+        "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "claims_audit_inputs": audit, "registry_overlap": [], "brief_rework": None,
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 
