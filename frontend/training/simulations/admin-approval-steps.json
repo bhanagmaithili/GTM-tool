@@ -24,7 +24,7 @@
     {
       "id": "s1",
       "route": "/marketing/review-send",
-      "text": "In Review & send, open Approval settings. Under Approval steps, pick a kind, then add steps: a name (such as Product check) and a person, or the owner of the customer account.",
+      "text": "In Review & send, open Approval settings. Under Approval steps, pick a kind, then add steps: a name (such as Product check) and a person, or the owner of the customer account.  Steps can also go to a role (account owner, author, product, client step, named answerer); name who holds the product, client and named-answerer roles beside the steps.",
       "action": "next"
     },
     {

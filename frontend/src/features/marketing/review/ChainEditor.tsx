@@ -1,18 +1,28 @@
 import { useState } from "react";
 
-import type { ContentApprovalSettingsChains, TeamMember } from "@/shared/api/generated/model";
+import type { ContentApprovalSettingsChains, ContentApprovalSettingsRoleHolders, ChainStepIn, ChainStepInRole, TeamMember } from "@/shared/api/generated/model";
 import { Button, Input, Select } from "@/shared/ui";
 import { KINDS } from "./pieces";
 
-type Step = { label: string; who: string };
-type Saved = { label: string; approver_id: string | null; account_owner: boolean };
-const OWNER = "__account_owner__";
+type Step = { label: string; who: string; optional: boolean };
+export type SavedStep = ChainStepIn;
+export type RoleHolders = Record<string, string | null>;
+
+const ROLES = [
+  { value: "account_owner", label: "The account owner" },
+  { value: "author", label: "The piece's author" },
+  { value: "product", label: "The product reviewer" },
+  { value: "client", label: "The client step" },
+  { value: "named_answerer", label: "The named answerer" },
+] as const;
+const HOLDER_ROLES = ROLES.filter((role) => role.value === "product" || role.value === "client" || role.value === "named_answerer");
+const ROLE = "role:";
 
 const toSteps = (chains: ContentApprovalSettingsChains, kind: string): Step[] =>
-  (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.account_owner ? OWNER : (step.approver?.id ?? "") }));
+  (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.role ? `${ROLE}${step.role}` : (step.approver?.id ?? ""), optional: step.optional }));
 
-/** Admins: give a kind of piece several approval steps, in order, each a person or the account's owner. A kind with no steps keeps one approval. */
-export function ChainEditor({ chains, team, busy, onSave }: { chains: ContentApprovalSettingsChains; team: TeamMember[] | undefined; busy: boolean; onSave: (kind: string, steps: Saved[] | null) => Promise<void> }) {
+/** Admins: give a kind of piece several approval steps, in order, each a person or a role (resolved when the piece is sent for review), and name who holds the product and named-answerer roles. */
+export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: { chains: ContentApprovalSettingsChains; holders: ContentApprovalSettingsRoleHolders; team: TeamMember[] | undefined; busy: boolean; onSave: (kind: string, steps: SavedStep[] | null) => Promise<void>; onHolder: (role: string, id: string | null) => Promise<void> }) {
   const first = KINDS.find((k) => (chains[k.value]?.length ?? 0) > 0)?.value ?? KINDS[0].value;
   const [kind, setKind] = useState<string>(first);
   const [steps, setSteps] = useState<Step[]>(() => toSteps(chains, first));
@@ -22,11 +32,22 @@ export function ChainEditor({ chains, team, busy, onSave }: { chains: ContentApp
   };
   const change = (index: number, patch: Partial<Step>) => setSteps((all) => all.map((step, i) => (i === index ? { ...step, ...patch } : step)));
   const ready = steps.every((step) => step.label.trim() && step.who) && (steps.length > 0 || (chains[kind]?.length ?? 0) > 0);
-  const save = () => onSave(kind, steps.length === 0 ? null : steps.map((step) => ({ label: step.label.trim(), approver_id: step.who === OWNER ? null : step.who, account_owner: step.who === OWNER })));
+  const save = () =>
+    onSave(
+      kind,
+      steps.length === 0
+        ? null
+        : steps.map((step) => ({ label: step.label.trim(), approver_id: step.who.startsWith(ROLE) ? null : step.who, role: step.who.startsWith(ROLE) ? (step.who.slice(ROLE.length) as ChainStepInRole) : null, optional: step.optional })),
+    );
+  const people = team?.map((person) => (
+    <option key={person.id} value={person.id}>
+      {person.name}
+    </option>
+  ));
   return (
     <div className="flex flex-col gap-2" aria-label="Approval steps">
       <p className="text-sm font-medium">Approval steps by kind</p>
-      <p className="text-sm text-fg-muted">Add steps to send a kind of piece through more than one approver, in order. With none, it has one approval as before.</p>
+      <p className="text-sm text-fg-muted">Add steps to send a kind of piece through more than one approver, in order. A step is a person or a role. An optional step is skipped when nobody holds its role. With no steps, a piece has one approval as before.</p>
       <Select aria-label="Kind of piece" value={kind} onChange={(event) => pick(event.target.value)}>
         {KINDS.map((k) => (
           <option key={k.value} value={k.value}>
@@ -36,30 +57,46 @@ export function ChainEditor({ chains, team, busy, onSave }: { chains: ContentApp
         ))}
       </Select>
       {steps.map((step, index) => (
-        <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] sm:items-center">
           <Input aria-label={`Step ${index + 1} name`} placeholder="Step name, such as Product check" maxLength={40} value={step.label} onChange={(event) => change(index, { label: event.target.value })} />
           <Select aria-label={`Step ${index + 1} approver`} value={step.who} onChange={(event) => change(index, { who: event.target.value })}>
             <option value="">Pick who</option>
-            <option value={OWNER}>The account owner</option>
-            {team?.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.name}
-              </option>
-            ))}
+            <optgroup label="Roles">
+              {ROLES.map((role) => (
+                <option key={role.value} value={`${ROLE}${role.value}`}>
+                  {role.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="People">{people}</optgroup>
           </Select>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input type="checkbox" checked={step.optional} onChange={(event) => change(index, { optional: event.target.checked })} />
+            Optional
+          </label>
           <Button aria-label={`Remove step ${index + 1}`} onClick={() => setSteps((all) => all.filter((_, i) => i !== index))}>
             Remove
           </Button>
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || steps.length >= 5} onClick={() => setSteps((all) => [...all, { label: "", who: "" }])}>
+        <Button disabled={busy || steps.length >= 5} onClick={() => setSteps((all) => [...all, { label: "", who: "", optional: false }])}>
           Add a step
         </Button>
         <Button variant="primary" disabled={busy || !ready} onClick={() => void save()}>
           Save steps
         </Button>
       </div>
+      <p className="mt-1 text-sm font-medium">Who holds each role</p>
+      {HOLDER_ROLES.map((role) => (
+        <label key={role.value} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-center gap-2 text-sm">
+          <span className="truncate">{role.label}</span>
+          <Select aria-label={`Person for ${role.label}`} value={holders[role.value]?.id ?? ""} disabled={busy} onChange={(event) => void onHolder(role.value, event.target.value || null)}>
+            <option value="">Nobody named</option>
+            {people}
+          </Select>
+        </label>
+      ))}
     </div>
   );
 }

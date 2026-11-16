@@ -38,7 +38,7 @@ async def _settings(session: DbSession) -> ContentApprovalSettings:
     ids = {kind: uuid.UUID(who) for kind, who in (stored.get(APPROVERS_KEY) or {}).items()}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(ids.values())), UserRecord.is_active.is_(True)))).all()} if ids else {}
     return ContentApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people},
-                            chains=await chains.view(session))  # fmt: skip
+                            chains=await chains.view(session), role_holders=await chains.holders_view(session))  # fmt: skip
 
 
 async def standing_approver(session: DbSession, kind: str) -> uuid.UUID | None:
@@ -75,6 +75,8 @@ async def put_content_approval_settings(body: ContentApprovalSettingsChange, ses
         stored[APPROVERS_KEY] = chosen
     if body.chains is not None:
         stored[chains.CHAINS_KEY] = await chains.save(session, dict(stored.get(chains.CHAINS_KEY) or {}), body.chains)
+    if body.role_holders is not None:
+        stored[chains.HOLDERS_KEY] = await chains.save_holders(session, dict(stored.get(chains.HOLDERS_KEY) or {}), body.role_holders)
     row.event_sweeps = stored
     await session.commit()
     return await _settings(session)

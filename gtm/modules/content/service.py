@@ -45,8 +45,8 @@ def may_review(actor: Actor, piece: Piece) -> bool:
 
 
 def reviews_own(actor: Actor, piece: Piece) -> bool:
-    """Someone who drafted a piece may not approve or send back their own, unless they are an admin."""
-    return actor.user_id == piece.author_id and not actor.is_admin
+    """Someone who drafted a piece may not approve or send back their own, unless they are an admin, or the current approval step is the author's own sign-off."""
+    return actor.user_id == piece.author_id and not actor.is_admin and not chains.on_author_step(piece)
 
 
 def may_post(actor: Actor, piece: Piece) -> bool:

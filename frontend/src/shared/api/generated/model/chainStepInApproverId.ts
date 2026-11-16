@@ -6,6 +6,6 @@
  */
 
 /**
- * Who approves this step. Leave out when the step goes to the account's owner.
+ * Who approves this step. Leave out when the step goes to a role.
  */
 export type ChainStepInApproverId = string | null;

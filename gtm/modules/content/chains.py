@@ -10,11 +10,10 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import links
+from gtm.modules.content import links, roles
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import ChainState, ChainStep, ChainStepIn
-from gtm.modules.marketing.tables import companies
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -22,21 +21,49 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-CHAINS_KEY, MAX_STEPS = "content_approval_chains", 5
+CHAINS_KEY, HOLDERS_KEY, MAX_STEPS = "content_approval_chains", "content_role_holders", 5
 
 
 async def stored(session: AsyncSession) -> dict[str, list[dict]]:
     return dict(((await load_settings(session)).event_sweeps or {}).get(CHAINS_KEY) or {})
 
 
+async def holders(session: AsyncSession) -> dict[str, str]:
+    return dict(((await load_settings(session)).event_sweeps or {}).get(HOLDERS_KEY) or {})
+
+
+async def _people(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, UserRecord]:
+    return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
+
+
 async def view(session: AsyncSession) -> dict[str, list[ChainStep]]:
-    """The chains as the settings screen shows them: label, who, or the account's owner."""
+    """The chains as the settings screen shows them: label, the person or the role, and whether it is optional."""
     raw = await stored(session)
-    ids = {uuid.UUID(s["approver_id"]) for steps in raw.values() for s in steps if s.get("approver_id")}
-    people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
-    return {kind: [ChainStep(label=s["label"], account_owner=bool(s.get("account_owner")),
-                             approver=PersonRef(id=people[uuid.UUID(s["approver_id"])].id, name=people[uuid.UUID(s["approver_id"])].name) if s.get("approver_id") and uuid.UUID(s["approver_id"]) in people else None)
-                    for s in steps] for kind, steps in raw.items() if steps}  # fmt: skip
+    people = await _people(session, {uuid.UUID(s["approver_id"]) for steps in raw.values() for s in steps if s.get("approver_id")})
+    out = {}
+    for kind, steps in raw.items():
+        if steps:
+            who = [people.get(uuid.UUID(s["approver_id"])) if s.get("approver_id") else None for s in steps]
+            out[kind] = [ChainStep(label=s["label"], role=s.get("role"), optional=bool(s.get("optional")), approver=PersonRef(id=w.id, name=w.name) if w else None) for s, w in zip(steps, who, strict=True)]
+    return out
+
+
+async def holders_view(session: AsyncSession) -> dict[str, PersonRef]:
+    held = await holders(session)
+    people = await _people(session, {uuid.UUID(v) for v in held.values()})
+    return {role: PersonRef(id=people[uuid.UUID(v)].id, name=people[uuid.UUID(v)].name) for role, v in held.items() if uuid.UUID(v) in people}
+
+
+async def save_holders(session: AsyncSession, current: dict, change: dict) -> dict:
+    out = dict(current)
+    for role, who in change.items():
+        if who is None:
+            out.pop(role, None)
+        elif await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
+            raise Unprocessable("The person for a role must be an active teammate.")
+        else:
+            out[role] = str(who)
+    return out
 
 
 async def save(session: AsyncSession, current: dict, change: dict[str, list[ChainStepIn] | None]) -> dict:
@@ -50,32 +77,46 @@ async def save(session: AsyncSession, current: dict, change: dict[str, list[Chai
             raise Unprocessable(f"A chain can have at most {MAX_STEPS} steps.")
         rows = []
         for step in steps:
-            if step.account_owner == (step.approver_id is not None):
-                raise Unprocessable("Each step needs either a person or the account's owner, not both and not neither.")
+            if (step.role is None) == (step.approver_id is None):
+                raise Unprocessable("Each step needs either a person or a role, not both and not neither.")
             if step.approver_id and await session.scalar(select(UserRecord.id).where(UserRecord.id == step.approver_id, UserRecord.is_active.is_(True))) is None:
                 raise Unprocessable("Each approver must be an active teammate.")
-            rows.append({"label": step.label.strip(), "approver_id": str(step.approver_id) if step.approver_id else None, "account_owner": step.account_owner})
+            rows.append({"label": step.label.strip(), "approver_id": str(step.approver_id) if step.approver_id else None, "role": step.role, "optional": step.optional})
         out[kind] = rows
     return out
 
 
 async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
-    """On Send for review: copy this kind's chain onto the piece and point it at step one. No chain set: nothing changes (the piece keeps its single approver)."""
+    """On Send for review: copy this kind's chain onto the piece, each step resolved to a person, and point it at step one. No chain set: nothing changes."""
     steps = (await stored(session)).get(piece.kind) or []
     if not steps:
         piece.chain, piece.chain_step = None, 0
         return
-    owner = None
-    if any(s.get("account_owner") for s in steps):
-        if piece.account_id is None:
-            raise Unprocessable("This kind of piece goes to the account owner first: pick the customer account before sending it for review.")
-        owner = (await session.execute(select(companies.c.assigned_to_id).where(companies.c.id == piece.account_id))).scalar()
-        if owner is None:
-            raise Unprocessable("That account has no owner yet, so the first approval step has no one to go to. Ask for an owner to be set.")
-    chain = [{"label": s["label"], "approver_id": str(owner) if s.get("account_owner") else s["approver_id"]} for s in steps]
-    if not actor.is_admin and any(c["approver_id"] == str(piece.author_id) for c in chain):
+    held, chain = await holders(session), []
+    for s in steps:
+        who = uuid.UUID(s["approver_id"]) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, holders=held)
+        if who is None:
+            if s.get("optional"):
+                continue  # nobody behind an optional role: the step is skipped
+            raise Unprocessable(_missing(s["role"], piece))
+        chain.append({"label": s["label"], "approver_id": str(who), "role": s.get("role")})
+    if not chain:
+        piece.chain, piece.chain_step = None, 0
+        return
+    if not actor.is_admin and any(c["approver_id"] == str(piece.author_id) and c["role"] != "author" for c in chain):
         raise Conflict("You are one of the approvers for this kind of piece, so someone else has to send it for review.")
     piece.chain, piece.chain_step, piece.approver_id = chain, 0, uuid.UUID(chain[0]["approver_id"])
+
+
+def _missing(role: str, piece: Piece) -> str:
+    if role == "account_owner":
+        return "This kind of piece goes to the account owner: pick the customer account (one that has an owner) before sending it for review." if piece.account_id is None else "That account has no owner yet, so the approval step for its owner has no one to go to. Ask for an owner to be set."
+    return f"This kind of piece needs {roles.WORDS[role]}, and nobody is named for that role yet. Ask an admin to set it in Approval settings."
+
+
+def on_author_step(piece: Piece) -> bool:
+    """The current step is the author's own sign-off, so the author may approve it."""
+    return bool(piece.chain) and piece.chain[piece.chain_step].get("role") == "author"
 
 
 def step_text(piece: Piece) -> str | None:
@@ -86,6 +127,7 @@ def step_text(piece: Piece) -> str | None:
 
 async def approve(session: AsyncSession, actor: Actor, piece: Piece) -> bool:
     """Approve the current step. True when that was the last one (the piece is approved); False when it moved on to the next approver and is still in review."""
+    await links.need_clear_to_approve(session, piece)  # fail early: the customer's sign-off and every fact are checked before each step, and again at the last
     chain = piece.chain or []
     if chain and piece.chain_step < len(chain) - 1:
         done = chain[piece.chain_step]["label"]
@@ -93,7 +135,6 @@ async def approve(session: AsyncSession, actor: Actor, piece: Piece) -> bool:
         piece.approver_id = piece.owner_id = uuid.UUID(chain[piece.chain_step]["approver_id"])
         session.add(Event(piece_id=piece.id, kind="step_approved", by_id=actor.user_id, body=done, created_at=utc_now_naive()))
         return False
-    await links.need_clear_to_approve(session, piece)
     return True
 
 
@@ -106,6 +147,6 @@ async def states(session: AsyncSession, pieces: list[Piece], people: dict) -> di
         for i, c in enumerate(p.chain):
             who = people.get(uuid.UUID(c["approver_id"])) if c.get("approver_id") else None
             done = i < p.chain_step or (i == p.chain_step and p.status in ("approved", "posted"))
-            rows.append(ChainState(label=c["label"], approver=PersonRef(id=who.id, name=who.name) if who else None, state="done" if done else ("current" if i == p.chain_step else "waiting")))
+            rows.append(ChainState(label=c["label"], role=c.get("role"), approver=PersonRef(id=who.id, name=who.name) if who else None, state="done" if done else ("current" if i == p.chain_step else "waiting")))
         out[p.id] = rows
     return out

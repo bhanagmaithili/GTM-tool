@@ -15,7 +15,7 @@ export function ChainProgress({ steps }: { steps: ChainState[] }) {
           <li key={`${index}-${step.label}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <Tag color={TONE[step.state]}>{WORD[step.state]}</Tag>
             <span className="font-medium">{step.label}</span>
-            <span className="text-fg-muted">{step.approver ? step.approver.name : "the account owner"}</span>
+            <span className="text-fg-muted">{step.approver?.name ?? "to be decided"}</span>
           </li>
         ))}
       </ol>

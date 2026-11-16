@@ -5,10 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { ChainStateApprover } from './chainStateApprover';
+import type { ChainStateRole } from './chainStateRole';
 import type { ChainStateState } from './chainStateState';
 
 export interface ChainState {
   approver: ChainStateApprover;
   label: string;
+  role: ChainStateRole;
   state: ChainStateState;
 }

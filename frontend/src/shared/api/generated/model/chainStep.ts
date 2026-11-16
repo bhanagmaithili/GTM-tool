@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ChainStepApprover } from './chainStepApprover';
+import type { ChainStepRole } from './chainStepRole';
 
 export interface ChainStep {
-  account_owner: boolean;
   approver: ChainStepApprover;
   label: string;
+  optional: boolean;
+  role: ChainStepRole;
 }

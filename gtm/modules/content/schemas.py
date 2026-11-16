@@ -66,21 +66,27 @@ class ContentPieceEvent(BaseModel):
     created_at: datetime
 
 
+Role = Literal["account_owner", "author", "product", "client", "named_answerer"]
+
+
 class ChainStepIn(BaseModel):
     label: str = Field(min_length=1, max_length=40, description="What this step is, for example Product check.")
-    approver_id: uuid.UUID | None = Field(None, description="Who approves this step. Leave out when the step goes to the account's owner.")
-    account_owner: bool = Field(False, description="The step goes to the owner of the customer account the piece is about.")
+    approver_id: uuid.UUID | None = Field(None, description="Who approves this step. Leave out when the step goes to a role.")
+    role: Role | None = Field(None, description="Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.")
+    optional: bool = Field(False, description="An optional step is skipped when its role has nobody behind it yet; a required one stops the piece being sent for review.")
 
 
 class ChainStep(BaseModel):
     label: str
     approver: PersonRef | None
-    account_owner: bool
+    role: Role | None
+    optional: bool
 
 
 class ChainState(BaseModel):
     label: str
     approver: PersonRef | None
+    role: Role | None
     state: Literal["done", "current", "waiting"]
 
 
@@ -129,12 +135,14 @@ class ContentApprovalSettings(BaseModel):
     email_link_approval: bool = Field(description="Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.")
     approvers: dict[str, PersonRef] = Field(description="The standing approver for each kind of piece; the New piece form offers them.")
     chains: dict[str, list[ChainStep]] = Field(description="Kinds with more than one approval step, in order. A kind not listed has one approval, as before.")
+    role_holders: dict[str, PersonRef] = Field(description="The person behind the product and named-answerer roles, if an admin named them.")
 
 
 class ContentApprovalSettingsChange(BaseModel):
     email_link_approval: bool | None = None
     approvers: dict[str, uuid.UUID | None] | None = Field(None, description="Kind -> approver; null clears that kind.")
     chains: dict[str, list[ChainStepIn] | None] | None = Field(None, description="Kind -> approval steps in order (at most 5); null or an empty list clears that kind.")
+    role_holders: dict[Literal["product", "client", "named_answerer"], uuid.UUID | None] | None = Field(None, description="Role -> the person behind it; null clears it.")
 
 
 class ApprovalLink(BaseModel):

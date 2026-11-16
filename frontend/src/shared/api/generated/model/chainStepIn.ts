@@ -5,11 +5,10 @@
  * OpenAPI spec version: 2
  */
 import type { ChainStepInApproverId } from './chainStepInApproverId';
+import type { ChainStepInRole } from './chainStepInRole';
 
 export interface ChainStepIn {
-  /** The step goes to the owner of the customer account the piece is about. */
-  account_owner?: boolean;
-  /** Who approves this step. Leave out when the step goes to the account's owner. */
+  /** Who approves this step. Leave out when the step goes to a role. */
   approver_id?: ChainStepInApproverId;
   /**
    * What this step is, for example Product check.
@@ -17,4 +16,8 @@ export interface ChainStepIn {
    * @maxLength 40
    */
   label: string;
+  /** An optional step is skipped when its role has nobody behind it yet; a required one stops the piece being sent for review. */
+  optional?: boolean;
+  /** Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer. */
+  role?: ChainStepInRole;
 }
