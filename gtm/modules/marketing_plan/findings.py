@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.marketing_plan import audits_scout
 from gtm.modules.marketing_plan import items as items_mod
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
@@ -47,7 +48,7 @@ def read(raw: Any) -> list[dict[str, Any]]:
             continue
         severity = str(row.get("severity") or "medium").lower()
         out.append({"title": str(row["title"]).strip()[:300], "detail": (str(row["detail"]).strip() if row.get("detail") else None), "channel": (str(row["channel"]).strip()[:200] or None) if row.get("channel") else None,
-                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint")})  # fmt: skip
+                    "severity": severity if severity in SEVERITIES else "medium", "fingerprint": row.get("fingerprint"), "raw": row})  # fmt: skip
     return out
 
 
@@ -65,6 +66,12 @@ async def _owner(session: AsyncSession, motion: MotionRecord | None, channel: st
             except ValueError:
                 continue
     return fallback
+
+
+async def owner_for(session: AsyncSession, audit: AuditRecord, channel: str | None, by: uuid.UUID | None) -> uuid.UUID | None:
+    """Who a finding of this audit goes to: the named owner, else the channel's owner, else the motion's lead, else the person who ran it."""
+    motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
+    return await _owner(session, motion, channel or audit.channel, by, audit.owner_user_id)
 
 
 async def _active(session: AsyncSession, user_id: uuid.UUID) -> bool:
@@ -138,14 +145,18 @@ async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, 
         elif found.status == "open":
             found.detail, found.severity = row["detail"] or found.detail, row["severity"]
         found.last_run_id, found.last_seen_at = run.id, now
-        if found.status == "open" and (found.task_id is None or (reopen and not await _task_is_open(session, found.task_id))):  # one task per finding; a person closing it does not make a new one each run
+        if audit.key == audits_scout.KEY:  # the scout's finding is a thread to answer: a community card with the answerer's task, not a generic audit task
+            if found.status == "open" and found.task_id is None:
+                found.task_id = await audits_scout.card_for(session, audit, row["raw"], run.started_by_id)
+        elif found.status == "open" and (found.task_id is None or (reopen and not await _task_is_open(session, found.task_id))):  # one task per finding; a person closing it does not make a new one each run
             found.task_id = await _task(session, audit, found, run.started_by_id)
     fixed = 0
     if complete:
         for fp, found in existing.items():
             if fp not in seen and found.status == "open":
                 found.status, found.flagged, found.closed_at = "fixed", True, now
-                await close_task(session, found)
+                if audit.key != audits_scout.KEY:  # a card's task is closed by answering or skipping the card, not by the thread leaving the scout's results
+                    await close_task(session, found)
                 fixed += 1
     run.found, run.new_found, run.fixed = len(seen), new, fixed
 

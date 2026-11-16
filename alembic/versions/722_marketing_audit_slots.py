@@ -1,4 +1,4 @@
-"""Marketing audits: slot name, schedule, named owner (X-7).
+"""Marketing audits: slot name, schedule, named owner, community scout watch list (X-7).
 
 Revision ID: 722
 Revises: 721
@@ -27,11 +27,12 @@ def upgrade() -> None:
     op.execute("ALTER TABLE mp_audit ADD COLUMN IF NOT EXISTS schedule VARCHAR(16) NOT NULL DEFAULT 'manual'")
     op.execute("ALTER TABLE mp_audit ADD COLUMN IF NOT EXISTS schedule_day INTEGER")
     op.execute("ALTER TABLE mp_audit ADD COLUMN IF NOT EXISTS owner_user_id UUID REFERENCES users(id) ON DELETE SET NULL")
+    op.execute("ALTER TABLE mp_audit ADD COLUMN IF NOT EXISTS watch TEXT")
     bind = op.get_bind()
     for key, (slot, schedule, day) in _SLOTS.items():
         bind.execute(sa.text("UPDATE mp_audit SET slot = :s WHERE key = :k AND slot IS NULL"), {"s": slot, "k": key})
 
 
 def downgrade() -> None:
-    for col in ("owner_user_id", "schedule_day", "schedule", "slot"):
+    for col in ("watch", "owner_user_id", "schedule_day", "schedule", "slot"):
         op.execute(f"ALTER TABLE mp_audit DROP COLUMN IF EXISTS {col}")

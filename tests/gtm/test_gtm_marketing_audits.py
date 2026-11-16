@@ -244,3 +244,25 @@ async def test_due_audits_start_once_a_period_only_while_both_switches_are_on(ap
     monday = utc_now_naive().replace(hour=9) - timedelta(days=utc_now_naive().weekday())
     assert audits_schedule.period_start("weekly", 0, monday).weekday() == 0 and audits_schedule.period_start("monthly", None, monday).day == 1
     assert await audits_schedule.trigger(db_session, "before_event") == []  # none is set to run before an event
+
+
+async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves_them_when_a_thread_drops_out(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    answerer, _ = await _person(db_session, "marketing")
+    patched = (await api.patch(f"{BASE}/audits/community_scout", json={"agent_id": "scout1", "enabled": True, "owner_id": str(answerer), "watch": " r/ERP \n\n forum.example.com "}, headers=ceo)).json()
+    assert patched["watch"] == "r/ERP\nforum.example.com"
+    thread = {"title": "How do you cut implementation time?", "thread_url": "https://reddit.com/r/ERP/comments/abc", "platform": "reddit", "question": "How do you cut implementation time?", "suggested_reply": "Start with a template."}
+    for _ in range(2):
+        run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [thread]), headers=TOKEN)
+        await db_session.commit()
+    assert studio.calls[0]["query"]["watch"] == ["r/ERP", "forum.example.com"]
+    cards = (await db_session.execute(text("SELECT owner_id, status, task_id FROM community_cards"))).all()
+    assert len(cards) == 1 and cards[0][0] == answerer and cards[0][1] == "new" and cards[0][2] is not None
+    run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :t"), {"t": cards[0][2]})).scalar() == "open"

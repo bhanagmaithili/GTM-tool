@@ -35,6 +35,7 @@ class AuditRow(BaseModel):
     schedule_day: int | None = Field(None, description="Weekly only: 0 Monday to 6 Sunday.")
     owner_id: uuid.UUID | None = Field(None, description="Who its findings go to first.")
     owner_name: str | None = None
+    watch: str | None = Field(None, description="The community scout's watch list, one per line.")
     can_run: bool
     blocked_reason: str | None = Field(description="Why Run audit is disabled, in words.")
     open_findings: int
@@ -71,6 +72,7 @@ class AuditEdit(BaseModel):
     enabled: bool | None = Field(None, description="Switch this one audit on or off.")
     schedule: Literal["manual", "daily", "weekly", "monthly", "before_event", "before_publish"] | None = None
     schedule_day: int | None = Field(None, ge=0, le=6)
+    watch: str | None = Field(None, max_length=4000, description="Community scout: what to watch, one subreddit, forum, channel or keyword per line; empty clears it.")
     owner_id: str | None = Field(None, description="The person its findings go to first; empty clears it. Must be an active Marketing user.")
 
 

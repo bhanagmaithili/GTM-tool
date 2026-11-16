@@ -17,13 +17,13 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 /** What one audit runs with: the Studio agent id, the mode, the channel its findings go under, when it runs by itself, who its findings go to, and whether this one audit is on. Saving runs nothing. */
 export function AuditEditDialog({ audit, onClose }: { audit: AuditRow; onClose: () => void }) {
-  const [f, setF] = useState({ agent_id: audit.agent_id ?? "", mode: audit.mode ?? "", channel: audit.channel ?? "", enabled: audit.enabled, schedule: audit.schedule ?? "manual", day: String(audit.schedule_day ?? 0), owner: audit.owner_id ?? "" });
+  const [f, setF] = useState({ agent_id: audit.agent_id ?? "", mode: audit.mode ?? "", channel: audit.channel ?? "", enabled: audit.enabled, schedule: audit.schedule ?? "manual", day: String(audit.schedule_day ?? 0), owner: audit.owner_id ?? "", watch: audit.watch ?? "" });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
   const edit = useEditAudit();
   const studio = audit.kind === "studio";
   const save = () => {
-    const when = { schedule: f.schedule as AuditRow["schedule"], schedule_day: f.schedule === "weekly" ? Number(f.day) : undefined, owner_id: f.owner };
+    const when = { schedule: f.schedule as AuditRow["schedule"], schedule_day: f.schedule === "weekly" ? Number(f.day) : undefined, owner_id: f.owner, ...(audit.key === "community_scout" ? { watch: f.watch } : {}) };
     const data = studio ? { agent_id: f.agent_id, mode: f.mode, channel: f.channel, enabled: f.enabled, ...when } : { channel: f.channel, enabled: f.enabled, ...when };
     edit.mutate({ key: audit.key, data }, { onSuccess: () => { toast.success("Audit saved"); void refresh(); onClose(); }, onError: (e) => setError(problem(e, "It didn't save. Try again.")) });
   };
@@ -38,6 +38,7 @@ export function AuditEditDialog({ audit, onClose }: { audit: AuditRow; onClose: 
           </>
         ) : <p className="text-sm text-fg-muted">This report is computed in the CRM, so it has no agent id or mode.</p>}
         <Field label="Channel" hint="Findings that name no channel are filed under this one."><Input value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })} /></Field>
+        {audit.key === "community_scout" ? <Field label="Watch list" hint="One subreddit, forum, channel or keyword per line. The scout looks only here and makes a card for each question it finds. Nothing is posted."><textarea className="min-h-24 w-full rounded-md border border-border bg-bg p-2 text-sm" value={f.watch} onChange={(e) => setF({ ...f, watch: e.target.value })} /></Field> : null}
         <Field label="Runs" hint="Scheduled runs happen only while audit runs are switched on above, and only if this audit is on."><Choice label="Runs" value={f.schedule} options={SCHEDULES} onChange={(v) => setF({ ...f, schedule: v })} /></Field>
         {f.schedule === "weekly" ? <Field label="On"><Choice label="Day" value={f.day} options={DAYS} onChange={(v) => setF({ ...f, day: v })} /></Field> : null}
         <Field label="Findings go to" hint="Its action items go to this person first, then the channel's owner, then the motion's lead."><PersonChoice label="Findings go to" value={f.owner} onChange={(v) => setF({ ...f, owner: v })} none="The channel's owner" /></Field>

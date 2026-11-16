@@ -46,7 +46,7 @@ async def _list(session: DbSession) -> AuditList:
     for a in await session.scalars(select(AuditRecord).order_by(AuditRecord.sort_order, AuditRecord.name)):
         why = audits_run.blocked(a, on)
         motion = motions.get(a.motion_id) if a.motion_id else None
-        rows.append(AuditRow(slot=a.slot, schedule=a.schedule, schedule_day=a.schedule_day, owner_id=a.owner_user_id, owner_name=names.get(a.owner_user_id), key=a.key, name=a.name, kind=a.kind, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, mode=a.mode, agent_id=a.agent_id, channel=a.channel, enabled=a.enabled,  # type: ignore[arg-type]
+        rows.append(AuditRow(slot=a.slot, schedule=a.schedule, schedule_day=a.schedule_day, owner_id=a.owner_user_id, owner_name=names.get(a.owner_user_id), watch=a.watch, key=a.key, name=a.name, kind=a.kind, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, mode=a.mode, agent_id=a.agent_id, channel=a.channel, enabled=a.enabled,  # type: ignore[arg-type]
                              can_run=why is None, blocked_reason=why, open_findings=open_by.get(a.id, 0), flagged=flagged_by.get(a.id, 0), last_run=_run_view(last[a.id]) if a.id in last else None))  # fmt: skip
     return AuditList(enabled=on, audits=rows)
 
@@ -117,6 +117,8 @@ async def edit_audit(key: str, body: AuditEdit, session: DbSession, actor: Marke
         audit.schedule_day = sent.get("schedule_day", audit.schedule_day) if sent["schedule"] == "weekly" else None
     elif "schedule_day" in sent and audit.schedule == "weekly":
         audit.schedule_day = sent["schedule_day"]
+    if "watch" in sent:
+        audit.watch = "\n".join(line.strip() for line in (sent["watch"] or "").splitlines() if line.strip()) or None
     if "owner_id" in sent:
         audit.owner_user_id = await _owner_choice(session, sent["owner_id"])
     await session.commit()

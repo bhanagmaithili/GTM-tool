@@ -108,7 +108,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         raise Unprocessable(str(problem)) from None
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:
