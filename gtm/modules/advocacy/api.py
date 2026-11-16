@@ -97,16 +97,19 @@ async def change_client_permission(permission_id: uuid.UUID, body: ClientPermiss
 @settings_router.get("/settings", response_model=AdvocacySettings)
 async def get_advocacy_settings(session: DbSession, actor: CurrentActor) -> AdvocacySettings:
     service.require_marketing(actor)
-    return AdvocacySettings(case_study_needs_signoff=(await service.settings(session)).case_study_needs_signoff)
+    row = await service.settings(session)
+    return AdvocacySettings(case_study_needs_signoff=row.case_study_needs_signoff, ask_cooldown_days=row.ask_cooldown_days)
 
 
 @settings_router.put("/settings", response_model=AdvocacySettings)
 async def change_advocacy_settings(body: AdvocacySettingsChange, session: DbSession, actor: CurrentActor) -> AdvocacySettings:
-    """An admin turns the case-study sign-off rule on or off."""
+    """An admin sets the two advocacy rules: whether a case study needs a sign-off, and the days between asks to one customer."""
     service.require_admin(actor)
     row = await service.settings(session)
     if body.case_study_needs_signoff is not None:
         row.case_study_needs_signoff = body.case_study_needs_signoff
+    if body.ask_cooldown_days is not None:
+        row.ask_cooldown_days = body.ask_cooldown_days
     row.updated_by_id, row.updated_at = actor.user_id, utc_now_naive()
     await session.commit()
-    return AdvocacySettings(case_study_needs_signoff=row.case_study_needs_signoff)
+    return AdvocacySettings(case_study_needs_signoff=row.case_study_needs_signoff, ask_cooldown_days=row.ask_cooldown_days)

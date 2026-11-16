@@ -64,6 +64,7 @@ const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
 const MarketingMyDayPage = lazy(() => import("@/features/marketing/MarketingMyDayPage"));
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
+const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
@@ -196,6 +197,7 @@ export default function App() {
                     <Route path="marketing/events" element={<Navigate to="/events" replace />} />
                     <Route path="marketing/events/:id" element={<EventRedirect />} />
                     <Route path="marketing/permissions" element={<WorkspacePage workspace="marketing"><PermissionsPage /></WorkspacePage>} />
+                    <Route path="marketing/advocacy-asks" element={<WorkspacePage workspace="marketing"><AdvocacyAsksPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"

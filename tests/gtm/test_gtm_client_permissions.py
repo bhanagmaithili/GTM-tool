@@ -79,9 +79,9 @@ async def test_the_case_study_check_is_blocked_until_a_valid_sign_off_and_an_adm
     assert (await check()).json()["ok"] is False
 
     assert (await api.put("/api/v2/advocacy/settings", headers=mine, json={"case_study_needs_signoff": False})).status_code == 403  # a marketer may not change the rule
-    assert (await api.get("/api/v2/advocacy/settings", headers=mine)).json() == {"case_study_needs_signoff": True}
+    assert (await api.get("/api/v2/advocacy/settings", headers=mine)).json() == {"case_study_needs_signoff": True, "ask_cooldown_days": 90}
     off = await api.put("/api/v2/advocacy/settings", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"case_study_needs_signoff": False})
-    assert off.json() == {"case_study_needs_signoff": False}
+    assert off.json() == {"case_study_needs_signoff": False, "ask_cooldown_days": 90}
     assert (await check()).json()["ok"] is True
 
 

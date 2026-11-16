@@ -1,0 +1,31 @@
+{
+  "id": "marketing-advocacy-asks",
+  "title": "Advocacy asks",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.43-mktasks",
+  "version": "v5.43-mktasks",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/advocacy-asks"
+  ],
+  "summary": "Log asks to customers and how each ended.",
+  "learned": [
+    "Where advocacy asks are logged"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-advocacy-asks",
+      "text": "Advocacy asks are in the Marketing menu under Customers. Log each ask you make to a customer, then record how it ended. A customer is not asked again inside the cool-down, and the page shows when the next ask is allowed.",
+      "action": "next"
+    }
+  ]
+}

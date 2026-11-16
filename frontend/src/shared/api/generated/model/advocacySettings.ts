@@ -6,6 +6,8 @@
  */
 
 export interface AdvocacySettings {
+  /** No new ask to the same customer for this many days after the last one (0 turns the rule off). */
+  ask_cooldown_days: number;
   /** On: a case study for a customer can't be approved until a granted, unexpired case-study permission with its sign-off is on record. */
   case_study_needs_signoff: boolean;
 }

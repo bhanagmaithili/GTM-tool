@@ -1,38 +1,59 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { getGetAdvocacySettingsQueryKey, useChangeAdvocacySettings, useGetAdvocacySettings } from "@/shared/api/generated/advocacy/advocacy";
 import { useMe } from "@/shared/session/me";
-import { toast } from "@/shared/ui";
+import { Button, Input, toast } from "@/shared/ui";
 
-/** The rule an admin owns here: whether a case study needs its sign-off on file before it can be approved. Everyone sees it; admins change it. */
+/** The two rules an admin owns here: whether a case study needs its sign-off on file before it can be approved, and the days between asks to one customer. Everyone sees them; admins change them. */
 export function AdvocacyRules() {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const settings = useGetAdvocacySettings({ query: { staleTime: 60_000 } });
   const change = useChangeAdvocacySettings();
+  const [days, setDays] = useState<string | null>(null);
   if (!settings.data) return null;
+  const cooldown = settings.data.ask_cooldown_days;
   const on = settings.data.case_study_needs_signoff;
   const admin = Boolean(me?.is_admin) && !me?.view_only;
 
-  const flip = async (next: boolean) => {
+  const save = async (data: { case_study_needs_signoff?: boolean; ask_cooldown_days?: number }, done: string) => {
     try {
-      await change.mutateAsync({ data: { case_study_needs_signoff: next } });
-      toast.success(next ? "Case studies now need a sign-off" : "Case studies no longer need a sign-off");
+      await change.mutateAsync({ data });
+      toast.success(done);
+      setDays(null);
       await queryClient.invalidateQueries({ queryKey: getGetAdvocacySettingsQueryKey() });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That wasn't saved");
     }
   };
 
+  const typed = days === null ? undefined : Number(days);
+  const valid = typed !== undefined && Number.isInteger(typed) && typed >= 0 && typed <= 730 && typed !== cooldown;
+
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-      <span className="min-w-0 flex-1">{on ? "A case study can't be approved until the customer's sign-off is on file." : "Case studies can be approved without a sign-off on file."}</span>
-      {admin ? (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={on} disabled={change.isPending} onChange={(event) => void flip(event.target.checked)} />
-          Case studies need a sign-off
-        </label>
-      ) : null}
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1">{on ? "A case study can't be approved until the customer's sign-off is on file." : "Case studies can be approved without a sign-off on file."}</span>
+        {admin ? (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={on} disabled={change.isPending} onChange={(event) => void save({ case_study_needs_signoff: event.target.checked }, event.target.checked ? "Case studies now need a sign-off" : "Case studies no longer need a sign-off")} />
+            Case studies need a sign-off
+          </label>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1">{cooldown ? `A customer isn't asked again within ${cooldown} days of the last ask.` : "There is no wait between asks to one customer."}</span>
+        {admin ? (
+          <span className="flex items-center gap-2">
+            <label htmlFor="ask-days">Days between asks</label>
+            <Input id="ask-days" className="w-20" inputMode="numeric" value={days ?? String(cooldown)} onChange={(event) => setDays(event.target.value)} />
+            <Button size="sm" disabled={!valid || change.isPending} onClick={() => void save({ ask_cooldown_days: typed }, "Saved")}>
+              Save
+            </Button>
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -4,8 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AdvocacySettingsChangeAskCooldownDays } from './advocacySettingsChangeAskCooldownDays';
 import type { AdvocacySettingsChangeCaseStudyNeedsSignoff } from './advocacySettingsChangeCaseStudyNeedsSignoff';
 
 export interface AdvocacySettingsChange {
+  ask_cooldown_days?: AdvocacySettingsChangeAskCooldownDays;
   case_study_needs_signoff?: AdvocacySettingsChangeCaseStudyNeedsSignoff;
 }

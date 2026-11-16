@@ -59,6 +59,27 @@ class AdvocacySettingsRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     case_study_needs_signoff: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    ask_cooldown_days: Mapped[int] = mapped_column(Integer, server_default="90")  # no new ask to the same customer for this many days after the last one
     updated_by_id: Mapped[uuid.UUID | None] = _user()
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+
+class AdvocacyAskRecord(Base):
+    """One ask made to a customer (a review, a case study, a reference...), and how it ended. An account is only ever read."""
+
+    __tablename__ = "advocacy_asks"
+    __table_args__ = (Index("ix_advocacy_asks_account", "account_id", "asked_on"), Index("ix_advocacy_asks_week", "asked_on"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), server_default="asked")
+    asked_by_id: Mapped[uuid.UUID | None] = _user()
+    asked_on: Mapped[date] = mapped_column(Date)
+    contact_name: Mapped[str | None] = mapped_column(String(200))
+    note: Mapped[str | None] = mapped_column(Text)
+    outcome_note: Mapped[str | None] = mapped_column(Text)
+    outcome_on: Mapped[date | None] = mapped_column(Date)
+    outcome_by_id: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

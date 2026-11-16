@@ -130,7 +130,7 @@ def describe(old: dict, new: dict) -> str | None:
 async def settings(session: AsyncSession) -> Settings:
     row = await session.get(Settings, 1)
     if row is None:
-        row = Settings(id=1, case_study_needs_signoff=True)
+        row = Settings(id=1, case_study_needs_signoff=True, ask_cooldown_days=90)
         session.add(row)
         await session.flush()
     return row

@@ -41,7 +41,7 @@ describe("Customer permissions", () => {
     api.list.mockReset().mockReturnValue([row(), row({ id: "p2", kind: "logo", status: "expired", evidence_url: null })]);
     api.create.mockReset().mockResolvedValue({ id: "p9" });
     api.flip.mockReset().mockResolvedValue({});
-    api.setting.mockReset().mockReturnValue({ case_study_needs_signoff: true });
+    api.setting.mockReset().mockReturnValue({ case_study_needs_signoff: true, ask_cooldown_days: 90 });
     api.me.mockReset().mockReturnValue({ is_admin: false, view_only: false });
   });
 

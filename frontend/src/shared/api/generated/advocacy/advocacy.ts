@@ -24,15 +24,23 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdvocacyAsk,
+  AdvocacyAskCreate,
   AdvocacySettings,
   AdvocacySettingsChange,
+  AskEligibility,
+  AskOutcomeBody,
+  AskReport,
   ClientPermission,
   ClientPermissionChange,
   ClientPermissionCreate,
   ClientPermissionDetail,
   CustomerRef,
+  GetAskEligibilityParams,
+  GetAskReportParams,
   GetClientSignoffParams,
   HTTPValidationError,
+  ListAdvocacyAsksParams,
   ListClientPermissionsParams,
   ListCustomerAccountsParams,
   Signoff
@@ -46,6 +54,475 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Asks, newest first. 'mine' keeps only the ones you made.
+ * @summary List Advocacy Asks
+ */
+export const getListAdvocacyAsksUrl = (params?: ListAdvocacyAsksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/advocacy/asks?${stringifiedParams}` : `/api/v2/advocacy/asks`
+}
+
+export const listAdvocacyAsks = async (params?: ListAdvocacyAsksParams, options?: RequestInit): Promise<AdvocacyAsk[]> => {
+  
+  return apiFetch<AdvocacyAsk[]>(getListAdvocacyAsksUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListAdvocacyAsksQueryKey = (params?: ListAdvocacyAsksParams,) => {
+    return [
+    `/api/v2/advocacy/asks`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAdvocacyAsksQueryOptions = <TData = Awaited<ReturnType<typeof listAdvocacyAsks>>, TError = HTTPValidationError>(params?: ListAdvocacyAsksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdvocacyAsksQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdvocacyAsks>>> = ({ signal }) => listAdvocacyAsks(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdvocacyAsksQueryResult = NonNullable<Awaited<ReturnType<typeof listAdvocacyAsks>>>
+export type ListAdvocacyAsksQueryError = HTTPValidationError
+
+
+export function useListAdvocacyAsks<TData = Awaited<ReturnType<typeof listAdvocacyAsks>>, TError = HTTPValidationError>(
+ params: undefined |  ListAdvocacyAsksParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdvocacyAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listAdvocacyAsks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdvocacyAsks<TData = Awaited<ReturnType<typeof listAdvocacyAsks>>, TError = HTTPValidationError>(
+ params?: ListAdvocacyAsksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdvocacyAsks>>,
+          TError,
+          Awaited<ReturnType<typeof listAdvocacyAsks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdvocacyAsks<TData = Awaited<ReturnType<typeof listAdvocacyAsks>>, TError = HTTPValidationError>(
+ params?: ListAdvocacyAsksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Advocacy Asks
+ */
+
+export function useListAdvocacyAsks<TData = Awaited<ReturnType<typeof listAdvocacyAsks>>, TError = HTTPValidationError>(
+ params?: ListAdvocacyAsksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdvocacyAsks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdvocacyAsksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Log an ask to a customer. Refused (409) inside the cool-down of the last ask to that customer, whoever made it. Nothing is sent: this records an ask you made.
+ * @summary Create Advocacy Ask
+ */
+export const getCreateAdvocacyAskUrl = () => {
+
+
+  
+
+  return `/api/v2/advocacy/asks`
+}
+
+export const createAdvocacyAsk = async (advocacyAskCreate: AdvocacyAskCreate, options?: RequestInit): Promise<AdvocacyAsk> => {
+  
+  return apiFetch<AdvocacyAsk>(getCreateAdvocacyAskUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      advocacyAskCreate,)
+  }
+);}
+
+
+
+
+export const getCreateAdvocacyAskMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdvocacyAsk>>, TError,{data: AdvocacyAskCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdvocacyAsk>>, TError,{data: AdvocacyAskCreate}, TContext> => {
+
+const mutationKey = ['createAdvocacyAsk'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdvocacyAsk>>, {data: AdvocacyAskCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdvocacyAsk(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdvocacyAskMutationResult = NonNullable<Awaited<ReturnType<typeof createAdvocacyAsk>>>
+    export type CreateAdvocacyAskMutationBody = AdvocacyAskCreate
+    export type CreateAdvocacyAskMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Advocacy Ask
+ */
+export const useCreateAdvocacyAsk = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdvocacyAsk>>, TError,{data: AdvocacyAskCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAdvocacyAsk>>,
+        TError,
+        {data: AdvocacyAskCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateAdvocacyAskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * May this customer be asked today? If not: when it was last asked, by whom, and the first day another ask is allowed.
+ * @summary Get Ask Eligibility
+ */
+export const getGetAskEligibilityUrl = (params: GetAskEligibilityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/advocacy/asks/eligibility?${stringifiedParams}` : `/api/v2/advocacy/asks/eligibility`
+}
+
+export const getAskEligibility = async (params: GetAskEligibilityParams, options?: RequestInit): Promise<AskEligibility> => {
+  
+  return apiFetch<AskEligibility>(getGetAskEligibilityUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAskEligibilityQueryKey = (params?: GetAskEligibilityParams,) => {
+    return [
+    `/api/v2/advocacy/asks/eligibility`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAskEligibilityQueryOptions = <TData = Awaited<ReturnType<typeof getAskEligibility>>, TError = HTTPValidationError>(params: GetAskEligibilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAskEligibilityQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAskEligibility>>> = ({ signal }) => getAskEligibility(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAskEligibilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAskEligibility>>>
+export type GetAskEligibilityQueryError = HTTPValidationError
+
+
+export function useGetAskEligibility<TData = Awaited<ReturnType<typeof getAskEligibility>>, TError = HTTPValidationError>(
+ params: GetAskEligibilityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAskEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof getAskEligibility>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAskEligibility<TData = Awaited<ReturnType<typeof getAskEligibility>>, TError = HTTPValidationError>(
+ params: GetAskEligibilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAskEligibility>>,
+          TError,
+          Awaited<ReturnType<typeof getAskEligibility>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAskEligibility<TData = Awaited<ReturnType<typeof getAskEligibility>>, TError = HTTPValidationError>(
+ params: GetAskEligibilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Ask Eligibility
+ */
+
+export function useGetAskEligibility<TData = Awaited<ReturnType<typeof getAskEligibility>>, TError = HTTPValidationError>(
+ params: GetAskEligibilityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskEligibility>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAskEligibilityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The weekly outcome report: asks made each week and how they ended so far.
+ * @summary Get Ask Report
+ */
+export const getGetAskReportUrl = (params?: GetAskReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/advocacy/asks/report?${stringifiedParams}` : `/api/v2/advocacy/asks/report`
+}
+
+export const getAskReport = async (params?: GetAskReportParams, options?: RequestInit): Promise<AskReport> => {
+  
+  return apiFetch<AskReport>(getGetAskReportUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAskReportQueryKey = (params?: GetAskReportParams,) => {
+    return [
+    `/api/v2/advocacy/asks/report`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAskReportQueryOptions = <TData = Awaited<ReturnType<typeof getAskReport>>, TError = HTTPValidationError>(params?: GetAskReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAskReportQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAskReport>>> = ({ signal }) => getAskReport(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAskReportQueryResult = NonNullable<Awaited<ReturnType<typeof getAskReport>>>
+export type GetAskReportQueryError = HTTPValidationError
+
+
+export function useGetAskReport<TData = Awaited<ReturnType<typeof getAskReport>>, TError = HTTPValidationError>(
+ params: undefined |  GetAskReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAskReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAskReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAskReport<TData = Awaited<ReturnType<typeof getAskReport>>, TError = HTTPValidationError>(
+ params?: GetAskReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAskReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAskReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAskReport<TData = Awaited<ReturnType<typeof getAskReport>>, TError = HTTPValidationError>(
+ params?: GetAskReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Ask Report
+ */
+
+export function useGetAskReport<TData = Awaited<ReturnType<typeof getAskReport>>, TError = HTTPValidationError>(
+ params?: GetAskReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAskReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAskReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * How it ended: agreed, declined, no response, or (once agreed) done. The person who asked, or an admin.
+ * @summary Record Ask Outcome
+ */
+export const getRecordAskOutcomeUrl = (askId: string,) => {
+
+
+  
+
+  return `/api/v2/advocacy/asks/${askId}/outcome`
+}
+
+export const recordAskOutcome = async (askId: string,
+    askOutcomeBody: AskOutcomeBody, options?: RequestInit): Promise<AdvocacyAsk> => {
+  
+  return apiFetch<AdvocacyAsk>(getRecordAskOutcomeUrl(askId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      askOutcomeBody,)
+  }
+);}
+
+
+
+
+export const getRecordAskOutcomeMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordAskOutcome>>, TError,{askId: string;data: AskOutcomeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordAskOutcome>>, TError,{askId: string;data: AskOutcomeBody}, TContext> => {
+
+const mutationKey = ['recordAskOutcome'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordAskOutcome>>, {askId: string;data: AskOutcomeBody}> = (props) => {
+          const {askId,data} = props ?? {};
+
+          return  recordAskOutcome(askId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordAskOutcomeMutationResult = NonNullable<Awaited<ReturnType<typeof recordAskOutcome>>>
+    export type RecordAskOutcomeMutationBody = AskOutcomeBody
+    export type RecordAskOutcomeMutationError = HTTPValidationError
+
+    /**
+ * @summary Record Ask Outcome
+ */
+export const useRecordAskOutcome = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordAskOutcome>>, TError,{askId: string;data: AskOutcomeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordAskOutcome>>,
+        TError,
+        {askId: string;data: AskOutcomeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getRecordAskOutcomeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Advocacy Settings
  */
 export const getGetAdvocacySettingsUrl = () => {
@@ -146,7 +623,7 @@ export function useGetAdvocacySettings<TData = Awaited<ReturnType<typeof getAdvo
 
 
 /**
- * An admin turns the case-study sign-off rule on or off.
+ * An admin sets the two advocacy rules: whether a case study needs a sign-off, and the days between asks to one customer.
  * @summary Change Advocacy Settings
  */
 export const getChangeAdvocacySettingsUrl = () => {
