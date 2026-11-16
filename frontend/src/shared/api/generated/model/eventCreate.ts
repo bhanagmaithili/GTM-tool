@@ -10,6 +10,7 @@ import type { EventCreateDateEnd } from './eventCreateDateEnd';
 import type { EventCreateDateStart } from './eventCreateDateStart';
 import type { EventCreateEditionYear } from './eventCreateEditionYear';
 import type { EventCreateExpectedCostCents } from './eventCreateExpectedCostCents';
+import type { EventCreateFormat } from './eventCreateFormat';
 import type { EventCreateLocation } from './eventCreateLocation';
 import type { EventCreateNotes } from './eventCreateNotes';
 import type { EventCreateOrganiser } from './eventCreateOrganiser';
@@ -31,6 +32,7 @@ export interface EventCreate {
   date_start?: EventCreateDateStart;
   edition_year?: EventCreateEditionYear;
   expected_cost_cents?: EventCreateExpectedCostCents;
+  format?: EventCreateFormat;
   location?: EventCreateLocation;
   /**
    * @minLength 1

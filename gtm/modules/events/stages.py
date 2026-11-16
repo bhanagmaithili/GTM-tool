@@ -16,11 +16,11 @@ logger = logging.getLogger(__name__)
 
 
 async def confirmed_gate(session: AsyncSession, event: EventRecord) -> list[str]:
-    """What stops the event being Confirmed: a recorded finance approval and an attached agreement."""
+    """What stops the event being Confirmed: a recorded finance approval and, for a tradeshow (the organiser's agreement), an attached agreement."""
     missing = []
     if not await approvals.has_finance_approval(session, event.id):
         missing.append("a finance approval")
-    if not await documents.has_agreement(session, event.id):
+    if event.type in v.BOOTH_TYPES and not await documents.has_agreement(session, event.id):
         missing.append("the agreement attached")
     return missing
 

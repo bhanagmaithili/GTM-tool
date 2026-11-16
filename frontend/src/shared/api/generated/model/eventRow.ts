@@ -11,6 +11,7 @@ import type { EventRowDateEnd } from './eventRowDateEnd';
 import type { EventRowDateStart } from './eventRowDateStart';
 import type { EventRowEditionYear } from './eventRowEditionYear';
 import type { EventRowExpectedCostCents } from './eventRowExpectedCostCents';
+import type { EventRowFormat } from './eventRowFormat';
 import type { EventRowLastRunError } from './eventRowLastRunError';
 import type { EventRowLastRunStatus } from './eventRowLastRunStatus';
 import type { EventRowLastSweptAt } from './eventRowLastSweptAt';
@@ -31,6 +32,7 @@ export interface EventRow {
   date_start?: EventRowDateStart;
   edition_year?: EventRowEditionYear;
   expected_cost_cents?: EventRowExpectedCostCents;
+  format?: EventRowFormat;
   id: string;
   last_run_error?: EventRowLastRunError;
   last_run_status?: EventRowLastRunStatus;

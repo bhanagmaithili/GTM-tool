@@ -113,7 +113,7 @@ function Suggestions({ eventId, canEdit, onAdded }: { eventId: string; canEdit: 
 }
 
 /** What has to happen, grouped as overdue, due, not ready and done. Required items must be closed before their stage can close. */
-export function ChecklistPanel({ eventId, canEdit, items, onChange }: { eventId: string; canEdit: boolean; items: ChecklistItemView[]; onChange: () => void }) {
+export function ChecklistPanel({ eventId, canEdit, items, onChange, stageLabels }: { eventId: string; canEdit: boolean; items: ChecklistItemView[]; onChange: () => void; stageLabels?: Record<string, string> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [adding, setAdding] = useState(false);
@@ -149,7 +149,7 @@ export function ChecklistPanel({ eventId, canEdit, items, onChange }: { eventId:
                       {item.owner_kind === "sales" ? <Badge>Sales</Badge> : null}
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-fg-muted">
-                      <span className="min-w-0 break-words">Stage: {item.stage}</span>
+                      <span className="min-w-0 break-words">Stage: {stageLabels?.[item.stage] ?? item.stage}</span>
                       {item.group ? <span className="min-w-0 break-words">{item.group}</span> : null}
                       <span className="min-w-0 break-words">{item.owner?.name ?? "No owner"}</span>
                       {item.due_date ? <span className={cn(item.bucket === "overdue" && "font-medium text-danger")}>Due {formatDay(item.due_date)}</span> : null}

@@ -73,6 +73,7 @@ class EventRow(BaseModel):
     type: str = "tradeshow"
     status: str = "Proposed"
     organiser: str | None = None
+    format: str | None = None
     city: str | None = None
     booth_options: list[Any] | None = None
     expected_cost_cents: int | None = None
@@ -107,6 +108,7 @@ class EventCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
     type: EventType = "tradeshow"
     organiser: str | None = Field(default=None, max_length=200)
+    format: str | None = Field(default=None, max_length=40)
     city: str | None = Field(default=None, max_length=200)
     booth_options: list[Any] | None = None
     expected_cost_cents: int | None = Field(default=None, ge=0)
@@ -126,6 +128,7 @@ class EventChange(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
     type: EventType | None = None
     organiser: str | None = Field(default=None, max_length=200)
+    format: str | None = Field(default=None, max_length=40)
     city: str | None = Field(default=None, max_length=200)
     booth_options: list[Any] | None = None
     expected_cost_cents: int | None = Field(default=None, ge=0)
@@ -342,6 +345,7 @@ class EventDetail(BaseModel):
     event: EventRow
     can_edit: bool
     stages: list[str]
+    stage_labels: dict[str, str] = Field(default={}, description="The label to show for each stage on this event's type (the stage name is unchanged).")
     next_status: str | None = None
     confirm_blockers: list[str] = Field(default=[], description="What still stops Confirmed.")
     history: list[EventStatusChange] = []

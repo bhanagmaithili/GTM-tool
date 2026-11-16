@@ -290,6 +290,7 @@ class LogisticsSummary(BaseModel):
 
 class Logistics(BaseModel):
     can_edit: bool
+    event_type: str = Field(default="tradeshow", description="The event's type: a roundtable or webinar has no booth, shipment, goodie or travel work.")
     summary: LogisticsSummary
     travellers: list[Traveller]
     booth: list[BoothItem]

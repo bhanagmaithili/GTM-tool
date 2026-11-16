@@ -18,13 +18,13 @@ export function progressDone(progress: EventProgress): string {
 }
 
 /** How far along the event is: overall, by stage and by area, in one column. The section around it carries the title. */
-export function ProgressPanel({ progress }: { progress: EventProgress }) {
+export function ProgressPanel({ progress, stageLabels }: { progress: EventProgress; stageLabels?: Record<string, string> }) {
   const stages = Object.entries(progress.by_stage).filter(([, value]) => value.total);
   const areas = Object.entries(progress.by_area);
   return (
     <div data-tour="event-progress" className="flex min-w-0 flex-col gap-3">
       <Bar label="Overall" {...progress.overall} />
-      {stages.length ? <div className="space-y-2"><h3 className="text-xs font-medium text-fg-muted">By stage</h3>{stages.map(([stage, value]) => <Bar key={stage} label={stage} {...value} />)}</div> : null}
+      {stages.length ? <div className="space-y-2"><h3 className="text-xs font-medium text-fg-muted">By stage</h3>{stages.map(([stage, value]) => <Bar key={stage} label={stageLabels?.[stage] ?? stage} {...value} />)}</div> : null}
       {areas.length ? <div className="space-y-2"><h3 className="text-xs font-medium text-fg-muted">By area</h3>{areas.map(([area, value]) => <Bar key={area} label={AREAS[area] ?? humanise(area)} {...value} />)}</div> : null}
     </div>
   );

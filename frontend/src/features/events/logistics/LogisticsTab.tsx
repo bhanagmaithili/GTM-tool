@@ -16,6 +16,7 @@ interface SectionDef {
 }
 
 const STORE = "events.logistics.collapsed";
+const article = (type?: string) => `a ${type ?? "tradeshow"}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function readCollapsed(): string[] {
@@ -33,7 +34,7 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
   const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
   const s = data?.summary;
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
-  const sections: SectionDef[] = [
+  const all: SectionDef[] = [
     { id: "travel", title: "Travel", tour: "event-travel", count: data ? plural(data.travellers.length, "traveller") : undefined, done: s ? `${s.travel_items_done} of ${s.travel_items_total} items done` : undefined, render: () => <TravelGrid eventId={eventId} /> },
     { id: "booth", title: "Booth", tour: "event-booth", count: s ? plural(s.booth_total, "item") : undefined, done: s ? `${s.booth_decided} of ${s.booth_total} decided` : undefined, render: () => <BoothChecklist eventId={eventId} /> },
     { id: "goodies", title: "Goodies for this event", tour: "event-goodies", count: data ? plural(data.goodies.length, "item") : undefined, done: data ? `${data.goodies.filter((g) => g.given_at).length} of ${data.goodies.length} given` : undefined, render: () => <Goodies eventId={eventId} /> },
@@ -42,6 +43,12 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
     { id: "promotion", title: "Promotion", tour: "event-promotion", count: s ? plural(s.promotion_total, "item") : undefined, done: s ? `${s.promotion_done} of ${s.promotion_total} done` : undefined, render: () => <PromotionList eventId={eventId} /> },
     { id: "onsite", title: "On-site tools", tour: "event-onsite", count: s ? plural(s.onsite_total, "test") : undefined, done: s ? `${s.onsite_done} of ${s.onsite_total} tested` : undefined, render: () => <OnsiteChecks eventId={eventId} /> },
   ];
+
+  // A roundtable or webinar has no booth, shipments, goodies or travel: those sections stay out unless someone already put rows in them.
+  const own = Boolean(data?.event_type && data.event_type !== "tradeshow");
+  const used: Record<string, boolean> = data ? { travel: data.travellers.length > 0, booth: data.booth.length > 0, goodies: data.goodies.length > 0, shipments: data.shipments.length > 0, inventory: false, onsite: data.onsite.length > 0 } : {};
+  const sections = own ? all.filter((section) => !(section.id in used) || used[section.id]) : all;
+  const skipped = own ? all.filter((section) => !sections.includes(section)).map((section) => section.title) : [];
 
   const remember = (next: string[]) => {
     setCollapsed(next);
@@ -59,6 +66,7 @@ export function LogisticsTab({ eventId }: { eventId: string }) {
       <nav aria-label="Logistics sections" data-tour="event-logistics-jump" className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-surface/95 px-1 py-2 backdrop-blur">
         {sections.map((section) => <Button key={section.id} size="sm" variant="ghost" className="shrink-0" onClick={() => jump(section.id)}>{section.title}</Button>)}
       </nav>
+      {skipped.length ? <p data-tour="event-logistics-not-needed" className="rounded-md border border-line-subtle bg-surface-muted px-3 py-2 text-sm text-fg-muted">Not needed for {article(data?.event_type)}: {skipped.join(", ").toLowerCase()}.</p> : null}
       {sections.map((section) => (
         <CollapsibleSection key={section.id} id={section.id} title={section.title} count={section.count} done={section.done} tour={section.tour} open={!collapsed.includes(section.id)} onToggle={() => toggle(section.id)}>
           {section.render()}

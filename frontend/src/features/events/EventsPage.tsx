@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/shared/lib/cn";
 import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, IconMark, Input, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
-import { money, TYPE_LABELS } from "./labels";
+import { FORMAT_SUGGESTIONS, money, TYPE_LABELS } from "./labels";
 import { groupEvents } from "./listGroups";
 import { humanise } from "./logistics/shared";
 
@@ -46,6 +46,7 @@ export default function EventsPage() {
   const query = useListCrmEvents();
   const [name, setName] = useState("");
   const [type, setType] = useState("tradeshow");
+  const [format, setFormat] = useState("");
   const [adding, setAdding] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
   if (query.isLoading) return <Page><div className="px-4 py-4 md:px-6"><Skeleton className="h-96" /></div></Page>;
@@ -71,7 +72,8 @@ export default function EventsPage() {
   };
   const add = async () => {
     try {
-      await createCrmEvent({ name: name.trim(), type: type as "tradeshow" });
+      await createCrmEvent({ name: name.trim(), type: type as "tradeshow", ...(format.trim() ? { format: format.trim() } : {}) });
+      setFormat("");
       setName("");
       setAdding(false);
       await queryClient.invalidateQueries({ queryKey: getListCrmEventsQueryKey() });
@@ -97,6 +99,10 @@ export default function EventsPage() {
                 {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>
+            <Field label="Format (optional)" hint="Like Fireside chat or Dinner. It doesn't change the type.">
+              <Input list="events-format-suggestions" maxLength={40} value={format} onChange={(event) => setFormat(event.target.value)} />
+            </Field>
+            <datalist id="events-format-suggestions">{FORMAT_SUGGESTIONS.map((label) => <option key={label} value={label} />)}</datalist>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button size="sm" variant="primary" className="w-full sm:w-auto" disabled={!name.trim()} onClick={add}>Add</Button>
               <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => setAdding(false)}>Cancel</Button>
@@ -134,6 +140,7 @@ export default function EventsPage() {
                             <p className="min-w-0 break-words text-xs text-fg-muted">{[place, when(item.date_start, item.date_end), item.organiser].filter(Boolean).join(" · ")}</p>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                               {typeLabel ? <Badge>{typeLabel}</Badge> : null}
+                              {item.format && item.format !== typeLabel ? <Badge>{item.format}</Badge> : null}
                               {item.progress_total ? <span>{item.progress_done} of {item.progress_total} done</span> : null}
                               {price ? <span>{price}</span> : null}
                               {item.owner ? <span className="break-words">Owner: {item.owner.name}</span> : null}

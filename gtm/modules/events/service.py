@@ -69,7 +69,7 @@ async def list_events(session: AsyncSession) -> list[EventRow]:
             id=row.id, name=row.name, website=row.website, location=row.location, date_start=row.date_start, date_end=row.date_end, edition_year=row.edition_year, beacon_attending=row.beacon_attending,
             beacon_people=[PersonRef(id=person, name=names.get(person, "Someone")) for person in (row.beacon_people or [])], notes=row.notes, last_swept_at=row.last_swept_at, last_run_status=run.status if run else None,
             last_run_error=run.error if run else None, sweeping=bool(run and run.status in ACTIVE_RUN_STATES), confirmed_count=confirmed, unconfirmed_count=unconfirmed,
-            progress_done=prog.get(row.id, (0, 0))[0], progress_total=prog.get(row.id, (0, 0))[1], type=row.type, status=row.status, organiser=row.organiser, city=row.city, booth_options=row.booth_options, expected_cost_cents=row.expected_cost_cents, currency=row.currency,
+            progress_done=prog.get(row.id, (0, 0))[0], progress_total=prog.get(row.id, (0, 0))[1], type=row.type, status=row.status, organiser=row.organiser, format=row.format, city=row.city, booth_options=row.booth_options, expected_cost_cents=row.expected_cost_cents, currency=row.currency,
             owner=PersonRef(id=row.owner_id, name=names.get(row.owner_id, "Someone")) if row.owner_id else None,
         ))  # fmt: skip
     return found
@@ -92,7 +92,7 @@ async def create(session: AsyncSession, actor_id: uuid.UUID, body: EventCreate, 
     event = EventRecord(
         id=uuid.uuid4(), name=body.name.strip(), website=_website(body.website), location=_clean(body.location), date_start=body.date_start, date_end=body.date_end, edition_year=body.edition_year or (body.date_start.year if body.date_start else None),
         beacon_attending=body.beacon_attending, beacon_people=body.beacon_people, notes=_clean(body.notes), pre_alerts_sent=[], created_by_id=actor_id, created_at=now, updated_at=now,
-        type=body.type, status=v.STATUSES[0], organiser=_clean(body.organiser), city=_clean(body.city), booth_options=body.booth_options, expected_cost_cents=body.expected_cost_cents, currency=body.currency.upper(), owner_id=body.owner_id or actor_id,
+        type=body.type, status=v.STATUSES[0], organiser=_clean(body.organiser), format=_clean(body.format), city=_clean(body.city), booth_options=body.booth_options, expected_cost_cents=body.expected_cost_cents, currency=body.currency.upper(), owner_id=body.owner_id or actor_id,
     )  # fmt: skip
     session.add(event)
     await _commit_or_taken(session)
@@ -118,7 +118,7 @@ async def change(session: AsyncSession, event_id: uuid.UUID, body: EventChange, 
         updates["name"] = updates["name"].strip()
     if "website" in updates:
         updates["website"] = _website(updates["website"])
-    for key in ("location", "notes", "organiser", "city"):
+    for key in ("location", "notes", "organiser", "city", "format"):
         if key in updates:
             updates[key] = _clean(updates[key])
     for key in ("beacon_attending", "beacon_people", "type", "currency"):

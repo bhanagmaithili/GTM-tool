@@ -102,7 +102,7 @@ async def build(session: AsyncSession, event_id: uuid.UUID, actor: Actor, today:
     current = record.status or v.STATUSES[0]
     following = v.STATUSES[v.rank(current) + 1] if current != v.STATUSES[-1] else None
     return EventDetail(
-        event=row, can_edit=actor.can("manage_events") or actor.can("manage_sourcing"), stages=list(v.STATUSES), next_status=following,
+        event=row, can_edit=actor.can("manage_events") or actor.can("manage_sourcing"), stages=list(v.STATUSES), stage_labels=v.stage_labels(record.type), next_status=following,
         confirm_blockers=await stages.confirmed_gate(session, record) if current != v.CONFIRMED and current != v.STATUSES[-1] else [],
         history=[EventStatusChange(id=h.id, from_status=h.from_status, to_status=h.to_status, changed_by=_person(names, h.changed_by_id), changed_at=h.changed_at, reason=h.reason) for h in history],
         approvals=await approval_views(session, approval_rows, actor), documents=[document_view(d) for d in await documents.listing(session, event_id)],

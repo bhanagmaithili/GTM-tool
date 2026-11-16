@@ -15,6 +15,8 @@ import type { Traveller } from './traveller';
 export interface Logistics {
   booth: BoothItem[];
   can_edit: boolean;
+  /** The event's type: a roundtable or webinar has no booth, shipment, goodie or travel work. */
+  event_type?: string;
   goodies: Allocation[];
   onsite: OnsiteCheck[];
   promotions: Promotion[];

@@ -282,3 +282,27 @@ describe("the Logistics tab layout", () => {
     expect(document.querySelectorAll("section[id^='logistics-'] button[aria-expanded='false']").length).toBe(0);
   });
 });
+
+describe("A roundtable or webinar has no booth, travel, shipment or goodies work (E4)", () => {
+  const empty = { event_type: "webinar", summary: { travel_items_total: 0, travel_items_done: 0, booth_total: 0, booth_decided: 0, booth_covered: 0, goodies_short: 0, shipments_open: 0, promotion_done: 0, promotion_total: 1, onsite_done: 0, onsite_total: 0 }, travellers: [], booth: [], goodies: [], shipments: [], onsite: [] };
+
+  it("leaves those sections out and says why, keeping Promotion", () => {
+    api.view = base(empty);
+    render(<LogisticsTab eventId="e1" />);
+    expect(screen.getByText(/Not needed for a webinar: travel, booth, goodies for this event, shipments, goodies inventory, on-site tools\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Booth" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Promotion" })).toBeTruthy();
+  });
+
+  it("keeps a section someone already filled in, and shows everything for a tradeshow", () => {
+    api.view = base({ ...empty, event_type: "roundtable", booth: base().booth });
+    const { unmount } = render(<LogisticsTab eventId="e1" />);
+    expect(screen.getByRole("button", { name: "Booth" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Travel" })).toBeNull();
+    unmount();
+    api.view = base({ event_type: "tradeshow" });
+    render(<LogisticsTab eventId="e1" />);
+    expect(screen.queryByText(/Not needed for/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Travel" })).toBeTruthy();
+  });
+});

@@ -180,6 +180,7 @@ async def test_template_rows_in_settings_replace_the_default(db_session):
     from gtm.modules.events.models import EventChecklistTemplateRecord as T
 
     admin = await make_user(db_session, role="admin")
+    await db_session.execute(text("DELETE FROM event_checklist_templates WHERE type = 'webinar'"))  # the shipped webinar rows (migration 626) are replaced by Settings' own
     db_session.add(T(type="webinar", stage="Proposed", key="slides", label="Slides ready", offset_days=7, owner_function="content", required=True, sort=1))
     event = await new_event(db_session, admin, type="webinar")
     await checklist.generate(db_session, event, NOW)

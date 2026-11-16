@@ -12,6 +12,7 @@ import type { EventDetailFitSummary } from './eventDetailFitSummary';
 import type { EventStatusChange } from './eventStatusChange';
 import type { EventDetailNextStatus } from './eventDetailNextStatus';
 import type { EventDetailProgress } from './eventDetailProgress';
+import type { EventDetailStageLabels } from './eventDetailStageLabels';
 import type { EventTab } from './eventTab';
 
 export interface EventDetail {
@@ -27,6 +28,8 @@ export interface EventDetail {
   history?: EventStatusChange[];
   next_status?: EventDetailNextStatus;
   progress?: EventDetailProgress;
+  /** The label to show for each stage on this event's type (the stage name is unchanged). */
+  stage_labels?: EventDetailStageLabels;
   stages: string[];
   tabs?: EventTab[];
 }

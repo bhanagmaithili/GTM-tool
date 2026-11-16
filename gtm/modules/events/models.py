@@ -40,6 +40,7 @@ class EventRecord(Base):
     type: Mapped[str] = mapped_column(String(16), server_default="tradeshow", default="tradeshow")
     status: Mapped[str] = mapped_column(String(16), server_default="Proposed", default="Proposed")
     organiser: Mapped[str | None] = mapped_column(String)
+    format: Mapped[str | None] = mapped_column(String(40))  # a free label (Fireside chat, Dinner...): never changes the type or its template
     city: Mapped[str | None] = mapped_column(String)
     booth_options: Mapped[list[Any] | None] = mapped_column(JSONB)
     expected_cost_cents: Mapped[int | None] = mapped_column(BigInteger)

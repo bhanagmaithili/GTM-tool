@@ -1,0 +1,43 @@
+{
+  "id": "events-type-checklists",
+  "title": "Roundtable and webinar checklists",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-type-checklists"
+  ],
+  "release": "v5.60-evtypes",
+  "version": "v5.60-evtypes",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "A roundtable or a webinar has its own checklist, without booth, shipping or travel items. An event can carry a format label such as Fireside chat, shown on the event and in the list.",
+  "learned": [
+    "That a roundtable and a webinar have their own checklists",
+    "That the Logistics tab skips booth and travel for them",
+    "What the format label is for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-stepper",
+      "text": "The stages are the same for every event. On a roundtable or a webinar the Quoted stage reads Costed, because there is no organiser quote. An event can also carry a format label, such as Fireside chat or Dinner, next to its type: it is only a label and changes nothing else.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-checklist",
+      "text": "A roundtable's checklist covers the venue or room, speakers, guest invites, agenda, catering, the day-of run sheet and the follow-up. A webinar's covers the platform, registration page, speakers, promotion drafts, reminders, a dry run, the recording and the follow-up. Neither has booth, shipping or travel items, and nothing is sent from the list.",
+      "action": "next"
+    }
+  ]
+}

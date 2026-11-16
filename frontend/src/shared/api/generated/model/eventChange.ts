@@ -13,6 +13,7 @@ import type { EventChangeDateEnd } from './eventChangeDateEnd';
 import type { EventChangeDateStart } from './eventChangeDateStart';
 import type { EventChangeEditionYear } from './eventChangeEditionYear';
 import type { EventChangeExpectedCostCents } from './eventChangeExpectedCostCents';
+import type { EventChangeFormat } from './eventChangeFormat';
 import type { EventChangeLocation } from './eventChangeLocation';
 import type { EventChangeName } from './eventChangeName';
 import type { EventChangeNotes } from './eventChangeNotes';
@@ -31,6 +32,7 @@ export interface EventChange {
   date_start?: EventChangeDateStart;
   edition_year?: EventChangeEditionYear;
   expected_cost_cents?: EventChangeExpectedCostCents;
+  format?: EventChangeFormat;
   location?: EventChangeLocation;
   name?: EventChangeName;
   notes?: EventChangeNotes;

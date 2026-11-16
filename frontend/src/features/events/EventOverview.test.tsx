@@ -168,3 +168,12 @@ describe("Tabs and header", () => {
     expect(screen.getByTestId("event-tasks")).toHaveTextContent("e1 false");
   });
 });
+
+describe("Stage labels by type (E4)", () => {
+  it("shows the type's word for a stage and keeps the stage as the current one", () => {
+    render(<Stepper stages={["Proposed", "Qualified", "Quoted"]} current="Quoted" labels={{ Quoted: "Costed" }} />);
+    expect(screen.getByText("Costed").closest("li")?.getAttribute("aria-current")).toBe("step");
+    expect(screen.queryByText("Quoted")).toBeNull();
+    expect(screen.getByText("Proposed")).toBeTruthy();
+  });
+});
