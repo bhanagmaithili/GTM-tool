@@ -19,6 +19,7 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
   const [kind, setKind] = useState<string>("post");
   const [channel, setChannel] = useState("");
   const [approver, setApprover] = useState("");
+  const [byline, setByline] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
   const [tried, setTried] = useState(false);
@@ -36,6 +37,7 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
           ...(link.trim() ? { link: link.trim() } : {}),
           ...(channel.trim() ? { channel: channel.trim() } : {}),
           ...(approver ? { approver_id: approver } : {}),
+          ...(kind === "founder_post" && byline ? { byline_id: byline } : {}),
         },
       });
       toast.success("Draft started");
@@ -95,6 +97,18 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
             ))}
           </Select>
         </Field>
+        {kind === "founder_post" && (
+          <Field label="Who is it for">
+            <Select aria-label="Who the post is for" value={byline} onChange={(event) => setByline(event.target.value)}>
+              <option value="">Pick the founder or leader</option>
+              {team?.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Draft">
           <Textarea rows={6} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Paste or write the text" />
         </Field>

@@ -38,6 +38,7 @@ class ContentPieceCreate(BaseModel):
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = Field(None, description="Who approves it; needed before it can be sent for review.")
     account_id: uuid.UUID | None = Field(None, description="The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off.")
+    byline_id: uuid.UUID | None = Field(None, description="Who a founder or leader post is written for: the byline step of its approval chain goes to them.")
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
 
 
@@ -52,6 +53,7 @@ class ContentPieceChange(BaseModel):
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = None
     account_id: uuid.UUID | None = None
+    byline_id: uuid.UUID | None = None
     fact_ids: list[uuid.UUID] | None = Field(None, max_length=30)
 
 
@@ -67,7 +69,7 @@ class ContentPieceEvent(BaseModel):
     created_at: datetime
 
 
-Role = Literal["account_owner", "author", "product", "client", "named_answerer"]
+Role = Literal["account_owner", "author", "byline", "product", "client", "named_answerer"]
 
 
 class ChainStepIn(BaseModel):
@@ -109,6 +111,7 @@ class ContentPiece(BaseModel):
     posted_url: str | None
     posted_at: datetime | None
     asset_id: uuid.UUID | None = Field(description="The marketing asset the posted URL was written to.")
+    byline: PersonRef | None = Field(None, description="Who a founder or leader post is written for.")
     account: LinkedAccount | None = Field(description="The customer it is about.")
     facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
     stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")

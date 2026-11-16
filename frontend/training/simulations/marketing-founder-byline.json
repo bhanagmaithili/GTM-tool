@@ -1,0 +1,30 @@
+{
+  "id": "marketing-founder-byline",
+  "title": "Founder post byline",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.54-mktbyline",
+  "version": "v5.54-mktbyline",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A founder or leader post names who it is for, and that person approves it.",
+  "learned": [
+    "Where to name the person a founder post is for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "When you start a Founder or leader post, pick Who is it for. That person is the byline step of its approval chain, after the writer's check. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

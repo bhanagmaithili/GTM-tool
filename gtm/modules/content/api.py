@@ -45,7 +45,7 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
                    program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
-                   account_id=body.account_id, fact_ids=[str(i) for i in body.fact_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+                   account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
     service.log(session, piece, actor, "created")
@@ -75,6 +75,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
         fact_ids = sent["fact_ids"] if sent.get("fact_ids") is not None else ([] if "account_id" in sent and account_id != piece.account_id else [uuid.UUID(str(i)) for i in piece.fact_ids or []])
         await links.check_links(session, account_id, fact_ids)
         piece.account_id, piece.fact_ids = account_id, [str(i) for i in fact_ids]
+    if "byline_id" in sent:
+        piece.byline_id = await service.check_byline(session, sent["byline_id"])
     if "title" in sent:
         piece.title = service.need_title(sent["title"] or "")
     for name in ("kind", "body"):

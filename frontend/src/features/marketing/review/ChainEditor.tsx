@@ -11,6 +11,7 @@ export type RoleHolders = Record<string, string | null>;
 const ROLES = [
   { value: "account_owner", label: "The account owner" },
   { value: "author", label: "The piece's author" },
+  { value: "byline", label: "The person the post is for" },
   { value: "product", label: "The product reviewer" },
   { value: "client", label: "The client step" },
   { value: "named_answerer", label: "The named answerer" },

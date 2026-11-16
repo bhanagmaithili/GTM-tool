@@ -122,7 +122,7 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
         return
     held, away, chain = await holders(session), await delegate(session), []
     for s in steps:
-        who = _stand_in(away, piece.kind, uuid.UUID(s["approver_id"])) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, holders=held)
+        who = _stand_in(away, piece.kind, uuid.UUID(s["approver_id"])) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, byline_id=piece.byline_id, holders=held)
         if who is None:
             if s.get("optional"):
                 continue  # nobody behind an optional role: the step is skipped
@@ -137,6 +137,8 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
 
 
 def _missing(role: str, piece: Piece) -> str:
+    if role == "byline":
+        return "This kind of piece goes to the person it is written for: pick them (Who is it for) before sending it for review."
     if role == "account_owner":
         return "This kind of piece goes to the account owner: pick the customer account (one that has an owner) before sending it for review." if piece.account_id is None else "That account has no owner yet, so the approval step for its owner has no one to go to. Ask for an owner to be set."
     return f"This kind of piece needs {roles.WORDS[role]}, and nobody is named for that role yet. Ask an admin to set it in Approval settings."
