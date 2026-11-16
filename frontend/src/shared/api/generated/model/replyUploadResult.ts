@@ -15,6 +15,8 @@ export interface ReplyUploadResult {
   no_account?: number;
   /** The first rows that were refused, and why. */
   notes?: RowNote[];
+  /** Why some tasks went to the uploader: the account, the channel and the Content reply owner setting had no Marketing owner to give them to. */
+  owner_notes?: string[];
   rows: number;
   stored?: number;
   /** Tasks made on My day, one per kept reply. */

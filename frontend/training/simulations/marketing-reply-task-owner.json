@@ -1,0 +1,36 @@
+{
+  "id": "marketing-reply-task-owner",
+  "title": "Choose who gets reply tasks",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.63-replyowner",
+  "version": "v5.63-replyowner",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/replies"
+  ],
+  "summary": "Pick who gets a reply task when the account and the Newsletter channel have no Marketing owner.",
+  "learned": [
+    "Who a reply task goes to",
+    "Where to change it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/replies",
+      "text": "On Newsletter replies, the row Who gets reply tasks shows the fallback owner. A reply task goes to the account's owner if they work in Marketing, then to the Newsletter channel's owner, then to this person, then to whoever uploaded the file.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Press the name to pick someone who works in Marketing, or choose Unassigned to clear it. Only admins see this row. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -39764,6 +39764,19 @@
             "title": "Client Every Days",
             "type": "integer"
           },
+          "content_reply_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marketing setting: who gets a reply task when neither the account nor the newsletter channel has a Marketing owner. Empty by default.",
+            "title": "Content Reply Owner Id"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -39890,6 +39903,18 @@
               }
             ],
             "title": "Client Every Days"
+          },
+          "content_reply_owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A user id; an empty string clears it.",
+            "title": "Content Reply Owner Id"
           },
           "enabled": {
             "anyOf": [
@@ -70120,6 +70145,14 @@
               "$ref": "#/components/schemas/RowNote"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "owner_notes": {
+            "description": "Why some tasks went to the uploader: the account, the channel and the Content reply owner setting had no Marketing owner to give them to.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Owner Notes",
             "type": "array"
           },
           "rows": {

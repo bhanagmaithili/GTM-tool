@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { IntentSettingsContentReplyOwnerId } from './intentSettingsContentReplyOwnerId';
 
 export interface IntentSettings {
   active_weekdays: number[];
   batch_items: number;
   batch_size: number;
   client_every_days: number;
+  /** Marketing setting: who gets a reply task when neither the account nor the newsletter channel has a Marketing owner. Empty by default. */
+  content_reply_owner_id?: IntentSettingsContentReplyOwnerId;
   enabled: boolean;
   hot_every_days: number;
   longtail_every_days: number;
