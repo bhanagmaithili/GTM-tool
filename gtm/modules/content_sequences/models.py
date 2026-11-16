@@ -24,6 +24,7 @@ class ContentSequenceRecord(Base):
     name: Mapped[str] = mapped_column(String(200))
     channel: Mapped[str | None] = mapped_column(String(120))
     program: Mapped[str | None] = mapped_column(String(80))
+    theme_request: Mapped[str | None] = mapped_column(Text)  # what the first (theme) task asks the person for; the task has its standard wording when empty
     piece_kind: Mapped[str] = mapped_column(String(32), server_default="post")  # the kind of content piece each run starts
     rhythm: Mapped[str] = mapped_column(String(10), server_default="weekly")  # weekly | monthly | custom
     interval_days: Mapped[int | None] = mapped_column(Integer)  # custom rhythm only

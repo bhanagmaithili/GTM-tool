@@ -33,6 +33,12 @@ def step_title(seq: Sequence, kind: str, label: str | None, period: date) -> str
     return f"{seq.name}: {label}"[:500] if label else f"{STEP_TITLES.get(kind, kind)} {seq.name} ({period.isoformat()})"[:500]
 
 
+def step_description(seq: Sequence, kind: str, note: str | None) -> str | None:
+    """A theme task says what the sequence's theme request asks for (the standard wording when it has none); any note follows it."""
+    ask = (seq.theme_request or "").strip() if kind == "theme_request" else ""
+    return "\n\n".join(p for p in (ask, note) if p) or None
+
+
 async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Step, period: date, now: datetime, note: str | None = None) -> None:
     """The Marketing task for one step of one run. Keyed on the run and the step, so making it twice makes one."""
     key = task_key(run.id, st.id)
@@ -40,7 +46,7 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
         return
     task_id = uuid.uuid4()
     await session.execute(tasks.insert().values(
-        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=note, status="open", priority="medium", source=TASK_SOURCE,
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=step_description(seq, st.kind, note), status="open", priority="medium", source=TASK_SOURCE,
         system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
         approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
 
@@ -126,7 +132,7 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
     for s in seqs:
         edit, submit, approve = _can(actor, s)
         out.append(ContentSequenceItem(
-            id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
+            id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
             owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
             can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip
     return out

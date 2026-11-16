@@ -1,0 +1,30 @@
+{
+  "id": "marketing-sequence-theme-request",
+  "title": "Say what the theme task asks for",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.46-mkttheme",
+  "version": "v5.46-mkttheme",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Give a sequence a Theme request, the words its first task shows the person who picks the theme.",
+  "learned": [
+    "Where to write what the theme task asks for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Start a sequence, or open one. Theme request is the text the first task shows: for example \"Pick this week's customer story and the angle\". Leave it empty and the task keeps its usual wording. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

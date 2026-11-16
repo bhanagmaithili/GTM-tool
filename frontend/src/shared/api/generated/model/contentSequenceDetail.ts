@@ -15,6 +15,7 @@ import type { ContentSequenceDetailProgram } from './contentSequenceDetailProgra
 import type { ContentRunItem } from './contentRunItem';
 import type { ContentSequenceDetailStatus } from './contentSequenceDetailStatus';
 import type { ContentStep } from './contentStep';
+import type { ContentSequenceDetailThemeRequest } from './contentSequenceDetailThemeRequest';
 
 export interface ContentSequenceDetail {
   approved_at: ContentSequenceDetailApprovedAt;
@@ -38,4 +39,5 @@ export interface ContentSequenceDetail {
   status: ContentSequenceDetailStatus;
   step_list: ContentStep[];
   steps: number;
+  theme_request?: ContentSequenceDetailThemeRequest;
 }

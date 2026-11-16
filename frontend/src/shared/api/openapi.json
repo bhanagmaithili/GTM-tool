@@ -18926,6 +18926,18 @@
               }
             ],
             "title": "Start Date"
+          },
+          "theme_request": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Request"
           }
         },
         "title": "ContentSequenceChange",
@@ -19041,6 +19053,19 @@
             "format": "date",
             "title": "Start Date",
             "type": "string"
+          },
+          "theme_request": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run's first (theme) task asks for, in your words. The standard wording when left out.",
+            "title": "Theme Request"
           }
         },
         "required": [
@@ -19203,6 +19228,17 @@
           "steps": {
             "title": "Steps",
             "type": "integer"
+          },
+          "theme_request": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Request"
           }
         },
         "required": [
@@ -19367,6 +19403,17 @@
           "steps": {
             "title": "Steps",
             "type": "integer"
+          },
+          "theme_request": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Request"
           }
         },
         "required": [

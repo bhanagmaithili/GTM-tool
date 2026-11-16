@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useCreateContentSequence } from "@/shared/api/generated/content/content";
 import type { ContentSequenceCreateRhythm, TeamMember } from "@/shared/api/generated/model";
-import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { KINDS } from "../review/pieces";
 import { ProgramChannel } from "./ProgramChannel";
 import { RHYTHMS } from "./sequences";
@@ -26,6 +26,7 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
   const [days, setDays] = useState("7");
   const [start, setStart] = useState(today());
   const [approver, setApprover] = useState("");
+  const [themeRequest, setThemeRequest] = useState("");
   const [tried, setTried] = useState(false);
   const problem = name.trim().length < 3 ? "Give the sequence a name" : rhythm === "custom" && !(Number(days) >= 1) ? "Say how many days between periods" : null;
 
@@ -43,6 +44,7 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
           ...(channel.trim() ? { channel: channel.trim() } : {}),
           ...(program ? { program } : {}),
           ...(approver ? { approver_id: approver } : {}),
+          ...(themeRequest.trim() ? { theme_request: themeRequest.trim() } : {}),
         },
       });
       toast.success("Sequence started");
@@ -124,6 +126,9 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
             </Select>
           </Field>
         </div>
+        <Field label="Theme request" hint="What the first task asks for. Leave it empty for the usual wording.">
+          <Textarea rows={3} maxLength={2000} value={themeRequest} onChange={(event) => setThemeRequest(event.target.value)} placeholder="Pick this week's customer story and the angle" />
+        </Field>
       </form>
     </Dialog>
   );

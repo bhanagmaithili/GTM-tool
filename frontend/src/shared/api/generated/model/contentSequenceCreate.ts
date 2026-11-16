@@ -11,6 +11,7 @@ import type { ContentSequenceCreateOwnerId } from './contentSequenceCreateOwnerI
 import type { ContentSequenceCreatePieceKind } from './contentSequenceCreatePieceKind';
 import type { ContentSequenceCreateProgram } from './contentSequenceCreateProgram';
 import type { ContentSequenceCreateRhythm } from './contentSequenceCreateRhythm';
+import type { ContentSequenceCreateThemeRequest } from './contentSequenceCreateThemeRequest';
 
 export interface ContentSequenceCreate {
   approver_id?: ContentSequenceCreateApproverId;
@@ -28,4 +29,6 @@ export interface ContentSequenceCreate {
   program?: ContentSequenceCreateProgram;
   rhythm?: ContentSequenceCreateRhythm;
   start_date: string;
+  /** What the run's first (theme) task asks for, in your words. The standard wording when left out. */
+  theme_request?: ContentSequenceCreateThemeRequest;
 }

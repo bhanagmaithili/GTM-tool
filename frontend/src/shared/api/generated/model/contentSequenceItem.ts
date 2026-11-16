@@ -13,6 +13,7 @@ import type { ContentSequenceItemNextDue } from './contentSequenceItemNextDue';
 import type { ContentSequenceItemOwner } from './contentSequenceItemOwner';
 import type { ContentSequenceItemProgram } from './contentSequenceItemProgram';
 import type { ContentSequenceItemStatus } from './contentSequenceItemStatus';
+import type { ContentSequenceItemThemeRequest } from './contentSequenceItemThemeRequest';
 
 export interface ContentSequenceItem {
   approved_at: ContentSequenceItemApprovedAt;
@@ -34,4 +35,5 @@ export interface ContentSequenceItem {
   start_date: string;
   status: ContentSequenceItemStatus;
   steps: number;
+  theme_request?: ContentSequenceItemThemeRequest;
 }

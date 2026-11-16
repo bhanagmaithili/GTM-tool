@@ -58,6 +58,7 @@ class ContentSequenceCreate(BaseModel):
     channel: str | None = None
     program: str | None = None
     piece_kind: PieceKind = "post"
+    theme_request: str | None = Field(None, max_length=2000, description="What the run's first (theme) task asks for, in your words. The standard wording when left out.")
     rhythm: ContentRhythm = "weekly"
     interval_days: int | None = Field(None, ge=1, le=366, description="Custom rhythm: days between periods.")
     start_date: date
@@ -72,6 +73,7 @@ class ContentSequenceChange(BaseModel):
     channel: str | None = None
     program: str | None = None
     piece_kind: PieceKind | None = None
+    theme_request: str | None = Field(None, max_length=2000)
     rhythm: ContentRhythm | None = None
     interval_days: int | None = Field(None, ge=1, le=366)
     start_date: date | None = None
@@ -85,6 +87,7 @@ class ContentSequenceItem(BaseModel):
     channel: str | None
     program: str | None
     piece_kind: str
+    theme_request: str | None = None
     rhythm: str
     interval_days: int | None
     start_date: date

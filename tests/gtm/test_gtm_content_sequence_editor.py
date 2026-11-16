@@ -113,3 +113,18 @@ async def test_the_new_reads_are_marketing_only_and_the_edits_are_for_its_owner(
             calls = [await api.get(f"{BASE}/runs/in-progress", headers=headers), await api.get(f"{BASE}/by-channel", headers=headers), await api.put(f"{BASE}/{sid}/steps", headers=headers, json=[{"kind": "review", "channel": "x"}])]
             assert [c.status_code for c in calls] == [403] * 3, (role, headers.get(workspace.HEADER), [c.status_code for c in calls])
     assert (await api.get(f"{BASE}/runs/in-progress", headers=mine)).status_code == 200 and uuid.UUID(sid)
+
+
+async def test_the_theme_task_asks_in_the_sequences_own_words_and_keeps_its_usual_wording_when_there_are_none(api, db_session):
+    sid, _, _, mine, _ = await _approved(api, db_session, theme_request="  Pick this week's customer story and the angle  ")
+    detail = (await api.get(f"{BASE}/{sid}", headers=mine)).json()
+    assert detail["theme_request"] == "Pick this week's customer story and the angle"  # trimmed
+    await runner.sweep(db_session, date(2026, 11, 16))
+    theme = (await db_session.execute(text("SELECT title, description FROM tasks WHERE title LIKE '%Give the theme%' AND description IS NOT NULL"))).all()
+    assert [(t.title, t.description) for t in theme] == [("Company post: Give the theme", "Pick this week's customer story and the angle")]
+    others = (await db_session.execute(text("SELECT description FROM tasks WHERE title NOT LIKE '%Give the theme%' AND system_key LIKE 'content_run:%'"))).scalars().all()
+    assert others and all(d is None for d in others)  # only the theme task carries it
+
+    changed = await api.patch(f"{BASE}/{sid}", headers=mine, json={"theme_request": "   "})
+    assert changed.status_code == 200 and changed.json()["theme_request"] is None and changed.json()["status"] == "awaiting_approval"  # cleared; a change asks for approval again
+    assert (await api.post(BASE, headers=mine, json={"name": "Plain", "start_date": "2026-11-16", "theme_request": "x" * 2001})).status_code == 422

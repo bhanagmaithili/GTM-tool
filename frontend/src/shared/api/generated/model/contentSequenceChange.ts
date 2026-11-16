@@ -13,6 +13,7 @@ import type { ContentSequenceChangePieceKind } from './contentSequenceChangePiec
 import type { ContentSequenceChangeProgram } from './contentSequenceChangeProgram';
 import type { ContentSequenceChangeRhythm } from './contentSequenceChangeRhythm';
 import type { ContentSequenceChangeStartDate } from './contentSequenceChangeStartDate';
+import type { ContentSequenceChangeThemeRequest } from './contentSequenceChangeThemeRequest';
 
 /**
  * Only the fields sent change. Changing an approved sequence puts it back to awaiting approval.
@@ -27,4 +28,5 @@ export interface ContentSequenceChange {
   program?: ContentSequenceChangeProgram;
   rhythm?: ContentSequenceChangeRhythm;
   start_date?: ContentSequenceChangeStartDate;
+  theme_request?: ContentSequenceChangeThemeRequest;
 }

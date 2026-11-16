@@ -18,6 +18,7 @@ import { kindLabel } from "../review/pieces";
 import { RunCard } from "./RunCard";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { StepsEditor } from "./StepsEditor";
+import { ThemeRequest } from "./ThemeRequest";
 
 /** One sequence: its rhythm and approver, its steps, the buttons its status allows you, and its latest periods. */
 export function SequenceDetail({ id, team, onClose }: { id: string; team: TeamMember[] | undefined; onClose: () => void }) {
@@ -62,6 +63,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         <span>Approver {sequence.approver?.name ?? "not set"}</span>
         {sequence.next_due ? <span>Next period {formatDate(sequence.next_due)}</span> : null}
       </div>
+      <ThemeRequest key={`${sequence.id}:${sequence.theme_request ?? ""}`} sequenceId={sequence.id} value={sequence.theme_request} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
       <StepsEditor
         key={sequence.step_list.map((s) => s.id).join()}
         steps={sequence.step_list}
