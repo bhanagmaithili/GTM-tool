@@ -1,11 +1,11 @@
 """Event approval requests get their own page (event finance approvals, phase 3): a vendor, one activity history, linked documents, and the email rule (OFF).
 
-Revision ID: 566
-Revises: 560, 561
+Revision ID: 565
+Revises: 564
 Create Date: 2026-11-16
 
-The number is a placeholder until Build renumbers it onto its train. ``down_revision`` merges the two phase heads (560 on phase 1, 561 on phase 2),
-so the chain is single-headed on this branch. Idempotent and reversible. Nothing is backfilled: old comments stay in event_approval_decisions and
+Renumbered by Build onto train 305: phases 1 and 2 landed in line (560/561 and 564), so this follows 564 and is no longer a merge revision.
+Idempotent and reversible. Nothing is backfilled: old comments stay in event_approval_decisions and
 the request page merges both lists. Every new table carries ``workspace`` (default 'sales'). The notification rule is seeded ENABLED because the real
 gate is the event setting ``approval_email_enabled`` (default false): with it off the code never asks the rule to send anything.
 """
@@ -14,8 +14,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "566"
-down_revision = ("560", "561")
+revision = "565"
+down_revision = "564"
 branch_labels = None
 depends_on = None
 
