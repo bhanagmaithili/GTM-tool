@@ -5,14 +5,17 @@ import type { PlanChannelRow, PlanItemRow } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
 import { Choice, PersonChoice, dayOf, dueOf, problem, useRefreshPlan } from "./forms";
 
-const TYPES = [{ value: "task", label: "Task" }, { value: "content", label: "Content" }, { value: "campaign", label: "Campaign" }, { value: "conversion_fix", label: "Conversion fix" }];
+const TYPES = [{ value: "task", label: "Task" }, { value: "content", label: "Content" }, { value: "campaign", label: "Campaign" }, { value: "event_checklist", label: "Event checklist item" }, { value: "conversion_fix", label: "Conversion fix" }];
+const SOURCES = [{ value: "person", label: "Person" }, { value: "audit_finding", label: "Audit finding" }, { value: "sequence", label: "Sequence" }, { value: "checklist", label: "Checklist" }];
+const STATUSES = [{ value: "todo", label: "To do" }, { value: "in_review", label: "In review" }, { value: "blocked", label: "Blocked" }, { value: "ready_to_post", label: "Ready to post" }];
+const OPEN_STATUS = new Set(STATUSES.map((x) => x.value));
 const REPEATS = [{ value: "weekly", label: "Every week" }, { value: "monthly", label: "Every month" }];
 
 /** Add an action item under the motion, or edit, reassign and re-date one. It is a Marketing task, so it lands in its owner's My day and Tasks. */
 export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: string; channels: PlanChannelRow[]; item?: PlanItemRow; onClose: () => void }) {
   const [f, setF] = useState({
     title: item?.title ?? "", channel: item?.channel ?? "", owner: item?.owner?.id ?? "", approver: item?.approver?.id ?? "", due: dayOf(item?.due_at), done_when: item?.done_when ?? "",
-    type: "task", repeats: "",
+    type: "task", source: "person", source_ref: "", status: item && OPEN_STATUS.has(item.status) ? item.status : "todo", repeats: "",
   });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
@@ -22,11 +25,11 @@ export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: 
   const done = { onSuccess: () => { toast.success(item ? "Action item saved" : "Action item added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
   const save = () => {
     if (!f.title.trim()) { setError("An action item needs a title."); return; }
-    const shared = { title: f.title, channel: f.channel || null, approver_id: f.approver || null, due_at: dueOf(f.due), done_when: f.done_when || null, recurrence: (f.repeats || null) as "weekly" | null };
+    const shared = { title: f.title, channel: f.channel || null, approver_id: f.approver || null, due_at: dueOf(f.due), done_when: f.done_when || null, recurrence: (f.repeats || null) as "weekly" | null, status: f.status as "todo" };
     if (item) {
       if (!f.owner) { setError("An action item needs an owner."); return; }
       change.mutate({ key: motionKey, itemId: item.id, data: { ...shared, owner_id: f.owner } }, done);
-    } else add.mutate({ key: motionKey, data: { ...shared, owner_id: f.owner || null, item_type: f.type as "task" } }, done);
+    } else add.mutate({ key: motionKey, data: { ...shared, owner_id: f.owner || null, item_type: f.type as "task", source: f.source as "person", source_ref: f.source_ref || null } }, done);
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={item ? "Edit action item" : "Add action item"} description="Saving files it under this motion and puts it on its owner's My day and Tasks."
@@ -37,7 +40,10 @@ export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: 
         <Field label="Owner"><PersonChoice label="Owner" value={f.owner} onChange={set("owner")} none={item ? "Pick an owner" : "Me"} /></Field>
         <Field label="Approver"><PersonChoice label="Approver" value={f.approver} onChange={set("approver")} none="No approver" /></Field>
         <Field label="Due"><Input type="date" value={f.due} onChange={(e) => set("due")(e.target.value)} /></Field>
-        {item ? null : <Field label="Type"><Choice label="Type" value={f.type} options={TYPES} onChange={set("type")} /></Field>}
+        {item ? null : <Field label="Type" hint="Content also opens a draft in Review and send."><Choice label="Type" value={f.type} options={TYPES} onChange={set("type")} /></Field>}
+        {item?.status === "done" || item?.status === "needs_approval" ? null : <Field label="Status"><Choice label="Status" value={f.status} options={STATUSES} onChange={set("status")} /></Field>}
+        {item ? null : <Field label="Source"><Choice label="Source" value={f.source} options={SOURCES} onChange={set("source")} /></Field>}
+        {item || f.source === "person" ? null : <Field label="Source reference"><Input value={f.source_ref} onChange={(e) => set("source_ref")(e.target.value)} /></Field>}
         <Field label="Done when"><Input value={f.done_when} onChange={(e) => set("done_when")(e.target.value)} /></Field>
         <Field label="Repeats"><Choice label="Repeats" value={f.repeats} none="Does not repeat" options={REPEATS} onChange={set("repeats")} /></Field>
         <button type="submit" hidden />

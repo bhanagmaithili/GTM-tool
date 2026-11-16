@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_plan import items as items_mod, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
-from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, STATES, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
+from gtm.modules.marketing_plan.vocabulary import ITEM_STATUS_LABELS, STATE_LABELS, STATES, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -59,12 +59,13 @@ def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> P
 
 
 def _item(i: items_mod.Item, motion: MotionRecord | None, people, parked: frozenset[str] = frozenset()) -> PlanItemRow:
-    status = "done" if i.completed else "needs_approval" if i.awaiting_approval else "todo"
-    labels = {"done": "Done", "needs_approval": "Needs approval", "todo": "To do"}
+    open_status = i.plan_status if i.plan_status in ITEM_STATUS_LABELS else "todo"
+    status = "done" if i.completed else "needs_approval" if i.awaiting_approval else open_status
+    labels = ITEM_STATUS_LABELS
     return PlanItemRow(
         id=i.id, title=i.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
         approver=people.get(i.approver_id) if i.approver_id else None, due_at=i.due_at, status=status, status_label=labels[status], overdue=i.overdue, done_when=i.done_when,
-        conversion=i.item_type == "conversion_fix", channel_parked=bool(i.channel) and i.channel in parked and not i.completed,
+        conversion=i.item_type == "conversion_fix", item_type=i.item_type or "task", source=i.source or "person", source_ref=i.source_ref, published_link=i.published_link, done_at=i.done_at, channel_parked=bool(i.channel) and i.channel in parked and not i.completed,
     )
 
 

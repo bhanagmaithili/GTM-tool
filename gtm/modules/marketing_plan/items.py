@@ -43,13 +43,18 @@ class Item:
     done_when: str | None
     overdue: bool
     item_type: str | None = None
+    source: str | None = None
+    source_ref: str | None = None
+    plan_status: str | None = None
+    published_link: str | None = None
+    done_at: datetime | None = None
 
 
 async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
     """Every Marketing task that carries a program, newest due first. Dismissed ones are left out."""
     cols = await _present(session)
     now = now or utc_now_naive()
-    t = table("tasks", column("id", UUID), column("title"), column("status"), column("due_at"), column("assigned_to_id", UUID), column("action_payload", JSONB), column("workspace"))
+    t = table("tasks", column("id", UUID), column("title"), column("status"), column("due_at"), column("completed_at"), column("assigned_to_id", UUID), column("action_payload", JSONB), column("workspace"))
     def opt(name: str, kind=Text) -> ColumnElement:
         return column(name, kind) if name in cols else literal(None)
     program = func.coalesce(opt("program"), t.c.action_payload["program"].astext) if "program" in cols else t.c.action_payload["program"].astext
@@ -57,14 +62,15 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
-    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
+    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.completed_at, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
         t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
     items = []
     for r in (await session.execute(query)).all():
         completed = r.status == "completed"
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
-                          overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type))
+                          overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type, source=r.source, source_ref=r.source_ref,
+                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None))
     return items
 
 
@@ -98,14 +104,15 @@ def _naive(value: datetime | None) -> datetime | None:
 
 
 async def create(session: AsyncSession, *, program: str, by: uuid.UUID, title: str, channel: str | None, owner_id: uuid.UUID | None, approver_id: uuid.UUID | None,
-                 due_at: datetime | None, done_when: str | None, recurrence: str | None, item_type: str) -> uuid.UUID:
+                 due_at: datetime | None, done_when: str | None, recurrence: str | None, item_type: str, extra: dict | None = None) -> uuid.UUID:
+    extra = {k: v for k, v in (extra or {}).items() if v}
     from gtm.modules.tasks.repo import tasks
 
     task_id, now = uuid.uuid4(), utc_now_naive()
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title, status="open", priority="medium", source="manual", due_at=_naive(due_at),
         assigned_to_id=owner_id or by, created_by_id=by, program=program, channel=channel, approver_id=approver_id, done_when=done_when, recurrence=recurrence,
-        action_payload={"item_type": item_type}, created_at=now, updated_at=now, workspace="marketing",
+        action_payload={"item_type": item_type, **extra}, created_at=now, updated_at=now, workspace="marketing",
     ))  # fmt: skip
     return task_id
 
@@ -136,3 +143,30 @@ async def rename_channel(session: AsyncSession, program: str, old: str, new: str
 
 async def open_under(session: AsyncSession, program: str, channel: str) -> int:
     return sum(1 for i in await read(session) if i.program == program and i.channel == channel and not i.completed)
+
+
+async def merge_payload(session: AsyncSession, task_id: uuid.UUID, values: dict) -> None:
+    """Set keys inside the task's payload (the type, source, status and link live there) without touching the rest."""
+    from sqlalchemy import cast
+
+    from gtm.modules.tasks.repo import tasks
+
+    clean = {k: v for k, v in values.items() if v is not None}
+    drop = [k for k, v in values.items() if v is None]
+    expr = func.coalesce(tasks.c.action_payload, literal({}, JSONB)).op("||")(literal(clean, JSONB))
+    for key in drop:
+        expr = expr.op("-")(cast(key, Text))
+    await session.execute(tasks.update().where(tasks.c.id == task_id).values(action_payload=expr, updated_at=utc_now_naive()))
+
+
+async def complete(session: AsyncSession, task_id: uuid.UUID) -> None:
+    from gtm.modules.tasks.repo import tasks
+
+    now = utc_now_naive()
+    await session.execute(tasks.update().where(tasks.c.id == task_id).values(status="completed", completed_at=now, updated_at=now))
+
+
+async def payload_of(session: AsyncSession, task_id: uuid.UUID) -> dict:
+    from gtm.modules.tasks.repo import tasks
+
+    return dict((await session.scalar(select(tasks.c.action_payload).where(tasks.c.id == task_id))) or {})

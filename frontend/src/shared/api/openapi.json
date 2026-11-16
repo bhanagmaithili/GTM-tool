@@ -40519,6 +40519,7 @@
               "task",
               "content",
               "campaign",
+              "event_checklist",
               "conversion_fix"
             ],
             "title": "Item Type",
@@ -40550,6 +40551,41 @@
               }
             ],
             "title": "Recurrence"
+          },
+          "source": {
+            "default": "person",
+            "enum": [
+              "person",
+              "audit_finding",
+              "sequence",
+              "checklist"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What made it: the audit finding, the sequence run or the checklist row.",
+            "title": "Source Ref"
+          },
+          "status": {
+            "default": "todo",
+            "enum": [
+              "todo",
+              "in_review",
+              "blocked",
+              "ready_to_post"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "title": {
             "maxLength": 500,
@@ -40640,6 +40676,23 @@
               }
             ],
             "title": "Recurrence"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_review",
+                  "blocked",
+                  "ready_to_post"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "title": {
             "anyOf": [
@@ -60459,6 +60512,22 @@
         "title": "PlanFunnelStage",
         "type": "object"
       },
+      "PlanItemPosted": {
+        "properties": {
+          "url": {
+            "description": "Where it was posted: an http(s) address. Required.",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PlanItemPosted",
+        "type": "object"
+      },
       "PlanItemResult": {
         "properties": {
           "item": {
@@ -60505,6 +60574,18 @@
             "title": "Conversion",
             "type": "boolean"
           },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
           "done_when": {
             "anyOf": [
               {
@@ -60531,6 +60612,11 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "item_type": {
+            "default": "task",
+            "title": "Item Type",
             "type": "string"
           },
           "motion_key": {
@@ -60569,8 +60655,35 @@
               }
             ]
           },
+          "published_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Link"
+          },
+          "source": {
+            "default": "person",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
           "status": {
-            "description": "todo, needs_approval, blocked or done; overdue is derived (overdue=true), never stored.",
+            "description": "todo, in_review, needs_approval, blocked, ready_to_post or done; overdue is derived (overdue=true), never stored.",
             "title": "Status",
             "type": "string"
           },
@@ -120333,6 +120446,70 @@
           }
         },
         "summary": "Control Change Item",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/motions/{key}/items/{item_id}/posted": {
+      "post": {
+        "description": "Mark as posted: closes the item and writes where it was posted (on its Review and send piece too). A person posts; nothing is sent from here.",
+        "operationId": "control_mark_item_posted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanItemPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanItemResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Mark Item Posted",
         "tags": [
           "marketing control panel",
           "marketing control panel"

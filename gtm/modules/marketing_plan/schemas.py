@@ -31,11 +31,16 @@ class PlanItemRow(BaseModel):
     owner: PersonRef | None
     approver: PersonRef | None
     due_at: UtcDatetime | None
-    status: str = Field(description="todo, needs_approval, blocked or done; overdue is derived (overdue=true), never stored.")
+    status: str = Field(description="todo, in_review, needs_approval, blocked, ready_to_post or done; overdue is derived (overdue=true), never stored.")
     status_label: str
     overdue: bool
     done_when: str | None
     conversion: bool = False
+    item_type: str = "task"
+    source: str = "person"
+    source_ref: str | None = None
+    published_link: str | None = None
+    done_at: UtcDatetime | None = None
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
 
 

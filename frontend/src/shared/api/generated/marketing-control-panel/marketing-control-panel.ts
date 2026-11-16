@@ -52,6 +52,7 @@ import type {
   PlanChannelRow,
   PlanConversion,
   PlanExperiment,
+  PlanItemPosted,
   PlanItemResult,
   PlanLogEntry,
   PlanMetricBody,
@@ -1982,6 +1983,81 @@ export const useControlChangeItem = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getControlChangeItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Mark as posted: closes the item and writes where it was posted (on its Review and send piece too). A person posts; nothing is sent from here.
+ * @summary Control Mark Item Posted
+ */
+export const getControlMarkItemPostedUrl = (key: string,
+    itemId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/items/${itemId}/posted`
+}
+
+export const controlMarkItemPosted = async (key: string,
+    itemId: string,
+    planItemPosted: PlanItemPosted, options?: RequestInit): Promise<PlanItemResult> => {
+  
+  return apiFetch<PlanItemResult>(getControlMarkItemPostedUrl(key,itemId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planItemPosted,)
+  }
+);}
+
+
+
+
+export const getControlMarkItemPostedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext> => {
+
+const mutationKey = ['controlMarkItemPosted'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlMarkItemPosted>>, {key: string;itemId: string;data: PlanItemPosted}> = (props) => {
+          const {key,itemId,data} = props ?? {};
+
+          return  controlMarkItemPosted(key,itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlMarkItemPostedMutationResult = NonNullable<Awaited<ReturnType<typeof controlMarkItemPosted>>>
+    export type ControlMarkItemPostedMutationBody = PlanItemPosted
+    export type ControlMarkItemPostedMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Mark Item Posted
+ */
+export const useControlMarkItemPosted = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlMarkItemPosted>>, TError,{key: string;itemId: string;data: PlanItemPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlMarkItemPosted>>,
+        TError,
+        {key: string;itemId: string;data: PlanItemPosted},
+        TContext
+      > => {
+
+      const mutationOptions = getControlMarkItemPostedMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
