@@ -29,7 +29,7 @@ from gtm.platform.identity import ADMIN_ROLES, UserRecord
 
 TASK_SOURCE = "content_measure"
 DAYS_KEY = "content_measure_days"  # in the Marketing settings blob: {kind: days}, only the kinds an admin changed
-DEFAULT_DAYS = {"post": 7, "founder_post": 7, "newsletter": 7, "article": 14, "page": 14, "comparison_page": 14, "case_study": 14}
+DEFAULT_DAYS = {"post": 7, "founder_post": 7, "newsletter": 7, "article": 14, "page": 14, "comparison_page": 14, "case_study": 14, "listing": 14}
 LOOKBACK = timedelta(days=30)  # a task is only made while it is at most this overdue: switching the runner on never floods people with old posts
 
 

@@ -32,6 +32,8 @@ KNOWN = (
     {"key": "website_sanity", "name": "Website sanity check", "motion": "be-found", "kind": "studio", "slot": "marketing.audit.website_sanity", "schedule": "weekly", "day": 0, "off": True},  # also after every Framer deploy (the publish flow calls trigger('after_deploy'))
     {"key": "assurance_schedule", "name": "Audits that did not run on schedule", "motion": "be-found", "kind": "crm_report", "slot": "marketing.audit.assurance_schedule", "schedule": "daily", "off": True},
     {"key": "tier1_propose", "name": "Propose Tier 1 changes", "motion": "abm", "kind": "studio", "mode": "PROPOSE", "slot": "marketing.abm.tier1_propose", "off": True},  # C25-1: run by a person from the hunt list, never on a schedule
+    # Added 17 Nov (W2, A10-3). Off with the other slots; no Studio agent id yet, so it cannot run until an admin pastes one. Its slot/schedule/off keys are read by the X-7 slot seeding (origin/m3-x7-audit-slots).
+    {"key": "listing_check", "name": "Directory listing live check", "motion": "be-there", "kind": "studio", "slot": "marketing.listing_check", "schedule": "weekly", "day": 0, "off": True},
     {"key": "abm_coverage", "name": "ABM coverage report", "motion": "abm", "kind": "crm_report"},
     {"key": "advocacy_ask_outcome", "name": "Advocacy ask outcome report", "motion": "advocacy", "kind": "crm_report", "blocked_reason": "Needs the ask log, which does not exist yet"},
 )

@@ -154,6 +154,11 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
     query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     if audit.key == "answer_check":
         query["callback"] = "For each item in answers, open answer_url and check it is live and answers thread_url. Answer with {findings:[{card_id, answer_url, verified: true|false, reason}], summary}. Never say verified: true without opening the link."
+    if audit.key == "listing_check":  # the weekly directory check is told which listings to open
+        from gtm.modules.directories import check as listing_check
+
+        query["listings"] = await listing_check.studio_listings(session)
+        await session.commit()
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

@@ -82,6 +82,29 @@ async def put_content_approval_settings(body: ContentApprovalSettingsChange, ses
     return await _settings(session)
 
 
+async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, address: str, asset_id: uuid.UUID | None = None) -> None:
+    """The one Mark as posted: the address is required and lands on the piece's marketing asset. Used by the button and by the publish step when it sees a page is live (by_id empty then). Does not commit."""
+    url = address.strip()
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise Unprocessable("Give the address it was posted at, starting with http:// or https://.")
+    now = utc_now_naive()
+    asset = await session.get(AssetRecord, asset_id or piece.asset_id) if (asset_id or piece.asset_id) else None
+    if (asset_id or piece.asset_id) and asset is None:
+        raise Unprocessable("That asset doesn't exist.")
+    if asset is None:
+        key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
+        asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
+                            author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=by_id)  # fmt: skip
+        session.add(asset)
+    asset.url = await assets._check_url(session, url, asset.id)
+    asset.status, asset.posted_at = "posted", asset.posted_at or now
+    await session.flush()
+    piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
+    session.add(service.Event(piece_id=piece.id, kind="posted", by_id=by_id, body=url, created_at=now))
+    piece.updated_at = now
+
+
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
 async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     """After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset."""
@@ -89,24 +112,7 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
     service.need_status(piece, "approved")
-    url = body.url.strip()
-    parts = urlparse(url)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise Unprocessable("Give the address it was posted at, starting with http:// or https://.")
-    now = utc_now_naive()
-    asset = await session.get(AssetRecord, body.asset_id or piece.asset_id) if (body.asset_id or piece.asset_id) else None
-    if (body.asset_id or piece.asset_id) and asset is None:
-        raise Unprocessable("That asset doesn't exist.")
-    if asset is None:
-        key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
-        asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
-                            author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=actor.user_id)  # fmt: skip
-        session.add(asset)
-    asset.url = await assets._check_url(session, url, asset.id)
-    asset.status, asset.posted_at = "posted", asset.posted_at or now
-    await session.flush()
-    piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
-    service.log(session, piece, actor, "posted", url)
+    await apply_posted(session, actor.user_id, piece, body.url, body.asset_id)
     await session.commit()
     return await service.detail(session, actor, piece)
 

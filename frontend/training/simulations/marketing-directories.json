@@ -1,0 +1,33 @@
+{
+  "id": "marketing-directories",
+  "title": "Partner directories",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.51-mktdirs",
+  "version": "v5.51-mktdirs",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/directories"
+  ],
+  "summary": "Add a directory, copy its tracked link, send its listing text for approval and mark it posted.",
+  "learned": [
+    "Where the directory list lives and what each status means",
+    "That Mark as posted needs the live address and starts the Measure task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-directories",
+      "text": "Directories is in the Marketing menu. Add a directory or marketplace with its owner and, once you know it, the link to our listing and the page of ours it links to: the row then shows a tracked link to paste into the listing. Make the listing text from the row and it goes through the approval steps in Review & send; the row shows which step it is on. When the listing is live, Mark as posted with its address. The page shows the leads and website sessions each listing brings. Nothing is posted from the CRM.",
+      "action": "next"
+    }
+  ]
+}
