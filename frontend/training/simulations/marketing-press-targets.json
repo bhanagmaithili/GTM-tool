@@ -1,0 +1,32 @@
+{
+  "id": "marketing-press-targets",
+  "title": "Press targets",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B21-1"
+  ],
+  "release": "v5.51-mktpress",
+  "version": "v5.51-mktpress",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/press-targets"
+  ],
+  "summary": "Add an analyst or journalist, set where it stands, and load a list from CSV.",
+  "learned": [
+    "Where the press list lives and how to import one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-press-targets",
+      "text": "Press targets is in the Marketing menu. Add an analyst, journalist or podcast host with their outlet, set the status (to pitch, pitched, replied, briefing booked, covered, not now), an owner and the last contact date, which you type in and the CRM records who typed it. Every change is in History. Filter by status, owner or outlet, search, export to CSV, or Import CSV to load an existing list: you see a dry run first, and rows already on the list are skipped, never changed. Nothing is sent or drafted from here.",
+      "action": "next"
+    }
+  ]
+}

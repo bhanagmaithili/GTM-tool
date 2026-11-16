@@ -10172,6 +10172,20 @@
         "title": "Body_dry_run_partnerships_import",
         "type": "object"
       },
+      "Body_import_press_targets": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_press_targets",
+        "type": "object"
+      },
       "Body_import_rep_sheet": {
         "properties": {
           "file": {
@@ -63061,6 +63075,31 @@
         "title": "PipelineWrite",
         "type": "object"
       },
+      "PitchPieceRef": {
+        "description": "A content piece of kind pitch, shown read-only. Its status and chain belong to Sequences.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "PitchPieceRef",
+        "type": "object"
+      },
       "PlanAeActivity": {
         "properties": {
           "qualified_first_meetings": {
@@ -66786,6 +66825,485 @@
           "meddpicc"
         ],
         "title": "PrepQuestion",
+        "type": "object"
+      },
+      "PressImportResult": {
+        "properties": {
+          "create": {
+            "title": "Create",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "refuse": {
+            "title": "Refuse",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PressImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dry_run",
+          "create",
+          "skip",
+          "refuse",
+          "rows"
+        ],
+        "title": "PressImportResult",
+        "type": "object"
+      },
+      "PressImportRow": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip",
+              "refuse"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "row": {
+            "description": "The row number in the file (the header is row 1).",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "outlet",
+          "action"
+        ],
+        "title": "PressImportRow",
+        "type": "object"
+      },
+      "PressTarget": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "analyst",
+              "journalist",
+              "podcast_host",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "last_contact_set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact Set At"
+          },
+          "last_contact_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who typed the last-contact date in."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "title": "Outlet",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pitch_piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PitchPieceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "to_pitch",
+              "pitched",
+              "replied",
+              "briefing_booked",
+              "covered",
+              "not_now"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "outlet",
+          "kind",
+          "status",
+          "owner",
+          "last_contact_on",
+          "last_contact_set_by",
+          "last_contact_set_at",
+          "notes",
+          "pitch_piece",
+          "archived",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PressTarget",
+        "type": "object"
+      },
+      "PressTargetChange": {
+        "description": "Only the fields sent change. An empty value clears an optional one.",
+        "properties": {
+          "content_piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Piece Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "analyst",
+                  "journalist",
+                  "podcast_host",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlet"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "to_pitch",
+                  "pitched",
+                  "replied",
+                  "briefing_booked",
+                  "covered",
+                  "not_now"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "PressTargetChange",
+        "type": "object"
+      },
+      "PressTargetCreate": {
+        "properties": {
+          "content_piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A content piece of kind pitch (read-only link).",
+            "title": "Content Piece Id"
+          },
+          "kind": {
+            "default": "other",
+            "enum": [
+              "analyst",
+              "journalist",
+              "podcast_host",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_contact_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact On"
+          },
+          "name": {
+            "description": "The person.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outlet": {
+            "description": "The firm or publication.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Outlet",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns the relationship; you, when left out.",
+            "title": "Owner Id"
+          },
+          "status": {
+            "default": "to_pitch",
+            "enum": [
+              "to_pitch",
+              "pitched",
+              "replied",
+              "briefing_booked",
+              "covered",
+              "not_now"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "outlet"
+        ],
+        "title": "PressTargetCreate",
+        "type": "object"
+      },
+      "PressTargetEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "PressTargetEvent",
         "type": "object"
       },
       "Preview": {
@@ -135432,6 +135950,602 @@
         "summary": "Team Week",
         "tags": [
           "plan"
+        ]
+      }
+    },
+    "/api/v2/press-targets": {
+      "get": {
+        "description": "The list by outlet then name. Filter by status, kind, owner, outlet (part of the name) or search name, outlet and notes. Archived rows only with include_archived.",
+        "operationId": "list_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "to_pitch",
+                    "pitched",
+                    "replied",
+                    "briefing_booked",
+                    "covered",
+                    "not_now"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "analyst",
+                    "journalist",
+                    "podcast_host",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outlet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outlet"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PressTarget"
+                  },
+                  "title": "Response List Press Targets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      },
+      "post": {
+        "operationId": "create_press_target",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressTargetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/export": {
+      "get": {
+        "description": "The same list (same filters) as a CSV file that the import can read back.",
+        "operationId": "export_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "to_pitch",
+                    "pitched",
+                    "replied",
+                    "briefing_booked",
+                    "covered",
+                    "not_now"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "analyst",
+                    "journalist",
+                    "podcast_host",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outlet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outlet"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/import": {
+      "post": {
+        "description": "Load a list from CSV (columns: name, outlet, kind, status, owner, last_contact, notes). A DRY RUN unless dry_run=false: it reports each row as create, skip (already on the list) or refuse (with the reason). Only 'create' rows are written; existing rows are never changed.",
+        "operationId": "import_press_targets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_press_targets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Press Targets",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/pitch-pieces": {
+      "get": {
+        "description": "Content pieces of kind pitch, for the optional link on a target. Read only.",
+        "operationId": "list_pitch_pieces",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PitchPieceRef"
+                  },
+                  "title": "Response List Pitch Pieces",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pitch Pieces",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}": {
+      "delete": {
+        "description": "Take a target off the list. It is archived, not deleted: its history stays and it can be restored.",
+        "operationId": "archive_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      },
+      "patch": {
+        "description": "Change a target; any Marketing person may, and each change is a history line. Setting the last contact records who set it. An archived target must be restored first.",
+        "operationId": "change_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressTargetChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Press Target",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}/history": {
+      "get": {
+        "description": "Every change to the target, newest first, with who made it.",
+        "operationId": "press_target_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PressTargetEvent"
+                  },
+                  "title": "Response Press Target History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Target History",
+        "tags": [
+          "press-targets"
+        ]
+      }
+    },
+    "/api/v2/press-targets/{target_id}/restore": {
+      "post": {
+        "description": "Put an archived target back, unless the same name and outlet was added meanwhile.",
+        "operationId": "restore_press_target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressTarget"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Press Target",
+        "tags": [
+          "press-targets"
         ]
       }
     },

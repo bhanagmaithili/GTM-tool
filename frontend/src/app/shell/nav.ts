@@ -1,4 +1,4 @@
-import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2, Library } from "lucide-react";
+import { ScanLine, GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake, MessagesSquare, Sprout, MessageSquareReply, Table2, Library, Newspaper } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -172,6 +172,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Sequences", icon: Repeat, to: "/marketing/sequences" },
       { label: "Community", icon: MessagesSquare, to: "/marketing/community" },
       { label: "Directories", icon: Library, to: "/marketing/directories" },
+      // The analyst and press list (#21): who we pitch, status, owner, last contact. Marketing only; nothing is sent from it.
+      { label: "Press targets", icon: Newspaper, to: "/marketing/press-targets" },
       { label: "Newsletter replies", icon: MessageSquareReply, to: "/marketing/replies" },
       { label: "Tier 1 report", icon: Table2, to: "/marketing/tier1-report" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
