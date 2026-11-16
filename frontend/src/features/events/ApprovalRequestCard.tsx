@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { FinanceApproval } from "@/shared/api/generated/model";
-import { formatDateTime, formatDay } from "@/shared/lib/format";
-import { Badge, Button, Card, CardBody, Input } from "@/shared/ui";
-import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, money, NEEDS_REASON, STATUS_TONES } from "./labels";
+import { formatDay } from "@/shared/lib/format";
+import { Badge, Button, Card, CardBody, Field, Input } from "@/shared/ui";
+import { amountText, useNeedsReason, when } from "./approvalParts";
+import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, NEEDS_REASON, STATUS_TONES } from "./labels";
 
 interface Props {
   approval: FinanceApproval;
@@ -15,11 +16,13 @@ interface Props {
   onComment: (approval: FinanceApproval, text: string) => Promise<void>;
 }
 
-/** One request, with what it is for and who has answered, the answers an approver may give, and a comment box for anyone who can see it. */
+/** One request as a compact card: what kind, which event, the amount, its state, who asked and when, the vendor and who is still needed. The answers an approver may give stay on the card; a comment sits behind one click. */
 export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }: Props) {
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const why = useNeedsReason(approval.id, reason);
+  const say = useNeedsReason(`${approval.id}-comment`, comment);
   const { event } = approval;
   const where = [event.city ?? event.location, event.date_start ? `${formatDay(event.date_start)}${event.date_end && event.date_end !== event.date_start ? ` to ${formatDay(event.date_end)}` : ""}` : null, event.organiser].filter(Boolean).join(" · ");
   const run = async (work: () => Promise<void>, done?: () => void) => {
@@ -31,49 +34,78 @@ export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }
       setBusy(false);
     }
   };
+  const needed = approval.status === "waiting" && approval.still_needed?.length ? approval.still_needed.map((person) => person.name).join(", ") : null;
+  const reasonNeeded = decisionsFor(approval.kind).some((decision) => NEEDS_REASON.has(decision));
   return (
-    <Card data-tour="approval-request">
-      <CardBody className="space-y-2 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          {linkEvent ? <Link to={`/events/${event.id}`} className="font-medium text-fg hover:underline">{event.name}</Link> : <span className="font-medium text-fg">{event.name}</span>}
+    <Card data-tour="approval-request" className="min-w-0">
+      <CardBody className="min-w-0 space-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Badge tone="neutral">{APPROVAL_LABELS[approval.kind] ?? approval.kind}</Badge>
           <Badge tone={STATUS_TONES[approval.status] ?? "neutral"}>{approval.status.replace("_", " ")}</Badge>
-          <Link to={`/approvals/${approval.id}`} className="text-xs text-accent hover:underline">Open the request</Link>
-          <span className="text-fg-muted">{APPROVAL_LABELS[approval.kind] ?? approval.kind}</span>
-          {approval.amount_cents != null ? <span className="font-medium">{money(approval.amount_cents, approval.currency)}</span> : <span className="text-fg-muted">{approval.currency}</span>}
+          <span className={approval.amount_cents != null ? "ml-auto text-base font-semibold" : "ml-auto text-fg-muted"}>{amountText(approval.amount_cents, approval.currency)}</span>
         </div>
-        {where ? <p className="text-xs text-fg-muted">{where}</p> : null}
-        {approval.purpose ? <p><span className="text-fg-muted">For: </span>{approval.purpose}</p> : null}
-        {approval.vendor ? <p><span className="text-fg-muted">Vendor: </span>{approval.vendor}</p> : null}
-        {approval.note ? <p className="whitespace-pre-line text-fg-muted">{approval.note}</p> : null}
-        <p className="text-xs text-fg-muted">Asked by {approval.requested_by?.name ?? "someone"} on {formatDateTime(approval.created_at)}</p>
+        <h2 className="text-base font-medium break-words text-fg">
+          {linkEvent ? <Link to={`/events/${event.id}`} className="hover:underline">{event.name}</Link> : event.name}
+        </h2>
+        {where ? <p className="text-xs break-words text-fg-muted">{where}</p> : null}
+        {approval.purpose ? <p className="break-words"><span className="text-fg-muted">For: </span>{approval.purpose}</p> : null}
+        {approval.vendor ? <p className="break-words"><span className="text-fg-muted">Vendor: </span>{approval.vendor}</p> : null}
+        {approval.note ? <p className="whitespace-pre-line break-words text-fg-muted">{approval.note}</p> : null}
+        <p className="text-xs break-words text-fg-muted">Asked by {approval.requested_by?.name ?? "someone"}, {when(approval.created_at)}</p>
+        {needed ? <p className="text-xs font-medium break-words">Still needed: {needed}</p> : null}
         {approval.documents?.length ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Event files">
+          <ul className="flex min-w-0 flex-col gap-1 text-xs" aria-label="Event files">
             {approval.documents.map((file) => (
-              <li key={file.id}>{file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">{file.filename}<ExternalLink className="size-3" /></a> : file.filename}</li>
+              <li key={file.id} className="min-w-0 break-all">{file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 text-accent hover:underline">{file.filename}<ExternalLink className="mt-0.5 size-3 shrink-0" /></a> : file.filename}</li>
             ))}
           </ul>
         ) : null}
-        {approval.decisions?.map((decision, index) => (
-          <p key={index} className="text-xs text-fg-muted">
-            {decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}
-            {decision.reason ? `. ${decision.reason}` : ""} <span className="text-fg-subtle">({formatDateTime(decision.decided_at)})</span>
-          </p>
-        ))}
-        {approval.status === "waiting" && approval.still_needed?.length ? <p className="text-xs text-fg-muted">Still needed: {approval.still_needed.map((person) => person.name).join(", ")}</p> : null}
-        {approval.can_decide ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Input aria-label="Reason" placeholder="Reason (needed to reject, ask or change)" value={reason} onChange={(event) => setReason(event.target.value)} className="max-w-xs" />
-            {decisionsFor(approval.kind).map((decision) => (
-              <Button key={decision} size="sm" variant={decision === "approve" || decision === "go" ? "primary" : "ghost"} disabled={busy || (NEEDS_REASON.has(decision) && !reason.trim())} onClick={() => run(() => onDecide(approval, decision, reason.trim() || null), () => setReason(""))}>
-                {DECISION_LABELS[decision]}
-              </Button>
+        {approval.decisions?.length ? (
+          <ul className="space-y-0.5" aria-label="Answers so far">
+            {approval.decisions.map((decision, index) => (
+              <li key={index} className="text-xs break-words text-fg-muted">
+                {decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}
+                {decision.reason ? `. ${decision.reason}` : ""} <span className="text-fg-subtle">({when(decision.decided_at)})</span>
+              </li>
             ))}
+          </ul>
+        ) : null}
+        {approval.can_decide ? (
+          <div className="space-y-2 border-t border-line-subtle pt-2">
+            <Field label="Reason" hint={reasonNeeded ? "Optional when you approve or say Go. Needed to reject, ask for more information or go with changes." : undefined}>
+              <Input ref={why.box as never} placeholder="Why, in a few words" value={reason} onChange={(event) => { setReason(event.target.value); why.clear(); }} />
+            </Field>
+            <div className="flex flex-wrap items-start gap-2">
+              {decisionsFor(approval.kind).map((decision) => {
+                const required = NEEDS_REASON.has(decision);
+                const send = () => run(() => onDecide(approval, decision, reason.trim() || null), () => setReason(""));
+                return (
+                  <div key={decision} className="flex flex-col gap-1">
+                    <Button size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} disabled={busy} className="h-auto min-h-7 whitespace-normal py-1" {...why.aria(decision, required)} onClick={required ? why.guard(decision, send) : send}>
+                      {DECISION_LABELS[decision]}
+                    </Button>
+                    {why.hint(decision)}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Comment" placeholder="Write a comment" value={comment} onChange={(event) => setComment(event.target.value)} className="max-w-md" />
-          <Button size="sm" variant="ghost" disabled={busy || !comment.trim()} onClick={() => run(() => onComment(approval, comment.trim()), () => setComment(""))}>Comment</Button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-subtle pt-2">
+          <Link to={`/approvals/${approval.id}`} className="text-sm font-medium text-accent hover:underline">Open the request</Link>
         </div>
+        <details className="group">
+          <summary className="cursor-pointer text-xs text-accent hover:underline">Comment on this request</summary>
+          <div className="mt-2 space-y-2">
+            <Field label="Comment" hint="A comment is not a yes or a no.">
+              <Input ref={say.box as never} placeholder="Write a comment" value={comment} onChange={(event) => { setComment(event.target.value); say.clear(); }} />
+            </Field>
+            <div className="flex flex-col gap-1">
+              <Button size="sm" variant="secondary" disabled={busy} {...say.aria("comment", true)} onClick={say.guard("comment", () => run(() => onComment(approval, comment.trim()), () => setComment("")))}>Comment</Button>
+              {say.hint("comment")}
+            </div>
+          </div>
+        </details>
       </CardBody>
     </Card>
   );

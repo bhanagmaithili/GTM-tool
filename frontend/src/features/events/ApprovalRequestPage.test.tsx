@@ -13,10 +13,12 @@ const state = vi.hoisted(() => ({
   edit: vi.fn(),
   decide: vi.fn(),
   invalidate: vi.fn(),
+  error: false,
+  refetch: vi.fn(),
 }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: state.invalidate }) }));
 vi.mock("@/shared/api/generated/events/events", () => ({
-  useApprovalRequestDetail: () => ({ data: state.data, isLoading: false, error: null }),
+  useApprovalRequestDetail: () => ({ data: state.error ? undefined : state.data, isLoading: false, error: state.error ? new Error("x") : null, refetch: state.refetch }),
   getApprovalRequestDetailQueryKey: (id: string) => [`/api/v2/events/approvals/${id}`],
   addApprovalNote: state.note,
   linkApprovalDocument: state.link,
@@ -46,6 +48,7 @@ const open = () => render(<MemoryRouter initialEntries={["/approvals/a1"]}><Rout
 beforeEach(() => {
   for (const mock of [state.note, state.link, state.edit, state.decide, state.invalidate]) mock.mockReset().mockResolvedValue({});
   state.role = "marketing";
+  state.error = false;
   state.me = { role: "marketing", is_admin: false, capabilities: ["manage_events"] };
   state.data = request();
 });
@@ -57,8 +60,8 @@ describe("Approval request page", () => {
     expect(screen.getByText("$33,500")).toBeInTheDocument();
     expect(screen.getByText("Sponsorship package", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/Example Organiser/, { selector: "p" })).toHaveTextContent("the event's organiser");
-    expect(screen.getByText(/Asked by Abhinav on/)).toBeInTheDocument();
-    expect(screen.getByText("Still needed: Rakesh")).toBeInTheDocument();
+    expect(screen.getByText(/Asked by Abhinav, /)).toBeInTheDocument();
+    expect(screen.getByText("Waiting for Rakesh")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Quote\.pdf/ })).toHaveAttribute("href", "https://drive.google.com/file/d/abc/view");
   });
 
@@ -67,16 +70,19 @@ describe("Approval request page", () => {
     const items = screen.getAllByRole("listitem").filter((item) => item.closest("ol"));
     expect(items).toHaveLength(4);
     expect(items[1]).toHaveTextContent("Abhinav");
-    expect(items[1]).toHaveTextContent("Note: Quote attached");
+    expect(items[1]).toHaveTextContent("Note");
+    expect(items[1]).toHaveTextContent("Quote attached");
     expect(items[2]).toHaveTextContent("Satish");
-    expect(items[2]).toHaveTextContent("Approve. Within budget");
-    expect(items[3]).toHaveTextContent("Email queued: Approval needed: Example Summit, 33,500 USD");
+    expect(items[2]).toHaveTextContent("Approve");
+    expect(items[2]).toHaveTextContent("Within budget");
+    expect(items[3]).toHaveTextContent("Email queued");
+    expect(items[3]).toHaveTextContent("Approval needed: Example Summit, 33,500 USD");
   });
 
   it("adds a note without answering", async () => {
     open();
-    const button = screen.getByRole("button", { name: "Add a note" });
-    expect(button).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Post note" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Add a note"), { target: { value: " Which vendor? " } });
     fireEvent.click(button);
     await waitFor(() => expect(state.note).toHaveBeenCalledWith("a1", { text: "Which vendor?" }));
@@ -100,13 +106,13 @@ describe("Approval request page", () => {
     expect(screen.queryByRole("button", { name: "Edit the request" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Example Summit" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a note" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Post note" })).toBeInTheDocument();
   });
 
   it("answers with the finance-safe endpoint: Go needs no reason, a no does", async () => {
     state.data = request({ can_decide: true });
     open();
-    expect(screen.getByRole("button", { name: "No go" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "No go" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
     await waitFor(() => expect(state.decide).toHaveBeenCalledWith("a1", { decision: "go", reason: null }));
   });
@@ -125,5 +131,125 @@ describe("Approval request page", () => {
     state.me = { role: "ae", is_admin: false, capabilities: [] };
     open();
     expect(screen.queryByText("Example Summit")).toBeNull();
+  });
+});
+
+const many = () => Array.from({ length: 14 }, (_, index) => ({ id: `h${index}`, kind: index % 3 === 0 ? "note" : "comment", text: `Entry number ${index + 1}`, by: index === 5 ? null : { id: "u1", name: "Abhinav" }, at: `2026-11-10T${String(8 + (index % 10)).padStart(2, "0")}:00:00Z` }));
+
+describe("Approval request page layout", () => {
+  it("puts the answer bar before the history and says what it waits for", () => {
+    state.data = request({ can_decide: true });
+    open();
+    const bar = document.querySelector("[data-tour='approval-request-decide']") as HTMLElement;
+    const history = document.getElementById("approval-history") as HTMLElement;
+    expect(bar.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar).toHaveTextContent("Waiting for Rakesh");
+    expect(screen.getByRole("button", { name: "Go" })).toBeEnabled();
+    expect(screen.getByLabelText("Reason")).toBeInTheDocument();
+  });
+
+  it("shows people who cannot answer who it is waiting for, with no answer buttons", () => {
+    state.data = request({ still_needed: [{ id: "u2", name: "Rakesh" }, { id: "u4", name: "Satish" }] });
+    open();
+    expect(screen.getByText("Waiting for Rakesh, Satish")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "No go" })).toBeNull();
+  });
+
+  it("has a jump bar naming every section, and sections that fold but keep heading and count", () => {
+    open();
+    const bar = screen.getByRole("navigation", { name: "Sections of this request" });
+    for (const name of ["Details", "Documents", "History", "Notes"]) expect(bar).toHaveTextContent(name);
+    const documents = screen.getByRole("button", { name: /Documents/ });
+    expect(documents).toHaveTextContent("1 document");
+    expect(documents).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(documents);
+    expect(documents).toHaveAttribute("aria-expanded", "false");
+    expect(documents).toHaveTextContent("Documents");
+    expect(documents).toHaveTextContent("1 document");
+    expect(document.getElementById("approval-documents-body")).toHaveAttribute("hidden");
+  });
+
+  it("folds a long history, shows the latest five with kind badges and who, and opens all on request", () => {
+    state.data = request({ history: many() });
+    open();
+    const history = screen.getByRole("button", { name: /History/ });
+    expect(history).toHaveTextContent("14 entries");
+    expect(history).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(history);
+    const items = screen.getAllByRole("listitem").filter((item) => item.closest("ol"));
+    expect(items).toHaveLength(5);
+    expect(items[4]).toHaveTextContent("Entry number 14");
+    fireEvent.click(screen.getByRole("button", { name: "Show all 14 entries" }));
+    const all = screen.getAllByRole("listitem").filter((item) => item.closest("ol"));
+    expect(all).toHaveLength(14);
+    expect(all[5]).toHaveTextContent("System");
+    expect(all[0]).toHaveTextContent("Note");
+    expect(all[1]).toHaveTextContent("Comment");
+  });
+
+  it("writes dates as people read them, with a zone, never the raw timestamp", () => {
+    open();
+    expect(document.body.textContent).not.toMatch(/2026-11-1\dT/);
+    expect(screen.getByText(/Asked by Abhinav, .* ago \(.*\d.*\)/)).toBeInTheDocument();
+  });
+
+  it("labels every field of the edit form, uses one column and a purpose box, and never fixed widths", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the request" }));
+    for (const label of ["Amount", "Currency", "Vendor", "Purpose", "Document to link", "Add a note"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
+    expect(screen.getByLabelText("Purpose").tagName).toBe("TEXTAREA");
+    expect(screen.getByLabelText("Currency")).toHaveValue("USD");
+    expect(document.body.innerHTML).not.toMatch(/\bw-(20|28|64|72)\b/);
+  });
+
+  it("keeps an unusual currency selectable instead of showing a blank", () => {
+    state.data = request({ currency: "CHF" });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the request" }));
+    expect(screen.getByLabelText("Currency")).toHaveValue("CHF");
+  });
+
+  it("wraps long file names and says No amount instead of a bare currency", () => {
+    state.data = request({ amount_cents: null, linked_documents: [{ id: "d1", kind: "quote", filename: "y".repeat(150) + ".pdf", url: "https://example.test/f", created_at: "2026-11-09T10:00:00Z", archived: false }] });
+    open();
+    expect(screen.getByText("No amount")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /y{20}/ }).closest("li")?.className).toContain("break-all");
+  });
+
+  it("has a back link above the title", () => {
+    expect(open().container.querySelector("header a[href='/approvals']")).not.toBeNull();
+  });
+
+  it("offers Try again when the request does not load", () => {
+    state.error = true;
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetch).toHaveBeenCalled();
+  });
+});
+
+describe("Approval request page: buttons that need a reason", () => {
+  it("keeps them solid; an empty click sends nothing, focuses the box and says why, typing clears it", async () => {
+    state.data = request({ can_decide: true });
+    open();
+    const no = screen.getByRole("button", { name: "No go" });
+    expect(no).not.toBeDisabled();
+    fireEvent.click(no);
+    expect(state.decide).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a reason to use this");
+    expect(no).toHaveAttribute("aria-describedby", screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(screen.getByLabelText("Reason"));
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Too dear" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(no);
+    await waitFor(() => expect(state.decide).toHaveBeenCalledWith("a1", { decision: "no_go", reason: "Too dear" }));
+  });
+
+  it("does the same for a note", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Post note" }));
+    expect(state.note).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a reason to use this");
   });
 });

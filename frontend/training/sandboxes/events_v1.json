@@ -60,6 +60,62 @@
               "archived": false
             }
           ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000502",
+          "kind": "expense",
+          "status": "waiting",
+          "amount_cents": null,
+          "currency": "USD",
+          "purpose": "Banner printing for the booth, long description that wraps onto a second line on a phone",
+          "note": null,
+          "created_at": "2026-11-10T10:00:00Z",
+          "decided_at": null,
+          "outcome": null,
+          "event": {
+            "id": "12000000-0000-4000-8000-000000000301",
+            "name": "Example Summit",
+            "date_start": "2026-12-01",
+            "date_end": "2026-12-03",
+            "organiser": "Example Organiser",
+            "city": "London",
+            "location": "London, UK"
+          },
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000601",
+            "name": "Ada"
+          },
+          "still_needed": [
+            {
+              "id": "12000000-0000-4000-8000-000000000602",
+              "name": "Sam"
+            }
+          ],
+          "can_decide": false,
+          "decisions": [
+            {
+              "step": 0,
+              "decision": "approve",
+              "reason": "Within budget",
+              "decided_by": {
+                "id": "12000000-0000-4000-8000-000000000603",
+                "name": "Cy"
+              },
+              "decided_at": "2026-11-11T09:30:00Z"
+            }
+          ],
+          "documents": [
+            {
+              "id": "12000000-0000-4000-8000-000000000701",
+              "kind": "quote",
+              "filename": "Quote.pdf",
+              "url": "https://drive.google.com/file/d/example/view",
+              "uploaded_by_name": "Ada",
+              "created_at": "2026-11-09T10:00:00Z",
+              "archived": false
+            }
+          ],
+          "vendor": "Print Shop Ltd"
         }
       ],
       "waiting": 1,
@@ -851,6 +907,16 @@
             "name": "Cy"
           },
           "at": "2026-11-11T09:30:00Z"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000801",
+          "kind": "note",
+          "text": "Quote attached",
+          "by": {
+            "id": "12000000-0000-4000-8000-000000000601",
+            "name": "Ada"
+          },
+          "at": "2026-11-10T11:00:00Z"
         }
       ],
       "can_note": true,
