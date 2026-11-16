@@ -41,7 +41,7 @@ async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> Even
 
 
 def _config_view(stored: dict) -> EventConfig:
-    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"], approval_email_enabled=bool(stored["approval_email_enabled"]), approval_email_cc=[uuid.UUID(str(u)) for u in stored["approval_email_cc"]], approval_email_reply_capture_enabled=bool(stored["approval_email_reply_capture_enabled"]), lead_end_statuses=config.lead_end_statuses(stored))
+    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"], approval_email_enabled=bool(stored["approval_email_enabled"]), approval_email_cc=[uuid.UUID(str(u)) for u in stored["approval_email_cc"]], approval_email_reply_capture_enabled=bool(stored["approval_email_reply_capture_enabled"]), lead_end_statuses=config.lead_end_statuses(stored), post_review_reviewers=[uuid.UUID(str(u)) for u in stored.get("post_review_reviewers", [])])
 
 
 @router.get("/config", response_model=EventConfig)
@@ -61,7 +61,7 @@ async def save_event_config(body: EventConfigChange, session: DbSession, actor: 
     if not actor.can("manage_sourcing"):
         raise Forbidden("Setting up events isn't part of your role.")
     chain = {kind: [step.model_dump(exclude_none=True) for step in steps] for kind, steps in body.approval_chain.items()} if body.approval_chain is not None else None
-    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), lead_end_statuses=body.lead_end_statuses, approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc, approval_email_reply_capture_enabled=body.approval_email_reply_capture_enabled))
+    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), lead_end_statuses=body.lead_end_statuses, approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc, approval_email_reply_capture_enabled=body.approval_email_reply_capture_enabled, post_review_reviewers=body.post_review_reviewers))
 
 
 @router.get("/escalation", response_model=EscalationView)

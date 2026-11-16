@@ -44,6 +44,16 @@ async def previous_of(session: AsyncSession, event: EventRecord) -> EventRecord 
     return await session.scalar(select(EventRecord).where(func.lower(EventRecord.name) == event.name.lower(), EventRecord.id != event.id, EventRecord.date_start < event.date_start).order_by(EventRecord.date_start.desc()).limit(1))
 
 
+def _own(run: StudioRunRecord) -> bool:
+    """A post-event review (E49-1) reviews the event itself, not its earlier edition."""
+    return bool((run.request or {}).get("self_review"))
+
+
+async def queue_own(session: AsyncSession, event: EventRecord, now: datetime) -> StudioRunRecord:
+    """Ask for the review of this event itself, as the scheduled post-event review does. 409 while the slot is off. The caller commits."""
+    return await fit.queue(session, event, SLOT, now, started_by=None, extra={"self_review": True})
+
+
 async def queue(session: AsyncSession, event: EventRecord, now: datetime, *, started_by: uuid.UUID | None) -> StudioRunRecord:
     """Ask for the review. 409 while the slot is off; 422 when there is no earlier edition. The caller commits."""
     if await previous_of(session, event) is None:
@@ -59,7 +69,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     current = await session.get(EventRecord, _event_id(run))
     if current is None:
         raise StudioError("That event was deleted before its review started.")
-    earlier = await previous_of(session, current)
+    earlier = current if _own(run) else await previous_of(session, current)
     if earlier is None:
         raise StudioError(NONE_EARLIER)
     goals = await results_goals.read(session, earlier.id)
@@ -69,7 +79,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     ranked = sorted(rows, key=lambda r: order.get(r.rating or "", 3))
     sent = [{"lead_id": str(r.lead_id), "company_id": str(r.account_id) if r.account_id else None, "rating": r.rating, "outcome": r.outcome, "end_status": r.end_status, "deal_id": str(r.deal_id) if r.deal_id else None} for r in ranked[:MAX_LEADS]]
     data = {
-        "event": _brief(earlier), "previous_of": _brief(current),
+        "event": _brief(earlier), "previous_of": None if _own(run) else _brief(current), "post_event": _own(run),
         "goals": {"meetings_target": goals.meetings, "demos_target": goals.demos, "pipeline_target": str(goals.pipeline_amount) if goals.pipeline_amount is not None else None, "pipeline_currency": goals.pipeline_currency,
                   "cost_target": str(goals.cost_target) if goals.cost_target is not None else None, "cost_currency": goals.cost_currency},
         "actuals": actuals.model_dump(mode="json"), "by_group": [g.model_dump(mode="json") for g in groups], "unmatched_scans": unmatched.count, "funnel": await results_review_data.funnel(session, ranked), "logistics_cost": await results_review_data.logistics_cost(session, earlier), "leads": sent, "truncated_by_crm": len(rows) > MAX_LEADS,
@@ -84,7 +94,13 @@ def _texts(value: Any) -> list[str]:
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """Keep the answer as a draft review on the event, once. Nothing else changes."""
-    if output and run.ingested_at is None:
+    if output and run.ingested_at is None and _own(run):
+        from gtm.modules.events import post_review
+
+        await post_review.keep_draft(session, _event_id(run), run, output, now)  # a post-event review is kept apart from the next edition's "last edition's lessons"
+        run.ingested_at = now
+        run.counts = {**(run.counts or {}), "reviewed": 1, "partial": partial}
+    elif output and run.ingested_at is None:
         event_id = _event_id(run)
         current = await session.get(EventRecord, event_id)
         if current is not None:
@@ -93,7 +109,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
             if row is None:
                 row = EventReviewRecord(id=uuid.uuid4(), event_id=event_id, workspace=ws)
                 session.add(row)
-            earlier = await previous_of(session, current)
+            earlier = current if _own(run) else await previous_of(session, current)
             say = output.get("recommendation")
             row.reviewed_event_id = earlier.id if earlier else None
             row.summary = str(output.get("summary") or "")[:4000] or None

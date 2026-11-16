@@ -41,3 +41,29 @@ export function useConvertLead(eventId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [BASE, eventId] }),
   });
 }
+
+export interface FollowupRating { rating: "hot" | "warm" | "cold"; sequence_id: string; sequence_name?: string | null; started_at?: string | null; people_enrolled: number; people_left_out: number }
+export interface Followup { can_edit: boolean; ratings: FollowupRating[] }
+export interface FollowupStarted { ratings: { rating: string; sequence_id: string; leads: number; enrolled: number; queued: number }[]; left_out: { name: string; reason: string }[] }
+
+/** The reviewed sequence named for each lead rating (E49-2). */
+export function useFollowup(eventId: string) {
+  return useQuery({ queryKey: [BASE, eventId, "followup"], queryFn: () => apiFetch<Followup>(`${BASE}/${eventId}/followup`) });
+}
+
+export function useSaveFollowup(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { hot: string | null; warm: string | null; cold: string | null }) => apiFetch<Followup>(`${BASE}/${eventId}/followup`, { method: "PUT", ...json(body) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [BASE, eventId, "followup"] }),
+  });
+}
+
+/** Enrol the open leads by rating. Nothing is sent: every email waits for a person in Review and send. */
+export function useStartFollowup(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<FollowupStarted>(`${BASE}/${eventId}/followup/start`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [BASE, eventId, "followup"] }),
+  });
+}

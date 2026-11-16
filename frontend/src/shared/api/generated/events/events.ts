@@ -60,6 +60,9 @@ import type {
   FinanceApproval,
   FinanceApprovals,
   FinanceComment,
+  Followup,
+  FollowupChange,
+  FollowupStarted,
   GoalsChange,
   HTTPValidationError,
   ItemComment,
@@ -70,6 +73,8 @@ import type {
   MyEventDeliverablesParams,
   Participant,
   PayableView,
+  PostReview,
+  PostReviewDecide,
   SlotRunStarted,
   SlotStatus,
   SpendLineChange,
@@ -3621,6 +3626,250 @@ export const useRestoreEventDocument = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Event Followup
+ */
+export const getEventFollowupUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/followup`
+}
+
+export const eventFollowup = async (eventId: string, options?: RequestInit): Promise<Followup> => {
+  
+  return apiFetch<Followup>(getEventFollowupUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventFollowupQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/followup`
+    ] as const;
+    }
+
+    
+export const getEventFollowupQueryOptions = <TData = Awaited<ReturnType<typeof eventFollowup>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventFollowupQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventFollowup>>> = ({ signal }) => eventFollowup(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventFollowupQueryResult = NonNullable<Awaited<ReturnType<typeof eventFollowup>>>
+export type EventFollowupQueryError = HTTPValidationError
+
+
+export function useEventFollowup<TData = Awaited<ReturnType<typeof eventFollowup>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventFollowup>>,
+          TError,
+          Awaited<ReturnType<typeof eventFollowup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventFollowup<TData = Awaited<ReturnType<typeof eventFollowup>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventFollowup>>,
+          TError,
+          Awaited<ReturnType<typeof eventFollowup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventFollowup<TData = Awaited<ReturnType<typeof eventFollowup>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Followup
+ */
+
+export function useEventFollowup<TData = Awaited<ReturnType<typeof eventFollowup>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventFollowup>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventFollowupQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Name the reviewed sequence for each rating (a rating left out is cleared). A sequence that is not reviewed is refused.
+ * @summary Event Followup Save
+ */
+export const getEventFollowupSaveUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/followup`
+}
+
+export const eventFollowupSave = async (eventId: string,
+    followupChange: FollowupChange, options?: RequestInit): Promise<Followup> => {
+  
+  return apiFetch<Followup>(getEventFollowupSaveUrl(eventId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      followupChange,)
+  }
+);}
+
+
+
+
+export const getEventFollowupSaveMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventFollowupSave>>, TError,{eventId: string;data: FollowupChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eventFollowupSave>>, TError,{eventId: string;data: FollowupChange}, TContext> => {
+
+const mutationKey = ['eventFollowupSave'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eventFollowupSave>>, {eventId: string;data: FollowupChange}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  eventFollowupSave(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EventFollowupSaveMutationResult = NonNullable<Awaited<ReturnType<typeof eventFollowupSave>>>
+    export type EventFollowupSaveMutationBody = FollowupChange
+    export type EventFollowupSaveMutationError = HTTPValidationError
+
+    /**
+ * @summary Event Followup Save
+ */
+export const useEventFollowupSave = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventFollowupSave>>, TError,{eventId: string;data: FollowupChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eventFollowupSave>>,
+        TError,
+        {eventId: string;data: FollowupChange},
+        TContext
+      > => {
+
+      const mutationOptions = getEventFollowupSaveMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Enrol the event's open leads by rating. Nothing is sent: every email step waits for a person's approval in Review and send.
+ * @summary Event Followup Start
+ */
+export const getEventFollowupStartUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/followup/start`
+}
+
+export const eventFollowupStart = async (eventId: string, options?: RequestInit): Promise<FollowupStarted> => {
+  
+  return apiFetch<FollowupStarted>(getEventFollowupStartUrl(eventId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getEventFollowupStartMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventFollowupStart>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eventFollowupStart>>, TError,{eventId: string}, TContext> => {
+
+const mutationKey = ['eventFollowupStart'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eventFollowupStart>>, {eventId: string}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  eventFollowupStart(eventId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EventFollowupStartMutationResult = NonNullable<Awaited<ReturnType<typeof eventFollowupStart>>>
+    
+    export type EventFollowupStartMutationError = HTTPValidationError
+
+    /**
+ * @summary Event Followup Start
+ */
+export const useEventFollowupStart = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventFollowupStart>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eventFollowupStart>>,
+        TError,
+        {eventId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getEventFollowupStartMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Set the event's goals to exactly what is sent (an empty field clears that goal). The edit is written to the goals' history.
  * @summary Set Event Goals
  */
@@ -3895,6 +4144,179 @@ export function useListEventPayables<TData = Awaited<ReturnType<typeof listEvent
 
 
 /**
+ * @summary Event Post Review
+ */
+export const getEventPostReviewUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/post-review`
+}
+
+export const eventPostReview = async (eventId: string, options?: RequestInit): Promise<PostReview> => {
+  
+  return apiFetch<PostReview>(getEventPostReviewUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventPostReviewQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/post-review`
+    ] as const;
+    }
+
+    
+export const getEventPostReviewQueryOptions = <TData = Awaited<ReturnType<typeof eventPostReview>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventPostReviewQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventPostReview>>> = ({ signal }) => eventPostReview(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventPostReviewQueryResult = NonNullable<Awaited<ReturnType<typeof eventPostReview>>>
+export type EventPostReviewQueryError = HTTPValidationError
+
+
+export function useEventPostReview<TData = Awaited<ReturnType<typeof eventPostReview>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventPostReview>>,
+          TError,
+          Awaited<ReturnType<typeof eventPostReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventPostReview<TData = Awaited<ReturnType<typeof eventPostReview>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventPostReview>>,
+          TError,
+          Awaited<ReturnType<typeof eventPostReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventPostReview<TData = Awaited<ReturnType<typeof eventPostReview>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Post Review
+ */
+
+export function useEventPostReview<TData = Awaited<ReturnType<typeof eventPostReview>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventPostReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventPostReviewQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save the repeat, drop or change decision on the event (who and when). Anyone who manages events may; nothing else changes because of it.
+ * @summary Event Post Review Decide
+ */
+export const getEventPostReviewDecideUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/post-review/decision`
+}
+
+export const eventPostReviewDecide = async (eventId: string,
+    postReviewDecide: PostReviewDecide, options?: RequestInit): Promise<PostReview> => {
+  
+  return apiFetch<PostReview>(getEventPostReviewDecideUrl(eventId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      postReviewDecide,)
+  }
+);}
+
+
+
+
+export const getEventPostReviewDecideMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventPostReviewDecide>>, TError,{eventId: string;data: PostReviewDecide}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eventPostReviewDecide>>, TError,{eventId: string;data: PostReviewDecide}, TContext> => {
+
+const mutationKey = ['eventPostReviewDecide'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eventPostReviewDecide>>, {eventId: string;data: PostReviewDecide}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  eventPostReviewDecide(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EventPostReviewDecideMutationResult = NonNullable<Awaited<ReturnType<typeof eventPostReviewDecide>>>
+    export type EventPostReviewDecideMutationBody = PostReviewDecide
+    export type EventPostReviewDecideMutationError = HTTPValidationError
+
+    /**
+ * @summary Event Post Review Decide
+ */
+export const useEventPostReviewDecide = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventPostReviewDecide>>, TError,{eventId: string;data: PostReviewDecide}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eventPostReviewDecide>>,
+        TError,
+        {eventId: string;data: PostReviewDecide},
+        TContext
+      > => {
+
+      const mutationOptions = getEventPostReviewDecideMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Goals beside what actually happened, worked out now from meetings, leads, deals and spend. Read only; money per currency, never converted.
  * @summary Event Results
  */

@@ -158,6 +158,7 @@ class EventConfig(BaseModel):
     approval_email_reply_capture_enabled: bool = False
     # How an event lead can end (Events E3). "converted to deal" is always first and is set only by Convert to deal.
     lead_end_statuses: list[str] = ["converted to deal", "not interested", "no response", "closed"]
+    post_review_reviewers: list[uuid.UUID] = []  # who is asked to read a post-event review (E49-1); empty until an admin names them
 
 
 class EventConfigChange(BaseModel):
@@ -168,6 +169,7 @@ class EventConfigChange(BaseModel):
     approval_email_cc: list[uuid.UUID] | None = None
     approval_email_reply_capture_enabled: bool | None = None
     lead_end_statuses: list[str] | None = None
+    post_review_reviewers: list[uuid.UUID] | None = None
 
 
 class StatusMove(BaseModel):

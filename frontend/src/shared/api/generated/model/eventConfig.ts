@@ -14,5 +14,6 @@ export interface EventConfig {
   approval_email_reply_capture_enabled?: boolean;
   approval_mode?: EventConfigApprovalMode;
   lead_end_statuses?: string[];
+  post_review_reviewers?: string[];
   tasks_enabled?: boolean;
 }

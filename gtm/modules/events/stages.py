@@ -48,6 +48,14 @@ async def move(session: AsyncSession, event: EventRecord, to_status: str, actor_
     event.status, event.updated_at = to_status, now
     session.add(EventStatusHistoryRecord(id=uuid.uuid4(), event_id=event.id, from_status=current, to_status=to_status, changed_by_id=actor_id, changed_at=now, reason=(reason or "").strip() or None, source="user", workspace=event.workspace))
     await session.flush()
+    if to_status == v.STATUSES[-1] and forward == 1:  # Done: the post-event review is scheduled for five days on (E49-1)
+        from gtm.modules.events import post_review
+
+        try:
+            async with session.begin_nested():
+                await post_review.schedule(session, event, now)
+        except Exception:  # scheduling a review never stops an event being finished
+            logger.warning("post-event review not scheduled for %s", event.id, exc_info=True)
     if to_status == v.CONFIRMED and forward == 1:
         try:
             async with session.begin_nested():

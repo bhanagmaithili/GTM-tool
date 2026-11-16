@@ -40,7 +40,7 @@ def lead_end_statuses(config: dict[str, Any]) -> list[str]:
     return [v.CONVERTED, *out]
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None) -> dict[str, Any]:
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None, post_review_reviewers: list[uuid.UUID] | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -79,6 +79,11 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
         stored["approval_email_enabled"] = approval_email_enabled
     if approval_email_reply_capture_enabled is not None:
         stored["approval_email_reply_capture_enabled"] = approval_email_reply_capture_enabled
+    if post_review_reviewers is not None:
+        found_reviewers = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(post_review_reviewers), UserRecord.is_active.is_(True)))).all()) if post_review_reviewers else set()
+        if len(found_reviewers) != len(set(post_review_reviewers)):
+            raise Unprocessable("Everyone who reads a post-event review must be an active teammate.")
+        stored["post_review_reviewers"] = [str(u) for u in dict.fromkeys(post_review_reviewers)]
     if approval_email_cc is not None:
         found = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(approval_email_cc), UserRecord.is_active.is_(True)))).all()) if approval_email_cc else set()
         if len(found) != len(set(approval_email_cc)):

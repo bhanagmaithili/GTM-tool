@@ -38,7 +38,7 @@ ACTIVITY_KINDS = ("note", "comment", "document", "change", "decision", "ask", "e
 # How an event lead can end (Events E3). The list is admin-editable (``lead_end_statuses`` in the events settings); this is its default. CONVERTED is always in the list: only "Convert to deal" sets it.
 CONVERTED = "converted to deal"
 LEAD_END_STATUSES = (CONVERTED, "not interested", "no response", "closed")
-SETTINGS_DEFAULTS: dict[str, Any] = {"lead_end_statuses": list(LEAD_END_STATUSES), "approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False}
+SETTINGS_DEFAULTS: dict[str, Any] = {"lead_end_statuses": list(LEAD_END_STATUSES), "approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False, "post_review_reviewers": []}
 
 
 def rank(status: str) -> int:
