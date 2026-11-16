@@ -16,8 +16,9 @@ class HistoryItem(BaseModel):
     """One line of the history. ``decision`` is the word when ``kind`` is "decision" (approve, reject, go, ...)."""
 
     id: uuid.UUID
-    kind: Literal["ask", "note", "comment", "document", "change", "decision", "email"]
+    kind: Literal["ask", "note", "comment", "document", "change", "decision", "email", "email_reply"]
     text: str | None = None
+    hint: str | None = None  # an emailed reply that reads like a decision: it is only a note
     decision: str | None = None
     by: PersonRef | None = None
     at: UtcDatetime
@@ -82,3 +83,24 @@ class EmailTestResult(BaseModel):
     queued: int
     sent_to: str
     detail: str
+
+
+class EmailReplyTest(BaseModel):
+    """A pasted sample reply for the admin's check. ``text`` may include the quoted approval email (its [Approval #...] reference); ``subject`` may carry it instead."""
+
+    text: str = Field(max_length=20000)
+    from_email: str = Field(max_length=320)
+    subject: str = Field(default="", max_length=500)
+
+
+class EmailReplyTestResult(BaseModel):
+    """What would be captured, and why or why not. Nothing was read from a mailbox and nothing was written."""
+
+    outcome: str  # captured | no_token | no_request | not_allowed | empty
+    detail: str
+    approval_id: uuid.UUID | None = None
+    from_name: str | None = None
+    cleaned_text: str = ""
+    hint: str | None = None
+    switch_on: bool  # whether the tick would capture a real reply right now (both switches on)
+    history_line: str | None = None

@@ -6,6 +6,7 @@
  */
 import type { HistoryItemBy } from './historyItemBy';
 import type { HistoryItemDecision } from './historyItemDecision';
+import type { HistoryItemHint } from './historyItemHint';
 import type { HistoryItemKind } from './historyItemKind';
 import type { HistoryItemText } from './historyItemText';
 
@@ -16,6 +17,7 @@ export interface HistoryItem {
   at: string;
   by?: HistoryItemBy;
   decision?: HistoryItemDecision;
+  hint?: HistoryItemHint;
   id: string;
   kind: HistoryItemKind;
   text?: HistoryItemText;

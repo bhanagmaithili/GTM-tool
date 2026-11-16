@@ -1,0 +1,46 @@
+{
+  "id": "events-approval-replies",
+  "title": "Email replies on an approval request",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approval-replies"
+  ],
+  "release": "v5.57-evreplies",
+  "version": "v5.57-evreplies",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/approvals/12000000-0000-4000-8000-000000000501"
+  ],
+  "summary": "When an admin switches it on in Settings, a reply to an approval email can be added to the request as a note, shown in its history as Note by email from the person's name. A reply never approves or rejects anything. It is off until an admin switches it on. Nothing is sent.",
+  "learned": [
+    "Reading a note that came by email",
+    "Knowing a reply is never a decision",
+    "Knowing who an emailed reply is kept from"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/approvals/12000000-0000-4000-8000-000000000501",
+      "target": "approval-request-history",
+      "text": "Once an admin has switched it on, a reply to an approval email shows here in the one history as Note by email from the person's name, with the time. Only the new text is kept: the quoted email and the signature are left out.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "approval-request-history",
+      "text": "A reply is only ever a note. If it starts like an answer (yes, approve, no, reject, ok) the line says: This reply is not a decision. Approve or reject in the CRM. Approving is only done with the buttons on this page.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "approval-request-history",
+      "text": "Only replies from the approvers on the request, the person who asked and people copied on the emails are kept. Anyone else's reply is ignored. It is off until an admin switches it on in Settings, Event approvals, and it only works while approval emails are on too.",
+      "action": "next"
+    }
+  ]
+}

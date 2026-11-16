@@ -7,6 +7,7 @@
 import type { EventConfigChangeApprovalChain } from './eventConfigChangeApprovalChain';
 import type { EventConfigChangeApprovalEmailCc } from './eventConfigChangeApprovalEmailCc';
 import type { EventConfigChangeApprovalEmailEnabled } from './eventConfigChangeApprovalEmailEnabled';
+import type { EventConfigChangeApprovalEmailReplyCaptureEnabled } from './eventConfigChangeApprovalEmailReplyCaptureEnabled';
 import type { EventConfigChangeApprovalMode } from './eventConfigChangeApprovalMode';
 import type { EventConfigChangeTasksEnabled } from './eventConfigChangeTasksEnabled';
 
@@ -14,6 +15,7 @@ export interface EventConfigChange {
   approval_chain?: EventConfigChangeApprovalChain;
   approval_email_cc?: EventConfigChangeApprovalEmailCc;
   approval_email_enabled?: EventConfigChangeApprovalEmailEnabled;
+  approval_email_reply_capture_enabled?: EventConfigChangeApprovalEmailReplyCaptureEnabled;
   approval_mode?: EventConfigChangeApprovalMode;
   tasks_enabled?: EventConfigChangeTasksEnabled;
 }

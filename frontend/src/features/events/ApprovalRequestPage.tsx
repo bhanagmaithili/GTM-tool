@@ -15,7 +15,7 @@ import { Badge, Button, ErrorState, Field, Input, Page, PageHeader, SectionNav, 
 import { amountText, currencyChoices, FoldSection, useNeedsReason, when } from "./approvalParts";
 import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, DOC_KIND_LABELS, NEEDS_REASON, STATUS_TONES } from "./labels";
 
-const KIND_WORDS: Record<string, string> = { ask: "Asked", note: "Note", comment: "Comment", document: "Linked a document", change: "Changed", email: "Email queued", decision: "Answered" };
+const KIND_WORDS: Record<string, string> = { ask: "Asked", note: "Note", comment: "Comment", document: "Linked a document", change: "Changed", email: "Email queued", email_reply: "Email", decision: "Answered" };
 const DECISION_TONES: Record<string, "success" | "danger" | "warning" | "info"> = { approve: "success", go: "success", reject: "danger", no_go: "danger", more_info: "warning", go_with_changes: "warning" };
 const SHORT_HISTORY = 5;
 
@@ -209,10 +209,11 @@ export default function ApprovalRequestPage() {
                 <li key={`${item.kind}-${item.id}`} className="min-w-0 whitespace-pre-line break-words">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <Badge tone={badge.tone}>{badge.label}</Badge>
-                    <span className="font-medium">{item.by?.name ?? "System"}</span>
+                    <span className="font-medium">{item.kind === "email_reply" ? `Note by email from ${item.by?.name ?? "someone"}` : item.by?.name ?? "System"}</span>
                     <span className="text-xs text-fg-subtle">{when(item.at)}</span>
                   </span>
                   {words ? <span className={item.kind === "email" || item.kind === "change" ? "mt-0.5 block text-fg-muted" : "mt-0.5 block"}>{words}</span> : null}
+                  {item.kind === "email_reply" && item.hint ? <span className="mt-0.5 block text-xs text-fg-muted">{item.hint}</span> : null}
                 </li>
               );
             })}

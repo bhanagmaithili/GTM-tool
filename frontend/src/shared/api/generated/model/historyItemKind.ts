@@ -17,4 +17,5 @@ export const HistoryItemKind = {
   change: 'change',
   decision: 'decision',
   email: 'email',
+  email_reply: 'email_reply',
 } as const;

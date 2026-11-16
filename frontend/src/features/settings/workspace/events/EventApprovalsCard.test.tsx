@@ -23,7 +23,7 @@ vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => (
 vi.spyOn(toast, "success").mockImplementation(api.toastOk as never);
 vi.spyOn(toast, "error").mockImplementation(api.toastErr as never);
 
-const config = (fields: object = {}) => ({ approval_chain: {}, approval_mode: {}, tasks_enabled: false, approval_email_enabled: false, approval_email_cc: [], ...fields });
+const config = (fields: object = {}) => ({ approval_chain: {}, approval_mode: {}, tasks_enabled: false, approval_email_enabled: false, approval_email_cc: [], approval_email_reply_capture_enabled: false, ...fields });
 
 beforeEach(() => {
   api.config = config();
@@ -53,6 +53,55 @@ describe("Settings: Event approvals", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Off" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, turn emails on" }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_enabled: true }));
+  });
+
+  it("shows the reply capture switch OFF by default in words, and asks before turning it on", async () => {
+    api.config = config({ approval_email_enabled: true });
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByText("Add replies to approval emails as notes")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Replies as notes off" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("replies-state")).toHaveTextContent("Replies are OFF");
+    expect(screen.queryByText("Needs the email switch above to be ON first.")).not.toBeInTheDocument();
+    expect(screen.getByText("An admin must reconnect the sending mailbox with read access for replies to be captured.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes off" }));
+    expect(api.save).not.toHaveBeenCalled();
+    expect(await screen.findByText(/start reading replies to approval emails/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes off" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, add replies as notes" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_reply_capture_enabled: true }));
+  });
+
+  it("refuses to turn replies on while the email switch is off, says why, and sends nothing", () => {
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByTestId("replies-needs-email")).toHaveTextContent("Needs the email switch above to be ON first.");
+    const toggle = screen.getByRole("switch", { name: "Replies as notes off" });
+    expect(toggle).not.toBeDisabled();
+    fireEvent.click(toggle);
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.toastErr).toHaveBeenCalledWith("Needs the email switch above to be ON first.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Needs the email switch above to be ON first.");
+    expect(screen.queryByRole("button", { name: "Yes, add replies as notes" })).not.toBeInTheDocument();
+  });
+
+  it("turns reply capture off without asking", async () => {
+    api.config = config({ approval_email_enabled: true, approval_email_reply_capture_enabled: true });
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByTestId("replies-state")).toHaveTextContent("Replies are ON");
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes on" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_reply_capture_enabled: false }));
+  });
+
+  it("the one Save never carries either switch", async () => {
+    api.config = config({ approval_email_enabled: true, approval_email_reply_capture_enabled: true });
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    fireEvent.change(screen.getByLabelText("Add someone to copy"), { target: { value: "u1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    const sent = api.save.mock.calls[0][0] as object;
+    expect("approval_email_enabled" in sent).toBe(false);
+    expect("approval_email_reply_capture_enabled" in sent).toBe(false);
   });
 
   it("turns emails off without asking", async () => {
