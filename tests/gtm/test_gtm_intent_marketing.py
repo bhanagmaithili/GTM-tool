@@ -165,6 +165,7 @@ async def test_a_sales_owners_reply_task_goes_to_marketing_and_a_sales_rep_canno
 async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_setting_then_uploader(api, db_session):
     from sqlalchemy import text
 
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
     from gtm.modules.tasks.repo import tasks
     from tests.gtm.factories import make_account, make_prospect
 
@@ -207,10 +208,15 @@ async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_
     assert (await reply(rep))[0] == chosen
     # 2. The newsletter channel's owner beats the setting.
     channel_owner = await marketer("Chan Owner")
-    await db_session.execute(text("CREATE TABLE IF NOT EXISTS mp_channel (name text, owner_user_id uuid)"))
-    await db_session.execute(text("INSERT INTO mp_channel (name, owner_user_id) VALUES ('Newsletter', :o)"), {"o": channel_owner})
+    motion = MotionRecord(key="be-there", letter="B", name="Be there", lead_user_ids=[str(channel_owner)], program_value="be-there")
+    db_session.add(motion)
+    await db_session.flush()
+    channel = ChannelRecord(motion_id=motion.id, name="Newsletter", owner_user_id=channel_owner, state="on_track")
+    db_session.add(channel)
+    await db_session.commit()
     assert (await reply(rep))[0] == channel_owner
     # Cleared again: back to the uploader once the channel has no owner.
-    await db_session.execute(text("DELETE FROM mp_channel"))
+    channel.owner_user_id = None
+    await db_session.commit()
     assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": ""}, headers=admin)).json()["settings"]["content_reply_owner_id"] is None
     assert (await reply(rep))[0] == uploader
