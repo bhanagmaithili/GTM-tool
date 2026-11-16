@@ -72,6 +72,14 @@ async def items(session: AsyncSession, event_id: uuid.UUID) -> list[EventCheckli
     return list((await session.scalars(select(EventChecklistItemRecord).where(EventChecklistItemRecord.event_id == event_id).order_by(EventChecklistItemRecord.sort, EventChecklistItemRecord.created_at))).all())
 
 
+async def _task_workspace(session: AsyncSession, owner_id: uuid.UUID, fallback: str) -> str:
+    """The owner's workspace: someone who works in Marketing (the capability, which admins hold) gets the task in Marketing's My day and Tasks; everyone else keeps the event's."""
+    from gtm.platform.identity import UserRecord, capabilities_for
+
+    owner = await session.get(UserRecord, owner_id)
+    return "marketing" if owner and "marketing_workspace" in await capabilities_for(session, owner.role, owner.id) else fallback
+
+
 async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -> int:
     """One open task per open item that has an owner AND a due date, when the switch is on. Idempotent, a no-op while the switch is off.
 
@@ -93,7 +101,7 @@ async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -
             continue
         await session.execute(task_table.insert().values(
             id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=f"{event.name}: {item.label}"[:500], description=None, status="open", priority="medium", source=TASK_SOURCE,
-            recommended_action=None, action_payload={"event_id": str(event.id), "item_id": str(item.id)}, system_key=key, due_at=due, assigned_to_id=item.owner_id, created_at=now, updated_at=now, workspace=event.workspace,
+            recommended_action=None, action_payload={"event_id": str(event.id), "item_id": str(item.id)}, system_key=key, due_at=due, assigned_to_id=item.owner_id, created_at=now, updated_at=now, workspace=await _task_workspace(session, item.owner_id, event.workspace),
         ))  # fmt: skip
         made += 1
     return made
