@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { MyDeliverablesDue } from "@/features/events/MyDeliverablesDue";
 import { NoNumber } from "@/features/calls/NoNumber";
 import { NewTaskDialog } from "@/features/tasks/NewTaskDialog";
 import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
@@ -245,6 +246,7 @@ export function MyDayPage() {
                   <EngageOnLinkedIn />
                 </div>
               ) : null}
+              {isMe ? <MyDeliverablesDue workspace="sales" /> : null}
               <Queue
                 items={listed}
                 ctx={ctx}

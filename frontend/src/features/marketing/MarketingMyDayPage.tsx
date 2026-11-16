@@ -2,6 +2,7 @@ import { Inbox, Sun } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { MyDeliverablesDue } from "@/features/events/MyDeliverablesDue";
 import { useGetPickup } from "@/shared/api/generated/my-day/my-day";
 import { useGetApprovalSettings, useGetTaskQueue, usePutApprovalSettings } from "@/shared/api/generated/tasks/tasks";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
@@ -79,7 +80,7 @@ export function MarketingMyDayPage() {
           </IconMark>
         }
         title="My day"
-        description="Leads waiting for Sales to pick up, and your own tasks."
+        description="Leads waiting for Sales to pick up, your own tasks and your event deliverables."
         actions={
           <Button asChild size="sm" variant="secondary">
             <Link to="/marketing/inbound">
@@ -126,6 +127,7 @@ export function MarketingMyDayPage() {
           )}
         </Card>
         {isAdminRole(me?.role) ? <DefaultApprover /> : null}
+        <MyDeliverablesDue workspace="marketing" showEmpty />
         <p className="text-sm text-fg-muted">These numbers only look at Sales' work. Marketing doesn't change leads, accounts or deals.</p>
       </div>
     </Page>

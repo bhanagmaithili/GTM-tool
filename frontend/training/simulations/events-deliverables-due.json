@@ -1,0 +1,50 @@
+{
+  "id": "events-deliverables-due",
+  "title": "Event deliverables due",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-deliverables-due"
+  ],
+  "release": "v5.61-evdue",
+  "version": "v5.61-evdue",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/my-day",
+    "/tasks"
+  ],
+  "summary": "My day and Tasks show one Event deliverables due list: your event tasks and the checklist items you own with a due date, as Overdue, Due today and Next 14 days, grouped by event, each linking to the event.",
+  "learned": [
+    "Where your event deliverables are listed",
+    "How the buckets and the event groups work",
+    "Opening the event from a row"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "event-deliverables-due",
+      "text": "On My day, Event deliverables due lists what you owe on events: your event tasks and the checklist items you own that have a due date. It shows only your own, and only in your workspace. It also works while event tasks are switched off, because it reads the checklist items directly.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-deliverables-due",
+      "text": "Rows sit under Overdue, Due today or Next 14 days, and are grouped by event. Press an event or a row to open that event's page. Nothing here sends or changes anything: finish the work on the event or tick the task as usual.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/tasks",
+      "target": "event-deliverables-due",
+      "text": "The same list sits at the top of Tasks (Mine, To do). Marketing sees it on Marketing My day and Tasks too, with their own items.",
+      "action": "next"
+    }
+  ]
+}
