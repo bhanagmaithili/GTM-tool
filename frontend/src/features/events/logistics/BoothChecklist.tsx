@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import { eventLogisticsChangeBoothItem, eventLogisticsGenerateBooth } from "@/shared/api/generated/event-logistics/event-logistics";
 import type { BoothItem } from "@/shared/api/generated/model";
-import { Button, Card, CardBody, CardHeader, EmptyState, Select, Skeleton, Tag } from "@/shared/ui";
+import { Button, EmptyState, Select, Skeleton, Tag } from "@/shared/ui";
 import { CostFields } from "./CostFields";
-import { BOOTH_STATUS, costBody, emptyCost, money, useLogistics } from "./shared";
+import { Panel, StatusOptions } from "./Section";
+import { BOOTH_STATUS, costBody, emptyCost, humanise, money, useLogistics } from "./shared";
 
 const GROUPS = ["Structure", "Furniture", "Power and screens", "Engagement", "Small items", "Organiser services"];
 
@@ -15,9 +16,9 @@ function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: bo
       <span className="min-w-52 flex-1">{item.name}{item.qty > 1 ? <span className="text-fg-muted"> × {item.qty}</span> : null}</span>
       {editable ? (
         <>
-          <Select aria-label={`${item.name} status`} className="w-52" value={item.status ?? ""} disabled={busy} onChange={(e) => onChange({ status: e.target.value || undefined })}>
+          <Select aria-label={`${item.name} status`} className="w-auto min-w-56" value={item.status ?? ""} disabled={busy} onChange={(e) => onChange({ status: e.target.value || undefined })}>
             <option value="" disabled>Not decided</option>
-            {Object.entries(BOOTH_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <StatusOptions value={item.status} map={BOOTH_STATUS} />
           </Select>
           <span onBlur={() => { const next = costBody(cost); if (next.amount !== (item.amount ?? null) || next.currency !== (item.currency ?? null)) onChange(next); }}>
             <CostFields label={item.name} value={cost} onChange={setCost} />
@@ -25,7 +26,7 @@ function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: bo
         </>
       ) : (
         <>
-          {item.status ? <Tag color={item.status === "covered_by_package" ? "blue" : "gray"}>{BOOTH_STATUS[item.status]}</Tag> : <span className="text-xs text-fg-subtle">Not decided</span>}
+          {item.status ? <Tag color={item.status === "covered_by_package" ? "blue" : "gray"}>{(BOOTH_STATUS as Record<string, string>)[item.status] ?? humanise(item.status)}</Tag> : <span className="text-xs text-fg-subtle">Not decided</span>}
           <span className="text-xs text-fg-muted">{money(item.amount, item.currency, item.vat_included)}</span>
         </>
       )}
@@ -40,13 +41,11 @@ export function BoothChecklist({ eventId }: { eventId: string }) {
   if (!data) return null;
   const { booth_decided: decided, booth_total: total, booth_covered: covered } = data.summary;
   return (
-    <Card data-tour="event-booth">
-      <CardHeader title="Booth" actions={<span className="text-xs text-fg-muted">{decided} of {total} decided{covered ? ` · ${covered} covered by the package` : ""}</span>} />
-      <CardBody className="flex flex-col gap-4">
+    <Panel title="Booth" tour="event-booth" bodyClass="gap-4" summary={`${decided} of ${total} decided${covered ? ` · ${covered} covered by the package` : ""}`}>
         {total === 0 ? (
           <EmptyState title="No booth checklist yet" action={data.can_edit ? <Button size="sm" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateBooth(eventId))}>Start the booth checklist</Button> : undefined} />
         ) : (
-          GROUPS.map((group) => {
+          [...GROUPS, ...new Set(data.booth.map((i) => i.group).filter((g) => !GROUPS.includes(g)))].map((group) => {
             const items = data.booth.filter((i) => i.group === group);
             return items.length ? (
               <section key={group}>
@@ -59,8 +58,7 @@ export function BoothChecklist({ eventId }: { eventId: string }) {
           })
         )}
         {total > 0 && data.can_edit ? <div><Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(() => eventLogisticsGenerateBooth(eventId))}>Add any missing standard items</Button></div> : null}
-      </CardBody>
-    </Card>
+    </Panel>
   );
 }
 

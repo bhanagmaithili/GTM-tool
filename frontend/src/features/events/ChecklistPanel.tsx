@@ -7,6 +7,7 @@ import { formatDay, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select, toast } from "@/shared/ui";
 import { AddChecklistItemForm } from "./AddChecklistItemForm";
 import { ITEM_STATUS_LABELS } from "./labels";
+import { StatusOptions } from "./logistics/Section";
 
 const BUCKETS: { key: string; label: string }[] = [
   { key: "overdue", label: "Overdue" },
@@ -69,8 +70,8 @@ export function ChecklistPanel({ eventId, canEdit, items, onChange }: { eventId:
                       </span>
                       <Button size="sm" variant="ghost" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>History</Button>
                       {canEdit ? (
-                        <Select aria-label={`Status of ${item.label}`} value={item.status} onChange={(event) => run(() => changeEventChecklistItem(eventId, item.id, { status: event.target.value as "done" }))} className="w-44">
-                          {Object.entries(ITEM_STATUS_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                        <Select aria-label={`Status of ${item.label}`} value={item.status} onChange={(event) => run(() => changeEventChecklistItem(eventId, item.id, { status: event.target.value as "done" }))} className="w-auto min-w-52">
+                          <StatusOptions value={item.status} map={ITEM_STATUS_LABELS} />
                         </Select>
                       ) : <Badge>{ITEM_STATUS_LABELS[item.status] ?? item.status}</Badge>}
                     </div>

@@ -1,0 +1,49 @@
+{
+  "id": "events-logistics-layout",
+  "title": "The Logistics tab on an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-logistics-layout"
+  ],
+  "release": "v5.42-evlogistic",
+  "version": "v5.42-evlogistic",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Logistics tab on an event is one column with a jump bar at the top. Each section can be folded away, and every status dropdown shows its value in full.",
+  "learned": [
+    "Jumping to a section of the Logistics tab",
+    "Folding a section away and opening it again",
+    "Reading a status such as Done in full"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-logistics",
+      "text": "Open the Logistics tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-logistics-jump",
+      "text": "The jump bar lists every section: Travel, Booth, Goodies, Shipments, Promotion and On-site tools. Click a name to scroll to that section.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "logistics-section-header",
+      "text": "Each section has a header with its title, how many items it holds and how many are done. Click the header to fold the section away or open it again. The page remembers what you folded.",
+      "action": "next"
+    }
+  ]
+}

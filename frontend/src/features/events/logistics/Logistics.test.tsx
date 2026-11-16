@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BoothChecklist, GoodiesAndShipments, OnsiteChecks, PromotionList, TravelGrid } from ".";
+import { LogisticsTab } from "./LogisticsTab";
 
 const api = vi.hoisted(() => ({ view: null as unknown, stock: [] as unknown[], setData: vi.fn(), calls: {} as Record<string, ReturnType<typeof vi.fn>> }));
 const fn = (name: string, result?: () => unknown): ((...a: unknown[]) => Promise<unknown>) => ((api.calls[name] ??= vi.fn(async () => (result ? result() : api.view))) as never);
@@ -132,5 +133,93 @@ describe("event logistics", () => {
     expect(screen.queryByText("Allocate")).toBeNull();
     expect(screen.queryByLabelText("6-foot table status")).toBeNull();
     expect(screen.getByText("Covered by the package")).toBeTruthy();
+  });
+});
+
+const shown = (label: string) => (screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0]?.textContent;
+
+describe("status dropdowns never show blank", () => {
+  const booth = (status: string | null) => base({ booth: [{ id: "b1", group: "Structure", key: "k", name: "Item", status, qty: 1, amount: null, currency: null, vat_included: null }] });
+
+  it.each([
+    ["have", "Have it"], ["covered_by_package", "Covered by the package"], ["to_buy", "To buy"], ["to_ship", "To ship"],
+    ["done", "Done"], ["pending", "Pending"], ["not_needed", "Not needed"], ["lost_in_post", "Lost in post"],
+  ])("booth item stored as %s shows %s", (stored, text) => {
+    api.view = booth(stored);
+    render(<BoothChecklist eventId="e1" />);
+    expect(shown("Item status")).toBe(text);
+  });
+
+  it("booth item with no status says Not decided", () => {
+    api.view = booth(null);
+    render(<BoothChecklist eventId="e1" />);
+    expect(shown("Item status")).toBe("Not decided");
+  });
+
+  it("travel, promotion and shipment selects show every stored value, and an unknown one", () => {
+    api.view = base({
+      travellers: [{ id: "t1", event_id: "e1", user: { id: "u1", name: "Ada" }, international: false, region: null, items: [
+        { key: "a", label: "Flights", status: "done" }, { key: "b", label: "Hotel", status: "pending" }, { key: "c", label: "Pass", status: "not_needed" }, { key: "d", label: "Taxi", status: "arranged_by_host" },
+      ] }],
+      promotions: [{ id: "p1", event_id: "e1", type: "post", title: "One", link: null, status: "done", owner: null, due_at: null }, { id: "p2", event_id: "e1", type: "post", title: "Two", link: null, status: "paused", owner: null, due_at: null }],
+      shipments: ["planned", "booked", "in_transit", "delivered", "returned", "stuck_at_customs"].map((status, i) => ({ id: `s${i}`, event_id: "e1", from_place: `P${i}`, to_place: "V", carrier: null, tracking: null, eta: null, status, items: null, return_label: false, amount: null, currency: null, vat_included: null })),
+    });
+    render(<><TravelGrid eventId="e1" /><PromotionList eventId="e1" /><GoodiesAndShipments eventId="e1" /></>);
+    expect([shown("Ada Flights"), shown("Ada Hotel"), shown("Ada Pass"), shown("Ada Taxi")]).toEqual(["Done", "Pending", "Not needed", "Arranged by host"]);
+    expect([shown("One status"), shown("Two status")]).toEqual(["Done", "Paused"]);
+    expect([0, 1, 2, 3, 4, 5].map((i) => shown(`Shipment P${i} status`))).toEqual(["Planned", "Booked", "In transit", "Delivered", "Returned", "Stuck at customs"]);
+  });
+});
+
+describe("the Logistics tab layout", () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    scroll.mockClear();
+    Element.prototype.scrollIntoView = scroll;
+    window.localStorage.clear();
+  });
+
+  it("is one column with no two-column grid on the sections", () => {
+    const { container } = render(<LogisticsTab eventId="e1" />);
+    expect(container.querySelector('[class*="grid-cols-2"]')).toBeNull();
+    expect(container.querySelector('[class*="lg:grid-cols"]')).toBeNull();
+    expect((container.firstElementChild as HTMLElement).className).toContain("flex-col");
+  });
+
+  it("lists every section in the jump bar and scrolls to the one clicked", () => {
+    render(<LogisticsTab eventId="e1" />);
+    const bar = screen.getByRole("navigation", { name: "Logistics sections" });
+    const names = within(bar).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["Travel", "Booth", "Goodies for this event", "Shipments", "Goodies inventory", "Promotion", "On-site tools"]);
+    expect(document.querySelectorAll("section[id^='logistics-']").length).toBe(names.length);
+    fireEvent.click(within(bar).getByText("On-site tools"));
+    expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+  });
+
+  it("shows each section's count and done count", () => {
+    render(<LogisticsTab eventId="e1" />);
+    expect(screen.getByRole("heading", { name: /Booth.*2 items.*1 of 2 decided/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Travel.*1 traveller.*1 of 4 items done/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /On-site tools.*1 test.*0 of 1 tested/ })).toBeTruthy();
+  });
+
+  it("folds a section away, keeps its heading, remembers it, and the jump bar opens it again", () => {
+    const { unmount } = render(<LogisticsTab eventId="e1" />);
+    const header = () => within(screen.getByRole("heading", { name: /^Booth/ })).getByRole("button");
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(header());
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("heading", { name: /Booth/ })).toBeTruthy();
+    expect(document.getElementById("logistics-booth-body")?.hidden).toBe(true);
+    unmount();
+    render(<LogisticsTab eventId="e1" />);
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Logistics sections" })).getByText("Booth"));
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("starts with every section open", () => {
+    render(<LogisticsTab eventId="e1" />);
+    expect(document.querySelectorAll("section[id^='logistics-'] button[aria-expanded='false']").length).toBe(0);
   });
 });
