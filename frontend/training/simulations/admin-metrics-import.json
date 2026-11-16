@@ -8,8 +8,8 @@
   "spec_sections": [
     "item 7"
   ],
-  "release": "v5.63-metricimport",
-  "version": "v5.63-metricimport",
+  "release": "v5.63-metricimp",
+  "version": "v5.63-metricimp",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [
