@@ -146,6 +146,9 @@ async def start(session: AsyncSession, lead: Lead, person: UserRecord, cfg: Lead
             await _say(session, lead, "sequence_held", "No sequence rule matched." + ("" if kind else " The lead's type can't be told from its channel and form either."), reason="no_rule", lead_type=kind)
             return "skipped"
         sequence_id = rule.sequence_id
+        if lead.is_test:
+            stage = "simulation"
+            return await _simulate(session, lead, person, sequence_id, kind)
         stage = "account"
         account = await _account_of(session, lead)
         if account is None:
@@ -163,6 +166,32 @@ async def start(session: AsyncSession, lead: Lead, person: UserRecord, cfg: Lead
     except Exception as error:  # noqa: BLE001 - nothing here may undo the assignment
         await _say(session, lead, "sequence_held", f"The marketing sequence step failed at {stage} and was skipped: {str(error)[:200]}", reason="error")
         return "held"
+
+
+async def _simulate(session: AsyncSession, lead: Lead, person: UserRecord, sequence_id: uuid.UUID, kind: str | None) -> str:
+    """A test lead never makes an account, a prospect, an enrolment or a draft, so nothing lands in Sales sourcing or anyone's lists. History says what the rule picked
+    and how step 1 would read for this lead, signed as the person it was assigned to: it proves the rule match, the merge fields and the signature, nothing more."""
+    from gtm.modules.sequences import engine
+    from gtm.modules.sequences.merge import SIGN_OFF, render, values_for
+    from gtm.modules.sequences.models import SequenceRecord
+
+    sequence = await session.get(SequenceRecord, sequence_id)
+    if sequence is None or sequence.archived_at is not None:
+        await _say(session, lead, "sequence_held", "[TEST] Simulation only: the sequence the rule picks no longer exists.", reason="sequence_gone", simulated=True, lead_type=kind)
+        return "skipped"
+    steps = await engine.steps_of(session, sequence.current_version_id)
+    sender = person.name if person.name and person.role != "ceo" else None
+    values = values_for(first_name=lead.first_name, last_name=lead.last_name, title=lead.title, company=lead.company_name, sender_name=sender)
+    if not steps:
+        reads = "the sequence has no published step 1 yet"
+    elif steps[0].kind == "email":
+        subject, body = render(steps[0].subject, values)[0] or "(no subject)", render(steps[0].body, values)[0].strip()
+        reads = f"step 1 is an email, subject {subject!r}, reading: {body[:600]}{'…' if len(body) > 600 else ''}"
+    else:
+        reads = f"step 1 is a {steps[0].kind} task: {render(steps[0].title, values)[0] or steps[0].kind}"
+    await _say(session, lead, "sequence_held", f"[TEST] SIMULATION ONLY: no account, no prospect, no enrolment and no draft was made, and nothing is sent. The rule picks the sequence {sequence.name} ({kind or 'no type'}); {reads}. Signed as {sender or SIGN_OFF}.",
+               reason="simulation", simulated=True, sequence_id=str(sequence_id), lead_type=kind)
+    return "skipped"
 
 
 async def _enrol(session: AsyncSession, lead: Lead, person: UserRecord, prospect: ProspectRecord, account: AccountRecord, kind: str, sequence_id: uuid.UUID, now: datetime) -> str:
