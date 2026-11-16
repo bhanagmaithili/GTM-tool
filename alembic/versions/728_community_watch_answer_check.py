@@ -1,6 +1,6 @@
 """Community watch list and the answer check (W1).
 
-Revision ID: 760
+Revision ID: 728
 Revises: 727
 Create Date: 2026-11-17
 
@@ -9,7 +9,7 @@ an answered card that already exists is "not_checked", which the CRM shows as no
 """
 from alembic import op
 
-revision = "760"
+revision = "728"
 down_revision = "727"
 branch_labels = None
 depends_on = None

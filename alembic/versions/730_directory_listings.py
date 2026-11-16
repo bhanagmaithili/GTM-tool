@@ -1,7 +1,7 @@
 """Partner directories and marketplaces (Marketing, fix-list #10 A10-1): the listings table and its history.
 
-Revision ID: 765
-Revises: 721
+Revision ID: 730
+Revises: 729
 Create Date: 2026-11-17
 
 Two new tables; nothing touched, nothing to backfill. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Two new tables; nothing touched, nothing to backfill. The number is a placeholde
 import sqlalchemy as sa
 from alembic import op
 
-revision = "765"
-down_revision = "727"
+revision = "730"
+down_revision = "729"
 branch_labels = None
 depends_on = None
 
