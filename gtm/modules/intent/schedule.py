@@ -34,6 +34,21 @@ def settings_of(row: SourcingSettingsRecord) -> dict[str, Any]:
     return {**DEFAULT_INTENT, **(row.intent or {})}
 
 
+async def _content_owner_choice(session: AsyncSession, value: Any) -> str | None:
+    """Empty clears it. Otherwise it must be an active user who works in Marketing, since a Marketing task given to anyone else would not show in their My day."""
+    if not value:
+        return None
+    from gtm.modules.intent.reply_tasks import in_marketing
+
+    try:
+        user_id = uuid.UUID(str(value))
+    except ValueError:
+        raise Unprocessable("That isn't a user.") from None
+    if await in_marketing(session, user_id) is None:
+        raise Unprocessable("The content reply owner must be an active user who works in Marketing.")
+    return str(user_id)
+
+
 async def save_settings(session: AsyncSession, actor_id: uuid.UUID, changes: dict[str, Any], now: datetime) -> None:
     if "run_time" in changes and not _RUN_TIME.fullmatch(str(changes["run_time"])):
         raise Unprocessable("Run time must look like 04:00.")
@@ -42,6 +57,8 @@ async def save_settings(session: AsyncSession, actor_id: uuid.UUID, changes: dic
             ZoneInfo(str(changes["timezone"]))
         except (ZoneInfoNotFoundError, ValueError):
             raise Unprocessable(f"{changes['timezone']} isn't a time zone.") from None
+    if "content_reply_owner_id" in changes:
+        changes["content_reply_owner_id"] = await _content_owner_choice(session, changes["content_reply_owner_id"])
     row = await load_settings(session)
     row.intent = {**settings_of(row), **changes}
     row.updated_by_id, row.updated_at = actor_id, now
