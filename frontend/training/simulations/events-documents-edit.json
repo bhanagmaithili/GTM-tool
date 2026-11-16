@@ -1,0 +1,41 @@
+{
+  "id": "events-documents-edit",
+  "title": "Documents and Edit details on an event",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-documents-edit"
+  ],
+  "release": "v5.49-evdocs",
+  "version": "v5.49-evdocs",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Documents list on an event groups files by kind and wraps long names, attaching a document has labelled fields and checks the link, and Edit details is one column that always shows the owner.",
+  "learned": [
+    "Reading documents grouped by kind",
+    "Attaching a document with a checked https link",
+    "Editing an event's details in one column"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-documents",
+      "text": "Documents are grouped by kind, with a count for each. Long file names wrap, and Archive takes a document off the list after you confirm. Below the list, fill in Kind, File name and the Drive link, which must start with https://.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-edit-details",
+      "text": "Edit details is one column now. Organiser and Owner show in full, and the Owner always shows who is set. Dates and the cost are checked as you type. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
