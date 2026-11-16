@@ -1,7 +1,7 @@
 """What's new: upload a LinkedIn lead form's CSV into the Lead inbox (16 Nov 2026).
 
-Revision ID: 622
-Revises: 621
+Revision ID: 662
+Revises: 661
 Create Date: 2026-11-16
 
 No schema change: a What's new row only (lead approvers). The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "622"
-down_revision = "621"
+revision = "662"
+down_revision = "661"
 branch_labels = None
 depends_on = None
 
