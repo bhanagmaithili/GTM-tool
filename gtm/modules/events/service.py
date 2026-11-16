@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import sweeps
+from gtm.modules.events import checklist, sweeps
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.events.schemas import EventChange, EventCreate, EventRow
@@ -136,9 +136,12 @@ async def change(session: AsyncSession, event_id: uuid.UUID, body: EventChange, 
         event.pre_alerts_sent = []
         if "edition_year" not in updates and updates["date_start"]:
             updates["edition_year"] = updates["date_start"].year
+    old_start = event.date_start
     for key, value in updates.items():
         setattr(event, key, value)
     event.updated_at = now
+    if "date_start" in updates and event.date_start != old_start:
+        await checklist.recompute_dues(session, event, old_start, now)
     await _commit_or_taken(session)
 
 

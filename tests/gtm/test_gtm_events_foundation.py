@@ -199,7 +199,7 @@ async def test_items_route_to_the_member_with_the_function_and_tasks_are_off_unt
     assert (await db_session.scalars(select(task_table.c.id).where(task_table.c.entity_id == event.id))).all() == []
     await config.save(db_session, owner, approval_chain=None, tasks_enabled=True, now=NOW)
     made = await checklist.sync_tasks(db_session, event, NOW)
-    assert made == len(items) and await checklist.sync_tasks(db_session, event, NOW) == 0  # one task per item, however often
+    assert made == len([i for i in items if i.due_date]) and await checklist.sync_tasks(db_session, event, NOW) == 0  # one task per dated item, however often (undated items get none)
     first = next(i for i in items if i.template_key == "travellers")
     await checklist.change(db_session, event, first.id, {"status": "done"}, NOW)
     status = await db_session.scalar(select(task_table.c.status).where(task_table.c.system_key == checklist.task_key(first.id)))

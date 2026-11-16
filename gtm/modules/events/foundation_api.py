@@ -34,9 +34,7 @@ async def _event(session: DbSession, event_id: uuid.UUID) -> EventRecord:
 
 
 async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> EventDetail:
-    # An item completed from a My day task is done here too, before it's read.
-    if await checklist.reconcile_from_tasks(session, await _event(session, event_id), utc_now_naive()):
-        await session.commit()
+    # The checklist item is the source of truth: completing a My day task does not close it.
     return await detail.build(session, event_id, actor, utc_now_naive().date())
 
 

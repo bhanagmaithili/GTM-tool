@@ -1,7 +1,9 @@
 """The event checklist: generated from a template (the type's rows in event_checklist_templates, else the default), deterministic, no Studio.
 
 Generating twice adds nothing (one item per template key). With ``tasks_enabled`` (event settings, off by default) each open item with an
-owner also has one task on that person's My day, idempotent per item.
+owner AND a due date also has one task on that person's My day, idempotent per item. Items with no due date get no task (a task due
+"now" is noise); they get one as soon as a due date is set. The task's due date follows the item's. The item is the source of truth:
+completing an item closes its task, completing a task never closes the item.
 """
 from __future__ import annotations
 
@@ -71,23 +73,55 @@ async def items(session: AsyncSession, event_id: uuid.UUID) -> list[EventCheckli
 
 
 async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -> int:
-    """One open task per open item that has an owner, when the switch is on. Idempotent. The caller commits."""
+    """One open task per open item that has an owner AND a due date, when the switch is on. Idempotent, a no-op while the switch is off.
+
+    Undated items are left out of Tasks until they have a due date. An existing open task follows its item's owner and due date. The caller commits.
+    Returns how many tasks were created.
+    """
     if not (await config.get(session))["tasks_enabled"]:
         return 0
     made = 0
     for item in await items(session, event.id):
-        if item.status in v.CLOSED_ITEM or item.owner_id is None:
+        if item.status in v.CLOSED_ITEM or item.owner_id is None or item.due_date is None:
             continue
         key = task_key(item.id)
-        if await session.scalar(select(task_table.c.id).where(task_table.c.system_key == key, task_table.c.status == "open").limit(1)):
+        due = datetime.combine(item.due_date, datetime.min.time())
+        existing = (await session.execute(select(task_table.c.id, task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == key, task_table.c.status == "open").limit(1))).first()
+        if existing:
+            if existing.due_at != due or existing.assigned_to_id != item.owner_id:
+                await session.execute(update(task_table).where(task_table.c.id == existing.id).values(due_at=due, assigned_to_id=item.owner_id, updated_at=now))
             continue
-        due = datetime.combine(item.due_date, datetime.min.time()) if item.due_date else now
         await session.execute(task_table.insert().values(
             id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=f"{event.name}: {item.label}"[:500], description=None, status="open", priority="medium", source=TASK_SOURCE,
             recommended_action=None, action_payload={"event_id": str(event.id), "item_id": str(item.id)}, system_key=key, due_at=due, assigned_to_id=item.owner_id, created_at=now, updated_at=now, workspace=event.workspace,
         ))  # fmt: skip
         made += 1
     return made
+
+
+async def recompute_dues(session: AsyncSession, event: EventRecord, old_start: date | None, now: datetime) -> int:
+    """The event's start date was set or changed: move the due dates still on the template default.
+
+    Only open items made from a template entry that has an offset, whose due date is empty or equals the old default (old start minus the offset),
+    are moved. A due date a person typed (anything else) is never touched. Returns how many moved. The caller commits.
+    """
+    if event.date_start is None or event.date_start == old_start:
+        return 0
+    offsets = {e["key"]: e.get("offset_days") for e in await template_for(session, event.type)}
+    moved = 0
+    for item in await items(session, event.id):
+        offset = offsets.get(item.template_key) if item.template_key else None
+        if offset is None or item.status in v.CLOSED_ITEM:
+            continue
+        if item.due_date is not None and (old_start is None or item.due_date != old_start - timedelta(days=offset)):
+            continue
+        new_due = event.date_start - timedelta(days=offset)
+        if item.due_date != new_due:
+            item.due_date = new_due
+            moved += 1
+    await session.flush()
+    await sync_tasks(session, event, now)
+    return moved
 
 
 async def _close_task(session: AsyncSession, item_id: uuid.UUID, now: datetime) -> None:
@@ -125,6 +159,9 @@ async def change(
     for key in ("due_date", "organiser_deadline"):
         if key in fields:
             setattr(item, key, fields[key])
+    if fields.keys() & {"status", "owner_id", "due_date"}:
+        await session.flush()
+        await sync_tasks(session, event, now)
     if "label" in fields and (fields["label"] or "").strip():
         item.label = fields["label"].strip()
     if comment and comment.strip():
@@ -142,7 +179,8 @@ async def comment(session: AsyncSession, event: EventRecord, item_id: uuid.UUID,
 
 
 async def reconcile_from_tasks(session: AsyncSession, event: EventRecord, now: datetime) -> int:
-    """An item whose task was completed from My day is done on the event page too, written to the item's history as a task update."""
+    """NOT called by the event page any more (Rakesh, 16 Nov): completing a task does not close the item, the item is the source of truth.
+    Kept only as an explicit tool that marks items done whose task was completed."""
     rows = (await session.execute(
         select(EventChecklistItemRecord, task_table.c.completed_at, task_table.c.assigned_to_id)
         .join(task_table, task_table.c.system_key == func.concat("event_item:", cast(EventChecklistItemRecord.id, String)))
@@ -176,6 +214,7 @@ async def add(session: AsyncSession, event: EventRecord, *, stage: str, label: s
     await session.flush()
     log(session, item, "status", now, to="pending", comment="Added")
     await session.flush()
+    await sync_tasks(session, event, now)
     return item
 
 
