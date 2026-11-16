@@ -21239,6 +21239,30 @@
             ],
             "title": "External Source"
           },
+          "first_touch_asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset key of the first marketing touch (deals.marketing_attribution.asset), read-only. Null when the deal has none.",
+            "title": "First Touch Asset"
+          },
+          "first_touch_asset_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That asset's title when it is in the asset register.",
+            "title": "First Touch Asset Title"
+          },
           "first_year_acv": {
             "anyOf": [
               {

@@ -1344,6 +1344,8 @@ export * from './dealDetailCloseReasonDetail';
 export * from './dealDetailDescription';
 export * from './dealDetailEngagement';
 export * from './dealDetailExternalSource';
+export * from './dealDetailFirstTouchAsset';
+export * from './dealDetailFirstTouchAssetTitle';
 export * from './dealDetailFirstYearAcv';
 export * from './dealDetailForecastCategory';
 export * from './dealDetailFounderRole';

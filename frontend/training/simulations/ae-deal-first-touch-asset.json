@@ -1,0 +1,30 @@
+{
+  "id": "ae-deal-first-touch-asset",
+  "title": "First-touch asset on the deal",
+  "personas": [
+    "ae"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.64-dealasset",
+  "version": "v5.64-dealasset",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "See the asset a deal first came through.",
+  "learned": [
+    "Where the asset shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals",
+      "text": "A deal's Marketing section shows the First-touch asset (deals.marketing_attribution.asset), by its title when the register has it. Read-only; only on deals that carry one.",
+      "action": "next"
+    }
+  ]
+}

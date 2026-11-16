@@ -148,6 +148,14 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
             {deal.is_marketing_lead ? "Yes" : "No"}
           </label>
         </Row>
+        {deal.first_touch_asset ? (
+          <Row label="First-touch asset">
+            <span className="flex min-h-7 flex-col justify-center py-1 text-sm text-fg">
+              {deal.first_touch_asset_title ?? deal.first_touch_asset}
+              {deal.first_touch_asset_title && deal.first_touch_asset_title !== deal.first_touch_asset ? <span className="break-all text-xs text-fg-muted">{deal.first_touch_asset}</span> : null}
+            </span>
+          </Row>
+        ) : null}
         {deal.is_marketing_lead ? (
           <>
             <Row label="Channel">
