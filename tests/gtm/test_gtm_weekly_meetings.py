@@ -6,14 +6,28 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
+from gtm.modules.plan import service as plan_service
 from gtm.modules.plan import weekly
 from gtm.modules.plan.calendar import week_of
 from gtm.modules.reports import settings as report_settings
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 from tests.gtm.test_gtm_sales_plan import ALL_CHECKS, _meeting, _on_plan
 
-TODAY = datetime.now(UTC).date()
+# A fixed Wednesday noon, so a run that crosses Monday 00:00 UTC (a whole-suite run did on 16 Nov) can't see two different weeks.
+NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
+TODAY = NOW.date()
 WEEK = week_of(TODAY)
+
+
+class _Frozen(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW.astimezone(tz) if tz else NOW.replace(tzinfo=None)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch):
+    monkeypatch.setattr(plan_service, "datetime", _Frozen)
 
 
 def _monday(offset_days: int = 0) -> datetime:
