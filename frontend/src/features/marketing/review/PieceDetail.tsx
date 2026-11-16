@@ -57,11 +57,11 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
         <Tag color={status.color}>{status.label}</Tag>
         <span>Drafted by {piece.author?.name ?? "someone"}</span>
-        {piece.owner ? <span>· waiting on {piece.owner.name}</span> : null}
-        {piece.approver ? <span>· approver {piece.approver.name}</span> : null}
+        {piece.owner ? <span>Waiting on {piece.owner.name}</span> : null}
+        {piece.approver ? <span>Approver {piece.approver.name}</span> : null}
       </div>
       {piece.link ? (
         <a className="text-sm text-brand underline" href={piece.link} target="_blank" rel="noreferrer">
@@ -69,7 +69,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </a>
       ) : null}
       <Field label="Draft">
-        <Textarea rows={10} value={text} readOnly={!piece.can_edit} onChange={(event) => setText(event.target.value)} />
+        <Textarea rows={10} value={text} readOnly={!piece.can_edit} className={piece.can_edit ? undefined : "resize-none bg-surface-raised"} onChange={(event) => setText(event.target.value)} />
       </Field>
       <div className="flex flex-wrap gap-2">
         {piece.can_edit ? (

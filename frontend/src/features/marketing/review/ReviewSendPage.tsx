@@ -53,7 +53,7 @@ export function ReviewSendPage() {
         ) : pieces.data.length === 0 ? (
           <EmptyState title="Nothing here" description={scope === "mine" ? "Nothing is waiting on you. Start a piece with New piece." : "No pieces to show."} />
         ) : (
-          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-border bg-surface">
+          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line bg-surface">
             {pieces.data.map((piece) => {
               const status = STATUS[piece.status] ?? { label: piece.status, color: "gray" as const };
               return (

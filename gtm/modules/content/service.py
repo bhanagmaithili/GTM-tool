@@ -43,10 +43,15 @@ def may_review(actor: Actor, piece: Piece) -> bool:
     return actor.is_admin or actor.user_id == piece.approver_id
 
 
+def reviews_own(actor: Actor, piece: Piece) -> bool:
+    """Someone who drafted a piece may not approve or send back their own, unless they are an admin."""
+    return actor.user_id == piece.author_id and not actor.is_admin
+
+
 def _may(actor: Actor, piece: Piece) -> tuple[bool, bool, bool]:
     """(can_edit, can_submit, can_review) for this person on this piece, as the buttons need it."""
     editable = may_edit(actor, piece) and piece.status in EDITABLE
-    return editable, editable and piece.approver_id is not None, may_review(actor, piece) and piece.status == "in_review"
+    return editable, editable and piece.approver_id is not None, may_review(actor, piece) and not reviews_own(actor, piece) and piece.status == "in_review"
 
 
 async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> list[ContentPiece]:
@@ -128,3 +133,8 @@ def need_title(title: str) -> str:
 def need_approver(piece: Piece) -> None:
     if piece.approver_id is None:
         raise Unprocessable("Pick who approves it before sending it for review.")
+
+
+def need_someone_else(actor: Actor, piece: Piece) -> None:
+    if reviews_own(actor, piece):
+        raise Conflict("Someone else has to approve this.")

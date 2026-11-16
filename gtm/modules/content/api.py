@@ -106,6 +106,7 @@ async def send_back_content_piece(piece_id: uuid.UUID, body: Say, session: DbSes
     piece = await service.get(session, piece_id)
     service.need(service.may_review(actor, piece), "Only its approver or an admin can send it back.")
     service.need_status(piece, "in_review")
+    service.need_someone_else(actor, piece)
     piece.status, piece.owner_id = "sent_back", piece.author_id
     service.log(session, piece, actor, "sent_back", body.body.strip())
     await session.commit()
@@ -119,6 +120,7 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     piece = await service.get(session, piece_id)
     service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
     service.need_status(piece, "in_review")
+    service.need_someone_else(actor, piece)
     piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
     service.log(session, piece, actor, "approved")
     await session.commit()

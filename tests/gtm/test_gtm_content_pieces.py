@@ -99,3 +99,25 @@ async def test_a_marketing_person_still_sees_pieces_when_their_page_is_in_anothe
     assert len((await api.get("/api/v2/content-pieces?scope=all", headers=plain)).json()) == 1
     # the email-draft queue is a different table: a piece never shows there
     assert (await api.get("/api/v2/outreach/review", headers=mine)).status_code in (200, 403)
+
+
+async def test_nobody_approves_or_sends_back_their_own_piece_except_an_admin(api, db_session):
+    author, mine = await _marketer(db_session)
+    made = await _make(api, mine, approver_id=str(author))
+    pid = made["id"]
+    review = (await api.post(f"/api/v2/content-pieces/{pid}/submit", headers=mine)).json()
+    assert (review["status"], review["owner"]["id"], review["can_review"]) == ("in_review", str(author), False)  # it waits for the named approver; no buttons for the author
+    for verb, payload in (("approve", None), ("send-back", {"body": "x"})):
+        refused = await api.post(f"/api/v2/content-pieces/{pid}/{verb}", headers=mine, **({"json": payload} if payload else {}))
+        assert (refused.status_code, refused.json()["detail"]) == (409, "Someone else has to approve this."), (verb, refused.text)
+    assert (await api.get(f"/api/v2/content-pieces/{pid}", headers=mine)).json()["status"] == "in_review"
+
+    admin = await make_user(db_session, role="admin")
+    admin_headers = {**bearer(token_for(admin, "admin")), **MARKETING}
+    own = (await _make(api, admin_headers, approver_id=str(admin)))["id"]
+    await api.post(f"/api/v2/content-pieces/{own}/submit", headers=admin_headers)
+    assert (await api.get(f"/api/v2/content-pieces/{own}", headers=admin_headers)).json()["can_review"] is True
+    assert (await api.post(f"/api/v2/content-pieces/{own}/approve", headers=admin_headers)).json()["status"] == "approved"  # an admin may approve their own
+    another = (await _make(api, admin_headers, approver_id=str(admin)))["id"]
+    await api.post(f"/api/v2/content-pieces/{another}/submit", headers=admin_headers)
+    assert (await api.post(f"/api/v2/content-pieces/{another}/send-back", headers=admin_headers, json={"body": "redo"})).json()["status"] == "sent_back"
