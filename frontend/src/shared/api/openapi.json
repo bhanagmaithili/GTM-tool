@@ -18720,6 +18720,17 @@
             ],
             "title": "Program"
           },
+          "publish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublishBlock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The publish step, for a page, article or comparison page only; empty for every other kind."
+          },
           "status": {
             "enum": [
               "draft",
@@ -18815,7 +18826,8 @@
               "approved_by_link",
               "posted",
               "link_made",
-              "step_approved"
+              "step_approved",
+              "publish_details"
             ],
             "title": "Kind",
             "type": "string"
@@ -69097,6 +69109,253 @@
         "title": "Publish",
         "type": "object"
       },
+      "PublishBlock": {
+        "properties": {
+          "can_edit_details": {
+            "description": "You may change these details (its author or an admin, before it is with the website, or after a failure).",
+            "title": "Can Edit Details",
+            "type": "boolean"
+          },
+          "can_promote": {
+            "description": "You may put the previewed piece live (its approver or an admin, never its author unless an admin).",
+            "title": "Can Promote",
+            "type": "boolean"
+          },
+          "live_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Url"
+          },
+          "meta_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "missing": {
+            "description": "What still has to be filled in before it can go to the website, in plain words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed, in plain words.",
+            "title": "Note"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "promoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted At"
+          },
+          "promoted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "description": "What the web address will end with: the one set, else made from the title.",
+            "title": "Slug",
+            "type": "string"
+          },
+          "state": {
+            "description": "none: not sent to the website yet. Only a person moves it on, and the website only goes live after Promote.",
+            "enum": [
+              "none",
+              "publishing",
+              "preview_ready",
+              "promoting",
+              "live",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "targets": {
+            "description": "The website sections an admin allows.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "slug",
+          "meta_title",
+          "meta_description",
+          "target",
+          "targets",
+          "missing",
+          "preview_url",
+          "live_url",
+          "note",
+          "promoted_by",
+          "promoted_at",
+          "can_edit_details",
+          "can_promote"
+        ],
+        "title": "PublishBlock",
+        "type": "object"
+      },
+      "PublishDetailsIn": {
+        "description": "Only the fields sent change. Sending null (or empty text) clears the slug, the meta texts or the section.",
+        "properties": {
+          "meta_description": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end of the web address. Left empty it follows the title.",
+            "title": "Slug"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The website section, from the short list an admin keeps.",
+            "title": "Target"
+          }
+        },
+        "title": "PublishDetailsIn",
+        "type": "object"
+      },
+      "PublishTargets": {
+        "properties": {
+          "targets": {
+            "description": "The website sections a page or article can go to.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "targets"
+        ],
+        "title": "PublishTargets",
+        "type": "object"
+      },
+      "PublishTargetsChange": {
+        "properties": {
+          "targets": {
+            "description": "The whole list, each 1 to 80 characters; an empty list clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "targets"
+        ],
+        "title": "PublishTargetsChange",
+        "type": "object"
+      },
       "QualificationIn": {
         "properties": {
           "checks": {
@@ -102819,6 +103078,70 @@
         ]
       }
     },
+    "/api/v2/content-pieces/publish-targets": {
+      "get": {
+        "description": "The website sections a page or article can go to (an admin keeps the list; empty to begin with).",
+        "operationId": "get_content_publish_targets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishTargets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Publish Targets",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only: the whole short list of website sections.",
+        "operationId": "put_content_publish_targets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTargetsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishTargets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Content Publish Targets",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/settings": {
       "get": {
         "description": "The standing approver for each kind of piece, and whether approval links are on.",
@@ -103214,6 +103537,61 @@
           }
         },
         "summary": "Get Content Piece Measure",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/publish-details": {
+      "patch": {
+        "description": "Fill in how a page or article goes to the website: the end of its address, the meta texts and the section. Its author or an admin, before it is with the website.",
+        "operationId": "change_content_piece_publish_details",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishDetailsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Piece Publish Details",
         "tags": [
           "content",
           "content"
