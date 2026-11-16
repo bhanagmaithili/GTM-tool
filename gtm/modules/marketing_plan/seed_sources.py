@@ -1,4 +1,4 @@
-"""Load the 19 lead sources (docs/marketing_plan/lead_sources.json) into the plan. Idempotent: a source is found by its import key and never overwritten.
+"""Load the 19 lead sources (gtm/modules/marketing_plan/lead_sources.json) into the plan. Idempotent: a source is found by its import key and never overwritten.
 No attribution key is loaded: an admin maps each source to the lead fields afterwards, so no count is guessed."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord
 
-SOURCES_FILE = Path(__file__).resolve().parents[3] / "docs" / "marketing_plan" / "lead_sources.json"
+SOURCES_FILE = Path(__file__).resolve().parent / "lead_sources.json"  # inside the package: the image leaves docs/ out
 
 
 async def apply(session: AsyncSession, *, dry_run: bool, file: Path = SOURCES_FILE) -> dict:
