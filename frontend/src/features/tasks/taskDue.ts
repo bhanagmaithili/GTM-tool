@@ -37,7 +37,8 @@ export function bucketOf(due: string | null | undefined, now: Date): DueBucket {
   return offset <= daysToSunday ? "week" : "later";
 }
 
-const time = (at: Date) => at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+// Always with am/pm: some browser locales drop it ("5:30"), which cannot be told from 5:30 in the morning.
+const time = (at: Date) => at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 
 /** "2 days overdue", "Today 4:00 PM", "Tomorrow 9:00 AM", "Thu 9:00 AM", "12 Nov". */
 export function dueLabel(due: string | null | undefined, now: Date): string {
