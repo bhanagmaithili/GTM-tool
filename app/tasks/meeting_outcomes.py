@@ -26,6 +26,7 @@ async def _mark() -> dict:
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
 
+    from gtm.modules.advocacy.reference import mark_calls_given
     from gtm.modules.meetings.autoheld import mark_held
 
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
@@ -33,6 +34,7 @@ async def _mark() -> dict:
     try:
         async with SessionLocal() as session:
             marked = await mark_held(session, datetime.utcnow())
+            marked["reference_calls_given"] = await mark_calls_given(session, datetime.utcnow())  # D41-3: an approved reference request whose call shows in a synced meeting
             await session.commit()
         logger.info("meeting_outcomes: marked held %s", marked or "none")
         return marked
