@@ -33,6 +33,16 @@ export const STATUS: Record<string, { label: string; color: TagColor }> = {
   posted: { label: "Posted", color: "teal" },
 };
 
+/** Where a page, article or comparison page is with the website (the publish step). "none" and live are shown by the piece's status; the rest are shown as a tag on the piece and the list. */
+export const PUBLISH_STATE: Record<string, { label: string; color: TagColor; text: string }> = {
+  publishing: { label: "Going to staging", color: "blue", text: "It is being put on the website staging area." },
+  staged: { label: "On staging", color: "teal", text: "A copy is on the website staging area. A team member deploys it in Framer; the CRM marks it posted when the website shows it live." },
+  edited: { label: "Staged copy edited", color: "amber", text: "The staged copy was changed on the website since it was sent. Check it, then send it again, or deploy it as it is." },
+  removed: { label: "Staged copy removed", color: "red", text: "The staged copy is no longer on the website. Send it again to put it back on staging." },
+  failed: { label: "Website step failed", color: "red", text: "The website step failed. It can be sent again." },
+  live: { label: "Live on the website", color: "green", text: "The website shows it live." },
+};
+
 export const kindLabel = (value: string) => KINDS.find((kind) => kind.value === value)?.label ?? value;
 
 export const EVENT_TEXT: Record<string, string> = {
@@ -46,4 +56,5 @@ export const EVENT_TEXT: Record<string, string> = {
   approved_by_link: "approved it from a link",
   link_made: "made an approval link",
   posted: "marked it as posted",
+  publish_details: "changed the website details",
 };

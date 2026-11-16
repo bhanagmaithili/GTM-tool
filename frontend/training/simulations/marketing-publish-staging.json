@@ -1,0 +1,30 @@
+{
+  "id": "marketing-publish-staging",
+  "title": "Publish a page to the website",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.52-mktpublish",
+  "version": "v5.52-mktpublish",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "An approved page goes to the website staging area; the website check marks it posted when it is live.",
+  "learned": [
+    "That a staged page is deployed in Framer and marked posted by the website check, not by hand"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "On Review & send, an approved page or article with a website section is sent to the website staging area. A team member deploys it in Framer. The CRM asks the website every hour, or when you press Refresh status on the piece or the list, and marks the piece posted by itself when it is live, so there is no Mark as posted button for it. If the staged copy is edited or removed on the website, the piece says so. Nothing goes live from the CRM.",
+      "action": "next"
+    }
+  ]
+}

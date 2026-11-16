@@ -1,8 +1,9 @@
-import { ClipboardCheck, Plus, Settings2 } from "lucide-react";
+import { ClipboardCheck, Plus, RefreshCw, Settings2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useApproveContentPieceByLink, useGetContentPieceCounts, useListContentPieces } from "@/shared/api/generated/content/content";
+import { getListContentPiecesQueryKey, useApproveContentPieceByLink, useGetContentPieceCounts, useListContentPieces, useRefreshContentPiecesPublishStatus } from "@/shared/api/generated/content/content";
 import type { ListContentPiecesScope } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatRelative } from "@/shared/lib/format";
@@ -11,7 +12,7 @@ import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, 
 import { ApprovalSettingsDialog } from "./ApprovalSettingsDialog";
 import { NewPieceDialog } from "./NewPieceDialog";
 import { PieceDetail } from "./PieceDetail";
-import { kindLabel, STATUS } from "./pieces";
+import { kindLabel, PUBLISH_STATE, STATUS } from "./pieces";
 
 const MINUTE = 60_000;
 const SCOPES: { value: ListContentPiecesScope; label: string }[] = [
@@ -28,6 +29,7 @@ export function ReviewSendPage() {
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const me = useMe();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const byLink = useApproveContentPieceByLink();
   const used = useRef(false);
@@ -48,6 +50,16 @@ export function ReviewSendPage() {
   const pieces = useListContentPieces({ scope }, { query: { staleTime: MINUTE } });
   const counts = useGetContentPieceCounts({ query: { staleTime: MINUTE } });
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
+  const refreshAll = useRefreshContentPiecesPublishStatus();
+  const waiting = (pieces.data ?? []).some((piece) => piece.publish_state === "staged" || piece.publish_state === "edited");
+  const refreshStatus = () =>
+    refreshAll.mutateAsync().then(
+      (done) => {
+        toast.success(done.changed ? `Checked ${done.checked} on the website, ${done.changed} changed` : `Checked ${done.checked} on the website, nothing changed`);
+        void queryClient.invalidateQueries({ queryKey: getListContentPiecesQueryKey() });
+      },
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "The website check didn't go through"),
+    );
   const options = SCOPES.map((item) => ({ ...item, label: item.value === "mine" && counts.data?.waiting_on_me ? `${item.label} (${counts.data.waiting_on_me})` : item.value === "approving" && counts.data?.approving ? `${item.label} (${counts.data.approving})` : item.label }));
 
   return (
@@ -62,6 +74,11 @@ export function ReviewSendPage() {
         description="Posts, newsletters and pages waiting for a look. Approve, or send back with a note; people post them by hand."
         actions={
           <div className="flex gap-2">
+            {waiting ? (
+              <Button size="sm" disabled={refreshAll.isPending} onClick={() => void refreshStatus()}>
+                <RefreshCw /> Refresh status
+              </Button>
+            ) : null}
             {me.data?.is_admin ? (
               <Button size="sm" onClick={() => setSettingsOpen(true)}>
                 <Settings2 /> Approval settings
@@ -91,6 +108,7 @@ export function ReviewSendPage() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{piece.title}</span>
                       <Tag color={status.color}>{status.label}</Tag>
+                      {piece.publish_state && PUBLISH_STATE[piece.publish_state] && piece.publish_state !== "live" ? <Tag color={PUBLISH_STATE[piece.publish_state].color}>{PUBLISH_STATE[piece.publish_state].label}</Tag> : null}
                     </span>
                     <span className="text-sm text-fg-muted">
                       {kindLabel(piece.kind)}
