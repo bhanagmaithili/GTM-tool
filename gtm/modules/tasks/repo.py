@@ -77,11 +77,11 @@ def _system_sales_task_on_a_customer():
     return and_(tasks.c.task_type == "system", tasks.c.enrollment_id.is_(None), func.coalesce(tasks.c.system_key, "").not_like(f"{POST_SALE_KEY}%"), about_one)
 
 
-def listed():
+def listed(*, any_workspace: bool = False):
     """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person. Never the system's push on a customer's sale that's over."""
     shown = true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
-    # Each workspace lists its own (46.4).
-    return and_(shown, ~_system_sales_task_on_a_customer(), workspace.mine(tasks.c.workspace))
+    # Each workspace lists its own (46.4), except where a record is shared by both (an event: its tasks take their owner's workspace, so Marketing's and Sales' both show on its page).
+    return and_(shown, ~_system_sales_task_on_a_customer(), true() if any_workspace else workspace.mine(tasks.c.workspace))
 
 
 def workable():

@@ -8,13 +8,16 @@ completing an item closes its task, completing a task never closes the item.
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from sqlalchemy import String, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import config
+from gtm.modules.me import work_zone
+from gtm.modules.sequences import engine as sequence_engine
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventChecklistItemHistoryRecord, EventChecklistItemRecord, EventChecklistTemplateRecord, EventRecord
 from gtm.modules.outreach.system_tasks import tasks as task_table
@@ -91,11 +94,44 @@ async def workspace_for_task_about(session: AsyncSession, event_id: uuid.UUID, a
 CLOSED_BY_ITEM = ":closed"  # a task the item itself closed gives up its key, so only a task a PERSON ticked holds it
 
 
-async def ticked_and_unchanged(session: AsyncSession, key: str, due: datetime, owner_id: uuid.UUID | None) -> bool:
+TEAM_ZONE = "Asia/Kolkata"
+
+
+async def zone_for(session: AsyncSession, owner_id: uuid.UUID | None) -> ZoneInfo:
+    """The owner's own work zone (their profile), else the workspace zone, else India's (the team's)."""
+    name = await work_zone.of_rep(session, owner_id)
+    if not name:
+        workspace = (await sequence_engine.settings(session)).get("workspace_timezone")
+        name = workspace if workspace and workspace != "UTC" else TEAM_ZONE
+    try:
+        return ZoneInfo(name)
+    except Exception:  # a zone this machine does not know: the team's
+        return ZoneInfo(TEAM_ZONE)
+
+
+async def due_at_for(session: AsyncSession, owner_id: uuid.UUID | None, due: date) -> datetime:
+    """When a task for an item due on ``due`` falls due: the END of that day (23:59:59) in the owner's own zone (see zone_for).
+
+    Stored the way every task time is: UTC without a zone. Midnight UTC made a task due on its own day read 'overdue' by lunchtime in India.
+    """
+    return datetime.combine(due, time(23, 59, 59), tzinfo=await zone_for(session, owner_id)).astimezone(UTC).replace(tzinfo=None)
+
+
+def local_due_date(due_at: datetime, zone: ZoneInfo) -> date:
+    """The calendar day a task's stored (UTC) due time falls on in ``zone``. A task still at midnight UTC (made the old way) is that date."""
+    if due_at.time() == time.min:
+        return due_at.date()
+    return due_at.replace(tzinfo=UTC).astimezone(zone).date()
+
+
+async def ticked_and_unchanged(session: AsyncSession, key: str, due: datetime, owner_id: uuid.UUID | None, due_date: date | None = None) -> bool:
     """A person ticked this item's task and the item's owner and due date are still what the task had: the task must not come back.
-    It returns once the owner or due date changes (a new task is made then)."""
+    It returns once the owner or due date changes (a new task is made then). A task made before due times moved to the end of the day (midnight UTC) counts as the same due date."""
     last = (await session.execute(select(task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == key, task_table.c.status == "completed").order_by(task_table.c.completed_at.desc().nullslast()).limit(1))).first()
-    return last is not None and last.due_at == due and last.assigned_to_id == owner_id
+    if last is None or last.assigned_to_id != owner_id:
+        return False
+    legacy = due_date is not None and last.due_at == datetime.combine(due_date, time.min)
+    return last.due_at == due or legacy
 
 
 async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -> int:
@@ -111,13 +147,13 @@ async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -
         if item.status in v.CLOSED_ITEM or item.owner_id is None or item.due_date is None:
             continue
         key = task_key(item.id)
-        due = datetime.combine(item.due_date, datetime.min.time())
+        due = await due_at_for(session, item.owner_id, item.due_date)
         existing = (await session.execute(select(task_table.c.id, task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == key, task_table.c.status == "open").limit(1))).first()
         if existing:
             if existing.due_at != due or existing.assigned_to_id != item.owner_id:
                 await session.execute(update(task_table).where(task_table.c.id == existing.id).values(due_at=due, assigned_to_id=item.owner_id, updated_at=now))
             continue
-        if await ticked_and_unchanged(session, key, due, item.owner_id):
+        if await ticked_and_unchanged(session, key, due, item.owner_id, item.due_date):
             continue
         await session.execute(task_table.insert().values(
             id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=f"{event.name}: {item.label}"[:500], description=None, status="open", priority="medium", source=TASK_SOURCE,

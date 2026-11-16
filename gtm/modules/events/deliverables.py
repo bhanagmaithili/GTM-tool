@@ -39,13 +39,15 @@ async def build(session: AsyncSession, user_id: uuid.UUID, today: date, workspac
         .join(EventRecord, EventRecord.id == task_table.c.entity_id)
         .where(task_table.c.entity_type == "event", task_table.c.source == checklist.TASK_SOURCE, task_table.c.status == "open", task_table.c.assigned_to_id == user_id, task_table.c.workspace == ws, task_table.c.due_at.is_not(None))
     )).all()
+    zone = await checklist.zone_for(session, user_id)
     for t in task_rows:
-        bucket = _bucket(t.due_at.date(), today)
+        local_due = checklist.local_due_date(t.due_at, zone)
+        bucket = _bucket(local_due, today)
         if bucket is None:
             continue
         shown_items.add(t.system_key or "")
         label = t.title[len(t.name) + 2:] if t.title.startswith(f"{t.name}: ") else t.title
-        rows.append(DeliverableRow(kind="task", id=t.id, title=label, due=t.due_at.date(), bucket=bucket, event_id=t.event_id, event_name=t.name, task_id=t.id))
+        rows.append(DeliverableRow(kind="task", id=t.id, title=label, due=local_due, bucket=bucket, event_id=t.event_id, event_name=t.name, task_id=t.id))
     if ws == own:  # an item's task would be in the owner's workspace, so the items belong to the owner's own list
         item_rows = (await session.execute(
             select(EventChecklistItemRecord, EventRecord.name)
