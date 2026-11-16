@@ -37,3 +37,40 @@ class GoogleSyncRunView(BaseModel):
     status: str
     error: str | None = None
     finished_at: datetime
+
+
+class GoogleSyncStatus(BaseModel):
+    enabled: bool = Field(description="The switch. Off by default; while off nothing calls Google.")
+    gsc_site: str
+    ga4_property: str
+    has_key: bool = Field(description="A service account key is saved. The key itself is never shown.")
+    service_account_email: str | None = Field(
+        None, description="Add this address as a user of the Search Console property and the GA4 property."
+    )
+    can_save_key: bool = Field(description="False when the CRM has no encryption key, so a key cannot be saved safely.")
+    last_synced_at: datetime | None = None
+    last_week_start: date | None = None
+    last_status: str | None = Field(None, description="ok or failed.")
+    last_error: str | None = None
+    recent: list[GoogleSyncRunView]
+
+
+class GoogleSyncKeyBody(BaseModel):
+    key: str = Field(
+        min_length=2,
+        max_length=20000,
+        description="The whole service account JSON file. Write-only: it is sealed and never returned.",
+    )
+
+
+class GoogleSyncSwitchBody(BaseModel):
+    enabled: bool
+
+
+class GoogleSyncDryRunBody(BaseModel):
+    week_start: date | None = Field(None, description="A Monday that has finished. Default: the last full week.")
+
+
+class GoogleSyncTestResult(BaseModel):
+    search_console: str = Field(description="'ok' or what Google said.")
+    ga4: str = Field(description="'ok' or what Google said.")

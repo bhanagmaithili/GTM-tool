@@ -8,22 +8,20 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_reporting import GoogleReportError, ReportingClient, parse_key
-from gtm.modules.google_sync.matcher import page_key
-from gtm.modules.google_sync.models import SITE_HOST, GoogleSyncRun, GoogleSyncSettings
-from gtm.modules.google_sync.schemas import GoogleSyncUnmatched, GoogleSyncWeek
-from gtm.modules.marketing_assets import metrics_parse as mp
-from gtm.modules.marketing_assets.metrics_models import AssetMetric
-from gtm.modules.marketing_assets.metrics_service import _address_map, upsert_many
-from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.google_sync.models import GoogleSyncRun, GoogleSyncSettings
+from gtm.modules.google_sync.schemas import (
+    GoogleSyncRunView,
+    GoogleSyncStatus,
+    GoogleSyncTestResult,
+    GoogleSyncWeek,
+)
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
 from gtm.platform.config import get_settings
@@ -33,12 +31,7 @@ from gtm.platform.secrets import seal, unseal
 from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
-BRAND_REGEX = r"beacon\.li|beaconli|beacon li|rare bits"  # 'beacon' alone is NOT in it: too broad
-SC_SOURCE, GA4_SOURCE = "search_console", "ga4"
-SC_TEXT, GA4_TEXT = "Google sync (Search Console)", "Google sync (GA4)"
-SYNC_NOTE = "Google sync"
 LOOKBACK_WEEKS = 4
-UNMATCHED_SHOWN = 20
 TASK_SOURCE = "google_sync"
 
 
@@ -79,205 +72,14 @@ async def stored_key(session: AsyncSession) -> dict[str, Any] | None:
         return None
 
 
-# ---- weeks --------------------------------------------------------------------------------------------------------------------------------------------
-
-
-def last_full_week(today: date) -> date:
-    """The Monday of the last finished Mon-Sun week."""
-    return mp.week_of(today) - timedelta(weeks=1)
-
-
-def _end(week: date) -> date:
-    return week + timedelta(days=6)
-
-
-def _as_of(week: date) -> datetime:
-    return datetime.combine(_end(week), datetime.min.time())
-
-
-# ---- folding Google's rows onto pages ------------------------------------------------------------------------------------------------------------------
-
-
-def _fold_search(rows: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
-    """Page key to clicks, impressions, ctr, position: variants of one page add up, ctr is recomputed, position is weighted by impressions."""
-    acc: dict[str, dict[str, float]] = defaultdict(lambda: {"clicks": 0.0, "impressions": 0.0, "pos": 0.0})
-    for row in rows:
-        key = page_key((row.get("keys") or [None])[0], SITE_HOST)
-        if key is None:
-            continue
-        impressions = float(row.get("impressions") or 0)
-        a = acc[key]
-        a["clicks"] += float(row.get("clicks") or 0)
-        a["impressions"] += impressions
-        a["pos"] += float(row.get("position") or 0) * impressions
-    return {
-        k: {
-            "clicks": a["clicks"],
-            "impressions": a["impressions"],
-            "ctr": a["clicks"] / a["impressions"] if a["impressions"] else 0.0,
-            "position": a["pos"] / a["impressions"] if a["impressions"] else 0.0,
-        }
-        for k, a in acc.items()
-    }
-
-
-def _fold_ga4(rows: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
-    acc: dict[str, dict[str, float]] = defaultdict(lambda: {"sessions": 0.0, "key_events": 0.0})
-    for row in rows:
-        key = page_key(row.get("landingPage"), SITE_HOST)
-        if key is None:
-            continue
-        acc[key]["sessions"] += float(row.get("sessions") or 0)
-        acc[key]["key_events"] += float(row.get("keyEvents") or 0)
-    return dict(acc)
-
-
-def _total(rows: list[dict[str, Any]], field: str) -> float:
-    return float(rows[0].get(field) or 0) if rows else 0.0
-
-
-# ---- one week -----------------------------------------------------------------------------------------------------------------------------------------
-
-
-async def _write_pages(session: AsyncSession, entries: list[dict[str, Any]]) -> tuple[int, int]:
-    """Per-page numbers by upsert. A row someone uploaded or typed (it has an upload or an author) is left alone."""
-    if not entries:
-        return 0, 0
-    existing = {
-        (r.asset_id, r.week_start, r.source, r.metric): r
-        for r in await session.scalars(
-            select(AssetMetric).where(
-                AssetMetric.asset_id.in_({e["asset_id"] for e in entries}),
-                AssetMetric.week_start.in_({e["week_start"] for e in entries}),
-                AssetMetric.source.in_({e["source"] for e in entries}),
-                AssetMetric.author_id.is_(None),
-            )
-        )  # fmt: skip
-    }
-    mine, skipped = [], 0
-    for e in entries:
-        row = existing.get((e["asset_id"], e["week_start"], e["source"], e["metric"]))
-        if row is not None and (
-            row.upload_id is not None or row.created_by_id is not None or (row.note or "") != SYNC_NOTE
-        ):
-            skipped += 1
-        else:
-            mine.append(e)
-    return await upsert_many(session, mine, None), skipped
-
-
-async def _write_site(
-    session: AsyncSession, week: date, values: list[tuple[str, float, str | None, str]]
-) -> tuple[int, int]:
-    """Site totals into the metric values. This job's own row for the same key and day is replaced; a number someone else entered for it stays."""
-    as_of, written, skipped = _as_of(week), 0, 0
-    for key, value, unit, source in values:
-        rows = (
-            await session.scalars(
-                select(MetricValueRecord).where(MetricValueRecord.metric_key == key, MetricValueRecord.as_of == as_of)
-            )
-        ).all()
-        if any(not r.source.startswith("Google sync") for r in rows):
-            skipped += 1
-            continue
-        if rows:
-            rows[0].value, rows[0].unit, rows[0].source = Decimal(str(round(value, 4))), unit, source
-        else:
-            session.add(
-                MetricValueRecord(
-                    metric_key=key,
-                    value=Decimal(str(round(value, 4))),
-                    unit=unit,
-                    as_of=as_of,
-                    source=source,
-                    note=SYNC_NOTE,
-                )
-            )
-        written += 1
-    await session.flush()
-    return written, skipped
+from gtm.modules.google_sync import sync  # noqa: E402
+from gtm.modules.google_sync.sync import GA4_TEXT, SC_TEXT, SYNC_NOTE, _as_of, _end, last_full_week  # noqa: E402,F401
 
 
 async def sync_week(session: AsyncSession, client: ReportingClient, week: date, *, dry_run: bool) -> GoogleSyncWeek:
-    """Fetch one Mon-Sun week and write it. A dry run does exactly the same reading and matching, then undoes the writes."""
+    """One Mon-Sun week with the saved site and property. A dry run does the same reading and matching, then undoes the writes."""
     config = await settings_row(session)
-    start, end = week, _end(week)
-    site, prop = config.gsc_site, config.ga4_property
-    sc_pages = _fold_search(await client.search_analytics(site, start, end, dimensions=["page"]))
-    sc_brandless = _fold_search(
-        await client.search_analytics(site, start, end, dimensions=["page"], exclude_query_regex=BRAND_REGEX)
-    )
-    sc_all = await client.search_analytics(site, start, end, dimensions=[])
-    sc_nonbrand = await client.search_analytics(site, start, end, dimensions=[], exclude_query_regex=BRAND_REGEX)
-    ga_pages = _fold_ga4(
-        await client.ga4_report(prop, start, end, dimensions=["landingPage"], metrics=["sessions", "keyEvents"])
-    )
-    ga_all = await client.ga4_report(prop, start, end, dimensions=[], metrics=["sessions", "keyEvents"])
-
-    addresses = await _address_map(session)
-    pages = set(sc_pages) | set(sc_brandless) | set(ga_pages)
-    entries: list[dict[str, Any]] = []
-    unmatched: list[GoogleSyncUnmatched] = []
-    matched = 0
-    for key in sorted(pages):
-        asset_id = addresses.get(key)
-        if asset_id is None:
-            unmatched.append(
-                GoogleSyncUnmatched(
-                    page=key,
-                    clicks=sc_pages.get(key, {}).get("clicks", 0),
-                    sessions=ga_pages.get(key, {}).get("sessions", 0),
-                )
-            )
-            continue
-        matched += 1
-        numbers = [
-            (SC_SOURCE, m, sc_pages[key][m]) for m in ("clicks", "impressions", "ctr", "position") if key in sc_pages
-        ]
-        numbers += [
-            (SC_SOURCE, f"nonbrand_{m}", sc_brandless[key][m]) for m in ("clicks", "impressions") if key in sc_brandless
-        ]
-        numbers += [(GA4_SOURCE, m, ga_pages[key][m]) for m in ("sessions", "key_events") if key in ga_pages]
-        entries += [
-            {
-                "asset_id": asset_id,
-                "author_id": None,
-                "week_start": week,
-                "source": s,
-                "metric": m,
-                "value": Decimal(str(round(v, 4))),
-                "note": SYNC_NOTE,
-            }
-            for s, m, v in numbers
-        ]
-    unmatched.sort(key=lambda u: (-(u.clicks + u.sessions), u.page))
-
-    site_totals = {
-        "search_console_clicks": _total(sc_all, "clicks"), "search_console_nonbrand_clicks": _total(sc_nonbrand, "clicks"), "search_console_impressions": _total(sc_all, "impressions"),
-        "search_console_ctr": _total(sc_all, "ctr") * 100, "search_console_avg_position": _total(sc_all, "position"), "ga4_sessions": _total(ga_all, "sessions"), "ga4_key_events": _total(ga_all, "keyEvents"),
-    }  # fmt: skip
-    site_rows = [
-        (
-            k,
-            v,
-            {"search_console_ctr": "percent", "search_console_avg_position": "position"}.get(k, "count"),
-            GA4_TEXT if k.startswith("ga4_") else SC_TEXT,
-        )
-        for k, v in site_totals.items()
-    ]
-
-    nested = await session.begin_nested()
-    written_pages, skipped_pages = await _write_pages(session, entries)
-    written_site, skipped_site = await _write_site(session, week, site_rows)
-    result = GoogleSyncWeek(
-        week_start=start, week_end=end, dry_run=dry_run, pages_read=len(pages), pages_matched=matched, page_rows_written=written_pages, page_rows_skipped_manual=skipped_pages,
-        site_rows_written=written_site, site_rows_skipped_manual=skipped_site, unmatched=unmatched[:UNMATCHED_SHOWN], site=site_totals,
-    )  # fmt: skip
-    if dry_run:
-        await nested.rollback()
-    else:
-        await nested.commit()
-    return result
+    return await sync.sync_week(session, client, week, dry_run=dry_run, site=config.gsc_site, prop=config.ga4_property)
 
 
 # ---- runs, the schedule and failures --------------------------------------------------------------------------------------------------------------
@@ -406,3 +208,64 @@ async def scheduled(session: AsyncSession, make_client: Any, today: date) -> dic
         if outcome != "ok":
             return {"status": "failed", "weeks": ran}
     return {"status": "ok", "weeks": ran}
+
+
+# ---- what the Control panel screen uses -----------------------------------------------------------------------------------------------------------------
+
+
+def make_client(key: dict[str, Any]) -> ReportingClient:
+    from gtm.integrations.google_reporting import GoogleReporting
+
+    return GoogleReporting(key)
+
+
+async def status(session: AsyncSession) -> GoogleSyncStatus:
+    row = await settings_row(session)
+    runs = (await session.scalars(select(GoogleSyncRun).order_by(GoogleSyncRun.finished_at.desc()).limit(8))).all()
+    return GoogleSyncStatus(
+        enabled=row.enabled, gsc_site=row.gsc_site, ga4_property=row.ga4_property, has_key=bool(row.service_account_key), service_account_email=row.service_account_email,
+        can_save_key=bool((get_settings().token_encryption_key or "").strip()), last_synced_at=row.last_synced_at, last_week_start=row.last_week_start, last_status=row.last_status,
+        last_error=row.last_error, recent=[GoogleSyncRunView(week_start=r.week_start, kind=r.kind, status=r.status, error=r.error, finished_at=r.finished_at) for r in runs],
+    )  # fmt: skip
+
+
+async def set_enabled(session: AsyncSession, enabled: bool) -> None:
+    row = await settings_row(session)
+    if enabled and not row.service_account_key:
+        raise Unprocessable("Save the service account key first.")
+    row.enabled = enabled
+
+
+async def _need_client(session: AsyncSession) -> ReportingClient:
+    key = await stored_key(session)
+    if key is None:
+        raise Unprocessable("Save the service account key first.")
+    return make_client(key)
+
+
+async def test_connection(session: AsyncSession) -> GoogleSyncTestResult:
+    """One small read-only report from each Google API. Writes nothing."""
+    client, config, week = (
+        await _need_client(session),
+        await settings_row(session),
+        last_full_week(datetime.now(UTC).date()),
+    )
+    out = {}
+    for name, call in (
+        ("search_console", lambda: client.search_analytics(config.gsc_site, week, _end(week), dimensions=[])),
+        ("ga4", lambda: client.ga4_report(config.ga4_property, week, _end(week), dimensions=[], metrics=["sessions"])),
+    ):
+        try:
+            await call()
+            out[name] = "ok"
+        except GoogleReportError as error:
+            out[name] = str(error)
+    return GoogleSyncTestResult(**out)
+
+
+async def dry_run(session: AsyncSession, week: date | None) -> GoogleSyncWeek:
+    """The same read and matching as a real run for one finished week; nothing is kept."""
+    today, chosen = datetime.now(UTC).date(), week or last_full_week(datetime.now(UTC).date())
+    if chosen.weekday() != 0 or _end(chosen) >= today:
+        raise Unprocessable("Pick the Monday of a week that has finished.")
+    return await sync_week(session, await _need_client(session), chosen, dry_run=True)

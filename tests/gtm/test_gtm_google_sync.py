@@ -53,6 +53,8 @@ class Fake:
 
     async def ga4_report(self, property_id, start, end, *, dimensions, metrics):
         self.calls += 1
+        if self.fail:
+            raise GoogleReportError(self.fail, status=403, access=True)
         assert property_id == "485816560"
         if not dimensions:
             return [{"sessions": 700.0, "keyEvents": 14.0}]
@@ -274,3 +276,74 @@ async def test_the_real_client_only_reads_and_never_shows_the_key():
     with pytest.raises(GoogleReportError, match="add the service account's email") as caught:
         await refused.ga4_report("1", WEEK, WEEK, dimensions=[], metrics=["sessions"])
     assert caught.value.access and "PRIVATE KEY" not in str(caught.value)
+
+
+# ---- the Control panel screen (step 2) ----------------------------------------------------------------------------------------------------------------
+
+BASE = "/api/v2/marketing/control/google-sync"
+KEY_TEXT = json.dumps(
+    {
+        "type": "service_account",
+        "client_email": "sync@x.iam.gserviceaccount.com",
+        "private_key": "-----BEGIN PRIVATE KEY-----\nSECRETSECRET\n-----END PRIVATE KEY-----\n",
+    }
+)
+
+
+async def test_the_screen_is_for_marketing_admins_and_never_returns_the_key(api, db_session, monkeypatch):
+    from tests.gtm.test_gtm_marketing_control import _person, _plan
+
+    ceo, h = await _person(db_session, "ceo")
+    await _plan(db_session, ceo)
+    _, rep = await _person(db_session, "ae")
+    assert (await api.get(BASE, headers=rep)).status_code == 403
+    first = (await api.get(BASE, headers=h)).json()
+    assert (
+        first["enabled"] is False
+        and first["has_key"] is False
+        and first["gsc_site"] == "sc-domain:beacon.li"
+        and first["ga4_property"] == "485816560"
+    )
+    assert (await api.put(f"{BASE}/switch", json={"enabled": True}, headers=h)).status_code == 422  # no key yet
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    saved = await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=h)
+    assert (
+        saved.status_code == 200
+        and saved.json()["service_account_email"] == "sync@x.iam.gserviceaccount.com"
+        and saved.json()["has_key"] is True
+    )
+    assert "SECRETSECRET" not in saved.text and "SECRETSECRET" not in (await api.get(BASE, headers=h)).text
+    assert (await api.put(f"{BASE}/switch", json={"enabled": True}, headers=h)).json()["enabled"] is True
+    assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers=h)).json()["enabled"] is False
+    assert (await api.put(f"{BASE}/key", json={"key": '{"type": "authorized_user"}'}, headers=h)).status_code == 422
+
+
+async def test_test_connection_and_dry_run_read_only(api, db_session, monkeypatch):
+    from tests.gtm.test_gtm_marketing_control import _person, _plan
+
+    ceo, h = await _person(db_session, "ceo")
+    await _plan(db_session, ceo)
+    assert (await api.post(f"{BASE}/test", headers=h)).status_code == 422  # no key saved
+    await _asset(api, db_session)
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=h)
+    refused = Fake(fail="Google refused the report: add the service account's email as a user of that property.")
+    monkeypatch.setattr(service, "make_client", lambda key: refused)
+    tested = (await api.post(f"{BASE}/test", headers=h)).json()
+    assert "add the service account" in tested["search_console"] and "add the service account" in tested["ga4"]
+    monkeypatch.setattr(service, "make_client", lambda key: Fake())
+    assert (
+        await api.post(f"{BASE}/dry-run", json={"week_start": "2026-11-10"}, headers=h)
+    ).status_code == 422  # not a Monday
+    dry = await api.post(f"{BASE}/dry-run", json={"week_start": "2026-11-09"}, headers=h)
+    assert (
+        dry.status_code == 200
+        and dry.json()["dry_run"] is True
+        and dry.json()["pages_matched"] == 1
+        and dry.json()["site"]["ga4_sessions"] == 700
+    )
+    assert await db_session.scalar(select(func.count()).select_from(AssetMetric)) == 0  # nothing kept

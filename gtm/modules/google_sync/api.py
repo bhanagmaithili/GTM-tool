@@ -1,0 +1,55 @@
+"""Control panel: the Google sync screen. Marketing admins only. The key is write-only; nothing here ever returns it."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from gtm.modules.google_sync import service
+from gtm.modules.google_sync.schemas import (
+    GoogleSyncDryRunBody,
+    GoogleSyncKeyBody,
+    GoogleSyncStatus,
+    GoogleSyncSwitchBody,
+    GoogleSyncTestResult,
+    GoogleSyncWeek,
+)
+from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.platform.db import DbSession
+
+router = APIRouter(prefix="/marketing/control/google-sync", tags=["marketing control panel"])
+
+
+@router.get("", response_model=GoogleSyncStatus)
+async def google_sync_status(session: DbSession, actor: MarketingAdmin) -> GoogleSyncStatus:
+    """The switch, whether a key is saved, the service account's email, when it last synced and the last runs."""
+    return await service.status(session)
+
+
+@router.put("/key", response_model=GoogleSyncStatus)
+async def google_sync_save_key(body: GoogleSyncKeyBody, session: DbSession, actor: MarketingAdmin) -> GoogleSyncStatus:
+    """Save the service account key (sealed). Refused when the CRM has no encryption key. Never returned."""
+    await service.save_key(session, body.key)
+    await session.commit()
+    return await service.status(session)
+
+
+@router.post("/test", response_model=GoogleSyncTestResult)
+async def google_sync_test(session: DbSession, actor: MarketingAdmin) -> GoogleSyncTestResult:
+    """One small read-only report from Search Console and from GA4. Writes nothing."""
+    return await service.test_connection(session)
+
+
+@router.put("/switch", response_model=GoogleSyncStatus)
+async def google_sync_switch(body: GoogleSyncSwitchBody, session: DbSession, actor: MarketingAdmin) -> GoogleSyncStatus:
+    """Turn the weekly sync on or off. It cannot be turned on without a saved key."""
+    await service.set_enabled(session, body.enabled)
+    await session.commit()
+    return await service.status(session)
+
+
+@router.post("/dry-run", response_model=GoogleSyncWeek)
+async def google_sync_dry_run(body: GoogleSyncDryRunBody, session: DbSession, actor: MarketingAdmin) -> GoogleSyncWeek:
+    """Read one finished week from Google and show exactly what would be written. Keeps nothing."""
+    result = await service.dry_run(session, body.week_start)
+    await session.rollback()
+    return result
