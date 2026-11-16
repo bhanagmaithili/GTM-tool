@@ -75,3 +75,21 @@ async def test_default_kind_a_domain_column_and_roles(api, db_session):
         tok = token_for(await make_user(db_session, role=role), role)
         assert (await api.post(URL, files=_file(), headers=bearer(tok))).status_code == 403
     assert (await api.post(URL, files=_file())).status_code == 401
+
+
+async def test_one_uploaded_row_and_one_posted_signal_show_on_the_account_timeline(api, db_session):
+    admin, mkt = await _users(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    await db_session.commit()
+    off = await api.get(f"/api/v2/timeline/accounts/{company}", headers=bearer(mkt))
+    assert off.status_code == 200 and [i for i in off.json()["items"] if i["kind"] == "marketing_signal"] == []
+
+    await _on(api, admin)
+    assert (await api.post(URL, files=_file("Domain,Type,Date,Campaign\nacme.com,Ad click,2026-11-10,Q4 ABM\n"), headers=bearer(mkt))).json()["stored"] == 1
+    made = await api.post("/api/v2/intake/keys", json={"name": "Visitor tool", "channel": "other:Website"}, headers=bearer(admin))
+    one = await api.post("/api/v2/intent/marketing-signals", json={"events": [{"event_id": "visit-1", "type": "high_intent_page_visit", "company": {"domain": "acme.com"}, "url": "https://beacon.li/pricing", "occurred_at": "2026-11-12T09:00:00Z"}]}, headers={"X-Beacon-Key": made.json()["key"]})
+    assert one.status_code == 202 and one.json()["stored"] == 1
+
+    items = [i for i in (await api.get(f"/api/v2/timeline/accounts/{company}", headers=bearer(mkt))).json()["items"] if i["kind"] == "marketing_signal"]
+    assert [(i["title"], i["details"].get("campaign")) for i in items] == [("Visited the site", None), ("Engaged with an ad", "Q4 ABM")]
+    assert items[0]["details"]["strength"] == "strong"  # a pricing page visit
