@@ -205,7 +205,7 @@
           "ready": false
         }
       ],
-      "fit_summary": null,
+      "fit_summary": { "accounts": 12, "people": 40, "top_titles": ["VP Services", "CIO"] },
       "progress": {
         "overall": {
           "done": 3,

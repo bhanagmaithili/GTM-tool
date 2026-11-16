@@ -25,9 +25,9 @@ export function DocumentsPanel({ eventId, canEdit, documents, onChange }: { even
       <CardBody className="space-y-2">
         {documents.length === 0 ? <p className="text-sm text-fg-muted">No documents attached.</p> : null}
         {documents.map((document) => (
-          <div key={document.id} className="flex items-center justify-between gap-2 text-sm">
-            <span><span className="text-fg-muted">{DOC_KIND_LABELS[document.kind] ?? document.kind}:</span> {document.url ? <a className="text-accent hover:underline" href={document.url} target="_blank" rel="noreferrer noopener">{document.filename}</a> : document.filename}</span>
-            {canEdit ? <Button size="sm" variant="ghost" onClick={() => run(() => archiveEventDocument(eventId, document.id))}>Remove</Button> : null}
+          <div key={document.id} className="flex items-start justify-between gap-2 text-sm">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]"><span className="text-fg-muted">{DOC_KIND_LABELS[document.kind] ?? document.kind}:</span> {document.url ? <a className="text-accent hover:underline" href={document.url} target="_blank" rel="noreferrer noopener">{document.filename}</a> : document.filename}</span>
+            {canEdit ? <Button size="sm" variant="ghost" className="shrink-0" onClick={() => run(() => archiveEventDocument(eventId, document.id))}>Remove</Button> : null}
           </div>
         ))}
         {canEdit ? (

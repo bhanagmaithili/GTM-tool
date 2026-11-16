@@ -38,18 +38,22 @@ export interface SectionProps {
   count?: string;
   done?: string;
   tour?: string;
+  /** Start of the element ids ("logistics" by default); the Overview uses its own so the two never clash. */
+  prefix?: string;
+  /** The tour target on the header button. */
+  headerTour?: string;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
 }
 
 /** A section of the Logistics tab: a header with a chevron, title, count and done count, over a body that can be folded away. */
-export function CollapsibleSection({ id, title, count, done, tour, open, onToggle, children }: SectionProps) {
-  const body = `logistics-${id}-body`;
+export function CollapsibleSection({ id, title, count, done, tour, prefix = "logistics", headerTour = "logistics-section-header", open, onToggle, children }: SectionProps) {
+  const body = `${prefix}-${id}-body`;
   return (
-    <section id={`logistics-${id}`} data-tour={tour} className="scroll-mt-16 rounded-lg border border-line bg-surface">
+    <section id={`${prefix}-${id}`} data-tour={tour} className="scroll-mt-16 rounded-lg border border-line bg-surface">
       <h2>
-        <button type="button" aria-expanded={open} aria-controls={body} data-tour="logistics-section-header" onClick={onToggle} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left text-sm font-medium text-fg">
+        <button type="button" aria-expanded={open} aria-controls={body} data-tour={headerTour} onClick={onToggle} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left text-sm font-medium text-fg">
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", !open && "-rotate-90")} />
           <span>{title}</span>
           <span className="ml-auto flex flex-wrap gap-x-3 text-xs font-normal text-fg-muted">
