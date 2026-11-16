@@ -9,9 +9,9 @@ export const KINDS = [
 ] as const;
 
 export const STATUS: Record<string, { label: string; color: TagColor }> = {
-  draft: { label: "Waiting for approval", color: "blue" },
+  draft: { label: "Waiting for approval", color: "amber" },
   approved: { label: "Approved", color: "green" },
-  expired: { label: "Expired", color: "amber" },
+  expired: { label: "Expired", color: "red" },
   retired: { label: "Retired", color: "gray" },
 };
 

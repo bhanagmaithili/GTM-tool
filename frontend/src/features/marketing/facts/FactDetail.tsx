@@ -11,6 +11,7 @@ import {
 } from "@/shared/api/generated/client-facts/client-facts";
 import type { ClientFactDetail } from "@/shared/api/generated/model";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Input, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel, STATUS } from "./facts";
 
@@ -34,10 +35,14 @@ function Body({ fact }: { fact: ClientFactDetail }) {
   const [source, setSource] = useState(fact.source_url ?? "");
   const [expires, setExpires] = useState(fact.expires_on ?? "");
   const [notes, setNotes] = useState(fact.notes ?? "");
+  const { data: me } = useMe();
   const [retiring, setRetiring] = useState(false);
   const [reason, setReason] = useState("");
   const shown = STATUS[fact.status] ?? { label: fact.status, color: "gray" as const };
   const closed = fact.recorded_status === "retired";
+  // The server decides; this only keeps the button away from someone it would refuse: the author (an admin may approve their own) or anyone but the named approver.
+  const admin = Boolean(me?.is_admin);
+  const canApprove = admin || (fact.created_by?.id !== me?.id && (!fact.approver || fact.approver.id === me?.id));
 
   const refresh = () => {
     for (const key of [getGetClientFactQueryKey(fact.id), getListClientFactsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
@@ -103,7 +108,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
           >
             Save changes
           </Button>
-          {fact.recorded_status === "draft" ? (
+          {fact.recorded_status === "draft" && canApprove ? (
             <Button loading={approve.isPending} onClick={() => void run(() => approve.mutateAsync({ factId: fact.id }), "Approved")}>
               Approve
             </Button>

@@ -47,7 +47,7 @@ export function FactsPage() {
         ) : facts.data.length === 0 ? (
           <EmptyState title="No facts yet" description="Add a number or claim about a customer, with its source. Someone else approves it before it can be used." />
         ) : (
-          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-border bg-surface">
+          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
             {facts.data.map((item) => {
               const status = STATUS[item.status] ?? { label: item.status, color: "gray" as const };
               return (

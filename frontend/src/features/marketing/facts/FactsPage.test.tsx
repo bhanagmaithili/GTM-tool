@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/shared/ui";
 import { FactsPage } from "./FactsPage";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), approve: vi.fn(), one: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), approve: vi.fn(), one: vi.fn(), me: vi.fn() }));
 vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({
   useListClientFacts: (params: { status?: string }) => ({ data: api.list(params.status), isLoading: false, error: null }),
   useListFactCustomers: () => ({ data: [{ id: "a1", name: "Encore Co" }] }),
@@ -18,6 +18,8 @@ vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({
   getGetClientFactQueryKey: (id: string) => ["fact", id],
   getListClientFactsQueryKey: () => ["facts"],
 }));
+
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
 
 const row = (over = {}) => ({
   id: "f1", account: { id: "a1", name: "Encore Co" }, kind: "number", claim: "Cut onboarding from 14 to 6 weeks", value: "6 weeks", source_url: "https://mail.example/t/1", status: "approved", recorded_status: "approved",
@@ -39,6 +41,7 @@ describe("Approved facts", () => {
     api.list.mockReset().mockReturnValue([row(), row({ id: "f2", claim: "Saved $2M", value: null, source_url: null, status: "draft", recorded_status: "draft", usable: false, approved_by: null })]);
     api.create.mockReset().mockResolvedValue({ id: "f9" });
     api.approve.mockReset().mockResolvedValue({});
+    api.me.mockReset().mockReturnValue({ id: "u2", is_admin: false, view_only: false });
     api.one.mockReset().mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null }), events: [{ id: "e1", kind: "created", by: { id: "u1", name: "Harika" }, body: "number: Saved $2M", created_at: "2026-11-01T00:00:00" }] });
   });
 
@@ -69,5 +72,13 @@ describe("Approved facts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(api.approve).toHaveBeenCalledWith({ factId: "f2" });
     expect(screen.getByText("added it")).toBeInTheDocument();
+  });
+
+  it("keeps the Approve button from the author, who the server would refuse", async () => {
+    api.me.mockReturnValue({ id: "u1", is_admin: false, view_only: false });
+    api.one.mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null, created_by: { id: "u1", name: "Harika" } }), events: [] });
+    show();
+    await userEvent.click(screen.getByText("Saved $2M"));
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 });
