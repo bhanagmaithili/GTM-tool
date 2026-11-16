@@ -1,7 +1,7 @@
 """Control panel: owner and approver as roles on channels (Ask 2).
 
-Revision ID: 702
-Revises: 701
+Revision ID: 704
+Revises: 703
 Create Date: 2026-11-16
 
 Adds two nullable columns to mp_channel and fills them from the owner and approver notes that match a role exactly (the seed kept "Account owner", "Demo team"
@@ -10,8 +10,8 @@ and so on as notes). Nothing else changes; a person already chosen still wins. T
 import sqlalchemy as sa
 from alembic import op
 
-revision = "702"
-down_revision = "701"
+revision = "704"
+down_revision = "703"
 branch_labels = None
 depends_on = None
 
