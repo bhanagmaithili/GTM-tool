@@ -1,0 +1,36 @@
+{
+  "id": "lead-case-study-source",
+  "title": "Spot case-study demo requests",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.80-casesrc",
+  "version": "v5.80-casesrc",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/inbound"
+  ],
+  "summary": "See which demo requests came from a case study.",
+  "learned": [
+    "Which leads are case-study readers",
+    "Where the source shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/inbound",
+      "text": "In the lead inbox, open a demo request that came from a case-study page.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Its source reads Case study readers who ask for a demo, so you can count them apart from other demo requests.",
+      "action": "next"
+    }
+  ]
+}
