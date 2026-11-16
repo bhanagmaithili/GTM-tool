@@ -9,4 +9,4 @@ import type { PersonRef } from './personRef';
 /**
  * The standing approver for each kind of piece; the New piece form offers them.
  */
-export type ApprovalSettingsApprovers = {[key: string]: PersonRef};
+export type ContentApprovalSettingsApprovers = {[key: string]: PersonRef};

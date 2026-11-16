@@ -177,18 +177,16 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
-  // Customers: what each one has agreed to let us use (P-18), and the asks we make to them (P-10).
+  // Customers, one group: what each has agreed to let us use (P-18), the asks we make to them (P-10), what happens after go-live (P-13), and the approved numbers and claims content may use (P-27).
   {
     label: "Customers",
     items: [
       { label: "Permissions", icon: ShieldCheck, to: "/marketing/permissions" },
       { label: "Advocacy asks", icon: HeartHandshake, to: "/marketing/advocacy-asks" },
+      { label: "Expansion", icon: Sprout, to: "/marketing/expansion" },
+      { label: "Approved facts", icon: ClipboardCheck, to: "/marketing/approved-facts" },
     ],
   },
-  // Customers: what happens after a customer goes live (P-13).
-  { label: "Customers", items: [{ label: "Expansion", icon: Sprout, to: "/marketing/expansion" }] },
-  // Customers: the numbers and claims about each one that content may use, once approved (P-27).
-  { label: "Customers", items: [{ label: "Approved facts", icon: ClipboardCheck, to: "/marketing/approved-facts" }] },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
 ];
 

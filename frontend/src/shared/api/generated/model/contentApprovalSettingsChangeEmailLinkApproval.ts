@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ApprovalSettingsChangeApproversAnyOf = {[key: string]: string | null};
+export type ContentApprovalSettingsChangeEmailLinkApproval = boolean | null;

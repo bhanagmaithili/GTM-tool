@@ -6593,6 +6593,22 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "AnsweredBody": {
+        "properties": {
+          "answer_url": {
+            "description": "The link to your reply (required).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Answer Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_url"
+        ],
+        "title": "AnsweredBody",
+        "type": "object"
+      },
       "Applied": {
         "properties": {
           "added": {
@@ -6949,6 +6965,26 @@
           }
         },
         "title": "ApprovalEdit",
+        "type": "object"
+      },
+      "ApprovalLink": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "description": "The link for the approver. Single use, expires, and still needs them to sign in. Nothing is sent: pass it on yourself.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "ApprovalLink",
         "type": "object"
       },
       "ApprovalNote": {
@@ -7377,6 +7413,21 @@
           "created_at"
         ],
         "title": "ApprovalView",
+        "type": "object"
+      },
+      "ApproveByLink": {
+        "properties": {
+          "token": {
+            "maxLength": 2000,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ApproveByLink",
         "type": "object"
       },
       "ApproveLater": {
@@ -13048,6 +13099,71 @@
         "title": "Card",
         "type": "object"
       },
+      "CardAccount": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CardAccount",
+        "type": "object"
+      },
+      "CardSummary": {
+        "properties": {
+          "answered_this_week": {
+            "title": "Answered This Week",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "weeks": {
+            "description": "Answered per week, this week first, last 8 weeks.",
+            "items": {
+              "$ref": "#/components/schemas/CardWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "open",
+          "answered_this_week",
+          "weeks"
+        ],
+        "title": "CardSummary",
+        "type": "object"
+      },
+      "CardWeek": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "answered"
+        ],
+        "title": "CardWeek",
+        "type": "object"
+      },
       "CatchUp": {
         "description": "Work overdue by more than a week: kept out of today's list so it doesn't bury it, but not dropped.",
         "properties": {
@@ -14261,6 +14377,546 @@
           "risks"
         ],
         "title": "CitedVerdict",
+        "type": "object"
+      },
+      "ClientFact": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "number",
+              "claim",
+              "quote",
+              "date",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "recorded_status": {
+            "enum": [
+              "draft",
+              "approved",
+              "retired"
+            ],
+            "title": "Recorded Status",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "status": {
+            "description": "What it is today: an approved fact past its end date reads 'expired'.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usable": {
+            "description": "True only for an approved fact that has not expired: the only kind content may use.",
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "kind",
+          "claim",
+          "value",
+          "source_url",
+          "status",
+          "recorded_status",
+          "usable",
+          "approver",
+          "approved_by",
+          "approved_at",
+          "expires_on",
+          "notes",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ClientFact",
+        "type": "object"
+      },
+      "ClientFactChange": {
+        "description": "Only the fields sent change; an empty text clears one. Changing what an approved fact says sends it back to draft for a new approval.",
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "number",
+                  "claim",
+                  "quote",
+                  "date",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "ClientFactChange",
+        "type": "object"
+      },
+      "ClientFactCreate": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who must approve it; anyone but its author when left out.",
+            "title": "Approver Id"
+          },
+          "claim": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Claim",
+            "type": "string"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "kind": {
+            "default": "number",
+            "enum": [
+              "number",
+              "claim",
+              "quote",
+              "date",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "account_id",
+          "claim"
+        ],
+        "title": "ClientFactCreate",
+        "type": "object"
+      },
+      "ClientFactDetail": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FactEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "number",
+              "claim",
+              "quote",
+              "date",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "recorded_status": {
+            "enum": [
+              "draft",
+              "approved",
+              "retired"
+            ],
+            "title": "Recorded Status",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "status": {
+            "description": "What it is today: an approved fact past its end date reads 'expired'.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usable": {
+            "description": "True only for an approved fact that has not expired: the only kind content may use.",
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "kind",
+          "claim",
+          "value",
+          "source_url",
+          "status",
+          "recorded_status",
+          "usable",
+          "approver",
+          "approved_by",
+          "approved_at",
+          "expires_on",
+          "notes",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "events"
+        ],
+        "title": "ClientFactDetail",
         "type": "object"
       },
       "ClientPermission": {
@@ -15537,6 +16193,353 @@
         "title": "CommitteeRole",
         "type": "object"
       },
+      "CommunityCard": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Url"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "can_change": {
+            "description": "You are its owner (or an admin) and it is still new.",
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "enum": [
+              "reddit",
+              "slack",
+              "linkedin",
+              "forum",
+              "other"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "answered",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "thread_url": {
+            "title": "Thread Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "thread_url",
+          "asked_by_name",
+          "question",
+          "suggested_reply",
+          "owner",
+          "account",
+          "status",
+          "answer_url",
+          "answered_at",
+          "answered_by",
+          "skip_reason",
+          "task_id",
+          "created_at",
+          "can_change"
+        ],
+        "title": "CommunityCard",
+        "type": "object"
+      },
+      "CommunityCardChange": {
+        "description": "Only the fields sent change, and only while the card is new. An empty value clears an optional one.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reddit",
+                  "slack",
+                  "linkedin",
+                  "forum",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "thread_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Url"
+          }
+        },
+        "title": "CommunityCardChange",
+        "type": "object"
+      },
+      "CommunityCardCreate": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An account it is about, if any (read only).",
+            "title": "Account Id"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who answers it; you, when left out.",
+            "title": "Owner Id"
+          },
+          "platform": {
+            "enum": [
+              "reddit",
+              "slack",
+              "linkedin",
+              "forum",
+              "other"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "thread_url": {
+            "description": "Where the thread is (a web link).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Thread Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "thread_url",
+          "question"
+        ],
+        "title": "CommunityCardCreate",
+        "type": "object"
+      },
       "Company": {
         "properties": {
           "domain": {
@@ -15969,6 +16972,1707 @@
           }
         },
         "title": "ContactReview",
+        "type": "object"
+      },
+      "ContentApprovalSettings": {
+        "properties": {
+          "approvers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "description": "The standing approver for each kind of piece; the New piece form offers them.",
+            "title": "Approvers",
+            "type": "object"
+          },
+          "email_link_approval": {
+            "description": "Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.",
+            "title": "Email Link Approval",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_link_approval",
+          "approvers"
+        ],
+        "title": "ContentApprovalSettings",
+        "type": "object"
+      },
+      "ContentApprovalSettingsChange": {
+        "properties": {
+          "approvers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind -> approver; null clears that kind.",
+            "title": "Approvers"
+          },
+          "email_link_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Link Approval"
+          }
+        },
+        "title": "ContentApprovalSettingsChange",
+        "type": "object"
+      },
+      "ContentPiece": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset the posted URL was written to.",
+            "title": "Asset Id"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_edit": {
+            "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_post": {
+            "description": "You may mark it as posted (its author or an admin, once it is approved).",
+            "title": "Can Post",
+            "type": "boolean"
+          },
+          "can_review": {
+            "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "description": "You may send it for review.",
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it is waiting on now."
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "posted_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Url"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "sent_back",
+              "approved",
+              "posted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "channel",
+          "program",
+          "body",
+          "link",
+          "status",
+          "author",
+          "owner",
+          "approver",
+          "approved_at",
+          "posted_url",
+          "posted_at",
+          "asset_id",
+          "created_at",
+          "updated_at",
+          "can_edit",
+          "can_submit",
+          "can_review",
+          "can_post"
+        ],
+        "title": "ContentPiece",
+        "type": "object"
+      },
+      "ContentPieceChange": {
+        "description": "Only the fields sent change. Sending null (or an empty text) clears channel, program, link and approver.",
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "post",
+                  "newsletter",
+                  "page",
+                  "article",
+                  "case_study",
+                  "ad_copy",
+                  "budget_move",
+                  "video",
+                  "webinar",
+                  "share_kit",
+                  "pitch",
+                  "message",
+                  "listing",
+                  "site_fix",
+                  "account_page",
+                  "email_template",
+                  "review_ask",
+                  "advocacy_ask",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ContentPieceChange",
+        "type": "object"
+      },
+      "ContentPieceCounts": {
+        "properties": {
+          "approving": {
+            "title": "Approving",
+            "type": "integer"
+          },
+          "waiting_on_me": {
+            "title": "Waiting On Me",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting_on_me",
+          "approving"
+        ],
+        "title": "ContentPieceCounts",
+        "type": "object"
+      },
+      "ContentPieceCreate": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves it; needed before it can be sent for review.",
+            "title": "Approver Id"
+          },
+          "body": {
+            "default": "",
+            "description": "The draft text.",
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "kind": {
+            "default": "post",
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the draft lives, if it is not pasted here.",
+            "title": "Link"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ContentPieceCreate",
+        "type": "object"
+      },
+      "ContentPieceDetail": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset the posted URL was written to.",
+            "title": "Asset Id"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_edit": {
+            "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_post": {
+            "description": "You may mark it as posted (its author or an admin, once it is approved).",
+            "title": "Can Post",
+            "type": "boolean"
+          },
+          "can_review": {
+            "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "description": "You may send it for review.",
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ContentPieceEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it is waiting on now."
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "posted_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Url"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "sent_back",
+              "approved",
+              "posted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "channel",
+          "program",
+          "body",
+          "link",
+          "status",
+          "author",
+          "owner",
+          "approver",
+          "approved_at",
+          "posted_url",
+          "posted_at",
+          "asset_id",
+          "created_at",
+          "updated_at",
+          "can_edit",
+          "can_submit",
+          "can_review",
+          "can_post",
+          "events"
+        ],
+        "title": "ContentPieceDetail",
+        "type": "object"
+      },
+      "ContentPieceEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "created",
+              "edited",
+              "comment",
+              "submitted",
+              "sent_back",
+              "approved",
+              "approved_by_link",
+              "posted",
+              "link_made"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "ContentPieceEvent",
+        "type": "object"
+      },
+      "ContentRunChange": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "references": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "References"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          }
+        },
+        "title": "ContentRunChange",
+        "type": "object"
+      },
+      "ContentRunItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "open_steps": {
+            "default": 0,
+            "title": "Open Steps",
+            "type": "integer"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "piece_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Status"
+          },
+          "references": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "References"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          }
+        },
+        "required": [
+          "id",
+          "period_start",
+          "created_at"
+        ],
+        "title": "ContentRunItem",
+        "type": "object"
+      },
+      "ContentSequenceChange": {
+        "description": "Only the fields sent change. Changing an approved sequence puts it back to awaiting approval.",
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 366.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "piece_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "post",
+                  "newsletter",
+                  "page",
+                  "article",
+                  "case_study",
+                  "ad_copy",
+                  "budget_move",
+                  "video",
+                  "webinar",
+                  "share_kit",
+                  "pitch",
+                  "message",
+                  "listing",
+                  "site_fix",
+                  "account_page",
+                  "email_template",
+                  "review_ask",
+                  "advocacy_ask",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Kind"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "rhythm": {
+            "anyOf": [
+              {
+                "enum": [
+                  "weekly",
+                  "monthly",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhythm"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "title": "ContentSequenceChange",
+        "type": "object"
+      },
+      "ContentSequenceCreate": {
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 366.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom rhythm: days between periods.",
+            "title": "Interval Days"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "You, when left out.",
+            "title": "Owner Id"
+          },
+          "piece_kind": {
+            "default": "post",
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "rhythm": {
+            "default": "weekly",
+            "enum": [
+              "weekly",
+              "monthly",
+              "custom"
+            ],
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "start_date"
+        ],
+        "title": "ContentSequenceCreate",
+        "type": "object"
+      },
+      "ContentSequenceDetail": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve": {
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of the next period, for an approved sequence.",
+            "title": "Next Due"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "piece_kind": {
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "rhythm": {
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRunItem"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "awaiting_approval",
+              "approved",
+              "paused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step_list": {
+            "items": {
+              "$ref": "#/components/schemas/ContentStep"
+            },
+            "title": "Step List",
+            "type": "array"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "channel",
+          "program",
+          "piece_kind",
+          "rhythm",
+          "interval_days",
+          "start_date",
+          "status",
+          "owner",
+          "approver",
+          "approved_at",
+          "steps",
+          "can_edit",
+          "can_submit",
+          "can_approve",
+          "step_list",
+          "runs"
+        ],
+        "title": "ContentSequenceDetail",
+        "type": "object"
+      },
+      "ContentSequenceItem": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve": {
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of the next period, for an approved sequence.",
+            "title": "Next Due"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "piece_kind": {
+            "title": "Piece Kind",
+            "type": "string"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "rhythm": {
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "awaiting_approval",
+              "approved",
+              "paused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "channel",
+          "program",
+          "piece_kind",
+          "rhythm",
+          "interval_days",
+          "start_date",
+          "status",
+          "owner",
+          "approver",
+          "approved_at",
+          "steps",
+          "can_edit",
+          "can_submit",
+          "can_approve"
+        ],
+        "title": "ContentSequenceItem",
+        "type": "object"
+      },
+      "ContentSequenceNote": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ContentSequenceNote",
+        "type": "object"
+      },
+      "ContentSequenceSettings": {
+        "properties": {
+          "runner_on": {
+            "description": "Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.",
+            "title": "Runner On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "runner_on"
+        ],
+        "title": "ContentSequenceSettings",
+        "type": "object"
+      },
+      "ContentSequenceSettingsChange": {
+        "properties": {
+          "runner_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner On"
+          }
+        },
+        "title": "ContentSequenceSettingsChange",
+        "type": "object"
+      },
+      "ContentStep": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "theme_request",
+              "agent",
+              "review",
+              "approve",
+              "publish",
+              "measure"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "offset_days": {
+            "default": 0,
+            "description": "Days after the period starts.",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Offset Days",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who does it; the sequence's owner when left out.",
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "position"
+        ],
+        "title": "ContentStep",
+        "type": "object"
+      },
+      "ContentStepIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "theme_request",
+              "agent",
+              "review",
+              "approve",
+              "publish",
+              "measure"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "offset_days": {
+            "default": 0,
+            "description": "Days after the period starts.",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Offset Days",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who does it; the sequence's owner when left out.",
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ContentStepIn",
         "type": "object"
       },
       "ConvertOut": {
@@ -27576,6 +30280,54 @@
           "claim"
         ],
         "title": "Fact",
+        "type": "object"
+      },
+      "FactEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "FactEvent",
         "type": "object"
       },
       "FactsChange": {
@@ -40384,6 +43136,35 @@
           "company_id"
         ],
         "title": "MapRow",
+        "type": "object"
+      },
+      "MarkPosted": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing asset to write the URL to; left out, an asset is made from the piece.",
+            "title": "Asset Id"
+          },
+          "url": {
+            "description": "Where it was posted: an http(s) address. Required.",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "MarkPosted",
         "type": "object"
       },
       "MarkSent": {
@@ -63286,6 +66067,24 @@
         "title": "ResumeBody",
         "type": "object"
       },
+      "Retire": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "Retire",
+        "type": "object"
+      },
       "RetryState": {
         "properties": {
           "allowed": {
@@ -66329,6 +69128,21 @@
           "why"
         ],
         "title": "SampleRead",
+        "type": "object"
+      },
+      "Say": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "Say",
         "type": "object"
       },
       "Scorecard": {
@@ -69775,6 +72589,24 @@
           "completed_at"
         ],
         "title": "SimulationStatus",
+        "type": "object"
+      },
+      "SkipBody": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "SkipBody",
         "type": "object"
       },
       "Skipped": {
@@ -74675,6 +77507,106 @@
         "title": "StuckDeal",
         "type": "object"
       },
+      "StudioFact": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "confirmed": {
+            "description": "True when approved and not expired. An unconfirmed fact must never be presented as approved.",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "number",
+              "claim",
+              "quote",
+              "date",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "'Confirmed' or 'UNCONFIRMED: do not present as approved', for the run to quote.",
+            "title": "Label",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "claim",
+          "value",
+          "source_url",
+          "confirmed",
+          "label",
+          "expires_on"
+        ],
+        "title": "StudioFact",
+        "type": "object"
+      },
+      "StudioFacts": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/CustomerRef"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/StudioFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "facts"
+        ],
+        "title": "StudioFacts",
+        "type": "object"
+      },
       "SuggestedTime": {
         "properties": {
           "at": {
@@ -78873,6 +81805,46 @@
           "runs"
         ],
         "title": "UsageReport",
+        "type": "object"
+      },
+      "UseCheck": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reasons": {
+            "description": "One line per fact that may not be used, with why.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "UseCheck",
+        "type": "object"
+      },
+      "UseCheckRequest": {
+        "properties": {
+          "fact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Fact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fact_ids"
+        ],
+        "title": "UseCheckRequest",
         "type": "object"
       },
       "UserRow": {
@@ -90544,6 +93516,460 @@
         ]
       }
     },
+    "/api/v2/client-facts": {
+      "get": {
+        "description": "Every recorded fact, newest change first. An approved fact past its end date reads 'expired'.",
+        "operationId": "list_client_facts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "approved",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClientFact"
+                  },
+                  "title": "Response List Client Facts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Client Facts",
+        "tags": [
+          "client-facts"
+        ]
+      },
+      "post": {
+        "description": "Record a fact as a draft: it can't be used until someone else approves it.",
+        "operationId": "create_client_fact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientFactCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Client Fact",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/customers": {
+      "get": {
+        "description": "Customer accounts (a live Closed Won deal) to record a fact against, by name.",
+        "operationId": "list_fact_customers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerRef"
+                  },
+                  "title": "Response List Fact Customers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Fact Customers",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/for-studio": {
+      "get": {
+        "description": "What a Studio run receives for one customer: each live fact with its confirmed flag. An unconfirmed fact is labelled UNCONFIRMED and must never be presented as approved.",
+        "operationId": "get_facts_for_studio",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirmed Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioFacts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Facts For Studio",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/use-check": {
+      "post": {
+        "description": "May content use these facts? Only approved, unexpired ones pass; each failure says why. (Content approval asks this.)",
+        "operationId": "check_facts_for_use",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UseCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Facts For Use",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/{fact_id}": {
+      "get": {
+        "operationId": "get_client_fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Client Fact",
+        "tags": [
+          "client-facts"
+        ]
+      },
+      "patch": {
+        "description": "Change a fact. Every change is logged with what it was and what it became. Changing what an approved fact says sends it back to draft for a new approval.",
+        "operationId": "change_client_fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientFactChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Client Fact",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/{fact_id}/approve": {
+      "post": {
+        "description": "Approve a draft fact: the named approver (or, when none is named, anyone but its author) or an admin. It needs its figure and its source.",
+        "operationId": "approve_client_fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Client Fact",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/{fact_id}/retire": {
+      "post": {
+        "description": "Take a fact out of use for good (nothing is deleted). A new fact replaces it.",
+        "operationId": "retire_client_fact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Retire"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFactDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Client Fact",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
     "/api/v2/client-permissions": {
       "get": {
         "description": "Every recorded permission, newest change first. A 'granted' one past its end date reads 'expired'.",
@@ -90885,6 +94311,1533 @@
         "summary": "Change Client Permission",
         "tags": [
           "advocacy"
+        ]
+      }
+    },
+    "/api/v2/community-cards": {
+      "get": {
+        "description": "Cards, open ones first then newest. 'mine' keeps only the ones you answer.",
+        "operationId": "list_community_cards",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "answered",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "reddit",
+                    "slack",
+                    "linkedin",
+                    "forum",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Platform"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CommunityCard"
+                  },
+                  "title": "Response List Community Cards",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Community Cards",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "description": "Add a thread to answer. The owner gets a Marketing task for it. Nothing is posted.",
+        "operationId": "create_community_card",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityCardCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/summary": {
+      "get": {
+        "description": "Open cards and how many were answered each week (this week first).",
+        "operationId": "get_community_summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Community Summary",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}": {
+      "patch": {
+        "description": "Change a new card: its owner or an admin. A closed card (answered or skipped) is final.",
+        "operationId": "change_community_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityCardChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}/answered": {
+      "post": {
+        "description": "Mark as answered: the link to your reply is required. Closes the owner's task. Its owner or an admin.",
+        "operationId": "mark_card_answered",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnsweredBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Card Answered",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}/skip": {
+      "post": {
+        "description": "Not worth answering: closes the card and its task, with an optional reason. Its owner or an admin.",
+        "operationId": "skip_community_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/content-pieces": {
+      "get": {
+        "description": "Pieces for the Marketing team: waiting on you (mine), waiting for your approval, ones you drafted, or all.",
+        "operationId": "list_content_pieces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "mine",
+              "enum": [
+                "mine",
+                "approving",
+                "authored",
+                "all"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "sent_back",
+                    "approved",
+                    "posted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContentPiece"
+                  },
+                  "title": "Response List Content Pieces",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Content Pieces",
+        "tags": [
+          "content"
+        ]
+      },
+      "post": {
+        "description": "A manual draft: you are its author and it is waiting on you until you send it for review.",
+        "operationId": "create_content_piece",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPieceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/approve-by-link": {
+      "post": {
+        "description": "Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve.",
+        "operationId": "approve_content_piece_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveByLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Content Piece By Link",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/counts": {
+      "get": {
+        "operationId": "get_content_piece_counts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Piece Counts",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/settings": {
+      "get": {
+        "description": "The standing approver for each kind of piece, and whether approval links are on.",
+        "operationId": "get_content_approval_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Approval Settings",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only: choose a standing approver per kind, and turn approval links on (default off).",
+        "operationId": "put_content_approval_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentApprovalSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Content Approval Settings",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}": {
+      "get": {
+        "operationId": "get_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Content Piece",
+        "tags": [
+          "content"
+        ]
+      },
+      "patch": {
+        "description": "Edit the draft: its author or an admin, while it is a draft or sent back (send it back first to change what is in review).",
+        "operationId": "change_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPieceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/approval-link": {
+      "post": {
+        "description": "A single-use link that opens the piece for its approver to approve; only while it is in review and only if an admin turned links on. Nothing is sent.",
+        "operationId": "make_content_approval_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Content Approval Link",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/approve": {
+      "post": {
+        "description": "The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here.",
+        "operationId": "approve_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/comment": {
+      "post": {
+        "operationId": "comment_on_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Say"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment On Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/mark-posted": {
+      "post": {
+        "description": "After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset.",
+        "operationId": "mark_content_piece_posted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Content Piece Posted",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/send-back": {
+      "post": {
+        "description": "The approver sends it back to its author, with what to change.",
+        "operationId": "send_back_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Say"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Back Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/submit": {
+      "post": {
+        "description": "Send it for review: it now waits on its approver.",
+        "operationId": "submit_content_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Content Piece",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences": {
+      "get": {
+        "operationId": "list_content_sequences",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "awaiting_approval",
+                    "approved",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContentSequenceItem"
+                  },
+                  "title": "Response List Content Sequences",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Content Sequences",
+        "tags": [
+          "content"
+        ]
+      },
+      "post": {
+        "operationId": "create_content_sequence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentSequenceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/runs/{run_id}": {
+      "patch": {
+        "description": "Fill in what the theme step asks for: the theme, notes and references of one period. Anyone on the Marketing team may.",
+        "operationId": "change_content_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentRunChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentRunItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Run",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/settings": {
+      "get": {
+        "operationId": "get_content_sequence_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Sequence Settings",
+        "tags": [
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only: turn the daily runner on or off (default off).",
+        "operationId": "put_content_sequence_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentSequenceSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Content Sequence Settings",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}": {
+      "get": {
+        "operationId": "get_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Content Sequence",
+        "tags": [
+          "content"
+        ]
+      },
+      "patch": {
+        "description": "Its owner, creator or an admin edits it; a change to an approved sequence sends it back to awaiting approval.",
+        "operationId": "change_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentSequenceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}/approve": {
+      "post": {
+        "description": "Its approver or an admin. Not its owner, unless an admin.",
+        "operationId": "approve_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}/pause": {
+      "post": {
+        "description": "Stop new runs. Resuming needs approval again (send it for approval).",
+        "operationId": "pause_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}/send-back": {
+      "post": {
+        "description": "Its approver or an admin returns it to draft, with a note.",
+        "operationId": "send_back_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentSequenceNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Back Content Sequence",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}/steps": {
+      "put": {
+        "description": "Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval.",
+        "operationId": "put_content_sequence_steps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ContentStepIn"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Content Sequence Steps",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/{sequence_id}/submit": {
+      "post": {
+        "description": "Ask its approver to approve it. Needs an approver and at least one step.",
+        "operationId": "submit_content_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Content Sequence",
+        "tags": [
+          "content"
         ]
       }
     },

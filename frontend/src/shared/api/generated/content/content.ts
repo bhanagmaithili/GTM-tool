@@ -25,9 +25,9 @@ import type {
 
 import type {
   ApprovalLink,
-  ApprovalSettings,
-  ApprovalSettingsChange,
   ApproveByLink,
+  ContentApprovalSettings,
+  ContentApprovalSettingsChange,
   ContentPiece,
   ContentPieceChange,
   ContentPieceCounts,
@@ -421,9 +421,9 @@ export const getGetContentApprovalSettingsUrl = () => {
   return `/api/v2/content-pieces/settings`
 }
 
-export const getContentApprovalSettings = async ( options?: RequestInit): Promise<ApprovalSettings> => {
+export const getContentApprovalSettings = async ( options?: RequestInit): Promise<ContentApprovalSettings> => {
   
-  return apiFetch<ApprovalSettings>(getGetContentApprovalSettingsUrl(),
+  return apiFetch<ContentApprovalSettings>(getGetContentApprovalSettingsUrl(),
   {      
     ...options,
     method: 'GET'
@@ -522,15 +522,15 @@ export const getPutContentApprovalSettingsUrl = () => {
   return `/api/v2/content-pieces/settings`
 }
 
-export const putContentApprovalSettings = async (approvalSettingsChange: ApprovalSettingsChange, options?: RequestInit): Promise<ApprovalSettings> => {
+export const putContentApprovalSettings = async (contentApprovalSettingsChange: ContentApprovalSettingsChange, options?: RequestInit): Promise<ContentApprovalSettings> => {
   
-  return apiFetch<ApprovalSettings>(getPutContentApprovalSettingsUrl(),
+  return apiFetch<ContentApprovalSettings>(getPutContentApprovalSettingsUrl(),
   {      
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      approvalSettingsChange,)
+      contentApprovalSettingsChange,)
   }
 );}
 
@@ -538,8 +538,8 @@ export const putContentApprovalSettings = async (approvalSettingsChange: Approva
 
 
 export const getPutContentApprovalSettingsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ContentApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ContentApprovalSettingsChange}, TContext> => {
 
 const mutationKey = ['putContentApprovalSettings'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -551,7 +551,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContentApprovalSettings>>, {data: ApprovalSettingsChange}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContentApprovalSettings>>, {data: ContentApprovalSettingsChange}> = (props) => {
           const {data} = props ?? {};
 
           return  putContentApprovalSettings(data,requestOptions)
@@ -563,18 +563,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PutContentApprovalSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putContentApprovalSettings>>>
-    export type PutContentApprovalSettingsMutationBody = ApprovalSettingsChange
+    export type PutContentApprovalSettingsMutationBody = ContentApprovalSettingsChange
     export type PutContentApprovalSettingsMutationError = HTTPValidationError
 
     /**
  * @summary Put Content Approval Settings
  */
 export const usePutContentApprovalSettings = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ContentApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof putContentApprovalSettings>>,
         TError,
-        {data: ApprovalSettingsChange},
+        {data: ContentApprovalSettingsChange},
         TContext
       > => {
 
