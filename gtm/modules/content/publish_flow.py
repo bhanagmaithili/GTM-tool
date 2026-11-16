@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import posting, publish, publish_audit, publish_follow, service
+from gtm.modules.content import live_asset, posting, publish, publish_audit, publish_follow, service
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.platform.errors import Conflict
 from gtm.platform.types import utc_now_naive
@@ -103,7 +103,9 @@ async def apply_result(session: AsyncSession, piece: Piece, result: dict[str, An
     elif status == "live":
         piece.live_url, piece.publish_note = live_url, None
         if piece.status == "approved":
+            await live_asset.before_posted(session, piece, live_url)  # A3-3: an asset that already has this address is the page's asset, not a second one
             await posting.apply_posted(session, None, piece, live_url)  # the existing Mark as posted: asset, posted URL, so S3 Measure follows
+            await live_asset.after_posted(session, piece)  # A3-3: the tracked link, once
         await publish_audit.trigger(session, "after_deploy")  # X-10: the deploy is seen live, then the page is posted; each starts the audits set to run then (import-tolerant, never blocks)
         await publish_audit.trigger(session, "after_posted")
     elif status == "failed":
