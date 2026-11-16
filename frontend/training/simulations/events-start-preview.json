@@ -1,0 +1,54 @@
+{
+  "id": "events-start-preview",
+  "title": "See who would start before you start a sequence",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-start-preview"
+  ],
+  "release": "v5.35-evguard",
+  "version": "v5.35-evguard",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Before a sequence starts from an event, you see who would start and who is left out and why. Partnerships-only accounts are never started from here. Nothing is sent, and nothing starts until you confirm.",
+  "learned": [
+    "Seeing who a sequence would start before it starts",
+    "Why someone is left out",
+    "Checking customers, CEOs and people below Director first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-group-already_prospected",
+      "text": "Pick the group of companies whose people you want to start.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "event-start-sequence",
+      "text": "Choose Start sequence for that group.",
+      "action": "click"
+    },
+    {
+      "id": "s4",
+      "target": "event-start-dialog",
+      "text": "Pick a reviewed sequence. Before anything starts you then see who would start, who is left out and the reason for each, and customers, CEOs and people below Director listed on their own to check. Partnerships-only accounts are never started from here. Nothing starts until you press Confirm, and nothing is sent: every step still waits for the rep.",
+      "action": "next"
+    }
+  ]
+}

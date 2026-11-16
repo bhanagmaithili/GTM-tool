@@ -150,6 +150,33 @@ class SequenceStarted(BaseModel):
     left_out: list[SequenceLeftOut]
 
 
+class SequencePreviewPerson(BaseModel):
+    prospect_id: uuid.UUID
+    name: str
+    title: str | None = None
+    account_id: uuid.UUID | None = None
+    account_name: str | None = None
+    status: Literal["will_start", "left_out"]
+    reason: str | None = Field(None, description="Why they are left out: the enrol check's own words.")
+    flags: list[Literal["customer", "ceo", "below_director", "open_deal"]] = Field(default_factory=list, description="Labels only: these people still start, so look at them first.")
+
+
+class SequencePreviewCounts(BaseModel):
+    people: int
+    will_start: int
+    left_out: int
+    accounts: int
+
+
+class SequencePreview(BaseModel):
+    """Who a start would pick, read-only: the same selection and the same checks as a real start. Nothing is written."""
+
+    group: Group
+    sequence_id: uuid.UUID
+    counts: SequencePreviewCounts
+    people: list[SequencePreviewPerson]
+
+
 class EventSequence(BaseModel):
     id: uuid.UUID
     group: Group

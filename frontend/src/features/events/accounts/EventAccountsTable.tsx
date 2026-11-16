@@ -43,7 +43,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
           <Badge tone={group === null ? "info" : "neutral"}>All {data.total}</Badge>
         </button>
         {GROUPS.map((key) => (
-          <button key={key} type="button" onClick={() => setGroup(key)} aria-pressed={group === key}>
+          <button key={key} type="button" onClick={() => setGroup(key)} aria-pressed={group === key} data-tour={`event-group-${key}`}>
             <Badge tone={group === key ? GROUP_TONE[key] : "neutral"}>
               {GROUP_LABEL[key]} {data.by_group[key] ?? 0}
             </Badge>

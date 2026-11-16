@@ -60351,6 +60351,161 @@
         "title": "SequencePatch",
         "type": "object"
       },
+      "SequencePreview": {
+        "description": "Who a start would pick, read-only: the same selection and the same checks as a real start. Nothing is written.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/SequencePreviewCounts"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SequencePreviewPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "sequence_id",
+          "counts",
+          "people"
+        ],
+        "title": "SequencePreview",
+        "type": "object"
+      },
+      "SequencePreviewCounts": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "will_start": {
+            "title": "Will Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "will_start",
+          "left_out",
+          "accounts"
+        ],
+        "title": "SequencePreviewCounts",
+        "type": "object"
+      },
+      "SequencePreviewPerson": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "flags": {
+            "description": "Labels only: these people still start, so look at them first.",
+            "items": {
+              "enum": [
+                "customer",
+                "ceo",
+                "below_director",
+                "open_deal"
+              ],
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they are left out: the enrol check's own words.",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "will_start",
+              "left_out"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "status"
+        ],
+        "title": "SequencePreviewPerson",
+        "type": "object"
+      },
       "SequenceRow": {
         "properties": {
           "accepted": {
@@ -89100,6 +89255,114 @@
           }
         },
         "summary": "Start My Event Sequence",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/sequences/mine/preview": {
+      "post": {
+        "description": "The same look for a rep's own accounts, with the same own-accounts rule as the start.",
+        "operationId": "preview_my_event_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequencePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview My Event Sequence",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/sequences/preview": {
+      "post": {
+        "description": "Who a group start would pick and who is left out and why. Read-only: nothing is enrolled.",
+        "operationId": "preview_event_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequencePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Event Sequence",
         "tags": [
           "event accounts"
         ]
