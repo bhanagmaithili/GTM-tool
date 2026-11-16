@@ -1,7 +1,7 @@
 """What's new: approvals on the event page are shorter, decide first and history folded (Rakesh, 16 Nov).
 
-Revision ID: 580
-Revises: 579
+Revision ID: 584
+Revises: 583
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "580"
-down_revision = "579"
+revision = "584"
+down_revision = "583"
 branch_labels = None
 depends_on = None
 
