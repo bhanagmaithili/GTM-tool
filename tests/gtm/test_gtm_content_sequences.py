@@ -6,6 +6,7 @@ from datetime import date
 
 from sqlalchemy import text
 
+from gtm.modules.content import one_row
 from gtm.modules.content_sequences import runner, service
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.platform import workspace
@@ -96,11 +97,12 @@ async def test_the_runner_is_off_until_an_admin_turns_it_on_then_makes_one_run_p
     assert await runner.sweep(db_session, date(2026, 11, 24)) == 1, "the next week is a new run"
 
     detail = (await api.get(f"{BASE}/{sid}", headers=mine)).json()
-    assert [r["period_start"] for r in detail["runs"]] == ["2026-11-23", "2026-11-16"] and detail["runs"][1]["open_steps"] == 4 and detail["runs"][1]["piece_status"] == "draft"
+    assert [r["period_start"] for r in detail["runs"]] == ["2026-11-23", "2026-11-16"] and detail["runs"][1]["open_steps"] == 2 and detail["runs"][1]["piece_status"] == "draft"
     mine_tasks = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]
-    assert len(mine_tasks) == 8 and {t["title"] for t in mine_tasks} >= {"Weekly LinkedIn post: Give the theme"}
+    assert len(mine_tasks) == 4 and {t["title"] for t in mine_tasks} >= {"Weekly LinkedIn post: Give the theme"}
     piece = (await api.get(f"/api/v2/content-pieces/{detail['runs'][1]['piece_id']}", headers=theirs)).json()
     assert (piece["status"], piece["approver"]["id"], piece["channel"]) == ("draft", str(approver), "LinkedIn company page")  # a manual draft for people to write
+    assert not any(t["title"].startswith(("Review", "Publish")) for t in mine_tasks), "X-11: the piece in Review & send is the row, so no review/publish step task"
     sales = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=bearer(token_for(owner, "marketing")))).json()["items"]
     assert sales == []  # Marketing tasks stay out of a Sales list
 
@@ -127,3 +129,43 @@ async def test_nobody_outside_marketing_can_read_or_touch_a_sequence_in_any_work
             ]  # fmt: skip
             assert [c.status_code for c in calls] == [403] * 12, (role, headers.get(workspace.HEADER), [c.status_code for c in calls])
     assert (await api.get(f"{BASE}/{sid}", headers=mine)).json()["name"] == "Weekly LinkedIn post"
+
+
+async def _approved_run(api, db_session):
+    owner, mine = await _marketer(db_session)
+    approver, theirs = await _marketer(db_session, "marketing_head")
+    sid = (await _sequence(api, mine, approver))["id"]
+    await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{**s, "user_id": str(owner)} for s in STEPS])
+    await api.post(f"{BASE}/{sid}/submit", headers=mine)
+    await api.post(f"{BASE}/{sid}/approve", headers=theirs)
+    admin = await make_user(db_session, role="admin")
+    await api.put(f"{BASE}/settings", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"runner_on": True})
+    return sid, mine
+
+
+async def test_x11_a_run_with_its_piece_makes_theme_and_draft_tasks_but_no_review_or_publish_task(api, db_session):
+    sid, mine = await _approved_run(api, db_session)
+    assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
+    run = (await api.get(f"{BASE}/{sid}", headers=mine)).json()["runs"][0]
+    assert run["piece_id"] is not None  # the piece in Review & send is the row
+    titles = sorted(t["title"] for t in (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"])
+    assert len(titles) == 2 and any("Give the theme" in t for t in titles) and any("Draft the post" in t for t in titles)
+
+
+async def test_x11_the_flag_off_brings_the_review_and_publish_tasks_back(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
+    sid, mine = await _approved_run(api, db_session)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    assert len((await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]) == 4
+
+
+async def test_x11_an_existing_review_task_is_left_open_and_untouched(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
+    sid, mine = await _approved_run(api, db_session)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    before = (await db_session.execute(text("SELECT id, status, title FROM tasks WHERE source = 'content_sequence' ORDER BY id"))).all()
+    monkeypatch.setattr(one_row, "ONE_ROW", True)
+    await runner.sweep(db_session, date(2026, 11, 25))  # the next period runs under the new rule
+    after = (await db_session.execute(text("SELECT id, status, title FROM tasks WHERE source = 'content_sequence' AND id = ANY(:ids)"), {"ids": [r.id for r in before]})).all()
+    assert sorted(after) == sorted(before) and {r.status for r in after} == {"open"}  # nothing deleted, closed or dismissed
+    assert (await db_session.execute(text("SELECT count(*) FROM tasks WHERE source = 'content_sequence'"))).scalar() == len(before) + 2  # the new run adds only theme and draft

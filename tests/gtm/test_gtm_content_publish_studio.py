@@ -125,7 +125,7 @@ async def test_a_staged_answer_on_the_shared_route_stages_the_piece_once_and_a_r
     await db_session.refresh(row)
     assert row.publish_state == "staged"
     made = (await db_session.execute(select(tasks.c.assigned_to_id, tasks.c.title).where(tasks.c.source == publish_follow.TASK_SOURCE))).all()
-    assert len(made) == 1 and made[0].assigned_to_id == author  # the Deploy in Framer task, once
+    assert made == []  # X-11: no Deploy in Framer task, the staged piece is the one row
 
 
 async def test_a_failed_answer_and_an_answer_with_an_old_key_are_taken_in_safely(api, db_session, monkeypatch):

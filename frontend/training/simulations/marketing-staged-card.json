@@ -1,6 +1,6 @@
 {
   "id": "marketing-staged-card",
-  "title": "The staged page card and the Deploy in Framer task",
+  "title": "The staged page card and the Ready to go live in Framer row",
   "personas": [
     "marketing"
   ],
@@ -16,10 +16,10 @@
     "/marketing/review-send",
     "/my-day"
   ],
-  "summary": "A staged page shows a Staged - ready to go live card; the website owner deploys it in Framer from My day.",
+  "summary": "A staged page shows a Staged - ready to go live card; the website owner sees it on My day as Ready to go live in Framer and deploys it in Framer.",
   "learned": [
     "That the Staged card shows the staged page link, a Staged or Live chip and Refresh status",
-    "That the Deploy in Framer task on My day closes itself when the page is live"
+    "That the Ready to go live in Framer row on My day leaves the list by itself when the page is live"
   ],
   "steps": [
     {
@@ -31,7 +31,7 @@
     {
       "id": "s2",
       "route": "/my-day",
-      "text": "The website owner has one Deploy in Framer task on My day for each staged page. They deploy the page in Framer; the task closes by itself when the CRM sees the page live. Nothing is promoted from the CRM.",
+      "text": "The website owner sees one row on My day for each staged page, titled Ready to go live in Framer (it is the page itself, not a separate task). They deploy the page in Framer; the row leaves the list by itself when the CRM sees the page live. Nothing is promoted from the CRM.",
       "action": "next"
     }
   ]

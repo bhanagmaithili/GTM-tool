@@ -9,7 +9,7 @@ from celery.schedules import crontab
 from sqlalchemy import select
 
 from app.celery_app import celery_app
-from gtm.modules.content import publish, publish_audit, publish_flow, publish_follow
+from gtm.modules.content import one_row, publish, publish_audit, publish_flow, publish_follow
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.notifications import service as notifications
 from gtm.modules.tasks.repo import tasks
@@ -129,6 +129,7 @@ def _answer(row, status, stage="publish", **extra):
 
 
 async def test_staging_makes_one_deploy_task_for_the_author_and_raises_the_alert_event_once(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)  # the one-line revert: the old task comes back
     _, author, _, row = await _publishing(api, db_session, monkeypatch)
     raised: list[tuple[str, dict]] = []
 
@@ -159,6 +160,7 @@ async def test_a_problem_in_the_alert_never_stops_the_page_reaching_staging(api,
 
 
 async def test_with_no_owner_the_deploy_task_still_shows_on_someones_list(api, db_session, monkeypatch):
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
     _, _, _, row = await _publishing(api, db_session, monkeypatch)
     row.author_id = row.publish_requested_by_id = None
     await make_user(db_session, role="admin")
@@ -303,3 +305,31 @@ async def test_the_deploy_task_closes_itself_when_the_piece_turns_live_and_only_
     assert done.status == "completed" and done.completed_at is not None
 
 
+
+
+async def test_staging_makes_no_second_row_the_staged_piece_is_the_row_and_the_alert_still_fires(api, db_session, monkeypatch):
+    _, _, _, row = await _publishing(api, db_session, monkeypatch)
+    raised: list[str] = []
+
+    async def emit(session, event, details, now):
+        raised.append(event)
+        return 0
+
+    monkeypatch.setattr(notifications, "emit", emit)
+    assert await publish_flow.apply_result(db_session, row, _answer(row, "staged", staging_url="https://s.example.com/x")) is True
+    assert row.publish_state == "staged" and raised == ["content.staged"]
+    assert (await db_session.execute(select(tasks.c.id).where(tasks.c.source == publish_follow.TASK_SOURCE))).all() == []
+    assert await publish_follow.make_task(db_session, row, row.updated_at) is False
+
+
+async def test_an_existing_deploy_task_is_left_open_while_staged_and_closed_by_the_cleanup_when_live(api, db_session, monkeypatch):
+    _, _, _, row = await _publishing(api, db_session, monkeypatch)
+    monkeypatch.setattr(one_row, "ONE_ROW", False)
+    await publish_follow.make_task(db_session, row, row.updated_at)
+    monkeypatch.setattr(one_row, "ONE_ROW", True)
+    monkeypatch.setattr(notifications, "emit", lambda *a, **k: _zero())
+    await publish_follow.on_staged(db_session, row, row.updated_at)  # staging again touches nothing
+    (status,) = (await db_session.execute(select(tasks.c.status).where(tasks.c.source == publish_follow.TASK_SOURCE))).scalars().all()
+    assert status == "open"
+    assert await publish_follow.close_task(db_session, row, row.updated_at) == 1
+    assert await publish_follow.close_task(db_session, row, row.updated_at) == 0  # safe to run again, and with none at all

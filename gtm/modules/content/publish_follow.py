@@ -1,6 +1,6 @@
-"""What happens when a page reaches the website staging area: a Marketing task for the person who deploys it in Framer, and the "page is on staging" notification event.
+"""What happens when a page reaches the website staging area: the "page is on staging" notification event (X-11: no "Deploy in Framer" task any more, the staged piece is the My day row "Ready to go live in Framer" for the website owner), and closing tasks that already exist.
 
-- The task: one per piece and publish attempt (the key makes a second answer a no-op). It goes to the website owner (the person an admin named for that role in Approval settings; the owner of Framer deploys), else the piece's author, else whoever asked for the publish, the first who is an active Marketing user. It shows in that person's My day (Marketing section) and closes itself when the website check finds the piece live (`close_task`). If nobody is, it must
+- The task (only while `one_row.ONE_ROW` is False): one per piece and publish attempt (the key makes a second answer a no-op). It goes to the website owner (the person an admin named for that role in Approval settings; the owner of Framer deploys), else the piece's author, else whoever asked for the publish, the first who is an active Marketing user. It shows in that person's My day (Marketing section) and closes itself when the website check finds the piece live (`close_task`). If nobody is, it must
   still show somewhere (the S3 rule): with a program the Marketing plan knows it stays unassigned with owner role "to_assign" for the Control panel's "Needs a person" queue, else it goes to the first active Marketing head, else admin.
 - The alert: the CRM raises the event `content.staged` through the existing notifications service, scoped to Marketing, so only Marketing's own chat space can hear it. No rule exists until an admin makes one in
   Notifications (that is the consent and the switch), and a rule has its own dry run; with no rule nothing is posted. The CRM never posts to a chat space by itself and never sends an email from here.
@@ -14,7 +14,7 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, publish_audit
+from gtm.modules.content import chains, one_row, publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -38,7 +38,10 @@ async def _assignee(session: AsyncSession, piece: Piece) -> uuid.UUID | None:
 
 
 async def make_task(session: AsyncSession, piece: Piece, now: datetime) -> bool:
-    """The "deploy it in Framer" task, once per attempt. Returns True when it was made; the caller commits."""
+    """The "deploy it in Framer" task, once per attempt. Returns True when it was made; the caller commits. X-11: made no more (the staged piece, publish_state staged or edited, is the one row
+    "Ready to go live in Framer" on My day); `one_row.ONE_ROW = False` brings it back."""
+    if one_row.ONE_ROW:
+        return False
     from gtm.modules.content_sequences import measure_tasks as owners
 
     key = task_key(piece)
