@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -36,6 +36,13 @@ class ClientPermissionRecord(Base):
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # A change that widens what we may use waits for approval (X-6 f): the proposed values, the steps, and who is next. Until it is approved the fields above stay as they were, so use never widens.
+    pending: Mapped[dict | None] = mapped_column(JSONB)
+    chain: Mapped[list | None] = mapped_column(JSONB)
+    chain_step: Mapped[int] = mapped_column(Integer, server_default="0")
+    approver_id: Mapped[uuid.UUID | None] = _user()
+    pending_by_id: Mapped[uuid.UUID | None] = _user()
+    pending_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ClientPermissionEventRecord(Base):

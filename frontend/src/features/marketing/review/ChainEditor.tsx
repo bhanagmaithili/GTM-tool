@@ -21,6 +21,7 @@ const ROLE = "role:";
 const FACT_KINDS = [
   { value: "fact_new", label: "New approved fact" },
   { value: "fact_edit", label: "Change to an approved fact" },
+  { value: "permission_change", label: "Change to a client permission" },
 ];
 
 const toSteps = (chains: ContentApprovalSettingsChains, kind: string): Step[] =>

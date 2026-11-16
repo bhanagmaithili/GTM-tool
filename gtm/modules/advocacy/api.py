@@ -7,10 +7,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.advocacy import permissions as service
+from gtm.modules.advocacy import change_chain, permissions as service
+from gtm.modules.advocacy.models import ClientPermissionEventRecord as Event
 from gtm.modules.advocacy.models import ClientPermissionRecord as Record
 from gtm.modules.advocacy.schemas import (
-    CustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, ClientPermissionDetail, Kind, Signoff, Status,
+    CustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, CancelPending, ClientPermissionDetail, Kind, Signoff, Status,
 )  # fmt: skip
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
@@ -60,10 +61,15 @@ async def create_client_permission(body: ClientPermissionCreate, session: DbSess
     await service.need_customer(session, body.account_id)
     values = service.checked({f: (service.tidy(getattr(body, f)) if isinstance(getattr(body, f), str) and f != "status" else getattr(body, f)) for f in service.FIELDS})
     now = utc_now_naive()
-    permission = Record(id=uuid.uuid4(), account_id=body.account_id, kind=body.kind, created_by_id=actor.user_id, created_at=now, updated_at=now, **values)
+    wants_grant = values["status"] == "granted"
+    permission = Record(id=uuid.uuid4(), account_id=body.account_id, kind=body.kind, created_by_id=actor.user_id, created_at=now, updated_at=now, **{**values, "status": "requested" if wants_grant else values["status"]})
     session.add(permission)
     await session.flush()
-    service.log(session, permission, actor, "created", f"{body.kind.replace('_', ' ')}: {values['status']}")
+    waiting = wants_grant and await change_chain.start(session, actor, permission, {"status": "granted"})  # steps set: it is recorded as requested and only becomes granted when approved
+    if wants_grant and not waiting:
+        permission.status = "granted"
+    said = f"{body.kind.replace('_', ' ')}: " + ("requested, to be granted once approved" if waiting else values["status"])
+    session.add(Event(permission_id=permission.id, kind="created", by_id=actor.user_id, body=said, created_at=now))  # stamped before the "change requested" line it may be followed by
     await session.commit()
     return await service.detail(session, permission)
 
@@ -85,12 +91,41 @@ async def change_client_permission(permission_id: uuid.UUID, body: ClientPermiss
     if new["status"] is None:
         new["status"] = old["status"]
     service.checked(new)
+    if new["status"] != "granted" and permission.pending:
+        change_chain.clear(permission)  # it is no longer being granted: the waiting change is moot
+        service.log(session, permission, actor, "change_cancelled", "Superseded: the permission is no longer being granted.")
+    gated = change_chain.needs_approval(old, new, service.effective(permission), service.today())
+    queued = False
+    if gated:
+        queued = await change_chain.start(session, actor, permission, change_chain.proposal(old, new))
+        if queued:  # what widens waits; everything else (the notes) applies now
+            new = {**new, **{f: old[f] for f in change_chain.GATED}}
     changed = service.describe(old, new)
     if changed:
         for f, v in new.items():
             setattr(permission, f, v)
         service.log(session, permission, actor, "changed", changed)
-        await session.commit()
+    await session.commit()
+    return await service.detail(session, permission)
+
+
+@router.post("/{permission_id}/pending/approve", response_model=ClientPermissionDetail)
+async def approve_pending_change(permission_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ClientPermissionDetail:
+    """Approve the current step of a waiting change: the person whose step it is, or an admin; never who proposed it (an admin may). The last approval puts the change in force."""
+    service.require_marketing(actor)
+    permission = await service.get(session, permission_id)
+    await change_chain.approve(session, actor, permission)
+    await session.commit()
+    return await service.detail(session, permission)
+
+
+@router.post("/{permission_id}/pending/cancel", response_model=ClientPermissionDetail)
+async def cancel_pending_change(permission_id: uuid.UUID, body: CancelPending, session: DbSession, actor: CurrentActor) -> ClientPermissionDetail:
+    """Drop a waiting change. The permission stays exactly as it was."""
+    service.require_marketing(actor)
+    permission = await service.get(session, permission_id)
+    change_chain.cancel(session, actor, permission, body.reason)
+    await session.commit()
     return await service.detail(session, permission)
 
 

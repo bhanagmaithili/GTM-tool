@@ -54,15 +54,15 @@ export function SuggestedChains({ team, onDone }: { team: TeamMember[] | undefin
         </Select>
       </label>
       <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
-        <span>The facts keeper</span>
-        <Select aria-label="Person for the facts keeper" value={keeper} onChange={(event) => setKeeper(event.target.value)}>
+        <span>Facts and permissions keeper</span>
+        <Select aria-label="Person for the facts and permissions keeper" value={keeper} onChange={(event) => setKeeper(event.target.value)}>
           <option value="">Nobody picked</option>
           {options}
         </Select>
       </label>
       <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
-        <span>Final approver of new facts</span>
-        <Select aria-label="Person for the final approval of new facts" value={last} onChange={(event) => setLast(event.target.value)}>
+        <span>Final approver (new facts, permission changes)</span>
+        <Select aria-label="Person for the final approval of new facts and permission changes" value={last} onChange={(event) => setLast(event.target.value)}>
           <option value="">Nobody picked</option>
           {options}
         </Select>
