@@ -3,17 +3,8 @@ import { useState } from "react";
 
 import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, setEventPassesIncluded, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
 import { isApiError } from "@/shared/api/http";
-import { formatDate } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
-
-const LABEL: Record<string, string> = {
-  nominated: "Nominated",
-  approved_by_head_of_sales: "Approved by Head of Sales",
-  approved_by_rakesh: "Approved: Marketing to arrange",
-  arranged: "Arranged",
-  confirmed_attending: "Confirmed attending",
-  declined: "Declined",
-};
+import { historyLine, passStateLabel } from "./passStates";
 
 /** Passes for an event: Sales nominates up to the package, the approvers say yes in turn, then Marketing arranges. Nothing is sent from here. */
 export function PassesPanel({ eventId }: { eventId: string }) {
@@ -21,13 +12,25 @@ export function PassesPanel({ eventId }: { eventId: string }) {
   const { data, isLoading, isError } = useListEventPasses(eventId);
   const [person, setPerson] = useState("");
   const [included, setIncluded] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const guarded = async (work: () => Promise<unknown>) => {
     try {
       await work();
       await queryClient.invalidateQueries({ queryKey: getListEventPassesQueryKey(eventId) });
+      return true;
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't save");
+      return false;
     }
+  };
+  /** A change to one pass: only that pass's buttons are disabled while it saves. */
+  const act = async (id: string, work: () => Promise<unknown>) => {
+    setBusyId(id);
+    const ok = await guarded(work);
+    setBusyId(null);
+    return ok;
   };
   if (isLoading) return <Skeleton className="h-24" />;
   if (isError || !data) return <ErrorState title="Couldn't load the passes" />;
@@ -64,26 +67,46 @@ export function PassesPanel({ eventId }: { eventId: string }) {
       {data.items.length === 0 ? (
         <EmptyState title="No passes nominated" description="Nominate people from the event's accounts, up to the passes in the package." />
       ) : (
-        <ul className="divide-y divide-line rounded-md border border-line text-sm">
-          {data.items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-1 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 font-medium break-words text-fg">{item.person}</span>
-                <span className="min-w-0 break-words text-fg-muted">{item.company_name}</span>
-                {item.sponsored ? <Badge tone="info">Sponsored</Badge> : null}
-                <Badge tone={item.state === "declined" ? "danger" : "neutral"}>{LABEL[item.state]}</Badge>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                {item.can_approve ? <Button variant="primary" onClick={() => guarded(() => approveEventPass(eventId, item.id, {}))}>Approve</Button> : null}
-                {data.can_arrange && item.state === "approved_by_rakesh" ? <Button variant="ghost" onClick={() => guarded(() => arrangeEventPass(eventId, item.id, {}))}>Mark arranged</Button> : null}
-                {data.can_arrange && item.state === "arranged" ? <Button variant="ghost" onClick={() => guarded(() => confirmEventPass(eventId, item.id, {}))}>Confirmed</Button> : null}
-                {data.can_arrange && item.state !== "declined" && item.state !== "confirmed_attending" ? <Button variant="ghost" onClick={() => guarded(() => declineEventPass(eventId, item.id, {}))}>Decline</Button> : null}
-              </div>
-              <div className="text-xs break-words text-fg-muted">
-                {item.history.map((line) => `${LABEL[line.state]} by ${line.actor?.name ?? "someone"}, ${formatDate(line.at)}`).join(" · ")}
-              </div>
-            </li>
-          ))}
+        <ul className="divide-y divide-line rounded-md border border-line text-sm" data-tour="event-pass-list">
+          {data.items.map((item) => {
+            const busy = busyId === item.id;
+            const final = item.state === "declined" || item.state === "confirmed_attending";
+            const mayDecline = !final && (item.can_decline ?? data.can_arrange);
+            const confirming = declining === item.id;
+            return (
+              <li key={item.id} className="flex flex-col gap-1 px-3 py-2" data-pass-state={item.state} aria-busy={busy}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 font-medium break-words text-fg">{item.person}</span>
+                  <span className="min-w-0 break-words text-fg-muted">{item.company_name}</span>
+                  <Badge tone={item.sponsored ? "info" : "neutral"}>{item.sponsored ? "Sponsored: not in the package" : "Included in the package"}</Badge>
+                  <Badge tone={item.state === "declined" ? "danger" : "neutral"}>{passStateLabel(item.state)}</Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 empty:hidden" data-tour="event-pass-actions">
+                  {item.can_approve ? <Button variant="primary" disabled={busy} onClick={() => act(item.id, () => approveEventPass(eventId, item.id, {}))}>Approve</Button> : null}
+                  {data.can_arrange && item.state === "approved_by_rakesh" ? <Button variant="ghost" disabled={busy} onClick={() => act(item.id, () => arrangeEventPass(eventId, item.id, {}))}>Mark arranged</Button> : null}
+                  {data.can_arrange && item.state === "arranged" ? <Button variant="ghost" disabled={busy} onClick={() => act(item.id, () => confirmEventPass(eventId, item.id, {}))}>Confirmed</Button> : null}
+                  {mayDecline && !confirming ? <Button variant="ghost" disabled={busy} onClick={() => { setDeclining(item.id); setNote(""); }}>Decline</Button> : null}
+                </div>
+                {confirming ? (
+                  <div className="flex flex-col gap-2 rounded-md border border-line bg-surface-overlay p-2" role="group" aria-label={`Decline ${item.person}'s pass`} data-layout="passes-decline-confirm">
+                    <p className="text-sm text-fg">Decline {item.person}'s pass? It can't be undone, and the pass goes back to the package.</p>
+                    <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="Note (optional)" aria-label="Note for declining (optional)" />
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="danger" disabled={busy} onClick={async () => { if (await act(item.id, () => declineEventPass(eventId, item.id, note.trim() ? { note: note.trim() } : {}))) setDeclining(null); }}>
+                        {busy ? "Declining…" : "Yes, decline"}
+                      </Button>
+                      <Button variant="ghost" disabled={busy} onClick={() => setDeclining(null)}>Keep the pass</Button>
+                    </div>
+                  </div>
+                ) : null}
+                <ul className="flex flex-col gap-0.5 text-xs break-words text-fg-muted" aria-label="History">
+                  {item.history.map((line, index) => (
+                    <li key={index}>{historyLine(line)}{line.note ? `: ${line.note}` : ""}</li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
         </ul>
       )}
       {(data.suggestions ?? []).length ? <p className="text-xs text-fg-muted">{(data.suggestions ?? []).length} suggestions are shown for reference; nobody is nominated from them.</p> : null}

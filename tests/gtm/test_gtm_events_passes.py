@@ -87,3 +87,21 @@ async def test_a_rep_nominates_and_can_decline_only_their_own_nomination(api, db
     assert (await api.post(f"{base}/{pid}/decline", json={}, headers=rep_token)).status_code == 200
     again = (await api.post(base, json={"person": "Second Guest", "sponsored": True}, headers=rep_token)).json()["items"][-1]["id"]
     assert (await api.post(f"{base}/{again}/decline", json={}, headers=mkt_token)).status_code == 200
+
+
+async def test_the_list_says_who_may_decline_each_pass(api, db_session):
+    _, rep_token = await who(db_session, "ae", "Ada")
+    _, other_token = await who(db_session, "sdr", "Sam")
+    _, mkt_token = await who(db_session, "marketing", "Mia")
+    event = await make_event(db_session)
+    base = f"/api/v2/events/{event}/passes"
+    pid = (await api.post(base, json={"person": "Vip Guest", "sponsored": True}, headers=rep_token)).json()["items"][0]["id"]
+
+    def flag(listing):
+        return next(i for i in listing.json()["items"] if i["id"] == pid)["can_decline"]
+
+    assert flag(await api.get(base, headers=rep_token)) is True
+    assert flag(await api.get(base, headers=mkt_token)) is True
+    assert flag(await api.get(base, headers=other_token)) is False
+    await api.post(f"{base}/{pid}/decline", json={}, headers=rep_token)
+    assert flag(await api.get(base, headers=rep_token)) is False

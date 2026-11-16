@@ -1,0 +1,55 @@
+{
+  "id": "events-passes-states",
+  "title": "Passes on an event: states, dates and Decline",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-passes-states"
+  ],
+  "release": "v5.50-evpasses2",
+  "version": "v5.50-evpasses2",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Each pass on an event now shows its state in plain words, says whether it is included in the package or sponsored, and prints its history with readable dates. Decline asks you to confirm before anything is sent.",
+  "learned": [
+    "Reading a pass's state and its history",
+    "Telling an included pass from a sponsored one",
+    "Declining a pass only after you confirm"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event, then find the Passes section.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-pass-list",
+      "text": "Each pass shows its state in plain words, such as Approved by Head of Sales, Arranged or Declined. A state this screen does not know yet is still shown in words, never blank. Under the name, the history lists who did each step and when.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-pass-list",
+      "text": "A badge says whether the pass is included in the package or sponsored (not counted against the package).",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-pass-actions",
+      "text": "Decline now asks first: you confirm, and can add a note, before anything is sent. A declined pass goes back to the package. Only the buttons that you may use are shown.",
+      "action": "next"
+    }
+  ]
+}

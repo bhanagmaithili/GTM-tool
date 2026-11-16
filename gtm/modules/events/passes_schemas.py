@@ -41,6 +41,7 @@ class EventPass(BaseModel):
     task_id: uuid.UUID | None = None
     history: list[PassHistoryLine]
     can_approve: bool = Field(description="This person may take the pass's next approval step.")
+    can_decline: bool = Field(default=False, description="This person may decline this pass: Marketing, or the person who nominated it, while it is not final.")
 
 
 class PassList(BaseModel):
