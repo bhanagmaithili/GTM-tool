@@ -13,7 +13,7 @@ import type { ClientFactDetail } from "@/shared/api/generated/model";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Input, Select, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
-import { kindLabel, STATUS } from "./facts";
+import { kindLabel, STATUS, webLink } from "./facts";
 
 /** One fact: where it stands, its source, approve or retire it, and every change with what it was. Nothing is deleted: retire it instead. */
 export function FactDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -102,10 +102,12 @@ function Body({ fact }: { fact: ClientFactDetail }) {
           <Input value={source} disabled={closed} onChange={(event) => setSource(event.target.value)} />
         </Field>
       </div>
-      {fact.source_url ? (
-        <a className="text-sm font-medium text-fg underline underline-offset-2" href={fact.source_url} target="_blank" rel="noreferrer">
+      {webLink(fact.source_url) ? (
+        <a className="text-sm font-medium text-fg underline underline-offset-2" href={webLink(fact.source_url) ?? undefined} target="_blank" rel="noreferrer">
           Open the source
         </a>
+      ) : fact.source_url ? (
+        <p className="text-sm text-danger">The source isn't a web link (it must start with http:// or https://): change it before this can be approved.</p>
       ) : null}
       <Field label="Notes">
         <Textarea rows={2} value={notes} disabled={closed} onChange={(event) => setNotes(event.target.value)} />

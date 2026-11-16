@@ -11,7 +11,7 @@ from gtm.modules.accounts import customers
 from gtm.modules.client_facts import anonymise, chain
 from gtm.modules.client_facts.models import ClientFactEventRecord as Event
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
-from gtm.modules.client_facts.schemas import ClientFact, ClientFactDetail, CustomerRef, FactEvent, StudioFact, UseCheck
+from gtm.modules.client_facts.schemas import ClientFact, ClientFactDetail, CustomerRef, FactEvent, StudioFact, UseCheck, web_link
 from gtm.modules.marketing.tables import companies
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -153,6 +153,8 @@ def check_approvable(fact: Fact, actor: Actor, names: list[str] | None = None) -
         raise Unprocessable("Add the number or figure before approving.")
     if not fact.source_url:
         raise Unprocessable("Add the source before approving: a link to where the customer said it.")
+    if not web_link(fact.source_url):
+        raise Unprocessable("The source isn't a web link (it must start with http:// or https://): change it before approving.")
     if fact.expires_on is not None and fact.expires_on < today():
         raise Unprocessable("That fact has already expired: change its end date first.")
     if not fact.named and (anonymise.mentions(fact.claim, names or []) or anonymise.mentions(fact.value, names or [])):
@@ -183,7 +185,7 @@ async def studio_facts(session: AsyncSession, rows: list[Fact], confirmed_only: 
         out.append(StudioFact(
             id=f.id, customer=shown_name if f.named else stands_in, named=f.named, kind=f.kind,
             claim=f.claim if f.named else anonymise.scrub(f.claim, names, stands_in) or "", value=f.value if f.named else anonymise.scrub(f.value, names, stands_in),
-            source_url=f.source_url if f.named else None, confirmed=usable(f), label="Confirmed" if usable(f) else UNCONFIRMED, expires_on=f.expires_on))  # fmt: skip
+            source_url=web_link(f.source_url) if f.named else None, confirmed=usable(f), label="Confirmed" if usable(f) else UNCONFIRMED, expires_on=f.expires_on))  # fmt: skip
     return out
 
 

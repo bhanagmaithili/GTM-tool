@@ -1,17 +1,34 @@
 """Approved client facts: the API's shapes."""
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from gtm.platform.schemas import PersonRef
 
 Kind = Literal["number", "claim", "quote", "date", "other"]
 Status = Literal["draft", "approved", "retired"]
 EffectiveStatus = Literal["draft", "approved", "retired", "expired"]
+SOURCE_LINK = re.compile(r"^https?://\S+$", re.IGNORECASE)
+SOURCE_ERROR = "The source must be a link that starts with http:// or https://."
+
+
+def check_source(value: str | None) -> str | None:
+    """A source is shown as a link and sent to Studio: only web links are accepted (never javascript: or data:). Empty clears it."""
+    text = (value or "").strip()
+    if text and not SOURCE_LINK.match(text):
+        raise ValueError(SOURCE_ERROR)
+    return value
+
+
+def web_link(value: str | None) -> str | None:
+    """The source when it is a web link, else None (a fact stored before this check may hold something else: it is treated as no link)."""
+    text = (value or "").strip()
+    return text if text and SOURCE_LINK.match(text) else None
 
 
 class CustomerRef(BaseModel):
@@ -66,6 +83,8 @@ class ClientFactCreate(BaseModel):
     value: str | None = Field(None, max_length=200)
     source_url: str | None = Field(None, max_length=2000)
     approver_id: uuid.UUID | None = Field(None, description="Who must approve it; anyone but its author when left out.")
+
+    _source = field_validator("source_url")(check_source)
     expires_on: date | None = None
     notes: str | None = Field(None, max_length=2000)
 
@@ -86,6 +105,8 @@ class ClientFactChange(BaseModel):
     value: str | None = Field(None, max_length=200)
     source_url: str | None = Field(None, max_length=2000)
     approver_id: uuid.UUID | None = None
+
+    _source = field_validator("source_url")(check_source)
     expires_on: date | None = None
     notes: str | None = Field(None, max_length=2000)
 
