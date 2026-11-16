@@ -1,7 +1,7 @@
 """What's new: the event Overview is one column of folding sections with a jump bar (Rakesh, 16 Nov).
 
-Revision ID: 575
-Revises: 564
+Revision ID: 578
+Revises: 577
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "575"
-down_revision = "564"
+revision = "578"
+down_revision = "577"
 branch_labels = None
 depends_on = None
 
