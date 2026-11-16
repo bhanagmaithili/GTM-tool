@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, chain_view, gates, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, chain_view, crm_readers, gates, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -32,7 +32,7 @@ def _tile(t: TileRecord) -> PlanTileRow:
     value = float(t.value) if t.value is not None else None
     target = float(t.target) if t.target is not None else None
     progress = min(1.0, value / target) if value is not None and target else None
-    unbound = (t.source_kind == "manual" and t.value is None) or (t.source_kind in ("metric", "asset_metric", "crm_record") and not t.source_ref) or t.source_kind in ("tasks", "leads", "content", "events")
+    unbound = (t.source_kind == "manual" and t.value is None) or (t.source_kind in ("metric", "asset_metric") and not t.source_ref) or (t.source_kind == "crm_record" and not crm_readers.valid(t.source_ref)) or t.source_kind in ("tasks", "leads", "content", "events")
     return PlanTileRow(id=t.id, label=t.label, value=value, target=target, context=t.context, source=t.value_source, as_of=t.value_as_of, progress=progress, bound=not unbound)
 
 

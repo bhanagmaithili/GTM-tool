@@ -24,7 +24,7 @@ async def test_an_experiment_takes_a_name_groups_and_a_measure_and_refuses_bad_o
     assert (await api.post(url, json={"hypothesis": "x", "crm_measure": "nonsense"}, headers=ceo)).status_code == 422
     assert (await api.post(url, json={"hypothesis": "x", "groups": [{"label": "Bad", "pattern": "compare"}]}, headers=ceo)).status_code == 422  # a pattern is a path starting with /
     assert (await api.post(url, json={"hypothesis": "x", "groups": [{"label": f"G{i}", "pattern": "/a"} for i in range(7)]}, headers=ceo)).status_code == 422  # at most six
-    assert (await api.post(url, json={"hypothesis": "x", "crm_measure": "tier1_approved"}, headers=ceo)).status_code == 201  # a CRM reader key is a valid measure
+    assert (await api.post(url, json={"hypothesis": "x", "crm_measure": "tier1_approved"}, headers=ceo)).status_code == 422  # a measure the experiment cannot compute is refused, not saved to show No source yet forever
     patched = (await api.patch(f"{BASE}/experiments/{made['id']}", json={"name": "Renamed", "groups": groups[:1]}, headers=ceo)).json()
     assert patched["name"] == "Renamed" and len(patched["groups"]) == 1
     trail = (await api.get(f"{BASE}/trail", params={"record_id": made["id"]}, headers=ceo)).json()

@@ -10,12 +10,10 @@ from datetime import timedelta
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains
 from gtm.modules.content.models import ContentPieceRecord
-from gtm.modules.content_sequences.models import ContentSequenceRecord, ContentStepRecord
-from gtm.modules.marketing_plan import items as items_mod
+from gtm.modules.content_sequences.models import ContentStepRecord
+from gtm.modules.marketing_plan import gates, shared
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
-from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanStandard, PlanStandardPoint
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
@@ -39,13 +37,24 @@ def draft_point(seqs: list, drafting: set, key: tuple, cited: set, checker: dict
     return _p("draft", "yes", f"An agent drafts it and the Checker gave a verdict on {checked} {'piece' if checked == 1 else 'pieces'}; {flags} with an open flag or fail.")
 
 
+def _measure_point(r: PlanChannelRow, measured: set, synced: dict) -> PlanStandardPoint:
+    """A number for this channel from the last 30 days: typed or imported against the channel, or synced by its tool's connection (a sync writes site totals, not channel rows, so its health counts)."""
+    if r.id in measured:
+        return _p("measure", "yes", f"A synced or entered number for this channel is from the last {MEASURE_DAYS} days.")
+    key = gates.tool_key(r.tool)
+    sync = synced.get(key) if key else None
+    if sync and sync[0] and sync[2] == "ok" and sync[1] is not None and sync[1].replace(tzinfo=None) >= utc_now_naive() - timedelta(days=MEASURE_DAYS):
+        return _p("measure", "yes", f"Its tool ({r.tool}) synced without error on {sync[1]:%-d %b}; its numbers arrive through that sync.")
+    return _p("measure", "no", f"No number for this channel from the last {MEASURE_DAYS} days.")
+
+
 def _p(key: str, state: str, why: str) -> PlanStandardPoint:
     return PlanStandardPoint(key=key, label=dict(POINTS)[key], state=state, why=why)
 
 
 async def _checker(session: AsyncSession) -> dict[tuple, tuple[int, int]] | None:
     """Per (program, channel): pieces the Checker gave a verdict on, and pieces with an open flag or fail. None while the pieces do not store Checker verdicts (the column is not there yet)."""
-    if not await session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'check_verdict')")):
+    if not await shared.has_column(session, "content_pieces", "check_verdict"):
         return None
     rows = (await session.execute(text("SELECT program, channel, count(*) FILTER (WHERE check_verdict IS NOT NULL), "
                                        "count(*) FILTER (WHERE check_verdict IN ('flag', 'fail') AND status IN ('draft', 'in_review', 'sent_back')) FROM content_pieces GROUP BY program, channel"))).all()
@@ -55,7 +64,7 @@ async def _checker(session: AsyncSession) -> dict[tuple, tuple[int, int]] | None
 async def channel_kinds(session: AsyncSession) -> dict[tuple, set[str]]:
     """Per (program, channel): the content kinds it uses, from its content sequences and its pieces."""
     kinds: dict[tuple, set[str]] = {}
-    for s in (await session.scalars(select(ContentSequenceRecord))).all():
+    for s in await shared.sequences(session):
         kinds.setdefault((s.program, s.channel), set()).add(s.piece_kind)
     for prog, name, kind in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind).distinct())).all():
         kinds.setdefault((prog, name), set()).add(kind)
@@ -65,9 +74,10 @@ async def channel_kinds(session: AsyncSession) -> dict[tuple, set[str]]:
 async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     if not rows:
         return
-    program = {m.key: (m.program_value or m.key) for m in (await session.scalars(select(MotionRecord))).all()}
+    shared.reset(session)  # a new page read: everything below and in gates.attach / chain_view.attach is loaded once
+    program = {m.key: (m.program_value or m.key) for m in await shared.motions(session)}
     sequences: dict[tuple, list] = {}
-    for s in (await session.scalars(select(ContentSequenceRecord))).all():
+    for s in await shared.sequences(session):
         sequences.setdefault((s.program, s.channel), []).append(s)
     drafting = {sid for sid in (await session.scalars(select(ContentStepRecord.sequence_id).where(ContentStepRecord.kind == "agent", ContentStepRecord.agent.is_not(None)))).all()}
     pieces: dict[tuple, dict] = {}
@@ -75,14 +85,12 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
                                                                       func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
         pieces.setdefault((prog, name), {})[kind] = bool(cited)
     cited = {k for k, v in pieces.items() if any(v.values())}  # facts cited
-    if await session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'claim_ids')")):  # approved competitor claims, when that column exists
+    if await shared.has_column(session, "content_pieces", "claim_ids"):  # approved competitor claims, when that column exists
         cited |= {(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
     checker = await _checker(session)
-    recurring = {(i.program, i.channel) for i in await items_mod.read(session) if i.recurrence and i.channel and not i.completed}
-    chain_of, held = await chains.view(session), await chains.holders_view(session)
-    if held:  # a role whose holder has left (inactive) is empty, the same rule the Needs a person queue uses (content.needs_person)
-        active = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_([p.id for p in held.values()]), UserRecord.is_active.is_(True)))).all())
-        held = {role: p for role, p in held.items() if p.id in active}
+    recurring = {(i.program, i.channel) for i in await shared.items(session) if i.recurrence and i.channel and not i.completed}
+    chain_of, held = await shared.chain_state(session)
+    synced = await shared.memo(session, "syncs", gates.syncs)
     measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
     for r in rows:
         key = (program.get(r.motion_key, r.motion_key), r.name)
@@ -103,7 +111,6 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             points.append(_p("chain", "yes", f"The {ready[0]} approval chain has steps and every required step has someone.") if ready else
                           _p("chain", "no", "Its content kind has no approval chain, or a required step has nobody."))
         points += [_p("publish", "not_built", "No publish slot for this tool yet (waits for X-2 / CF-2)."), _p("status", "not_built", "No scheduled status check from the tool yet (waits for X-1)."),
-                   _p("measure", "yes", f"A synced or entered number for this channel is from the last {MEASURE_DAYS} days.") if r.id in measured else
-                   _p("measure", "no", f"No number for this channel from the last {MEASURE_DAYS} days.")]
+                   _measure_point(r, measured, synced)]
         counts = checker.get(key, (0, 0)) if checker is not None else (None, None)
         r.standard = PlanStandard(points=points, ticks=sum(1 for p in points if p.state == "yes"), checked=counts[0], open_flags=counts[1])

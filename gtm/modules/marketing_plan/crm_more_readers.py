@@ -23,7 +23,7 @@ from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
 Result = tuple[Decimal, str, datetime] | None
-ACT_HOURS, MEETING_DAYS = 48, 30  # a signal is acted on if a person logged an activity within 2 days; it led to a meeting if one was booked or held within 30 days
+ACT_HOURS, MEETING_DAYS = 48, 30  # a signal is acted on if a person marked it acted within 2 days; it led to a meeting if one was booked or held within 30 days
 _activities = table("activities", column("contact_id", UUID), column("source", String), column("created_at"), column("created_by_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("buying_role", String))
 _meetings = table("meetings", column("company_id", UUID), column("scheduled_at"), column("status", String), column("is_internal", Boolean), column("workspace", String))
@@ -35,18 +35,17 @@ def _live():
 
 
 def _live_signals(tile: TileRecord, ids: list):
-    return (IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= base._since(tile))
+    """Positive signals on Tier 1 accounts in the window that are matched (not waiting in triage): a layoff or a dismissed signal is not engagement."""
+    return (IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= base._since(tile), IntentSignalRecord.polarity == "positive", IntentSignalRecord.triage.is_(None))
 
 
 async def signals_acted_on(session: AsyncSession, tile: TileRecord) -> Result:
     ids = await base._tier1(session)
     n = 0
     if ids:
-        acted = exists().where(_contacts.c.company_id == IntentSignalRecord.company_id, _activities.c.contact_id == _contacts.c.id, _activities.c.created_by_id.is_not(None),
-                               func.coalesce(func.lower(_activities.c.source), "") != "email_reply", _activities.c.created_at >= IntentSignalRecord.created_at,
-                               _activities.c.created_at <= IntentSignalRecord.created_at + timedelta(hours=ACT_HOURS))
+        acted = (IntentSignalRecord.acted_on_at.is_not(None)) & (IntentSignalRecord.acted_on_at <= IntentSignalRecord.created_at + timedelta(hours=ACT_HOURS))  # what the Acted button writes
         n = await session.scalar(select(func.count()).select_from(IntentSignalRecord).where(*_live_signals(tile, ids), acted)) or 0
-    return Decimal(n), f"CRM: Tier 1 signals, last {base._window(tile)} days, that a person logged an activity on within {ACT_HOURS // 24} days", utc_now_naive()
+    return Decimal(n), f"CRM: Tier 1 signals, last {base._window(tile)} days, a person marked acted within {ACT_HOURS // 24} days", utc_now_naive()
 
 
 async def signals_to_meetings(session: AsyncSession, tile: TileRecord) -> Result:
@@ -65,7 +64,7 @@ async def clients_with_permission(session: AsyncSession, tile: TileRecord) -> Re
 
 async def numbers_signed_off(session: AsyncSession, tile: TileRecord) -> Result:
     n = await session.scalar(select(func.count()).select_from(ClientFactRecord).where(ClientFactRecord.status == "approved", ClientFactRecord.kind == "number", ClientFactRecord.account_id.in_(_live()),
-                                                                                       or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= date.today()))) or 0
+                                                                                       or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= utc_now_naive().date()))) or 0
     return Decimal(n), "CRM: approved, unexpired customer numbers", utc_now_naive()
 
 
@@ -90,7 +89,7 @@ async def reference_calls_given(session: AsyncSession, tile: TileRecord) -> Resu
 async def expansion_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
     accepted = select(ExpansionPlayRecord.account_id).where(ExpansionPlayRecord.status == "accepted", ExpansionPlayRecord.account_id.in_(_live()))
     closed = (await stages.load(session)).closed_ids
-    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(accepted), DealRecord.stage.not_in(closed), DealRecord.value.is_not(None),
+    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(accepted), DealRecord.pipeline_type == "deal", DealRecord.stage.not_in(closed), DealRecord.value.is_not(None),
                                                                                                     DealRecord.deleted_at.is_(None)).group_by(DealRecord.currency_code))).all()
     if len(rows) != 1 or rows[0][1] is None:
         return None
@@ -100,7 +99,7 @@ async def expansion_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
 async def event_champions(session: AsyncSession, tile: TileRecord, event) -> Result:
     champion = exists().where(_contacts.c.company_id == _event_accounts.c.account_id, _contacts.c.buying_role == "champion")
     n = await session.scalar(select(func.count(func.distinct(_event_accounts.c.account_id))).where(_event_accounts.c.event_id == event.id, _event_accounts.c.workspace.in_(base._SEEN),
-                                                                                                   _event_accounts.c.attending.is_(True), champion)) or 0
+                                                                                                   _event_accounts.c.attending.is_(True), champion, _event_accounts.c.account_id.in_(_live()))) or 0
     return Decimal(n), f"CRM: accounts on the {event.name} list with a champion contact", utc_now_naive()
 
 

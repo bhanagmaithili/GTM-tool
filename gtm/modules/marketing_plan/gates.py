@@ -5,13 +5,15 @@ Reads of tables that arrive with other builds (tool connections, the Google sync
 """
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 from sqlalchemy import column, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.marketing_plan import shared
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
-from gtm.modules.marketing_plan.models import MotionRecord, TileRecord
+from gtm.modules.marketing_plan.models import TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanGate, PlanGates
 from gtm.platform.types import utc_now_naive
 
@@ -25,6 +27,13 @@ SYNC_DAYS, AUDIT_DAYS = 8, 8
 # What a channel's tool is called, to the key of its connection (marketing_tool_connections.tool). First match wins.
 TOOL_KEYS = (("search console", "google_sync"), ("ga4", "google_sync"), ("google ads", "google_ads"), ("reddit", "reddit_ads"), ("campaign manager", "linkedin_ads"), ("linkedin ads", "linkedin_ads"),
              ("linkedin", "linkedin_page"), ("brevo", "brevo"), ("g2", "g2"), ("youtube", "youtube"))
+
+
+def tool_key(tool: str | None) -> str | None:
+    """The connection a channel's tool text means, matching whole words (so 'Mega4' is not GA4); the first mention in the text wins, not the first entry of the list."""
+    text_ = (tool or "").lower()
+    found = [(m.start(), key) for needle, key in TOOL_KEYS if (m := re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", text_))]
+    return min(found)[1] if found else None
 _connections = table("marketing_tool_connections", column("tool"), column("enabled"), column("last_synced_at"), column("last_status"))
 _google = table("marketing_google_sync", column("enabled"), column("last_synced_at"), column("last_status"))
 
@@ -49,7 +58,7 @@ async def _has(session: AsyncSession, name: str) -> bool:
     return bool(await session.scalar(text("SELECT to_regclass(:n) IS NOT NULL"), {"n": name}))
 
 
-async def _syncs(session: AsyncSession) -> dict[str, tuple]:
+async def syncs(session: AsyncSession) -> dict[str, tuple]:
     """Tool key to (enabled, last synced at, last status), for the connections that exist."""
     found: dict[str, tuple] = {}
     if await _has(session, "marketing_tool_connections"):
@@ -66,8 +75,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     if not rows:
         return
     now = utc_now_naive()
-    motions = {m.key: m for m in (await session.scalars(select(MotionRecord))).all()}
-    synced = await _syncs(session)
+    motions = {m.key: m for m in await shared.motions(session)}
+    synced = await shared.memo(session, "syncs", syncs)
     recent_audit = {m for (m,) in (await session.execute(select(AuditRecord.motion_id).join(AuditRunRecord, AuditRunRecord.audit_id == AuditRecord.id).where(
         AuditRunRecord.status == "succeeded", AuditRunRecord.started_at >= now - timedelta(days=AUDIT_DAYS)).distinct())).all()}
     targets = {m for (m,) in (await session.execute(select(TileRecord.motion_id).where(TileRecord.target.is_not(None), TileRecord.source_kind != "manual").distinct())).all()}
@@ -75,8 +84,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
         points = {p.key: p for p in (r.standard.points if r.standard else [])}
         motion = motions.get(r.motion_key)
         missing = [w for w, ok in (("an owner", r.owner is not None or r.owner_role is not None or bool(r.owner_note)), ("an approver", r.approver is not None or r.approver_role is not None or bool(r.approver_note)), ("a rhythm", bool(r.rhythm))) if not ok]
-        tool = (r.tool or "").lower()
-        key = next((k for needle, k in TOOL_KEYS if needle in tool), None)
+        key = tool_key(r.tool)
         sync = synced.get(key) if key else None
         if key is None:
             g1 = _g("G1", "no", "This channel's tool is not one the CRM can read yet." if r.tool else "No tool is named for this channel.")
@@ -86,6 +94,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             g1 = _g("G1", "no", f"{r.tool} is not connected, or its sync is off.")
         elif sync[1] is None or sync[1].replace(tzinfo=None) < now - timedelta(days=SYNC_DAYS):
             g1 = _g("G1", "no", f"{r.tool} has not synced in the last {SYNC_DAYS} days" + (f" (last status {sync[2]})." if sync[2] else "."))
+        elif sync[2] != "ok":
+            g1 = _g("G1", "no", f"{r.tool} last synced {sync[1]:%-d %b %H:%M} but the run ended {sync[2] or 'with no status'}.")
         else:
             g1 = _g("G1", "yes", f"{r.tool} last synced {sync[1]:%-d %b %H:%M}.")
         facts = points.get("inputs")

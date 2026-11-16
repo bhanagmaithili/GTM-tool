@@ -66,7 +66,8 @@ async def tier1_engaged(session: AsyncSession, tile: TileRecord) -> Result:
     ids, since = await _tier1(session), _since(tile)
     if not ids:
         return Decimal(0), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
-    signalled = set((await session.scalars(select(IntentSignalRecord.company_id).where(IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= since))).all())
+    signalled = set((await session.scalars(select(IntentSignalRecord.company_id).where(IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= since,
+                                                                                         IntentSignalRecord.polarity == "positive", IntentSignalRecord.triage.is_(None)))).all())
     replied = set((await session.scalars(select(_contacts.c.company_id).select_from(_activities.join(_contacts, _contacts.c.id == _activities.c.contact_id)).where(
         _contacts.c.company_id.in_(ids), _activities.c.created_at >= since, or_(func.lower(_activities.c.source) == "email_reply", _activities.c["metadata"]["event_type"].astext == "reply_received")))).all())
     return Decimal(len(signalled | replied)), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
@@ -86,7 +87,7 @@ async def tier1_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
     if not ids:
         return None
     closed = (await stages.load(session)).closed_ids
-    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(ids), DealRecord.stage.not_in(closed), DealRecord.value.is_not(None), DealRecord.deleted_at.is_(None)).group_by(DealRecord.currency_code))).all()
+    rows = (await session.execute(select(DealRecord.currency_code, func.sum(DealRecord.value)).where(DealRecord.company_id.in_(ids), DealRecord.pipeline_type == "deal", DealRecord.stage.not_in(closed), DealRecord.value.is_not(None), DealRecord.deleted_at.is_(None)).group_by(DealRecord.currency_code))).all()
     if len(rows) != 1 or rows[0][1] is None:
         return None  # no open deal, or several currencies: never summed across currencies
     currency, total = rows[0]
@@ -95,13 +96,13 @@ async def tier1_pipeline(session: AsyncSession, tile: TileRecord) -> Result:
 
 async def approved_facts_stories(session: AsyncSession, tile: TileRecord) -> Result:
     n = await _distinct_accounts(session, ClientFactRecord.account_id, ClientFactRecord.status == "approved", ClientFactRecord.kind == "number",
-                                 or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= date.today()))
+                                 or_(ClientFactRecord.expires_on.is_(None), ClientFactRecord.expires_on >= utc_now_naive().date()))
     return Decimal(n), "CRM: customers with at least one approved number", utc_now_naive()
 
 
 async def _granted(session: AsyncSession, kinds: tuple[str, ...]) -> int:
     return await _distinct_accounts(session, ClientPermissionRecord.account_id, ClientPermissionRecord.kind.in_(kinds), ClientPermissionRecord.status == "granted",
-                                    or_(ClientPermissionRecord.expires_on.is_(None), ClientPermissionRecord.expires_on >= date.today()))
+                                    or_(ClientPermissionRecord.expires_on.is_(None), ClientPermissionRecord.expires_on >= utc_now_naive().date()))
 
 
 async def client_permissions_may_name(session: AsyncSession, tile: TileRecord) -> Result:

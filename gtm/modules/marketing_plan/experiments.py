@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import crm_readers, trail
+from gtm.modules.marketing_plan import trail
 from gtm.modules.marketing_plan.experiments_models import ExperimentRecord
 from gtm.modules.marketing_plan.conversion import Lead, _sales_side, _utc, landing_path_match
 from gtm.modules.marketing_plan.experiments_schemas import ExperimentGroup, GroupCount, PlanExperiment
@@ -43,7 +43,7 @@ async def _check(session: AsyncSession, motion: MotionRecord, values: dict[str, 
     if channel_id and await session.get(ChannelRecord, channel_id) is None:
         raise Unprocessable("That channel isn't in the plan.")
     measure = values.get("crm_measure")
-    if measure and measure != LANDING_MEASURE and measure not in crm_readers.LABELS:
+    if measure and measure != LANDING_MEASURE:  # only the landing-page measure is computed for an experiment today: another one would show No source yet forever
         raise Unprocessable("Pick a measure from the list.")
     owner = values.get("owner_user_id")
     if owner and await session.get(UserRecord, owner) is None:
