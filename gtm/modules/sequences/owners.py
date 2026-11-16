@@ -66,10 +66,6 @@ def owners_of(contact: ProspectRecord, account: AccountRecord | None) -> list[uu
     return [owner for owner in dict.fromkeys(ordered) if owner]
 
 
-OWN_MAILBOX = "Assign an SDR or AE to this prospect first: otherwise the email would go out from your own mailbox."
-OWN_MAILBOX_OWNED = "This would go out from your own mailbox, and you don't work them. Send it as their SDR or AE instead."
-
-
 def sender_for(actor_id: uuid.UUID, is_admin: bool, send_as: str | None, contact: ProspectRecord, account: AccountRecord | None) -> uuid.UUID:
     """Whose mailbox sends: the actor's own, or each prospect's SDR or AE with "owner", which is also an admin's default
     for people they don't work themselves (so replies and the call and LinkedIn tasks reach whoever works them)."""

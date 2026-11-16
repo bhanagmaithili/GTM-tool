@@ -94,8 +94,6 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     why = {override.prospect_id: override.reason for override in body.overrides}
     results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as, body.everyone, why)
     ready = [r for r in results if r.ok]
-    if not ready and results and all(r.reason in (rules.OWN_MAILBOX, rules.OWN_MAILBOX_OWNED) for r in results):
-        raise Unprocessable(results[0].reason)  # plain 422: never an email from an admin's own mailbox for someone they don't work
     group = uuid.uuid4() if body.as_account and len(ready) > 1 else None
     start = (body.start_at.replace(tzinfo=None) if body.start_at and body.start_at.tzinfo is None
              else body.start_at.astimezone(timing.UTC).replace(tzinfo=None) if body.start_at else engine.now_utc())  # fmt: skip
