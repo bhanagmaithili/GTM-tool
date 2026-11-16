@@ -236,3 +236,22 @@ async def test_a_run_that_never_starts_gives_the_request_the_plain_ranking_at_on
                           request={"run_type": "reference_pool", "reference_request_id": str(row.id)}, error="Studio is down")
     await run_failures.after_failure(db_session, run, utc_now_naive())
     assert row.status == "proposed" and row.candidates and "couldn't be reached" in row.agent_message
+
+
+async def test_the_owner_sees_every_request_addressed_to_them_and_the_bell_opens_the_reference_page(api, db_session):
+    _, marketing = await _marketer(db_session)
+    owner = await make_user(db_session, role="ae")
+    owner_headers = bearer(token_for(owner, "ae"))
+    stranger = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
+    customer = await _customer(db_session, "Page Co", owner)
+    await _grant(api, marketing, customer)
+    entry = await _in_pool(api, marketing, customer)
+    request = (await api.post(f"{BASE}/requests", headers=marketing, json={"need": "A reference"})).json()
+    await api.post(f"{BASE}/requests/{request['id']}/choose", headers=marketing, json={"pool_id": entry["id"]})
+    url = (await db_session.execute(text("SELECT action_payload->>'url' FROM notifications WHERE user_id = :u AND dedup_key = :k"), {"u": owner, "k": f"reference:{request['id']}"})).scalar_one()
+    assert url == "/reference-requests"
+
+    await api.post(f"{BASE}/requests/{request['id']}/decline", headers=owner_headers, json={"note": "No"})
+    mine = (await api.get(f"{BASE}/requests?addressed_to_me=true", headers=owner_headers)).json()
+    assert [(r["id"], r["status"]) for r in mine] == [(request["id"], "declined")]  # answered ones stay as history
+    assert (await api.get(f"{BASE}/requests?addressed_to_me=true", headers=stranger)).json() == []  # only the ones addressed to you
