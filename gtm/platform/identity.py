@@ -88,8 +88,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("marketing_workspace", "Work in Marketing", "See the Marketing workspace: its dashboard, My day, tasks and programs, and read Sales and "
                "Partnerships accounts, prospects and pipelines without changing them. Admins have it.", "Marketing",
                ("marketing", "marketing_head")),
-    Permission("marketing_admin", "Run the marketing plan", "Open the Control panel in Marketing: the plan's motions, channels and action items, the verdicts and the audits. The CEO has it; "
-               "give it to the head of marketing by name. Other admin roles do not get it.", "Marketing", ()),
+    Permission("marketing_admin", "Run the marketing plan", "Open the Control panel in Marketing: the plan's motions, channels and action items, the verdicts and the audits. The CEO has it by role; "
+               "everyone else, admins included, only by a personal grant by name (Control panel access, below).", "Marketing", ()),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
 BY_KEY = {p.key: p for p in PERMISSIONS}
