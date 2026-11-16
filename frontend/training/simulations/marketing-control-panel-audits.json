@@ -1,0 +1,41 @@
+{
+  "id": "marketing-control-panel-audits",
+  "title": "Run audits and turn findings into tasks",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.61-ctrlaudits",
+  "version": "v5.61-ctrlaudits",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Switch audit runs on, run an audit or all of them, and see what each found become an action item.",
+  "learned": [
+    "Where audits are and why one cannot run",
+    "What happens to a finding"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/be-found",
+      "text": "Open a motion in the Control panel and go to section 5, Audits. Audit runs are off until you press Switch on, because each Studio run costs money. An audit that cannot run says why, for example that it has no Studio agent yet.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Run audit starts one audit; Run all audits starts every one that can run. A Studio audit answers a little later. If Studio does not answer in 30 minutes the run shows Failed and you can run it again.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Open Findings to read what a run found. Each new finding becomes an action item for the channel's owner, or the motion lead, in their My day and Tasks. A finding a later run no longer shows reads Fixed, please check. Dismiss keeps one quiet unless its details change. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

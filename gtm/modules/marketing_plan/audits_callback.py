@@ -1,0 +1,67 @@
+"""What a Studio audit agent posts back. No user signs in: Studio proves itself with the service token, like every other Studio result.
+
+The answer is the agent's JSON ``{findings, summary}``. A replay of the same answer changes nothing; a late answer to a run already timed out is still taken in.
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Body, Header, HTTPException, status
+from sqlalchemy import select
+
+from gtm.modules.marketing_plan import findings
+from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
+from gtm.modules.sourcing import connection
+from gtm.modules.sourcing.answers import answer_in
+from gtm.modules.sourcing.ingest import parse_output
+from gtm.platform.db import DbSession
+from gtm.platform.types import utc_now_naive
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+_FAILED = frozenset({"failed", "failure", "error", "errored", "cancelled"})
+
+
+def _run_id(body: dict[str, Any]) -> uuid.UUID | None:
+    request_metadata = body.get("requestMetadata") if isinstance(body.get("requestMetadata"), dict) else {}
+    metadata = request_metadata.get("metadata") if isinstance(request_metadata.get("metadata"), dict) else body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    try:
+        return uuid.UUID(str(body.get("crm_run_id") or metadata.get("crm_run_id") or ""))
+    except ValueError:
+        return None
+
+
+@router.post("/audits/callback", include_in_schema=False)
+async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not await connection.token_ok(session, token):
+        logger.warning("Audit result refused: not the current service token")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "A service token is required.")
+    run_id = _run_id(body)
+    run = await session.scalar(select(AuditRunRecord).where(AuditRunRecord.id == run_id).with_for_update()) if run_id else None
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No audit run with that crm_run_id.")
+    if run.status == "succeeded":
+        return {"ok": True, "ignored": True}  # a repeat: what is kept stays
+    audit = await session.get(AuditRecord, run.audit_id)
+    said = str(body.get("status") or "").strip().lower()
+    out = parse_output(answer_in(body))
+    now = utc_now_naive()
+    if said in _FAILED or body.get("error"):
+        run.status, run.ended_at, run.error, run.output = "failed", now, str(body.get("error") or "Studio marked the run failed.")[:500], body
+    elif out is None:
+        run.status, run.ended_at, run.error, run.output = "failed", now, "Studio finished, but its answer could not be read.", body
+    else:
+        try:
+            async with session.begin_nested():
+                await findings.apply(session, audit, run, out, complete=True)
+        except Exception as problem:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
+            logger.exception("Audit result for run %s could not be taken in", run.id)
+            run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body
+        else:
+            run.status, run.ended_at, run.error, run.output = "succeeded", now, None, out
+            run.summary = str(out.get("summary") or "")[:1000] or None
+    await session.commit()
+    return {"ok": True}
