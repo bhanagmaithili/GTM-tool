@@ -33,6 +33,7 @@ tasks = table(
     column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String), column("action_payload", JSONB),
     column("program", String), column("channel", String), column("approver_id", UUID), column("done_when", Text), column("recurrence", String),
     column("depends_on_id", UUID), column("approved_at"), column("approved_by_id", UUID), column("import_key"),
+    column("source_kind", String), column("source_id", String),
 )  # fmt: skip
 _events = table("access_events", column("action", String), column("target_id", String), column("detail", JSONB))
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))

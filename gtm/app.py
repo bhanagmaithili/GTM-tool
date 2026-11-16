@@ -58,6 +58,7 @@ from gtm.modules.me.api import router as me_router
 from gtm.modules.meddpicc.api import router as meddpicc_router
 from gtm.modules.meetings.api import router as meetings_router
 from gtm.modules.myday.api import router as myday_router
+from gtm.modules.myday.marketing import router as marketing_my_day_router
 from gtm.modules.plan.api import router as plan_router
 from gtm.modules.enrichment.api import router as enrichment_router
 from gtm.modules.prospecting.api import router as prospecting_router
@@ -174,6 +175,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_tasks_router,  # before tasks_router: /tasks/programs must not be read as a task id
     tasks_router,
     myday_router,
+    marketing_my_day_router,
     meetings_router,
     prospecting_router,
     people_router,
