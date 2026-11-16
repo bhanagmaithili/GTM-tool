@@ -1,7 +1,7 @@
 """Asset and author metrics: weekly numbers per marketing asset or author, and the upload log (M2 phase 3, item 3).
 
-Revision ID: 577
-Revises: 576
+Revision ID: 613
+Revises: 612
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. New tables only, no existing row is touched.
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "577"
-down_revision = "576"
+revision = "613"
+down_revision = "612"
 branch_labels = None
 depends_on = None
 
