@@ -207,7 +207,7 @@ async def test_the_24_hour_alert_posts_once_per_lead_tagging_both_and_not_before
     await automation.tick(db_session, datetime(2026, 12, 2, 10, 0))  # 19 hours in
     assert posted == []
     await automation.tick(db_session, LATER)
-    assert len(posted) == 1 and "<users/anand@beacon.li>" in posted[0] and "<users/shah@beacon.li>" in posted[0] and "Northwind" in posted[0]
+    assert len(posted) == 1 and "anand@beacon.li" in posted[0] and "shah@beacon.li" in posted[0] and "<users/" not in posted[0] and "Northwind" in posted[0]
     await automation.tick(db_session, LATER + timedelta(hours=5))
     assert len(posted) == 1  # never repeated
     assert [e.kind for e in await activity.history(db_session, lead.id)].count("late_alert") == 1

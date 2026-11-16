@@ -81,10 +81,10 @@ async def test_live_it_posts_once_a_day_tags_the_owner_and_john_only_past_the_li
     rows = await _sends(db_session, "pending")
     assert len(rows) == 1
     body = rows[0].body
-    assert f"<users/{await _email(db_session, scene['ae'])}>" in body   # the AE owns it, as a real mention
-    assert f"<users/{await _email(db_session, scene['john'])}>" in body and "past the limit" in body   # 40 days quiet is past the 14-day limit
+    assert "Ada Seller" in body and "<users/" not in body   # the AE owns it: named in plain words, as Settings has no numeric Chat ID for them (an email is not a mention)
+    assert "John" in body and "<users/" not in body and "past the limit" in body  # tagged by his first name, in plain words   # 40 days quiet is past the 14-day limit
     assert await _email(db_session, scene["rakesh"]) not in body and "Rakesh" not in body
-    assert f"<users/{await _email(db_session, scene['sdr'])}>" not in body   # the SDR owns nothing in Demo Done
+    assert "Sam Starter" not in body   # the SDR owns nothing in Demo Done
 
 
 async def test_a_wednesday_has_no_stalled_section_and_a_friday_does(db_session):

@@ -153,7 +153,7 @@ async def test_a_trigger_on_an_owned_deal_tells_the_space_and_emails_the_owner(d
     assert [row.rule_name for row in chat] == ["High-intent alert"]
     body = chat[0].body
     assert body.startswith("🔥 HIGH INTENT: Acme — New VP of Implementation\n")
-    assert f"Owner: <users/{owner_email}> · 12 days in stage · Intent 9/10 (rising)" in body and "needs an owner" not in body
+    assert "Owner: Olu Owner · 12 days in stage · Intent 9/10 (rising)" in body and "needs an owner" not in body
     assert "Why now: Started this week" in body and "Past context: Went cold on timing" in body and "Next step: Email the new VP" in body
     assert "Who to contact: Dana Lee, VP · +1 555 · dana@acme.example · https://linkedin.com/in/dana" in body
     assert "Evidence: https://example.org/post\n" in body and "javascript" not in body and f"/deals/{deal}" in body
@@ -183,7 +183,7 @@ async def test_nobody_owning_it_tells_the_reviewer_and_tags_the_fallback_list(db
     await apply(db_session, trigger(deal_id=deal))
     chat = await sends(db_session, channel="chat")
     assert [row.rule_name for row in chat] == ["High intent, no owner"]
-    assert "Owner: none" in chat[0].body and "needs an owner on priority <users/a@beacon.li> <users/1234>" in chat[0].body
+    assert "Owner: none" in chat[0].body and "needs an owner on priority a@beacon.li <users/1234>" in chat[0].body
     assert [row.recipients for row in await sends(db_session, channel="email")] == [["annie@beacon.li"]]
 
 
@@ -193,7 +193,7 @@ async def test_an_active_deals_risk_goes_to_its_ae_and_not_twice(db_session):
     rows = await sends(db_session)
     assert {row.rule_name for row in rows} == {"Active deal alert"}
     chat = next(row for row in rows if row.channel == "chat")
-    assert chat.body.startswith("⚠️ deal risk: Acme") and f"<users/{await email_of(db_session, owner)}>" in chat.body
+    assert chat.body.startswith("⚠️ deal risk: Acme") and "Olu Owner" in chat.body and "<users/" not in chat.body
     assert next(row for row in rows if row.channel == "email").recipients == [await email_of(db_session, owner)]
 
 
@@ -410,7 +410,7 @@ async def test_nobody_acting_for_48_hours_reposts_tagging_owner_and_fallback(db_
     rows = await sends(db_session, channel="chat")
     assert len(rows) == 2
     repost = rows[1]
-    assert repost.body.startswith("⏰ Nobody has acted on this in 48 hours.") and f"<users/{await email_of(db_session, owner)}> <users/rakesh@beacon.li>" in repost.body
+    assert repost.body.startswith("⏰ Nobody has acted on this in 48 hours.") and f"{await email_of(db_session, owner)} rakesh@beacon.li" in repost.body and "<users/" not in repost.body
     await schedule.run_due(db_session, NOW + timedelta(hours=50))
     assert len(await sends(db_session, channel="chat")) == 2
 

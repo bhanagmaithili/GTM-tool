@@ -270,7 +270,17 @@ async def test_the_chat_post_needs_its_switch_and_its_space_and_tags_the_sdr(api
     space.enabled, space.webhook_sealed = True, seal("https://chat.googleapis.com/v1/spaces/AAA/messages?key=k&token=t")
     await db_session.commit()
     assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted"
-    assert posted and "Marketing lead received" in posted[0] and "Mahesh" not in posted[0] or "<users/" in posted[0]
+    assert posted and "Marketing lead received" in posted[0]
+    assert person.name in posted[0] and "<users/" not in posted[0]  # no Chat ID in Settings: the name in plain words, never a tag that cannot notify anyone
+    from gtm.modules.notifications import settings as notification_settings
+
+    (await notification_settings.load(db_session)).chat_user_ids = {person.email.lower(): "users/1234567890"}
+    await db_session.commit()
+    assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted"
+    assert "<users/1234567890>" in posted[-1] and person.email not in posted[-1]  # the numeric Chat ID makes a real mention
+    (await notification_settings.load(db_session)).chat_user_ids = {person.email.lower(): person.email}
+    await db_session.commit()
+    assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted" and "<users/" not in posted[-1]  # an email is not an ID
 
 
 async def test_leads_use_only_the_marketing_qualify_slot_and_an_off_slot_leaves_the_lead_waiting(api, db_session):

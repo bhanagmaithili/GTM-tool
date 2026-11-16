@@ -73,6 +73,13 @@ def tagged(rule: NotificationRuleRecord, details: dict[str, Any], settings: Noti
     return list(_reach(rule.tags or {}, details, settings).people)
 
 
-def mention(email: str, settings: NotificationSettingsRecord) -> str:
-    """Google Chat's mention syntax, by the person's Google account email unless Settings has their Chat ID."""
-    return f"<users/{(settings.chat_user_ids or {}).get(email) or email}>"
+def mention(email: str | None, settings: NotificationSettingsRecord | None, name: str | None = None) -> str:
+    """A real Google Chat mention only when Settings has the person's numeric Chat ID (Settings → Notifications → Google Chat ID): Chat notifies on <users/NUMERIC_ID> only, so
+    an email in that place shows as plain text and notifies nobody. Without an ID the person is named in plain words (their name, else their address), so it never looks like a tag that failed."""
+    found = ((settings.chat_user_ids if settings is not None else None) or {}).get((email or "").strip().lower()) or ""
+    found = found.strip().removeprefix("users/")
+    return f"<users/{found}>" if found.isdigit() else (name or email or "")
+
+
+def mention_or_name(email: str | None, name: str, settings: NotificationSettingsRecord | None) -> str:
+    return mention(email, settings, name)

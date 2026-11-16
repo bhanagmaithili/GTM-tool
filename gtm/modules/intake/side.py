@@ -294,7 +294,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     if not cfg.chat_post_on:
         return "off"
     settings = await session.scalar(select(NotificationSettingsRecord).limit(1))
-    who = audience.mention(person.email, settings) if settings is not None and person.email else person.name
+    who = audience.mention_or_name(person.email, person.name, settings)  # a real tag only with their numeric Chat ID, else their name in plain words
     return await _post(session, PARTNER_SPACE, lead, f"Partnership lead received: {_who(lead)}{', ' + lead.motion if lead.motion else ''}, assigned to {who}.{importance_line(lead)}", now, "chat_posted", "Partner Leads", person.name)
 
 

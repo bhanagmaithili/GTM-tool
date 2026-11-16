@@ -39,7 +39,7 @@ def _mentions(text: str, people: dict[str, str], settings: NotificationSettingsR
     """Chat-safe text with ``@Name`` turned into a mention. The text is escaped first: deal names come from outside."""
     safe = render.chat_safe(text)
     for name in sorted(people, key=len, reverse=True):
-        safe = safe.replace(f"@{name}", who.mention(people[name], settings))
+        safe = safe.replace(f"@{name}", who.mention(people[name], settings, name))
     return safe
 
 
