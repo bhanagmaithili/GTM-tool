@@ -199,7 +199,7 @@ async def test_items_route_to_the_member_with_the_function_and_tasks_are_off_unt
     assert {i.owner_id for i in items if i.template_key == "contract_vat"} == {owner}  # 'finance' is no member's function: the event owner gets it
     assert (await db_session.scalars(select(task_table.c.id).where(task_table.c.entity_id == event.id))).all() == []
     await config.save(db_session, owner, approval_chain=None, tasks_enabled=True, now=NOW)
-    made = await checklist.sync_tasks(db_session, event, NOW)
+    made = len((await db_session.scalars(select(task_table.c.id).where(task_table.c.entity_id == event.id))).all())  # switching on swept the event
     assert made == len([i for i in items if i.due_date]) and await checklist.sync_tasks(db_session, event, NOW) == 0  # one task per dated item, however often (undated items get none)
     first = next(i for i in items if i.template_key == "travellers")
     await checklist.change(db_session, event, first.id, {"status": "done"}, NOW)

@@ -34,6 +34,7 @@ celery_app = Celery(
         "app.tasks.ae_meeting_reminder",
         "app.tasks.notifications",
         "app.tasks.event_approval_replies",
+        "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -306,6 +307,11 @@ celery_app.conf.update(
         "capture-approval-replies": {
             "task": "app.tasks.event_approval_replies.capture_approval_replies",
             "schedule": 300,
+        },
+        # Event tasks: hourly, one open task per owned and dated item. Skipped (the first query ends it) while the Event tasks switch is OFF.
+        "sweep-event-tasks": {
+            "task": "app.tasks.event_task_sweep.sweep_event_tasks",
+            "schedule": 3600,
         },
     },
 )
