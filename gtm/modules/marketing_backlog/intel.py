@@ -129,7 +129,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.ingested_at is not None:
         return
     body = run.output if isinstance(run.output, dict) else {}
-    answer = body if "suggestions" in body else (output if isinstance(output, dict) and "suggestions" in output else {})
+    answer = next((c for c in (body, output, body.get("output"), body.get("result")) if isinstance(c, dict) and "suggestions" in c), {})  # the contract's top-level shape first; the older output / result wrappers still read
     if str(body.get("status") or "").lower() in _FAILED or ("suggestions" not in answer and status == "failed" and error):
         run.status, run.ingested_at = "failed", now
         run.counts = {**(run.counts or {}), "created": 0, "note": error or "Studio marked the run failed."}

@@ -1,7 +1,7 @@
 """What's new: the Backlog's idea slot and its optional approval step.
 
-Revision ID: 753
-Revises: 752
+Revision ID: 750
+Revises: 749
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "753"
-down_revision = "752"
+revision = "750"
+down_revision = "749"
 branch_labels = None
 depends_on = None
 

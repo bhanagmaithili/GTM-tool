@@ -25,10 +25,46 @@ def mention(*, day: date, account: str | None, kind: Literal["sales", "partner"]
     return {"date": day.isoformat(), "account": account, "kind": kind, "topic": topic, "competitor": competitor, "question": question, "quote_excerpt": ""}
 
 
-async def call_mentions(session: AsyncSession) -> list[dict[str, Any]]:
-    """Themes from sales AND partner calls, read-only. The CRM keeps a call's summary and notes as text, with no structured topic, competitor or question to read, so until one exists this is
-    empty rather than guessed. When it exists it is built here with ``mention`` (kind from the call's workspace) and nowhere else."""
-    return []
+MENTION_DAYS = 90
+_MENTION_MODULES = ("gtm.modules.pipeline.mentions", "gtm.modules.pipeline.call_mentions", "gtm.modules.meetings.mentions", "gtm.modules.pipeline")  # where the Pipeline session may put it; first hit wins
+
+
+def _find_mentions_for_window():
+    """The Pipeline session's reader, found by name so this file never fails to import without it. Expected: ``async def mentions_for_window(session, days) -> list[dict]``, one row per meeting with
+    topic / competitor / question (and optionally date, account and kind sales|partner). None while it does not exist."""
+    import importlib
+
+    for name in _MENTION_MODULES:
+        try:
+            reader = getattr(importlib.import_module(name), "mentions_for_window", None)
+        except Exception:  # noqa: BLE001 - a missing or broken module means no mentions, never a failed request
+            continue
+        if callable(reader):
+            return reader
+    return None
+
+
+async def call_mentions(session: AsyncSession, days: int = MENTION_DAYS) -> list[dict[str, Any]]:
+    """Themes from sales AND partner calls, read-only, from the Pipeline session's ``mentions_for_window(session, days)`` when it exists; an empty list when it does not (or fails). Each row is shaped
+    here with ``mention`` (kind sales unless the row says partner) and nowhere else, so ``quote_excerpt`` is always an empty string whatever the reader returns."""
+    reader = _find_mentions_for_window()
+    if reader is None:
+        return []
+    try:
+        rows = await reader(session, days)
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[dict[str, Any]] = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        when = row.get("date") or row.get("day")
+        day = when if isinstance(when, date) else (date.fromisoformat(str(when)[:10]) if when else None)
+        if day is None:
+            continue
+        kind = "partner" if str(row.get("kind") or "").lower() == "partner" else "sales"
+        out.append(mention(day=day, account=row.get("account"), kind=kind, topic=row.get("topic"), competitor=row.get("competitor"), question=row.get("question")))
+    return out
 
 
 async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[dict[str, Any]]:

@@ -155,3 +155,43 @@ async def test_the_idea_slot_endpoints_are_for_marketing_only(api, db_session):
             calls = [await api.get(f"{URL}/suggest-status", headers=headers), await api.post(f"{URL}/channels/{channel.id}/suggest", headers=headers)]
             assert [c.status_code for c in calls] == [403, 403], (role, [c.status_code for c in calls])
     assert (await db_session.scalars(select(StudioRunRecord))).all() == []
+
+
+async def test_an_answer_in_the_contracts_top_level_shape_and_the_older_output_or_result_shapes_are_all_taken_in(api, db_session):
+    owner, _ = await marketer(db_session)
+    await _slot(db_session)
+    one = {"title": "Pillar page: what is implementation automation?", "fingerprint": "fp-top"}
+    for shape, key in (("top", "k-top"), ("output", "k-out"), ("result", "k-res")):
+        channel = await make_channel(db_session, owner=owner)
+        run = await intel.queue_for(db_session, channel, owner, NOW)
+        await db_session.commit()
+        answer = _answer(run, channel, key=key, suggestions=[{**one, "fingerprint": f"fp-{shape}", "title": f"{one['title']} ({shape})"}])
+        body = answer if shape == "top" else {"crm_run_id": answer["crm_run_id"], "stage": "suggest", shape: {k: v for k, v in answer.items() if k != "crm_run_id"}}
+        assert (await results.receive(db_session, body, NOW)) == {"ok": True}
+        run = await db_session.get(StudioRunRecord, run.id)
+        await db_session.refresh(run)
+        made = (await db_session.scalars(select(Item).where(Item.channel_id == channel.id, Item.source == "agent"))).all()
+        assert run.status == "succeeded" and [i.title for i in made] == [f"{one['title']} ({shape})"] and made[0].status == "suggested", shape
+
+
+async def test_call_mentions_come_from_the_pipeline_reader_when_it_exists_with_no_quote_and_are_empty_when_it_does_not(db_session, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(inputs, "_find_mentions_for_window", lambda: None)
+    assert await inputs.call_mentions(db_session) == []  # no reader yet: an empty list, nothing invented
+
+    async def reader(session, days):
+        assert days == inputs.MENTION_DAYS
+        return [{"date": date(2026, 11, 10), "account": "Encore Co", "kind": "partner", "topic": "pricing", "competitor": "Rival", "question": "How is it priced?", "quote": "we said something private", "quote_excerpt": "private"},
+                {"day": "2026-11-11", "topic": "security"}, {"topic": "no date: skipped"}, "not a row"]
+
+    monkeypatch.setattr(inputs, "_find_mentions_for_window", lambda: reader)
+    got = await inputs.call_mentions(db_session)
+    assert [m["kind"] for m in got] == ["partner", "sales"] and got[0]["account"] == "Encore Co" and got[0]["competitor"] == "Rival" and got[1]["topic"] == "security"
+    assert all(m["quote_excerpt"] == "" and "quote" not in m for m in got)  # prospects' words stay in the CRM
+
+    async def broken(session, days):
+        raise RuntimeError("reader down")
+
+    monkeypatch.setattr(inputs, "_find_mentions_for_window", lambda: broken)
+    assert await inputs.call_mentions(db_session) == []  # a failing reader never fails the request
