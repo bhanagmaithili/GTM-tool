@@ -32,5 +32,7 @@ class AcceptedEmailDomainRecord(Base):
     removed_at: Mapped[datetime | None] = mapped_column(DateTime)
     removed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     domains_hash: Mapped[str | None] = mapped_column(String(32))  # the company's own domains when it was asked; a change asks again
+    source: Mapped[str | None] = mapped_column(String(16))  # reasoning, or web when the backup agent looked it up; none on rows from before
+    web_asked_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)  # when the web backup was asked about this answer; cleared when the first agent is asked again
 
     __table_args__ = (UniqueConstraint("company_id", "domain", name="uq_accepted_email_domains_pair"),)

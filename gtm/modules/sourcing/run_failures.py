@@ -35,7 +35,7 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
         await rework.note_failure(session, run, run.error, now)
     elif run.job_slot == qualify.SLOT:
         await qualify.note_failure(session, run)
-    elif run.job_slot == domain_fit.SLOT:
+    elif run.job_slot in domain_fit.SLOTS:
         await domain_fit.note_failure(session, run, now)
     elif run.job_slot == template_writer.SLOT:
         await template_writer.note_failure(session, run)

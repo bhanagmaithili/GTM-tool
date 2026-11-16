@@ -34,7 +34,7 @@ from gtm.modules.notifications import events as notification_events
 from gtm.modules.outreach import drafter as outreach_drafter, pieces as outreach_pieces, replies as outreach_replies, tick as outreach_tick
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.migration import unknown_domains
-from gtm.modules.prospect_runs import batches as prospect_batches, domain_fit
+from gtm.modules.prospect_runs import batches as prospect_batches, domain_fit, domain_fit_web
 from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
@@ -157,8 +157,8 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return unknown_domains.build(run)
     if run.job_slot in (qualify.SLOT, qualify_leads.SLOT):
         return await (qualify_leads if run.job_slot == qualify_leads.SLOT else qualify).build(session, run)
-    if run.job_slot in (lead_location.SLOT, domain_fit.SLOT, ads_review.SLOT):
-        return await {lead_location.SLOT: lead_location, domain_fit.SLOT: domain_fit, ads_review.SLOT: ads_review}[run.job_slot].build(session, run, now)
+    if run.job_slot in (lead_location.SLOT, *domain_fit.SLOTS, ads_review.SLOT):
+        return await (domain_fit if run.job_slot in domain_fit.SLOTS else ads_review if run.job_slot == ads_review.SLOT else lead_location).build(session, run, now)
     if run.job_slot == template_writer.SLOT:
         return await template_writer.build(session, run, now)
     if run.job_slot in DRAFTER_SLOTS.values():
@@ -245,7 +245,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {**dict.fromkeys(INTENT_SLOTS.values(), intent_results.finish), event_sweeps.SLOT: event_sweeps.finish, **event_slots.FINISH, qualify.SLOT: qualify.finish, qualify_leads.SLOT: qualify_leads.end, lead_location.SLOT: lead_location.finish, ads_review.SLOT: ads_review.finish, domain_fit.SLOT: domain_fit.finish, template_writer.SLOT: template_writer.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(outreach_pieces.SLOTS.values(), outreach_pieces.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {**dict.fromkeys(INTENT_SLOTS.values(), intent_results.finish), event_sweeps.SLOT: event_sweeps.finish, **event_slots.FINISH, qualify.SLOT: qualify.finish, qualify_leads.SLOT: qualify_leads.end, lead_location.SLOT: lead_location.finish, ads_review.SLOT: ads_review.finish, **dict.fromkeys(domain_fit.SLOTS, domain_fit.finish), template_writer.SLOT: template_writer.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(outreach_pieces.SLOTS.values(), outreach_pieces.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
@@ -387,7 +387,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
         await run("returning send", lambda: returning.send_due(session, current), None)
     await run("qualify", lambda: qualify.plan(session, current, allowed=allowed), None)
     await run("lead automation", lambda: lead_automation.tick(session, current, allowed=allowed), 0)
-    await run("email domain check", lambda: domain_fit.plan(session, current, allowed=allowed), 0)
+    await run("email domain check", lambda: domain_fit_web.plan_both(session, current, allowed=allowed), 0)
     await run("pacing", lambda: pacing.hold_over_limit(session, current), 0)
     started = await run("start queued runs", lambda: _each(session, "queued", lambda row: _start(session, row, client, current), due_by=current), 0)
     checked = await run("time running runs", lambda: _each(session, "running", lambda row: _check_time(session, row, current), due_by=current), 0)
