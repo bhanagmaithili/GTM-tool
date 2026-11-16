@@ -171,3 +171,17 @@ async def test_only_marketing_admins_use_audits(api, db_session, studio):
         assert (await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=who)).status_code == 403
         assert (await api.post(f"{BASE}/findings/{owner}/dismiss", headers=who)).status_code == 403
     assert (await api.post(f"{BASE}/audits/callback", json={}, headers={})).status_code == 401
+
+
+async def test_the_callback_refuses_anything_but_the_service_token_and_stores_nothing(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    body = _answer(run["id"], [{"title": "Should not be kept"}])
+    for headers in ({}, {"Authorization": "Bearer wrong"}, ceo):  # none, wrong token, a signed-in user's own JWT
+        assert (await api.post(f"{BASE}/audits/callback", json=body, headers=headers)).status_code == 401
+    assert (await db_session.execute(text("SELECT count(*) FROM mp_finding"))).scalar() == 0
+    unknown = _answer("00000000-0000-0000-0000-000000000000", [])
+    assert (await api.post(f"{BASE}/audits/callback", json=unknown, headers=TOKEN)).status_code == 404
