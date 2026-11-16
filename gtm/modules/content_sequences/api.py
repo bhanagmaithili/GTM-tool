@@ -147,14 +147,16 @@ async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceC
 
 @router.put("/{sequence_id}/steps", response_model=ContentSequenceDetail)
 async def put_content_sequence_steps(sequence_id: uuid.UUID, body: list[ContentStepIn], session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
-    """Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval."""
+    """Replace the steps, in order. A Measure step's days count from the day the piece is posted. A change to an approved sequence sends it back to awaiting approval."""
     service.require_marketing(actor)
     seq = await service.get(session, sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can change it.")
     if len(body) > 20:
         raise Unprocessable("A sequence has at most 20 steps.")
-    if any(step.kind not in service.S1_KINDS for step in body):
-        raise Unprocessable("Measuring isn't available yet.")
+    if any(step.kind not in (*service.S1_KINDS, "measure") for step in body):
+        raise Unprocessable("That kind of step isn't available.")
+    if sum(step.kind == "measure" for step in body) > 1:
+        raise Unprocessable("A sequence has one Measure step.")
     if any(step.agent and step.kind != "agent" for step in body):
         raise Unprocessable("Only a Draft step can name an agent.")
     if any(step.approver_id and step.kind != "approve" for step in body):

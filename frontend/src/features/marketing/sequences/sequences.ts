@@ -12,6 +12,7 @@ export const STEP_KINDS = [
   { value: "review", label: "Review" },
   { value: "approve", label: "Approve" },
   { value: "publish", label: "Publish and mark as posted" },
+  { value: "measure", label: "Measure (after it is posted)" },
 ] as const;
 
 export const SEQ_STATUS: Record<string, { label: string; color: TagColor }> = {

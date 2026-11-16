@@ -1,0 +1,30 @@
+{
+  "id": "marketing-measure-task",
+  "title": "Add a Measure step to a sequence",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.49-mktmeasuretask",
+  "version": "v5.49-mktmeasuretask",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "A posted piece gets a Measure task a few days later; a sequence can set its own days with a Measure step.",
+  "learned": [
+    "What the Measure task is, and where a sequence sets its days"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "A posted piece gets a Measure task a few days after it is posted: 7 days for posts and newsletters, 14 for articles and pages. To set your own days, open a sequence and add a Measure step; its days count from the day the piece is posted. The task shows the numbers so far, and No data yet where none were uploaded. It only makes a task: nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}
