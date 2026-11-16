@@ -6,7 +6,6 @@
  */
 import type { AutomationChangeArrivalAlertOn } from './automationChangeArrivalAlertOn';
 import type { AutomationChangeAutoAcceptOn } from './automationChangeAutoAcceptOn';
-import type { AutomationChangeBridgeOn } from './automationChangeBridgeOn';
 import type { AutomationChangeChatPostOn } from './automationChangeChatPostOn';
 import type { AutomationChangeExaAlertAt } from './automationChangeExaAlertAt';
 import type { AutomationChangeExaDailyCap } from './automationChangeExaDailyCap';
@@ -21,7 +20,6 @@ import type { AutomationChangeWebsiteWebhookOn } from './automationChangeWebsite
 export interface AutomationChange {
   arrival_alert_on?: AutomationChangeArrivalAlertOn;
   auto_accept_on?: AutomationChangeAutoAcceptOn;
-  bridge_on?: AutomationChangeBridgeOn;
   chat_post_on?: AutomationChangeChatPostOn;
   exa_alert_at?: AutomationChangeExaAlertAt;
   exa_daily_cap?: AutomationChangeExaDailyCap;

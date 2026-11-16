@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.40-webforms"
-_ADMIN = "Website forms can now reach the CRM on their own. Settings, Integrations has a new Website forms card: paste the signing secret Framer shows for the webhook (it is never shown again), copy the webhook address, and say what each form is (demo request, contact sales, content download, event, partnership). Settings, Lead routing, Lead automation has three new switches, all off: Take website form submissions, Post new website leads to chat, and Accept demo requests without the qualifier. Nothing changes until you turn them on."
+_ADMIN = "Website forms can now reach the CRM on their own. Settings, Integrations has a new Website forms card: paste the signing secret Framer shows for the webhook (it is never shown again), copy the webhook address, and say what each form is (demo request, contact sales, content download, event, partnership). Settings, Lead routing, Lead automation has two new switches, both off: Take website form submissions and Post new website leads to chat (the post says the lead is waiting for qualification). Every lead is still qualified before it is assigned. Nothing changes until you turn them on."
 _NOTES = {"admin": _ADMIN}
 _SIMULATIONS = {"admin-website-forms": ["admin"]}
 

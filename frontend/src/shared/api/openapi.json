@@ -7475,17 +7475,6 @@
             ],
             "title": "Auto Accept On"
           },
-          "bridge_on": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bridge On"
-          },
           "chat_post_on": {
             "anyOf": [
               {
@@ -7615,12 +7604,6 @@
           "auto_accept_on": {
             "description": "A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.",
             "title": "Auto Accept On",
-            "type": "boolean"
-          },
-          "bridge_on": {
-            "default": false,
-            "description": "Demo-request and contact-sales leads with a company address are accepted and given an SDR without the qualifier; free-mail and no-address leads still wait for a person.",
-            "title": "Bridge On",
             "type": "boolean"
           },
           "chat_post_on": {

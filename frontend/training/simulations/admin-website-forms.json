@@ -7,7 +7,7 @@
   "summary": "Website form submissions can now arrive in the Lead inbox on their own. One card holds the Framer signing secret and the list of forms; three switches, all off, control what happens next.",
   "learned": [
     "Where the signing secret and the form list are",
-    "Which three switches start the flow"
+    "Which two switches start the flow"
   ],
   "steps": [
     {
@@ -23,7 +23,7 @@
     },
     {
       "id": "s3",
-      "text": "Settings, Lead routing, Lead automation has three new switches, all off: Take website form submissions, Post new website leads to chat, and Accept demo requests without the qualifier. Turn them on in that order, and nothing is sent to anyone by itself.",
+      "text": "Settings, Lead routing, Lead automation has two new switches, both off: Take website form submissions and Post new website leads to chat. A new lead shows as waiting for qualification until the qualifier answers; it is never assigned before that. Nothing is sent to anyone by itself.",
       "action": "next"
     }
   ],

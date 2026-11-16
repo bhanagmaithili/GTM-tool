@@ -1,12 +1,12 @@
-"""Website forms into the CRM: the Framer webhook, its mapping table, raw captures and three OFF switches (M1, 16 Nov 2026).
+"""Website forms into the CRM: the Framer webhook, its mapping table, raw captures and two OFF switches (M1, 16 Nov 2026).
 
 Revision ID: 572
 Revises: 571
 Create Date: 2026-11-16
 
 website_webhook (one row): the sealed signing secret (and the one before it for 24 hours after a change). website_forms: which form key is which lead type,
-channel and side. website_captures: every signed delivery as it came, written before anything else so a lead is never lost. Three lead_automation switches,
-all OFF: website_webhook_on, arrival_alert_on, bridge_on. The number is a placeholder until Build renumbers it onto its train.
+channel and side. website_captures: every signed delivery as it came, written before anything else so a lead is never lost. Two lead_automation switches,
+all OFF: website_webhook_on, arrival_alert_on. The number is a placeholder until Build renumbers it onto its train.
 """
 import sqlalchemy as sa
 from alembic import op
@@ -19,9 +19,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    for name in ("website_webhook_on", "arrival_alert_on", "bridge_on"):
+    for name in ("website_webhook_on", "arrival_alert_on"):
         op.add_column("lead_automation", sa.Column(name, sa.Boolean, nullable=False, server_default=sa.false()))
-    op.add_column("lead_automation", sa.Column("bridge_since", sa.DateTime(timezone=True)))
     op.create_table(
         "website_webhook",
         sa.Column("id", sa.Integer, primary_key=True),
@@ -66,5 +65,5 @@ def downgrade() -> None:
     op.drop_table("website_captures")
     op.drop_table("website_forms")
     op.drop_table("website_webhook")
-    for name in ("bridge_since", "bridge_on", "arrival_alert_on", "website_webhook_on"):
+    for name in ("arrival_alert_on", "website_webhook_on"):
         op.drop_column("lead_automation", name)

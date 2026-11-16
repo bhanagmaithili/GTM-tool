@@ -44,8 +44,6 @@ async def save(session: AsyncSession, actor: Actor, change: AutomationChange) ->
         raise Unprocessable("The Exa alert level can't be above the daily cap.")
     if values.get("qualify_on") and not row.qualify_on:
         row.active_since = datetime.now(UTC)  # leads already waiting are never swept in
-    if values.get("bridge_on") and not row.bridge_on:
-        row.bridge_since = datetime.now(UTC)  # the same promise for the bridge
     for name, value in values.items():
         setattr(row, name, value)
     row.updated_by_id, row.updated_at = actor.user_id, datetime.now(UTC)
@@ -171,10 +169,6 @@ async def tick(session: AsyncSession, now: datetime, *, allowed: bool = True) ->
         if cfg.auto_accept_on:
             sent += await location.plan(session, now, cfg)
             sent += await advance(session, now, cfg)
-    if cfg.bridge_on:
-        from gtm.modules.intake import website
-
-        sent += await website.bridge(session, now, cfg)
     if cfg.partner_alert_on:
         sent += await side.late_alert(session, now, cfg)  # its own switch; nothing posts until the Partnership leads space is set
     return sent
@@ -203,7 +197,7 @@ async def _events(session: AsyncSession, lead_id: uuid.UUID) -> list[Event]:
 
 
 def view(row: LeadAutomationRecord, **extra: Any) -> dict[str, Any]:
-    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "partner_route_on": row.partner_route_on, "partner_alert_on": row.partner_alert_on, "website_webhook_on": bool(row.website_webhook_on), "arrival_alert_on": bool(row.arrival_alert_on), "bridge_on": bool(row.bridge_on), "sequence_on": bool(row.sequence_on), "unassigned_notice_on": bool(row.unassigned_notice_on), "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
+    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "partner_route_on": row.partner_route_on, "partner_alert_on": row.partner_alert_on, "website_webhook_on": bool(row.website_webhook_on), "arrival_alert_on": bool(row.arrival_alert_on), "sequence_on": bool(row.sequence_on), "unassigned_notice_on": bool(row.unassigned_notice_on), "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
 
 
 async def sequence_rules(session: AsyncSession) -> list[LeadSequenceRuleRecord]:

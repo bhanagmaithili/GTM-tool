@@ -38,7 +38,6 @@ SUBMISSION_HEADERS = ("framer-webhook-submission-id", "x-framer-submission-id")
 TIMESTAMP_HEADERS = ("framer-webhook-timestamp", "x-framer-timestamp")
 HONEYPOT_KEYS = ("hp", "honeypot", "website_hp", "_hp", "bot_field", "botfield")
 LEAD_TYPES = ("demo_request", "contact_sales", "content_download", "event", "partnership", "other")
-BRIDGE_TYPES = ("demo_request", "contact_sales")  # accepted without the qualifier, when the bridge switch is on
 FORM_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 # Framer sends the field labels the form's designer typed, so every spelling of a field we know is accepted (lower-case, spaces and punctuation removed).
 ALIASES: dict[str, tuple[str, ...]] = {
@@ -250,11 +249,11 @@ async def process(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadAut
         return "error"
 
 
-# ---- the alert on arrival and the demo bridge --------------------------------------------------------------------------------------------------
+# ---- the alert on arrival --------------------------------------------------------------------------------------------------
 
 
 async def arrival_alert(session: AsyncSession, lead: Lead, cfg: LeadAutomationRecord, now: datetime) -> str:
-    """One chat post when a website lead arrives (its own switch, off): "New website lead: name (company), form, waiting for an SDR". A failed post never touches the lead."""
+    """One chat post when a website lead arrives (its own switch, off): "New website lead: name (company), form. Waiting for qualification". A failed post never touches the lead."""
     from gtm.modules.intake import follow_up, side
 
     if not cfg.arrival_alert_on or lead.status != "pending":
@@ -262,44 +261,10 @@ async def arrival_alert(session: AsyncSession, lead: Lead, cfg: LeadAutomationRe
     space = side.PARTNER_SPACE if lead.side == "partnership" else follow_up.SPACE_KEY
     try:
         async with session.begin_nested():
-            return await side._post(session, space, lead, f"New website lead: {side._who(lead)}, {lead.form or 'a website form'}. It is in the lead inbox waiting for an SDR.", now, "chat_posted", "new-lead alert", "the approvers")
+            return await side._post(session, space, lead, f"New website lead: {side._who(lead)}, {lead.form or 'a website form'}. It is in the lead inbox, waiting for qualification.", now, "chat_posted", "new-lead alert", "the approvers")
     except Exception as error:  # noqa: BLE001
         activity.add(session, lead.id, "chat_posted", f"The new-lead alert failed: {str(error)[:200]}", agent="Website form")
         return "failed"
-
-
-def bridge_type(lead: Lead) -> str | None:
-    from gtm.modules.intake.sequence_start import lead_type
-
-    raw = lead.raw or {}
-    return raw.get("lead_type") if raw.get("lead_type") in LEAD_TYPES else lead_type(lead.channel, lead.form)
-
-
-async def bridge(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
-    """Demo-request and contact-sales leads with a company address are taken as fit without the qualifier (its own switch, off) and go to the rotation.
-    A lead with no company address, from free mail, from a partnership form or that arrived before the switch went on is left for a person."""
-    from gtm.modules.intake import automation
-    from gtm.modules.intake.models import LeadActivityRecord as Event
-
-    if cfg.bridge_since is None:
-        return 0
-    decided = select(Event.lead_id).where(Event.kind.in_(("fit", "not_a_fit", "assigned")))
-    leads = (await session.scalars(select(Lead).where(Lead.status == "pending", Lead.domain.is_not(None), Lead.received_at >= cfg.bridge_since,
-                                                      Lead.id.not_in(decided)).order_by(Lead.received_at).limit(automation.BATCH).with_for_update(skip_locked=True))).all()  # fmt: skip
-    moved = 0
-    for lead in leads:
-        if lead.side == "partnership" or bridge_type(lead) not in BRIDGE_TYPES or (lead.domain or "").lower() in service.FREE_MAIL:
-            continue
-        activity.add(session, lead.id, "fit", f"Fit by rule: a {bridge_type(lead).replace('_', ' ')} from {lead.domain} is accepted without the qualifier (the bridge switch is on).", agent=automation.AGENT, detail={"rule": "bridge"})
-        events = await automation._events(session, lead.id)
-        try:
-            async with session.begin_nested():
-                await automation.settle(session, lead, events, cfg, now)
-            moved += 1
-        except Exception as error:  # noqa: BLE001 - the lead stays pending and visible
-            activity.add(session, lead.id, "assigned", f"The bridge could not assign this lead and left it for a person: {str(error)[:200]}", agent=automation.AGENT)
-    await session.commit()
-    return moved
 
 
 # ---- Settings --------------------------------------------------------------------------------------------------------------------------------

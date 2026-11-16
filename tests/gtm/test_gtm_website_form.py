@@ -243,13 +243,13 @@ async def test_a_form_left_out_of_the_table_is_switched_off_not_deleted(api, db_
     assert {f["form_key"]: f["active"] for f in view["forms"]} == {"demo": True, "ebook": False, "partners": False}
 
 
-# ---- the alert and the bridge ----------------------------------------------------------------------------------------------------------------
+# ---- the alert ----------------------------------------------------------------------------------------------------------------
 
 
 async def test_the_new_switches_ship_off(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     view = (await api.get("/api/v2/intake/automation", headers=bearer(admin))).json()
-    assert (view["website_webhook_on"], view["arrival_alert_on"], view["bridge_on"]) == (False, False, False)
+    assert (view["website_webhook_on"], view["arrival_alert_on"]) == (False, False)
 
 
 async def test_the_arrival_alert_is_off_without_its_switch(db_session):
@@ -260,36 +260,20 @@ async def test_the_arrival_alert_is_off_without_its_switch(db_session):
     assert await website.arrival_alert(db_session, lead, cfg, datetime.now(UTC)) == "off"
 
 
-async def _lead(db_session, email, domain, lead_type, **extra):
-    lead = Lead(source="api", status="pending", email=email, domain=domain, form="Form", raw={"lead_type": lead_type}, **extra)
+async def test_the_arrival_alert_says_the_lead_is_waiting_for_qualification(db_session, monkeypatch):
+    from gtm.modules.intake import side
+
+    cfg = await automation.load(db_session)
+    cfg.arrival_alert_on = True
+    lead = Lead(source="api", status="pending", email="a@acme.example", first_name="Ada", company_name="Acme", form="Request a demo", raw={})
     db_session.add(lead)
     await db_session.flush()
-    return lead
+    posted = []
 
+    async def fake_post(session, space, lead, text, *args):
+        posted.append((space, text))
+        return "posted"
 
-async def test_the_bridge_takes_only_demo_and_contact_sales_with_a_company_address(db_session):
-    cfg = await automation.load(db_session)
-    now = datetime.now(UTC)
-    demo = await _lead(db_session, "a@acme.example", "acme.example", "demo_request")
-    sales = await _lead(db_session, "b@beta.example", "beta.example", "contact_sales")
-    ebook = await _lead(db_session, "c@gamma.example", "gamma.example", "content_download")
-    free = await _lead(db_session, "d@gmail.com", "gmail.com", "demo_request")
-    nodomain = await _lead(db_session, "e@x.example", None, "demo_request")
-    partner = await _lead(db_session, "f@agency.example", "agency.example", "demo_request", side="partnership")
-    assert await website.bridge(db_session, now, cfg) == 0  # switch never turned on: bridge_since is empty
-    cfg.bridge_on, cfg.bridge_since = True, now - timedelta(minutes=1)
-    await db_session.flush()
-    await website.bridge(db_session, now, cfg)  # nobody is in the rotation, so none is assigned, but the fit rule is written for exactly two
-    kinds = {l.email: (await db_session.scalars(select(LeadActivityRecord.kind).where(LeadActivityRecord.lead_id == l.id))).all() for l in (demo, sales, ebook, free, nodomain, partner)}
-    assert "fit" in kinds["a@acme.example"] and "fit" in kinds["b@beta.example"]
-    for email in ("c@gamma.example", "d@gmail.com", "e@x.example", "f@agency.example"):
-        assert "fit" not in kinds[email]
-
-
-async def test_a_lead_that_arrived_before_the_bridge_went_on_is_never_swept_in(db_session):
-    cfg = await automation.load(db_session)
-    lead = await _lead(db_session, "old@acme.example", "acme.example", "demo_request")
-    cfg.bridge_on, cfg.bridge_since = True, datetime.now(UTC) + timedelta(minutes=5)
-    await db_session.flush()
-    await website.bridge(db_session, datetime.now(UTC), cfg)
-    assert (await db_session.scalars(select(LeadActivityRecord.kind).where(LeadActivityRecord.lead_id == lead.id))).all() == []
+    monkeypatch.setattr(side, "_post", fake_post)
+    assert await website.arrival_alert(db_session, lead, cfg, datetime.now(UTC)) == "posted"
+    assert posted[0][0] == "marketing_leads" and "waiting for qualification" in posted[0][1] and "Ada" in posted[0][1] and "Acme" in posted[0][1]

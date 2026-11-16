@@ -266,7 +266,6 @@ class AutomationView(BaseModel):
     partner_alert_on: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).")
     website_webhook_on: bool = Field(False, description="The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret set.")
     arrival_alert_on: bool = Field(False, description="A chat post the moment a website lead arrives, before anyone is assigned (the Marketing leads space, or Partner Leads for a partnership form).")
-    bridge_on: bool = Field(False, description="Demo-request and contact-sales leads with a company address are accepted and given an SDR without the qualifier; free-mail and no-address leads still wait for a person.")
     exa_daily_cap: int
     exa_alert_at: int
     exa_today: int = Field(0, description="Exa lookups made today for lead locations.")
@@ -285,7 +284,6 @@ class AutomationChange(BaseModel):
     partner_alert_on: bool | None = None
     website_webhook_on: bool | None = None
     arrival_alert_on: bool | None = None
-    bridge_on: bool | None = None
     exa_daily_cap: int | None = Field(None, ge=1, le=10000)
     exa_alert_at: int | None = Field(None, ge=1, le=10000)
 

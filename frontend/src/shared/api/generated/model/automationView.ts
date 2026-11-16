@@ -10,8 +10,6 @@ export interface AutomationView {
   arrival_alert_on?: boolean;
   /** A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit. */
   auto_accept_on: boolean;
-  /** Demo-request and contact-sales leads with a company address are accepted and given an SDR without the qualifier; free-mail and no-address leads still wait for a person. */
-  bridge_on?: boolean;
   /** A chat post for a new lead (needs the chat space set in Settings). */
   chat_post_on: boolean;
   exa_alert_at: number;

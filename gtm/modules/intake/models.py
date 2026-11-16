@@ -99,8 +99,6 @@ class LeadAutomationRecord(Base):
     partner_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the 24-hour "no one has acted" alert for partnership leads (migration 533)
     website_webhook_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the Framer webhook route takes deliveries (migration 572); off, it answers 404
     arrival_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a chat post the moment a website lead arrives, before anyone is assigned (migration 572)
-    bridge_on: Mapped[bool] = mapped_column(Boolean, default=False)  # demo-request and contact-sales leads with a company address are accepted without the qualifier (migration 572)
-    bridge_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the bridge went on are taken
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
     exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
     exa_alert_at: Mapped[int] = mapped_column(Integer, default=80)

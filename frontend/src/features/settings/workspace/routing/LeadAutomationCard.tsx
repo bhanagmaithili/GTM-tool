@@ -67,7 +67,6 @@ export function LeadAutomationCard() {
         <Switch label="Post new website leads to chat" checked={Boolean(view.arrival_alert_on)} disabled={busy} onChange={(on) => void change({ arrival_alert_on: on })} />
       </SettingRow>
       <SettingRow label="Accept demo requests without the qualifier" description="Demo-request and contact-sales leads with a company address are accepted and given an SDR. Free-mail and no-address leads still wait for a person. Only leads that arrive after you switch it on.">
-        <Switch label="Accept demo requests without the qualifier" checked={Boolean(view.bridge_on)} disabled={busy} onChange={(on) => void change({ bridge_on: on })} />
       </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">
