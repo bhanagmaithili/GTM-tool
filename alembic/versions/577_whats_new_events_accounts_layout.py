@@ -1,11 +1,11 @@
 """What's new: the event Accounts tab is one column with a jump bar and collapsible sections and Booth and Passes fit a phone (Rakesh, 16 Nov).
 
-Revision ID: 572
-Revises: 570, 563
+Revision ID: 577
+Revises: 576
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
-It names both open heads (570 logistics layout and 563 events review) as parents, so this branch has a single head; Build re-parents it in landing order.
+Re-parented by Build in landing order: it follows 576 and is a plain revision, not a merge of two heads.
 Idempotent: the row is skipped if the version is already there.
 """
 import json
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "572"
-down_revision = ("570", "563")
+revision = "577"
+down_revision = "576"
 branch_labels = None
 depends_on = None
 
