@@ -1,7 +1,7 @@
 """AI domain check: the web look as a backup for unsure pairs only (R25; Rakesh, 16 Nov 2026). A second slot, seeded OFF, and a What's new row.
 
-Revision ID: 587
-Revises: 586
+Revision ID: 618
+Revises: 617
 Create Date: 2026-11-16
 
 Two nullable columns on accepted_email_domains (where the answer came from, and when the backup was asked), the slot email.domain_fit_web with no
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "587"
-down_revision = "586"
+revision = "618"
+down_revision = "617"
 branch_labels = None
 depends_on = None
 
