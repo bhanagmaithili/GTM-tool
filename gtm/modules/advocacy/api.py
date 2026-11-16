@@ -91,15 +91,24 @@ async def change_client_permission(permission_id: uuid.UUID, body: ClientPermiss
     if new["status"] is None:
         new["status"] = old["status"]
     service.checked(new)
-    if new["status"] != "granted" and permission.pending:
+    if "status" in sent and new["status"] != "granted" and permission.pending:  # only a change of status can end a grant: a notes-only edit never cancels the waiting change
         change_chain.clear(permission)  # it is no longer being granted: the waiting change is moot
         service.log(session, permission, actor, "change_cancelled", "Superseded: the permission is no longer being granted.")
     gated = change_chain.needs_approval(old, new, service.effective(permission), service.today())
+    proposed = change_chain.proposal(old, new)
     queued = False
-    if gated:
-        queued = await change_chain.start(session, actor, permission, change_chain.proposal(old, new))
+    if gated and proposed:  # nothing gated actually differs (e.g. a notes-only edit of an expired permission): there is nothing to approve
+        queued = await change_chain.start(session, actor, permission, proposed)
         if queued:  # what widens waits; everything else (the notes) applies now
             new = {**new, **{f: old[f] for f in change_chain.GATED}}
+    if permission.pending and not queued:  # a gated field changed by hand (an earlier end date, say) overrides what the waiting change proposed for it
+        kept = {f: v for f, v in permission.pending.items() if not (f in sent and new[f] != old[f])}
+        if kept != permission.pending:
+            if kept:
+                permission.pending = kept
+            else:
+                change_chain.clear(permission)
+                service.log(session, permission, actor, "change_cancelled", "Superseded: what it proposed was changed directly.")
     changed = service.describe(old, new)
     if changed:
         for f, v in new.items():

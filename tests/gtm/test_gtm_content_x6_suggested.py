@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
+from gtm.modules.content import suggested
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_user, token_for
 
@@ -34,7 +35,7 @@ async def test_the_dry_run_lists_every_kind_and_writes_nothing(api, db_session):
     done = await api.post(PREVIEW, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})
     assert done.status_code == 200, done.text
     kinds = _by_kind(done.json())
-    assert len(kinds) == 14 and {k["state"] for k in kinds.values()} == {"create"}
+    assert len(kinds) == len(suggested.TEMPLATES) and {k["state"] for k in kinds.values()} == {"create"}
     assert [s["who"] for s in kinds["comparison_page"]["steps"]] == ["the piece's author", "the product reviewer", "the SEO reviewer", "the head of marketing"]
     assert (await api.get(SETTINGS, headers=admin)).json()["chains"] == {}  # nothing was written
 
