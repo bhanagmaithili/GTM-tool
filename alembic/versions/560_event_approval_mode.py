@@ -1,7 +1,7 @@
 """Event approvals: a mode column, so a request can wait on all of its approvers in any order (event finance approvals, phase 1).
 
-Revision ID: 559
-Revises: 555
+Revision ID: 560
+Revises: 559
 Create Date: 2026-11-16
 
 The number is a placeholder until Build renumbers it onto its train. Existing requests keep the default 'sequence' (nothing is backfilled),
@@ -9,8 +9,8 @@ so an approval that is already finished, such as an approved finance request, is
 """
 from alembic import op
 
-revision = "559"
-down_revision = "555"
+revision = "560"
+down_revision = "559"
 branch_labels = None
 depends_on = None
 
