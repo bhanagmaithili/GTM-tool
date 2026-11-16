@@ -5,6 +5,7 @@ import type { PlanChannelRow, PlanItemRow, PlanMotionPage, PlanTileRow } from "@
 import { formatDateTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import { Button, Card, CardBody, ErrorState, Skeleton } from "@/shared/ui";
+import { AuditsSection } from "./AuditsSection";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
 import { ChannelDialog, StateDialog } from "./ChannelDialogs";
 import { ItemDialog } from "./ItemDialog";
@@ -16,7 +17,7 @@ import { Section, sectionDomId } from "./Section";
 import { usePersisted, type Period } from "./useUiState";
 
 const SECTIONS = [
-  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "log", title: "7. Review log" },
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "audits", title: "5. Audits" }, { id: "log", title: "7. Review log" },
 ] as const;
 
 function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
@@ -118,6 +119,9 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
         {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("item"); }}>Add action item</Button> : null}
         <Chips label="Filter action items by owner" options={[{ value: "all", label: "All" }, ...page.owners.map((o) => ({ value: o.id, label: o.name }))]} value={owner} onChange={setOwner} />
         <Rows cols={itemCols} rows={items} keyOf={(i) => i.id} empty="No action items filed under this motion yet." grid="md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" />
+      </Section>
+      <Section id="audits" title="5. Audits, what the checks found" subtitle="Run an audit and its findings become action items for the channel owner. Nothing is sent." open={isOpen("audits")} onToggle={() => toggle("audits")}>
+        <AuditsSection motionKey={motionKey} />
       </Section>
       <Section id="log" title="7. Review log, what we changed and why" subtitle="Verdicts and plan changes, newest first. Entries by the System are data loads." open={isOpen("log")} onToggle={() => toggle("log")}>
         <ReviewLog motionKey={motionKey} />
