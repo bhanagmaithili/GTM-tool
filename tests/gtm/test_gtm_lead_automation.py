@@ -71,7 +71,7 @@ async def test_everything_ships_off_and_a_tick_touches_no_lead(api, db_session):
 async def test_qualification_is_sent_only_for_leads_after_the_switch_and_a_fit_lead_goes_to_the_territory_rotation(api, db_session):
     admin_id, token, sdr = await _team(api, db_session)
     old = await _lead(db_session, "old@old.example", domain="old.example", received=datetime(2026, 11, 1, tzinfo=UTC))
-    await _slot(db_session, "sourcing.qualify")
+    await _slot(db_session, "marketing.qualify")
     await _switch(db_session, admin_id, qualify_on=True, auto_accept_on=True)
     us, uk, nothing = await _lead(db_session, "a@northwind.example", country="United States"), await _lead(db_session, "b@harbor.example", domain="harbor.example", country="United Kingdom"), await _lead(db_session, "c@gmail.example", domain="")
     assert await automation.tick(db_session, NOW) == 2  # the two with a company web address; the old one and the one with no domain are not sent
@@ -80,9 +80,8 @@ async def test_qualification_is_sent_only_for_leads_after_the_switch_and_a_fit_l
     payload = await qualify_leads.build(db_session, run)
     assert {item["domain"] for item in payload["accounts"]} == {"northwind.example", "harbor.example"} and payload["accounts"][0]["past_context"]["lead"]["source"] == "marketing"
     # The agent answers: Northwind a Target, Harbor a Non-target.
-    from gtm.modules.sourcing import qualify
 
-    await qualify.finish(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": [{"domain": "northwind.example", "verdict": "Target", "tier": "A", "reason": "Fits"}], "others": [{"domain": "harbor.example", "verdict": "Non-target", "reason": "Too small"}]})
+    await qualify_leads.end(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": [{"domain": "northwind.example", "verdict": "Target", "tier": "A", "reason": "Fits"}], "others": [{"domain": "harbor.example", "verdict": "Non-target", "reason": "Too small"}]})
     await db_session.commit()
     assert await automation.tick(db_session, NOW) >= 1
     await db_session.refresh(us)
@@ -95,7 +94,7 @@ async def test_qualification_is_sent_only_for_leads_after_the_switch_and_a_fit_l
     again = await _lead(db_session, "d@acme.example", domain="acme.example", country="USA")
     await automation.tick(db_session, NOW)
     run2 = next(run for run in (await db_session.scalars(select(StudioRunRecord))).all() if str(again.id) in (run.request or {}).get("lead_ids", []))
-    await qualify.finish(db_session, run2, status="succeeded", now=NOW, error=None, output={"accounts": [{"domain": "acme.example", "verdict": "Target"}]})
+    await qualify_leads.end(db_session, run2, status="succeeded", now=NOW, error=None, output={"accounts": [{"domain": "acme.example", "verdict": "Target"}]})
     await db_session.commit()
     await automation.tick(db_session, NOW)
     await db_session.refresh(again)
@@ -104,14 +103,13 @@ async def test_qualification_is_sent_only_for_leads_after_the_switch_and_a_fit_l
 
 async def test_without_the_auto_accept_switch_the_answer_is_only_history_and_needs_review_waits_for_a_person(api, db_session):
     admin_id, _, _ = await _team(api, db_session)
-    await _slot(db_session, "sourcing.qualify")
+    await _slot(db_session, "marketing.qualify")
     await _switch(db_session, admin_id, qualify_on=True)
     lead, maybe = await _lead(db_session, "x@a.example", domain="a.example"), await _lead(db_session, "y@b.example", domain="b.example")
     await automation.tick(db_session, NOW)
     run = (await db_session.scalars(select(StudioRunRecord))).one()
-    from gtm.modules.sourcing import qualify
 
-    await qualify.finish(db_session, run, status="succeeded", now=NOW, error=None, output={"others": [{"domain": "a.example", "verdict": "Non-target", "reason": "No"}, {"domain": "b.example", "verdict": "Needs review", "reason": "Unclear"}]})
+    await qualify_leads.end(db_session, run, status="succeeded", now=NOW, error=None, output={"others": [{"domain": "a.example", "verdict": "Non-target", "reason": "No"}, {"domain": "b.example", "verdict": "Needs review", "reason": "Unclear"}]})
     await db_session.commit()
     await automation.tick(db_session, NOW)
     await db_session.refresh(lead)
@@ -123,7 +121,7 @@ async def test_without_the_auto_accept_switch_the_answer_is_only_history_and_nee
 
 async def test_a_slow_or_silent_agent_never_loses_a_lead_it_is_resent_three_times_then_waits_for_a_person(api, db_session):
     admin_id, _, _ = await _team(api, db_session)
-    await _slot(db_session, "sourcing.qualify")
+    await _slot(db_session, "marketing.qualify")
     await _switch(db_session, admin_id, qualify_on=True)
     lead = await _lead(db_session, "x@a.example", domain="a.example")
     assert await automation.tick(db_session, NOW) == 1
@@ -138,7 +136,7 @@ async def test_a_slow_or_silent_agent_never_loses_a_lead_it_is_resent_three_time
 
 async def test_a_fit_lead_with_no_country_waits_for_the_location_lookup_then_goes_by_its_answer_or_the_arrival_hour(api, db_session):
     admin_id, _, sdr = await _team(api, db_session)
-    await _slot(db_session, "sourcing.qualify")
+    await _slot(db_session, "marketing.qualify")
     await _slot(db_session, location.SLOT)
     await _switch(db_session, admin_id, qualify_on=True, auto_accept_on=True, location_on=True, exa_daily_cap=2, exa_alert_at=1)
     lead = await _lead(db_session, "x@a.example", domain="a.example", received=datetime(2026, 12, 1, 6, 0, tzinfo=UTC))  # arrived in the India day
@@ -213,6 +211,7 @@ async def test_the_switches_are_admin_only_and_turning_qualification_on_never_sw
     assert on["qualify_on"] is True
     assert (await automation.load(db_session)).active_since is not None
     assert (await db_session.execute(text("SELECT count(*) FROM studio_job_slots WHERE key = 'marketing.location' AND enabled = false"))).scalar_one() == 1
+    assert (await db_session.execute(text("SELECT count(*) FROM studio_job_slots WHERE key = 'marketing.qualify' AND enabled = false AND studio_id IS NULL"))).scalar_one() == 1  # seeded off, no agent
 
 
 async def _fit_lead(api, db_session, *, country="United States", domain="northwind.example"):
@@ -272,3 +271,35 @@ async def test_the_chat_post_needs_its_switch_and_its_space_and_tags_the_sdr(api
     await db_session.commit()
     assert await follow_up.chat_post(db_session, lead, person, cfg, NOW) == "posted"
     assert posted and "Marketing lead received" in posted[0] and "Mahesh" not in posted[0] or "<users/" in posted[0]
+
+
+async def test_leads_use_only_the_marketing_qualify_slot_and_an_off_slot_leaves_the_lead_waiting(api, db_session):
+    admin_id, token, _ = await _team(api, db_session)
+    lead = await _lead(db_session, "w@northwind.example")
+    await _switch(db_session, admin_id, qualify_on=True)
+    await _slot(db_session, "sourcing.qualify")  # the account-research slot on, the lead slot off (seeded): nothing is sent for the lead
+    assert await automation.tick(db_session, NOW) == 0
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == [] and (await db_session.get(Lead, lead.id)).status == "pending"
+    assert (await api.get("/api/v2/intake/automation", headers=bearer(token))).json()["qualify_slot_ready"] is False
+    await _slot(db_session, "marketing.qualify")
+    assert await automation.tick(db_session, NOW) == 1
+    run = (await db_session.scalars(select(StudioRunRecord))).one()
+    assert run.job_slot == "marketing.qualify" and run.request["lead_ids"] == [str(lead.id)]
+    assert (await api.get("/api/v2/intake/automation", headers=bearer(token))).json()["qualify_slot_ready"] is True
+    slot = await db_session.get(StudioJobSlotRecord, "sourcing.qualify")
+    assert slot.enabled is True and slot.studio_id == "agent-x"  # untouched by leads
+
+
+async def test_the_run_machinery_sends_marketing_qualify_runs_to_the_lead_qualifier(api, db_session):
+    from gtm.modules.sourcing import runs
+
+    admin_id, _, _ = await _team(api, db_session)
+    await _lead(db_session, "d@northwind.example")
+    await _switch(db_session, admin_id, qualify_on=True)
+    await _slot(db_session, "marketing.qualify")
+    await automation.tick(db_session, NOW)
+    run = (await db_session.scalars(select(StudioRunRecord))).one()
+    payload = await runs._payload_for(db_session, run, NOW)
+    assert payload["accounts"][0]["domain"] == "northwind.example"
+    await runs.finish(db_session, run, status="succeeded", output={"accounts": [{"domain": "northwind.example", "verdict": "Target", "tier": "A"}]}, error=None, now=NOW)
+    assert run.status == "succeeded" and run.counts["answered"] == 1

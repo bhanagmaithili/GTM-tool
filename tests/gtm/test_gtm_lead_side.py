@@ -31,13 +31,11 @@ def test_the_answer_is_read_tolerantly_and_anything_odd_is_unclear():
 
 
 async def _answer(db_session, admin_id, leads, answers):
-    await _slot(db_session, "sourcing.qualify")
+    await _slot(db_session, "marketing.qualify")
     await _switch(db_session, admin_id, qualify_on=True, auto_accept_on=True)
     await automation.tick(db_session, NOW)
     run = (await db_session.scalars(select(StudioRunRecord))).all()[-1]
-    from gtm.modules.sourcing import qualify
-
-    await qualify.finish(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": answers})
+    await qualify_leads.end(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": answers})
     await db_session.commit()
 
 

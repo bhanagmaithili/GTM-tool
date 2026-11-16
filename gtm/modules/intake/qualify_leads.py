@@ -27,7 +27,9 @@ from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 BATCH = qualify.BATCH
 RETRY_AFTER = timedelta(minutes=15)
 TRIES = 3
+RUN_TYPE = "qualify"  # the payload shape the qualifier workflow takes; the account qualifier uses the same words
 AGENT = "Qualification agent"
+SLOT = "marketing.qualify"  # its own Studio workflow and slot (Rakesh, 16 Nov): separate from account research (sourcing.qualify), so spend and logic are tracked and edited apart
 
 
 def _domain(lead: Lead) -> str | None:
@@ -35,8 +37,8 @@ def _domain(lead: Lead) -> str | None:
 
 
 async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) -> int:
-    """One run for the next leads waiting on a verdict. Needs the qualify switch and the sourcing.qualify slot on."""
-    slot = await session.get(StudioJobSlotRecord, qualify.SLOT)
+    """One run for the next leads waiting on a verdict. Needs the marketing.qualify slot on (the qualify switch is checked by the caller); off, the lead waits for a person."""
+    slot = await session.get(StudioJobSlotRecord, SLOT)
     if slot is None or not slot.ready or cfg.active_since is None:
         return 0
     answered = select(Event.lead_id).where(Event.kind.in_(("qualification_run", "fit", "not_a_fit")))
@@ -62,7 +64,7 @@ async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) 
     if send:
         session.add(StudioRunRecord(
             id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={"leads": len(send)}, skipped=[],
-            request={"run_type": qualify.RUN_TYPE, "lead_ids": [str(lead.id) for lead in send]},
+            request={"run_type": RUN_TYPE, "lead_ids": [str(lead.id) for lead in send]},
         ))  # fmt: skip
         for lead in send:
             activity.add(session, lead.id, "qualification_sent", f"Sent to the qualification agent ({_domain(lead)}).", agent=AGENT, detail={"domain": _domain(lead)}, at=now.replace(tzinfo=UTC))
@@ -92,7 +94,7 @@ async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
                                                                                                                  "message": (lead.message or "").strip()[:800] or None, "email_domain_kind": _email_kind(lead)}}}
     if not items:
         raise StudioError("Those leads have gone since this was queued.")
-    return {"run_type": qualify.RUN_TYPE, "accounts": list(items.values())[: BATCH]}
+    return {"run_type": RUN_TYPE, "accounts": list(items.values())[: BATCH]}
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[str, Any] | None, now: datetime) -> int:
@@ -134,3 +136,10 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
             lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
             activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
     return answered
+
+
+async def end(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
+    """End a marketing.qualify run and take in its answers. A failed run changes nothing: each lead is tried again later, then waits for a person."""
+    run.status, run.ended_at, run.error = status, now, error
+    run.counts = {**(run.counts or {}), "answered": await finish(session, run, output=output, now=now)}
+    run.ingested_at = now

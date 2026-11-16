@@ -14,7 +14,7 @@ from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW, MOTION_LABELS, OPEN_S
 
 SET_ASIDE = "ignored"
 AGENTS = {
-    "sourcing.research": "Sourcing research", "sourcing.rework": "Sourcing rework", "sourcing.qualify": "ICP qualifier (Sourcing 3)", "prospecting": "Prospecting", "prospecting.fix": "Prospecting fixes", "intent.tracking": "Intent tracking",
+    "sourcing.research": "Sourcing research", "sourcing.rework": "Sourcing rework", "sourcing.qualify": "ICP qualifier (Sourcing 3)", "marketing.qualify": "Marketing lead qualification", "prospecting": "Prospecting", "prospecting.fix": "Prospecting fixes", "intent.tracking": "Intent tracking",
     "outreach_drafter": "Campaign drafts", "deal_cycle": "Deal assistant", "deal_cycle.single": "Deal assistant, single", "events.participation": "Event participation",
 }  # fmt: skip
 

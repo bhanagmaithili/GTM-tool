@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, keys, location, routing, service, side as lead_side
+from gtm.modules.intake import activity, automation, keys, location, qualify_leads, routing, service, side as lead_side
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
     AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules,
@@ -89,8 +89,8 @@ async def _automation_view(session: DbSession) -> AutomationView:
     from gtm.platform.types import utc_now_naive
 
     row = await automation.load(session)
-    ready = {key: (slot := await session.get(StudioJobSlotRecord, key)) is not None and slot.ready for key in ("sourcing.qualify", location.SLOT)}
-    return AutomationView(**automation.view(row), exa_today=await location.exa_today(session, utc_now_naive()), qualify_slot_ready=ready["sourcing.qualify"], location_slot_ready=ready[location.SLOT])
+    ready = {key: (slot := await session.get(StudioJobSlotRecord, key)) is not None and slot.ready for key in (qualify_leads.SLOT, location.SLOT)}
+    return AutomationView(**automation.view(row), exa_today=await location.exa_today(session, utc_now_naive()), qualify_slot_ready=ready[qualify_leads.SLOT], location_slot_ready=ready[location.SLOT])
 
 
 @router.get("/automation", response_model=AutomationView)
