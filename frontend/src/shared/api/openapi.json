@@ -49691,6 +49691,73 @@
         "title": "MeasureCard",
         "type": "object"
       },
+      "MeasureDay": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "days": {
+            "description": "Days after the piece is posted that its Measure task is made; 0 = no Measure task for this kind.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "default_days": {
+            "title": "Default Days",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "days",
+          "default_days",
+          "changed"
+        ],
+        "title": "MeasureDay",
+        "type": "object"
+      },
+      "MeasureDays": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureDay"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "title": "MeasureDays",
+        "type": "object"
+      },
+      "MeasureDaysChange": {
+        "properties": {
+          "days": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Kind -> days (0 to 365). Only the kinds sent change.",
+            "title": "Days",
+            "type": "object"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "MeasureDaysChange",
+        "type": "object"
+      },
       "MeasureMetric": {
         "properties": {
           "label": {
@@ -102565,6 +102632,69 @@
         ]
       }
     },
+    "/api/v2/content-sequences/measure-days": {
+      "get": {
+        "operationId": "get_measure_days",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasureDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Measure Days",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only. Only the kinds sent change; a kind put back to its built-in default is simply not stored.",
+        "operationId": "put_measure_days",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasureDaysChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasureDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Measure Days",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-sequences/runs/in-progress": {
       "get": {
         "description": "Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day.",
@@ -102989,7 +103119,7 @@
     },
     "/api/v2/content-sequences/{sequence_id}/steps": {
       "put": {
-        "description": "Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval.",
+        "description": "Replace the steps, in order. A Measure step's days count from the day the piece is posted. A change to an approved sequence sends it back to awaiting approval.",
         "operationId": "put_content_sequence_steps",
         "parameters": [
           {

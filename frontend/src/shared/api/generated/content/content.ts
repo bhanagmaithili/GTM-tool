@@ -50,6 +50,8 @@ import type {
   ListContentSequencesParams,
   MarkPosted,
   MeasureCard,
+  MeasureDays,
+  MeasureDaysChange,
   Say
 } from '.././model';
 
@@ -1570,6 +1572,178 @@ export function useListContentLoadByChannel<TData = Awaited<ReturnType<typeof li
 
 
 /**
+ * @summary Get Measure Days
+ */
+export const getGetMeasureDaysUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/measure-days`
+}
+
+export const getMeasureDays = async ( options?: RequestInit): Promise<MeasureDays> => {
+  
+  return apiFetch<MeasureDays>(getGetMeasureDaysUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMeasureDaysQueryKey = () => {
+    return [
+    `/api/v2/content-sequences/measure-days`
+    ] as const;
+    }
+
+    
+export const getGetMeasureDaysQueryOptions = <TData = Awaited<ReturnType<typeof getMeasureDays>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeasureDaysQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeasureDays>>> = ({ signal }) => getMeasureDays({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeasureDaysQueryResult = NonNullable<Awaited<ReturnType<typeof getMeasureDays>>>
+export type GetMeasureDaysQueryError = unknown
+
+
+export function useGetMeasureDays<TData = Awaited<ReturnType<typeof getMeasureDays>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeasureDays>>,
+          TError,
+          Awaited<ReturnType<typeof getMeasureDays>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeasureDays<TData = Awaited<ReturnType<typeof getMeasureDays>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeasureDays>>,
+          TError,
+          Awaited<ReturnType<typeof getMeasureDays>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeasureDays<TData = Awaited<ReturnType<typeof getMeasureDays>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Measure Days
+ */
+
+export function useGetMeasureDays<TData = Awaited<ReturnType<typeof getMeasureDays>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeasureDays>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeasureDaysQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only. Only the kinds sent change; a kind put back to its built-in default is simply not stored.
+ * @summary Put Measure Days
+ */
+export const getPutMeasureDaysUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/measure-days`
+}
+
+export const putMeasureDays = async (measureDaysChange: MeasureDaysChange, options?: RequestInit): Promise<MeasureDays> => {
+  
+  return apiFetch<MeasureDays>(getPutMeasureDaysUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      measureDaysChange,)
+  }
+);}
+
+
+
+
+export const getPutMeasureDaysMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMeasureDays>>, TError,{data: MeasureDaysChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putMeasureDays>>, TError,{data: MeasureDaysChange}, TContext> => {
+
+const mutationKey = ['putMeasureDays'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putMeasureDays>>, {data: MeasureDaysChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putMeasureDays(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutMeasureDaysMutationResult = NonNullable<Awaited<ReturnType<typeof putMeasureDays>>>
+    export type PutMeasureDaysMutationBody = MeasureDaysChange
+    export type PutMeasureDaysMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Measure Days
+ */
+export const usePutMeasureDays = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMeasureDays>>, TError,{data: MeasureDaysChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putMeasureDays>>,
+        TError,
+        {data: MeasureDaysChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutMeasureDaysMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Every period of an approved sequence that still has a step to do, overdue ones first. A run whose step has passed its day shows overdue here; the step's task is in its person's My day.
  * @summary List Runs In Progress
  */
@@ -2375,7 +2549,7 @@ export const useSendBackContentSequence = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval.
+ * Replace the steps, in order. A Measure step's days count from the day the piece is posted. A change to an approved sequence sends it back to awaiting approval.
  * @summary Put Content Sequence Steps
  */
 export const getPutContentSequenceStepsUrl = (sequenceId: string,) => {

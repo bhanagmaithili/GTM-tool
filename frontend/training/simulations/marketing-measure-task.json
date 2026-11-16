@@ -8,8 +8,8 @@
   "spec_sections": [
     "W2"
   ],
-  "release": "v5.49-mktmeasuretask",
-  "version": "v5.49-mktmeasuretask",
+  "release": "v5.49-mktmsrtask",
+  "version": "v5.49-mktmsrtask",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [

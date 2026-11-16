@@ -105,3 +105,35 @@ async def test_nobody_outside_marketing_can_put_a_measure_step_in_any_workspace(
         user = await make_user(db_session, role=role)
         for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), workspace.HEADER: "marketing"}, {**bearer(token_for(user, role)), workspace.HEADER: "partner"}):
             assert (await api.put(f"{SEQ_BASE}/{sid}/steps", headers=headers, json=[{"kind": "measure"}])).status_code == 403
+
+
+async def test_an_admin_changes_the_days_per_kind_and_it_moves_new_tasks_only(api, db_session):
+    _, mine = await _marketer(db_session)
+    admin = await make_user(db_session, role="admin")
+    admin_h = {**bearer(token_for(admin, "admin")), **MARKETING}
+    url = f"{SEQ_BASE}/measure-days"
+    first = {k["kind"]: k for k in (await api.get(url, headers=mine)).json()["kinds"]}
+    assert (first["post"]["days"], first["article"]["days"], first["article"]["changed"]) == (7, 14, False)
+    assert (await api.put(url, headers=mine, json={"days": {"article": 10}})).status_code == 403  # admins only
+    assert (await api.put(url, headers=admin_h, json={"days": {"article": 400}})).status_code == 422
+    assert (await api.put(url, headers=admin_h, json={"days": {"video": 3}})).status_code == 422
+    changed = {k["kind"]: k for k in (await api.put(url, headers=admin_h, json={"days": {"article": 10, "post": 0}})).json()["kinds"]}
+    assert (changed["article"]["days"], changed["article"]["changed"], changed["post"]["days"]) == (10, True, 0)
+    _, done, _ = await _posted(api, db_session, kind="article", url="https://beacon.li/blog/measure-3")
+    posted_at = datetime.fromisoformat(done["posted_at"])
+    assert await measure_tasks.make_measure_tasks(db_session, posted_at + timedelta(days=11)) == 1
+    await db_session.commit()
+    (row,) = await _measure_tasks(db_session)
+    assert row.due_at == posted_at + timedelta(days=10)
+    await api.put(url, headers=admin_h, json={"days": {"article": 14}})  # back to the built-in default: not stored as a change
+    assert {k["kind"]: k["changed"] for k in (await api.get(url, headers=mine)).json()["kinds"]}["article"] is False
+    await _posted(api, db_session, url="https://www.linkedin.com/posts/measure-off")
+    assert await measure_tasks.make_measure_tasks(db_session, utc_now_naive() + timedelta(days=30)) == 0, "0 days turns the Measure task off for that kind"
+
+
+async def test_nobody_outside_marketing_reads_or_sets_the_days_in_any_workspace(api, db_session):
+    for role in ("ae", "sdr", "partnerships", "viewer"):
+        user = await make_user(db_session, role=role)
+        for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), workspace.HEADER: "marketing"}, {**bearer(token_for(user, role)), workspace.HEADER: "partner"}):
+            assert (await api.get(f"{SEQ_BASE}/measure-days", headers=headers)).status_code == 403
+            assert (await api.put(f"{SEQ_BASE}/measure-days", headers=headers, json={"days": {"post": 1}})).status_code == 403

@@ -19,7 +19,7 @@ down_revision = "730"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.49-mktmeasuretask"
+VERSION = "v5.49-mktmsrtask"
 _NOTES = {
     "marketing": "A week or two after a piece is posted (7 days for posts and newsletters, 14 for articles and pages) you get a Measure task for it, with the numbers so far and \"No data yet\" where none were uploaded. You can add a Measure step to a sequence to set its own days. It only makes the task; nothing is posted or sent, and it runs only while the daily runner is on.",
 }

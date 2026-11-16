@@ -7,7 +7,7 @@ import type { ContentSequenceItem } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
+const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), putDays: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useGetContentSequenceSettings: () => api.settings,
@@ -19,6 +19,9 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useGetContentSequence: () => ({ data: undefined, isLoading: true, error: null }),
   useListRunsInProgress: () => ({ data: api.runs }),
   useListContentLoadByChannel: () => ({ data: api.load }),
+  useGetMeasureDays: () => ({ data: { kinds: [{ kind: "post", label: "Post", days: 7, default_days: 7, changed: false }, { kind: "article", label: "Article", days: 10, default_days: 14, changed: true }] } }),
+  usePutMeasureDays: () => ({ mutateAsync: api.putDays, isPending: false }),
+  getGetMeasureDaysQueryKey: () => ["measure-days"],
 }));
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({ useListPrograms: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
@@ -70,6 +73,25 @@ describe("Marketing Sequences", () => {
     expect(screen.getByText(/slots .* are not both on yet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Agent drafting" }));
     expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
+  });
+
+  it("lets an admin change the Measure days for a kind and saves only what changed; non-admins do not see it", async () => {
+    api.me.data = { is_admin: true };
+    api.list.data = [SEQ];
+    show();
+    expect(screen.getByText("Measure task: days after posting")).toBeInTheDocument();
+    const post = screen.getByLabelText("Post");
+    await userEvent.clear(post);
+    await userEvent.type(post, "3");
+    await userEvent.click(screen.getByRole("button", { name: "Save days" }));
+    expect(api.putDays).toHaveBeenCalledWith({ data: { days: { post: 3 } } });
+  });
+
+  it("hides the Measure days from people who are not admins", () => {
+    api.me.data = { is_admin: false };
+    api.list.data = [SEQ];
+    show();
+    expect(screen.queryByText("Measure task: days after posting")).toBeNull();
   });
 
   it("lists the runs in progress with the step each is at and says when one is late", async () => {
