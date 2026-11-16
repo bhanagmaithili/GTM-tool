@@ -321,7 +321,8 @@ async def test_reps_view_nominate_and_enrol_their_own_accounts_but_marketing_run
     # Marketing-only: owner assign, booth edit, group-bulk start, match, from-sweep.
     assert (await api.put(f"{base}/accounts/{by_name['Acme Corp']}/owners", json={"set_ae": True, "ae_id": str(sam)}, headers=ada_token)).status_code == 403
     assert (await api.post(f"{base}/booth", json={"starts_at": NOW.isoformat(), "ends_at": (NOW + timedelta(hours=1)).isoformat()}, headers=ada_token)).status_code == 403
-    sequence = await live(api, mkt, [CALL])
+    _, admin_token = await who(db_session, "admin", "Sequencer")
+    sequence = await live(api, admin_token, [CALL])  # a sales sequence is made by Sales; marketing only starts it for an event's accounts
     group = {"sequence_id": sequence, "group": "already_prospected"}
     assert (await api.post(f"{base}/sequences", json=group, headers=ada_token)).status_code == 403
     assert (await api.put(f"{base}/accounts/{by_name['Acme Corp']}/owners", json={"set_ae": True, "ae_id": str(ada)}, headers=mkt)).status_code == 204
