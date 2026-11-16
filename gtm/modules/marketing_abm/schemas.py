@@ -71,3 +71,28 @@ class CoverageReport(BaseModel):
     meetings: int
     signals: int
     untouched: int = Field(description="Tier 1 accounts with no touch, reply or meeting that week.")
+
+
+class ProposalRow(BaseModel):
+    id: uuid.UUID
+    action: Literal["keep", "replace", "add"]
+    company_id: uuid.UUID | None = Field(description="The account it names; empty when no single account matched.")
+    account_name: str
+    domain: str | None
+    replaces_name: str | None = Field(description="Replace: the Tier 1 account that makes way.")
+    reason: str
+    evidence_url: str | None
+    status: Literal["pending", "approved", "declined"]
+
+
+class ProposalList(BaseModel):
+    rows: list[ProposalRow]
+    can_run: bool = Field(description="False until the Propose Tier 1 changes audit has a Studio agent id and is on.")
+    why_not: str | None = None
+    can_decide: bool = Field(description="This person may approve or decline (the first forty are an admin's).")
+    tier1_count: int
+    first_list: int
+
+
+class ProposalDecision(BaseModel):
+    approve: bool

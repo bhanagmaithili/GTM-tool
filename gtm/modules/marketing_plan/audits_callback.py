@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, HTTPException, status
 from sqlalchemy import select
 
+from gtm.modules.marketing_abm import proposals
 from gtm.modules.marketing_plan import findings
 from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
 from gtm.modules.sourcing import connection
@@ -56,7 +57,10 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
     else:
         try:
             async with session.begin_nested():
-                await findings.apply(session, audit, run, out, complete=True)
+                if audit.key == proposals.KEY:  # Propose Tier 1 changes: suggestions for John to decide, not findings
+                    run.new_found, run.found = (await proposals.take_in(session, run.id, out))[0], len(out.get("proposals") or out.get("findings") or [])
+                else:
+                    await findings.apply(session, audit, run, out, complete=True)
         except Exception as problem:  # noqa: BLE001  the answer must never be lost to a bug in taking it in
             logger.exception("Audit result for run %s could not be taken in", run.id)
             run.status, run.ended_at, run.error, run.output = "failed", now, f"The CRM could not take the answer in ({type(problem).__name__}). It is kept on the run.", body

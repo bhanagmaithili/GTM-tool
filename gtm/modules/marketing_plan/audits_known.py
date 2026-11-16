@@ -19,6 +19,7 @@ KNOWN = (
     {"key": "claims", "name": "Claims audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.claims", "schedule": "monthly", "off": True},
     {"key": "reference_pool", "name": "Reference pool audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.reference_pool", "schedule": "monthly", "off": True},
     {"key": "expansion_triggers", "name": "Expansion triggers audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.expansion_triggers", "schedule": "weekly", "day": 0, "off": True},
+    {"key": "tier1_propose", "name": "Propose Tier 1 changes", "motion": "abm", "kind": "studio", "mode": "PROPOSE", "slot": "marketing.abm.tier1_propose", "off": True},  # C25-1: run by a person from the hunt list, never on a schedule
     {"key": "abm_coverage", "name": "ABM coverage report", "motion": "abm", "kind": "crm_report"},
     {"key": "advocacy_ask_outcome", "name": "Advocacy ask outcome report", "motion": "advocacy", "kind": "crm_report", "blocked_reason": "Needs the ask log, which does not exist yet"},
 )
