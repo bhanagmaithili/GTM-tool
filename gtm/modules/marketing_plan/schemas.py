@@ -55,6 +55,18 @@ class PlanItemRow(BaseModel):
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
 
 
+class PlanStandardPoint(BaseModel):
+    key: str = Field(description="start, inputs, draft, chain, publish, status or measure.")
+    label: str
+    state: str = Field(description="yes (met), no (can be met, is not) or not_built (the CRM has no way to do it yet).")
+    why: str
+
+
+class PlanStandard(BaseModel):
+    points: list[PlanStandardPoint] = Field(description="Rakesh's 7 points, in order.")
+    ticks: int = Field(description="How many are met.")
+
+
 class PlanPointerEvent(BaseModel):
     name: str
     starts: date | None
@@ -78,6 +90,7 @@ class PlanChannelRow(BaseModel):
     owner_note: str | None
     points_to_motion: str | None = Field(None, description="Set on a channel that only points at another motion; it then reads that motion.")
     pointer: PlanPointer | None = None
+    standard: PlanStandard | None = Field(None, description="The 7-point Standard read from the CRM, per channel.")
     owner_role: str | None = None
     owner_role_label: str | None = None
     approver_role: str | None = None

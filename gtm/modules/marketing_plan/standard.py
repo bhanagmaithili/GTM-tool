@@ -1,0 +1,69 @@
+"""The Standard strip: Rakesh's 7 points for a channel, read from what the CRM already holds. Read-only; nothing is stored or typed.
+
+yes = the CRM shows the point is met; no = it can be met and is not yet; not_built = the CRM has no way to do it yet (publish slots, scheduled status checks), so it cannot be ticked.
+One pass for every channel (a few grouped reads), never a read per channel.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content import chains
+from gtm.modules.content.models import ContentPieceRecord
+from gtm.modules.content_sequences.models import ContentSequenceRecord, ContentStepRecord
+from gtm.modules.marketing_plan import items as items_mod
+from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.marketing_plan.models import MotionRecord
+from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanStandard, PlanStandardPoint
+from gtm.platform.types import utc_now_naive
+
+POINTS = (("start", "Explicit start and channel"), ("inputs", "Central inputs"), ("draft", "Agents draft"), ("chain", "Named review chain"),
+          ("publish", "Tool-API execution, staged, a person makes it live"), ("status", "Status back automatically"), ("measure", "API-synced measurement"))
+MEASURE_DAYS = 30
+ROLE_HOLDERS = ("product", "client", "named_answerer")  # the roles an admin names a person for; account owner and author resolve per piece
+
+
+def _p(key: str, state: str, why: str) -> PlanStandardPoint:
+    return PlanStandardPoint(key=key, label=dict(POINTS)[key], state=state, why=why)
+
+
+async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
+    if not rows:
+        return
+    program = {m.key: (m.program_value or m.key) for m in (await session.scalars(select(MotionRecord))).all()}
+    sequences: dict[tuple, list] = {}
+    for s in (await session.scalars(select(ContentSequenceRecord))).all():
+        sequences.setdefault((s.program, s.channel), []).append(s)
+    drafting = {sid for sid in (await session.scalars(select(ContentStepRecord.sequence_id).where(ContentStepRecord.kind == "agent", ContentStepRecord.agent.is_not(None)))).all()}
+    pieces: dict[tuple, dict] = {}
+    for prog, name, kind, n, cited in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, func.count(),
+                                                                      func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
+        pieces.setdefault((prog, name), {})[kind] = bool(cited)
+    recurring = {(i.program, i.channel) for i in await items_mod.read(session) if i.recurrence and i.channel and not i.completed}
+    chain_of, held = await chains.view(session), await chains.holders_view(session)
+    measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
+    for r in rows:
+        key = (program.get(r.motion_key, r.motion_key), r.name)
+        seqs = sequences.get(key, [])
+        kinds = {s.piece_kind for s in seqs} | set(pieces.get(key, {}))
+        started = [s for s in seqs if s.status == "approved"]
+        points = [
+            _p("start", "yes", "An approved content sequence sets its start and channel.") if started else
+            _p("start", "yes", "A recurring action item sets its start and channel.") if key in recurring else
+            _p("start", "no", "A content sequence exists but is not approved yet." if seqs else "No content sequence or recurring action item names this channel."),
+            _p("inputs", "yes", "Its pieces cite approved facts.") if any(pieces.get(key, {}).values()) else _p("inputs", "no", "No piece of this channel cites approved facts yet."),
+            _p("draft", "yes", "A content sequence of this channel has an agent drafting step (the claims check is not read separately yet).") if any(s.id in drafting for s in seqs) else
+            _p("draft", "no", "No content sequence of this channel has an agent drafting step."),
+        ]
+        if not kinds:
+            points.append(_p("chain", "no", "No content kind is known for this channel, so no approval chain applies."))
+        else:
+            ready = [k for k in sorted(kinds) if chain_of.get(k) and all(s.approver is not None or (s.role is not None and (s.role not in ROLE_HOLDERS or s.role in held)) for s in chain_of[k] if not s.optional)]
+            points.append(_p("chain", "yes", f"The {ready[0]} approval chain has steps and every required step has someone.") if ready else
+                          _p("chain", "no", "Its content kind has no approval chain, or a required step has nobody."))
+        points += [_p("publish", "not_built", "No publish slot for this tool yet (waits for X-2 / CF-2)."), _p("status", "not_built", "No scheduled status check from the tool yet (waits for X-1)."),
+                   _p("measure", "yes", f"A synced or entered number for this channel is from the last {MEASURE_DAYS} days.") if r.id in measured else
+                   _p("measure", "no", f"No number for this channel from the last {MEASURE_DAYS} days.")]
+        r.standard = PlanStandard(points=points, ticks=sum(1 for p in points if p.state == "yes"))
