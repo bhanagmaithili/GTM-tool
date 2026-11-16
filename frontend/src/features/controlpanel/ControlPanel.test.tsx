@@ -24,7 +24,7 @@ describe("who sees the Control panel", () => {
   it("is the CEO and whoever is named, never another admin role or a plain marketer", () => {
     expect(meCan(person("ceo", [], true), "marketing_admin")).toBe(true);
     expect(meCan(person("marketing_head", ["marketing_admin"]), "marketing_admin")).toBe(true);
-    for (const other of [person("admin", [], true), person("sales_head", [], true), person("marketing_head", ["marketing_workspace"]), person("marketing"), person("ae")]) expect(meCan(other, "marketing_admin")).toBe(false);
+    for (const other of [person("admin", [], true), person("sales_head", [], true), person("superadmin", [], true), person("marketing_head", ["marketing_workspace"]), person("marketing"), person("ae")]) expect(meCan(other, "marketing_admin")).toBe(false);
   });
 
   it("is one more item in Marketing's menu, listed only with the permission, and absent from the other workspaces", () => {

@@ -45,7 +45,7 @@ async def _plan(session, lead):
 async def test_only_marketing_admins_open_the_panel_and_nobody_else_does(api, db_session):
     ceo, ceo_h = await _person(db_session, "ceo")
     _, raghav_h = await _person(db_session, "marketing_head", grant=True)
-    others = [await _person(db_session, role) for role in ("marketing_head", "marketing", "admin", "sales_head", "ae", "sdr")]
+    others = [await _person(db_session, role) for role in ("marketing_head", "marketing", "admin", "sales_head", "superadmin", "ae", "sdr")]
     for url in URLS:
         for headers in (ceo_h, raghav_h):
             assert (await api.get(url, headers=headers)).status_code in (200, 404), url
