@@ -1,0 +1,31 @@
+{
+  "id": "admin-content-calendar",
+  "title": "Briefs and the content calendar",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.39-calendar",
+  "version": "v5.39-calendar",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/calendar"
+  ],
+  "summary": "Add a brief, see it on the calendar and turn it into a task.",
+  "learned": [
+    "Where the calendar is",
+    "How a brief becomes a task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/calendar",
+      "text": "The Marketing Calendar (/marketing/calendar) reads the new briefs table and the posted dates of marketing assets. Only marketing roles and admins can open it. A brief becomes a Marketing task once through Make task; the calendar and the briefs never send anything.",
+      "action": "next"
+    }
+  ]
+}

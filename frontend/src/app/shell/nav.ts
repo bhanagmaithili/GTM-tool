@@ -162,6 +162,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "My day", icon: Sun, to: "/marketing/my-day" },
       { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
+      { label: "Calendar", icon: CalendarDays, to: "/marketing/calendar" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // The marketing plan: only for marketing admins (the CEO, and whoever is given the permission by name).
       { label: "Control panel", icon: SlidersHorizontal, to: "/marketing/control", capability: "marketing_admin" },
