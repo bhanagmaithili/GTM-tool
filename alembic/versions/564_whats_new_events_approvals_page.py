@@ -1,7 +1,7 @@
 """What's new: the Approvals page lists event approval requests in one place; a Finance role sees only that (Rakesh, 16 Nov).
 
-Revision ID: 561
-Revises: 555
+Revision ID: 564
+Revises: 563
 Create Date: 2026-11-16
 
 No schema change: a What's new row only (users.role is a plain string, so the Finance role needs no migration). The number is a
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "561"
-down_revision = "555"
+revision = "564"
+down_revision = "563"
 branch_labels = None
 depends_on = None
 
