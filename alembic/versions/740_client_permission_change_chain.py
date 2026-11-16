@@ -1,7 +1,7 @@
 """Client permissions: a change that widens use waits for approval steps (X-6 f, D37-4).
 
-Revision ID: 736
-Revises: 735
+Revision ID: 740
+Revises: 739
 Create Date: 2026-11-17
 
 Six nullable columns on client_permissions (the proposed change, its steps, the current step, who is next, who proposed it and when) and the What's new row 'Permission steps' (idempotent). Placeholder
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "736"
-down_revision = "735"
+revision = "740"
+down_revision = "739"
 branch_labels = None
 depends_on = None
 

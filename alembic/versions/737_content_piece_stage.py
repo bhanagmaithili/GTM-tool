@@ -1,7 +1,7 @@
 """Content pieces: the approval stage a piece is in (a video has two: the script, then the final file).
 
-Revision ID: 733
-Revises: 732
+Revision ID: 737
+Revises: 736
 Create Date: 2026-11-17
 
 One column with a default of 1, so every existing piece is in stage 1, and the What's new row 'Video stages' (idempotent). The number is a placeholder ("renumber by Build").
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "733"
-down_revision = "732"
+revision = "737"
+down_revision = "736"
 branch_labels = None
 depends_on = None
 

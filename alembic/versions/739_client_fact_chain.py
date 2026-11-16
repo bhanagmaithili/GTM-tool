@@ -1,10 +1,10 @@
 """Approved facts: the approval steps a fact is on (a new fact can go through three, a change through two).
 
-Revision ID: 735
-Revises: 734
+Revision ID: 739
+Revises: 738
 Create Date: 2026-11-17
 
-Two columns (steps and the current step) and the What's new row 'Fact approvals' (idempotent). Placeholder number ("renumber by Build"). Stacked on facts v5 and the Brief stack; the X-6 migrations 732 to 734
+Two columns (steps and the current step) and the What's new row 'Fact approvals' (idempotent). Placeholder number ("renumber by Build"). Stacked on facts v5 and the Brief stack; the X-6 migrations 736 to 738
 hang off 726 as placeholders, so Build renumbers all of these in landing order.
 """
 import json
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "735"
-down_revision = "734"
+revision = "739"
+down_revision = "738"
 branch_labels = None
 depends_on = None
 
