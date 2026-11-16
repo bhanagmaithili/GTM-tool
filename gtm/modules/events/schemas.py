@@ -225,7 +225,7 @@ class DocumentView(BaseModel):
 
 
 class DocumentLink(BaseModel):
-    kind: Literal["quote", "agreement", "insurance", "manual", "floorplan"]
+    kind: Literal["quote", "agreement", "insurance", "manual", "floorplan", "order"]
     filename: str = Field(min_length=1, max_length=500)
     url: str = Field(min_length=8, max_length=2000)
     drive_file_id: str | None = Field(default=None, max_length=200)

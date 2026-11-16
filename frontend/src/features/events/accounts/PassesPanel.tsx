@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
+import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, setEventPassesIncluded, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
 import { isApiError } from "@/shared/api/http";
 import { Badge, Button, EmptyState, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 
@@ -19,6 +19,7 @@ export function PassesPanel({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useListEventPasses(eventId);
   const [person, setPerson] = useState("");
+  const [included, setIncluded] = useState<string | null>(null);
   const guarded = async (work: () => Promise<unknown>) => {
     try {
       await work();
@@ -44,6 +45,21 @@ export function PassesPanel({ eventId }: { eventId: string }) {
           </>
         ) : null}
       </div>
+      {data.can_set_included ? (
+        <form
+          data-tour="event-passes-included"
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const number = Number(included ?? data.included);
+            if (Number.isInteger(number) && number >= 0 && number <= 1000) void guarded(async () => { await setEventPassesIncluded(eventId, { passes_included: number }); setIncluded(null); });
+          }}
+        >
+          <label htmlFor="passes-included" className="text-sm text-fg-muted">Passes included in the package</label>
+          <Input id="passes-included" type="number" min={0} max={1000} className="w-24" value={included ?? String(data.included)} onChange={(event) => setIncluded(event.target.value)} />
+          <Button type="submit" size="sm" disabled={included === null || included === String(data.included)}>Save</Button>
+        </form>
+      ) : null}
       {data.items.length === 0 ? (
         <EmptyState title="No passes nominated" description="Nominate people from the event's accounts, up to the passes in the package." />
       ) : (

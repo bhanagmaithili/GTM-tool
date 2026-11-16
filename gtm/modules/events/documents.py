@@ -1,4 +1,4 @@
-"""An event's documents (quote, agreement, insurance, manual, floorplan), kept by reference to a Drive file. The CRM stores no bytes."""
+"""An event's documents (quote, agreement, insurance, manual, floorplan, vendor order; only an agreement counts as the agreement), kept by reference to a Drive file. The CRM stores no bytes."""
 from __future__ import annotations
 
 import uuid
@@ -17,7 +17,7 @@ async def link(
 ) -> EventDocumentRecord:
     """The caller commits."""
     if kind not in v.DOC_KINDS:
-        raise Unprocessable("A document is a quote, agreement, insurance, manual or floorplan.")
+        raise Unprocessable("A document is a quote, agreement, insurance, manual, floorplan or order.")
     if not url.lower().startswith("https://"):
         raise Unprocessable("Link the file in Drive (an https address).")
     if not filename.strip():

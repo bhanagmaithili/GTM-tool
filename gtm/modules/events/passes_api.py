@@ -36,8 +36,8 @@ async def list_event_passes(event_id: uuid.UUID, session: DbSession, actor: Curr
 
 @router.put("/{event_id}/passes/included", response_model=PassList)
 async def set_event_passes_included(event_id: uuid.UUID, body: PassesIncluded, session: DbSession, actor: CurrentActor) -> PassList:
-    if not actor.can("manage_sourcing"):
-        raise Forbidden("Setting up events isn't part of your role.")
+    if not (actor.can("manage_sourcing") or actor.can("manage_events")):
+        raise Forbidden("Setting the passes in the package isn't part of your role.")
     await passes.set_included(session, event_id, body.passes_included, actor.user_id)
     return await passes.listing(session, actor, event_id)
 

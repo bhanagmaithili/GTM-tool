@@ -6,7 +6,7 @@ from typing import Any
 TYPES = ("tradeshow", "roundtable", "webinar")
 STATUSES = ("Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done")
 CONFIRMED = "Confirmed"
-DOC_KINDS = ("quote", "agreement", "insurance", "manual", "floorplan")
+DOC_KINDS = ("quote", "agreement", "insurance", "manual", "floorplan", "order")
 APPROVAL_KINDS = ("qualification", "commercial", "finance", "expense")
 GATE_KINDS = ("qualification", "commercial", "finance")
 DECISIONS = ("approve", "reject", "more_info", "go", "go_with_changes", "no_go")

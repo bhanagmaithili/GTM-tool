@@ -17790,7 +17790,8 @@
               "agreement",
               "insurance",
               "manual",
-              "floorplan"
+              "floorplan",
+              "order"
             ],
             "title": "Kind",
             "type": "string"
@@ -44011,6 +44012,12 @@
             "default": false,
             "description": "The signed-in user may nominate a person (reps and Marketing).",
             "title": "Can Nominate",
+            "type": "boolean"
+          },
+          "can_set_included": {
+            "default": false,
+            "description": "The signed-in user may set the passes in the package (marketing and admin-level roles).",
+            "title": "Can Set Included",
             "type": "boolean"
           },
           "event_id": {

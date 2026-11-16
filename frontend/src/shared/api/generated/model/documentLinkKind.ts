@@ -15,4 +15,5 @@ export const DocumentLinkKind = {
   insurance: 'insurance',
   manual: 'manual',
   floorplan: 'floorplan',
+  order: 'order',
 } as const;

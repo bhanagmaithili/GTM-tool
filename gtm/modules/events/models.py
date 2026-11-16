@@ -107,7 +107,7 @@ class EventDocumentRecord(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # quote | agreement | insurance | manual | floorplan
+    kind: Mapped[str] = mapped_column(String(16))  # quote | agreement | insurance | manual | floorplan | order
     filename: Mapped[str] = mapped_column(String(500))
     content_type: Mapped[str | None] = mapped_column(String)
     drive_file_id: Mapped[str | None] = mapped_column(String)

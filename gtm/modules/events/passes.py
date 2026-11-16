@@ -177,7 +177,7 @@ async def listing(session: AsyncSession, actor: Actor, event_id: uuid.UUID) -> P
     included = await included_for(session, event_id)
     used = sum(1 for i in items if i.state != "declined" and not i.sponsored)
     saved = await session.scalar(select(EventPassSuggestionRecord).where(EventPassSuggestionRecord.event_id == event_id, workspace.mine(EventPassSuggestionRecord.workspace, session)))
-    return PassList(event_id=event_id, included=included, used=used, left=max(0, included - used), items=out, can_nominate=actor.can("manage_event_accounts") or actor.can("work_event_leads"), can_arrange=actor.can("manage_event_accounts"), suggestions=saved.suggestions if saved else [])
+    return PassList(event_id=event_id, included=included, used=used, left=max(0, included - used), items=out, can_nominate=actor.can("manage_event_accounts") or actor.can("work_event_leads"), can_arrange=actor.can("manage_event_accounts"), can_set_included=actor.can("manage_events") or actor.can("manage_sourcing"), suggestions=saved.suggestions if saved else [])
 
 
 
