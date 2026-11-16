@@ -71126,6 +71126,26 @@
         "title": "RecotapIntent",
         "type": "object"
       },
+      "RecotapTierStatus": {
+        "properties": {
+          "accounts_with_tier": {
+            "description": "Accounts that have an ABM tier now (the ones that would carry it).",
+            "title": "Accounts With Tier",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Send the ABM tier to Recotap with the daily account push. Off by default; off means the push is exactly what it was.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "accounts_with_tier"
+        ],
+        "title": "RecotapTierStatus",
+        "type": "object"
+      },
       "RecotapUploadResult": {
         "properties": {
           "bad": {
@@ -125258,6 +125278,70 @@
           }
         },
         "summary": "List Tool Connections",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-tier": {
+      "get": {
+        "description": "Whether the ABM tier goes to Recotap with the daily account push, and how many accounts have a tier.",
+        "operationId": "recotap_tier_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapTierStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recotap Tier Status",
+        "tags": [
+          "marketing tool connections"
+        ]
+      }
+    },
+    "/api/v2/marketing/tools/recotap-tier/switch": {
+      "put": {
+        "description": "Turn sending the ABM tier on or off. Off by default; the first live use is Rakesh's call (dry run, one account, then all).",
+        "operationId": "switch_recotap_tier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapTierStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Recotap Tier",
         "tags": [
           "marketing tool connections"
         ]

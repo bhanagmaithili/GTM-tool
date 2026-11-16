@@ -4593,6 +4593,7 @@ export * from './recotapIntentRecotapStage';
 export * from './recotapIntentScore';
 export * from './recotapIntentSyncedAt';
 export * from './recotapIntentWebsite';
+export * from './recotapTierStatus';
 export * from './recotapUploadResult';
 export * from './ref';
 export * from './regenerateDraft';
