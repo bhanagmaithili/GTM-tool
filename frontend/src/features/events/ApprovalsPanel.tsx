@@ -1,19 +1,21 @@
 import { useState } from "react";
 
-import { askEventApproval, decideEventApproval, withdrawEventApproval } from "@/shared/api/generated/events/events";
+import { askEventApproval, commentOnEventApproval, decideEventApproval, withdrawEventApproval } from "@/shared/api/generated/events/events";
 import type { ApprovalView, EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select, toast } from "@/shared/ui";
 import { APPROVAL_LABELS, DECISION_LABELS, money, NEEDS_REASON } from "./labels";
 
 const TONES: Record<string, "neutral" | "success" | "danger" | "warning" | "info"> = { waiting: "info", more_info: "warning", approved: "success", rejected: "danger", withdrawn: "neutral" };
 
 /** The three gates and the small requests (booth, shipping, gifts, travel). Whose turn it is comes from Events settings. */
-export function ApprovalsPanel({ eventId, canEdit, approvals, onChange }: { eventId: string; canEdit: boolean; approvals: ApprovalView[]; onChange: (next: EventDetail) => void }) {
+export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency: eventCurrency = "USD" }: { eventId: string; canEdit: boolean; currency?: string; approvals: ApprovalView[]; onChange: (next: EventDetail) => void }) {
   const [kind, setKind] = useState("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [note, setNote] = useState("");
+  const [currency, setCurrency] = useState(eventCurrency);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const run = async (work: () => Promise<EventDetail>) => {
     try {
@@ -24,10 +26,16 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange }: { even
   };
   const ask = () =>
     run(async () => {
-      const next = await askEventApproval(eventId, { kind: kind as "expense", amount_cents: amount ? Math.round(Number(amount) * 100) : null, description: description || null, note: note || null });
+      const next = await askEventApproval(eventId, { kind: kind as "expense", amount_cents: amount ? Math.round(Number(amount) * 100) : null, currency: currency.trim().length === 3 ? currency.trim().toUpperCase() : null, description: description || null, note: note || null });
       setAmount("");
       setDescription("");
       setNote("");
+      return next;
+    });
+  const comment = (approvalId: string) =>
+    run(async () => {
+      const next = await commentOnEventApproval(approvalId, { text: (reasons[approvalId] ?? "").trim() });
+      setReasons({ ...reasons, [approvalId]: "" });
       return next;
     });
   return (
@@ -41,16 +49,22 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange }: { even
               <span className="font-medium">{APPROVAL_LABELS[approval.kind] ?? approval.kind}</span>
               <Badge tone={TONES[approval.status] ?? "neutral"}>{approval.status.replace("_", " ")}</Badge>
               {approval.amount_cents != null ? <span>{money(approval.amount_cents, approval.currency)}</span> : null}
-              {approval.status === "waiting" && approval.waiting_on?.length ? <span className="text-fg-muted">waiting on {approval.waiting_on.map((person) => person.name).join(", ")}</span> : null}
             </div>
+            <p className="text-xs text-fg-muted">Asked by {approval.requested_by?.name ?? "someone"}, {formatDateTime(approval.created_at)}{approval.mode === "all" ? ". Everyone listed must say yes, in any order" : ""}</p>
+            {approval.status === "waiting" && approval.waiting_on?.length ? <p data-testid="still-needed" className="text-xs font-medium">Still needed: {approval.waiting_on.map((person) => person.name).join(", ")}</p> : null}
             {approval.description ? <p>{approval.description}</p> : null}
             {approval.note ? <p className="whitespace-pre-line text-fg-muted">{approval.note}</p> : null}
             {approval.decisions?.map((decision, index) => (
-              <p key={index} className="text-xs text-fg-muted">{decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}{decision.reason ? `. ${decision.reason}` : ""}</p>
+              <p key={index} className="text-xs text-fg-muted">{decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}{decision.reason ? `. ${decision.reason}` : ""} ({formatDateTime(decision.decided_at)})</p>
             ))}
+            {approval.can_decide || canEdit ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Input aria-label="Reason or comment" placeholder={approval.can_decide ? "Comment (needed to reject, ask or change)" : "Comment"} value={reasons[approval.id] ?? ""} onChange={(event) => setReasons({ ...reasons, [approval.id]: event.target.value })} className="max-w-xs" />
+                {canEdit ? <Button size="sm" variant="ghost" disabled={!(reasons[approval.id] ?? "").trim()} onClick={() => comment(approval.id)}>Comment</Button> : null}
+              </div>
+            ) : null}
             {approval.can_decide ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Input aria-label="Reason" placeholder="Reason (needed to reject, ask or change)" value={reasons[approval.id] ?? ""} onChange={(event) => setReasons({ ...reasons, [approval.id]: event.target.value })} className="max-w-xs" />
                 {(approval.kind === "expense" ? ["approve", "reject", "more_info"] : ["go", "go_with_changes", "no_go", "more_info"]).map((decision) => (
                   <Button key={decision} size="sm" variant={decision === "approve" || decision === "go" ? "primary" : "ghost"} disabled={NEEDS_REASON.has(decision) && !(reasons[approval.id] ?? "").trim()}
                     onClick={() => run(() => decideEventApproval(approval.id, { decision: decision as "approve", reason: reasons[approval.id] || null }))}>
@@ -68,6 +82,7 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange }: { even
               {Object.entries(APPROVAL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
             <Input aria-label="Amount" inputMode="decimal" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} className="w-28" />
+            <Input aria-label="Currency" placeholder="USD" maxLength={3} value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-20" />
             <Input aria-label="What for" placeholder="What it's for" value={description} onChange={(event) => setDescription(event.target.value)} className="w-56" />
             <Input aria-label="Note" placeholder="Note" value={note} onChange={(event) => setNote(event.target.value)} className="w-56" />
             <Button size="sm" variant="primary" disabled={kind === "expense" && !description.trim()} onClick={ask}>Ask</Button>

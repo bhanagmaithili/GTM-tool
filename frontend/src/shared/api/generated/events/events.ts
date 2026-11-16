@@ -27,6 +27,7 @@ import type {
   AccountEvent,
   ApprovalAnswer,
   ApprovalAsk,
+  ApprovalComment,
   ApprovalDecide,
   ApprovalView,
   ChecklistItemChange,
@@ -513,6 +514,79 @@ export const useAnswerEventApproval = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAnswerEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A note on the request by anyone who may ask for one. It is not a yes or a no and changes nothing about the status.
+ * @summary Comment On Event Approval
+ */
+export const getCommentOnEventApprovalUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/comment`
+}
+
+export const commentOnEventApproval = async (approvalId: string,
+    approvalComment: ApprovalComment, options?: RequestInit): Promise<EventDetail> => {
+  
+  return apiFetch<EventDetail>(getCommentOnEventApprovalUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalComment,)
+  }
+);}
+
+
+
+
+export const getCommentOnEventApprovalMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnEventApproval>>, TError,{approvalId: string;data: ApprovalComment}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentOnEventApproval>>, TError,{approvalId: string;data: ApprovalComment}, TContext> => {
+
+const mutationKey = ['commentOnEventApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnEventApproval>>, {approvalId: string;data: ApprovalComment}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  commentOnEventApproval(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentOnEventApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof commentOnEventApproval>>>
+    export type CommentOnEventApprovalMutationBody = ApprovalComment
+    export type CommentOnEventApprovalMutationError = HTTPValidationError
+
+    /**
+ * @summary Comment On Event Approval
+ */
+export const useCommentOnEventApproval = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnEventApproval>>, TError,{approvalId: string;data: ApprovalComment}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentOnEventApproval>>,
+        TError,
+        {approvalId: string;data: ApprovalComment},
+        TContext
+      > => {
+
+      const mutationOptions = getCommentOnEventApprovalMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

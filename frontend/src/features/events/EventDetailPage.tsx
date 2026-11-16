@@ -68,7 +68,7 @@ export default function EventDetailPage() {
             <CardBody className="text-sm text-fg-muted">{detail.fit_summary ? JSON.stringify(detail.fit_summary) : "The fit summary (how many of our accounts and the right people attend) will show here once it is built."}</CardBody>
           </Card>
           {detail.progress ? <ProgressPanel progress={detail.progress} /> : null}
-          <ApprovalsPanel eventId={id} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} />
+          <ApprovalsPanel eventId={id} currency={event.currency ?? undefined} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} />
           <DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} />
           <ChecklistPanel eventId={id} canEdit={detail.can_edit} items={detail.checklist ?? []} onChange={refresh} />
         </div>

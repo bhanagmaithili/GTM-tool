@@ -5,8 +5,10 @@
  * OpenAPI spec version: 2
  */
 import type { EventConfigApprovalChain } from './eventConfigApprovalChain';
+import type { EventConfigApprovalMode } from './eventConfigApprovalMode';
 
 export interface EventConfig {
   approval_chain?: EventConfigApprovalChain;
+  approval_mode?: EventConfigApprovalMode;
   tasks_enabled?: boolean;
 }

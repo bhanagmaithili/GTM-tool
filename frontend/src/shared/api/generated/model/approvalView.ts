@@ -24,6 +24,7 @@ export interface ApprovalView {
   event_id: string;
   id: string;
   kind: string;
+  mode?: string;
   note?: ApprovalViewNote;
   outcome?: ApprovalViewOutcome;
   requested_by?: ApprovalViewRequestedBy;

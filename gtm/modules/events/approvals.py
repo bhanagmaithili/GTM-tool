@@ -1,4 +1,4 @@
-"""Event approvals: a request an ordered chain of approvers answers, generalising the stage request in meddpicc/requests.py.
+"""Event approvals: a request a chain of approvers answers, one after another or all of them in any order, generalising the stage request in meddpicc/requests.py.
 
 Three big gates (qualification, commercial, finance) and small ``expense`` requests (booth/AV, shipping, gifts, travel) that carry an
 amount, a description and a note. Who answers, and in what order, is event settings data (``approval_chain``); with no chain set,
@@ -37,8 +37,9 @@ async def request(
         open_one = await session.scalar(select(EventApprovalRecord.id).where(EventApprovalRecord.event_id == event.id, EventApprovalRecord.kind == kind, EventApprovalRecord.status.in_((WAITING, MORE_INFO))).limit(1))
         if open_one:
             raise Unprocessable(f"This event already has a {kind} approval waiting.")
+    settings = await config.get(session)
     row = EventApprovalRecord(
-        id=uuid.uuid4(), event_id=event.id, kind=kind, status=WAITING, step=0, chain=config.chain_of(await config.get(session), kind), amount_cents=amount_cents,
+        id=uuid.uuid4(), event_id=event.id, kind=kind, status=WAITING, step=0, chain=config.chain_of(settings, kind), mode=config.mode_of(settings, kind), amount_cents=amount_cents,
         currency=(currency or event.currency or "USD").upper()[:3], description=(description or "").strip() or None, note=(note or "").strip() or None,
         requested_by_id=actor.user_id, created_at=now, workspace=event.workspace,
     )  # fmt: skip
@@ -51,20 +52,64 @@ def _matches(step: dict[str, str], user_id: uuid.UUID, role: str | None) -> bool
     return (bool(step.get("user_id")) and str(step["user_id"]) == str(user_id)) or (bool(step.get("role")) and step["role"] == role)
 
 
-def may_decide(row: EventApprovalRecord, actor: Actor) -> bool:
+def _is_all(row: EventApprovalRecord) -> bool:
+    return (row.mode or "sequence") == "all" and bool(row.chain)
+
+
+def _yes(decisions: list[EventApprovalDecisionRecord]) -> list[EventApprovalDecisionRecord]:
+    """The positive answers only: a comment, a "more information" or a no never satisfies a step."""
+    return [d for d in decisions if d.decision in v.POSITIVE]
+
+
+def _unsatisfied(row: EventApprovalRecord, decisions: list[EventApprovalDecisionRecord]) -> list[int]:
+    done = {d.step for d in _yes(decisions)}
+    return [i for i in range(len(row.chain or [])) if i not in done]
+
+
+def _step_for(row: EventApprovalRecord, actor: Actor, decisions: list[EventApprovalDecisionRecord]) -> int | None:
+    """In "all" mode, the one step this person answers: the first unsatisfied step they match, a named person's step before a role's step.
+    Nobody answers twice: someone who has already said yes has used their step."""
+    if any(d.decided_by_id == actor.user_id for d in _yes(decisions)):
+        return None
+    chain = row.chain or []
+    open_steps = _unsatisfied(row, decisions)
+    for wants_user in (True, False):
+        for i in open_steps:
+            if bool(chain[i].get("user_id")) == wants_user and _matches(chain[i], actor.user_id, actor.role):
+                return i
+    return None
+
+
+def may_decide(row: EventApprovalRecord, actor: Actor, decisions: list[EventApprovalDecisionRecord] | None = None) -> bool:
+    """``decisions`` is this request's decision rows; only "all" mode needs them (without them nobody has answered yet)."""
     if row.status != WAITING:
         return False
     chain = row.chain or []
     if not chain:
         return actor.role in ADMIN_ROLES
+    if _is_all(row):
+        return _step_for(row, actor, decisions or []) is not None
     return row.step < len(chain) and _matches(chain[row.step], actor.user_id, actor.role)
 
 
-async def current_approvers(session: AsyncSession, row: EventApprovalRecord) -> list[uuid.UUID]:
-    """Who is being waited on now."""
+async def _decisions_of(session: AsyncSession, approval_id: uuid.UUID) -> list[EventApprovalDecisionRecord]:
+    return list((await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id == approval_id).order_by(EventApprovalDecisionRecord.decided_at))).all())
+
+
+async def current_approvers(session: AsyncSession, row: EventApprovalRecord, decisions: list[EventApprovalDecisionRecord] | None = None) -> list[uuid.UUID]:
+    """Who is being waited on now. In "all" mode, the people of every step still unanswered."""
     if row.status != WAITING:
         return []
     chain = row.chain or []
+    if _is_all(row):
+        decisions = await _decisions_of(session, row.id) if decisions is None else decisions
+        answered = {d.decided_by_id for d in _yes(decisions)}
+        people: list[uuid.UUID] = []
+        for i in _unsatisfied(row, decisions):
+            step = chain[i]
+            found = [uuid.UUID(str(step["user_id"]))] if step.get("user_id") else list(await session.scalars(select(UserRecord.id).where(UserRecord.role == step.get("role"), UserRecord.is_active.is_(True))))
+            people += [u for u in found if u not in answered and u not in people]
+        return people
     step: dict[str, Any] = chain[row.step] if row.step < len(chain) else {}
     if step.get("user_id"):
         return [uuid.UUID(str(step["user_id"]))]
@@ -80,26 +125,44 @@ async def _locked(session: AsyncSession, approval_id: uuid.UUID) -> EventApprova
 
 
 async def decide(session: AsyncSession, approval_id: uuid.UUID, actor: Actor, *, decision: str, reason: str | None, now: datetime) -> EventApprovalRecord:
-    """Record one approver's word. A yes moves it to the next approver, or finishes it after the last. The caller commits."""
+    """Record one approver's word. In a sequence a yes moves it to the next approver, or finishes it after the last. In "all" mode each
+    step is answered once, in any order, and it finishes when every step has a yes; a no ends it at once either way. The caller commits."""
     if decision not in v.DECISIONS:
         raise Unprocessable("That isn't a decision.")
     row = await _locked(session, approval_id)
     if row.status != WAITING:
         raise Unprocessable("This approval isn't waiting for anyone.")
-    if not may_decide(row, actor):
-        raise Forbidden("It's not your turn to answer this approval.")
+    decisions = await _decisions_of(session, row.id) if _is_all(row) else []
+    if not may_decide(row, actor, decisions):
+        raise Forbidden("You've already answered this approval." if _is_all(row) and any(d.decided_by_id == actor.user_id for d in _yes(decisions)) else "It's not your turn to answer this approval.")
     reason = (reason or "").strip() or None
     if decision in v.NEEDS_REASON and not reason:
         raise Unprocessable("Say why.")
-    session.add(EventApprovalDecisionRecord(id=uuid.uuid4(), approval_id=row.id, step=row.step, decided_by_id=actor.user_id, decision=decision, reason=reason, decided_at=now, workspace=row.workspace))
+    step = _step_for(row, actor, decisions) if _is_all(row) else row.step
+    session.add(EventApprovalDecisionRecord(id=uuid.uuid4(), approval_id=row.id, step=row.step if step is None else step, decided_by_id=actor.user_id, decision=decision, reason=reason, decided_at=now, workspace=row.workspace))
     if decision == "more_info":
         row.status = MORE_INFO
     elif decision in v.NEGATIVE:
         row.status, row.outcome, row.decided_at = REJECTED, decision, now
+    elif _is_all(row):
+        row.step += 1
+        if row.step >= len(row.chain):
+            row.status, row.outcome, row.decided_at = APPROVED, decision, now
     else:
         row.step += 1
         if row.step >= max(1, len(row.chain or [])):
             row.status, row.outcome, row.decided_at = APPROVED, decision, now
+    await session.flush()
+    return row
+
+
+async def comment(session: AsyncSession, approval_id: uuid.UUID, actor: Actor, *, text: str, now: datetime) -> EventApprovalRecord:
+    """A note on the request, kept with who and when. It is not an answer: the status and the step never change. The caller commits."""
+    row = await _locked(session, approval_id)
+    text = (text or "").strip()
+    if not text:
+        raise Unprocessable("Write the comment.")
+    session.add(EventApprovalDecisionRecord(id=uuid.uuid4(), approval_id=row.id, step=row.step, decided_by_id=actor.user_id, decision=v.COMMENT, reason=text, decided_at=now, workspace=row.workspace))
     await session.flush()
     return row
 

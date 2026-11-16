@@ -66,14 +66,17 @@ async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord],
     if not rows:
         return []
     decisions = list((await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id.in_([r.id for r in rows])).order_by(EventApprovalDecisionRecord.decided_at))).all())
-    waiting = {r.id: await approvals.current_approvers(session, r) for r in rows}
+    by_approval: dict[uuid.UUID, list[EventApprovalDecisionRecord]] = {}
+    for d in decisions:
+        by_approval.setdefault(d.approval_id, []).append(d)
+    waiting = {r.id: await approvals.current_approvers(session, r, by_approval.get(r.id, [])) for r in rows}
     names = await names_of(session, {r.requested_by_id for r in rows} | {d.decided_by_id for d in decisions} | {u for ids in waiting.values() for u in ids})
     out = []
     for row in rows:
         out.append(ApprovalView(
-            id=row.id, event_id=row.event_id, kind=row.kind, status=row.status, step=row.step, steps=max(1, len(row.chain or [])), waiting_on=[_person(names, u) for u in waiting[row.id] if u],  # type: ignore[misc]
+            id=row.id, event_id=row.event_id, kind=row.kind, status=row.status, step=row.step, steps=max(1, len(row.chain or [])), mode=row.mode or "sequence", waiting_on=[_person(names, u) for u in waiting[row.id] if u],  # type: ignore[misc]
             amount_cents=row.amount_cents, currency=row.currency, description=row.description, note=row.note, outcome=row.outcome, requested_by=_person(names, row.requested_by_id),
-            created_at=row.created_at, decided_at=row.decided_at, can_decide=approvals.may_decide(row, actor),
+            created_at=row.created_at, decided_at=row.decided_at, can_decide=approvals.may_decide(row, actor, by_approval.get(row.id, [])),
             decisions=[DecisionView(step=d.step, decision=d.decision, reason=d.reason, decided_by=_person(names, d.decided_by_id), decided_at=d.decided_at) for d in decisions if d.approval_id == row.id],
         ))  # fmt: skip
     return out

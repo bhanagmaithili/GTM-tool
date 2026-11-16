@@ -147,11 +147,13 @@ class ApprovalStepIn(BaseModel):
 
 class EventConfig(BaseModel):
     approval_chain: dict[str, list[ApprovalStepIn]] = {}
+    approval_mode: dict[str, Literal["sequence", "all"]] = {}
     tasks_enabled: bool = False
 
 
 class EventConfigChange(BaseModel):
     approval_chain: dict[str, list[ApprovalStepIn]] | None = None
+    approval_mode: dict[str, Literal["sequence", "all"]] | None = None
     tasks_enabled: bool | None = None
 
 
@@ -184,6 +186,7 @@ class ApprovalView(BaseModel):
     status: str
     step: int
     steps: int
+    mode: str = "sequence"
     waiting_on: list[PersonRef] = []
     amount_cents: int | None = None
     currency: str
@@ -208,6 +211,10 @@ class ApprovalAsk(BaseModel):
 class ApprovalDecide(BaseModel):
     decision: Literal["approve", "reject", "more_info", "go", "go_with_changes", "no_go"]
     reason: str | None = Field(default=None, max_length=5000)
+
+
+class ApprovalComment(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
 
 
 class ApprovalAnswer(BaseModel):
