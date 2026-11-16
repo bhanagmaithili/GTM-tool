@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApprovalView } from "@/shared/api/generated/model";
-import { ApprovalsPanel } from "./ApprovalsPanel";
+import { ApprovalsPanel as Panel } from "./ApprovalsPanel";
+
+const ApprovalsPanel = (props: Parameters<typeof Panel>[0]) => <MemoryRouter><Panel {...props} /></MemoryRouter>;
 
 const api = vi.hoisted(() => ({ ask: vi.fn(), decide: vi.fn(), comment: vi.fn(), withdraw: vi.fn() }));
 vi.mock("@/shared/api/generated/events/events", () => ({ askEventApproval: api.ask, decideEventApproval: api.decide, commentOnEventApproval: api.comment, withdrawEventApproval: api.withdraw }));
@@ -50,5 +53,19 @@ describe("Approvals card", () => {
     fireEvent.change(screen.getByLabelText("What for"), { target: { value: "Booth setup" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => expect(api.ask).toHaveBeenCalledWith("e1", expect.objectContaining({ kind: "expense", amount_cents: 112800, currency: "GBP", description: "Booth setup" })));
+  });
+
+  it("asks with a vendor, which defaults to the event's organiser when left empty, and links to the request page", async () => {
+    render(<ApprovalsPanel eventId="e1" canEdit organiser="Example Organiser" approvals={[approval()]} onChange={vi.fn()} />);
+    expect(screen.getByText("Vendor: Example Organiser")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the request" })).toHaveAttribute("href", "/approvals/a1");
+    expect(screen.getByLabelText("Vendor")).toHaveAttribute("placeholder", "Vendor (default: Example Organiser)");
+    fireEvent.change(screen.getByLabelText("What for"), { target: { value: "AV hire" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => expect(api.ask).toHaveBeenLastCalledWith("e1", expect.objectContaining({ vendor: null })));
+    fireEvent.change(screen.getByLabelText("What for"), { target: { value: "AV hire" } });
+    fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: " Acme AV " } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => expect(api.ask).toHaveBeenLastCalledWith("e1", expect.objectContaining({ vendor: "Acme AV" })));
   });
 });

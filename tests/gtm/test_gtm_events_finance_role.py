@@ -117,7 +117,10 @@ def test_the_allow_list_is_exactly_this_and_every_entry_is_a_real_route_served_b
         ("GET", "/api/v2/events/approvals", "gtm.modules.events.finance_api.list_all_event_approvals"),
         ("POST", "/api/v2/events/finance/approvals/{approval_id}/decide", "gtm.modules.events.finance_api.decide_from_the_approvals_page"),
         ("POST", "/api/v2/events/finance/approvals/{approval_id}/comment", "gtm.modules.events.finance_api.comment_from_the_approvals_page"),
+        ("GET", "/api/v2/events/approvals/{approval_id}", "gtm.modules.events.approval_api.approval_request_detail"),
+        ("POST", "/api/v2/events/approvals/{approval_id}/notes", "gtm.modules.events.approval_api.add_approval_note"),
     ]
+    assert len(finance_access.ALLOW_FINANCE) == 7
     real = {(m, r.path, f"{r.endpoint.__module__}.{r.endpoint.__qualname__}") for r in iter_route_contexts(app.routes) for m in r.methods or () if getattr(r, "endpoint", None)}
     assert {tuple(a) for a in finance_access.ALLOW_FINANCE} <= real
     # No other route is served by an allowed handler (the handler is the key, so a second URL for it would be allowed too).
@@ -342,7 +345,7 @@ async def test_finance_boots_from_me_and_reads_the_approvals_page(full, db_sessi
     assert item["requested_by"]["name"] and item["created_at"] and item["can_decide"] is True and [p["id"] for p in item["still_needed"]] == [str(finance)]
     assert [(d["filename"], d["url"]) for d in item["documents"]] == [("Quote.pdf", "https://drive.google.com/file/d/abc/view")]
     # Only what a request needs: nothing of the event page.
-    assert set(item) == {"id", "event", "kind", "status", "amount_cents", "currency", "purpose", "note", "requested_by", "created_at", "decided_at", "outcome", "decisions", "still_needed", "can_decide", "documents"}
+    assert set(item) == {"id", "event", "kind", "status", "amount_cents", "currency", "purpose", "note", "requested_by", "created_at", "decided_at", "outcome", "decisions", "still_needed", "can_decide", "documents", "vendor"}
     assert set(item["event"]) == {"id", "name", "date_start", "date_end", "organiser", "city", "location"}
 
 

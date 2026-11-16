@@ -6156,6 +6156,18 @@
               }
             ],
             "title": "Note"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
           }
         },
         "required": [
@@ -6210,6 +6222,323 @@
           "decision"
         ],
         "title": "ApprovalDecide",
+        "type": "object"
+      },
+      "ApprovalDocumentLink": {
+        "description": "Either an existing document of the event (``document_id``), or a new Drive link (filename, url, kind) that is added to the event and linked.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quote",
+                  "agreement",
+                  "insurance",
+                  "manual",
+                  "floorplan"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "ApprovalDocumentLink",
+        "type": "object"
+      },
+      "ApprovalEdit": {
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "ApprovalEdit",
+        "type": "object"
+      },
+      "ApprovalNote": {
+        "properties": {
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ApprovalNote",
+        "type": "object"
+      },
+      "ApprovalRequest": {
+        "properties": {
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "available_documents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DocumentView"
+            },
+            "title": "Available Documents",
+            "type": "array"
+          },
+          "can_decide": {
+            "default": false,
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_link": {
+            "default": false,
+            "title": "Can Link",
+            "type": "boolean"
+          },
+          "can_note": {
+            "default": false,
+            "title": "Can Note",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decisions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DecisionView"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "event": {
+            "$ref": "#/components/schemas/FinanceEventSummary"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "linked_documents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DocumentView"
+            },
+            "title": "Linked Documents",
+            "type": "array"
+          },
+          "mode": {
+            "default": "sequence",
+            "title": "Mode",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "still_needed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Still Needed",
+            "type": "array"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "vendor_is_default": {
+            "default": false,
+            "title": "Vendor Is Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "kind",
+          "status",
+          "currency",
+          "created_at"
+        ],
+        "title": "ApprovalRequest",
         "type": "object"
       },
       "ApprovalStepIn": {
@@ -6361,6 +6690,17 @@
           "steps": {
             "title": "Steps",
             "type": "integer"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
           },
           "waiting_on": {
             "default": [],
@@ -19263,6 +19603,29 @@
         "title": "EmailProof",
         "type": "object"
       },
+      "EmailTestResult": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "sent_to": {
+            "title": "Sent To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "queued",
+          "sent_to",
+          "detail"
+        ],
+        "title": "EmailTestResult",
+        "type": "object"
+      },
       "EmailThread": {
         "properties": {
           "latest_at": {
@@ -21683,6 +22046,20 @@
             "title": "Approval Chain",
             "type": "object"
           },
+          "approval_email_cc": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Approval Email Cc",
+            "type": "array"
+          },
+          "approval_email_enabled": {
+            "default": false,
+            "title": "Approval Email Enabled",
+            "type": "boolean"
+          },
           "approval_mode": {
             "additionalProperties": {
               "enum": [
@@ -21722,6 +22099,32 @@
               }
             ],
             "title": "Approval Chain"
+          },
+          "approval_email_cc": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Email Cc"
+          },
+          "approval_email_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Email Enabled"
           },
           "approval_mode": {
             "anyOf": [
@@ -25833,6 +26236,17 @@
             },
             "title": "Still Needed",
             "type": "array"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
           }
         },
         "required": [
@@ -28201,6 +28615,73 @@
           "kind"
         ],
         "title": "HistoryEntry",
+        "type": "object"
+      },
+      "HistoryItem": {
+        "description": "One line of the history. ``decision`` is the word when ``kind`` is \"decision\" (approve, reject, go, ...).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ask",
+              "note",
+              "comment",
+              "document",
+              "change",
+              "decision",
+              "email"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at"
+        ],
+        "title": "HistoryItem",
         "type": "object"
       },
       "HistoryOverview": {
@@ -57807,9 +58288,19 @@
             "title": "Ae",
             "type": "boolean"
           },
+          "approvers": {
+            "default": false,
+            "title": "Approvers",
+            "type": "boolean"
+          },
           "attendees": {
             "default": false,
             "title": "Attendees",
+            "type": "boolean"
+          },
+          "copied": {
+            "default": false,
+            "title": "Copied",
             "type": "boolean"
           },
           "emails": {
@@ -57933,7 +58424,9 @@
             "$ref": "#/components/schemas/RuleAudience",
             "default": {
               "ae": false,
+              "approvers": false,
               "attendees": false,
+              "copied": false,
               "emails": [],
               "exclude": [],
               "fallback": false,
@@ -57958,7 +58451,9 @@
             "$ref": "#/components/schemas/RuleAudience",
             "default": {
               "ae": false,
+              "approvers": false,
               "attendees": false,
+              "copied": false,
               "emails": [],
               "exclude": [],
               "fallback": false,
@@ -58274,7 +58769,9 @@
             "$ref": "#/components/schemas/RuleAudience",
             "default": {
               "ae": false,
+              "approvers": false,
               "attendees": false,
+              "copied": false,
               "emails": [],
               "exclude": [],
               "fallback": false,
@@ -58299,7 +58796,9 @@
             "$ref": "#/components/schemas/RuleAudience",
             "default": {
               "ae": false,
+              "approvers": false,
               "attendees": false,
+              "copied": false,
               "emails": [],
               "exclude": [],
               "fallback": false,
@@ -85449,6 +85948,124 @@
         ]
       }
     },
+    "/api/v2/events/approvals/email-test": {
+      "post": {
+        "description": "An admin's check of the approval email: ONE sample email, to the admin's own address only. It works with the switch off, so it can be tried before anything is switched on.",
+        "operationId": "send_approval_email_test",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send Approval Email Test",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/approvals/{approval_id}": {
+      "get": {
+        "description": "One request in full: what it is for, the amount, the vendor, who asked and when, its linked documents, who is still needed, and the one history.",
+        "operationId": "approval_request_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approval Request Detail",
+        "tags": [
+          "events"
+        ]
+      },
+      "patch": {
+        "description": "Whoever asked (or an admin) corrects the amount, currency, vendor or purpose while the request waits. Each change is a line in the history, before and after.",
+        "operationId": "correct_approval_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Approval Request",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v2/events/approvals/{approval_id}/answer": {
       "post": {
         "operationId": "answer_event_approval",
@@ -85604,6 +86221,114 @@
           }
         },
         "summary": "Decide Event Approval",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/approvals/{approval_id}/documents": {
+      "post": {
+        "description": "Link a document the event already has, or add one by its Drive link (https only) and link it. Whoever asked and the people who run events; not Finance.",
+        "operationId": "link_approval_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDocumentLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Approval Document",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/approvals/{approval_id}/notes": {
+      "post": {
+        "description": "A note by whoever asked, an owner or anyone who may read the page, before or after an answer. It never changes the request's status.",
+        "operationId": "add_approval_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Approval Note",
         "tags": [
           "events"
         ]

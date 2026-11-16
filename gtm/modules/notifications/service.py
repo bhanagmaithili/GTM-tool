@@ -87,6 +87,7 @@ def queue(
     if details.get("owner"):
         payload["owner_email"] = details["owner"]["email"]
     url = (details.get("tokens") or {}).get("url") or None
+    label = details.get("button_label") or render.BUTTON_LABEL
     queued = 0
     followup_due = now + timedelta(hours=rule.followup_hours) if rule.followup_hours and not test and details.get("alert_id") else None
     # Only a rule that posts to chat does: Partnerships' space takes the place of its space, never adds one to an email-only rule.
@@ -116,7 +117,7 @@ def queue(
             return queued
         for email, why in people.items():
             session.add(_s(
-                id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[email], subject=f"[Test] {subject}" if test else subject, body=render.email_text(body, url, why), html=render.email_html(body, url, why, shaped_body=shaped_body),
+                id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[email], subject=f"[Test] {subject}" if test else subject, body=render.email_text(body, url, why, label), html=render.email_html(body, url, why, shaped_body=shaped_body, label=label),
                 payload=payload, dedupe_key=key, status=status, is_test=test, followup_due_at=followup_due, created_at=now,
             ))  # fmt: skip
             followup_due = None

@@ -29,12 +29,17 @@ import type {
   ApprovalAsk,
   ApprovalComment,
   ApprovalDecide,
+  ApprovalDocumentLink,
+  ApprovalEdit,
+  ApprovalNote,
+  ApprovalRequest,
   ApprovalView,
   ChecklistItemChange,
   ChecklistItemNew,
   ChecklistItemView,
   DocumentLink,
   DocumentView,
+  EmailTestResult,
   EventChange,
   EventConfig,
   EventConfigChange,
@@ -446,6 +451,251 @@ export function useListAllEventApprovals<TData = Awaited<ReturnType<typeof listA
 
 
 /**
+ * An admin's check of the approval email: ONE sample email, to the admin's own address only. It works with the switch off, so it can be tried before anything is switched on.
+ * @summary Send Approval Email Test
+ */
+export const getSendApprovalEmailTestUrl = () => {
+
+
+  
+
+  return `/api/v2/events/approvals/email-test`
+}
+
+export const sendApprovalEmailTest = async ( options?: RequestInit): Promise<EmailTestResult> => {
+  
+  return apiFetch<EmailTestResult>(getSendApprovalEmailTestUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendApprovalEmailTestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendApprovalEmailTest>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendApprovalEmailTest>>, TError,void, TContext> => {
+
+const mutationKey = ['sendApprovalEmailTest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendApprovalEmailTest>>, void> = () => {
+          
+
+          return  sendApprovalEmailTest(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendApprovalEmailTestMutationResult = NonNullable<Awaited<ReturnType<typeof sendApprovalEmailTest>>>
+    
+    export type SendApprovalEmailTestMutationError = unknown
+
+    /**
+ * @summary Send Approval Email Test
+ */
+export const useSendApprovalEmailTest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendApprovalEmailTest>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendApprovalEmailTest>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getSendApprovalEmailTestMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * One request in full: what it is for, the amount, the vendor, who asked and when, its linked documents, who is still needed, and the one history.
+ * @summary Approval Request Detail
+ */
+export const getApprovalRequestDetailUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}`
+}
+
+export const approvalRequestDetail = async (approvalId: string, options?: RequestInit): Promise<ApprovalRequest> => {
+  
+  return apiFetch<ApprovalRequest>(getApprovalRequestDetailUrl(approvalId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getApprovalRequestDetailQueryKey = (approvalId?: string,) => {
+    return [
+    `/api/v2/events/approvals/${approvalId}`
+    ] as const;
+    }
+
+    
+export const getApprovalRequestDetailQueryOptions = <TData = Awaited<ReturnType<typeof approvalRequestDetail>>, TError = HTTPValidationError>(approvalId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApprovalRequestDetailQueryKey(approvalId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof approvalRequestDetail>>> = ({ signal }) => approvalRequestDetail(approvalId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(approvalId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApprovalRequestDetailQueryResult = NonNullable<Awaited<ReturnType<typeof approvalRequestDetail>>>
+export type ApprovalRequestDetailQueryError = HTTPValidationError
+
+
+export function useApprovalRequestDetail<TData = Awaited<ReturnType<typeof approvalRequestDetail>>, TError = HTTPValidationError>(
+ approvalId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalRequestDetail>>,
+          TError,
+          Awaited<ReturnType<typeof approvalRequestDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApprovalRequestDetail<TData = Awaited<ReturnType<typeof approvalRequestDetail>>, TError = HTTPValidationError>(
+ approvalId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalRequestDetail>>,
+          TError,
+          Awaited<ReturnType<typeof approvalRequestDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useApprovalRequestDetail<TData = Awaited<ReturnType<typeof approvalRequestDetail>>, TError = HTTPValidationError>(
+ approvalId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Approval Request Detail
+ */
+
+export function useApprovalRequestDetail<TData = Awaited<ReturnType<typeof approvalRequestDetail>>, TError = HTTPValidationError>(
+ approvalId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalRequestDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApprovalRequestDetailQueryOptions(approvalId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Whoever asked (or an admin) corrects the amount, currency, vendor or purpose while the request waits. Each change is a line in the history, before and after.
+ * @summary Correct Approval Request
+ */
+export const getCorrectApprovalRequestUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}`
+}
+
+export const correctApprovalRequest = async (approvalId: string,
+    approvalEdit: ApprovalEdit, options?: RequestInit): Promise<ApprovalRequest> => {
+  
+  return apiFetch<ApprovalRequest>(getCorrectApprovalRequestUrl(approvalId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalEdit,)
+  }
+);}
+
+
+
+
+export const getCorrectApprovalRequestMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctApprovalRequest>>, TError,{approvalId: string;data: ApprovalEdit}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof correctApprovalRequest>>, TError,{approvalId: string;data: ApprovalEdit}, TContext> => {
+
+const mutationKey = ['correctApprovalRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof correctApprovalRequest>>, {approvalId: string;data: ApprovalEdit}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  correctApprovalRequest(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CorrectApprovalRequestMutationResult = NonNullable<Awaited<ReturnType<typeof correctApprovalRequest>>>
+    export type CorrectApprovalRequestMutationBody = ApprovalEdit
+    export type CorrectApprovalRequestMutationError = HTTPValidationError
+
+    /**
+ * @summary Correct Approval Request
+ */
+export const useCorrectApprovalRequest = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctApprovalRequest>>, TError,{approvalId: string;data: ApprovalEdit}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof correctApprovalRequest>>,
+        TError,
+        {approvalId: string;data: ApprovalEdit},
+        TContext
+      > => {
+
+      const mutationOptions = getCorrectApprovalRequestMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Answer Event Approval
  */
 export const getAnswerEventApprovalUrl = (approvalId: string,) => {
@@ -659,6 +909,152 @@ export const useDecideEventApproval = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDecideEventApprovalMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Link a document the event already has, or add one by its Drive link (https only) and link it. Whoever asked and the people who run events; not Finance.
+ * @summary Link Approval Document
+ */
+export const getLinkApprovalDocumentUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/documents`
+}
+
+export const linkApprovalDocument = async (approvalId: string,
+    approvalDocumentLink: ApprovalDocumentLink, options?: RequestInit): Promise<ApprovalRequest> => {
+  
+  return apiFetch<ApprovalRequest>(getLinkApprovalDocumentUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalDocumentLink,)
+  }
+);}
+
+
+
+
+export const getLinkApprovalDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkApprovalDocument>>, TError,{approvalId: string;data: ApprovalDocumentLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkApprovalDocument>>, TError,{approvalId: string;data: ApprovalDocumentLink}, TContext> => {
+
+const mutationKey = ['linkApprovalDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkApprovalDocument>>, {approvalId: string;data: ApprovalDocumentLink}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  linkApprovalDocument(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkApprovalDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof linkApprovalDocument>>>
+    export type LinkApprovalDocumentMutationBody = ApprovalDocumentLink
+    export type LinkApprovalDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Link Approval Document
+ */
+export const useLinkApprovalDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkApprovalDocument>>, TError,{approvalId: string;data: ApprovalDocumentLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkApprovalDocument>>,
+        TError,
+        {approvalId: string;data: ApprovalDocumentLink},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkApprovalDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A note by whoever asked, an owner or anyone who may read the page, before or after an answer. It never changes the request's status.
+ * @summary Add Approval Note
+ */
+export const getAddApprovalNoteUrl = (approvalId: string,) => {
+
+
+  
+
+  return `/api/v2/events/approvals/${approvalId}/notes`
+}
+
+export const addApprovalNote = async (approvalId: string,
+    approvalNote: ApprovalNote, options?: RequestInit): Promise<ApprovalRequest> => {
+  
+  return apiFetch<ApprovalRequest>(getAddApprovalNoteUrl(approvalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalNote,)
+  }
+);}
+
+
+
+
+export const getAddApprovalNoteMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addApprovalNote>>, TError,{approvalId: string;data: ApprovalNote}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addApprovalNote>>, TError,{approvalId: string;data: ApprovalNote}, TContext> => {
+
+const mutationKey = ['addApprovalNote'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addApprovalNote>>, {approvalId: string;data: ApprovalNote}> = (props) => {
+          const {approvalId,data} = props ?? {};
+
+          return  addApprovalNote(approvalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddApprovalNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addApprovalNote>>>
+    export type AddApprovalNoteMutationBody = ApprovalNote
+    export type AddApprovalNoteMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Approval Note
+ */
+export const useAddApprovalNote = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addApprovalNote>>, TError,{approvalId: string;data: ApprovalNote}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addApprovalNote>>,
+        TError,
+        {approvalId: string;data: ApprovalNote},
+        TContext
+      > => {
+
+      const mutationOptions = getAddApprovalNoteMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

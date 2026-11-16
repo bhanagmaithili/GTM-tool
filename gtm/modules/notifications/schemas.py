@@ -34,6 +34,8 @@ class RuleAudience(BaseModel):
     ae: bool = False
     reviewers: bool = False
     attendees: bool = False
+    approvers: bool = False
+    copied: bool = False
     fallback: bool = False
     emails: list[str] = []
     exclude: list[str] = []

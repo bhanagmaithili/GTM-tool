@@ -9,6 +9,8 @@ import type { EventConfigApprovalMode } from './eventConfigApprovalMode';
 
 export interface EventConfig {
   approval_chain?: EventConfigApprovalChain;
+  approval_email_cc?: string[];
+  approval_email_enabled?: boolean;
   approval_mode?: EventConfigApprovalMode;
   tasks_enabled?: boolean;
 }

@@ -64,11 +64,11 @@ def laid_out(template: str, tokens: dict[str, str], shaped: dict[str, str]) -> s
     return "".join(parts)
 
 
-def email_html(body: str, url: str | None, why: str | None, *, shaped_body: str | None = None) -> str:
+def email_html(body: str, url: str | None, why: str | None, *, shaped_body: str | None = None, label: str = BUTTON_LABEL) -> str:
     """The same sections, the CRM link as a button, and a line on why the reader got it."""
     paragraphs = shaped_body or _paragraphs(body)
     button = (
-        f'<p style="margin:16px 0"><a href="{html.escape(url, quote=True)}" style="background:#111;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;display:inline-block">{BUTTON_LABEL}</a></p>'
+        f'<p style="margin:16px 0"><a href="{html.escape(url, quote=True)}" style="background:#111;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;display:inline-block">{html.escape(label)}</a></p>'
         if url and url.startswith(("http://", "https://"))
         else ""
     )
@@ -76,5 +76,5 @@ def email_html(body: str, url: str | None, why: str | None, *, shaped_body: str 
     return f'<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#222">{paragraphs}{button}{footer}</div>'
 
 
-def email_text(body: str, url: str | None, why: str | None) -> str:
-    return "\n\n".join(part for part in (body, f"{BUTTON_LABEL}: {url}" if url else None, why) if part)
+def email_text(body: str, url: str | None, why: str | None, label: str = BUTTON_LABEL) -> str:
+    return "\n\n".join(part for part in (body, f"{label}: {url}" if url else None, why) if part)

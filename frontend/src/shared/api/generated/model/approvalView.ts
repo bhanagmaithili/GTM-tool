@@ -11,6 +11,7 @@ import type { ApprovalViewDescription } from './approvalViewDescription';
 import type { ApprovalViewNote } from './approvalViewNote';
 import type { ApprovalViewOutcome } from './approvalViewOutcome';
 import type { ApprovalViewRequestedBy } from './approvalViewRequestedBy';
+import type { ApprovalViewVendor } from './approvalViewVendor';
 import type { PersonRef } from './personRef';
 
 export interface ApprovalView {
@@ -31,5 +32,6 @@ export interface ApprovalView {
   status: string;
   step: number;
   steps: number;
+  vendor?: ApprovalViewVendor;
   waiting_on?: PersonRef[];
 }

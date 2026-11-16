@@ -9,6 +9,7 @@ import type { ApprovalAskCurrency } from './approvalAskCurrency';
 import type { ApprovalAskDescription } from './approvalAskDescription';
 import type { ApprovalAskKind } from './approvalAskKind';
 import type { ApprovalAskNote } from './approvalAskNote';
+import type { ApprovalAskVendor } from './approvalAskVendor';
 
 export interface ApprovalAsk {
   amount_cents?: ApprovalAskAmountCents;
@@ -16,4 +17,5 @@ export interface ApprovalAsk {
   description?: ApprovalAskDescription;
   kind: ApprovalAskKind;
   note?: ApprovalAskNote;
+  vendor?: ApprovalAskVendor;
 }

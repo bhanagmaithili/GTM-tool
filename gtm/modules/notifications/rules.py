@@ -50,7 +50,7 @@ def _problem(rule: NotificationRuleRecord, spaces: dict[uuid.UUID, ChatSpaceReco
             return problem
     if rule.send_email:
         spec = rule.recipients or {}
-        names_people = spec.get("emails") or spec.get("attendees") or spec.get("owner") or spec.get("ae")
+        names_people = spec.get("emails") or spec.get("attendees") or spec.get("approvers") or spec.get("owner") or spec.get("ae")
         if spec.get("reviewers") and not (settings.sales_reviewers or settings.partner_reviewers) and not names_people:
             return "No reviewers are set below, so this emails nobody."
         if not names_people and not spec.get("reviewers") and not spec.get("fallback"):

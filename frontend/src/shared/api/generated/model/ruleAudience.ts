@@ -7,7 +7,9 @@
 
 export interface RuleAudience {
   ae?: boolean;
+  approvers?: boolean;
   attendees?: boolean;
+  copied?: boolean;
   emails?: string[];
   exclude?: string[];
   fallback?: boolean;

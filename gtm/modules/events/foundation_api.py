@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.events import approvals, checklist, config, detail, documents, summary
+from gtm.modules.events import approval_email, approvals, checklist, config, detail, documents, summary
 from gtm.modules.events import stages as stage_rules
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.schemas import (
@@ -41,7 +41,7 @@ async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> Even
 
 
 def _config_view(stored: dict) -> EventConfig:
-    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"])
+    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"], approval_email_enabled=bool(stored["approval_email_enabled"]), approval_email_cc=[uuid.UUID(str(u)) for u in stored["approval_email_cc"]])
 
 
 @router.get("/config", response_model=EventConfig)
@@ -55,7 +55,7 @@ async def save_event_config(body: EventConfigChange, session: DbSession, actor: 
     if not actor.can("manage_sourcing"):
         raise Forbidden("Setting up events isn't part of your role.")
     chain = {kind: [step.model_dump(exclude_none=True) for step in steps] for kind, steps in body.approval_chain.items()} if body.approval_chain is not None else None
-    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive()))
+    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc))
 
 
 @router.put("/members/{user_id}/function", status_code=status.HTTP_204_NO_CONTENT)
@@ -99,7 +99,9 @@ async def list_event_approvals(event_id: uuid.UUID, session: DbSession, actor: C
 @router.post("/{event_id}/approvals", response_model=EventDetail, status_code=status.HTTP_201_CREATED)
 async def ask_event_approval(event_id: uuid.UUID, body: ApprovalAsk, session: DbSession, actor: CurrentActor) -> EventDetail:
     _may_edit(actor)
-    await approvals.request(session, await _event(session, event_id), actor, kind=body.kind, amount_cents=body.amount_cents, currency=body.currency, description=body.description, note=body.note, now=utc_now_naive())
+    now = utc_now_naive()
+    row = await approvals.request(session, await _event(session, event_id), actor, kind=body.kind, amount_cents=body.amount_cents, currency=body.currency, description=body.description, note=body.note, now=now, vendor=body.vendor)
+    await approval_email.notify(session, row, "ask", actor, body.note or body.description, now)
     await session.commit()
     return await _detail(session, event_id, actor)
 
@@ -124,7 +126,9 @@ async def comment_on_event_approval(approval_id: uuid.UUID, body: ApprovalCommen
     """A note on the request by anyone who may ask for one. It is not a yes or a no and changes nothing about the status."""
     _may_edit(actor)
     event_id = await _approval_event(session, approval_id)
-    await approvals.comment(session, approval_id, actor, text=body.text, now=utc_now_naive())
+    now = utc_now_naive()
+    row = await approvals.comment(session, approval_id, actor, text=body.text, now=now)
+    await approval_email.notify(session, row, "comment", actor, body.text, now)
     await session.commit()
     return await _detail(session, event_id, actor)
 

@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -81,6 +81,7 @@ class EventApprovalRecord(Base):
     currency: Mapped[str] = mapped_column(String(3), default="USD")
     description: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
+    vendor: Mapped[str | None] = mapped_column(Text)  # who is paid (organiser, vendor or supplier); empty means the event's organiser
     outcome: Mapped[str | None] = mapped_column(String(20))  # the last approver's word: approve, go, go_with_changes
     requested_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -98,6 +99,37 @@ class EventApprovalDecisionRecord(Base):
     decision: Mapped[str] = mapped_column(String(20))
     reason: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventApprovalActivityRecord(Base):
+    """One line of a request's history that is not an answer: a note, a linked document, a change, the ask, an email that was queued. Append-only.
+    (Answers and comments from phase 1 stay in ``event_approval_decisions``; the request page merges both lists.)"""
+
+    __tablename__ = "event_approval_activity"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_approvals.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # note | comment | document | change | decision | ask | email
+    text: Mapped[str | None] = mapped_column(Text)
+    ref: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
+
+
+class EventApprovalDocumentRecord(Base):
+    """A document already on the event, linked to a request."""
+
+    __tablename__ = "event_approval_documents"
+    __table_args__ = (UniqueConstraint("approval_id", "document_id", name="uq_event_approval_documents_pair"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_approvals.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_documents.id", ondelete="CASCADE"), index=True)
+    linked_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     workspace: Mapped[str] = mapped_column(String, server_default="sales", default="sales")
 
 
