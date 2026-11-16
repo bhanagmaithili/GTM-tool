@@ -1,7 +1,7 @@
 """What's new: Recotap engaged and visiting accounts from a CSV become signals on the account (Ask 18, 16 Nov).
 
-Revision ID: 683
-Revises: 676
+Revision ID: 702
+Revises: 701
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Provisional number and parent; Build renumbers it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "683"
-down_revision = "676"
+revision = "702"
+down_revision = "701"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: approval steps can go to a role (Ask 12 roles follow-up).
 
-Revision ID: 682
-Revises: 681
+Revision ID: 703
+Revises: 702
 Create Date: 2026-11-16
 
 No schema change: updates the notes of the "Approval steps" What's new row (v5.45-mktchains) to say a step can be a role, and adds a role simulation line. Safe to run when the row is
@@ -12,8 +12,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "682"
-down_revision = "681"
+revision = "703"
+down_revision = "702"
 branch_labels = None
 depends_on = None
 
