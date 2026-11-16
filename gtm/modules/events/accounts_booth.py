@@ -16,6 +16,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events import accounts_vocab as v
+from gtm.modules.events.accounts_models import EventAccountRecord as _ea
 from gtm.modules.events.accounts_models import EventBoothSlotRecord as Slot
 from gtm.modules.events.accounts_schemas import BoothSchedule, BoothSlot, BoothSlotBook, BoothSlotChange, BoothSlotIn
 from gtm.platform import workspace
@@ -76,16 +77,27 @@ async def remove_open(session: AsyncSession, event_id: uuid.UUID, slot_id: uuid.
     await session.commit()
 
 
+async def _refuse_waiting(session: AsyncSession, event_id: uuid.UUID, account_id: uuid.UUID | None) -> None:
+    """A company still waiting for review (or ignored) is not on the event's list, so no booth time is booked for it."""
+    if account_id is None:
+        return
+    waiting = await session.scalar(select(_ea.id).where(_ea.event_id == event_id, _ea.account_id == account_id, _ea.review_state != "approved", workspace.mine(_ea.workspace, session)).limit(1))
+    if waiting is not None:
+        raise Unprocessable("That company is waiting for review (or was ignored), so it isn't on this event's list yet.")
+
+
 async def book(session: AsyncSession, event_id: uuid.UUID, slot_id: uuid.UUID, actor_id: uuid.UUID, body: BoothSlotBook) -> uuid.UUID:
     """Put a meeting in a time: a new booth meeting with an account, or one that already exists. Never makes a deal."""
     slot = await _slot(session, event_id, slot_id)
     if slot.meeting_id is not None:
         raise Conflict("A meeting is already booked in this time.")
     now = utc_now_naive()
+    await _refuse_waiting(session, event_id, body.account_id)
     if body.meeting_id:
         row = (await session.execute(select(_meetings.c.id, _meetings.c.company_id, _meetings.c.meeting_type).where(_meetings.c.id == body.meeting_id))).first()
         if row is None:
             raise NotFound("That meeting doesn't exist.")
+        await _refuse_waiting(session, event_id, row.company_id)
         # A demo or discovery keeps its type, so it still moves a deal the way it always did; only a plain meeting becomes a booth meeting.
         values: dict = {"event_id": event_id, "updated_at": now}
         if row.meeting_type in (None, "", "other"):

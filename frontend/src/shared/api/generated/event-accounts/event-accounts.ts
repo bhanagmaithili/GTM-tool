@@ -26,13 +26,21 @@ import type {
 import type {
   AccountList,
   AccountsSettings,
+  ApproveEventAccountBody,
   BoothSchedule,
   BoothSlot,
   BoothSlotBook,
   BoothSlotChange,
   BoothSlotIn,
+  EventReopenAllDone,
+  EventReviewDetail,
+  EventReviewDone,
+  EventReviewIn,
+  EventReviewQueue,
   EventSequence,
   FitSummary,
+  GetEventAccountReviewDetailParams,
+  GetEventAccountReviewParams,
   HTTPValidationError,
   ImportDone,
   ImportIn,
@@ -557,6 +565,343 @@ export const usePreviewEventAccountImport = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The companies in one review state (waiting, ignored or approved), grouped like the list.
+ * @summary Get Event Account Review
+ */
+export const getGetEventAccountReviewUrl = (eventId: string,
+    params?: GetEventAccountReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/accounts/review?${stringifiedParams}` : `/api/v2/events/${eventId}/accounts/review`
+}
+
+export const getEventAccountReview = async (eventId: string,
+    params?: GetEventAccountReviewParams, options?: RequestInit): Promise<EventReviewQueue> => {
+  
+  return apiFetch<EventReviewQueue>(getGetEventAccountReviewUrl(eventId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventAccountReviewQueryKey = (eventId?: string,
+    params?: GetEventAccountReviewParams,) => {
+    return [
+    `/api/v2/events/${eventId}/accounts/review`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetEventAccountReviewQueryOptions = <TData = Awaited<ReturnType<typeof getEventAccountReview>>, TError = HTTPValidationError>(eventId: string,
+    params?: GetEventAccountReviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventAccountReviewQueryKey(eventId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventAccountReview>>> = ({ signal }) => getEventAccountReview(eventId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventAccountReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getEventAccountReview>>>
+export type GetEventAccountReviewQueryError = HTTPValidationError
+
+
+export function useGetEventAccountReview<TData = Awaited<ReturnType<typeof getEventAccountReview>>, TError = HTTPValidationError>(
+ eventId: string,
+    params: undefined |  GetEventAccountReviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventAccountReview>>,
+          TError,
+          Awaited<ReturnType<typeof getEventAccountReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventAccountReview<TData = Awaited<ReturnType<typeof getEventAccountReview>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: GetEventAccountReviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventAccountReview>>,
+          TError,
+          Awaited<ReturnType<typeof getEventAccountReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventAccountReview<TData = Awaited<ReturnType<typeof getEventAccountReview>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: GetEventAccountReviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Account Review
+ */
+
+export function useGetEventAccountReview<TData = Awaited<ReturnType<typeof getEventAccountReview>>, TError = HTTPValidationError>(
+ eventId: string,
+    params?: GetEventAccountReviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventAccountReviewQueryOptions(eventId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Send this event's imported rows back to review without importing again. Admin-level only; owners and matches stay and every row gets a history line.
+ * @summary Reopen All Event Accounts
+ */
+export const getReopenAllEventAccountsUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/review/reopen-all`
+}
+
+export const reopenAllEventAccounts = async (eventId: string,
+    eventReviewIn: EventReviewIn, options?: RequestInit): Promise<EventReopenAllDone> => {
+  
+  return apiFetch<EventReopenAllDone>(getReopenAllEventAccountsUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      eventReviewIn,)
+  }
+);}
+
+
+
+
+export const getReopenAllEventAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenAllEventAccounts>>, TError,{eventId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenAllEventAccounts>>, TError,{eventId: string;data: EventReviewIn}, TContext> => {
+
+const mutationKey = ['reopenAllEventAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenAllEventAccounts>>, {eventId: string;data: EventReviewIn}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  reopenAllEventAccounts(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenAllEventAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof reopenAllEventAccounts>>>
+    export type ReopenAllEventAccountsMutationBody = EventReviewIn
+    export type ReopenAllEventAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Reopen All Event Accounts
+ */
+export const useReopenAllEventAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenAllEventAccounts>>, TError,{eventId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reopenAllEventAccounts>>,
+        TError,
+        {eventId: string;data: EventReviewIn},
+        TContext
+      > => {
+
+      const mutationOptions = getReopenAllEventAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Approve Event Account
+ */
+export const getApproveEventAccountUrl = (eventId: string,
+    rowId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/${rowId}/approve`
+}
+
+export const approveEventAccount = async (eventId: string,
+    rowId: string,
+    approveEventAccountBody: ApproveEventAccountBody, options?: RequestInit): Promise<EventReviewDone> => {
+  
+  return apiFetch<EventReviewDone>(getApproveEventAccountUrl(eventId,rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveEventAccountBody,)
+  }
+);}
+
+
+
+
+export const getApproveEventAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveEventAccount>>, TError,{eventId: string;rowId: string;data: ApproveEventAccountBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveEventAccount>>, TError,{eventId: string;rowId: string;data: ApproveEventAccountBody}, TContext> => {
+
+const mutationKey = ['approveEventAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveEventAccount>>, {eventId: string;rowId: string;data: ApproveEventAccountBody}> = (props) => {
+          const {eventId,rowId,data} = props ?? {};
+
+          return  approveEventAccount(eventId,rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveEventAccountMutationResult = NonNullable<Awaited<ReturnType<typeof approveEventAccount>>>
+    export type ApproveEventAccountMutationBody = ApproveEventAccountBody
+    export type ApproveEventAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Event Account
+ */
+export const useApproveEventAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveEventAccount>>, TError,{eventId: string;rowId: string;data: ApproveEventAccountBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveEventAccount>>,
+        TError,
+        {eventId: string;rowId: string;data: ApproveEventAccountBody},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveEventAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Ignore Event Account
+ */
+export const getIgnoreEventAccountUrl = (eventId: string,
+    rowId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/${rowId}/ignore`
+}
+
+export const ignoreEventAccount = async (eventId: string,
+    rowId: string,
+    eventReviewIn: EventReviewIn, options?: RequestInit): Promise<EventReviewDone> => {
+  
+  return apiFetch<EventReviewDone>(getIgnoreEventAccountUrl(eventId,rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      eventReviewIn,)
+  }
+);}
+
+
+
+
+export const getIgnoreEventAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext> => {
+
+const mutationKey = ['ignoreEventAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreEventAccount>>, {eventId: string;rowId: string;data: EventReviewIn}> = (props) => {
+          const {eventId,rowId,data} = props ?? {};
+
+          return  ignoreEventAccount(eventId,rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreEventAccountMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreEventAccount>>>
+    export type IgnoreEventAccountMutationBody = EventReviewIn
+    export type IgnoreEventAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Ignore Event Account
+ */
+export const useIgnoreEventAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreEventAccount>>,
+        TError,
+        {eventId: string;rowId: string;data: EventReviewIn},
+        TContext
+      > => {
+
+      const mutationOptions = getIgnoreEventAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * A person decides which existing account a company on the list is.
  * @summary Match Event Account
  */
@@ -706,6 +1051,204 @@ export const useSetEventAccountOwners = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Reopen Event Account
+ */
+export const getReopenEventAccountUrl = (eventId: string,
+    rowId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/${rowId}/reopen`
+}
+
+export const reopenEventAccount = async (eventId: string,
+    rowId: string,
+    eventReviewIn: EventReviewIn, options?: RequestInit): Promise<EventReviewDone> => {
+  
+  return apiFetch<EventReviewDone>(getReopenEventAccountUrl(eventId,rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      eventReviewIn,)
+  }
+);}
+
+
+
+
+export const getReopenEventAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext> => {
+
+const mutationKey = ['reopenEventAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenEventAccount>>, {eventId: string;rowId: string;data: EventReviewIn}> = (props) => {
+          const {eventId,rowId,data} = props ?? {};
+
+          return  reopenEventAccount(eventId,rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenEventAccountMutationResult = NonNullable<Awaited<ReturnType<typeof reopenEventAccount>>>
+    export type ReopenEventAccountMutationBody = EventReviewIn
+    export type ReopenEventAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Reopen Event Account
+ */
+export const useReopenEventAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenEventAccount>>, TError,{eventId: string;rowId: string;data: EventReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reopenEventAccount>>,
+        TError,
+        {eventId: string;rowId: string;data: EventReviewIn},
+        TContext
+      > => {
+
+      const mutationOptions = getReopenEventAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The real reasons for one company: its group and the rule, the flags the enrol checks use, who would start, and its history.
+ * @summary Get Event Account Review Detail
+ */
+export const getGetEventAccountReviewDetailUrl = (eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/accounts/${rowId}/review/detail?${stringifiedParams}` : `/api/v2/events/${eventId}/accounts/${rowId}/review/detail`
+}
+
+export const getEventAccountReviewDetail = async (eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams, options?: RequestInit): Promise<EventReviewDetail> => {
+  
+  return apiFetch<EventReviewDetail>(getGetEventAccountReviewDetailUrl(eventId,rowId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventAccountReviewDetailQueryKey = (eventId?: string,
+    rowId?: string,
+    params?: GetEventAccountReviewDetailParams,) => {
+    return [
+    `/api/v2/events/${eventId}/accounts/${rowId}/review/detail`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetEventAccountReviewDetailQueryOptions = <TData = Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError = HTTPValidationError>(eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventAccountReviewDetailQueryKey(eventId,rowId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventAccountReviewDetail>>> = ({ signal }) => getEventAccountReviewDetail(eventId,rowId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId && rowId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventAccountReviewDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getEventAccountReviewDetail>>>
+export type GetEventAccountReviewDetailQueryError = HTTPValidationError
+
+
+export function useGetEventAccountReviewDetail<TData = Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError = HTTPValidationError>(
+ eventId: string,
+    rowId: string,
+    params: undefined |  GetEventAccountReviewDetailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventAccountReviewDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getEventAccountReviewDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventAccountReviewDetail<TData = Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError = HTTPValidationError>(
+ eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventAccountReviewDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getEventAccountReviewDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventAccountReviewDetail<TData = Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError = HTTPValidationError>(
+ eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Account Review Detail
+ */
+
+export function useGetEventAccountReviewDetail<TData = Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError = HTTPValidationError>(
+ eventId: string,
+    rowId: string,
+    params?: GetEventAccountReviewDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventAccountReviewDetail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventAccountReviewDetailQueryOptions(eventId,rowId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Event Booth
  */
 export const getGetEventBoothUrl = (eventId: string,) => {

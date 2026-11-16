@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, status
 from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
+from gtm.modules.events import accounts_review_api as review_api
 from gtm.modules.events import accounts_sequence_preview as sequence_preview
 from gtm.modules.events import accounts_sequences as sequences
 from gtm.modules.events import accounts_service as service
@@ -28,6 +29,7 @@ from gtm.platform.errors import Forbidden
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["event accounts"])
+router.include_router(review_api.router)
 CAPABILITY = "manage_event_accounts"
 
 
@@ -80,8 +82,8 @@ async def commit_event_account_import(event_id: uuid.UUID, body: ImportIn, sessi
 async def add_event_accounts_from_sweep(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ImportDone:
     """Put the companies the participation sweep found on the list."""
     _may_edit(actor)
-    added = await service.add_from_sweep(session, event_id, actor.user_id)
-    return ImportDone(import_id=uuid.UUID(int=0), added=added, already_there=0, unmatched=0)
+    added = await service.add_from_sweep(session, event_id, actor.user_id, approved=actor.can("approve_event_accounts"))
+    return ImportDone(import_id=uuid.UUID(int=0), added=added, already_there=0, unmatched=0, sent_to_review=0 if actor.can("approve_event_accounts") else added)
 
 
 @router.put("/{event_id}/accounts/{row_id}/owners", status_code=status.HTTP_204_NO_CONTENT)
