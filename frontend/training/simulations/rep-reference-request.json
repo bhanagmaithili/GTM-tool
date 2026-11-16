@@ -14,18 +14,26 @@
   "duration_min": 1,
   "sandbox": "alias_send_v1",
   "routes": [
-    "/my-day"
+    "/my-day",
+    "/reference-requests"
   ],
-  "summary": "When a colleague asks to name your customer as a reference you get a bell; you approve or decline before anything reaches the customer.",
+  "summary": "When a colleague asks to name your customer as a reference you get a bell that opens the Reference requests page; you approve or decline there before anything reaches the customer.",
   "learned": [
     "Where the reference request bell appears",
+    "That the bell opens the Reference requests page, with approve, decline and your history",
     "That nothing reaches the customer until you approve"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/my-day",
-      "text": "When a colleague wants to name one of your customers as a reference for a prospect, a bell tells you who asked and why. Approve or decline it: nothing reaches the customer until you approve, and an approved request starts the 90-day cool-down for that customer.",
+      "text": "When a colleague wants to name one of your customers as a reference for a prospect, a bell tells you who asked. Opening it takes you to the Reference requests page.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/reference-requests",
+      "text": "Here are the requests waiting for you, with who asked and what for. Approve or decline: nothing reaches the customer until you approve, and an approved request starts the 90-day cool-down for that customer. Answered requests stay below as your history.",
       "action": "next"
     }
   ]

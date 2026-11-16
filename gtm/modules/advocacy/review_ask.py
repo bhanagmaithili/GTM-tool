@@ -123,6 +123,7 @@ async def may_ask(session: AsyncSession, account_id: uuid.UUID, today: date | No
     """THE check for a review ask, used by the monthly list, by the draft and again at send: the account exists and has an active owner, the review permission is granted, unexpired and not withdrawn,
     and the customer is outside the cool-down. Returns the reason in plain words, or None."""
     today = today or permissions.today()
+    # TODO(Rakesh): open-deal / escalation hold. Should a customer with an open deal or an open escalation be skipped for a review ask? No behaviour yet: this is the one place to add it.
     row = (await session.execute(select(companies.c.assigned_to_id).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
     if row is None:
         return "That customer doesn't exist."
