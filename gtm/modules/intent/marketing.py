@@ -190,5 +190,5 @@ def view(row: IntentSignalRecord) -> dict[str, Any]:
     return {
         "id": row.id, "event_id": row.signal_key, "type": row.type, "domain": row.domain, "company": row.company_name, "person": row.person, "strength": row.strength, "detail": row.detail, "date": row.date,
         "url": row.source_url, "source": info.get("source"), "campaign": info.get("campaign"), "asset": info.get("asset"), "utm": info.get("utm"), "landing_page_url": info.get("landing_page_url"), "lead_id": info.get("lead_id"), "workspace": info.get("workspace"),
-        "matched": row.triage is None, "created_at": row.created_at,
+        "matched": row.triage is None, "created_at": row.created_at, "acted_on_at": row.acted_on_at,
     }  # fmt: skip

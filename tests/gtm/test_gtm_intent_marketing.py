@@ -105,3 +105,30 @@ async def test_newsletter_reply_csv_keeps_each_row_once_on_the_account(api, db_s
     row = await db_session.scalar(select(IntentSignalRecord))
     assert (row.type, row.company_id, row.triage, row.domain) == ("newsletter_reply", account, None, "acme.com") and row.contact_id is not None
     assert (await api.post(url, files={"file": ("r.csv", csv_text, "text/csv")}, headers=bearer(token_for(await make_user(db_session, role="rep"), "rep")))).status_code == 403
+
+
+async def test_reply_makes_a_task_acted_on_closes_it_and_counts(api, db_session):
+    from gtm.modules.tasks.repo import tasks
+    from tests.gtm.factories import make_account, make_prospect
+
+    boss = await make_user(db_session, role="admin")
+    admin = token_for(boss, "admin")
+    owner = await make_user(db_session, role="admin")
+    account = await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=owner)
+    await make_prospect(db_session, account, email="pat@acme.com")
+    await db_session.commit()
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    body = "email,reply,date\npat@acme.com,Interested,2026-11-14\n"
+    sent = (await api.post(f"{URL}/upload", files={"file": ("r.csv", body, "text/csv")}, headers=bearer(admin))).json()
+    assert (sent["stored"], sent["tasks"]) == (1, 1)
+    assert (await api.post(f"{URL}/upload", files={"file": ("r.csv", body, "text/csv")}, headers=bearer(admin))).json()["tasks"] == 0
+    task = (await db_session.execute(select(tasks).where(tasks.c.source == "marketing_signal"))).one()
+    assert (task.workspace, task.status, task.assigned_to_id, task.entity_id) == ("marketing", "open", owner, account)
+    signal = await db_session.scalar(select(IntentSignalRecord))
+    acted = await api.post(f"{URL}/{signal.id}/acted", headers=bearer(admin))
+    assert acted.status_code == 200 and acted.json()["changed"] is True
+    assert (await api.post(f"{URL}/{signal.id}/acted", headers=bearer(admin))).json()["changed"] is False
+    db_session.expire_all()
+    assert (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "marketing_signal"))).scalar_one() == "completed"
+    stats = (await api.get(f"{URL}/stats", headers=bearer(admin))).json()
+    assert (stats["signals"], stats["acted_on"], stats["acted_within_2_days"], stats["led_to_meeting"]) == (1, 1, 1, 0)

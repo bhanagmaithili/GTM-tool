@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,7 +19,8 @@ from sqlalchemy import String, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.intent import marketing
+from gtm.modules.intent import marketing, reply_tasks
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.intent.marketing import Company, MarketingEvent, Person
 from gtm.platform.account_check import is_work_domain
 from gtm.platform.domains import domain_of
@@ -42,6 +44,7 @@ class RowNote(BaseModel):
 class ReplyUploadResult(BaseModel):
     rows: int
     stored: int = 0
+    tasks: int = Field(0, description="Tasks made on My day, one per kept reply.")
     duplicates: int = 0
     no_account: int = Field(0, description="A work address that matched no company, or a free-mail one that matched no contact: not kept.")
     bad: int = 0
@@ -85,7 +88,7 @@ async def _account(session: AsyncSession, email: str) -> dict[str, Any] | None:
     return None
 
 
-async def upload(session: AsyncSession, content: bytes, now: datetime, *, dry_run: bool = False) -> ReplyUploadResult:
+async def upload(session: AsyncSession, content: bytes, now: datetime, *, uploader_id: uuid.UUID | None = None, dry_run: bool = False) -> ReplyUploadResult:
     """Keep each row once. The caller commits (and rolls back a dry run)."""
     rows = read_rows(content)
     result = ReplyUploadResult(rows=len(rows), dry_run=dry_run)
@@ -123,5 +126,9 @@ async def upload(session: AsyncSession, content: bytes, now: datetime, *, dry_ru
             refuse(number, "This row could not be kept.")
         else:
             result.stored += one.stored
+            if one.stored:
+                saved = await session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == event.event_id, IntentSignalRecord.source == "marketing"))
+                if saved is not None and await reply_tasks.add_task(session, saved, uploader_id, now):
+                    result.tasks += 1
             result.duplicates += one.duplicates
     return result
