@@ -285,7 +285,7 @@ async def test_with_the_switch_on_the_ask_and_each_later_write_queue_one_email_p
     first = await sends(db_session)
     assert sorted(r.recipients[0] for r in first) == ["raghav@beacon.test", "rakesh@beacon.test", "satish@beacon.test"] and all(len(r.recipients) == 1 and r.channel == "email" and r.status == "pending" and not r.is_test for r in first)
     mail = first[0]
-    assert mail.subject == "Approval needed: Example Summit, 33,500 USD"
+    assert mail.subject == f"Approval needed: Example Summit, 33,500 USD [Approval #{row['id'][:8]}]" and f"Reference: [Approval #{row['id'][:8]}]" in mail.body
     page = f"/approvals/{row['id']}"
     assert page in mail.body and page in mail.html and "Open the request" in mail.html
     for words in ("Mia asked for approval", "Sponsorship package", "33,500 USD", "Example Organiser", "Quote attached", "Example Summit, 1 Dec 2026"):
@@ -301,7 +301,7 @@ async def test_with_the_switch_on_the_ask_and_each_later_write_queue_one_email_p
     before = len(await sends(db_session))
     assert (await full.post(f"{BASE}/{row['id']}/notes", json={"text": "Which vendor invoice is this?"}, headers=rakesh_token)).status_code == 200
     later = (await sends(db_session))[before:]
-    assert sorted(r.recipients[0] for r in later) == ["raghav@beacon.test", "satish@beacon.test"] and later[0].subject == "Update on Example Summit, 33,500 USD"
+    assert sorted(r.recipients[0] for r in later) == ["raghav@beacon.test", "satish@beacon.test"] and later[0].subject.startswith("Update on Example Summit, 33,500 USD [Approval #")
     assert "Rakesh added a note." in later[0].body and "Which vendor invoice is this?" in later[0].body and "Still needed: Satish, Rakesh" in later[0].body
     # Document, comment and change each queue again; a decision does not.
     for call in (("post", f"{BASE}/{row['id']}/documents", {"filename": "Ins.pdf", "url": "https://d.test/i", "kind": "insurance"}, mine), ("post", f"/api/v2/events/approvals/{row['id']}/comment", {"text": "ok"}, mine), ("patch", f"{BASE}/{row['id']}", {"amount_cents": 3_000_000}, mine)):

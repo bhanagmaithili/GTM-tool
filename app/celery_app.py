@@ -33,6 +33,7 @@ celery_app = Celery(
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
         "app.tasks.notifications",
+        "app.tasks.event_approval_replies",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -302,6 +303,12 @@ celery_app.conf.update(
         "notifications-tick": {
             "task": "app.tasks.notifications.notifications_tick",
             "schedule": 60,
+        },
+        # Event approval requests: emailed replies become notes. OFF: the task ends at once unless both approval_email_enabled and
+        # approval_email_reply_capture_enabled are on (event settings).
+        "capture-approval-replies": {
+            "task": "app.tasks.event_approval_replies.capture_approval_replies",
+            "schedule": 300,
         },
     },
 )

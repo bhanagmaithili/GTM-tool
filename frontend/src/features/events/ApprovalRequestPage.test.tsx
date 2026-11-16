@@ -79,6 +79,24 @@ describe("Approval request page", () => {
     expect(items[3]).toHaveTextContent("Approval needed: Example Summit, 33,500 USD");
   });
 
+  it("shows an emailed reply as a note by email, with the not-a-decision hint, and no answer buttons change", () => {
+    state.data = request({
+      history: [
+        { id: "h1", kind: "ask", text: "Sponsorship package", by: { id: "u1", name: "Abhinav" }, at: "2026-11-10T10:00:00Z" },
+        { id: "h2", kind: "email_reply", text: "Approved, go ahead", hint: "This reply is not a decision. Approve or reject in the CRM.", by: { id: "u2", name: "Satish" }, at: "2026-11-11T09:00:00Z" },
+        { id: "h3", kind: "email_reply", text: "Looks fine", hint: null, by: { id: "u3", name: "Raghav" }, at: "2026-11-11T10:00:00Z" },
+      ],
+    });
+    open();
+    const items = screen.getAllByRole("listitem").filter((item) => item.closest("ol"));
+    expect(items[1]).toHaveTextContent("Note by email from Satish");
+    expect(items[1]).toHaveTextContent("Approved, go ahead");
+    expect(items[1]).toHaveTextContent("This reply is not a decision. Approve or reject in the CRM.");
+    expect(items[2]).toHaveTextContent("Note by email from Raghav");
+    expect(items[2]).not.toHaveTextContent("not a decision");
+    expect(state.decide).not.toHaveBeenCalled();
+  });
+
   it("adds a note without answering", async () => {
     open();
     const button = screen.getByRole("button", { name: "Post note" });

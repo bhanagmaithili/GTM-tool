@@ -152,6 +152,7 @@ class EventConfig(BaseModel):
     # Emailing approvers about a request: one switch (off) and who is copied.
     approval_email_enabled: bool = False
     approval_email_cc: list[uuid.UUID] = []
+    approval_email_reply_capture_enabled: bool = False
 
 
 class EventConfigChange(BaseModel):
@@ -160,6 +161,7 @@ class EventConfigChange(BaseModel):
     tasks_enabled: bool | None = None
     approval_email_enabled: bool | None = None
     approval_email_cc: list[uuid.UUID] | None = None
+    approval_email_reply_capture_enabled: bool | None = None
 
 
 class StatusMove(BaseModel):

@@ -39,7 +39,7 @@ async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> Even
 
 
 def _config_view(stored: dict) -> EventConfig:
-    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"], approval_email_enabled=bool(stored["approval_email_enabled"]), approval_email_cc=[uuid.UUID(str(u)) for u in stored["approval_email_cc"]])
+    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"], approval_email_enabled=bool(stored["approval_email_enabled"]), approval_email_cc=[uuid.UUID(str(u)) for u in stored["approval_email_cc"]], approval_email_reply_capture_enabled=bool(stored["approval_email_reply_capture_enabled"]))
 
 
 @router.get("/config", response_model=EventConfig)
@@ -53,7 +53,7 @@ async def save_event_config(body: EventConfigChange, session: DbSession, actor: 
     if not actor.can("manage_sourcing"):
         raise Forbidden("Setting up events isn't part of your role.")
     chain = {kind: [step.model_dump(exclude_none=True) for step in steps] for kind, steps in body.approval_chain.items()} if body.approval_chain is not None else None
-    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc))
+    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc, approval_email_reply_capture_enabled=body.approval_email_reply_capture_enabled))
 
 
 @router.put("/members/{user_id}/function", status_code=status.HTTP_204_NO_CONTENT)

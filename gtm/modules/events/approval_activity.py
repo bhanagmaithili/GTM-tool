@@ -12,9 +12,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import vocabulary as v
+from gtm.modules.events.approval_reply_text import DECISION_HINT, looks_like_decision
 from gtm.modules.events.approval_schemas import HistoryItem
 from gtm.modules.events.models import EventApprovalActivityRecord, EventApprovalDecisionRecord, EventApprovalRecord
 from gtm.platform.schemas import PersonRef
+
+
+def _hint(line: EventApprovalActivityRecord) -> str | None:
+    """An emailed reply that starts like an answer says plainly that it is not one."""
+    return DECISION_HINT if line.kind == "email_reply" and looks_like_decision(line.text or "") else None
 
 
 async def record(session: AsyncSession, row: EventApprovalRecord, kind: str, text: str | None, by_id: uuid.UUID | None, now: datetime, ref: dict[str, Any] | None = None) -> EventApprovalActivityRecord:
@@ -35,7 +41,7 @@ async def history(session: AsyncSession, row: EventApprovalRecord, names: dict[u
         return PersonRef(id=user_id, name=names.get(user_id, "Someone")) if user_id else None
 
     # A "reset" line (the amount or currency changed after a yes) is shown as a change line; the answers it set aside stay in the list below.
-    items = [HistoryItem(id=a.id, kind="change" if a.kind == "reset" else a.kind, text=a.text, by=person(a.by_id), at=a.at) for a in lines]  # type: ignore[arg-type]
+    items = [HistoryItem(id=a.id, kind="change" if a.kind == "reset" else a.kind, text=a.text, by=person(a.by_id), at=a.at, hint=_hint(a)) for a in lines]  # type: ignore[arg-type]
     if not any(i.kind == "ask" for i in items):
         items.append(HistoryItem(id=row.id, kind="ask", text=row.description, by=person(row.requested_by_id), at=row.created_at))
     for d in answers:

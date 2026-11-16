@@ -43,6 +43,7 @@ export function EventApprovalsCard() {
   const { data: team } = useListTeamMembers();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingReplies, setConfirmingReplies] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -87,6 +88,17 @@ export function EventApprovalsCard() {
     if (!steps(kind).some((existing) => stepKey(existing) === value)) setSteps(kind, [...steps(kind), step]);
   };
   const emailOn = config.approval_email_enabled ?? false;
+  const repliesOn = config.approval_email_reply_capture_enabled ?? false;
+  const NEEDS_EMAIL = "Needs the email switch above to be ON first.";
+  const askReplies = () => {
+    if (!emailOn) {
+      setError(NEEDS_EMAIL);
+      toast.error(NEEDS_EMAIL);
+      return;
+    }
+    setError(null);
+    setConfirmingReplies(true);
+  };
   const modeOf = (kind: string): string => draft.mode[kind] ?? "sequence";
   const summary = (kind: string) => {
     const count = steps(kind).length;
@@ -114,6 +126,17 @@ export function EventApprovalsCard() {
               {emailOn ? "Emails are ON" : "Emails are OFF"}
             </span>
           </div>
+          <p className="mt-1.5 text-xs text-fg-muted">This switch saves by itself, right away. It is not part of the Save below.</p>
+        </SettingRow>
+        <SettingRow label="Add replies to approval emails as notes" description={repliesOn ? "On: a reply to an approval email from an approver, the person who asked or someone copied is added to the request as a note. A reply never approves or rejects anything." : "Off: replies to approval emails are not read. A reply never approves or rejects anything."} stacked>
+          <div className="flex items-center gap-3" data-tour="event-settings-replies">
+            <Switch checked={repliesOn} disabled={busy} label={repliesOn ? "Replies as notes on" : "Replies as notes off"} onChange={(next) => (next ? askReplies() : void persist({ approval_email_reply_capture_enabled: false }, () => undefined, "Replies are no longer added as notes."))} />
+            <span data-testid="replies-state" className={repliesOn ? "text-sm font-semibold text-accent" : "text-sm font-medium text-fg-muted"}>
+              {repliesOn ? "Replies are ON" : "Replies are OFF"}
+            </span>
+          </div>
+          {emailOn ? null : <p data-testid="replies-needs-email" className="mt-1.5 text-xs text-fg-muted">{NEEDS_EMAIL}</p>}
+          <p className="mt-1.5 text-xs text-fg-muted">An admin must reconnect the sending mailbox with read access for replies to be captured.</p>
           <p className="mt-1.5 text-xs text-fg-muted">This switch saves by itself, right away. It is not part of the Save below.</p>
         </SettingRow>
         <SettingRow label="Copied on approval emails" description="Teammates who get a copy of every approval email. Only used when emails are on." stacked>
@@ -219,6 +242,23 @@ export function EventApprovalsCard() {
         <div className="flex flex-col gap-2 text-sm break-words text-fg-muted">
           <p>Each new request, note and answer will then email the approvers, and anyone copied, a link back to the request.</p>
           <p>Approving is always done in the CRM, never from the email. You can turn this off again here at any time.</p>
+        </div>
+      </Dialog>
+      <Dialog
+        open={confirmingReplies}
+        onOpenChange={setConfirmingReplies}
+        title="Add email replies to requests?"
+        description="The CRM will start reading replies to approval emails in the mailbox they are sent from, and add each one to its request as a note: continue?"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmingReplies(false)}>Cancel</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void persist({ approval_email_reply_capture_enabled: true }, () => setConfirmingReplies(false), "Replies are now added as notes.")}>Yes, add replies as notes</Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2 text-sm break-words text-fg-muted">
+          <p>A reply never approves or rejects anything; that is only done on the request page.</p>
+          <p>An admin must reconnect the sending mailbox with read access for replies to be captured. You can turn this off again here at any time.</p>
         </div>
       </Dialog>
     </>
