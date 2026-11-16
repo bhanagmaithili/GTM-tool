@@ -1,7 +1,7 @@
 """Approved facts: a fact may be about any account, or about a customer that is only a typed name.
 
-Revision ID: 740
-Revises: 721
+Revision ID: 723
+Revises: 722
 Create Date: 2026-11-17
 
 account_id becomes nullable and customer_name is added (a fact has one or the other). Existing facts keep their account and stay valid.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "740"
-down_revision = "721"
+revision = "723"
+down_revision = "722"
 branch_labels = None
 depends_on = None
 

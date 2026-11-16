@@ -1,7 +1,7 @@
 """Approved facts: the ID a statement has in the list it was imported from (an import never overwrites a fact that has it).
 
-Revision ID: 742
-Revises: 741
+Revision ID: 725
+Revises: 724
 Create Date: 2026-11-17
 
 The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "742"
-down_revision = "741"
+revision = "725"
+down_revision = "724"
 branch_labels = None
 depends_on = None
 

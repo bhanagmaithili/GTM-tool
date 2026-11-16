@@ -1,7 +1,7 @@
 """Approved facts: a Named / Anonymised flag (an anonymised fact never prints the customer's name).
 
-Revision ID: 741
-Revises: 740
+Revision ID: 724
+Revises: 723
 Create Date: 2026-11-17
 
 Existing facts stay Named. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Existing facts stay Named. The number is a placeholder until Build renumbers it 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "741"
-down_revision = "740"
+revision = "724"
+down_revision = "723"
 branch_labels = None
 depends_on = None
 

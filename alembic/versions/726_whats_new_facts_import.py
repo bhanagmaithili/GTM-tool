@@ -1,7 +1,7 @@
 """What's new: approved facts take any customer, can be anonymised, and can be imported from a CSV.
 
-Revision ID: 743
-Revises: 742
+Revision ID: 726
+Revises: 725
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "743"
-down_revision = "742"
+revision = "726"
+down_revision = "725"
 branch_labels = None
 depends_on = None
 
