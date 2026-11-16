@@ -49,6 +49,7 @@ import type {
   ListContentPiecesParams,
   ListContentSequencesParams,
   MarkPosted,
+  MeasureCard,
   Say
 } from '.././model';
 
@@ -1045,6 +1046,107 @@ export const useMarkContentPiecePosted = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What a posted piece has earned so far, from the numbers Marketing uploaded for its asset. 'No data yet' where nothing was uploaded; never a zero for missing data, never a verdict.
+ * @summary Get Content Piece Measure
+ */
+export const getGetContentPieceMeasureUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/measure`
+}
+
+export const getContentPieceMeasure = async (pieceId: string, options?: RequestInit): Promise<MeasureCard> => {
+  
+  return apiFetch<MeasureCard>(getGetContentPieceMeasureUrl(pieceId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentPieceMeasureQueryKey = (pieceId?: string,) => {
+    return [
+    `/api/v2/content-pieces/${pieceId}/measure`
+    ] as const;
+    }
+
+    
+export const getGetContentPieceMeasureQueryOptions = <TData = Awaited<ReturnType<typeof getContentPieceMeasure>>, TError = HTTPValidationError>(pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentPieceMeasureQueryKey(pieceId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentPieceMeasure>>> = ({ signal }) => getContentPieceMeasure(pieceId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(pieceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentPieceMeasureQueryResult = NonNullable<Awaited<ReturnType<typeof getContentPieceMeasure>>>
+export type GetContentPieceMeasureQueryError = HTTPValidationError
+
+
+export function useGetContentPieceMeasure<TData = Awaited<ReturnType<typeof getContentPieceMeasure>>, TError = HTTPValidationError>(
+ pieceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentPieceMeasure>>,
+          TError,
+          Awaited<ReturnType<typeof getContentPieceMeasure>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentPieceMeasure<TData = Awaited<ReturnType<typeof getContentPieceMeasure>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentPieceMeasure>>,
+          TError,
+          Awaited<ReturnType<typeof getContentPieceMeasure>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentPieceMeasure<TData = Awaited<ReturnType<typeof getContentPieceMeasure>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Piece Measure
+ */
+
+export function useGetContentPieceMeasure<TData = Awaited<ReturnType<typeof getContentPieceMeasure>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceMeasure>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentPieceMeasureQueryOptions(pieceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The approver sends it back to its author, with what to change.
  * @summary Send Back Content Piece
  */

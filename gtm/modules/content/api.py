@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query
 
 from gtm.modules.content import chains, links, posting, service
 from gtm.modules.content_sequences import agent as content_agent
+from gtm.modules.content_sequences import measure_api
 from gtm.modules.content.models import ContentPieceRecord as Record
 from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
@@ -16,6 +17,7 @@ from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
 router.include_router(posting.router)  # R2: first, so /settings is not read as a piece id
+router.include_router(measure_api.router)  # S3: /{piece_id}/measure
 
 
 @router.get("", response_model=list[ContentPiece])

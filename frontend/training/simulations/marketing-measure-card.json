@@ -1,0 +1,30 @@
+{
+  "id": "marketing-measure-card",
+  "title": "See what a posted piece earned",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.48-mktmeasure",
+  "version": "v5.48-mktmeasure",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Open a posted piece to see its Measure card: the numbers uploaded for it, and the site totals beside them.",
+  "learned": [
+    "Where a posted piece's numbers show, and what 'No data yet' means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open a piece that has been posted. The Measure card shows the numbers uploaded for its asset since the week it was posted, and the site totals beside them for context. A number nobody uploaded says No data yet, never zero. The card only reads: nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}
