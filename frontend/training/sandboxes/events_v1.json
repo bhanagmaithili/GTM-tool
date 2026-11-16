@@ -298,6 +298,40 @@
           "bucket": "due",
           "history": [],
           "owner_function": "finance"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000602",
+          "stage": "Quoted",
+          "group": "Booth",
+          "label": "Send the booth artwork to the printer before the print deadline",
+          "status": "pending",
+          "required": true,
+          "owner": null,
+          "due_date": "2026-11-10",
+          "organiser_deadline": null,
+          "overdue": true,
+          "owner_kind": "marketing",
+          "template_key": null,
+          "bucket": "overdue",
+          "history": [],
+          "owner_function": "marketing"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000603",
+          "stage": "Proposed",
+          "group": "Planning",
+          "label": "Confirm who from the team is travelling",
+          "status": "done",
+          "required": false,
+          "owner": null,
+          "due_date": "2026-11-05",
+          "organiser_deadline": null,
+          "overdue": false,
+          "owner_kind": "marketing",
+          "template_key": null,
+          "bucket": "done",
+          "history": [],
+          "owner_function": "marketing"
         }
       ],
       "tabs": [
