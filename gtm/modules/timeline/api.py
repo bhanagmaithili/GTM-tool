@@ -60,8 +60,9 @@ _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
     column("scheduled_at"), column("created_at"), column("status", String), column("meeting_type", String),
     column("ai_summary", Text), column("owner_user_id", UUID), column("synced_by_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
-    column("external_source", String), column("is_internal"), column("manually_linked", Boolean), column("workspace", String),
+    column("external_source", String), column("is_internal"), column("manually_linked", Boolean), column("workspace", String), column("event_id", UUID),
 )  # fmt: skip
+_events = table("events", column("id", UUID), column("name", String))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
@@ -254,6 +255,9 @@ async def _page(session, acts: Select | list[Select], meets: Select | None, curs
         rows = [row for row in (await session.execute(meets)).all() if recordings.outside_companies(row, internal) < 3
                 and (account is None or account.meeting_belongs(row.attendees, row.manually_linked))]  # fmt: skip
         twins = recordings.pair(rows, internal)
+        # A meeting made at an event says which one (the booth schedule's meetings), so the account's timeline shows where it came from.
+        event_ids = {row.event_id for row in rows if row.event_id}
+        event_names = dict((await session.execute(select(_events.c.id, _events.c.name).where(_events.c.id.in_(event_ids)))).tuples().all()) if event_ids else {}
         by_id = {row.id: row for row in rows}
         for row in rows:
             if recordings.is_recording(row) and row.id in twins:
@@ -270,7 +274,8 @@ async def _page(session, acts: Select | list[Select], meets: Select | None, curs
                 prospect=None,
                 deal=None,
                 details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type,
-                                            "recorded": recorded is not None or recordings.is_recording(row) or None}.items() if v},
+                                            "recorded": recorded is not None or recordings.is_recording(row) or None,
+                                            "event_id": str(row.event_id) if row.event_id else None, "event_name": event_names.get(row.event_id)}.items() if v},
                 account=_account_ref(row),
             )))  # fmt: skip
 

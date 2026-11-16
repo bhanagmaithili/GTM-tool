@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/shared/api/http";
+
 import { SequenceStartDialog } from "./SequenceStartDialog";
 
 const api = vi.hoisted(() => ({ preview: vi.fn(), previewMine: vi.fn(), start: vi.fn(), startMine: vi.fn() }));
@@ -88,5 +90,45 @@ describe("starting a sequence from the event page", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "s1" } });
     await screen.findByText("1 people at 1 accounts: 0 will start, 1 left out.");
     expect(screen.getByRole("button", { name: "Confirm: start 0" })).toBeDisabled();
+  });
+
+  it("shows an active-deal account as a personal invite task for the deal owner, and Confirm makes it", async () => {
+    api.preview.mockResolvedValue({
+      ...preview,
+      counts: { people: 0, will_start: 0, left_out: 0, accounts: 1, invites: 1 },
+      people: [],
+      invites: [{ account_id: "a9", account_name: "Deal Co", owner: { id: "u1", name: "Ada" }, task_made: true }],
+    });
+    api.start.mockResolvedValue({ enrolled: 0, queued: 0, left_out: [], invites: [{ account_id: "a9", account_name: "Deal Co", owner: { id: "u1", name: "Ada" }, task_made: true }] });
+    show();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "s1" } });
+    expect(await screen.findByText("Personal invite tasks (1)")).toBeInTheDocument();
+    expect(screen.getByText("Deal Co")).toBeInTheDocument();
+    expect(screen.getByText("Personal invite task for Ada")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm: start 0 and make 1 invite task" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalled());
+  });
+
+  it("says an invite task was already made", async () => {
+    api.preview.mockResolvedValue({ ...preview, counts: { people: 0, will_start: 0, left_out: 0, accounts: 1, invites: 1 }, people: [], invites: [{ account_id: "a9", account_name: "Deal Co", owner: { id: "u1", name: "Ada" }, task_made: false }] });
+    show();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "s1" } });
+    expect(await screen.findByText("Personal invite task for Ada (already made)")).toBeInTheDocument();
+  });
+
+  it("shows the server's refusal inside the dialog when Start is refused", async () => {
+    api.start.mockRejectedValue(new ApiError(422, "Unprocessable", "This sequence sends on its own, so nobody new can join it."));
+    show();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "s1" } });
+    await screen.findByText(/will start/);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm: start 2" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This sequence sends on its own, so nobody new can join it.");
+  });
+
+  it("shows the refusal inside the dialog when the check is refused", async () => {
+    api.preview.mockRejectedValue(new ApiError(422, "Unprocessable", "Publish the sequence (and set it live) before adding people."));
+    show();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "s1" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Publish the sequence");
   });
 });

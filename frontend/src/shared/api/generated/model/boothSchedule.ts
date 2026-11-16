@@ -10,6 +10,8 @@ export interface BoothSchedule {
   can_edit: boolean;
   event_id: string;
   items: BoothSlot[];
+  /** Meetings tagged to this event (the booth's own, by event), however they were booked. Read only. */
+  meetings?: number;
   open_slots: number;
   unconfirmed: number;
   unconfirmed_days: number;

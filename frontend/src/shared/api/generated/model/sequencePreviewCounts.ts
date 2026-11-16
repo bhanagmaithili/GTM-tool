@@ -7,6 +7,8 @@
 
 export interface SequencePreviewCounts {
   accounts: number;
+  /** Active-deal accounts that would get a personal-invite task instead of enrolment. */
+  invites?: number;
   left_out: number;
   people: number;
   will_start: number;

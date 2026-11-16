@@ -1,0 +1,54 @@
+{
+  "id": "events-invite-tasks",
+  "title": "Personal invite tasks for accounts with a deal",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-invite-tasks"
+  ],
+  "release": "v5.57-evinvite",
+  "version": "v5.57-evinvite",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "When you start a sequence from an event, accounts with an active deal are not put in it. The deal's owner gets a personal-invite task instead, and you see that before you confirm. If the server refuses a Start, the reason shows inside the dialog. Nothing is sent.",
+  "learned": [
+    "Why an account with a deal is not in the sequence",
+    "Who gets the personal-invite task",
+    "Reading a refusal inside the Start dialog"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-group-active_deal",
+      "text": "Pick the Active deal group.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "event-start-sequence",
+      "text": "Choose Start sequence for that group.",
+      "action": "click"
+    },
+    {
+      "id": "s4",
+      "target": "event-start-dialog",
+      "text": "Pick a reviewed sequence. Before anything starts you see who would start and who is left out. Accounts with an active deal are listed on their own as Personal invite tasks, each naming the deal owner who gets the task, and a task already made is marked. Nothing starts until you press Confirm, and nothing is sent. If the server refuses the Start, the reason shows here in the dialog.",
+      "action": "next"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { getListEventAccountsQueryKey, previewEventSequence, previewMyEventSequence, startEventSequence, startMyEventSequence } from "@/shared/api/generated/event-accounts/event-accounts";
-import type { SequencePreview, SequencePreviewPerson } from "@/shared/api/generated/model";
+import type { SequenceInvite, SequencePreview, SequencePreviewPerson } from "@/shared/api/generated/model";
 import { useListSequences } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
@@ -26,6 +26,27 @@ function PersonRow({ person, showReason }: { person: SequencePreviewPerson; show
       ))}
       {showReason ? <span className="w-full text-xs text-fg-muted">{person.reason}</span> : null}
     </li>
+  );
+}
+
+/** Accounts with an active deal: no enrolment, the deal owner gets a personal-invite task. */
+function InviteList({ invites }: { invites: SequenceInvite[] }) {
+  if (!invites.length) return null;
+  return (
+    <section className="flex flex-col gap-1" data-tour="event-start-invites">
+      <h3 className="text-sm font-medium text-fg">Personal invite tasks ({invites.length})</h3>
+      <ul className="divide-y divide-line rounded-md border border-line">
+        {invites.map((invite) => (
+          <li key={invite.account_id} className="flex flex-col gap-0.5 px-3 py-1.5 text-sm">
+            <span className="font-medium break-words text-fg">{invite.account_name}</span>
+            <span className="text-xs break-words text-fg-muted">
+              Personal invite task for {invite.owner.name}
+              {invite.task_made === false ? " (already made)" : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -61,32 +82,40 @@ export function SequenceStartDialog({ eventId, group, accountId, open, onClose }
   const [preview, setPreview] = useState<SequencePreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState("");
   const offered = (sequences ?? []).filter((sequence) => sequence.reviewed && !sequence.closed_to_new);
   const body = (id: string) => (accountId ? { sequence_id: id, group, account_ids: [accountId] } : { sequence_id: id, group });
   const choose = async (id: string) => {
     setSequenceId(id);
     setKeptName(offered.find((sequence) => sequence.id === id)?.name ?? "");
     setPreview(null);
+    setRefusal("");
     if (!id) return;
     setChecking(true);
     try {
       const result = accountId ? await previewMyEventSequence(eventId, body(id)) : await previewEventSequence(eventId, body(id));
       setPreview(result);
     } catch (error) {
-      toast.error(isApiError(error) ? error.message : "Couldn't check who would start");
+      const message = isApiError(error) ? error.message : "Couldn't check who would start";
+      setRefusal(message);
+      toast.error(message);
     } finally {
       setChecking(false);
     }
   };
   const start = async () => {
     setBusy(true);
+    setRefusal("");
     try {
       const result = accountId ? await startMyEventSequence(eventId, body(sequenceId)) : await startEventSequence(eventId, body(sequenceId));
       await queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
-      toast.success(`${result.enrolled + result.queued} people started, ${result.left_out.length} left out`);
+      const invited = (result.invites ?? []).filter((invite) => invite.task_made !== false).length;
+      toast.success(`${result.enrolled + result.queued} people started, ${result.left_out.length} left out${invited ? `, ${invited} personal invite task${invited === 1 ? "" : "s"} made` : ""}`);
       onClose();
     } catch (error) {
-      toast.error(isApiError(error) ? error.message : "Couldn't start the sequence");
+      const message = isApiError(error) ? error.message : "Couldn't start the sequence";
+      setRefusal(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -97,6 +126,7 @@ export function SequenceStartDialog({ eventId, group, accountId, open, onClose }
   const flagged = starting.filter((person) => (person.flags ?? []).length > 0);
   const plain = starting.filter((person) => (person.flags ?? []).length === 0);
   const left = people.filter((person) => person.status === "left_out");
+  const invites = preview?.invites ?? [];
   return (
     <Dialog
       open={open}
@@ -108,8 +138,8 @@ export function SequenceStartDialog({ eventId, group, accountId, open, onClose }
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || checking || !preview || preview.counts.will_start === 0} onClick={start} data-tour="event-start-confirm">
-            {busy ? "Starting…" : preview ? `Confirm: start ${preview.counts.will_start}` : "Confirm"}
+          <Button variant="primary" disabled={busy || checking || !preview || preview.counts.will_start + (preview.counts.invites ?? 0) === 0} onClick={start} data-tour="event-start-confirm">
+            {busy ? "Starting…" : preview ? `Confirm: start ${preview.counts.will_start}${invites.length ? ` and make ${invites.length} invite task${invites.length === 1 ? "" : "s"}` : ""}` : "Confirm"}
           </Button>
         </>
       }
@@ -128,11 +158,17 @@ export function SequenceStartDialog({ eventId, group, accountId, open, onClose }
         </Field>
         {sequenceId ? <p className="-mt-2 text-sm break-words text-fg" data-tour="event-start-chosen">{chosen?.name ?? keptName}</p> : null}
         {checking ? <p className="text-sm text-fg-muted">Checking who would start…</p> : null}
+        {refusal ? (
+          <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm break-words text-fg" data-tour="event-start-refusal">
+            {refusal}
+          </p>
+        ) : null}
         {preview ? (
           <div className="flex flex-col gap-3" data-tour="event-start-preview">
             <p className="text-sm text-fg" data-tour="event-start-counts">
-              {preview.counts.people} people at {preview.counts.accounts} accounts: {preview.counts.will_start} will start, {preview.counts.left_out} left out.
+              {preview.counts.people} people at {preview.counts.accounts} accounts: {preview.counts.will_start} will start, {preview.counts.left_out} left out.{invites.length ? ` ${invites.length} account${invites.length === 1 ? "" : "s"} with an active deal get${invites.length === 1 ? "s" : ""} a personal invite task instead.` : ""}
             </p>
+            <InviteList invites={invites} />
             <PersonList title="Check these: customers, CEOs, below Director" people={flagged} tourId="event-start-flagged" />
             <PersonList title="Will start" people={plain} startOpen={plain.length <= 10} />
             <PersonList title="Left out" people={left} showReason tourId="event-start-left-out" />

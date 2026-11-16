@@ -3983,6 +3983,7 @@ export * from './sequenceDetailDescription';
 export * from './sequenceDetailDraftSteps';
 export * from './sequenceDetailOwner';
 export * from './sequenceDetailVersion';
+export * from './sequenceInvite';
 export * from './sequenceLeftOut';
 export * from './sequencePatch';
 export * from './sequencePatchDescription';

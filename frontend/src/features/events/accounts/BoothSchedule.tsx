@@ -31,6 +31,9 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
   if (isError || !data) return <ErrorState title="Couldn't load the booth schedule" />;
   return (
     <div className="flex flex-col gap-3" data-tour="event-booth">
+      <p className="text-sm text-fg-muted" data-tour="event-booth-count">
+        {data.meetings ?? 0} meeting{data.meetings === 1 ? "" : "s"} at this event
+      </p>
       {data.unconfirmed ? <Badge tone="warning" className="self-start">{data.unconfirmed} meeting{data.unconfirmed === 1 ? "" : "s"} to confirm</Badge> : null}
       {data.can_edit ? (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end" data-layout="booth-form">

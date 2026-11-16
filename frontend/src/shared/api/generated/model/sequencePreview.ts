@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SequenceInvite } from './sequenceInvite';
 import type { SequencePreviewCounts } from './sequencePreviewCounts';
 import type { SequencePreviewGroup } from './sequencePreviewGroup';
 import type { SequencePreviewPerson } from './sequencePreviewPerson';
@@ -14,6 +15,8 @@ import type { SequencePreviewPerson } from './sequencePreviewPerson';
 export interface SequencePreview {
   counts: SequencePreviewCounts;
   group: SequencePreviewGroup;
+  /** Personal-invite tasks that a start would make (task_made false: already made). */
+  invites?: SequenceInvite[];
   people: SequencePreviewPerson[];
   sequence_id: string;
 }

@@ -8,13 +8,15 @@ from __future__ import annotations
 import uuid
 
 from gtm.modules.accounts.customers import customers_among
+from gtm.modules.events import accounts_invites as invites_of
 from gtm.modules.events import accounts_sequences as sequences
-from gtm.modules.events.accounts_schemas import SequencePreview, SequencePreviewCounts, SequencePreviewPerson, SequenceStartIn
+from gtm.modules.events.accounts_schemas import SequenceInvite, SequencePreview, SequencePreviewCounts, SequencePreviewPerson, SequenceStartIn
 from gtm.modules.prospects.ceo import is_ceo
 from gtm.modules.sequences import enroll as sequence_enroll
 from gtm.modules.sequences import rules
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
+from gtm.platform.schemas import PersonRef
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CHUNK = 500
@@ -54,4 +56,6 @@ async def preview(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body
     out += [SequencePreviewPerson(prospect_id=p.id, name=sequences.person_name(p), title=p.title, account_id=p.company_id, account_name=picked.account_names.get(p.company_id),
                                   status="left_out", reason=sequences.PARTNER_ONLY) for p in picked.partner]
     will = sum(1 for o in out if o.status == "will_start")
-    return SequencePreview(group=body.group, sequence_id=sequence.id, counts=SequencePreviewCounts(people=len(out), will_start=will, left_out=len(out) - will, accounts=len(picked.accounts)), people=out)
+    have = await invites_of.already_made(session, event_id, picked.invites)
+    shown = [SequenceInvite(account_id=i.account_id, account_name=i.account_name, owner=PersonRef(id=i.owner_id, name=i.owner_name), task_made=i.account_id not in have) for i in picked.invites]
+    return SequencePreview(group=body.group, sequence_id=sequence.id, counts=SequencePreviewCounts(people=len(out), will_start=will, left_out=len(out) - will, accounts=len(picked.accounts), invites=len(shown)), people=out, invites=shown)

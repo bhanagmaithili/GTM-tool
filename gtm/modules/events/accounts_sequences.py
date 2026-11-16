@@ -6,16 +6,17 @@ recent touch, who may enroll whom) apply to each person, and anyone they stop is
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import column, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.partner_only import partner_only_ids
+from gtm.modules.events import accounts_invites as invites_of
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events.accounts_models import EventSequenceRecord
-from gtm.modules.events.accounts_schemas import EventSequence, SequenceLeftOut, SequenceStarted, SequenceStartIn
+from gtm.modules.events.accounts_schemas import EventSequence, SequenceInvite, SequenceLeftOut, SequenceStarted, SequenceStartIn
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import enroll as sequence_enroll
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
@@ -42,6 +43,7 @@ class Chosen:
     people: list[Any]  # ProspectRecord rows in creation order, partner-only people already removed
     partner: list[Any]  # the partner-only people, left out for good
     account_names: dict[uuid.UUID, str]
+    invites: list[invites_of.Invite] = field(default_factory=list)  # active-deal accounts: a personal-invite task for the deal owner, no enrolment
 
 
 def person_name(p: Any) -> str:
@@ -64,12 +66,14 @@ async def choose(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body:
     accounts = [i for i in listed.items if i.account_id and (not chosen or i.id in chosen)]
     if not accounts:
         raise Unprocessable("No matched accounts in that group. Companies that aren't tied to an account yet have no people to start.")
-    rows = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_([i.account_id for i in accounts])).order_by(ProspectRecord.created_at, ProspectRecord.id))).all()
-    if not rows:
+    invites = await invites_of.invites_among(session, accounts)
+    invited = {i.account_id for i in invites}
+    rows = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_([i.account_id for i in accounts if i.account_id not in invited])).order_by(ProspectRecord.created_at, ProspectRecord.id))).all() if len(invited) < len(accounts) else []
+    if not rows and not invites:
         raise Unprocessable("None of these accounts has a person to start yet.")
     # Companies only Partnerships works are never started from the Sales event page.
     partner_ids = set((await session.scalars(partner_only_ids().where(column("company_id").in_([r.company_id for r in rows])))).all())
-    return Chosen(sequence, accounts, [r for r in rows if r.company_id not in partner_ids], [r for r in rows if r.company_id in partner_ids], {i.account_id: i.name for i in accounts})
+    return Chosen(sequence, accounts, [r for r in rows if r.company_id not in partner_ids], [r for r in rows if r.company_id in partner_ids], {i.account_id: i.name for i in accounts}, invites)
 
 
 async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: SequenceStartIn, *, own_only: bool = False) -> SequenceStarted:
@@ -77,8 +81,14 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: 
     sequence, accounts = picked.sequence, picked.accounts
     people = [p.id for p in picked.people]
     left: list[SequenceLeftOut] = [SequenceLeftOut(name=f"{person_name(p)} at {picked.account_names.get(p.company_id, 'a Partnerships account')}", reason=PARTNER_ONLY) for p in picked.partner]
+    # Accounts with an active deal get a personal-invite task for the deal owner instead (only while the event tasks switch is on); a second Start makes no second task.
+    event = await service.event_of(session, event_id)
+    now = utc_now_naive()
+    made = {i.account_id for i in await invites_of.make(session, event, picked.invites, now)}
+    shown = [SequenceInvite(account_id=i.account_id, account_name=i.account_name, owner=PersonRef(id=i.owner_id, name=i.owner_name), task_made=i.account_id in made) for i in picked.invites]
     if not people:
-        return SequenceStarted(group=body.group, sequence_id=sequence.id, accounts=len(accounts), people=0, enrolled=0, queued=0, left_out=left)
+        await session.commit()
+        return SequenceStarted(group=body.group, sequence_id=sequence.id, accounts=len(accounts), people=0, enrolled=0, queued=0, left_out=left, invites=shown)
     before = set((await session.scalars(select(EnrollmentRecord.id).where(EnrollmentRecord.sequence_id == sequence.id, EnrollmentRecord.contact_id.in_(list(people))))).all())
     enrolled = queued = 0
     for at in range(0, len(people), CHUNK):
@@ -96,7 +106,7 @@ async def start(session: AsyncSession, actor: Actor, event_id: uuid.UUID, body: 
     row.people_left_out += len(left)
     row.started_by_id, row.started_at = actor.user_id, utc_now_naive()
     await session.commit()
-    return SequenceStarted(group=body.group, sequence_id=sequence.id, accounts=len(accounts), people=len(people), enrolled=enrolled, queued=queued, left_out=left)
+    return SequenceStarted(group=body.group, sequence_id=sequence.id, accounts=len(accounts), people=len(people), enrolled=enrolled, queued=queued, left_out=left, invites=shown)
 
 
 async def listing(session: AsyncSession, event_id: uuid.UUID) -> list[EventSequence]:
