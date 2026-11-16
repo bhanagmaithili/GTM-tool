@@ -44,6 +44,8 @@ import type {
   EmailReplyTest,
   EmailReplyTestResult,
   EmailTestResult,
+  EscalationChange,
+  EscalationView,
   EventChange,
   EventConfig,
   EventConfigChange,
@@ -1385,6 +1387,179 @@ export const useSaveEventConfig = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveEventConfigMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Who hears about an overdue event item, and after how many days (the checklist_overdue alert's settings). Also says whether that alert is on.
+ * @summary Get Event Escalation
+ */
+export const getGetEventEscalationUrl = () => {
+
+
+  
+
+  return `/api/v2/events/escalation`
+}
+
+export const getEventEscalation = async ( options?: RequestInit): Promise<EscalationView> => {
+  
+  return apiFetch<EscalationView>(getGetEventEscalationUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventEscalationQueryKey = () => {
+    return [
+    `/api/v2/events/escalation`
+    ] as const;
+    }
+
+    
+export const getGetEventEscalationQueryOptions = <TData = Awaited<ReturnType<typeof getEventEscalation>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventEscalationQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventEscalation>>> = ({ signal }) => getEventEscalation({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventEscalationQueryResult = NonNullable<Awaited<ReturnType<typeof getEventEscalation>>>
+export type GetEventEscalationQueryError = unknown
+
+
+export function useGetEventEscalation<TData = Awaited<ReturnType<typeof getEventEscalation>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventEscalation>>,
+          TError,
+          Awaited<ReturnType<typeof getEventEscalation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventEscalation<TData = Awaited<ReturnType<typeof getEventEscalation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventEscalation>>,
+          TError,
+          Awaited<ReturnType<typeof getEventEscalation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventEscalation<TData = Awaited<ReturnType<typeof getEventEscalation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Escalation
+ */
+
+export function useGetEventEscalation<TData = Awaited<ReturnType<typeof getEventEscalation>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventEscalation>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventEscalationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save the ladder's days and people. Never switches the alert on or off, and sends nothing.
+ * @summary Save Event Escalation
+ */
+export const getSaveEventEscalationUrl = () => {
+
+
+  
+
+  return `/api/v2/events/escalation`
+}
+
+export const saveEventEscalation = async (escalationChange: EscalationChange, options?: RequestInit): Promise<EscalationView> => {
+  
+  return apiFetch<EscalationView>(getSaveEventEscalationUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      escalationChange,)
+  }
+);}
+
+
+
+
+export const getSaveEventEscalationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEventEscalation>>, TError,{data: EscalationChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveEventEscalation>>, TError,{data: EscalationChange}, TContext> => {
+
+const mutationKey = ['saveEventEscalation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveEventEscalation>>, {data: EscalationChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveEventEscalation(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveEventEscalationMutationResult = NonNullable<Awaited<ReturnType<typeof saveEventEscalation>>>
+    export type SaveEventEscalationMutationBody = EscalationChange
+    export type SaveEventEscalationMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Event Escalation
+ */
+export const useSaveEventEscalation = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveEventEscalation>>, TError,{data: EscalationChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveEventEscalation>>,
+        TError,
+        {data: EscalationChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveEventEscalationMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

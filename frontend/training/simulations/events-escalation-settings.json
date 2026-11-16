@@ -1,0 +1,32 @@
+{
+  "id": "events-escalation-settings",
+  "title": "Choosing who is told about overdue deliverables",
+  "personas": [
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-escalation-settings"
+  ],
+  "release": "v5.62-evesc",
+  "version": "v5.62-evesc",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Events has a card for who is told when an event item is overdue. The alert itself stays off.",
+  "learned": [
+    "Finding the overdue deliverables card",
+    "Why saving it sends nothing"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "target": "event-settings-overdue",
+      "text": "In Settings, under Events, the card Overdue deliverables: who is told lets an admin choose who hears first and who hears last, for marketing items and for sales items, and after how many days. It does not switch the alert on; that stays in Settings > Alerts, and nothing is sent by saving.",
+      "action": "next"
+    }
+  ]
+}

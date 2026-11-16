@@ -5,8 +5,9 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.events import approval_email, approvals, checklist, checklist_run, config, detail, documents, slot_status, summary
+from gtm.modules.events import approval_email, approvals, checklist, checklist_run, config, detail, documents, escalation, slot_status, summary
 from gtm.modules.events import stages as stage_rules
+from gtm.modules.events.escalation_schemas import EscalationChange, EscalationView
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.schemas import (
     ApprovalAnswer, ApprovalAsk, ApprovalComment, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ItemComment, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
@@ -61,6 +62,20 @@ async def save_event_config(body: EventConfigChange, session: DbSession, actor: 
         raise Forbidden("Setting up events isn't part of your role.")
     chain = {kind: [step.model_dump(exclude_none=True) for step in steps] for kind, steps in body.approval_chain.items()} if body.approval_chain is not None else None
     return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive(), lead_end_statuses=body.lead_end_statuses, approval_email_enabled=body.approval_email_enabled, approval_email_cc=body.approval_email_cc, approval_email_reply_capture_enabled=body.approval_email_reply_capture_enabled))
+
+
+@router.get("/escalation", response_model=EscalationView)
+async def get_event_escalation(session: DbSession, _actor: CurrentActor) -> EscalationView:
+    """Who hears about an overdue event item, and after how many days (the checklist_overdue alert's settings). Also says whether that alert is on."""
+    return await escalation.view(session)
+
+
+@router.put("/escalation", response_model=EscalationView)
+async def save_event_escalation(body: EscalationChange, session: DbSession, actor: CurrentActor) -> EscalationView:
+    """Save the ladder's days and people. Never switches the alert on or off, and sends nothing."""
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up events isn't part of your role.")
+    return await escalation.save(session, actor.user_id, body)
 
 
 @router.put("/members/{user_id}/function", status_code=status.HTTP_204_NO_CONTENT)
