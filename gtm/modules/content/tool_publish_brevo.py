@@ -178,7 +178,7 @@ async def _check(call: Call, piece: Piece, row: Row) -> Outcome | None:
 
 ADAPTER = Adapter(
     slot=SLOT, label="Brevo newsletter", kinds=("newsletter",), first_state="staged", connect=_connect, check=_check, start=_start, why_not=_why_not,
-    actions=(Action("test", "Send test", ("staged",), _test, who="author"),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
+    actions=(Action("test", "Send test", ("staged",), _test, who="author", fails_row=False),),  # deliberately no action that sends the campaign to its list: a person does that in Brevo
     setting_names=("list_id", "sender_name", "sender_email", "reply_to", "test_addresses", "reply_mailbox"), detail_names=("subject",),
     words={"staged": "Draft in Brevo", "live": "Sent", "failed": "Not in Brevo"},
 )  # fmt: skip

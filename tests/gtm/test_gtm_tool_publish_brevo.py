@@ -160,7 +160,7 @@ async def test_send_test_with_only_outside_addresses_sends_nothing(api, db_sessi
     pid, mine = await _approved(api, db_session)
     await api.post(f"/api/v2/content-pieces/{pid}/tool-publish/test", headers=mine)
     view = await _view(api, pid, mine)
-    assert (FAKE.tests, view["note"]) == ([], "No internal test address is set on the slot.")
+    assert (FAKE.tests, view["state"], view["note"]) == ([], "staged", "No internal test address is set on the slot.")  # a refused test is a note; the draft stays
     assert await brevo.internal_only(db_session, ["Me <me@beacon.li>", "x@beacon.li.evil.com", "me@beacon.li"]) == ["me@beacon.li"]
 
 
