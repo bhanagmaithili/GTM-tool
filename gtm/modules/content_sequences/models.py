@@ -32,6 +32,10 @@ class ContentSequenceRecord(Base):
     status: Mapped[str] = mapped_column(String(20), server_default="draft")  # draft | awaiting_approval | approved | paused
     owner_id: Mapped[uuid.UUID | None] = _user()
     approver_id: Mapped[uuid.UUID | None] = _user()
+    approver_role: Mapped[str | None] = mapped_column(String(20))  # product | client | named_answerer: the approver is whoever holds this role when it is sent for approval
+    second_approver_id: Mapped[uuid.UUID | None] = _user()  # optional second approval, after the first
+    second_approver_role: Mapped[str | None] = mapped_column(String(20))
+    approval_stage: Mapped[int] = mapped_column(Integer, server_default="0")  # 0 = waiting for the approver, 1 = the approver is done and the second approver is next
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[uuid.UUID | None] = _user()
     created_by_id: Mapped[uuid.UUID | None] = _user()

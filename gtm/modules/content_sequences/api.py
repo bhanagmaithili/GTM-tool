@@ -64,12 +64,13 @@ async def put_content_sequence_settings(body: ContentSequenceSettingsChange, ses
 async def create_content_sequence(body: ContentSequenceCreate, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
     service.require_marketing(actor)
     service.check_rhythm(body.rhythm, body.interval_days)
-    await service.check_people(session, body.owner_id, body.approver_id)
+    await service.check_people(session, body.owner_id, body.approver_id, body.second_approver_id)
     await service.check_channel(session, (body.program or "").strip() or None, (body.channel or "").strip() or None)
     now = utc_now_naive()
     seq = ContentSeq(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, theme_request=(body.theme_request or "").strip() or None, rhythm=body.rhythm,
                    interval_days=body.interval_days if body.rhythm == "custom" else None, start_date=body.start_date, status="draft", owner_id=body.owner_id or actor.user_id,
-                   approver_id=body.approver_id, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+                   approver_id=body.approver_id, approver_role=None if body.approver_id else body.approver_role, second_approver_id=body.second_approver_id,
+                   second_approver_role=None if body.second_approver_id else body.second_approver_role, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     if not seq.name:
         raise Unprocessable("A sequence needs a name.")
     session.add(seq)
@@ -122,7 +123,12 @@ async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceC
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can change it.")
     sent = body.model_dump(exclude_unset=True)
     service.check_rhythm(sent.get("rhythm", seq.rhythm), sent.get("interval_days", seq.interval_days))
-    await service.check_people(session, sent.get("owner_id"), sent.get("approver_id"))
+    await service.check_people(session, sent.get("owner_id"), sent.get("approver_id"), sent.get("second_approver_id"))
+    for who, role in (("approver_id", "approver_role"), ("second_approver_id", "second_approver_role")):  # naming a person clears the role, and the other way round
+        if sent.get(who) is not None and role not in sent:
+            sent[role] = None
+        elif sent.get(role) is not None and who not in sent:
+            sent[who] = None
     if "program" in sent or "channel" in sent:
         await service.check_channel(session, ((sent["program"] if "program" in sent else seq.program) or "").strip() or None, ((sent["channel"] if "channel" in sent else seq.channel) or "").strip() or None)
     for field, value in sent.items():
@@ -178,25 +184,29 @@ async def submit_content_sequence(sequence_id: uuid.UUID, session: DbSession, ac
     seq = await service.get(session, sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can send it for approval.")
     service.need_status(seq, "draft", "paused")
-    if seq.approver_id is None:
-        raise Unprocessable("Pick who approves it first.")
+    await service.resolve_approvers(session, seq)
     if not await service.steps_of(session, seq.id):
         raise Unprocessable("Add at least one step first.")
-    seq.status, seq.updated_at = "awaiting_approval", utc_now_naive()
+    seq.status, seq.approval_stage, seq.updated_at = "awaiting_approval", 0, utc_now_naive()
     await session.commit()
     return await service.detail(session, actor, seq, _today())
 
 
 @router.post("/{sequence_id}/approve", response_model=ContentSequenceDetail)
 async def approve_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
-    """Its approver or an admin. Not its owner, unless an admin."""
+    """Its approver or an admin; with a second approver, the approver first and then the second one. Not its owner, unless an admin."""
     service.require_marketing(actor)
     seq = await service.get(session, sequence_id)
-    service.need(actor.is_admin or actor.user_id == seq.approver_id, "Only its approver or an admin can approve it.")
+    service.need(service.may_decide(actor, seq), "Only the person whose turn it is, or an admin, can approve it.")
     service.need_status(seq, "awaiting_approval")
     if service.reviews_own(actor, seq):
         raise Conflict("Someone else has to approve this.")
     now = utc_now_naive()
+    if seq.approval_stage == 0 and seq.second_approver_id is not None:
+        seq.approval_stage, seq.updated_at = 1, now  # the first approval is in; the second approver is next
+        await session.commit()
+        return await service.detail(session, actor, seq, _today())
+    seq.approval_stage = 0
     seq.status, seq.approved_at, seq.approved_by_id, seq.updated_at = "approved", now, actor.user_id, now
     await session.commit()
     return await service.detail(session, actor, seq, _today())
@@ -207,13 +217,13 @@ async def send_back_content_sequence(sequence_id: uuid.UUID, body: ContentSequen
     """Its approver or an admin returns it to draft, with a note."""
     service.require_marketing(actor)
     seq = await service.get(session, sequence_id)
-    service.need(actor.is_admin or actor.user_id == seq.approver_id, "Only its approver or an admin can send it back.")
+    service.need(service.may_decide(actor, seq), "Only the person whose turn it is, or an admin, can send it back.")
     service.need_status(seq, "awaiting_approval")
     if service.reviews_own(actor, seq):
         raise Conflict("Someone else has to approve this.")
     if not (body.note or "").strip():
         raise Unprocessable("ContentSequenceNote what to change.")
-    seq.status, seq.updated_at = "draft", utc_now_naive()
+    seq.status, seq.approval_stage, seq.updated_at = "draft", 0, utc_now_naive()
     await session.commit()
     return await service.detail(session, actor, seq, _today())
 
@@ -225,6 +235,6 @@ async def pause_content_sequence(sequence_id: uuid.UUID, session: DbSession, act
     seq = await service.get(session, sequence_id)
     service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can pause it.")
     service.need_status(seq, "approved")
-    seq.status, seq.approved_at, seq.approved_by_id, seq.updated_at = "paused", None, None, utc_now_naive()
+    seq.status, seq.approved_at, seq.approved_by_id, seq.approval_stage, seq.updated_at = "paused", None, None, 0, utc_now_naive()
     await session.commit()
     return await service.detail(session, actor, seq, _today())

@@ -13,6 +13,7 @@ ContentRhythm = Literal["weekly", "monthly", "custom"]
 ContentSeqStatus = Literal["draft", "awaiting_approval", "approved", "paused"]
 ContentStepKind = Literal["theme_request", "agent", "review", "approve", "publish", "measure"]
 ContentStepAgent = Literal["pipeline", "sequence_run"]
+ApproverRole = Literal["product", "client", "named_answerer"]  # the roles an admin names a person for in Review and send > Approval settings
 
 
 class ContentStepIn(BaseModel):
@@ -64,6 +65,9 @@ class ContentSequenceCreate(BaseModel):
     start_date: date
     owner_id: uuid.UUID | None = Field(None, description="You, when left out.")
     approver_id: uuid.UUID | None = None
+    approver_role: ApproverRole | None = Field(None, description="Instead of a person: whoever holds this role when it is sent for approval.")
+    second_approver_id: uuid.UUID | None = Field(None, description="Optional second approval, after the first.")
+    second_approver_role: ApproverRole | None = None
 
 
 class ContentSequenceChange(BaseModel):
@@ -79,6 +83,9 @@ class ContentSequenceChange(BaseModel):
     start_date: date | None = None
     owner_id: uuid.UUID | None = None
     approver_id: uuid.UUID | None = None
+    approver_role: ApproverRole | None = None
+    second_approver_id: uuid.UUID | None = None
+    second_approver_role: ApproverRole | None = None
 
 
 class ContentSequenceItem(BaseModel):
@@ -94,6 +101,10 @@ class ContentSequenceItem(BaseModel):
     status: ContentSeqStatus
     owner: PersonRef | None
     approver: PersonRef | None
+    approver_role: ApproverRole | None = None
+    second_approver: PersonRef | None = None
+    second_approver_role: ApproverRole | None = None
+    approval_stage: int = Field(0, description="0: waiting for the approver. 1: the approver is done and the second approver is next.")
     approved_at: datetime | None
     steps: int
     next_due: date | None = Field(None, description="The start of the next period, for an approved sequence.")

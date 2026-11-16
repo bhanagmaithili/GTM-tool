@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import chains, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
@@ -96,11 +97,37 @@ def reviews_own(actor: Actor, seq: Sequence) -> bool:
     return actor.user_id == seq.owner_id and not actor.is_admin
 
 
+def current_approver(seq: Sequence) -> uuid.UUID | None:
+    """Whose turn it is: the approver first, then the second approver when there is one."""
+    return seq.second_approver_id if seq.approval_stage == 1 else seq.approver_id
+
+
+def may_decide(actor: Actor, seq: Sequence) -> bool:
+    return actor.is_admin or actor.user_id == current_approver(seq)
+
+
 def _can(actor: Actor, seq: Sequence) -> tuple[bool, bool, bool]:
     edit = may_edit(actor, seq)
-    submit = edit and seq.status in ("draft", "paused") and seq.approver_id is not None
-    approve = (actor.is_admin or actor.user_id == seq.approver_id) and not reviews_own(actor, seq) and seq.status == "awaiting_approval"
+    submit = edit and seq.status in ("draft", "paused") and (seq.approver_id is not None or seq.approver_role is not None)
+    approve = may_decide(actor, seq) and not reviews_own(actor, seq) and seq.status == "awaiting_approval"
     return edit, submit, approve
+
+
+async def resolve_approvers(session: AsyncSession, seq: Sequence) -> None:
+    """On Send for approval: a role becomes the person who holds it now; two approvers must be two people."""
+    held = await chains.holders(session)
+    for who, role, label in (("approver_id", "approver_role", "approver"), ("second_approver_id", "second_approver_role", "second approver")):
+        name = getattr(seq, role)
+        if name is None:
+            continue
+        found = await roles.resolve(session, name, holders=held)
+        if found is None:
+            raise Unprocessable(f"The {label} is {roles.WORDS[name]}, and nobody is named for that role yet. Ask an admin to set it in Review and send > Approval settings.")
+        setattr(seq, who, found)
+    if seq.approver_id is None:
+        raise Unprocessable("Pick who approves it first.")
+    if seq.second_approver_id is not None and seq.second_approver_id == seq.approver_id:
+        raise Unprocessable("The second approver has to be someone other than the first.")
 
 
 async def people(session: AsyncSession, *ids: uuid.UUID | None) -> dict[uuid.UUID, UserRecord]:
@@ -124,7 +151,7 @@ async def steps_of(session: AsyncSession, sequence_id: uuid.UUID) -> list[Step]:
 
 
 async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today: date) -> list[ContentSequenceItem]:
-    who = await people(session, *[i for s in seqs for i in (s.owner_id, s.approver_id)])
+    who = await people(session, *[i for s in seqs for i in (s.owner_id, s.approver_id, s.second_approver_id)])
     ids = [s.id for s in seqs]
     counts = dict((await session.execute(select(Step.sequence_id, func.count()).where(Step.sequence_id.in_(ids)).group_by(Step.sequence_id))).all()) if ids else {}
     last = dict((await session.execute(select(Run.sequence_id, func.max(Run.period_start)).where(Run.sequence_id.in_(ids)).group_by(Run.sequence_id))).all()) if ids else {}
@@ -133,7 +160,8 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
         edit, submit, approve = _can(actor, s)
         out.append(ContentSequenceItem(
             id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
-            owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
+            owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approver_role=s.approver_role, second_approver=_ref(who.get(s.second_approver_id)), second_approver_role=s.second_approver_role,
+            approval_stage=s.approval_stage, approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
             can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip
     return out
 
@@ -202,4 +230,5 @@ def reopen(seq: Sequence) -> None:
     """A change to an approved sequence puts it back to awaiting approval; nothing runs for it until it is approved again."""
     if seq.status == "approved":
         seq.status, seq.approved_at, seq.approved_by_id = "awaiting_approval", None, None
+    seq.approval_stage = 0
     seq.updated_at = utc_now_naive()
