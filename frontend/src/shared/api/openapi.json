@@ -8575,6 +8575,20 @@
         "title": "Body_send_feedback",
         "type": "object"
       },
+      "Body_upload_newsletter_replies": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_newsletter_replies",
+        "type": "object"
+      },
       "BookedProspect": {
         "properties": {
           "account": {
@@ -57726,6 +57740,64 @@
         "title": "ReplyDecision",
         "type": "object"
       },
+      "ReplyUploadResult": {
+        "properties": {
+          "bad": {
+            "default": 0,
+            "title": "Bad",
+            "type": "integer"
+          },
+          "disabled": {
+            "default": false,
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "default": 0,
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "no_account": {
+            "default": 0,
+            "description": "A work address that matched no company, or a free-mail one that matched no contact: not kept.",
+            "title": "No Account",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "The first rows that were refused, and why.",
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "stored": {
+            "default": 0,
+            "title": "Stored",
+            "type": "integer"
+          },
+          "tasks": {
+            "default": 0,
+            "description": "Tasks made on My day, one per kept reply.",
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "ReplyUploadResult",
+        "type": "object"
+      },
       "ReportEmail": {
         "properties": {
           "html": {
@@ -59783,6 +59855,24 @@
           "message"
         ],
         "title": "RowIssue",
+        "type": "object"
+      },
+      "RowNote": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "RowNote",
         "type": "object"
       },
       "RuleAnswer": {
@@ -64502,6 +64592,41 @@
           "side"
         ],
         "title": "SideChange",
+        "type": "object"
+      },
+      "SignalStats": {
+        "properties": {
+          "acted_on": {
+            "title": "Acted On",
+            "type": "integer"
+          },
+          "acted_within_2_days": {
+            "description": "Acted on within 2 days of the CRM receiving the signal.",
+            "title": "Acted Within 2 Days",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "led_to_meeting": {
+            "description": "The account had an outside meeting within 30 days after the reply.",
+            "title": "Led To Meeting",
+            "type": "integer"
+          },
+          "signals": {
+            "title": "Signals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "signals",
+          "acted_on",
+          "acted_within_2_days",
+          "led_to_meeting"
+        ],
+        "title": "SignalStats",
         "type": "object"
       },
       "SimulationRow": {
@@ -97114,6 +97239,152 @@
           }
         },
         "summary": "Receive Marketing Signals",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/stats": {
+      "get": {
+        "description": "How many marketing signals were acted on, how many within 2 days, and how many accounts then had a meeting within 30 days.",
+        "operationId": "marketing_signal_stats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marketing Signal Stats",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/upload": {
+      "post": {
+        "description": "A CSV of newsletter replies (columns: email, reply, date, optional name and newsletter). Each row becomes one signal on that person's account, once.\n\nDry run first: it reports what would be kept and writes nothing. While the marketing-signals switch is off nothing is kept.",
+        "operationId": "upload_newsletter_replies",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_newsletter_replies"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Newsletter Replies",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/{signal_id}/acted": {
+      "post": {
+        "description": "Someone followed up on this signal. Stamps the time and who, once, and closes its task on My day.",
+        "operationId": "mark_marketing_signal_acted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Mark Marketing Signal Acted",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Marketing Signal Acted",
         "tags": [
           "intent"
         ]

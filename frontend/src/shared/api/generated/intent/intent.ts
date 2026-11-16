@@ -25,6 +25,7 @@ import type {
 
 import type {
   AlertView,
+  BodyUploadNewsletterReplies,
   CheckNow,
   CheckStarted,
   HTTPValidationError,
@@ -32,11 +33,16 @@ import type {
   IntentSettingsChange,
   ListMarketingSignals200Item,
   ListMarketingSignalsParams,
+  MarkMarketingSignalActed200,
   MarketingBatch,
   MarketingResult,
+  MarketingSignalStatsParams,
   PartnerIntentPreview200Item,
+  ReplyUploadResult,
   ResolveAlert,
-  SnoozeAlert
+  SignalStats,
+  SnoozeAlert,
+  UploadNewsletterRepliesParams
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -643,6 +649,269 @@ export const useReceiveMarketingSignals = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getReceiveMarketingSignalsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * How many marketing signals were acted on, how many within 2 days, and how many accounts then had a meeting within 30 days.
+ * @summary Marketing Signal Stats
+ */
+export const getMarketingSignalStatsUrl = (params?: MarketingSignalStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intent/marketing-signals/stats?${stringifiedParams}` : `/api/v2/intent/marketing-signals/stats`
+}
+
+export const marketingSignalStats = async (params?: MarketingSignalStatsParams, options?: RequestInit): Promise<SignalStats> => {
+  
+  return apiFetch<SignalStats>(getMarketingSignalStatsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMarketingSignalStatsQueryKey = (params?: MarketingSignalStatsParams,) => {
+    return [
+    `/api/v2/intent/marketing-signals/stats`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getMarketingSignalStatsQueryOptions = <TData = Awaited<ReturnType<typeof marketingSignalStats>>, TError = HTTPValidationError>(params?: MarketingSignalStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMarketingSignalStatsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof marketingSignalStats>>> = ({ signal }) => marketingSignalStats(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MarketingSignalStatsQueryResult = NonNullable<Awaited<ReturnType<typeof marketingSignalStats>>>
+export type MarketingSignalStatsQueryError = HTTPValidationError
+
+
+export function useMarketingSignalStats<TData = Awaited<ReturnType<typeof marketingSignalStats>>, TError = HTTPValidationError>(
+ params: undefined |  MarketingSignalStatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof marketingSignalStats>>,
+          TError,
+          Awaited<ReturnType<typeof marketingSignalStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMarketingSignalStats<TData = Awaited<ReturnType<typeof marketingSignalStats>>, TError = HTTPValidationError>(
+ params?: MarketingSignalStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof marketingSignalStats>>,
+          TError,
+          Awaited<ReturnType<typeof marketingSignalStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMarketingSignalStats<TData = Awaited<ReturnType<typeof marketingSignalStats>>, TError = HTTPValidationError>(
+ params?: MarketingSignalStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Marketing Signal Stats
+ */
+
+export function useMarketingSignalStats<TData = Awaited<ReturnType<typeof marketingSignalStats>>, TError = HTTPValidationError>(
+ params?: MarketingSignalStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof marketingSignalStats>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMarketingSignalStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * A CSV of newsletter replies (columns: email, reply, date, optional name and newsletter). Each row becomes one signal on that person's account, once.
+
+Dry run first: it reports what would be kept and writes nothing. While the marketing-signals switch is off nothing is kept.
+ * @summary Upload Newsletter Replies
+ */
+export const getUploadNewsletterRepliesUrl = (params?: UploadNewsletterRepliesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intent/marketing-signals/upload?${stringifiedParams}` : `/api/v2/intent/marketing-signals/upload`
+}
+
+export const uploadNewsletterReplies = async (bodyUploadNewsletterReplies: BodyUploadNewsletterReplies,
+    params?: UploadNewsletterRepliesParams, options?: RequestInit): Promise<ReplyUploadResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadNewsletterReplies.file)
+
+  return apiFetch<ReplyUploadResult>(getUploadNewsletterRepliesUrl(params),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getUploadNewsletterRepliesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadNewsletterReplies>>, TError,{data: BodyUploadNewsletterReplies;params?: UploadNewsletterRepliesParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadNewsletterReplies>>, TError,{data: BodyUploadNewsletterReplies;params?: UploadNewsletterRepliesParams}, TContext> => {
+
+const mutationKey = ['uploadNewsletterReplies'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadNewsletterReplies>>, {data: BodyUploadNewsletterReplies;params?: UploadNewsletterRepliesParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  uploadNewsletterReplies(data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadNewsletterRepliesMutationResult = NonNullable<Awaited<ReturnType<typeof uploadNewsletterReplies>>>
+    export type UploadNewsletterRepliesMutationBody = BodyUploadNewsletterReplies
+    export type UploadNewsletterRepliesMutationError = HTTPValidationError
+
+    /**
+ * @summary Upload Newsletter Replies
+ */
+export const useUploadNewsletterReplies = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadNewsletterReplies>>, TError,{data: BodyUploadNewsletterReplies;params?: UploadNewsletterRepliesParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadNewsletterReplies>>,
+        TError,
+        {data: BodyUploadNewsletterReplies;params?: UploadNewsletterRepliesParams},
+        TContext
+      > => {
+
+      const mutationOptions = getUploadNewsletterRepliesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Someone followed up on this signal. Stamps the time and who, once, and closes its task on My day.
+ * @summary Mark Marketing Signal Acted
+ */
+export const getMarkMarketingSignalActedUrl = (signalId: string,) => {
+
+
+  
+
+  return `/api/v2/intent/marketing-signals/${signalId}/acted`
+}
+
+export const markMarketingSignalActed = async (signalId: string, options?: RequestInit): Promise<MarkMarketingSignalActed200> => {
+  
+  return apiFetch<MarkMarketingSignalActed200>(getMarkMarketingSignalActedUrl(signalId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMarkMarketingSignalActedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMarketingSignalActed>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markMarketingSignalActed>>, TError,{signalId: string}, TContext> => {
+
+const mutationKey = ['markMarketingSignalActed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markMarketingSignalActed>>, {signalId: string}> = (props) => {
+          const {signalId} = props ?? {};
+
+          return  markMarketingSignalActed(signalId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkMarketingSignalActedMutationResult = NonNullable<Awaited<ReturnType<typeof markMarketingSignalActed>>>
+    
+    export type MarkMarketingSignalActedMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Marketing Signal Acted
+ */
+export const useMarkMarketingSignalActed = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMarketingSignalActed>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markMarketingSignalActed>>,
+        TError,
+        {signalId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkMarketingSignalActedMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
