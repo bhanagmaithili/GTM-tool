@@ -13,7 +13,7 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, service
+from gtm.modules.content import chains, publish, service
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
@@ -112,6 +112,8 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
     service.need_status(piece, "approved")
+    if publish.by_check_only(piece):
+        raise Conflict("This one goes to the website: the website check marks it as posted when it sees it live. To post it by hand instead, clear its website section first.")
     await apply_posted(session, actor.user_id, piece, body.url, body.asset_id)
     await session.commit()
     return await service.detail(session, actor, piece)

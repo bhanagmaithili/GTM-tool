@@ -16,7 +16,7 @@ down_revision = "726"
 branch_labels = None
 depends_on = None
 
-_TEXT = {"publish_slug": 120, "publish_meta_title": 120, "publish_meta_description": 320, "publish_target": 80, "publish_key": 36}
+_TEXT = {"publish_slug": 120, "publish_meta_title": 120, "publish_meta_description": 320, "publish_target": 80, "publish_key": 36, "framer_item_id": 120}
 
 
 def upgrade() -> None:

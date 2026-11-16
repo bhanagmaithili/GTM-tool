@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.content.publish_schemas import PublishBlock
+from gtm.modules.content.publish_schemas import PublishBlock, PublishState
 from gtm.platform.schemas import PersonRef
 
 Kind = Literal[
@@ -116,6 +116,7 @@ class ContentPiece(BaseModel):
     can_submit: bool = Field(description="You may send it for review.")
     can_review: bool = Field(description="You may approve it or send it back (its approver or an admin, while it is in review).")
     can_post: bool = Field(description="You may mark it as posted (its author or an admin, once it is approved).")
+    publish_state: PublishState | None = Field(None, description="Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.")
 
 
 class ContentPieceDetail(ContentPiece):

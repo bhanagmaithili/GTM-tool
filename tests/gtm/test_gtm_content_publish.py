@@ -1,4 +1,4 @@
-"""The publish step, P1 (staged flow): the website sections an admin allows, the details form, the allowed moves between states (none, publishing, staged, live, failed; no Promote), how a Studio answer is applied, Refresh status, and the leaks. Nothing talks to Studio or the website."""
+"""The publish step (staged flow): the website sections an admin allows (each with its collection), the details form, the allowed moves between states (none, publishing, staged, live, failed, edited, removed; no Promote), how a Studio answer is applied, Refresh status, and the leaks. Nothing talks to Studio or the website."""
 from __future__ import annotations
 
 import uuid
@@ -32,8 +32,13 @@ def test_the_state_only_moves_along_the_allowed_edges():
     publish.move(piece, "staged")
     publish.move(piece, "publishing")  # sending again = a fresh staging copy
     publish.move(piece, "staged")
+    publish.move(piece, "edited")  # the check found the staged copy changed: a flag, not the end
+    publish.move(piece, "staged")  # ... and sees it staged again after a fix
+    publish.move(piece, "removed")
+    publish.move(piece, "publishing")  # a removed copy can be sent again
+    publish.move(piece, "staged")
     publish.move(piece, "live")
-    for state in ("publishing", "staged", "failed", "none"):
+    for state in ("publishing", "staged", "failed", "none", "edited", "removed"):
         with pytest.raises(Conflict):
             publish.move(piece, state)  # live is the end
 
@@ -51,9 +56,11 @@ def test_a_failure_can_be_retried_and_there_is_no_promote_state():
 
 def test_the_payload_is_the_approved_text_only_and_a_status_check_carries_no_text():
     piece = _piece(publish_meta_title="Implementation automation", publish_meta_description="What it is.", publish_target="Pillar pages", publish_key="k1")
-    stage, status = publish.payload(piece, "stage"), publish.payload(piece, "status")
-    assert stage["slug"] == "what-is-implementation-automation" and stage["body"] == "The approved text." and stage["idempotency_key"] == "k1"
+    stage, status = publish.payload(piece, "publish", "Pillar pages CMS"), publish.payload(piece, "status")
+    assert stage["slug"] == "what-is-implementation-automation" and stage["body"] == "The approved text." and stage["idempotency_key"] == "k1" and stage["stage"] == "publish" and stage["collection"] == "Pillar pages CMS"
     assert status == {"piece_id": str(piece.id), "stage": "status", "idempotency_key": "k1"}
+    piece.framer_item_id = "item-9"
+    assert publish.payload(piece, "status")["framer_item_id"] == "item-9" and publish.payload(piece, "publish")["framer_item_id"] == "item-9"  # sending again updates the same website item
     assert not {"account", "account_id", "account_name", "customer", "facts", "token", "secret", "key", "deployment_id", "preview_url"} & (set(stage) | set(status))
 
 
@@ -68,14 +75,14 @@ async def test_a_studio_answer_is_applied_once_stale_keys_are_ignored_and_live_r
     pid, mine, _, row = await _approved_page(api, db_session)
     row.publish_state, row.publish_key = "publishing", "k1"
     await db_session.commit()
-    assert not await publish_flow.apply_result(db_session, row, {"idempotency_key": "old", "state": "staged", "staging_url": "https://s.example.com/x"})  # a stale answer is ignored
+    assert not await publish_flow.apply_result(db_session, row, {"idempotency_key": "old", "stage": "publish", "status": "staged", "staging_url": "https://s.example.com/x"})  # a stale answer is ignored
     assert row.publish_state == "publishing"
-    staged = {"idempotency_key": "k1", "state": "staged", "staging_url": "https://s.example.com/x"}
-    assert await publish_flow.apply_result(db_session, row, staged) and row.publish_state == "staged" and row.staging_url == "https://s.example.com/x"
+    staged = {"idempotency_key": "k1", "stage": "publish", "status": "staged", "staging_url": "https://s.example.com/x", "framer_item_id": "item-1"}
+    assert await publish_flow.apply_result(db_session, row, staged) and row.publish_state == "staged" and row.staging_url == "https://s.example.com/x" and row.framer_item_id == "item-1"
     assert not await publish_flow.apply_result(db_session, row, staged)  # the same answer twice changes nothing
     with pytest.raises(Conflict):
-        await publish_flow.apply_result(db_session, row, {"idempotency_key": "k1", "state": "promoted"})
-    live = {"idempotency_key": "k1", "state": "live", "live_url": "https://www.example.com/what-is-it"}
+        await publish_flow.apply_result(db_session, row, {"idempotency_key": "k1", "stage": "status", "status": "promoted"})
+    live = {"idempotency_key": "k1", "stage": "status", "status": "live", "live_url": "https://www.example.com/what-is-it"}
     assert await publish_flow.apply_result(db_session, row, live)
     await db_session.commit()
     assert not await publish_flow.apply_result(db_session, row, live)
@@ -88,7 +95,7 @@ async def test_a_failed_answer_keeps_a_plain_note_and_the_piece_can_be_sent_agai
     _, _, _, row = await _approved_page(api, db_session)
     row.publish_state, row.publish_key = "publishing", "k2"
     await db_session.commit()
-    assert await publish_flow.apply_result(db_session, row, {"idempotency_key": "k2", "state": "failed", "note": "Framer was not reachable."})
+    assert await publish_flow.apply_result(db_session, row, {"idempotency_key": "k2", "stage": "publish", "status": "failed", "error": "Framer was not reachable."})
     assert (row.publish_state, row.publish_note) == ("failed", "Framer was not reachable.")
     publish.move(row, "publishing")
 
@@ -113,16 +120,17 @@ async def test_an_admin_keeps_the_short_list_of_website_sections_and_it_starts_e
     _, admin = await _admin(db_session)
     _, mine, *_ = (await _approved(api, db_session))[1:]
     assert (await api.get(f"{BASE}/publish-targets", headers=admin)).json() == {"targets": []}
-    assert (await api.put(f"{BASE}/publish-targets", headers=mine, json={"targets": ["Blog"]})).status_code == 403
-    assert (await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": ["Blog", "blog"]})).status_code == 422
-    saved = (await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": ["Pillar pages", " Blog "]})).json()
-    assert saved["targets"] == ["Pillar pages", "Blog"]
-    assert (await api.get(f"{BASE}/publish-targets", headers=mine)).json()["targets"] == ["Pillar pages", "Blog"]
+    assert (await api.put(f"{BASE}/publish-targets", headers=mine, json={"targets": [{"name": "Blog"}]})).status_code == 403
+    assert (await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": [{"name": "Blog"}, {"name": "blog"}]})).status_code == 422
+    saved = (await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": [{"name": "Pillar pages", "collection": "Pillars"}, {"name": " Blog "}]})).json()
+    expected = [{"name": "Pillar pages", "collection": "Pillars"}, {"name": "Blog", "collection": ""}]
+    assert saved["targets"] == expected  # each section carries the website collection its pieces go to
+    assert (await api.get(f"{BASE}/publish-targets", headers=mine)).json()["targets"] == expected
 
 
 async def test_the_details_form_fills_in_the_address_meta_texts_and_section_and_says_what_is_missing(api, db_session):
     _, admin = await _admin(db_session)
-    await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": ["Pillar pages"]})
+    await api.put(f"{BASE}/publish-targets", headers=admin, json={"targets": [{"name": "Pillar pages", "collection": "Pillars"}]})
     pid, _, mine, _, theirs = await _approved(api, db_session, kind="page")
     await api.post(f"{BASE}/{pid}/approve", headers=theirs)
     block = (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]
@@ -156,6 +164,7 @@ async def test_nobody_outside_marketing_reaches_the_publish_endpoints_in_any_wor
         user = await make_user(db_session, role=role)
         for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), workspace.HEADER: "marketing"}, {**bearer(token_for(user, role)), workspace.HEADER: "partner"}):
             assert (await api.get(f"{BASE}/publish-targets", headers=headers)).status_code == 403
-            assert (await api.put(f"{BASE}/publish-targets", headers=headers, json={"targets": ["Blog"]})).status_code == 403
+            assert (await api.put(f"{BASE}/publish-targets", headers=headers, json={"targets": [{"name": "Blog"}]})).status_code == 403
             assert (await api.patch(f"{BASE}/{pid}/publish-details", headers=headers, json={"meta_title": "x"})).status_code == 403
             assert (await api.post(f"{BASE}/{pid}/publish-refresh", headers=headers)).status_code == 403
+            assert (await api.post(f"{BASE}/publish-refresh", headers=headers)).status_code == 403

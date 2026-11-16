@@ -40,7 +40,7 @@ class ContentPieceRecord(Base):
     fact_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # approved facts (client_facts ids) it uses
     chain: Mapped[list | None] = mapped_column(JSONB)  # the approval steps copied from the setting when it was sent for review: [{label, approver_id}]
     chain_step: Mapped[int] = mapped_column(server_default="0")  # which step it is on now
-    publish_state: Mapped[str] = mapped_column(String(16), server_default="none")  # the publish step: none, publishing, staged, live, failed (gtm.modules.content.publish)
+    publish_state: Mapped[str] = mapped_column(String(16), server_default="none")  # the publish step: none, publishing, staged, live, failed, and edited / removed when the check finds the staging copy changed or gone (gtm.modules.content.publish)
     publish_slug: Mapped[str | None] = mapped_column(String(120))
     publish_meta_title: Mapped[str | None] = mapped_column(String(120))
     publish_meta_description: Mapped[str | None] = mapped_column(String(320))
@@ -48,6 +48,7 @@ class ContentPieceRecord(Base):
     publish_key: Mapped[str | None] = mapped_column(String(36))  # idempotency key of the current publish attempt
     staging_url: Mapped[str | None] = mapped_column(Text)  # where the website staging copy can be looked at (a team member deploys it in Framer)
     live_url: Mapped[str | None] = mapped_column(Text)
+    framer_item_id: Mapped[str | None] = mapped_column(String(120))  # the website CMS item the Publisher made (Framer); the status check asks about this one
     publish_note: Mapped[str | None] = mapped_column(Text)  # why it failed, in plain words
     publish_requested_by_id: Mapped[uuid.UUID | None] = _user()
     publish_checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the website was last asked whether it is live

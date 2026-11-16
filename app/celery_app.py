@@ -36,6 +36,7 @@ celery_app = Celery(
         "app.tasks.notifications",
         "app.tasks.event_approval_replies",
         "app.tasks.content_sequences",
+        "app.tasks.content_publish_status",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
@@ -320,6 +321,11 @@ celery_app.conf.update(
         "run-content-sequences": {
             "task": "app.tasks.content_sequences.run_content_sequences",
             "schedule": crontab(hour=5, minute=0),
+        },
+        # Marketing website status check: hourly at :17, every page or article on the website staging area is asked about (live, edited, removed). Does nothing while the Studio slot marketing.content_publish is OFF.
+        "check-content-publish-status": {
+            "task": "app.tasks.content_publish_status.check_content_publish_status",
+            "schedule": crontab(minute=17),
         },
         # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
         "sync-expansion": {

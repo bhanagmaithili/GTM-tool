@@ -1,4 +1,4 @@
-"""The publish step, P1: the website sections an admin allows, and a piece's publish details (slug, meta texts, section), and Refresh status (inert until P2). Nothing here talks to Studio or the website."""
+"""The publish step: the website sections an admin allows (each with its website collection), a piece's publish details (slug, meta texts, section), and Refresh status on a piece and on the list (it says so until the Studio call is connected). Nothing here changes the website."""
 from __future__ import annotations
 
 import uuid
@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.content import publish, publish_flow, service
-from gtm.modules.content.publish_schemas import PublishDetailsIn, PublishTargets, PublishTargetsChange
+from gtm.modules.content.publish_schemas import PublishDetailsIn, PublishRefreshed, PublishTarget, PublishTargets, PublishTargetsChange
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.marketing_assets.service import slug as make_slug
 from gtm.modules.sourcing.settings import load as load_settings
@@ -21,21 +21,22 @@ router = APIRouter(tags=["content"])  # included by gtm.modules.content.api befo
 async def get_content_publish_targets(session: DbSession, actor: CurrentActor) -> PublishTargets:
     """The website sections a page or article can go to (an admin keeps the list; empty to begin with)."""
     service.require_marketing(actor)
-    return PublishTargets(targets=await publish.targets(session))
+    return PublishTargets(targets=[PublishTarget(**t) for t in await publish.target_items(session)])
 
 
 @router.put("/publish-targets", response_model=PublishTargets)
 async def put_content_publish_targets(body: PublishTargetsChange, session: DbSession, actor: CurrentActor) -> PublishTargets:
-    """Admins only: the whole short list of website sections."""
+    """Admins only: the whole short list of website sections, each with the website collection (Framer CMS) its pieces go to."""
     service.require_marketing(actor)
     service.need(actor.is_admin, "Only an admin changes the website sections.")
-    names = [" ".join(t.split()) for t in body.targets]
+    items = [{"name": " ".join(t.name.split()), "collection": " ".join(t.collection.split())} for t in body.targets]
+    names = [i["name"] for i in items]
     if any(not 0 < len(n) <= 80 for n in names) or len({n.lower() for n in names}) != len(names):
         raise Unprocessable("Each section needs a name of 1 to 80 characters, and none twice.")
     row = await load_settings(session)
-    row.event_sweeps = {**(row.event_sweeps or {}), publish.TARGETS_KEY: names}
+    row.event_sweeps = {**(row.event_sweeps or {}), publish.TARGETS_KEY: items}
     await session.commit()
-    return PublishTargets(targets=await publish.targets(session))
+    return PublishTargets(targets=[PublishTarget(**t) for t in await publish.target_items(session)])
 
 
 @router.patch("/{piece_id}/publish-details", response_model=ContentPieceDetail)
@@ -64,6 +65,15 @@ async def change_content_piece_publish_details(piece_id: uuid.UUID, body: Publis
     return await service.detail(session, actor, piece)
 
 
+@router.post("/publish-refresh", response_model=PublishRefreshed)
+async def refresh_content_pieces_publish_status(session: DbSession, actor: CurrentActor) -> PublishRefreshed:
+    """Refresh status on the list: ask the website about every staged or edited piece at once. It only reads. Until the Studio check is connected it says so."""
+    service.require_marketing(actor)
+    counts = await publish_flow.check_all(session, strict=True)
+    await session.commit()
+    return PublishRefreshed(**counts)
+
+
 @router.post("/{piece_id}/publish-refresh", response_model=ContentPieceDetail)
 async def refresh_content_piece_publish_status(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     """Refresh status: ask the website whether a staged piece is live yet (a team member deploys it in Framer). It only reads. Until the Studio check is connected (P2) it says so."""
@@ -71,6 +81,6 @@ async def refresh_content_piece_publish_status(piece_id: uuid.UUID, session: DbS
     piece = await service.get(session, piece_id)
     if not publish.may_refresh(actor, piece):
         raise Conflict("There is nothing staged on the website to check for this piece.")
-    await publish_flow.check_status(session, piece)
+    await publish_flow.check_status(session, piece)  # until P2 this says the check isn't connected
     await session.commit()
     return await service.detail(session, actor, piece)
