@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-gates",
+  "title": "Read a channel against the build gates",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.84-gates",
+  "version": "v5.84-gates",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Open the Standard strip and read the build gates G0 to G10.",
+  "learned": [
+    "How a channel is read against the build gates"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion page, tap a channel's Standard strip. Under the 7 points you see the build gates G0 to G10 and how many are met, each with Yes, Not yet or Not built and the reason. Gates the CRM cannot do yet say Not built.",
+      "action": "next"
+    }
+  ]
+}
