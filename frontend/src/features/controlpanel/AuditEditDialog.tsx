@@ -38,7 +38,7 @@ export function AuditEditDialog({ audit, onClose }: { audit: AuditRow; onClose: 
         {studio ? (
           <>
             <Field label="Studio agent id"><Input value={f.agent_id} onChange={(e) => setF({ ...f, agent_id: e.target.value })} /></Field>
-            <Field label="Mode" hint="The mode word the agent is told, for example AUDIT or LINK TAG."><Input value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })} /></Field>
+            <Field label="Mode" hint="The mode word the agent is told, for example AUDIT or LINK_TAG."><Input value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })} /></Field>
           </>
         ) : <p className="text-sm text-fg-muted">This report is computed in the CRM, so it has no agent id or mode.</p>}
         <Field label="Channel" hint="Findings that name no channel are filed under this one."><Input value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })} /></Field>

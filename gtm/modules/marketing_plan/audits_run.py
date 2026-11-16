@@ -59,7 +59,9 @@ async def load_known(session: AsyncSession) -> int:
         found = existing.get(row["key"])
         if found is not None:
             found.agent_id = found.agent_id or row.get("agent_id")
-            found.mode = found.mode or row.get("mode")
+            found.mode = found.mode or row.get("mode") or None
+            if found.mode == "LINK TAG" and row.get("mode") == "LINK_TAG":  # the Marketing agent's spelling of 17 Nov; any other edit stays
+                found.mode = "LINK_TAG"
             found.slot = found.slot or row.get("slot")
     motions = {m.key: m.id for m in await session.scalars(select(MotionRecord))}
     added = 0

@@ -67,6 +67,7 @@ async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     assert all(new[k]["enabled"] is False and new[k]["slot"] for k in ("ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers"))  # the new slots are registered OFF
     assert new["claims"]["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and new["tier1_list"]["mode"] == "TIER_PLAN" and new["search_gaps"]["schedule_day"] == 1 and new["live_page"]["schedule"] == "after_posted"
     assert new["event_readiness"]["kind"] == "crm_report" and new["event_readiness"]["can_run"] is False
+    assert (new["site"]["mode"], new["claims"]["mode"], new["claims_site"]["mode"], new["links"]["mode"]) == ("FULL", "CLAIMS", "CLAIMS_ONLY", "LINK_TAG") and new["claims"]["enabled"] is False  # modes go in every request; claims stays off
     assert new["site"]["slot"] == "marketing.audit.site" and new["site"]["schedule"] == "weekly" and new["site"]["schedule_day"] == 0
     assert (await api.post(f"{BASE}/audits/load", headers=ceo)).json()["audits"] == listed["audits"]  # again: nothing added or changed
     site = next(a for a in listed["audits"] if a["key"] == "site")
@@ -88,7 +89,7 @@ async def test_a_studio_run_comes_back_as_findings_and_tasks_once_each(api, db_s
     run = await api.post(f"{BASE}/audits/links/run", headers=ceo)
     assert run.status_code == 202 and run.json()["status"] == "running"
     call = studio.calls[0]
-    assert call["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and call["query"]["mode"] == "LINK TAG" and call["metadata"]["crm_run_id"] == run.json()["id"]
+    assert call["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and call["query"]["mode"] == "LINK_TAG" and call["metadata"]["crm_run_id"] == run.json()["id"]
     assert call["callback"].endswith("/api/v2/marketing/control/audits/callback")
     assert (await api.post(f"{BASE}/audits/links/run", headers=ceo)).status_code == 422  # already running
 
