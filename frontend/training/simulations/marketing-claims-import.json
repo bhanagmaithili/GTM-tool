@@ -8,8 +8,8 @@
   "spec_sections": [
     "W2"
   ],
-  "release": "v5.81-mktclaimcsv",
-  "version": "v5.81-mktclaimcsv",
+  "release": "v5.81-mktclmcsv",
+  "version": "v5.81-mktclmcsv",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [
