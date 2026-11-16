@@ -15,5 +15,6 @@ export const ContentStepInKind = {
   review: 'review',
   approve: 'approve',
   publish: 'publish',
+  share_kit: 'share_kit',
   measure: 'measure',
 } as const;

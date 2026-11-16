@@ -1,0 +1,32 @@
+{
+  "id": "marketing-share-kit",
+  "title": "Share kit: staff page and Chat post",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "B14"
+  ],
+  "release": "v5.51-mktshare",
+  "version": "v5.51-mktshare",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/share-kit"
+  ],
+  "summary": "Add an approved piece to the kit, post it to the named Chat space, see who shared by team.",
+  "learned": [
+    "How the share kit is filled, posted to Chat and counted by team"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-share-kit",
+      "text": "Share kit is in the Marketing menu. Add an approved piece and staff see its text with their own tracked link under Tools > Share kit. Post to Chat sends it to the Chat space an admin named on this page; it posts only when you press it. The page shows, by team, how many copied and how many said I shared it. A content sequence can have a Share kit step that makes the task for this.",
+      "action": "next"
+    }
+  ]
+}

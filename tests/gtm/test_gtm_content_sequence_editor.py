@@ -136,3 +136,13 @@ async def test_the_theme_task_asks_in_the_sequences_own_words_and_keeps_its_usua
     changed = await api.patch(f"{BASE}/{sid}", headers=mine, json={"theme_request": "   "})
     assert changed.status_code == 200 and changed.json()["theme_request"] is None and changed.json()["status"] == "awaiting_approval"  # cleared; a change asks for approval again
     assert (await api.post(BASE, headers=mine, json={"name": "Plain", "start_date": "2026-11-16", "theme_request": "x" * 2001})).status_code == 422
+
+
+async def test_a_share_kit_step_is_accepted_in_a_sequence(api, db_session):
+    owner, headers = await _marketer(db_session)
+    approver, _ = await _marketer(db_session)
+    seq = (await api.post(BASE, headers=headers, json={"name": "Weekly post", "start_date": "2026-11-16", "approver_id": str(approver)})).json()
+    steps = [{"kind": "publish", "offset_days": 0}, {"kind": "share_kit", "label": "Share it with staff", "offset_days": 1}]
+    put = await api.put(f"{BASE}/{seq['id']}/steps", headers=headers, json=steps)
+    assert put.status_code == 200, put.text
+    assert [s["kind"] for s in put.json()["step_list"]] == ["publish", "share_kit"]

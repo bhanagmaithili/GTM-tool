@@ -112,6 +112,7 @@ from gtm.modules.community_watch.api import router as community_watch_router
 from gtm.modules.directories.api import router as directories_router
 from gtm.modules.press_targets.api import router as press_targets_router
 from gtm.modules.press_targets.mentions_api import router as press_mentions_router
+from gtm.modules.share_kit.api import router as share_kit_router
 from gtm.modules.expansion.api import router as expansion_router
 from gtm.modules.tasks.marketing import router as marketing_tasks_router
 from gtm.modules.team.api import router as team_router
@@ -175,6 +176,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     directories_router,
     press_mentions_router,  # before press_targets_router: /press-targets/mentions must not read as a target id
     press_targets_router,
+    share_kit_router,
     expansion_router,
     marketing_tasks_router,  # before tasks_router: /tasks/programs must not be read as a task id
     tasks_router,

@@ -16342,6 +16342,40 @@
         "title": "ChannelStateResult",
         "type": "object"
       },
+      "ChatPostBody": {
+        "properties": {
+          "again": {
+            "default": false,
+            "description": "Post it again although it was posted before.",
+            "title": "Again",
+            "type": "boolean"
+          }
+        },
+        "title": "ChatPostBody",
+        "type": "object"
+      },
+      "ChatPostResult": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ShareKitItem"
+          },
+          "posted": {
+            "title": "Posted",
+            "type": "boolean"
+          },
+          "space": {
+            "title": "Space",
+            "type": "string"
+          }
+        },
+        "required": [
+          "posted",
+          "space",
+          "item"
+        ],
+        "title": "ChatPostResult",
+        "type": "object"
+      },
       "CheckIssue": {
         "properties": {
           "excerpt": {
@@ -17231,6 +17265,24 @@
           }
         },
         "title": "ClaimRetire",
+        "type": "object"
+      },
+      "ClickBody": {
+        "properties": {
+          "kind": {
+            "description": "copy: pressed a Copy button; shared: pressed I shared it (counted once per person per item).",
+            "enum": [
+              "copy",
+              "shared"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ClickBody",
         "type": "object"
       },
       "ClientFact": {
@@ -23639,6 +23691,7 @@
               "review",
               "approve",
               "publish",
+              "share_kit",
               "measure"
             ],
             "title": "Kind",
@@ -23751,6 +23804,7 @@
               "review",
               "approve",
               "publish",
+              "share_kit",
               "measure"
             ],
             "title": "Kind",
@@ -49009,6 +49063,43 @@
           "after"
         ],
         "title": "ItemRename",
+        "type": "object"
+      },
+      "ItemTally": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "shared_people": {
+            "title": "Shared People",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamCount"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "copies",
+          "shared_people",
+          "teams"
+        ],
+        "title": "ItemTally",
         "type": "object"
       },
       "ItemView": {
@@ -90707,6 +90798,329 @@
         "title": "SetupResult",
         "type": "object"
       },
+      "ShareKitChange": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "live",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ShareKitChange",
+        "type": "object"
+      },
+      "ShareKitCreate": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "piece_id": {
+            "description": "An approved (or posted) content piece; its text and link fill the item unless given here.",
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "piece_id"
+        ],
+        "title": "ShareKitCreate",
+        "type": "object"
+      },
+      "ShareKitItem": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "can_change": {
+            "default": false,
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "chat_posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Posted At"
+          },
+          "chat_space_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Space Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "i_shared": {
+            "default": false,
+            "title": "I Shared",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address before anyone's tracking is added.",
+            "title": "Link"
+          },
+          "my_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same address with the viewer's own tracking (utm_source, utm_medium, utm_campaign, utm_content ending -by-<name>).",
+            "title": "My Link"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "status": {
+            "enum": [
+              "live",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "text",
+          "status",
+          "created_at"
+        ],
+        "title": "ShareKitItem",
+        "type": "object"
+      },
+      "ShareKitPage": {
+        "properties": {
+          "can_edit": {
+            "description": "Marketing people (and admins) add, change and archive items; everyone else only reads and copies.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "chat_space_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The named Chat space the kit is posted to (marketing only).",
+            "title": "Chat Space Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShareKitItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_edit"
+        ],
+        "title": "ShareKitPage",
+        "type": "object"
+      },
+      "ShareKitSettings": {
+        "properties": {
+          "chat_space_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a Chat space set up in Settings > Notifications.",
+            "title": "Chat Space Name"
+          }
+        },
+        "title": "ShareKitSettings",
+        "type": "object"
+      },
+      "ShareKitSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemTally"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamCount"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "teams"
+        ],
+        "title": "ShareKitSummary",
+        "type": "object"
+      },
       "SheetPreview": {
         "properties": {
           "fields": {
@@ -98583,6 +98997,34 @@
           "linkedin_category"
         ],
         "title": "TaskStep",
+        "type": "object"
+      },
+      "TeamCount": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "shared_people": {
+            "title": "Shared People",
+            "type": "integer"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team",
+          "label",
+          "copies",
+          "shared_people"
+        ],
+        "title": "TeamCount",
         "type": "object"
       },
       "TeamMailboxes": {
@@ -160178,6 +160620,313 @@
         "summary": "Save Pipeline Settings",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/v2/share-kit": {
+      "get": {
+        "description": "The staff page: live items with the viewer's own tracked link. Open to everyone signed in; read-only unless you are on the Marketing team.",
+        "operationId": "get_share_kit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Share Kit",
+        "tags": [
+          "share-kit"
+        ]
+      },
+      "post": {
+        "description": "Put an approved piece into the share kit. Its text and link fill the item unless you give your own. Nothing is posted.",
+        "operationId": "create_share_kit_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareKitCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Share Kit Item",
+        "tags": [
+          "share-kit"
+        ]
+      }
+    },
+    "/api/v2/share-kit/settings": {
+      "get": {
+        "operationId": "get_share_kit_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Share Kit Settings",
+        "tags": [
+          "share-kit"
+        ]
+      },
+      "put": {
+        "description": "Admins name the Chat space (by the name it has in Settings > Notifications) the kit is posted to. Empty clears it. Nothing is posted by saving.",
+        "operationId": "put_share_kit_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareKitSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Share Kit Settings",
+        "tags": [
+          "share-kit"
+        ]
+      }
+    },
+    "/api/v2/share-kit/summary": {
+      "get": {
+        "description": "Copies and 'I shared it' people per item and per team. Marketing only.",
+        "operationId": "get_share_kit_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Share Kit Summary",
+        "tags": [
+          "share-kit"
+        ]
+      }
+    },
+    "/api/v2/share-kit/{item_id}": {
+      "patch": {
+        "description": "Edit the text, link or campaign, or archive it (staff stop seeing it).",
+        "operationId": "change_share_kit_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareKitChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Share Kit Item",
+        "tags": [
+          "share-kit"
+        ]
+      }
+    },
+    "/api/v2/share-kit/{item_id}/clicks": {
+      "post": {
+        "description": "Count a Copy press or the person's 'I shared it' (once per person per item), under their team.",
+        "operationId": "click_share_kit_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClickBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareKitItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Click Share Kit Item",
+        "tags": [
+          "share-kit"
+        ]
+      }
+    },
+    "/api/v2/share-kit/{item_id}/post-to-chat": {
+      "post": {
+        "description": "Post this approved kit to the named Chat space (set by an admin). A person presses this; nothing posts by itself, and outside production only allowlisted spaces hear anything.",
+        "operationId": "post_share_kit_to_chat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatPostBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPostResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Share Kit To Chat",
+        "tags": [
+          "share-kit"
         ]
       }
     },

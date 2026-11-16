@@ -25,7 +25,7 @@ describe("shell navigation", () => {
     const labels = groups.map((group) => group.label);
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
-    expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
+    expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing", "/share-kit"]);
     expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events", "Approvals", "Event spend"]);
   });
 
@@ -35,7 +35,7 @@ describe("shell navigation", () => {
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
     expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/partners/data-room", "/partners/pricing"]);
-    expect(navFor(() => true).find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
+    expect(navFor(() => true).find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing", "/share-kit"]);
   });
 
   it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {
@@ -156,7 +156,7 @@ describe("every workspace has a menu", () => {
   it("has a nav per registered workspace, with no empty group and no sales-only item outside Sales", async () => {
     const { WORKSPACE_IDS } = await import("@/shared/session/workspace");
     const { PARTNER_NAV } = await import("./nav");
-    const salesOnly = new Set(["/pipeline", "/accounts", "/sales-sourcing", "/data-room", "/pricing", "/marketing-inbound", "/marketing-dashboard", "/sales-analytics", "/sales-review", "/plan"]);
+    const salesOnly = new Set(["/pipeline", "/accounts", "/sales-sourcing", "/data-room", "/pricing", "/share-kit", "/marketing-inbound", "/marketing-dashboard", "/sales-analytics", "/sales-review", "/plan"]);
     for (const id of WORKSPACE_IDS) {
       const groups = navFor(() => true, id);
       expect(Array.isArray(groups)).toBe(true);
@@ -184,7 +184,7 @@ describe("the Approvals menu item", () => {
     expect(labels.indexOf("Approvals")).toBe(labels.indexOf("Events") + 1);
     expect(items(["manage_events"], "partner")).not.toContain("Approvals");
     // Everything a rep saw before is still there, in the same order.
-    expect(items([])).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Review & send", "Sequences", "Marketing inbound", "Events", "Data room", "Pricing", "Analytics", "Sales plan", "Activity history", "Marketing dashboard"]);
+    expect(items([])).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Review & send", "Sequences", "Marketing inbound", "Events", "Data room", "Pricing", "Share kit", "Analytics", "Sales plan", "Activity history", "Marketing dashboard"]);
   });
 
   it("is, with Event spend, the only item a Finance account's menu holds", () => {

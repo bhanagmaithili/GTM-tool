@@ -12,6 +12,7 @@ export const STEP_KINDS = [
   { value: "review", label: "Review" },
   { value: "approve", label: "Approve" },
   { value: "publish", label: "Publish and mark as posted" },
+  { value: "share_kit", label: "Share kit: add to the kit and post to Chat" },
   { value: "measure", label: "Measure (after it is posted)" },
 ] as const;
 
