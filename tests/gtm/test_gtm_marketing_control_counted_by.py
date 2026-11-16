@@ -14,7 +14,8 @@ from gtm.modules.marketing_plan.vocabulary import KEY_FIELDS
 
 
 def _lead(**kw):
-    return InboundLeadRecord(source="api", status="accepted", received_at=datetime.now(timezone.utc), attribution=kw.pop("attribution", {}), **kw)
+    raw = {"lead_type": kw.pop("lead_type")} if "lead_type" in kw else {}  # the type a form sent is kept in raw
+    return InboundLeadRecord(source="api", status="accepted", received_at=datetime.now(timezone.utc), attribution=kw.pop("attribution", {}), raw=raw, **kw)
 
 
 async def test_lead_type_and_channel_prefix_rules_count_the_right_leads(db_session):
@@ -72,6 +73,7 @@ async def test_any_of_and_all_of_rules_count_the_right_leads(db_session):
     await db_session.flush()
     db_session.add_all([
         _lead(channel="website", lead_type="demo_request"), _lead(channel="website", lead_type="contact_sales"), _lead(channel="website", lead_type="content_download"),
+        _lead(channel="website", lead_type="demo_request", is_test=True),  # a test lead is left out of every count
         _lead(attribution={"utm_source": "linkedin", "utm_medium": "paid"}), _lead(attribution={"utm_source": "reddit", "utm_medium": "social"}),
         _lead(attribution={"utm_source": "linkedin", "utm_medium": "email"}), _lead(attribution={"utm_source": "google", "utm_medium": "paid"}),
     ])

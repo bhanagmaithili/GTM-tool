@@ -33,11 +33,11 @@ WAITING = {
 
 
 def _one(field: str, value: str):
-    """channel, form and lead_type are columns of the lead; the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:* for every LinkedIn ads form)."""
-    if field in ("channel", "form", "lead_type"):
+    """channel and form are columns of the lead, lead_type is kept in what was sent (raw), and the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:*)."""
+    if field in ("channel", "form"):
         column = getattr(Lead, field)
         return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
-    return Lead.attribution[field].astext == value
+    return (Lead.raw["lead_type"].astext if field == "lead_type" else Lead.attribution[field].astext) == value
 
 
 def _match(rule: list[tuple[str, tuple[str, ...]]]):
@@ -50,7 +50,8 @@ def _utc(moment: datetime) -> datetime:
 
 
 def _sales_side():
-    return or_(Lead.side.is_(None), Lead.side != "partnership")
+    """Leads that count: not Partnerships ones, and never a test lead (internal address playing a lead, listed under Tests, left out of every count)."""
+    return and_(or_(Lead.side.is_(None), Lead.side != "partnership"), Lead.is_test.is_(False))
 
 
 async def counts(session: AsyncSession, sources: list[SourceRecord], start: datetime, end: datetime) -> dict[uuid.UUID, int | None]:
