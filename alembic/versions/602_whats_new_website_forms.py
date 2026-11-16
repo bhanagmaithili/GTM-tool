@@ -1,7 +1,7 @@
 """What's new: website forms reach the CRM by themselves (16 Nov 2026).
 
-Revision ID: 590
-Revises: 589
+Revision ID: 602
+Revises: 601
 Create Date: 2026-11-16
 
 No schema change: a What's new row only (admin; every switch it mentions is OFF). The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "590"
-down_revision = "589"
+revision = "602"
+down_revision = "601"
 branch_labels = None
 depends_on = None
 
