@@ -21854,6 +21854,84 @@
         "title": "EventAccount",
         "type": "object"
       },
+      "EventBulkDone": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/EventBulkSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "title": "EventBulkDone",
+        "type": "object"
+      },
+      "EventBulkIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "expected_count": {
+            "description": "How many rows the person saw as ready to approve. A different number now answers 409 with the fresh count and approves nothing.",
+            "minimum": 0.0,
+            "title": "Expected Count",
+            "type": "integer"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "expected_count"
+        ],
+        "title": "EventBulkIn",
+        "type": "object"
+      },
+      "EventBulkSkipped": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "row": {
+            "format": "uuid",
+            "title": "Row",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "EventBulkSkipped",
+        "type": "object"
+      },
       "EventChange": {
         "properties": {
           "beacon_attending": {
@@ -23119,6 +23197,44 @@
         "title": "EventReviewFlag",
         "type": "object"
       },
+      "EventReviewGroup": {
+        "properties": {
+          "eligible": {
+            "description": "Waiting rows tied to a real account with no blocking flag: the ones a bulk approval would add.",
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "flagged": {
+            "description": "Waiting rows that need a look one by one (unlinked, loose match, set aside, on hold, partner-only).",
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "pending": {
+            "description": "Rows of this group waiting for review.",
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "pending",
+          "eligible",
+          "flagged"
+        ],
+        "title": "EventReviewGroup",
+        "type": "object"
+      },
       "EventReviewHistoryLine": {
         "properties": {
           "at": {
@@ -23281,6 +23397,14 @@
             "format": "uuid",
             "title": "Event Id",
             "type": "string"
+          },
+          "groups": {
+            "description": "For the waiting rows, per group: how many wait, can be approved together and need a look.",
+            "items": {
+              "$ref": "#/components/schemas/EventReviewGroup"
+            },
+            "title": "Groups",
+            "type": "array"
           },
           "ignored": {
             "title": "Ignored",
@@ -29951,6 +30075,17 @@
             "title": "Rows",
             "type": "integer"
           },
+          "split": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportSplit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is in the list (groups and flags), counted with the same rules as the review queue."
+          },
           "suggested": {
             "description": "Near matches left for a person to decide.",
             "title": "Suggested",
@@ -30070,6 +30205,74 @@
           }
         },
         "title": "ImportRow",
+        "type": "object"
+      },
+      "ImportSplit": {
+        "description": "What is in the list, before anything is sent to review. Counted over the rows that would be added.",
+        "properties": {
+          "considered": {
+            "description": "Rows that would be added: the number every count below is out of.",
+            "title": "Considered",
+            "type": "integer"
+          },
+          "flags": {
+            "description": "Not exclusive: a row can be in several, or none.",
+            "items": {
+              "$ref": "#/components/schemas/ImportSplitCount"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "groups": {
+            "description": "Exclusive: every added row is in exactly one, so they add up to considered.",
+            "items": {
+              "$ref": "#/components/schemas/ImportSplitCount"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "matched": {
+            "description": "Added rows tied to an account in the CRM.",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "not_in_crm": {
+            "description": "Added rows with no account in the CRM yet (loose-name suggestions included).",
+            "title": "Not In Crm",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "considered",
+          "matched",
+          "not_in_crm",
+          "groups",
+          "flags"
+        ],
+        "title": "ImportSplit",
+        "type": "object"
+      },
+      "ImportSplitCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "ImportSplitCount",
         "type": "object"
       },
       "InboundLead": {
@@ -87505,6 +87708,61 @@
           }
         },
         "summary": "Get Event Account Review",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/review/approve-group": {
+      "post": {
+        "description": "Approve the waiting rows of one group that carry no blocking flag. 409 with the fresh count when it changed since the person looked; flagged rows are never included.",
+        "operationId": "approve_event_account_group",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventBulkDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Event Account Group",
         "tags": [
           "event accounts",
           "event accounts review"
