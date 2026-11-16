@@ -1,7 +1,7 @@
 """What's new: approvers can approve a whole group of imported accounts at once, the import shows what is in the list, approvers get an in-app alert (Rakesh, 16 Nov).
 
-Revision ID: 584
-Revises: 578
+Revision ID: 593
+Revises: 592
 Create Date: 2026-11-16
 
 No schema change: a What's new row only (the alert rule lives in code and ships OFF, so it needs no seed row). The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "584"
-down_revision = "578"
+revision = "593"
+down_revision = "592"
 branch_labels = None
 depends_on = None
 
