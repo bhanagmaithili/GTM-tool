@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Boolean, String, column, func, or_, select, table
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -29,7 +29,7 @@ DEFAULT_WINDOW = 30
 TIER_1 = "tier_1"  # marketing_abm's stored value
 NAMING_KINDS = ("logo", "case_study")  # a granted logo or case-study permission is what lets us name a customer
 _meetings = table("meetings", column("company_id", UUID), column("scheduled_at"), column("status", String), column("is_internal", Boolean), column("workspace", String))
-_activities = table("activities", column("contact_id", UUID), column("source", String), column("created_at"), column("metadata"))
+_activities = table("activities", column("contact_id", UUID), column("source", String), column("created_at"), column("metadata", JSONB))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID))
 _SEEN = ("sales", "marketing")  # Partnerships rows are never read here
 
@@ -67,7 +67,7 @@ async def tier1_engaged(session: AsyncSession, tile: TileRecord) -> Result:
         return Decimal(0), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
     signalled = set((await session.scalars(select(IntentSignalRecord.company_id).where(IntentSignalRecord.company_id.in_(ids), IntentSignalRecord.created_at >= since))).all())
     replied = set((await session.scalars(select(_contacts.c.company_id).select_from(_activities.join(_contacts, _contacts.c.id == _activities.c.contact_id)).where(
-        _contacts.c.company_id.in_(ids), _activities.c.created_at >= since, or_(func.lower(_activities.c.source) == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received")))).all())
+        _contacts.c.company_id.in_(ids), _activities.c.created_at >= since, or_(func.lower(_activities.c.source) == "email_reply", _activities.c["metadata"]["event_type"].astext == "reply_received")))).all())
     return Decimal(len(signalled | replied)), f"CRM: Tier 1 accounts with any signal or reply, last {_window(tile)} days", utc_now_naive()
 
 

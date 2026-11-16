@@ -76,7 +76,7 @@ async def test_pipeline_is_open_deals_in_thousands_one_currency_and_no_value_oth
 
 
 async def test_customers_with_approved_facts_permissions_and_references_are_counted_once_each(db_session):
-    a, b, c = (await make_account(db_session, name=n) for n in ("Alpha", "Beta", "Gamma"))
+    a, b, c = [await make_account(db_session, name=n) for n in ("Alpha", "Beta", "Gamma")]
     ghost = await make_account(db_session, name="ZZ TEST Customer")
     today = date.today()
     db_session.add_all([
@@ -95,11 +95,11 @@ async def test_customers_with_approved_facts_permissions_and_references_are_coun
 
 async def test_expansion_plays_opened_in_the_window(db_session):
     a = await make_account(db_session, name="Alpha")
-    milestone = ExpansionMilestoneRecord(account_id=a, kind="go_live", title="Go live")
-    db_session.add(milestone)
+    first, second = ExpansionMilestoneRecord(account_id=a, kind="go_live", title="Go live"), ExpansionMilestoneRecord(account_id=a, kind="milestone", title="Second")
+    db_session.add_all([first, second])
     await db_session.flush()
-    db_session.add_all([ExpansionPlayRecord(account_id=a, milestone_id=milestone.id, title="Now", created_at=utc_now_naive() - timedelta(days=2)),
-                        ExpansionPlayRecord(account_id=a, milestone_id=milestone.id, title="Old", created_at=utc_now_naive() - timedelta(days=80))])
+    db_session.add_all([ExpansionPlayRecord(account_id=a, milestone_id=first.id, title="Now", created_at=utc_now_naive() - timedelta(days=2)),
+                        ExpansionPlayRecord(account_id=a, milestone_id=second.id, title="Old", created_at=utc_now_naive() - timedelta(days=80))])
     await db_session.commit()
     assert (await crm_readers.expansion_opened(db_session, _tile("expansion_opened")))[0] == 1
 
