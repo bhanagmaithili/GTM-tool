@@ -36999,6 +36999,98 @@
         "title": "MarketingSummary",
         "type": "object"
       },
+      "MarketingTaskCreate": {
+        "properties": {
+          "assigned_to_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner; you, when left out.",
+            "title": "Assigned To Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "link_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Id"
+          },
+          "link_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "event",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, if anything.",
+            "title": "Link Type"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the values of GET /tasks/programs.",
+            "title": "Program"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "MarketingTaskCreate",
+        "type": "object"
+      },
       "MeRead": {
         "properties": {
           "capabilities": {
@@ -49909,6 +50001,24 @@
           "asked_at"
         ],
         "title": "PreviewWritten",
+        "type": "object"
+      },
+      "ProgramOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ProgramOption",
         "type": "object"
       },
       "Progress": {
@@ -68403,6 +68513,18 @@
             ],
             "title": "Priority"
           },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Marketing task's program, from the admin-edited list; null for every other task.",
+            "title": "Program"
+          },
           "prospect": {
             "anyOf": [
               {
@@ -68586,6 +68708,18 @@
               }
             ],
             "title": "Priority"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Marketing task's program, from the admin-edited list; null for every other task.",
+            "title": "Program"
           },
           "prospect": {
             "anyOf": [
@@ -117932,6 +118066,74 @@
           }
         },
         "summary": "List Record Tasks",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/marketing": {
+      "post": {
+        "description": "A stand-alone Marketing task. Only made from the Marketing workspace.",
+        "operationId": "create_marketing_task",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingTaskCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Marketing Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/programs": {
+      "get": {
+        "description": "The programs a Marketing task can be filed under: whatever an admin has set up, possibly none.",
+        "operationId": "list_programs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProgramOption"
+                  },
+                  "title": "Response List Programs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Programs",
         "tags": [
           "tasks"
         ]

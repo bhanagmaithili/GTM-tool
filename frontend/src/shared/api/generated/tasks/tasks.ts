@@ -5,16 +5,20 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -23,6 +27,8 @@ import type {
   GetTaskQueueParams,
   HTTPValidationError,
   ListRecordTasksParams,
+  MarketingTaskCreate,
+  ProgramOption,
   TaskDetail,
   TaskItem,
   TaskQueue
@@ -132,6 +138,179 @@ export function useListRecordTasks<TData = Awaited<ReturnType<typeof listRecordT
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListRecordTasksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * A stand-alone Marketing task. Only made from the Marketing workspace.
+ * @summary Create Marketing Task
+ */
+export const getCreateMarketingTaskUrl = () => {
+
+
+  
+
+  return `/api/v2/tasks/marketing`
+}
+
+export const createMarketingTask = async (marketingTaskCreate: MarketingTaskCreate, options?: RequestInit): Promise<TaskItem> => {
+  
+  return apiFetch<TaskItem>(getCreateMarketingTaskUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      marketingTaskCreate,)
+  }
+);}
+
+
+
+
+export const getCreateMarketingTaskMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMarketingTask>>, TError,{data: MarketingTaskCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMarketingTask>>, TError,{data: MarketingTaskCreate}, TContext> => {
+
+const mutationKey = ['createMarketingTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMarketingTask>>, {data: MarketingTaskCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMarketingTask(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMarketingTaskMutationResult = NonNullable<Awaited<ReturnType<typeof createMarketingTask>>>
+    export type CreateMarketingTaskMutationBody = MarketingTaskCreate
+    export type CreateMarketingTaskMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Marketing Task
+ */
+export const useCreateMarketingTask = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMarketingTask>>, TError,{data: MarketingTaskCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMarketingTask>>,
+        TError,
+        {data: MarketingTaskCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateMarketingTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The programs a Marketing task can be filed under: whatever an admin has set up, possibly none.
+ * @summary List Programs
+ */
+export const getListProgramsUrl = () => {
+
+
+  
+
+  return `/api/v2/tasks/programs`
+}
+
+export const listPrograms = async ( options?: RequestInit): Promise<ProgramOption[]> => {
+  
+  return apiFetch<ProgramOption[]>(getListProgramsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListProgramsQueryKey = () => {
+    return [
+    `/api/v2/tasks/programs`
+    ] as const;
+    }
+
+    
+export const getListProgramsQueryOptions = <TData = Awaited<ReturnType<typeof listPrograms>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProgramsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPrograms>>> = ({ signal }) => listPrograms({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProgramsQueryResult = NonNullable<Awaited<ReturnType<typeof listPrograms>>>
+export type ListProgramsQueryError = unknown
+
+
+export function useListPrograms<TData = Awaited<ReturnType<typeof listPrograms>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPrograms>>,
+          TError,
+          Awaited<ReturnType<typeof listPrograms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPrograms<TData = Awaited<ReturnType<typeof listPrograms>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPrograms>>,
+          TError,
+          Awaited<ReturnType<typeof listPrograms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPrograms<TData = Awaited<ReturnType<typeof listPrograms>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Programs
+ */
+
+export function useListPrograms<TData = Awaited<ReturnType<typeof listPrograms>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPrograms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProgramsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
