@@ -1,7 +1,7 @@
 """Owner and due date on booth items and shipments, a due date on travellers (16 Nov).
 
-Revision ID: 586
-Revises: 585
+Revision ID: 607
+Revises: 606
 Create Date: 2026-11-16
 
 Nullable columns only, on small tables; nothing is backfilled and the workspace column is untouched. The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "586"
-down_revision = "585"
+revision = "607"
+down_revision = "606"
 branch_labels = None
 depends_on = None
 
