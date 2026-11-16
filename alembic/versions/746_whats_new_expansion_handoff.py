@@ -1,7 +1,7 @@
 """What's new: accepting an expansion play hands the customer to its AE; the daily expansion check (D42).
 
-Revision ID: 738
-Revises: 737
+Revision ID: 746
+Revises: 745
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "738"
-down_revision = "737"
+revision = "746"
+down_revision = "745"
 branch_labels = None
 depends_on = None
 
