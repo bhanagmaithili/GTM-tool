@@ -1,0 +1,40 @@
+{
+  "id": "events-fit-summary-panel",
+  "title": "Reading the event fit summary",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-fit-summary-panel"
+  ],
+  "release": "v5.61-evfitpanel",
+  "version": "v5.61-evfitpanel",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Fit summary on an event page shows counts by fit grade and motion, the recommendation and the top accounts.",
+  "learned": [
+    "Reading the fit summary",
+    "What Re-run fit score does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-fit",
+      "text": "The Fit summary shows how many accounts match our profile, the accounts by fit grade and by motion, the recommendation and the five best accounts by name. While the score runs in parts it says which part, for example 3 of 6.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-fit-run",
+      "text": "Run fit score rates every account on the event list. Once scored it reads Re-run. If the agent is not set up the button is off and says so. Nothing changes on any account or owner.",
+      "action": "next"
+    }
+  ]
+}
