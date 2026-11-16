@@ -14,7 +14,7 @@ import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel, PLAY_STATUS } from "./expansion";
 
-/** One play card: what raised it, accept or decline it (final, with the reason), and its log. Accepting creates no deal. */
+/** One play card: what raised it, accept or decline it (final, with the reason), and its log. Accepting hands the customer to its AE (a deal and a draft email; nothing is sent). */
 export function PlayDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const play = useGetExpansionPlay(id);
   return (
@@ -70,7 +70,7 @@ function Body({ play }: { play: PlayDetailData }) {
               Decline
             </Button>
           </div>
-          <p className="text-xs text-fg-muted">Accepting records the decision and closes its task. It creates no deal.</p>
+          <p className="text-xs text-fg-muted">Accepting records the decision, closes its task, makes an expansion deal for the account’s AE and puts a draft email on their Review & send. Nothing is sent.</p>
         </>
       ) : (
         <p className="text-sm text-fg-muted">
