@@ -106,8 +106,8 @@ export function LeadSequenceRulesCard() {
       <SettingRow label="Partnership" description="Partnership leads are not enrolled in a sequence until Rakesh decides. They wait in the Partnerships inbox.">
         <span className="text-xs text-fg-subtle">Held</span>
       </SettingRow>
-      {kept.length ? <p className="px-1 text-xs text-fg-subtle">{kept.length === 1 ? "1 other rule" : `${kept.length} other rules`} (narrower than a lead type) {kept.length === 1 ? "is" : "are"} kept as set and checked first.</p> : null}
-      <div className="flex justify-end">
+      {kept.length ? <p className="px-4 pt-3 text-xs text-fg-subtle">{kept.length === 1 ? "1 other rule" : `${kept.length} other rules`} (narrower than a lead type) {kept.length === 1 ? "is" : "are"} kept as set and checked first.</p> : null}
+      <div className="flex justify-end px-4 py-3">
         <Button variant="primary" disabled={busy} onClick={() => void save()}>
           {busy ? "Saving…" : "Save sequences"}
         </Button>
