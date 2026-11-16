@@ -1,7 +1,7 @@
 """What's new: an event Start gives an active-deal account's owner a personal-invite task, and refusals show inside the Start dialog (Rakesh, 16 Nov).
 
-Revision ID: 616
-Revises: 615
+Revision ID: 621
+Revises: 620
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "616"
-down_revision = "615"
+revision = "621"
+down_revision = "620"
 branch_labels = None
 depends_on = None
 

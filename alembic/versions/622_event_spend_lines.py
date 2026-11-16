@@ -1,6 +1,6 @@
 """Event spend lines and their history (16 Nov, Events E2).
 
-Revision ID: 620
+Revision ID: 622
 Revises: 615
 Create Date: 2026-11-16
 
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "620"
-down_revision = "616"
+revision = "622"
+down_revision = "621"
 branch_labels = None
 depends_on = None
 

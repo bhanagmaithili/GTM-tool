@@ -1,7 +1,7 @@
 """What's new: event leads can be ended and converted to a deal (Events E3; 16 Nov).
 
-Revision ID: 625
-Revises: 624
+Revision ID: 626
+Revises: 625
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number and parent are placeholders: Build re-parents it behind the migrations before it
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "625"
-down_revision = "624"
+revision = "626"
+down_revision = "625"
 branch_labels = None
 depends_on = None
 

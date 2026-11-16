@@ -1,7 +1,7 @@
 """What's new: roundtables and webinars have their own checklist (E4, G-21; 16 Nov).
 
-Revision ID: 627
-Revises: 626
+Revision ID: 630
+Revises: 629
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number and parent are placeholders: Build re-parents it behind 626 on its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "627"
-down_revision = "626"
+revision = "630"
+down_revision = "629"
 branch_labels = None
 depends_on = None
 

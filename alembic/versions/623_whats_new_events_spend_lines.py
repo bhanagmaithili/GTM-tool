@@ -1,7 +1,7 @@
 """What's new: spend lines with a currency on every event (Rakesh, 16 Nov).
 
-Revision ID: 621
-Revises: 620
+Revision ID: 623
+Revises: 622
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "621"
-down_revision = "620"
+revision = "623"
+down_revision = "622"
 branch_labels = None
 depends_on = None
 

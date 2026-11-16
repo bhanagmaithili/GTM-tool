@@ -1,6 +1,6 @@
 """Event leads: how a lead ended (Events E3): an end status, when and by whom, on the event lead's sidecar.
 
-Revision ID: 624
+Revision ID: 625
 Revises: 615
 Create Date: 2026-11-16
 
@@ -10,8 +10,8 @@ sent and nothing is deleted. Idempotent.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "624"
-down_revision = "622"
+revision = "625"
+down_revision = "624"
 branch_labels = None
 depends_on = None
 

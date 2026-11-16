@@ -1,7 +1,7 @@
 """Event results: goals per event, their history, the stored last-edition review, and the events.review slot (OFF) (16 Nov, Events E5).
 
-Revision ID: 628
-Revises: 625
+Revision ID: 627
+Revises: 626
 Create Date: 2026-11-16
 
 Three new tables, nothing backfilled; every row carries a workspace (default Sales). One Studio slot, events.review (an agent), ships OFF with no agent ID.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "628"
-down_revision = "625"
+revision = "627"
+down_revision = "626"
 branch_labels = None
 depends_on = None
 SLOT = "events.review"

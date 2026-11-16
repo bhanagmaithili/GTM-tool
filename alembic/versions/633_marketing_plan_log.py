@@ -1,15 +1,15 @@
 """The Control panel's Review log and plan-change audit trail (CP1b).
 
-Revision ID: 618
-Revises: 617
+Revision ID: 633
+Revises: 632
 Create Date: 2026-11-16
 
 Schema only. The number is a placeholder until Build renumbers it onto its train (it follows CP1a's two migrations). Idempotent and reversible.
 """
 from alembic import op
 
-revision = "618"
-down_revision = "617"
+revision = "633"
+down_revision = "632"
 branch_labels = None
 depends_on = None
 

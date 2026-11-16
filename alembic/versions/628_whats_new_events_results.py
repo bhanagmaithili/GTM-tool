@@ -1,7 +1,7 @@
 """What's new: the Results tab on an event (16 Nov, Events E5).
 
-Revision ID: 629
-Revises: 628
+Revision ID: 628
+Revises: 627
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "629"
-down_revision = "628"
+revision = "628"
+down_revision = "627"
 branch_labels = None
 depends_on = None
 

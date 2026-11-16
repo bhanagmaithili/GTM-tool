@@ -1,6 +1,6 @@
 """What's new: the seven agent buttons on an event, and Not needed on a checklist row (Events E7, 16 Nov).
 
-Revision ID: 622
+Revision ID: 624
 Revises: 615
 Create Date: 2026-11-16
 
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "622"
-down_revision = "621"
+revision = "624"
+down_revision = "623"
 branch_labels = None
 depends_on = None
 

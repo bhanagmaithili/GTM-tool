@@ -1,7 +1,7 @@
 """Events: a checklist template for roundtables and webinars, and the optional format label (E4, G-21; 16 Nov).
 
-Revision ID: 626
-Revises: 615
+Revision ID: 629
+Revises: 628
 Create Date: 2026-11-16
 
 Adds events.format (a free label such as Fireside chat or Dinner; it never changes the type or the template) and seeds the checklist template rows
@@ -14,8 +14,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "626"
-down_revision = "615"
+revision = "629"
+down_revision = "628"
 branch_labels = None
 depends_on = None
 
