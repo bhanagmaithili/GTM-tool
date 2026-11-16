@@ -17,7 +17,7 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 /** What one audit runs with: the Studio agent id, the mode, the channel its findings go under, when it runs by itself, who its findings go to, and whether this one audit is on. Saving runs nothing. */
 export function AuditEditDialog({ audit, onClose }: { audit: AuditRow; onClose: () => void }) {
-  const [f, setF] = useState({ agent_id: audit.agent_id ?? "", mode: audit.mode ?? "", channel: audit.channel ?? "", enabled: audit.enabled, schedule: audit.schedule ?? "manual", day: String(audit.schedule_day ?? 0), owner: audit.owner_id ?? "", watch: audit.watch ?? "" });
+  const [f, setF] = useState({ agent_id: audit.agent_id ?? "", mode: audit.mode ?? "", channel: audit.channel ?? "", enabled: audit.enabled, schedule: String(audit.schedule ?? "manual"), day: String(audit.schedule_day ?? 0), owner: audit.owner_id ?? "", watch: audit.watch ?? "" });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
   const edit = useEditAudit();

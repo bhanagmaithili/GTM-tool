@@ -238,12 +238,15 @@ async def test_due_audits_start_once_a_period_only_while_both_switches_are_on(ap
     await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
     assert await audits_schedule.run_due(db_session) == []  # the audit switch is off
     await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
-    assert await audits_schedule.run_due(db_session) == ["links"]
-    assert await audits_schedule.run_due(db_session) == []  # already ran today, whatever the outcome
-    assert len(studio.calls) == 1
+    started = await audits_schedule.run_due(db_session)
+    assert "links" in started and set(started) == {"site", "recotap_signals", "list_reconcile", "links"}  # the loaded audits with a schedule and an agent id
+    assert await audits_schedule.run_due(db_session) == []  # already ran this period, whatever the outcome
+    assert len(studio.calls) == len(started)
     monday = utc_now_naive().replace(hour=9) - timedelta(days=utc_now_naive().weekday())
     assert audits_schedule.period_start("weekly", 0, monday).weekday() == 0 and audits_schedule.period_start("monthly", None, monday).day == 1
-    assert await audits_schedule.trigger(db_session, "before_event") == []  # none is set to run before an event
+    assert await audits_schedule.trigger(db_session, "before_event") == ["capture"]  # the capture audit is set to run before each event
+    assert await audits_schedule.trigger(db_session, "before_publish") == []  # none is set to run before publishing
+    assert await audits_schedule.trigger(db_session, "daily") == []  # only the two event moments are triggers
 
 
 async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves_them_when_a_thread_drops_out(api, db_session, studio):
