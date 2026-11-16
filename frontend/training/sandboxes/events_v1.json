@@ -356,7 +356,14 @@
           "ready": false
         }
       ],
-      "fit_summary": { "accounts": 12, "people": 40, "top_titles": ["VP Services", "CIO"] },
+      "fit_summary": {
+        "accounts": 12,
+        "people": 40,
+        "top_titles": [
+          "VP Services",
+          "CIO"
+        ]
+      },
       "progress": {
         "overall": {
           "done": 3,
@@ -1268,6 +1275,13 @@
           "note": null
         }
       ]
+    },
+    "/api/v2/events/config": {
+      "approval_chain": {},
+      "approval_mode": {},
+      "tasks_enabled": false,
+      "approval_email_enabled": false,
+      "approval_email_cc": []
     }
   },
   "writes": {

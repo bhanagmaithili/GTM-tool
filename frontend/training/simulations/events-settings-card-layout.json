@@ -1,0 +1,39 @@
+{
+  "id": "events-settings-card-layout",
+  "title": "The Event approvals settings card",
+  "personas": [
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approvals"
+  ],
+  "release": "v5.53-evsettings",
+  "version": "v5.53-evsettings",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "The Event approvals card in Settings shows whether emails are on or off in words, who is copied, and for each kind of request how it is answered and in what order. Nothing is sent.",
+  "learned": [
+    "Reading whether approval emails are on or off",
+    "Setting who is copied",
+    "Setting the order of approvers for each kind of request"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "target": "event-settings-email",
+      "text": "The email switch says Emails are OFF or Emails are ON. While it is off, nothing is emailed. Turning it on asks you first, and it saves by itself, not with the Save button.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-settings-card",
+      "text": "Below it you choose who is copied, and for each kind of request how it is answered: in order, or all in any order. Each approver can be moved up, moved down or removed. Someone who has left the team shows as no longer on the team. If nobody is listed, any admin can decide, but nobody is asked and nobody is emailed. One Save button saves the order and the choices. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
