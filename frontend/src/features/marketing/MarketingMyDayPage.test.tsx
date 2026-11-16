@@ -82,7 +82,7 @@ describe("MarketingMyDayPage", () => {
     expect(await screen.findByText("London event · SaaStr London")).toBeInTheDocument();
     expect(screen.getByText("Book the booth").closest("a")).toHaveAttribute("href", "/events/ev1");
     expect(screen.getByText("Review the blog").closest("a")).toHaveAttribute("href", "/marketing/review-send?piece=p1");
-    expect(screen.getByText("Old task").closest("a")).toHaveAttribute("href", "/marketing/tasks?task=t0");
+    expect(screen.getByText("Old task").closest("a")).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t0");
   });
 
   it("narrows the list with a tag chip and asks the server for that tag", async () => {
@@ -103,7 +103,7 @@ describe("MarketingMyDayPage", () => {
 
 describe("row helpers", () => {
   it("routes findings to their task when there is one", () => {
-    expect(openTarget(item({ open_as: "finding", open_id: "f1", task_id: "t9" }))).toBe("/marketing/tasks?task=t9");
+    expect(openTarget(item({ open_as: "finding", open_id: "f1", task_id: "t9" }))).toBe("/marketing/my-day?tab=my_day&task=t9");
     expect(openTarget(item({ open_as: "finding", open_id: "f1" }))).toBe("/marketing/control/overview");
     expect(chipText(item({ tag: "measure", tag_label: "Measure" }))).toBe("Measure");
   });

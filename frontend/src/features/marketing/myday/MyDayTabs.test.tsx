@@ -18,7 +18,7 @@ vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => (
 vi.mock("@/features/tasks/useTaskActions", () => ({ useTaskActions: () => ({}) }));
 vi.mock("@/features/tasks/useTaskWork", () => ({ useTaskWork: () => ({}) }));
 vi.mock("@/features/tasks/TaskDetailSheet", () => ({ TaskDetailSheet: ({ taskId }: { taskId: string }) => <div>sheet {taskId}</div> }));
-vi.mock("../MarketingMyDayList", () => ({ MarketingMyDayList: ({ tab }: { tab: string }) => <div>list {tab}</div> }));
+vi.mock("./MarketingMyDayList", () => ({ MarketingMyDayList: ({ tab }: { tab: string }) => <div>list {tab}</div> }));
 vi.mock("./teamTypes", async (original) => ({
   ...(await original<typeof import("./teamTypes")>()),
   useMyDayTab: (tab: string) => ({ data: tab === "team" ? { team: rows, items: [] } : { team: null, items: [{ key: "task:1", title: "Done thing", tag_label: "Task", event_name: null, owner_name: null, due_on: null, task_id: "1" }] }, isLoading: false, error: null }),

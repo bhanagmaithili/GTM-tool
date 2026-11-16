@@ -7,8 +7,8 @@ import type { MyDayItem } from "./types";
 export function openTarget(item: MyDayItem): string {
   if (item.open_as === "piece") return `/marketing/review-send?piece=${item.open_id}`;
   if (item.open_as === "event") return `/events/${item.open_id}`;
-  if (item.open_as === "finding") return item.task_id ? `/marketing/tasks?task=${item.task_id}` : "/marketing/control/overview";
-  return `/marketing/tasks?task=${item.open_id}`;
+  if (item.open_as === "finding") return item.task_id ? `/marketing/my-day?tab=my_day&task=${item.task_id}` : "/marketing/control/overview";
+  return `/marketing/my-day?tab=my_day&task=${item.open_id}`;
 }
 
 const COLORS: Record<string, "gray" | "amber" | "blue" | "green" | "purple"> = {

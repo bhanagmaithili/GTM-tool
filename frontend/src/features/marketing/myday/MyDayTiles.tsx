@@ -29,8 +29,8 @@ export function MyDayTiles({ open }: { open: number | undefined }) {
       <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Count label="Waiting for Sales" value={pickup.data?.waiting} hint="Handed over, not touched yet" to="/marketing/inbound" />
         <Count label="Past the window" value={pickup.data?.overdue} hint="No touch within 24 hours" to="/marketing/inbound" />
-        <Count label="Your open tasks" value={open} hint="Due or not yet due" to="/marketing/my-day" />
-        <Count label="Waiting for your approval" value={approving} hint="Done by their owner" to="/marketing/my-day" />
+        <Count label="Your open tasks" value={open} hint="Due or not yet due" to="/marketing/my-day?tab=my_day" />
+        <Count label="Waiting for your approval" value={approving} hint="Done by their owner" to="/marketing/my-day?tab=my_day" />
       </div>
     </Card>
   );

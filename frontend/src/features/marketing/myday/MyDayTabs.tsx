@@ -1,5 +1,5 @@
-import { Sun } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Inbox, Sun } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
 import { useTaskActions } from "@/features/tasks/useTaskActions";
@@ -8,8 +8,8 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { isAdminRole } from "@/shared/session/roles";
-import { IconMark, Page, PageHeader } from "@/shared/ui";
-import { MarketingMyDayList } from "../MarketingMyDayList";
+import { Button, IconMark, Page, PageHeader } from "@/shared/ui";
+import { MarketingMyDayList } from "./MarketingMyDayList";
 import { DoneList } from "./DoneList";
 import { canSeeTeam, parseTab } from "./tabs";
 import { TeamTable } from "./TeamTable";
@@ -45,6 +45,13 @@ export function MyDayTabs() {
         }
         title="My day"
         description="Everything on your plate in one list: what is due, what is coming, what is done."
+        actions={
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/marketing/inbound">
+              <Inbox /> Marketing inbound
+            </Link>
+          </Button>
+        }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
         {tab === "done" ? <DoneList /> : tab === "team" ? <TeamTable /> : <MarketingMyDayList tab={tab} />}

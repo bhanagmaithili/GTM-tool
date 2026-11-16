@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "@/shared/api/http";
+import type { MyDayTab } from "./types";
 
 // Hand-written from the X-11 contract (GET /marketing/my-day). Swap for the generated client once it is regenerated.
-export type MyDayTab = "my_day" | "upcoming" | "done" | "team";
+export type { MyDayTab };
 
 export interface DoneItem {
   key: string;
