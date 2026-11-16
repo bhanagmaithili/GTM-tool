@@ -1,4 +1,4 @@
-import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins, SlidersHorizontal, HeartHandshake } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -173,6 +173,14 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
       { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
+    ],
+  },
+  // Customers: what each one has agreed to let us use (P-18), and the asks we make to them (P-10).
+  {
+    label: "Customers",
+    items: [
+      { label: "Permissions", icon: ShieldCheck, to: "/marketing/permissions" },
+      { label: "Advocacy asks", icon: HeartHandshake, to: "/marketing/advocacy-asks" },
     ],
   },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },

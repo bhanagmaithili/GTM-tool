@@ -66,6 +66,8 @@ const MarketingMyDayPage = lazy(() => import("@/features/marketing/MarketingMyDa
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
 const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/SequencesPage"));
+const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
+const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
@@ -201,6 +203,8 @@ export default function App() {
                     {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
                     <Route path="marketing/events" element={<Navigate to="/events" replace />} />
                     <Route path="marketing/events/:id" element={<EventRedirect />} />
+                    <Route path="marketing/permissions" element={<WorkspacePage workspace="marketing"><PermissionsPage /></WorkspacePage>} />
+                    <Route path="marketing/advocacy-asks" element={<WorkspacePage workspace="marketing"><AdvocacyAsksPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"
