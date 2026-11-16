@@ -4,7 +4,7 @@ Revision ID: 566
 Revises: 565
 Create Date: 2026-11-16
 
-Renumbered by Build onto train 305: phases 1 and 2 landed in line (560/561 and 564), so this follows 564 and is no longer a merge revision.
+Renumbered by Build onto its train: phases 1 and 2 landed in line (560/561 and 565), so this follows 565 and is no longer a merge revision.
 Idempotent and reversible. Nothing is backfilled: old comments stay in event_approval_decisions and
 the request page merges both lists. Every new table carries ``workspace`` (default 'sales'). The notification rule is seeded ENABLED because the real
 gate is the event setting ``approval_email_enabled`` (default false): with it off the code never asks the rule to send anything.
