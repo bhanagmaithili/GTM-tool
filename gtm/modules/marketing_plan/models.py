@@ -77,3 +77,33 @@ class TileRecord(Base):
     value_source: Mapped[str | None] = mapped_column(String(200))
     value_as_of: Mapped[datetime | None] = mapped_column(DateTime)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class LogRecord(Base):
+    """The Review log: what changed on a motion and why, by a person or by the System (a data load)."""
+
+    __tablename__ = "mp_log"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    motion_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mp_motion.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))  # null = System
+    kind: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(Text)
+
+
+class TrailRecord(Base):
+    """Every create, edit, reassign, re-date, park, restart and delete on the plan: who, when, which field, old value, new value."""
+
+    __tablename__ = "mp_trail"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    motion_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mp_motion.id", ondelete="CASCADE"), index=True)
+    record_kind: Mapped[str] = mapped_column(String(20))  # motion, channel or item
+    record_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(20))  # create, edit, reassign, redate, park, restart, delete
+    field: Mapped[str | None] = mapped_column(String(60))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)

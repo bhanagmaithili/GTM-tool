@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeRunTime = string | null;
+export type ItemChangeRecurrence = 'weekly' | 'monthly' | null;

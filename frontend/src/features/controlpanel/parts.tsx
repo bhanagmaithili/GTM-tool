@@ -67,9 +67,14 @@ export function CountsText({ counts }: { counts: PlanCounts }) {
 }
 
 export function ItemStatus({ item }: { item: PlanItemRow }) {
-  if (item.overdue) return <Tag color="red">Overdue</Tag>;
   const color: TagColor = item.status === "done" ? "green" : item.status === "needs_approval" ? "amber" : "gray";
-  return <Tag color={color}>{item.status_label}</Tag>;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {item.overdue ? <Tag color="red">Overdue</Tag> : <Tag color={color}>{item.status_label}</Tag>}
+      {item.conversion ? <Tag color="blue">Conversion</Tag> : null}
+      {item.channel_parked ? <Tag color="amber">Channel parked: cancel or keep</Tag> : null}
+    </span>
+  );
 }
 
 export function DueDate({ value, late }: { value?: string | null; late?: boolean }) {

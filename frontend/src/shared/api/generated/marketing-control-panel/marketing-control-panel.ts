@@ -5,26 +5,45 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ChannelBody,
+  ChannelChange,
+  ChannelState,
+  ChannelStateResult,
+  ControlAuditTrailParams,
   ControlMotionParams,
   ControlOverviewParams,
+  ControlReviewLogParams,
+  GtmModulesMarketingPlanEditSchemasMotionChange,
   HTTPValidationError,
+  ItemBody,
+  ItemChange,
+  PlanChannelRow,
+  PlanItemResult,
+  PlanLogEntry,
+  PlanMotionHeader,
   PlanMotionPage,
-  PlanOverview
+  PlanOverview,
+  PlanTrailEntry,
+  VerdictBody
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -35,6 +54,152 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Edit a channel or reassign its owner. Only the fields sent change; the state moves through PUT .../state.
+ * @summary Control Change Channel
+ */
+export const getControlChangeChannelUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/channels/${channelId}`
+}
+
+export const controlChangeChannel = async (channelId: string,
+    channelChange: ChannelChange, options?: RequestInit): Promise<PlanChannelRow> => {
+  
+  return apiFetch<PlanChannelRow>(getControlChangeChannelUrl(channelId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      channelChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeChannelMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeChannel>>, TError,{channelId: string;data: ChannelChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeChannel>>, TError,{channelId: string;data: ChannelChange}, TContext> => {
+
+const mutationKey = ['controlChangeChannel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeChannel>>, {channelId: string;data: ChannelChange}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  controlChangeChannel(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeChannelMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeChannel>>>
+    export type ControlChangeChannelMutationBody = ChannelChange
+    export type ControlChangeChannelMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Channel
+ */
+export const useControlChangeChannel = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeChannel>>, TError,{channelId: string;data: ChannelChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeChannel>>,
+        TError,
+        {channelId: string;data: ChannelChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeChannelMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Park, block, restart or move a channel. Parking or blocking needs a reason and reports the open action items under it.
+ * @summary Control Set Channel State
+ */
+export const getControlSetChannelStateUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/channels/${channelId}/state`
+}
+
+export const controlSetChannelState = async (channelId: string,
+    channelState: ChannelState, options?: RequestInit): Promise<ChannelStateResult> => {
+  
+  return apiFetch<ChannelStateResult>(getControlSetChannelStateUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      channelState,)
+  }
+);}
+
+
+
+
+export const getControlSetChannelStateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelState>>, TError,{channelId: string;data: ChannelState}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelState>>, TError,{channelId: string;data: ChannelState}, TContext> => {
+
+const mutationKey = ['controlSetChannelState'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlSetChannelState>>, {channelId: string;data: ChannelState}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  controlSetChannelState(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlSetChannelStateMutationResult = NonNullable<Awaited<ReturnType<typeof controlSetChannelState>>>
+    export type ControlSetChannelStateMutationBody = ChannelState
+    export type ControlSetChannelStateMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Set Channel State
+ */
+export const useControlSetChannelState = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelState>>, TError,{channelId: string;data: ChannelState}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlSetChannelState>>,
+        TError,
+        {channelId: string;data: ChannelState},
+        TContext
+      > => {
+
+      const mutationOptions = getControlSetChannelStateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * One motion: its header, results tiles, channels and action items.
  * @summary Control Motion
  */
@@ -151,6 +316,488 @@ export function useControlMotion<TData = Awaited<ReturnType<typeof controlMotion
 
 
 /**
+ * Change the motion's lead, goal or purpose. Only the fields sent change.
+ * @summary Control Change Motion
+ */
+export const getControlChangeMotionUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}`
+}
+
+export const controlChangeMotion = async (key: string,
+    gtmModulesMarketingPlanEditSchemasMotionChange: GtmModulesMarketingPlanEditSchemasMotionChange, options?: RequestInit): Promise<PlanMotionHeader> => {
+  
+  return apiFetch<PlanMotionHeader>(getControlChangeMotionUrl(key),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gtmModulesMarketingPlanEditSchemasMotionChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeMotionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeMotion>>, TError,{key: string;data: GtmModulesMarketingPlanEditSchemasMotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeMotion>>, TError,{key: string;data: GtmModulesMarketingPlanEditSchemasMotionChange}, TContext> => {
+
+const mutationKey = ['controlChangeMotion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeMotion>>, {key: string;data: GtmModulesMarketingPlanEditSchemasMotionChange}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlChangeMotion(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeMotionMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeMotion>>>
+    export type ControlChangeMotionMutationBody = GtmModulesMarketingPlanEditSchemasMotionChange
+    export type ControlChangeMotionMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Motion
+ */
+export const useControlChangeMotion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeMotion>>, TError,{key: string;data: GtmModulesMarketingPlanEditSchemasMotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeMotion>>,
+        TError,
+        {key: string;data: GtmModulesMarketingPlanEditSchemasMotionChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeMotionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Control Add Channel
+ */
+export const getControlAddChannelUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/channels`
+}
+
+export const controlAddChannel = async (key: string,
+    channelBody: ChannelBody, options?: RequestInit): Promise<PlanChannelRow> => {
+  
+  return apiFetch<PlanChannelRow>(getControlAddChannelUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      channelBody,)
+  }
+);}
+
+
+
+
+export const getControlAddChannelMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddChannel>>, TError,{key: string;data: ChannelBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlAddChannel>>, TError,{key: string;data: ChannelBody}, TContext> => {
+
+const mutationKey = ['controlAddChannel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlAddChannel>>, {key: string;data: ChannelBody}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlAddChannel(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlAddChannelMutationResult = NonNullable<Awaited<ReturnType<typeof controlAddChannel>>>
+    export type ControlAddChannelMutationBody = ChannelBody
+    export type ControlAddChannelMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Add Channel
+ */
+export const useControlAddChannel = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddChannel>>, TError,{key: string;data: ChannelBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlAddChannel>>,
+        TError,
+        {key: string;data: ChannelBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlAddChannelMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * File a new action item under the motion. It is a Marketing task, so it lands in its owner's My day and Tasks.
+ * @summary Control Add Item
+ */
+export const getControlAddItemUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/items`
+}
+
+export const controlAddItem = async (key: string,
+    itemBody: ItemBody, options?: RequestInit): Promise<PlanItemResult> => {
+  
+  return apiFetch<PlanItemResult>(getControlAddItemUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      itemBody,)
+  }
+);}
+
+
+
+
+export const getControlAddItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddItem>>, TError,{key: string;data: ItemBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlAddItem>>, TError,{key: string;data: ItemBody}, TContext> => {
+
+const mutationKey = ['controlAddItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlAddItem>>, {key: string;data: ItemBody}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlAddItem(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlAddItemMutationResult = NonNullable<Awaited<ReturnType<typeof controlAddItem>>>
+    export type ControlAddItemMutationBody = ItemBody
+    export type ControlAddItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Add Item
+ */
+export const useControlAddItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddItem>>, TError,{key: string;data: ItemBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlAddItem>>,
+        TError,
+        {key: string;data: ItemBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlAddItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Edit, reassign or re-date an action item. Only the fields sent change; the owner's pages follow.
+ * @summary Control Change Item
+ */
+export const getControlChangeItemUrl = (key: string,
+    itemId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/items/${itemId}`
+}
+
+export const controlChangeItem = async (key: string,
+    itemId: string,
+    itemChange: ItemChange, options?: RequestInit): Promise<PlanItemResult> => {
+  
+  return apiFetch<PlanItemResult>(getControlChangeItemUrl(key,itemId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      itemChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeItem>>, TError,{key: string;itemId: string;data: ItemChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeItem>>, TError,{key: string;itemId: string;data: ItemChange}, TContext> => {
+
+const mutationKey = ['controlChangeItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeItem>>, {key: string;itemId: string;data: ItemChange}> = (props) => {
+          const {key,itemId,data} = props ?? {};
+
+          return  controlChangeItem(key,itemId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeItemMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeItem>>>
+    export type ControlChangeItemMutationBody = ItemChange
+    export type ControlChangeItemMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Item
+ */
+export const useControlChangeItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeItem>>, TError,{key: string;itemId: string;data: ItemChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeItem>>,
+        TError,
+        {key: string;itemId: string;data: ItemChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeItemMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What changed on the motion and why, newest first. Entries by the System are data loads.
+ * @summary Control Review Log
+ */
+export const getControlReviewLogUrl = (key: string,
+    params?: ControlReviewLogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/motions/${key}/log?${stringifiedParams}` : `/api/v2/marketing/control/motions/${key}/log`
+}
+
+export const controlReviewLog = async (key: string,
+    params?: ControlReviewLogParams, options?: RequestInit): Promise<PlanLogEntry[]> => {
+  
+  return apiFetch<PlanLogEntry[]>(getControlReviewLogUrl(key,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlReviewLogQueryKey = (key?: string,
+    params?: ControlReviewLogParams,) => {
+    return [
+    `/api/v2/marketing/control/motions/${key}/log`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlReviewLogQueryOptions = <TData = Awaited<ReturnType<typeof controlReviewLog>>, TError = HTTPValidationError>(key: string,
+    params?: ControlReviewLogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlReviewLogQueryKey(key,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlReviewLog>>> = ({ signal }) => controlReviewLog(key,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlReviewLogQueryResult = NonNullable<Awaited<ReturnType<typeof controlReviewLog>>>
+export type ControlReviewLogQueryError = HTTPValidationError
+
+
+export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlReviewLog>>, TError = HTTPValidationError>(
+ key: string,
+    params: undefined |  ControlReviewLogParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReviewLog>>,
+          TError,
+          Awaited<ReturnType<typeof controlReviewLog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlReviewLog>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReviewLogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReviewLog>>,
+          TError,
+          Awaited<ReturnType<typeof controlReviewLog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlReviewLog>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReviewLogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Review Log
+ */
+
+export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlReviewLog>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReviewLogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReviewLog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlReviewLogQueryOptions(key,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Set or change the verdict. The reason is required; who and when are recorded, and the Review log gets a line.
+ * @summary Control Set Verdict
+ */
+export const getControlSetVerdictUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/verdict`
+}
+
+export const controlSetVerdict = async (key: string,
+    verdictBody: VerdictBody, options?: RequestInit): Promise<PlanMotionHeader> => {
+  
+  return apiFetch<PlanMotionHeader>(getControlSetVerdictUrl(key),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      verdictBody,)
+  }
+);}
+
+
+
+
+export const getControlSetVerdictMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetVerdict>>, TError,{key: string;data: VerdictBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlSetVerdict>>, TError,{key: string;data: VerdictBody}, TContext> => {
+
+const mutationKey = ['controlSetVerdict'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlSetVerdict>>, {key: string;data: VerdictBody}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlSetVerdict(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlSetVerdictMutationResult = NonNullable<Awaited<ReturnType<typeof controlSetVerdict>>>
+    export type ControlSetVerdictMutationBody = VerdictBody
+    export type ControlSetVerdictMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Set Verdict
+ */
+export const useControlSetVerdict = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetVerdict>>, TError,{key: string;data: VerdictBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlSetVerdict>>,
+        TError,
+        {key: string;data: VerdictBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlSetVerdictMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Where each motion stands, what needs approval or is overdue, every channel and the load by owner.
  * @summary Control Overview
  */
@@ -247,6 +894,114 @@ export function useControlOverview<TData = Awaited<ReturnType<typeof controlOver
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getControlOverviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The full trail of one record: who changed which field, from what to what, newest first.
+ * @summary Control Audit Trail
+ */
+export const getControlAuditTrailUrl = (params: ControlAuditTrailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/trail?${stringifiedParams}` : `/api/v2/marketing/control/trail`
+}
+
+export const controlAuditTrail = async (params: ControlAuditTrailParams, options?: RequestInit): Promise<PlanTrailEntry[]> => {
+  
+  return apiFetch<PlanTrailEntry[]>(getControlAuditTrailUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlAuditTrailQueryKey = (params?: ControlAuditTrailParams,) => {
+    return [
+    `/api/v2/marketing/control/trail`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlAuditTrailQueryOptions = <TData = Awaited<ReturnType<typeof controlAuditTrail>>, TError = HTTPValidationError>(params: ControlAuditTrailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlAuditTrailQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlAuditTrail>>> = ({ signal }) => controlAuditTrail(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlAuditTrailQueryResult = NonNullable<Awaited<ReturnType<typeof controlAuditTrail>>>
+export type ControlAuditTrailQueryError = HTTPValidationError
+
+
+export function useControlAuditTrail<TData = Awaited<ReturnType<typeof controlAuditTrail>>, TError = HTTPValidationError>(
+ params: ControlAuditTrailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlAuditTrail>>,
+          TError,
+          Awaited<ReturnType<typeof controlAuditTrail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlAuditTrail<TData = Awaited<ReturnType<typeof controlAuditTrail>>, TError = HTTPValidationError>(
+ params: ControlAuditTrailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlAuditTrail>>,
+          TError,
+          Awaited<ReturnType<typeof controlAuditTrail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlAuditTrail<TData = Awaited<ReturnType<typeof controlAuditTrail>>, TError = HTTPValidationError>(
+ params: ControlAuditTrailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Audit Trail
+ */
+
+export function useControlAuditTrail<TData = Awaited<ReturnType<typeof controlAuditTrail>>, TError = HTTPValidationError>(
+ params: ControlAuditTrailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlAuditTrail>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlAuditTrailQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

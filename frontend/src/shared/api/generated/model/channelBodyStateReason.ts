@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeMaxRounds = number | null;
+export type ChannelBodyStateReason = string | null;

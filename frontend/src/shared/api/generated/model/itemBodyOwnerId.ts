@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeSources = string[] | null;
+export type ItemBodyOwnerId = string | null;

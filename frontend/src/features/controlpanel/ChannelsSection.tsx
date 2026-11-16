@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { PlanChannelRow } from "@/shared/api/generated/model";
 import { Link } from "react-router-dom";
@@ -27,7 +27,7 @@ export function useGroup() {
 }
 
 /** Every channel of a motion, one row each, including the ones not started or parked. */
-export function ChannelsTable({ rows, group, period, showMotion }: { rows: PlanChannelRow[]; group: Group; period: string; showMotion?: boolean }) {
+export function ChannelsTable({ rows, group, period, showMotion, actions }: { rows: PlanChannelRow[]; group: Group; period: string; showMotion?: boolean; actions?: (r: PlanChannelRow) => ReactNode }) {
   const shown = group === "all" ? rows : rows.filter((r) => r.group === group);
   const cols: Col<PlanChannelRow>[] = [
     ...(showMotion ? [{ head: "Motion", cell: (r: PlanChannelRow) => <Link to={`/marketing/control/${r.motion_key}`} className="hover:underline">{r.motion_name}</Link> }] : []),
@@ -41,8 +41,9 @@ export function ChannelsTable({ rows, group, period, showMotion }: { rows: PlanC
     { head: "Result so far", cell: (r) => <Result r={r} /> },
     { head: period, cell: (r) => <CountsText counts={r.counts} /> },
     { head: "State", cell: (r) => <StatePill channel={r} /> },
+    ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
   ];
-  return <Rows cols={cols} rows={shown} keyOf={(r) => r.id} empty="No channels here." grid={showMotion ? "md:grid-cols-[repeat(11,minmax(0,1fr))]" : "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))]"} />;
+  return <Rows cols={cols} rows={shown} keyOf={(r) => r.id} empty="No channels here." grid={showMotion ? "md:grid-cols-[repeat(11,minmax(0,1fr))]" : (actions ? "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))_minmax(0,1.6fr)]" : "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))]")} />;
 }
 
 export { Owner as OwnerCell, Result as ResultCell };

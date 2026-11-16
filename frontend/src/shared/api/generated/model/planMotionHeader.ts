@@ -22,6 +22,7 @@ export interface PlanMotionHeader {
   goal: PlanMotionHeaderGoal;
   /** The first Results tile as 'label: value', when it has a value. */
   headline: PlanMotionHeaderHeadline;
+  id: string;
   key: string;
   lead_note: PlanMotionHeaderLeadNote;
   leads: PersonRef[];
@@ -29,6 +30,8 @@ export interface PlanMotionHeader {
   name: string;
   purpose: PlanMotionHeaderPurpose;
   verdict: PlanMotionHeaderVerdict;
+  /** True when there is no verdict or it was last set more than 7 days ago: the Friday review is due. */
+  verdict_due?: boolean;
   verdict_label: PlanMotionHeaderVerdictLabel;
   verdict_reason: PlanMotionHeaderVerdictReason;
   verdict_set_at: PlanMotionHeaderVerdictSetAt;

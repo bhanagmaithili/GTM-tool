@@ -42,6 +42,7 @@ class Item:
     awaiting_approval: bool
     done_when: str | None
     overdue: bool
+    item_type: str | None = None
 
 
 async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
@@ -56,14 +57,14 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
-    query = select(t.c.id, t.c.title, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
+    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
         t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
     items = []
     for r in (await session.execute(query)).all():
         completed = r.status == "completed"
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
-                          overdue=not completed and r.due_at is not None and r.due_at < now))
+                          overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type))
     return items
 
 
@@ -80,3 +81,58 @@ def counts(items: list[Item], start: datetime, end: datetime) -> tuple[int, int,
         else:
             due += 1
     return done, due, overdue
+
+
+# --- writes: the plan's own way into the Marketing tasks. A new task is a normal Marketing task (workspace marketing), so it lands in its owner's My day and Tasks.
+
+_FIELD_COLUMNS = {"title": "title", "channel": "channel", "owner_id": "assigned_to_id", "approver_id": "approver_id", "due_at": "due_at", "done_when": "done_when", "recurrence": "recurrence"}
+
+
+async def writable(session: AsyncSession) -> bool:
+    """The task plan fields (program, channel, approver, done when) exist; before they do, the plan cannot file items."""
+    return {"program", "channel", "approver_id", "done_when"} <= await _present(session)
+
+
+def _naive(value: datetime | None) -> datetime | None:
+    return value.replace(tzinfo=None) if value is not None and value.tzinfo else value
+
+
+async def create(session: AsyncSession, *, program: str, by: uuid.UUID, title: str, channel: str | None, owner_id: uuid.UUID | None, approver_id: uuid.UUID | None,
+                 due_at: datetime | None, done_when: str | None, recurrence: str | None, item_type: str) -> uuid.UUID:
+    from gtm.modules.tasks.repo import tasks
+
+    task_id, now = uuid.uuid4(), utc_now_naive()
+    await session.execute(tasks.insert().values(
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title, status="open", priority="medium", source="manual", due_at=_naive(due_at),
+        assigned_to_id=owner_id or by, created_by_id=by, program=program, channel=channel, approver_id=approver_id, done_when=done_when, recurrence=recurrence,
+        action_payload={"item_type": item_type}, created_at=now, updated_at=now, workspace="marketing",
+    ))  # fmt: skip
+    return task_id
+
+
+async def current(session: AsyncSession, task_id: uuid.UUID) -> dict | None:
+    """The plan fields of one Marketing task that carries a program, keyed by the names the panel uses; None if it is not one."""
+    from gtm.modules.tasks.repo import tasks
+
+    r = (await session.execute(select(tasks).where(tasks.c.id == task_id, tasks.c.workspace == "marketing", tasks.c.status != "dismissed"))).mappings().first()
+    if r is None or not r["program"]:
+        return None
+    return {"program": r["program"], **{k: r[col] for k, col in _FIELD_COLUMNS.items()}}
+
+
+async def change(session: AsyncSession, task_id: uuid.UUID, values: dict) -> None:
+    from gtm.modules.tasks.repo import tasks
+
+    row = {_FIELD_COLUMNS[k]: (_naive(v) if k == "due_at" else v) for k, v in values.items()}
+    await session.execute(tasks.update().where(tasks.c.id == task_id).values(**row, updated_at=utc_now_naive()))
+
+
+async def rename_channel(session: AsyncSession, program: str, old: str, new: str) -> None:
+    """A renamed channel keeps its tasks: they are filed by the channel's name."""
+    from gtm.modules.tasks.repo import tasks
+
+    await session.execute(tasks.update().where(tasks.c.workspace == "marketing", tasks.c.program == program, tasks.c.channel == old).values(channel=new))
+
+
+async def open_under(session: AsyncSession, program: str, channel: str) -> int:
+    return sum(1 for i in await read(session) if i.program == program and i.channel == channel and not i.completed)

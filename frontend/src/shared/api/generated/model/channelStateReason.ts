@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeTimezone = string | null;
+/**
+ * Required for Parked and Blocked.
+ */
+export type ChannelStateReason = string | null;

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeMaxResearched = number | null;
+export type ChannelChangeOwnerNote = string | null;

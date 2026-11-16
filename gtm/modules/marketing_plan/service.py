@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_plan import items as items_mod, period as period_mod
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
-from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
-from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
+from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
+from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, STATES, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -41,9 +41,9 @@ def _headline(tiles: list[TileRecord]) -> str | None:
 
 def _header(m: MotionRecord, people, tiles: list[TileRecord], counts: PlanCounts) -> PlanMotionHeader:
     return PlanMotionHeader(
-        key=m.key, letter=m.letter, name=m.name, purpose=m.purpose, goal=m.goal, leads=[people[uuid.UUID(i)] for i in m.lead_user_ids if uuid.UUID(i) in people], lead_note=m.lead_note,
+        id=m.id, key=m.key, letter=m.letter, name=m.name, purpose=m.purpose, goal=m.goal, leads=[people[uuid.UUID(i)] for i in m.lead_user_ids if uuid.UUID(i) in people], lead_note=m.lead_note,
         verdict=m.verdict, verdict_label=VERDICT_LABELS.get(m.verdict or ""), verdict_reason=m.verdict_reason, verdict_set_by=people.get(m.verdict_set_by_id) if m.verdict_set_by_id else None,
-        verdict_set_at=m.verdict_set_at, counts=counts, headline=_headline(tiles),
+        verdict_set_at=m.verdict_set_at, verdict_due=m.verdict_set_at is None or utc_now_naive() - m.verdict_set_at > timedelta(days=7), counts=counts, headline=_headline(tiles),
     )
 
 
@@ -58,12 +58,13 @@ def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> P
     )
 
 
-def _item(i: items_mod.Item, motion: MotionRecord | None, people) -> PlanItemRow:
+def _item(i: items_mod.Item, motion: MotionRecord | None, people, parked: frozenset[str] = frozenset()) -> PlanItemRow:
     status = "done" if i.completed else "needs_approval" if i.awaiting_approval else "todo"
     labels = {"done": "Done", "needs_approval": "Needs approval", "todo": "To do"}
     return PlanItemRow(
         id=i.id, title=i.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
         approver=people.get(i.approver_id) if i.approver_id else None, due_at=i.due_at, status=status, status_label=labels[status], overdue=i.overdue, done_when=i.done_when,
+        conversion=i.item_type == "conversion_fix", channel_parked=bool(i.channel) and i.channel in parked and not i.completed,
     )
 
 
@@ -118,7 +119,9 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     mine = _by_program(await items_mod.read(session, now=now), motions)[motion.id]
     my_tiles = [t for t in tiles if t.motion_id == motion.id]
     rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
-    item_rows = sorted((_item(i, motion, people) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
+    parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
+    item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
     owners = list({r.owner.id: r.owner for r in item_rows if r.owner}.values())
     return PlanMotionPage(header=_header(motion, people, my_tiles, _counts(mine, start, end)), period_label=period_mod.label(period, start, end), tiles=[_tile(t) for t in my_tiles],
-                      channels=rows, items=item_rows, owners=owners)
+                      channels=rows, items=item_rows, owners=owners,
+                      states=[PlanChoice(value=k, label=STATE_LABELS[k]) for k in STATES], works_in=[PlanChoice(value=k, label=v) for k, v in WORKS_IN.items()])

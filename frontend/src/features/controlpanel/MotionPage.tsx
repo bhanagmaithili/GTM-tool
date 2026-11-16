@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
 
 import { useControlMotion } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
-import type { PlanItemRow, PlanMotionPage, PlanTileRow } from "@/shared/api/generated/model";
+import type { PlanChannelRow, PlanItemRow, PlanMotionPage, PlanTileRow } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import { Button, Card, CardBody, ErrorState, Skeleton } from "@/shared/ui";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
-import { Bar, Chips, DueDate, ItemStatus, Rows, VerdictPill, type Col } from "./parts";
+import { ChannelDialog, StateDialog } from "./ChannelDialogs";
+import { ItemDialog } from "./ItemDialog";
+import { MotionDialog } from "./MotionDialog";
+import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { VerdictControl } from "./VerdictControl";
+import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
 import { Section, sectionDomId } from "./Section";
 import { usePersisted, type Period } from "./useUiState";
 
 const SECTIONS = [
-  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" },
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "log", title: "7. Review log" },
 ] as const;
 
 function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
@@ -30,7 +35,7 @@ function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
   );
 }
 
-function Header({ page, periodLabel }: { page: PlanMotionPage; periodLabel: string }) {
+function Header({ page, periodLabel, editing, onEdit }: { page: PlanMotionPage; periodLabel: string; editing: boolean; onEdit: () => void }) {
   const h = page.header;
   const border = h.verdict === "working" ? "border-l-green-500" : h.verdict === "too_early" ? "border-l-amber-500" : h.verdict === "not_working" ? "border-l-red-500" : "border-l-line";
   return (
@@ -42,12 +47,11 @@ function Header({ page, periodLabel }: { page: PlanMotionPage; periodLabel: stri
           <p className="text-sm"><span className="text-fg-muted">Motion lead: </span>{h.leads.map((l) => l.name).join(", ") || h.lead_note || "Not set"}</p>
           <p className="text-sm"><span className="text-fg-muted">Goal: </span>{h.goal ?? "Not set"}</p>
           <p className="text-xs text-fg-muted">Period shown: {periodLabel}</p>
+          {editing ? <span className="flex gap-2"><Button size="sm" onClick={onEdit}>Change lead, goal or purpose</Button><HistoryButton recordId={page.header.id} label={h.name} /></span> : null}
         </div>
         <div className={cn("flex flex-col gap-1.5 rounded-md border border-line-subtle border-l-4 p-3", border)}>
           <span className="text-xs font-medium text-fg-muted">Is it working?</span>
-          <VerdictPill verdict={h.verdict} label={h.verdict_label} />
-          {h.verdict_reason ? <p className="text-sm">{h.verdict_reason}</p> : null}
-          <p className="text-xs text-fg-muted">{h.verdict_set_by && h.verdict_set_at ? `Set by ${h.verdict_set_by.name}, ${formatDateTime(h.verdict_set_at)}. ` : "No verdict set yet. "}Reviewed every Friday.</p>
+          <VerdictControl header={h} />
         </div>
       </CardBody>
     </Card>
@@ -59,7 +63,11 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   const [open, setOpen] = usePersisted<Record<string, boolean>>(`collapse:${motionKey}`, {});
   const [group, setGroup] = useGroup();
   const [owner, setOwner] = useState("all");
-  useEffect(() => { setGroup("all"); setOwner("all"); }, [motionKey, setGroup]);
+  const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<"motion" | "channel" | "item" | null>(null);
+  const [picked, setPicked] = useState<PlanChannelRow | PlanItemRow | null>(null);
+  const [stateOf, setStateOf] = useState<PlanChannelRow | null>(null);
+  useEffect(() => { setGroup("all"); setOwner("all"); setEditing(false); }, [motionKey, setGroup]);
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.isError || !query.data) return <ErrorState title="This motion could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />;
   const page = query.data;
@@ -77,13 +85,23 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
     { head: "Approver", cell: (i) => i.approver?.name ?? <span className="text-fg-subtle">None</span> },
+    ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button><HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
   ];
+  const channelActions = (r: PlanChannelRow) => (
+    <span className="flex flex-wrap gap-1">
+      <Button variant="ghost" size="sm" onClick={() => { setPicked(r); setDialog("channel"); }}>Edit or reassign</Button>
+      <Button variant="ghost" size="sm" onClick={() => setStateOf(r)}>Park or restart</Button>
+      <HistoryButton recordId={r.id} label={r.name} />
+    </span>
+  );
+  const close = () => { setDialog(null); setPicked(null); };
   return (
     <div className="flex flex-col gap-4">
-      <Header page={page} periodLabel={page.period_label} />
+      <Header page={page} periodLabel={page.period_label} editing={editing} onEdit={() => setDialog("motion")} />
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b border-line bg-surface/95 px-1 py-2 backdrop-blur" role="navigation" aria-label="Jump to a section">
         {SECTIONS.map((s) => <Button key={s.id} variant="ghost" size="sm" onClick={() => jump(s.id)}>{s.title}</Button>)}
-        <span className="ml-auto flex gap-1.5">
+        <span className="ml-auto flex flex-wrap gap-1.5">
+          <Button variant={editing ? "primary" : "ghost"} size="sm" onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit plan"}</Button>
           <Button variant="ghost" size="sm" onClick={() => all(false)}>Collapse all</Button>
           <Button variant="ghost" size="sm" onClick={() => all(true)}>Expand all</Button>
         </span>
@@ -93,12 +111,21 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </Section>
       <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>
         <ChannelFilter rows={page.channels} value={group} onChange={setGroup} />
-        <ChannelsTable rows={page.channels} group={group} period={periodText} />
+        {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("channel"); }}>Add channel</Button> : null}
+        <ChannelsTable rows={page.channels} group={group} period={periodText} actions={editing ? channelActions : undefined} />
       </Section>
       <Section id="items" title="3. Execution, action items" count={`${page.items.length} items`} subtitle="Overdue items and anything needing approval will also appear in Raghav's My day." open={isOpen("items")} onToggle={() => toggle("items")}>
+        {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("item"); }}>Add action item</Button> : null}
         <Chips label="Filter action items by owner" options={[{ value: "all", label: "All" }, ...page.owners.map((o) => ({ value: o.id, label: o.name }))]} value={owner} onChange={setOwner} />
         <Rows cols={itemCols} rows={items} keyOf={(i) => i.id} empty="No action items filed under this motion yet." grid="md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" />
       </Section>
+      <Section id="log" title="7. Review log, what we changed and why" subtitle="Verdicts and plan changes, newest first. Entries by the System are data loads." open={isOpen("log")} onToggle={() => toggle("log")}>
+        <ReviewLog motionKey={motionKey} />
+      </Section>
+      {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
+      {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
+      {dialog === "item" ? <ItemDialog motionKey={motionKey} channels={page.channels} item={(picked as PlanItemRow | null) ?? undefined} onClose={close} /> : null}
+      {stateOf ? <StateDialog channel={stateOf} states={page.states ?? []} onClose={() => setStateOf(null)} /> : null}
     </div>
   );
 }

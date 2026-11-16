@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeEnabled = boolean | null;
+export type ChannelBodyMeasuredBy = string | null;

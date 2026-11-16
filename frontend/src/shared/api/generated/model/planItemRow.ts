@@ -15,6 +15,8 @@ import type { PlanItemRowOwner } from './planItemRowOwner';
 export interface PlanItemRow {
   approver: PlanItemRowApprover;
   channel: PlanItemRowChannel;
+  /** Its channel is parked or blocked: the admin decides whether to cancel or keep the item. */
+  channel_parked?: boolean;
   conversion?: boolean;
   done_when: PlanItemRowDoneWhen;
   due_at: PlanItemRowDueAt;

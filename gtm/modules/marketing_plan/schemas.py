@@ -36,6 +36,7 @@ class PlanItemRow(BaseModel):
     overdue: bool
     done_when: str | None
     conversion: bool = False
+    channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
 
 
 class PlanChannelRow(BaseModel):
@@ -76,6 +77,7 @@ class PlanTileRow(BaseModel):
 
 
 class PlanMotionHeader(BaseModel):
+    id: uuid.UUID
     key: str
     letter: str | None
     name: str
@@ -88,6 +90,7 @@ class PlanMotionHeader(BaseModel):
     verdict_reason: str | None
     verdict_set_by: PersonRef | None
     verdict_set_at: UtcDatetime | None
+    verdict_due: bool = Field(False, description="True when there is no verdict or it was last set more than 7 days ago: the Friday review is due.")
     counts: PlanCounts
     headline: str | None = Field(description="The first Results tile as 'label: value', when it has a value.")
 
@@ -99,6 +102,8 @@ class PlanMotionPage(BaseModel):
     channels: list[PlanChannelRow]
     items: list[PlanItemRow]
     owners: list[PersonRef]
+    states: list[PlanChoice] = Field(default_factory=list, description="The channel states an admin can choose.")
+    works_in: list[PlanChoice] = Field(default_factory=list, description="The places an owner can work a channel in.")
 
 
 class PlanOwnerLoad(BaseModel):

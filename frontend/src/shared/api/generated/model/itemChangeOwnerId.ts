@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MotionChangeTargetQualified = number | null;
+export type ItemChangeOwnerId = string | null;

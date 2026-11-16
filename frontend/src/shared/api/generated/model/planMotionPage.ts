@@ -8,6 +8,7 @@ import type { PlanChannelRow } from './planChannelRow';
 import type { PlanMotionHeader } from './planMotionHeader';
 import type { PlanItemRow } from './planItemRow';
 import type { PersonRef } from './personRef';
+import type { PlanChoice } from './planChoice';
 import type { PlanTileRow } from './planTileRow';
 
 export interface PlanMotionPage {
@@ -16,5 +17,9 @@ export interface PlanMotionPage {
   items: PlanItemRow[];
   owners: PersonRef[];
   period_label: string;
+  /** The channel states an admin can choose. */
+  states?: PlanChoice[];
   tiles: PlanTileRow[];
+  /** The places an owner can work a channel in. */
+  works_in?: PlanChoice[];
 }

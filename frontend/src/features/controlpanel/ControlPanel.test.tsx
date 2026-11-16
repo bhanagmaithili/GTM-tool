@@ -1,12 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import { MARKETING_NAV, navFor } from "@/app/shell/nav";
-import type { PlanOverview } from "@/shared/api/generated/model";
+import type { PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { meCan } from "@/shared/session/can";
 import { OverviewTab } from "./OverviewTab";
+import { VerdictControl } from "./VerdictControl";
 
 const person = (role: string, capabilities: string[] = [], is_admin = false) => ({ role, is_admin, capabilities });
 const channel = (name: string, state: string, group: string) => ({
@@ -50,5 +52,19 @@ describe("Overview", () => {
   it("says so when the plan has not been loaded yet", () => {
     render(<MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" /></MemoryRouter>);
     expect(screen.getByText("The plan is not loaded yet")).toBeInTheDocument();
+  });
+});
+
+describe("Verdict", () => {
+  const header = { ...data.motions[0], id: "m1", verdict_due: true } as unknown as PlanMotionHeader;
+
+  it("asks for a reason before it saves, and says when the Friday review is due", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><VerdictControl header={header} /></QueryClientProvider>);
+    expect(screen.getByRole("status")).toHaveTextContent("No verdict yet");
+    await userEvent.click(screen.getByRole("button", { name: "Set verdict" }));
+    expect(screen.getByRole("radio", { name: "Too early to call" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Working" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save verdict" }));
+    expect(screen.getByText("Pick a verdict and say why.")).toBeInTheDocument();
   });
 });

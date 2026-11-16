@@ -4,5 +4,6 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PersonRef } from './personRef';
 
-export type MotionChangeExaSearchesPerRun = number | null;
+export type PlanTrailEntryBy = PersonRef | null;

@@ -47,6 +47,7 @@ import type {
   GetSourcingBacklogOverviewParams,
   GetSourcingOverviewParams,
   GetSourcingQueueFacetsParams,
+  GtmModulesSourcingSchemasMotionChange,
   HTTPValidationError,
   IgnoreAccounts,
   IgnoredPage,
@@ -56,7 +57,6 @@ import type {
   ListSourcingBacklogParams,
   ListSourcingQueueParams,
   ListSourcingRunsParams,
-  MotionChange,
   MovePreview,
   NewServiceToken,
   PartnerSdrChange,
@@ -3490,7 +3490,7 @@ export const getSaveSourcingMotionUrl = (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5
 }
 
 export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5',
-    motionChange: MotionChange, options?: RequestInit): Promise<SourcingSettingsView> => {
+    gtmModulesSourcingSchemasMotionChange: GtmModulesSourcingSchemasMotionChange, options?: RequestInit): Promise<SourcingSettingsView> => {
   
   return apiFetch<SourcingSettingsView>(getSaveSourcingMotionUrl(motion),
   {      
@@ -3498,7 +3498,7 @@ export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      motionChange,)
+      gtmModulesSourcingSchemasMotionChange,)
   }
 );}
 
@@ -3506,8 +3506,8 @@ export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5
 
 
 export const getSaveSourcingMotionMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: GtmModulesSourcingSchemasMotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: GtmModulesSourcingSchemasMotionChange}, TContext> => {
 
 const mutationKey = ['saveSourcingMotion'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3519,7 +3519,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSourcingMotion>>, {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSourcingMotion>>, {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: GtmModulesSourcingSchemasMotionChange}> = (props) => {
           const {motion,data} = props ?? {};
 
           return  saveSourcingMotion(motion,data,requestOptions)
@@ -3531,18 +3531,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SaveSourcingMotionMutationResult = NonNullable<Awaited<ReturnType<typeof saveSourcingMotion>>>
-    export type SaveSourcingMotionMutationBody = MotionChange
+    export type SaveSourcingMotionMutationBody = GtmModulesSourcingSchemasMotionChange
     export type SaveSourcingMotionMutationError = HTTPValidationError
 
     /**
  * @summary Save Sourcing Motion
  */
 export const useSaveSourcingMotion = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: GtmModulesSourcingSchemasMotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveSourcingMotion>>,
         TError,
-        {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange},
+        {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: GtmModulesSourcingSchemasMotionChange},
         TContext
       > => {
 
