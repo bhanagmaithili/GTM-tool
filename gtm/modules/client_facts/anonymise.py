@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 GENERIC = "a customer"  # what stands in for the name
 _TRAILING = {"inc", "ltd", "llc", "corp", "co", "pvt", "private", "limited", "technologies", "technology", "tech", "solutions", "systems", "group", "hr", "digital", "software", "labs", "india", "global"}
@@ -35,3 +36,14 @@ def scrub(text: str | None, names: list[str]) -> str | None:
 def mentions(text: str | None, names: list[str]) -> bool:
     pattern = _pattern(names)
     return bool(text and pattern and pattern.search(text))
+
+
+def scrub_deep(value: Any, names: list[str]) -> Any:
+    """Every text inside a payload (dicts, lists, strings), scrubbed. The last line of defence before anything leaves for Studio."""
+    if isinstance(value, str):
+        return scrub(value, names)
+    if isinstance(value, dict):
+        return {key: scrub_deep(item, names) for key, item in value.items()}
+    if isinstance(value, list):
+        return [scrub_deep(item, names) for item in value]
+    return value

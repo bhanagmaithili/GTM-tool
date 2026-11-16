@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.advocacy import permissions as permission_rules
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
+from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing.tables import companies
@@ -25,6 +26,16 @@ SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")  # M1 Enterprise, M2 Mid-market/S
 PERSONA = "VP or Head of Professional Services / Implementation (default)"
 PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio's default for the partner motions M3 and M5
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
+
+
+async def anonymous_names(session: AsyncSession, piece: Piece | None) -> list[str]:
+    """The ways the piece's account is written, when everything Studio would be told about it is anonymised (it has facts in play and none is named). Empty otherwise: a named fact names the customer on purpose."""
+    if piece is None or piece.account_id is None:
+        return []
+    facts = await fact_rules.for_studio(session, piece.account_id, True)
+    if not facts or any(f.named for f in facts):
+        return []
+    return anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))
 
 
 async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None) -> dict[str, Any]:
@@ -50,10 +61,14 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     said = " ".join(part for part in (f"Marketing program: {program}." if program else "", (notes or "").strip()) if part)
     brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
-    return {
+    names = await anonymous_names(session, piece)
+    if names:
+        accounts = [{"id": a["id"], "name": anonymise.GENERIC} for a in accounts]  # the id stays; the name never goes to Studio
+    out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
     }  # fmt: skip
+    return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 
 
 def answer(output: Any) -> dict[str, Any] | None:
