@@ -6,6 +6,7 @@
  */
 
 export type GetFactsForStudioParams = {
-account_id: string;
+account_id?: string | null;
+customer_name?: string | null;
 confirmed_only?: boolean;
 };

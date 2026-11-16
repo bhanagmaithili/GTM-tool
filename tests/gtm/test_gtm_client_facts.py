@@ -1,4 +1,4 @@
-"""Approved client facts (Marketing, P-27): customers only, approval by someone else, only approved and unexpired facts usable, a Studio run sees the confirmed flag, Marketing only."""
+"""Approved client facts (Marketing, P-27): any account or a typed customer, approval by someone else, only approved and unexpired facts usable, a Studio run sees the confirmed flag, Marketing only."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -30,11 +30,12 @@ def _fact(account, **over):
     return {"account_id": str(account), "claim": "Cut onboarding from 14 to 6 weeks", "value": "6 weeks", "source_url": SOURCE, **over}
 
 
-async def test_only_a_customer_can_have_a_fact_and_it_starts_as_a_draft_that_cannot_be_used(api, db_session):
+async def test_a_fact_about_any_account_starts_as_a_draft_that_cannot_be_used(api, db_session):
     _, mine = await _marketer(db_session)
-    customer, prospect = await _customer(db_session), await make_account(db_session, name="Not Yet Inc")
-    assert (await api.post(URL, headers=mine, json=_fact(prospect))).status_code == 422  # no Closed Won deal
+    customer, other = await _customer(db_session), await make_account(db_session, name="Not Yet Inc")
+    assert (await api.post(URL, headers=mine, json=_fact(other))).status_code == 201  # no Closed Won deal needed: any account
     assert [c["name"] for c in (await api.get(f"{URL}/customers?q=enc", headers=mine)).json()] == ["Encore Co"]
+    assert {c["name"] for c in (await api.get(f"{URL}/customers?q=Inc", headers=mine)).json()} == {"Not Yet Inc"}
 
     made = await api.post(URL, headers=mine, json=_fact(customer))
     assert made.status_code == 201, made.text

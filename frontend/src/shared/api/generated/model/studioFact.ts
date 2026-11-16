@@ -13,11 +13,15 @@ export interface StudioFact {
   claim: string;
   /** True when approved and not expired. An unconfirmed fact must never be presented as approved. */
   confirmed: boolean;
+  /** The customer's name, or 'a customer' for an anonymised fact. Quote this, never the account's name. */
+  customer: string;
   expires_on: StudioFactExpiresOn;
   id: string;
   kind: StudioFactKind;
   /** 'Confirmed' or 'UNCONFIRMED: do not present as approved', for the run to quote. */
   label: string;
+  named: boolean;
+  /** Empty for an anonymised fact: its source can name the customer. */
   source_url: StudioFactSourceUrl;
   value: StudioFactValue;
 }

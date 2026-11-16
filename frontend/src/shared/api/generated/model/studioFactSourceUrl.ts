@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Empty for an anonymised fact: its source can name the customer.
+ */
 export type StudioFactSourceUrl = string | null;

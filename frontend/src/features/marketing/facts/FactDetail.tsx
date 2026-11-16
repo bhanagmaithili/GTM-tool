@@ -12,14 +12,14 @@ import {
 import type { ClientFactDetail } from "@/shared/api/generated/model";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
-import { Button, Dialog, ErrorState, Field, Input, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, ErrorState, Field, Input, Select, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel, STATUS } from "./facts";
 
 /** One fact: where it stands, its source, approve or retire it, and every change with what it was. Nothing is deleted: retire it instead. */
 export function FactDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const fact = useGetClientFact(id);
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={fact.data ? `${fact.data.account.name}: ${kindLabel(fact.data.kind)}` : "Fact"}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={fact.data ? `${fact.data.customer}: ${kindLabel(fact.data.kind)}` : "Fact"}>
       {fact.isLoading ? <Skeleton className="h-64" /> : fact.error || !fact.data ? <ErrorState title="Couldn't open this fact" /> : <Body fact={fact.data} />}
     </Dialog>
   );
@@ -30,6 +30,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
   const change = useChangeClientFact();
   const approve = useApproveClientFact();
   const retire = useRetireClientFact();
+  const [named, setNamed] = useState(fact.named);
   const [claim, setClaim] = useState(fact.claim);
   const [value, setValue] = useState(fact.value ?? "");
   const [source, setSource] = useState(fact.source_url ?? "");
@@ -71,6 +72,12 @@ function Body({ fact }: { fact: ClientFactDetail }) {
         )}
       </div>
       <div className="grid gap-3">
+        <Field label="Show the customer's name?">
+          <Select value={named ? "named" : "anonymised"} disabled={closed} onChange={(event) => setNamed(event.target.value === "named")}>
+            <option value="named">Named: content may name them</option>
+            <option value="anonymised">Anonymised: never named or sent</option>
+          </Select>
+        </Field>
         <Field label="The fact, in words">
           <Input value={claim} disabled={closed} onChange={(event) => setClaim(event.target.value)} />
         </Field>
@@ -94,7 +101,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
       <Field label="Notes">
         <Textarea rows={2} value={notes} disabled={closed} onChange={(event) => setNotes(event.target.value)} />
       </Field>
-      {fact.recorded_status === "approved" ? <p className="text-sm text-fg-muted">Changing the words, figure, source or end date sends it back for a new approval.</p> : null}
+      {fact.recorded_status === "approved" ? <p className="text-sm text-fg-muted">Changing the words, figure, source, end date or whether the customer is named sends it back for a new approval.</p> : null}
       {closed ? (
         <p className="text-sm text-fg-muted">Retired facts are final. Add a new fact to replace it.</p>
       ) : (
@@ -103,7 +110,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             variant="primary"
             loading={change.isPending}
             onClick={() =>
-              void run(() => change.mutateAsync({ factId: fact.id, data: { claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
+              void run(() => change.mutateAsync({ factId: fact.id, data: { named, claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
             }
           >
             Save changes

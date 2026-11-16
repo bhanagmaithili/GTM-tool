@@ -4,13 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { CustomerRef } from './customerRef';
+import type { ClientFactDetailAccount } from './clientFactDetailAccount';
 import type { ClientFactDetailApprovedAt } from './clientFactDetailApprovedAt';
 import type { ClientFactDetailApprovedBy } from './clientFactDetailApprovedBy';
 import type { ClientFactDetailApprover } from './clientFactDetailApprover';
 import type { ClientFactDetailCreatedBy } from './clientFactDetailCreatedBy';
 import type { FactEvent } from './factEvent';
 import type { ClientFactDetailExpiresOn } from './clientFactDetailExpiresOn';
+import type { ClientFactDetailExternalId } from './clientFactDetailExternalId';
 import type { ClientFactDetailKind } from './clientFactDetailKind';
 import type { ClientFactDetailNotes } from './clientFactDetailNotes';
 import type { ClientFactDetailRecordedStatus } from './clientFactDetailRecordedStatus';
@@ -19,17 +20,24 @@ import type { ClientFactDetailStatus } from './clientFactDetailStatus';
 import type { ClientFactDetailValue } from './clientFactDetailValue';
 
 export interface ClientFactDetail {
-  account: CustomerRef;
+  /** The CRM account it is about; empty when the customer was only typed as a name. */
+  account: ClientFactDetailAccount;
   approved_at: ClientFactDetailApprovedAt;
   approved_by: ClientFactDetailApprovedBy;
   approver: ClientFactDetailApprover;
   claim: string;
   created_at: string;
   created_by: ClientFactDetailCreatedBy;
+  /** The customer's name for display: the account's, else the name that was typed. */
+  customer: string;
   events: FactEvent[];
   expires_on: ClientFactDetailExpiresOn;
+  /** The ID the statement has in the list it was imported from. */
+  external_id?: ClientFactDetailExternalId;
   id: string;
   kind: ClientFactDetailKind;
+  /** False = anonymised: the customer's name is never printed in a draft or sent to Studio. */
+  named: boolean;
   notes: ClientFactDetailNotes;
   recorded_status: ClientFactDetailRecordedStatus;
   source_url: ClientFactDetailSourceUrl;

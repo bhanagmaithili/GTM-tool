@@ -9774,6 +9774,26 @@
         "title": "BattleCard",
         "type": "object"
       },
+      "Body_apply_facts_import": {
+        "properties": {
+          "confirm_sha": {
+            "default": "",
+            "description": "The file_sha the check of this same file returned.",
+            "title": "Confirm Sha",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_apply_facts_import",
+        "type": "object"
+      },
       "Body_attach_to_feedback": {
         "properties": {
           "file": {
@@ -9786,6 +9806,20 @@
           "file"
         ],
         "title": "Body_attach_to_feedback",
+        "type": "object"
+      },
+      "Body_check_facts_import": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_check_facts_import",
         "type": "object"
       },
       "Body_control_import_metrics": {
@@ -15056,7 +15090,15 @@
       "ClientFact": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM account it is about; empty when the customer was only typed as a name."
           },
           "approved_at": {
             "anyOf": [
@@ -15109,6 +15151,11 @@
               }
             ]
           },
+          "customer": {
+            "description": "The customer's name for display: the account's, else the name that was typed.",
+            "title": "Customer",
+            "type": "string"
+          },
           "expires_on": {
             "anyOf": [
               {
@@ -15120,6 +15167,18 @@
               }
             ],
             "title": "Expires On"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID the statement has in the list it was imported from.",
+            "title": "External Id"
           },
           "id": {
             "format": "uuid",
@@ -15136,6 +15195,11 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "named": {
+            "description": "False = anonymised: the customer's name is never printed in a draft or sent to Studio.",
+            "title": "Named",
+            "type": "boolean"
           },
           "notes": {
             "anyOf": [
@@ -15204,6 +15268,8 @@
         "required": [
           "id",
           "account",
+          "customer",
+          "named",
           "kind",
           "claim",
           "value",
@@ -15281,6 +15347,17 @@
             ],
             "title": "Kind"
           },
+          "named": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Named"
+          },
           "notes": {
             "anyOf": [
               {
@@ -15324,9 +15401,17 @@
       "ClientFactCreate": {
         "properties": {
           "account_id": {
-            "format": "uuid",
-            "title": "Account Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM.",
+            "title": "Account Id"
           },
           "approver_id": {
             "anyOf": [
@@ -15346,6 +15431,19 @@
             "minLength": 1,
             "title": "Claim",
             "type": "string"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A typed customer name, only used when there is no account_id.",
+            "title": "Customer Name"
           },
           "expires_on": {
             "anyOf": [
@@ -15370,6 +15468,12 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "named": {
+            "default": true,
+            "description": "False = anonymised: the customer's name is never printed in a draft or sent to Studio.",
+            "title": "Named",
+            "type": "boolean"
           },
           "notes": {
             "anyOf": [
@@ -15409,7 +15513,6 @@
           }
         },
         "required": [
-          "account_id",
           "claim"
         ],
         "title": "ClientFactCreate",
@@ -15418,7 +15521,15 @@
       "ClientFactDetail": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM account it is about; empty when the customer was only typed as a name."
           },
           "approved_at": {
             "anyOf": [
@@ -15471,6 +15582,11 @@
               }
             ]
           },
+          "customer": {
+            "description": "The customer's name for display: the account's, else the name that was typed.",
+            "title": "Customer",
+            "type": "string"
+          },
           "events": {
             "items": {
               "$ref": "#/components/schemas/FactEvent"
@@ -15490,6 +15606,18 @@
             ],
             "title": "Expires On"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID the statement has in the list it was imported from.",
+            "title": "External Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -15505,6 +15633,11 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "named": {
+            "description": "False = anonymised: the customer's name is never printed in a draft or sent to Studio.",
+            "title": "Named",
+            "type": "boolean"
           },
           "notes": {
             "anyOf": [
@@ -15573,6 +15706,8 @@
         "required": [
           "id",
           "account",
+          "customer",
+          "named",
           "kind",
           "claim",
           "value",
@@ -38487,7 +38622,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/ImportRow"
+              "$ref": "#/components/schemas/ImportRow-Input"
             },
             "maxItems": 2000,
             "title": "Rows",
@@ -38797,7 +38932,59 @@
         "title": "ImportRequest",
         "type": "object"
       },
-      "ImportRow": {
+      "ImportResult": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "create": {
+            "title": "Create",
+            "type": "integer"
+          },
+          "file_sha": {
+            "description": "Send this back with the apply call: it proves the check was run on this same file.",
+            "title": "File Sha",
+            "type": "string"
+          },
+          "invalid": {
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow-Output"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "skip_duplicate": {
+            "title": "Skip Duplicate",
+            "type": "integer"
+          },
+          "skip_exists": {
+            "title": "Skip Exists",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_sha",
+          "applied",
+          "total",
+          "create",
+          "skip_exists",
+          "skip_duplicate",
+          "invalid",
+          "rows"
+        ],
+        "title": "ImportResult",
+        "type": "object"
+      },
+      "ImportRow-Input": {
         "properties": {
           "company": {
             "default": "",
@@ -38824,6 +39011,98 @@
             "title": "Role"
           }
         },
+        "title": "ImportRow",
+        "type": "object"
+      },
+      "ImportRow-Output": {
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip_exists",
+              "skip_duplicate",
+              "invalid"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "line": {
+            "description": "The line in the file (the heading is line 1).",
+            "title": "Line",
+            "type": "integer"
+          },
+          "named": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Named"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "resolved": {
+            "description": "'account' when the name matches one account in the CRM, else it is kept as a typed name.",
+            "enum": [
+              "account",
+              "typed name",
+              "unknown"
+            ],
+            "title": "Resolved",
+            "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "line",
+          "external_id",
+          "customer",
+          "resolved",
+          "named",
+          "claim",
+          "action"
+        ],
         "title": "ImportRow",
         "type": "object"
       },
@@ -84584,6 +84863,11 @@
             "title": "Confirmed",
             "type": "boolean"
           },
+          "customer": {
+            "description": "The customer's name, or 'a customer' for an anonymised fact. Quote this, never the account's name.",
+            "title": "Customer",
+            "type": "string"
+          },
           "expires_on": {
             "anyOf": [
               {
@@ -84617,6 +84901,10 @@
             "title": "Label",
             "type": "string"
           },
+          "named": {
+            "title": "Named",
+            "type": "boolean"
+          },
           "source_url": {
             "anyOf": [
               {
@@ -84626,6 +84914,7 @@
                 "type": "null"
               }
             ],
+            "description": "Empty for an anonymised fact: its source can name the customer.",
             "title": "Source Url"
           },
           "value": {
@@ -84642,6 +84931,8 @@
         },
         "required": [
           "id",
+          "customer",
+          "named",
           "kind",
           "claim",
           "value",
@@ -84656,7 +84947,19 @@
       "StudioFacts": {
         "properties": {
           "account": {
-            "$ref": "#/components/schemas/CustomerRef"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account asked for; empty when the facts were asked for by a typed customer name."
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
           },
           "facts": {
             "items": {
@@ -84668,6 +84971,7 @@
         },
         "required": [
           "account",
+          "customer",
           "facts"
         ],
         "title": "StudioFacts",
@@ -100818,7 +101122,7 @@
     },
     "/api/v2/client-facts/customers": {
       "get": {
-        "description": "Customer accounts (a live Closed Won deal) to record a fact against, by name.",
+        "description": "Any account in the CRM to record a fact against, by name (a Closed Won deal is not needed). A customer that is not in the CRM is typed as a name instead.",
         "operationId": "list_fact_customers",
         "parameters": [
           {
@@ -100867,17 +101171,41 @@
     },
     "/api/v2/client-facts/for-studio": {
       "get": {
-        "description": "What a Studio run receives for one customer: by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved.",
+        "description": "What a Studio run receives for one customer (an account, or a typed customer name): by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved.",
         "operationId": "get_facts_for_studio",
         "parameters": [
           {
             "in": "query",
             "name": "account_id",
-            "required": true,
+            "required": false,
             "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customer_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Name"
             }
           },
           {
@@ -100914,6 +101242,90 @@
           }
         },
         "summary": "Get Facts For Studio",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/import/apply": {
+      "post": {
+        "description": "Create the new facts from a CSV that was checked, as drafts for someone else to approve. A fact that already exists is never changed; refused rows are listed, not dropped.",
+        "operationId": "apply_facts_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_apply_facts_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Facts Import",
+        "tags": [
+          "client-facts"
+        ]
+      }
+    },
+    "/api/v2/client-facts/import/dry-run": {
+      "post": {
+        "description": "Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.",
+        "operationId": "check_facts_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_facts_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Facts Import",
         "tags": [
           "client-facts"
         ]

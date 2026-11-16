@@ -4,12 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ImportRowRole } from './importRowRole';
+import type { ImportRowInputRole } from './importRowInputRole';
 
-export interface ImportRow {
+export interface ImportRowInput {
   /** @maxLength 300 */
   company?: string;
   /** @maxLength 300 */
   domain?: string;
-  role?: ImportRowRole;
+  role?: ImportRowInputRole;
 }

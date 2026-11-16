@@ -1,4 +1,4 @@
-import { ClipboardCheck, Plus } from "lucide-react";
+import { ClipboardCheck, Plus, Upload } from "lucide-react";
 import { useState } from "react";
 
 import { useListClientFacts } from "@/shared/api/generated/client-facts/client-facts";
@@ -6,6 +6,7 @@ import { formatDate } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag } from "@/shared/ui";
 import { FactDetail } from "./FactDetail";
 import { kindLabel, STATUS } from "./facts";
+import { ImportFactsDialog } from "./ImportFactsDialog";
 import { NewFactDialog } from "./NewFactDialog";
 
 const FILTERS = [
@@ -20,6 +21,7 @@ export function FactsPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const facts = useListClientFacts(filter === "all" ? {} : { status: filter }, { query: { staleTime: 60_000 } });
 
   return (
@@ -33,9 +35,14 @@ export function FactsPage() {
         title="Approved facts"
         description="The numbers and claims about each customer, with where they came from. Only an approved fact that hasn't expired can go into content."
         actions={
-          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus /> Add a fact
-          </Button>
+          <>
+            <Button size="sm" onClick={() => setImporting(true)}>
+              <Upload /> Import a CSV
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+              <Plus /> Add a fact
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
@@ -54,8 +61,9 @@ export function FactsPage() {
                 <li key={item.id}>
                   <button type="button" onClick={() => setOpen(item.id)} className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{item.account.name}</span>
+                      <span className="font-medium">{item.customer}</span>
                       <Tag color="gray">{kindLabel(item.kind)}</Tag>
+                      {item.named ? null : <Tag color="blue">Anonymised</Tag>}
                       <Tag color={status.color}>{status.label}</Tag>
                     </span>
                     <span className="text-sm">{item.claim}</span>
@@ -80,6 +88,7 @@ export function FactsPage() {
           }}
         />
       ) : null}
+      {importing ? <ImportFactsDialog onClose={() => setImporting(false)} /> : null}
       {open ? <FactDetail id={open} onClose={() => setOpen(null)} /> : null}
     </Page>
   );

@@ -4,10 +4,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, File, Form, Query, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.client_facts import service
+from gtm.modules.client_facts import importer, service
 from gtm.modules.client_facts.models import ClientFactRecord as Record
 from gtm.modules.client_facts.schemas import (
     ClientFact, ClientFactChange, ClientFactCreate, ClientFactDetail, CustomerRef, Retire, Status, StudioFacts, UseCheck, UseCheckRequest,
@@ -15,7 +15,7 @@ from gtm.modules.client_facts.schemas import (
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound
+from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/client-facts", tags=["client-facts"])
@@ -35,24 +35,28 @@ async def list_client_facts(session: DbSession, actor: CurrentActor, account_id:
 
 @router.get("/customers", response_model=list[CustomerRef])
 async def list_fact_customers(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[CustomerRef]:
-    """Customer accounts (a live Closed Won deal) to record a fact against, by name."""
+    """Any account in the CRM to record a fact against, by name (a Closed Won deal is not needed). A customer that is not in the CRM is typed as a name instead."""
     service.require_marketing(actor)
-    query = select(companies.c.id, companies.c.name).where(companies.c.deleted_at.is_(None)).order_by(companies.c.name).limit(300)
+    query = select(companies.c.id, companies.c.name).where(companies.c.deleted_at.is_(None)).order_by(companies.c.name).limit(50)
     if q.strip():
         query = query.where(companies.c.name.ilike(f"%{q.strip()}%"))
-    rows = (await session.execute(query)).all()
-    mine = await service.customer_ids(session, {r.id for r in rows})
-    return [CustomerRef(id=r.id, name=r.name) for r in rows if r.id in mine][:50]
+    return [CustomerRef(id=r.id, name=r.name) for r in (await session.execute(query)).all()]
 
 
 @router.get("/for-studio", response_model=StudioFacts)
-async def get_facts_for_studio(account_id: uuid.UUID, session: DbSession, actor: CurrentActor, confirmed_only: bool = True) -> StudioFacts:
-    """What a Studio run receives for one customer: by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved."""
+async def get_facts_for_studio(
+    session: DbSession, actor: CurrentActor, account_id: uuid.UUID | None = None, customer_name: Annotated[str | None, Query(max_length=200)] = None, confirmed_only: bool = True,
+) -> StudioFacts:
+    """What a Studio run receives for one customer (an account, or a typed customer name): by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved."""
     service.require_marketing(actor)
+    if account_id is None:
+        if not (customer_name or "").strip():
+            raise Unprocessable("Say which customer: an account_id or a customer_name.")
+        return StudioFacts(account=None, customer=customer_name.strip(), facts=await service.for_studio(session, None, confirmed_only, customer_name))
     row = (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
     if row is None:
         raise NotFound("That account doesn't exist.")
-    return StudioFacts(account=CustomerRef(id=row.id, name=row.name), facts=await service.for_studio(session, account_id, confirmed_only))
+    return StudioFacts(account=CustomerRef(id=row.id, name=row.name), customer=row.name, facts=await service.for_studio(session, account_id, confirmed_only))
 
 
 @router.post("/use-check", response_model=UseCheck)
@@ -62,15 +66,30 @@ async def check_facts_for_use(body: UseCheckRequest, session: DbSession, actor: 
     return await service.use_check(session, body.fact_ids)
 
 
+@router.post("/import/dry-run", response_model=importer.ImportResult)
+async def check_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
+    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
+    service.require_marketing(actor)
+    return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
+
+
+@router.post("/import/apply", response_model=importer.ImportResult, status_code=201)
+async def apply_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), confirm_sha: Annotated[str, Form(description="The file_sha the check of this same file returned.")] = "") -> importer.ImportResult:
+    """Create the new facts from a CSV that was checked, as drafts for someone else to approve. A fact that already exists is never changed; refused rows are listed, not dropped."""
+    service.require_marketing(actor)
+    return await importer.apply(session, actor, await file.read(importer.MAX_BYTES + 1), confirm_sha)
+
+
 @router.post("", response_model=ClientFactDetail, status_code=201)
 async def create_client_fact(body: ClientFactCreate, session: DbSession, actor: CurrentActor) -> ClientFactDetail:
     """Record a fact as a draft: it can't be used until someone else approves it."""
     service.require_marketing(actor)
-    await service.need_customer(session, body.account_id)
+    if body.account_id is not None:
+        await service.need_account(session, body.account_id)
     await service.need_user(session, body.approver_id)
     now = utc_now_naive()
     fact = Record(
-        id=uuid.uuid4(), account_id=body.account_id, kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
+        id=uuid.uuid4(), account_id=body.account_id, named=body.named, customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
         approver_id=body.approver_id, expires_on=body.expires_on, notes=service.tidy(body.notes), status="draft", created_by_id=actor.user_id, created_at=now, updated_at=now,
     )  # fmt: skip
     session.add(fact)
@@ -95,8 +114,8 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
     sent = body.model_dump(exclude_unset=True)
     old = {f: getattr(fact, f) for f in service.FIELDS}
     new = {f: (service.tidy(sent[f]) if isinstance(sent.get(f), str) else sent[f]) if f in sent else old[f] for f in service.FIELDS}
-    if new["kind"] is None or new["claim"] is None:
-        new["kind"], new["claim"] = new["kind"] or old["kind"], new["claim"] or old["claim"]
+    if new["kind"] is None or new["claim"] is None or new["named"] is None:
+        new["kind"], new["claim"], new["named"] = new["kind"] or old["kind"], new["claim"] or old["claim"], old["named"] if new["named"] is None else new["named"]
     await service.need_user(session, new["approver_id"])
     changed = service.describe(old, new)
     if changed:
@@ -116,7 +135,7 @@ async def approve_client_fact(fact_id: uuid.UUID, session: DbSession, actor: Cur
     """Approve a draft fact: the named approver (or, when none is named, anyone but its author) or an admin. It needs its figure and its source."""
     service.require_marketing(actor)
     fact = await service.get(session, fact_id)
-    service.check_approvable(fact, actor)
+    service.check_approvable(fact, actor, await service.customer_names(session, fact))
     fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
     service.log(session, fact, actor, "approved", None)
     await session.commit()

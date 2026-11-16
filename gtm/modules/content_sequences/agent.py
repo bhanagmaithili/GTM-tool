@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
+from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import pipeline, service
@@ -153,7 +154,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
-    return payload
+    names = await pipeline.anonymous_names(session, piece)  # a piece whose account has only anonymised facts never names it to Studio, in the draft call or the package call
+    return anonymise.scrub_deep(payload, names) if names else payload
 
 
 def drafts_in(output: Any) -> tuple[list[dict[str, str]], str | None]:
