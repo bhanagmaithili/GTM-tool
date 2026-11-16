@@ -1,7 +1,7 @@
 """What's new: Settings has a screen for which sequence each lead type joins (16 Nov 2026).
 
-Revision ID: 591
-Revises: 590
+Revision ID: 619
+Revises: 618
 Create Date: 2026-11-16
 
 No schema change: a What's new row only (admin; every switch it mentions is OFF). The number is a placeholder until Build renumbers it onto its train.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "591"
-down_revision = "590"
+revision = "619"
+down_revision = "618"
 branch_labels = None
 depends_on = None
 
