@@ -47,6 +47,8 @@ import type {
   ExperimentChange,
   FindingRow,
   FridaySummary,
+  GoogleSyncBackfillBody,
+  GoogleSyncBackfillResult,
   GoogleSyncDryRunBody,
   GoogleSyncKeyBody,
   GoogleSyncStatus,
@@ -1358,6 +1360,78 @@ export function useGoogleSyncStatus<TData = Awaited<ReturnType<typeof googleSync
 
 
 /**
+ * Fill in past weeks, three at a time, oldest first. Dry run (the default) shows what the next weeks would write and keeps nothing. Press again until remaining is 0.
+ * @summary Google Sync Backfill
+ */
+export const getGoogleSyncBackfillUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/google-sync/backfill`
+}
+
+export const googleSyncBackfill = async (googleSyncBackfillBody: GoogleSyncBackfillBody, options?: RequestInit): Promise<GoogleSyncBackfillResult> => {
+  
+  return apiFetch<GoogleSyncBackfillResult>(getGoogleSyncBackfillUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      googleSyncBackfillBody,)
+  }
+);}
+
+
+
+
+export const getGoogleSyncBackfillMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncBackfill>>, TError,{data: GoogleSyncBackfillBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof googleSyncBackfill>>, TError,{data: GoogleSyncBackfillBody}, TContext> => {
+
+const mutationKey = ['googleSyncBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleSyncBackfill>>, {data: GoogleSyncBackfillBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  googleSyncBackfill(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GoogleSyncBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof googleSyncBackfill>>>
+    export type GoogleSyncBackfillMutationBody = GoogleSyncBackfillBody
+    export type GoogleSyncBackfillMutationError = HTTPValidationError
+
+    /**
+ * @summary Google Sync Backfill
+ */
+export const useGoogleSyncBackfill = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncBackfill>>, TError,{data: GoogleSyncBackfillBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof googleSyncBackfill>>,
+        TError,
+        {data: GoogleSyncBackfillBody},
+        TContext
+      > => {
+
+      const mutationOptions = getGoogleSyncBackfillMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Read one finished week from Google and show exactly what would be written. Keeps nothing.
  * @summary Google Sync Dry Run
  */

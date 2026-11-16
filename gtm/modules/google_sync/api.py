@@ -6,6 +6,8 @@ from fastapi import APIRouter
 
 from gtm.modules.google_sync import service
 from gtm.modules.google_sync.schemas import (
+    GoogleSyncBackfillBody,
+    GoogleSyncBackfillResult,
     GoogleSyncDryRunBody,
     GoogleSyncKeyBody,
     GoogleSyncStatus,
@@ -52,4 +54,15 @@ async def google_sync_dry_run(body: GoogleSyncDryRunBody, session: DbSession, ac
     """Read one finished week from Google and show exactly what would be written. Keeps nothing."""
     result = await service.dry_run(session, body.week_start)
     await session.rollback()
+    return result
+
+
+@router.post("/backfill", response_model=GoogleSyncBackfillResult)
+async def google_sync_backfill(
+    body: GoogleSyncBackfillBody, session: DbSession, actor: MarketingAdmin
+) -> GoogleSyncBackfillResult:
+    """Fill in past weeks, three at a time, oldest first. Dry run (the default) shows what the next weeks would write and keeps nothing. Press again until remaining is 0."""
+    result = await service.backfill(session, body.weeks, dry_run=body.dry_run)
+    if body.dry_run:
+        await session.rollback()
     return result
