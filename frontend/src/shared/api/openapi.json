@@ -7620,7 +7620,7 @@
             "type": "boolean"
           },
           "qualify_on": {
-            "description": "Leads that arrive are sent to the qualification agent (the sourcing.qualify slot must be on too).",
+            "description": "Leads that arrive are sent to the qualification agent (the marketing.qualify slot must be on too).",
             "title": "Qualify On",
             "type": "boolean"
           },

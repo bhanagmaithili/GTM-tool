@@ -34,7 +34,7 @@ async def test_the_report_counts_the_leak_by_cause_without_writing(db_session):
     assert out["routing"]["pickup_rule_on"] is False
     assert out["routing"]["rotation_members_by_territory"] == {"us": 1, "outside_us": 0}
     assert out["inbox"]["active_integration_keys"] == 0 and out["inbox"]["inbound_leads_by_status"] == {}
-    assert set(out["automation"]["slots"]) == {"sourcing.qualify", "marketing.location", "outreach drafter"}
+    assert set(out["automation"]["slots"]) == {"sourcing.qualify", "marketing.qualify", "marketing.location", "outreach drafter"}
     assert all(value is False for value in out["automation"]["switches"].values())
     assert before == (await db_session.execute(text("SELECT (SELECT count(*) FROM companies), (SELECT count(*) FROM notifications)"))).one()
     assert "key_hash" not in json.dumps(out) and "webhook" not in json.dumps(out)

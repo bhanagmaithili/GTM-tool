@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import gtm.app  # noqa: F401  so every table is known
-from gtm.modules.intake import location, routing
+from gtm.modules.intake import location, qualify_leads, routing
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord, LeadAutomationRecord
 from gtm.modules.marketing import cohort
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOT
@@ -29,7 +29,7 @@ from gtm.platform.db import get_session_factory
 from gtm.platform.types import utc_now_naive
 
 SWITCHES = ("qualify_on", "location_on", "auto_accept_on", "chat_post_on", "sequence_on", "unassigned_notice_on")
-SLOTS = {"sourcing.qualify": qualify.SLOT, "marketing.location": location.SLOT, "outreach drafter": DRAFTER_SLOT}
+SLOTS = {"sourcing.qualify": qualify.SLOT, "marketing.qualify": qualify_leads.SLOT, "marketing.location": location.SLOT, "outreach drafter": DRAFTER_SLOT}
 
 
 async def funnel(session: AsyncSession, days: int) -> dict[str, Any]:
