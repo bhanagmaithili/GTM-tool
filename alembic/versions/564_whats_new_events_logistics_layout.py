@@ -1,7 +1,7 @@
 """What's new: the event Logistics tab is one column with a jump bar and collapsible sections (Rakesh, 16 Nov).
 
-Revision ID: 570
-Revises: 561
+Revision ID: 564
+Revises: 563
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "570"
-down_revision = "561"
+revision = "564"
+down_revision = "563"
 branch_labels = None
 depends_on = None
 
