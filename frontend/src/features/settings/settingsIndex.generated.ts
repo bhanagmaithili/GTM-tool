@@ -92,6 +92,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "agents", kind: "card", title: "Agent Studio", anchor: "agent-studio" },
   { section: "agents", kind: "card", title: "Run log", anchor: "run-log", help: "Every Studio run, with what it found and what went wrong." },
   { section: "agents", kind: "card", title: "Intent tracking", anchor: "intent-tracking" },
+  { section: "agents", kind: "row", title: "Marketing signals", anchor: "marketing-signals", card: "Intent tracking", cardAnchor: "intent-tracking", help: "When on: replies uploaded under Newsletter replies become reply tasks, and Recotap rows show on the account timeline for everyone who can see the account. Nothing is sent to anyone. Off by default." },
   { section: "agents", kind: "row", title: "Nightly run", anchor: "nightly-run", card: "Intent tracking", cardAnchor: "intent-tracking" },
   { section: "agents", kind: "row", title: "Starts at", anchor: "starts-at", card: "Intent tracking", cardAnchor: "intent-tracking", help: "Allow time to finish by 06:00. In the time zone below." },
   { section: "agents", kind: "row", title: "Time zone", anchor: "time-zone", card: "Intent tracking", cardAnchor: "intent-tracking" },

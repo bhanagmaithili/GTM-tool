@@ -1,7 +1,7 @@
 """What's new: the Marketing signals switch (16 Nov 2026).
 
-Revision ID: 709
-Revises: 708
+Revision ID: 716
+Revises: 715
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "709"
-down_revision = "708"
+revision = "716"
+down_revision = "715"
 branch_labels = None
 depends_on = None
 
