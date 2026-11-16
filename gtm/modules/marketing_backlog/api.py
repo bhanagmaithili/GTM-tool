@@ -1,0 +1,89 @@
+"""The Marketing backlog: candidate items per channel, decided on by the channel's owner. Nothing is sent from here."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Query
+from sqlalchemy import select
+
+from gtm.modules.marketing_backlog import service
+from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
+from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/marketing-backlog", tags=["marketing-backlog"])
+
+
+@router.get("/channels", response_model=list[BacklogChannel])
+async def list_backlog_channels(session: DbSession, actor: CurrentActor) -> list[BacklogChannel]:
+    """Every channel of the Marketing plan with who decides on it and what its backlog holds."""
+    service.require_marketing(actor)
+    return await service.channel_list(session, actor)
+
+
+@router.get("/items", response_model=list[BacklogItem])
+async def list_backlog_items(session: DbSession, actor: CurrentActor, channel_id: uuid.UUID | None = None, status: Status | None = None, limit: int = Query(200, ge=1, le=500)) -> list[BacklogItem]:
+    """The items, accepted ones oldest first (the next to be taken is on top), the rest newest first."""
+    service.require_marketing(actor)
+    query = select(Item)
+    if channel_id:
+        query = query.where(Item.channel_id == channel_id)
+    if status:
+        query = query.where(Item.status == status)
+    order = (Item.accepted_at, Item.id) if status == "accepted" else (Item.updated_at.desc(), Item.id)
+    return await service.items(session, actor, list((await session.scalars(query.order_by(*order).limit(limit))).all()))
+
+
+@router.post("/items", response_model=BacklogItemDetail, status_code=201)
+async def add_backlog_item(body: ItemCreate, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """A person adds an idea to a channel's backlog: it starts Accepted (the owner's own decision). A duplicate of anything in the backlog, rejected or posted is refused."""
+    service.require_marketing(actor)
+    channel = await service.channel_of(session, body.channel_id)
+    item = await service.add_person(session, actor, channel, body.kind, body.model_dump(exclude={"channel_id", "kind"}), utc_now_naive())
+    await session.commit()
+    return await service.detail(session, actor, item)
+
+
+@router.get("/items/{item_id}", response_model=BacklogItemDetail)
+async def get_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    service.require_marketing(actor)
+    return await service.detail(session, actor, await service.get(session, item_id))
+
+
+@router.patch("/items/{item_id}", response_model=BacklogItemDetail)
+async def change_backlog_item(item_id: uuid.UUID, body: ItemChange, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await service.change(session, actor, item, body.model_dump(exclude_unset=True), utc_now_naive())
+    await session.commit()
+    return await service.detail(session, actor, item)
+
+
+@router.post("/items/{item_id}/accept", response_model=BacklogItemDetail)
+async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await service.accept(session, actor, item, utc_now_naive())
+    await session.commit()
+    return await service.detail(session, actor, item)
+
+
+@router.post("/items/{item_id}/reject", response_model=BacklogItemDetail)
+async def reject_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """Reject with a reason. The idea stays on file so the same one is not suggested again."""
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await service.reject(session, actor, item, body.reason, utc_now_naive())
+    await session.commit()
+    return await service.detail(session, actor, item)
+
+
+@router.post("/items/{item_id}/reopen", response_model=BacklogItemDetail)
+async def reopen_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await service.reopen(session, actor, item, utc_now_naive())
+    await session.commit()
+    return await service.detail(session, actor, item)
