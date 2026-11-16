@@ -1,7 +1,7 @@
 """What's new: the Instantly campaign sync is switched off (Rakesh, 16 Nov).
 
-Revision ID: 572
-Revises: 571
+Revision ID: 588
+Revises: 587
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The job_health row of the retired job is left as it is. The number is a placeholder: Build
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "572"
-down_revision = "571"
+revision = "588"
+down_revision = "587"
 branch_labels = None
 depends_on = None
 
