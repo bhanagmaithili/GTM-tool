@@ -25,14 +25,14 @@ ASSETS = "/api/v2/marketing/assets"
 
 
 class Fake:
-    def __init__(self, fail: str | None = None) -> None:
-        self.calls, self.fail = 0, fail
+    def __init__(self, fail: str | None = None, any_week: bool = False) -> None:
+        self.calls, self.fail, self.any_week = 0, fail, any_week
 
     async def search_analytics(self, site, start, end, *, dimensions, exclude_query_regex=None):
         self.calls += 1
         if self.fail:
             raise GoogleReportError(self.fail, status=403, access=True)
-        assert start == WEEK and end == date(2026, 11, 15) and site == "sc-domain:beacon.li"
+        assert self.any_week or (start == WEEK and end == date(2026, 11, 15) and site == "sc-domain:beacon.li")
         if not dimensions:
             return [{"clicks": 50 if exclude_query_regex else 90, "impressions": 2000, "ctr": 0.045, "position": 12.0}]
         if exclude_query_regex:
@@ -347,3 +347,59 @@ async def test_test_connection_and_dry_run_read_only(api, db_session, monkeypatc
         and dry.json()["site"]["ga4_sessions"] == 700
     )
     assert await db_session.scalar(select(func.count()).select_from(AssetMetric)) == 0  # nothing kept
+
+
+# ---- step 3: the Tuesday job and the backfill ---------------------------------------------------------------------------------------------------------
+
+
+async def test_the_tuesday_beat_is_registered_for_11_ist_and_the_backfill_goes_three_weeks_at_a_time(
+    api, db_session, monkeypatch
+):
+    from app.celery_app import celery_app
+    from tests.gtm.test_gtm_marketing_control import _person, _plan
+
+    entry = celery_app.conf.beat_schedule["google-sync-weekly"]
+    assert (
+        entry["task"] == "app.tasks.google_sync.weekly_sync"
+        and 2 in entry["schedule"].day_of_week
+        and 5 in entry["schedule"].hour
+        and 30 in entry["schedule"].minute
+    )  # Tuesday 05:30 UTC
+
+    ceo, h = await _person(db_session, "ceo")
+    await _plan(db_session, ceo)
+    await _asset(api, db_session)
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=h)
+    fake = Fake(any_week=True)
+    monkeypatch.setattr(service, "make_client", lambda key: fake)
+    dry = (await api.post(f"{BASE}/backfill", json={"weeks": 5}, headers=h)).json()
+    assert dry["dry_run"] is True and dry["missing"] == 5 and len(dry["previews"]) == 3 and dry["done"] == []
+    assert await db_session.scalar(select(func.count()).select_from(GoogleSyncRun)) == 0
+    first = (await api.post(f"{BASE}/backfill", json={"weeks": 5, "dry_run": False}, headers=h)).json()
+    assert len(first["done"]) == 3 and first["remaining"] == 2 and first["failed"] is None
+    assert first["done"] == sorted(first["done"])  # oldest first
+    second = (await api.post(f"{BASE}/backfill", json={"weeks": 5, "dry_run": False}, headers=h)).json()
+    assert len(second["done"]) == 2 and second["remaining"] == 0
+    again = (await api.post(f"{BASE}/backfill", json={"weeks": 5, "dry_run": False}, headers=h)).json()
+    assert again["done"] == [] and again["missing"] == 0
+    kinds = {r.kind for r in (await db_session.scalars(select(GoogleSyncRun))).all()}
+    assert kinds == {"backfill"}
+
+
+async def test_the_scheduled_run_fills_gaps_of_the_last_four_weeks_once(api, db_session, monkeypatch):
+    await _asset(api, db_session)
+    monkeypatch.setattr(service, "stored_key", _key)
+    (await service.settings_row(db_session)).enabled = True
+    await db_session.commit()
+    fake = Fake(any_week=True)
+    out = await service.scheduled(
+        db_session, lambda key: fake, date(2026, 11, 17)
+    )  # a Tuesday: last full week starts 9 Nov
+    assert out["status"] == "ok" and len(out["weeks"]) == 5 and out["weeks"][-1].startswith("2026-11-09")
+    calls = fake.calls
+    assert (await service.scheduled(db_session, lambda key: fake, date(2026, 11, 17)))[
+        "weeks"
+    ] == [] and fake.calls == calls  # nothing left to do

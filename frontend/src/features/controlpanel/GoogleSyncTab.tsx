@@ -3,13 +3,14 @@ import { useState } from "react";
 
 import {
   getGoogleSyncStatusQueryKey,
+  useGoogleSyncBackfill,
   useGoogleSyncDryRun,
   useGoogleSyncSaveKey,
   useGoogleSyncStatus,
   useGoogleSyncSwitch,
   useGoogleSyncTest,
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
-import type { GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
+import type { GoogleSyncBackfillResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, ErrorState, Field, Skeleton, Textarea, toast } from "@/shared/ui";
 import { problem } from "./forms";
@@ -57,6 +58,8 @@ export function GoogleSyncTab() {
   const test = useGoogleSyncTest();
   const dryRun = useGoogleSyncDryRun();
   const flip = useGoogleSyncSwitch();
+  const backfill = useGoogleSyncBackfill();
+  const [filled, setFilled] = useState<GoogleSyncBackfillResult | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGoogleSyncStatusQueryKey() });
 
   if (status.isPending) return <Skeleton className="h-48 w-full" />;
@@ -141,6 +144,31 @@ export function GoogleSyncTab() {
             </ul>
           ) : null}
           {dry ? <DryRunResult week={dry} /> : null}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Fill in past weeks" />
+        <CardBody className="flex flex-col gap-3">
+          <p className="text-sm text-fg-muted">Fills the last 12 finished weeks, three at a time, oldest first. Check first to see what the next weeks would write. Press Fill again until nothing is left. Safe to repeat.</p>
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" disabled={!s.has_key || backfill.isPending} onClick={() => backfill.mutate({ data: { weeks: 12, dry_run: true } }, { onSuccess: setFilled, onError: (e) => toast.error(problem(e, "Couldn't check.")) })}>
+              Check the next weeks
+            </Button>
+            <Button
+              size="sm"
+              disabled={!s.has_key || backfill.isPending}
+              onClick={() => backfill.mutate({ data: { weeks: 12, dry_run: false } }, { onSuccess: (r) => { setFilled(r); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't fill in the weeks.")) })}
+            >
+              Fill the next 3 weeks
+            </Button>
+          </span>
+          {filled ? (
+            <div role="status" className="flex flex-col gap-1 text-sm">
+              {filled.missing === 0 ? <p>All 12 weeks are already in.</p> : filled.dry_run ? <p className="font-medium text-fg">Checked, nothing kept. {filled.missing} weeks are not in yet. The next {filled.previews.length} would write {formatNumber(filled.previews.reduce((n, w) => n + w.page_rows_written + w.site_rows_written, 0))} numbers.</p> : <p className="font-medium text-fg">Filled {filled.done.length} weeks. {filled.remaining} left.</p>}
+              {filled.failed ? <p className="text-warning">Stopped: {filled.failed} A task was left for a person.</p> : null}
+            </div>
+          ) : null}
         </CardBody>
       </Card>
 

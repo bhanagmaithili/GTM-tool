@@ -14,6 +14,7 @@ celery_app = Celery(
         "app.tasks.personal_email_sync",
         "app.tasks.deal_documents",
         "app.tasks.outreach_aliases",
+        "app.tasks.google_sync",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
         "app.tasks.account_upkeep",
@@ -120,6 +121,11 @@ celery_app.conf.update(
         "offload-old-deal-email-attachments": {
             "task": "app.tasks.deal_documents.offload_old_email_attachments",
             "schedule": crontab(hour=3, minute=45),
+        },
+        # Search Console and GA4 for last week into the metric store (gtm.modules.google_sync). Tuesday 11:00 IST = 05:30 UTC. Does nothing while the switch is off.
+        "google-sync-weekly": {
+            "task": "app.tasks.google_sync.weekly_sync",
+            "schedule": crontab(hour=5, minute=30, day_of_week=2),
         },
         # Reps' Gmail aliases on outreach domains, listed as found until the rep turns one on (gtm.modules.outreach.alias_find).
         "find-outreach-aliases-daily": {

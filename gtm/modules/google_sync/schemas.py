@@ -74,3 +74,19 @@ class GoogleSyncDryRunBody(BaseModel):
 class GoogleSyncTestResult(BaseModel):
     search_console: str = Field(description="'ok' or what Google said.")
     ga4: str = Field(description="'ok' or what Google said.")
+
+
+class GoogleSyncBackfillBody(BaseModel):
+    weeks: int = Field(12, ge=1, le=52, description="How many finished weeks back to cover (default 12).")
+    dry_run: bool = Field(
+        True, description="Default true: read the next few weeks and show what would be written; keep nothing."
+    )
+
+
+class GoogleSyncBackfillResult(BaseModel):
+    dry_run: bool
+    missing: int = Field(description="Weeks in the range that have not been synced yet, before this call.")
+    remaining: int = Field(description="Weeks still to do after this call. Press again until it is 0.")
+    previews: list[GoogleSyncWeek] = Field(description="Dry run only: what each of the next weeks would write.")
+    done: list[date] = Field(description="Real run only: the weeks that were synced.")
+    failed: str | None = Field(None, description="Real run only: why it stopped. A task was left for a person.")

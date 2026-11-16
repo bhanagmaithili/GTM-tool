@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.google_reporting import GoogleReportError, ReportingClient, parse_key
 from gtm.modules.google_sync.models import GoogleSyncRun, GoogleSyncSettings
 from gtm.modules.google_sync.schemas import (
+    GoogleSyncBackfillResult,
     GoogleSyncRunView,
     GoogleSyncStatus,
     GoogleSyncTestResult,
@@ -32,6 +33,7 @@ from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
 LOOKBACK_WEEKS = 4
+BACKFILL_CHUNK = 3  # weeks per press, so a request stays well under a minute
 TASK_SOURCE = "google_sync"
 
 
@@ -269,3 +271,36 @@ async def dry_run(session: AsyncSession, week: date | None) -> GoogleSyncWeek:
     if chosen.weekday() != 0 or _end(chosen) >= today:
         raise Unprocessable("Pick the Monday of a week that has finished.")
     return await sync_week(session, await _need_client(session), chosen, dry_run=True)
+
+
+async def _missing(session: AsyncSession, weeks: int) -> list[date]:
+    """Finished weeks in the range with no successful run, oldest first."""
+    last = last_full_week(datetime.now(UTC).date())
+    wanted = [last - timedelta(weeks=i) for i in range(weeks - 1, -1, -1)]
+    done = await _done_weeks(session, wanted[0])
+    return [w for w in wanted if w not in done]
+
+
+async def backfill(session: AsyncSession, weeks: int, *, dry_run: bool) -> GoogleSyncBackfillResult:
+    """Fill in past weeks, a few at a time, oldest first. A dry run reads the next few and keeps nothing; a real run syncs them and can be pressed again until nothing remains. Safe to repeat."""
+    todo = await _missing(session, weeks)
+    chunk = todo[:BACKFILL_CHUNK]
+    if not chunk:
+        return GoogleSyncBackfillResult(dry_run=dry_run, missing=0, remaining=0, previews=[], done=[])
+    client = await _need_client(session)
+    if dry_run:
+        previews = [await sync_week(session, client, week, dry_run=True) for week in chunk]
+        await session.rollback()
+        return GoogleSyncBackfillResult(
+            dry_run=True, missing=len(todo), remaining=len(todo), previews=previews, done=[]
+        )
+    done: list[date] = []
+    failed = None
+    for week in chunk:
+        if await run_week(session, client, week, kind="backfill") != "ok":
+            failed = (await settings_row(session)).last_error or "Google did not answer."
+            break
+        done.append(week)
+    return GoogleSyncBackfillResult(
+        dry_run=False, missing=len(todo), remaining=len(todo) - len(done), previews=[], done=done, failed=failed
+    )

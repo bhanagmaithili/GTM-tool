@@ -14,6 +14,13 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
   useGoogleSyncSaveKey: () => ({ isPending: false, mutate: (v: { data: { key: string } }, o: { onSuccess: () => void }) => { state.calls.push(`key:${v.data.key}`); o.onSuccess(); } }),
   useGoogleSyncSwitch: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
   useGoogleSyncTest: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ search_console: "ok", ga4: "Google refused the report: add the service account's email as a user of that property." }) }),
+  useGoogleSyncBackfill: () => ({
+    isPending: false,
+    mutate: (v: { data: { dry_run: boolean } }, o: { onSuccess: (r: unknown) => void }) => {
+      state.calls.push(`backfill:${v.data.dry_run}`);
+      o.onSuccess(v.data.dry_run ? { dry_run: true, missing: 5, remaining: 5, previews: [{ page_rows_written: 10, site_rows_written: 7 }, { page_rows_written: 10, site_rows_written: 7 }, { page_rows_written: 10, site_rows_written: 7 }], done: [], failed: null } : { dry_run: false, missing: 5, remaining: 2, previews: [], done: ["2026-10-19", "2026-10-26", "2026-11-02"], failed: null });
+    },
+  }),
   useGoogleSyncDryRun: () => ({
     isPending: false,
     mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) =>
@@ -49,6 +56,17 @@ describe("GoogleSyncTab", () => {
     expect(screen.getByText(/nothing was kept. 10 pages read, 4 belong to an asset./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(state.calls).toEqual(["switch:true"]);
+  });
+
+  it("checks the next weeks without keeping anything, then fills three at a time and says how many are left", () => {
+    state.calls = [];
+    state.status = { ...state.status, has_key: true };
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Check the next weeks" }));
+    expect(screen.getByText(/Checked, nothing kept. 5 weeks are not in yet. The next 3 would write 51 numbers./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fill the next 3 weeks" }));
+    expect(screen.getByText("Filled 3 weeks. 2 left.")).toBeInTheDocument();
+    expect(state.calls).toEqual(["backfill:true", "backfill:false"]);
   });
 
   it("says nothing about the last sync until it is on or has run, then says how it went", () => {

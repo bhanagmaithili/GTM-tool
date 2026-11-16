@@ -36340,6 +36340,82 @@
         "title": "GoodiesSuggestion",
         "type": "object"
       },
+      "GoogleSyncBackfillBody": {
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "description": "Default true: read the next few weeks and show what would be written; keep nothing.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "weeks": {
+            "default": 12,
+            "description": "How many finished weeks back to cover (default 12).",
+            "maximum": 52.0,
+            "minimum": 1.0,
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "title": "GoogleSyncBackfillBody",
+        "type": "object"
+      },
+      "GoogleSyncBackfillResult": {
+        "properties": {
+          "done": {
+            "description": "Real run only: the weeks that were synced.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Done",
+            "type": "array"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Real run only: why it stopped. A task was left for a person.",
+            "title": "Failed"
+          },
+          "missing": {
+            "description": "Weeks in the range that have not been synced yet, before this call.",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "previews": {
+            "description": "Dry run only: what each of the next weeks would write.",
+            "items": {
+              "$ref": "#/components/schemas/GoogleSyncWeek"
+            },
+            "title": "Previews",
+            "type": "array"
+          },
+          "remaining": {
+            "description": "Weeks still to do after this call. Press again until it is 0.",
+            "title": "Remaining",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dry_run",
+          "missing",
+          "remaining",
+          "previews",
+          "done"
+        ],
+        "title": "GoogleSyncBackfillResult",
+        "type": "object"
+      },
       "GoogleSyncDryRunBody": {
         "properties": {
           "week_start": {
@@ -122819,6 +122895,48 @@
           }
         },
         "summary": "Google Sync Status",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/google-sync/backfill": {
+      "post": {
+        "description": "Fill in past weeks, three at a time, oldest first. Dry run (the default) shows what the next weeks would write and keeps nothing. Press again until remaining is 0.",
+        "operationId": "google_sync_backfill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSyncBackfillBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleSyncBackfillResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Sync Backfill",
         "tags": [
           "marketing control panel"
         ]
