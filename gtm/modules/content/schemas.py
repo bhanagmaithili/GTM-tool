@@ -220,3 +220,20 @@ class ApprovalLink(BaseModel):
 
 class ApproveByLink(BaseModel):
     token: str = Field(min_length=20, max_length=2000)
+
+
+class SendBackByLink(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+    body: str = Field(min_length=1, max_length=5000, description="What to change.")
+
+
+class LinkView(BaseModel):
+    """What an approval link shows its approver, and nothing more: the one piece, who asked, and which step this is. An account owner who is not in Marketing sees this, never the Marketing workspace."""
+
+    piece_id: uuid.UUID
+    title: str
+    kind: Kind
+    body: str
+    requested_by: PersonRef | None = Field(description="Its author.")
+    step: str | None = Field(description="'Step 1 of 2: Account owner', when the kind has a chain.")
+    status: Status

@@ -16,7 +16,8 @@ from sqlalchemy import select
 from gtm.modules.content import chains, publish, service, suggested
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
-from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted, SuggestedChains, SuggestedChainsIn
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, LinkView, MarkPosted, SendBackByLink, SuggestedChains, SuggestedChainsIn
 from gtm.modules.marketing_assets import service as assets
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.sourcing.settings import load as load_settings
@@ -167,17 +168,16 @@ async def make_content_approval_link(piece_id: uuid.UUID, session: DbSession, ac
     await session.commit()
     settings = get_settings()
     token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "step": piece.chain_step, "stage": piece.stage, "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    return ApprovalLink(url=f"/marketing/review-send?approve={token}", expires_at=link.expires_at)
+    return ApprovalLink(url=f"/content-approval?approve={token}", expires_at=link.expires_at)
 
 
-@router.post("/approve-by-link", response_model=ContentPieceDetail)
-async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
-    """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve."""
-    service.require_marketing(actor)
+async def _open_link(session: DbSession, actor: CurrentActor, token: str) -> tuple[Link, Piece]:
+    """Check a link and return it with its piece. NOT a Marketing endpoint: the account owner who approves their own step is usually a Sales rep with no Marketing access, so the token plus
+    "signed in as the named approver" is the whole door. It opens the one piece the token was made for and nothing else."""
     await _link_allowed(session)
     settings = get_settings()
     try:
-        claims = jwt.decode(body.token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
         link = await session.get(Link, uuid.UUID(claims["jti"])) if claims.get("typ") == TOKEN_TYPE else None
     except (jwt.PyJWTError, ValueError, KeyError):
         link = None
@@ -191,6 +191,27 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     # A link is for ONE step of ONE stage: once the piece has moved on (another step, another stage, another approver) the old link opens nothing.
     if claims.get("step") != piece.chain_step or claims.get("stage") != piece.stage or piece.approver_id != link.approver_id:
         raise Conflict("This link was for an earlier step: the piece has moved on. Open the piece to approve it.")
+    return link, piece
+
+
+async def _answer(session: DbSession, actor: CurrentActor, piece: Piece) -> ContentPieceDetail:
+    """The piece after a decision. Someone outside Marketing gets it without its team discussion."""
+    out = await service.detail(session, actor, piece)
+    return out if actor.can("marketing_workspace") else out.model_copy(update={"events": []})
+
+
+@router.post("/link/view", response_model=LinkView)
+async def view_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> LinkView:
+    """What the link is for: the piece's text, who asked and which step. Reading it does not use the link up."""
+    _, piece = await _open_link(session, actor, body.token)
+    author = (await service._people(session, piece.author_id)).get(piece.author_id) if piece.author_id else None
+    return LinkView(piece_id=piece.id, title=piece.title, kind=piece.kind, body=piece.body, requested_by=PersonRef(id=author.id, name=author.name) if author else None, step=chains.step_text(piece), status=piece.status)
+
+
+@router.post("/approve-by-link", response_model=ContentPieceDetail)
+async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve. Marketing access is not needed."""
+    link, piece = await _open_link(session, actor, body.token)
     service.need_someone_else(actor, piece)
     link.used_at = utc_now_naive()
     if await chains.approve(session, actor, piece):
@@ -198,4 +219,16 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
         service.log(session, piece, actor, "approved_by_link")
         await content_agent.start_package(session, piece, link.used_at)
     await session.commit()
-    return await service.detail(session, actor, piece)
+    return await _answer(session, actor, piece)
+
+
+@router.post("/send-back-by-link", response_model=ContentPieceDetail)
+async def send_back_content_piece_by_link(body: SendBackByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Send it back to its author through the link, with what to change. Uses the link up, like approving does."""
+    link, piece = await _open_link(session, actor, body.token)
+    service.need_someone_else(actor, piece)
+    link.used_at = utc_now_naive()
+    piece.status, piece.owner_id = "sent_back", piece.author_id
+    service.log(session, piece, actor, "sent_back", body.body.strip())
+    await session.commit()
+    return await _answer(session, actor, piece)

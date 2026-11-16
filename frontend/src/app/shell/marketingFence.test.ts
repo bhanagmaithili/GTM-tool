@@ -28,7 +28,7 @@ describe("what a marketing person sees of Sales", () => {
   });
 
   it("leaves the read-only views and the shared pages open", () => {
-    for (const page of ["/", "/data-room", "/pricing", "/marketing-inbound", "/marketing-dashboard", "/accounts", "/accounts/1", "/prospects", "/prospects/1", "/marketing", "/marketing/my-day", "/events", "/events/1/during", "/training", "/settings/team", "/inbox", "/partners/deals"]) {
+    for (const page of ["/", "/data-room", "/pricing", "/marketing-inbound", "/marketing-dashboard", "/accounts", "/accounts/1", "/prospects", "/prospects/1", "/content-approval", "/marketing", "/marketing/my-day", "/events", "/events/1/during", "/training", "/settings/team", "/inbox", "/partners/deals"]) {
       expect(marketingRedirect(page), page).toBeNull();
     }
   });

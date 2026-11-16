@@ -70,6 +70,7 @@ const Tier1ReportPage = lazy(() => import("@/features/marketing/abm/Tier1ReportP
 const MarketingMyDayPage = lazy(() => import("@/features/marketing/MarketingMyDayPage"));
 const ControlPanelPage = lazy(() => import("@/features/controlpanel/ControlPanelPage"));
 const ContentReviewPage = lazy(() => import("@/features/marketing/review/ReviewSendPage"));
+const ContentApprovalLinkPage = lazy(() => import("@/features/contentApproval/ContentApprovalLinkPage"));
 const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/SequencesPage"));
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
 const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
@@ -196,6 +197,8 @@ export default function App() {
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
+                    {/* An approval link for one content piece: open to anyone signed in (an account owner is usually in Sales); it shows that one piece and two buttons. */}
+                    <Route path="content-approval" element={<ContentApprovalLinkPage />} />
                     <Route path="day-review" element={<SalesPage><DayReviewPage key="sales" /></SalesPage>} />
                     <Route path="activity-history" element={<RepHistoryPage key="sales" />} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
