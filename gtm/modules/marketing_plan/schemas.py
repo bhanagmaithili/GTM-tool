@@ -149,7 +149,7 @@ class PlanOwnerLoad(BaseModel):
 
 
 class PlanUnassigned(BaseModel):
-    kind: str = Field(description="item or channel")
+    kind: str = Field(description="item, channel or chain (an approval step of a kind of content piece that has no person behind its role)")
     id: uuid.UUID
     title: str
     motion_key: str
