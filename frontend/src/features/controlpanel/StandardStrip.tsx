@@ -1,8 +1,9 @@
 import { useState } from "react";
 
-import type { PlanStandard, PlanStandardPoint } from "@/shared/api/generated/model";
+import type { PlanGates, PlanStandard, PlanStandardPoint } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { Tag, type TagColor } from "@/shared/ui";
+import { GateList } from "./GateList";
 
 const WORDS: Record<string, string> = { yes: "Yes", no: "Not yet", not_built: "Not built" };
 const COLOR: Record<string, TagColor> = { yes: "green", no: "red", not_built: "gray" };
@@ -11,7 +12,7 @@ const MARK: Record<string, string> = { yes: "border-green-600 bg-green-500", no:
 const describe = (p: PlanStandardPoint) => `${p.label}: ${WORDS[p.state] ?? p.state}. ${p.why}`;
 
 /** Rakesh's 7 points for a channel as seven marks and "n of 7". Tap or click it to read each point with its state and the reason. Read-only: computed by the CRM from what it holds. */
-export function StandardStrip({ standard }: { standard: PlanStandard }) {
+export function StandardStrip({ standard, gates }: { standard: PlanStandard; gates?: PlanGates | null }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -23,6 +24,7 @@ export function StandardStrip({ standard }: { standard: PlanStandard }) {
         <span className="text-xs font-medium tabular-nums text-fg">{standard.ticks} of 7</span>
       </button>
       {open ? (
+        <div className="flex flex-col gap-1.5">
         <ul className="flex flex-col gap-1.5 text-xs" aria-label="The 7 points">
           {standard.points.map((p) => (
             <li key={p.key} aria-label={describe(p)} className="flex flex-col gap-0.5">
@@ -31,6 +33,8 @@ export function StandardStrip({ standard }: { standard: PlanStandard }) {
             </li>
           ))}
         </ul>
+        {gates ? <GateList gates={gates} /> : null}
+        </div>
       ) : null}
     </div>
   );

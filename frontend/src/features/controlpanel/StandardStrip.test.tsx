@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { PlanStandard } from "@/shared/api/generated/model";
+import type { PlanGates, PlanStandard } from "@/shared/api/generated/model";
 import { StandardStrip } from "./StandardStrip";
 
 const POINTS: PlanStandard["points"] = [
@@ -14,6 +14,22 @@ const POINTS: PlanStandard["points"] = [
   { key: "measure", label: "Measured by API sync", state: "no", why: "No metric value for this channel." },
 ];
 const standard: PlanStandard = { ticks: 3, points: POINTS };
+const gates: PlanGates = {
+  met: 2,
+  gates: [
+    { key: "G0", label: "Set up", state: "yes", why: "Owner, approver and rhythm are set." },
+    { key: "G1", label: "Sense sources syncing", state: "not_built", why: "No tool connection reports a last-synced time yet." },
+    { key: "G2", label: "Suggestion with evidence", state: "not_built", why: "The suggestion backlog does not exist yet." },
+    { key: "G3", label: "Plan", state: "not_built", why: "The backlog does not exist yet." },
+    { key: "G4", label: "Prepare from central facts", state: "no", why: "No piece cites approved facts." },
+    { key: "G5", label: "Approve", state: "yes", why: "The chain has a person for every step." },
+    { key: "G6", label: "Execute in a safe state", state: "not_built", why: "No publish slot exists yet." },
+    { key: "G7", label: "Confirm", state: "not_built", why: "No status check exists yet." },
+    { key: "G8", label: "Measure", state: "no", why: "No number from the last 30 days." },
+    { key: "G9", label: "Learn", state: "not_built", why: "The intelligence agent does not read results yet." },
+    { key: "G10", label: "Assured", state: "no", why: "No audit has run in the last 8 days." },
+  ],
+};
 
 describe("the Standard strip", () => {
   it("shows how many of the 7 points are met", () => {
@@ -37,5 +53,17 @@ describe("the Standard strip", () => {
     expect(screen.getAllByText("Not built")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Hide the points/ }));
     expect(screen.queryByLabelText("The 7 points")).toBeNull();
+  });
+
+  it("shows the build gates behind the strip when they are given, and nothing extra when they are not", () => {
+    const { rerender } = render(<StandardStrip standard={standard} gates={gates} />);
+    fireEvent.click(screen.getByRole("button", { name: /3 of 7 points met/ }));
+    expect(screen.getByText("Build gates (G0 to G10)")).toBeTruthy();
+    expect(screen.getByText("2 of 11 met")).toBeTruthy();
+    expect(screen.getByLabelText("The 11 build gates").querySelectorAll("li")).toHaveLength(11);
+    expect(screen.getByText("The suggestion backlog does not exist yet.")).toBeTruthy();
+    rerender(<StandardStrip standard={standard} />);
+    expect(screen.queryByText("Build gates (G0 to G10)")).toBeNull();
+    expect(screen.queryByLabelText("The 11 build gates")).toBeNull();
   });
 });
