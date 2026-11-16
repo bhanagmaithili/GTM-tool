@@ -105,3 +105,15 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
         request.agent_message = f"{LABEL.capitalize()} couldn't help ({said}). Ranked here by matching industry, region and use case."
     request.status, request.updated_at = "proposed", now
     await reference.log(session, request, "proposed", None, f"{len(request.candidates)} candidate(s)", now)
+
+
+async def note_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
+    """A run that never started: the request gets the plain ranking at once instead of waiting for an answer that won't come."""
+    found = _request_of(run)
+    request = await session.get(Request, found) if found else None
+    if request is None or request.status != "asking_agent":
+        return
+    request.candidates = await reference.rank_locally(session, request, now.date())
+    request.agent_message = f"{LABEL.capitalize()} couldn't be reached ({run.error or 'the run did not start'}). Ranked here by matching industry, region and use case."
+    request.status, request.updated_at = "proposed", now
+    await reference.log(session, request, "proposed", None, f"{len(request.candidates)} candidate(s), ranked here", now)

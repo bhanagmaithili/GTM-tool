@@ -33,8 +33,9 @@ async def _customer(session, owner, name="Encore Co"):
     return account
 
 
-async def _granted(session, account, status="granted", kind="logo"):
-    session.add(Permission(id=uuid.uuid4(), account_id=account, kind=kind, status=status, granted_by_name="Jo Park", evidence_url="https://drive.example/s.pdf"))
+async def _granted(session, account, status="granted", kind="reference", minutes=0):
+    at = utc_now_naive() + timedelta(minutes=minutes)  # a later row is a newer decision
+    session.add(Permission(id=uuid.uuid4(), account_id=account, kind=kind, status=status, granted_by_name="Jo Park", evidence_url="https://drive.example/s.pdf", created_at=at, updated_at=at))
     await session.flush()
 
 
@@ -58,7 +59,7 @@ async def test_only_a_customer_with_a_permission_on_record_outside_the_cool_down
     ok, no_permission, withdrawn, asked_lately, unowned = [await _customer(db_session, owner if i != 4 else None, f"Co {i}") for i in range(5)]
     for account, status in ((ok, "granted"), (withdrawn, "granted"), (asked_lately, "granted"), (unowned, "granted")):
         await _granted(db_session, account, status)
-    await _granted(db_session, withdrawn, "withdrawn", "quote")
+    await _granted(db_session, withdrawn, "withdrawn", "reference", minutes=5)  # a newer withdrawal beats the older grant
     db_session.add(Ask(id=uuid.uuid4(), account_id=asked_lately, kind="case_study", status="done", asked_on=utc_now_naive().date() - timedelta(days=10)))
     await db_session.flush()
     found = await review_ask.eligible(db_session)
@@ -154,3 +155,90 @@ async def test_the_audit_lists_asks_nobody_closed_agreed_ones_never_finished_and
     by_issue = {(r.issue, r.account.name) for r in report.rows}
     assert ("no_outcome", "Stale Co") in by_issue and ("agreed_not_done", "Agreed Co") in by_issue and ("cooldown_broken", "Quick Co") in by_issue
     assert report.counts["no_outcome"] == 1 and not any(r.account.name == "Quick Co" and r.issue == "no_outcome" for r in report.rows)
+
+
+async def test_a_logo_or_quote_permission_alone_does_not_qualify_a_customer_for_a_review_ask(db_session):
+    owner = await make_user(db_session, role="ae")
+    logo_only = await _customer(db_session, owner, "Logo Co")
+    await _granted(db_session, logo_only, "granted", "logo")
+    assert await review_ask.may_ask(db_session, logo_only) == "No reference permission is on record for this customer."
+    assert logo_only not in {c.account.id for c in await review_ask.eligible(db_session)}
+
+
+async def test_a_newer_grant_after_a_withdrawal_qualifies_again_and_a_newer_withdrawal_blocks(db_session):
+    owner = await make_user(db_session, role="ae")
+    account = await _customer(db_session, owner)
+    await _granted(db_session, account, "withdrawn", "reference", minutes=-10)
+    await _granted(db_session, account, "granted", "reference", minutes=0)
+    assert await review_ask.may_ask(db_session, account) is None
+    await _granted(db_session, account, "withdrawn", "reference", minutes=10)
+    assert "withdrawn" in (await review_ask.may_ask(db_session, account))
+
+
+async def test_a_manual_draft_is_refused_without_a_review_permission_or_for_an_unknown_or_ownerless_customer(db_session):
+    owner = await make_user(db_session, role="ae")
+    await _links(db_session)
+    bare, unowned = await _customer(db_session, owner, "Bare Co"), await _customer(db_session, None, "Unowned Co")
+    await _granted(db_session, unowned)
+    with pytest.raises(Conflict, match="permission"):
+        await review_ask.draft(db_session, bare, "g2", utc_now_naive())
+    with pytest.raises(Unprocessable):
+        await review_ask.draft(db_session, unowned, "g2", utc_now_naive())
+    with pytest.raises(Unprocessable):
+        await review_ask.draft(db_session, uuid.uuid4(), "g2", utc_now_naive())
+
+
+async def test_a_withdrawal_after_approval_stops_the_send(db_session, gmail, monkeypatch):
+    rep = await rep_actor(db_session, inboxes=1)
+    account = await _customer(db_session, rep.user_id)
+    await _granted(db_session, account)
+    await _links(db_session)
+    made = await review_ask.draft(db_session, account, "g2", utc_now_naive())
+    piece = await db_session.get(Piece, made.piece_id)
+    piece.status, piece.approved_at = "approved", utc_now_naive()
+    await review_ask.save_settings(db_session, ReviewAskSettingsChange(send_on=True))
+    monkeypatch.setattr(review_ask, "may_reach", lambda address: True)
+    await _granted(db_session, account, "withdrawn", "reference", minutes=5)
+    with pytest.raises(Conflict, match="Not sent"):
+        await review_ask.send(db_session, rep, gmail, piece.id, ReviewAskSendIn(to_email="jo@client.example", contact_name="Jo"), utc_now_naive())
+    assert gmail.sent == []
+
+
+async def test_a_ready_slot_alone_queues_no_studio_run_it_needs_its_own_switch_and_the_slot_has_a_builder_and_a_finisher(db_session):
+    from gtm.modules.advocacy import review_ask_slot
+    from gtm.modules.sourcing import runs_marketing
+    from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+
+    owner = await make_user(db_session, role="ae")
+    account = await _customer(db_session, owner)
+    await _granted(db_session, account)
+    await _links(db_session)
+    slot = await db_session.get(StudioJobSlotRecord, review_ask.SLOT)
+    slot.enabled, slot.studio_id = True, "wf-1"
+    await db_session.flush()
+    assert review_ask_slot.SLOT in runs_marketing.BUILDERS and review_ask_slot.SLOT in runs_marketing.FINISH
+    assert (await review_ask.draft(db_session, account, "g2", utc_now_naive())).queued_in_studio is False
+    assert (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == review_ask.SLOT))).all() == []
+
+
+async def test_the_studio_payload_has_no_names_or_domains_and_the_answer_only_rewrites_a_draft(db_session):
+    from gtm.modules.advocacy import review_ask_slot
+    from gtm.modules.sourcing.models import StudioRunRecord
+
+    owner = await make_user(db_session, role="ae")
+    account = await _customer(db_session, owner, "Secret Name Co")
+    await _granted(db_session, account)
+    await _links(db_session)
+    made = await review_ask.draft(db_session, account, "g2", utc_now_naive())
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=review_ask.SLOT, workflow_id="wf-1", status="queued", section="sales", is_test=False, queued_at=utc_now_naive(), counts={}, skipped=[],
+                          request={"run_type": "review_ask", "piece_id": str(made.piece_id), "account_id": str(account), "site": "g2", "link": made.link})
+    db_session.add(run)
+    await db_session.flush()
+    payload = await review_ask_slot.build(db_session, run, utc_now_naive())
+    assert "Secret Name" not in str(payload) and "known_domains" not in payload and str(account) not in str(payload) and made.link not in str(payload)
+    await review_ask_slot.finish(db_session, run, status="succeeded", output={"body": "Hi {name}, no link here"}, error=None, now=utc_now_naive())
+    assert "no link here" not in (await db_session.get(Piece, made.piece_id)).body  # a wording that loses {link} is ignored
+    run.ingested_at = None
+    await review_ask_slot.finish(db_session, run, status="succeeded", output={"body": "Hi {name}, a short note: {link}"}, error=None, now=utc_now_naive())
+    piece = await db_session.get(Piece, made.piece_id)
+    assert piece.body == "Hi {name}, a short note: {link}" and piece.status == "draft"

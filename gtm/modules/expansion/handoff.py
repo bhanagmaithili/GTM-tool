@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.dealcycle.closed import closed_stages
 from gtm.modules.dealcycle.models import DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import DRAFT, EMAIL
 from gtm.modules.deals import stages as deal_stages
@@ -22,7 +23,7 @@ from gtm.modules.expansion.models import ExpansionPlayRecord as Play
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Unprocessable
+from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -65,6 +66,9 @@ async def open_expansion(session: AsyncSession, play: Play, actor: Actor) -> Non
     owner = await session.get(UserRecord, account.assigned_to_id)
     if owner is None or not owner.is_active:
         raise Unprocessable(NO_OWNER)
+    already = await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.workspace == workspace.SALES, DealRecord.deleted_at.is_(None), DealRecord.tags.contains([TAG]), DealRecord.stage.not_in(await closed_stages(session))).limit(1))
+    if already is not None:
+        raise Conflict("This customer already has an open expansion deal. Work that one, or close it, before accepting another play.")
     stage, now, deal_id = await first_active_stage(session), utc_now_naive(), uuid.uuid4()
     deal = DealRecord(
         id=deal_id, company_id=account.id, name=f"{account.name} - Expansion", pipeline_type="deal", workspace=workspace.SALES, stage=stage, assigned_to_id=owner.id, sdr_id=account.sdr_id,
