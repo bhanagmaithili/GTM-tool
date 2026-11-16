@@ -61,6 +61,7 @@ async def _sync(full: bool) -> dict[str, Any]:
         sync_crm_journey,
     )
     from app.services.recotap_activities import push_activities
+    from gtm.modules.recotap_feed.service import feed
     from app.services.recotap_deals import push_deals
 
     if not RecotapClient().configured():
@@ -77,6 +78,8 @@ async def _sync(full: bool) -> dict[str, Any]:
         ("pull", lambda s: pull_into_db(s, incremental=not full)),
         ("link", link_recotap_accounts),
         ("crm_journey", sync_crm_journey),
+        # Read only, from our own table: today's Recotap numbers into the metric store, and the week's signals onto accounts (switch OFF = none kept).
+        ("feed_metrics", feed),
         # Before the account push, because push_crm_status resolves the CRM-stage
         # custom field and we want the stage taxonomy registered alongside it.
         # Returns "already_registered" on every run after the first — Recotap

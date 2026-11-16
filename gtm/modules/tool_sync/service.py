@@ -163,9 +163,9 @@ def _as_of(spec: ToolSpec, period: date) -> datetime:
     return datetime.combine(day, datetime.min.time())
 
 
-async def write_sites(session: AsyncSession, spec: ToolSpec, period: date, sites: list[Site]) -> tuple[int, int]:
-    """Site numbers into the metric values. This job's own row for the same key and day is replaced; one someone else entered for it stays."""
-    as_of, own, written, skipped = _as_of(spec, period), source_text(spec), 0, 0
+async def write_values(session: AsyncSession, as_of: datetime, own: str, sites: list[Site]) -> tuple[int, int]:
+    """Site numbers into the metric values. This job's own row (source starts with ``own``) for the same key and day is replaced; one someone else entered for it stays."""
+    written, skipped = 0, 0
     for site in sites:
         rows = (
             await session.scalars(
@@ -187,6 +187,10 @@ async def write_sites(session: AsyncSession, spec: ToolSpec, period: date, sites
         written += 1
     await session.flush()
     return written, skipped
+
+
+async def write_sites(session: AsyncSession, spec: ToolSpec, period: date, sites: list[Site]) -> tuple[int, int]:
+    return await write_values(session, _as_of(spec, period), source_text(spec), sites)
 
 
 async def sync_period(
