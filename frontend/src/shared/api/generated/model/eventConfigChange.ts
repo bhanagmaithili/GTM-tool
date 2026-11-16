@@ -9,6 +9,7 @@ import type { EventConfigChangeApprovalEmailCc } from './eventConfigChangeApprov
 import type { EventConfigChangeApprovalEmailEnabled } from './eventConfigChangeApprovalEmailEnabled';
 import type { EventConfigChangeApprovalEmailReplyCaptureEnabled } from './eventConfigChangeApprovalEmailReplyCaptureEnabled';
 import type { EventConfigChangeApprovalMode } from './eventConfigChangeApprovalMode';
+import type { EventConfigChangeLeadEndStatuses } from './eventConfigChangeLeadEndStatuses';
 import type { EventConfigChangeTasksEnabled } from './eventConfigChangeTasksEnabled';
 
 export interface EventConfigChange {
@@ -17,5 +18,6 @@ export interface EventConfigChange {
   approval_email_enabled?: EventConfigChangeApprovalEmailEnabled;
   approval_email_reply_capture_enabled?: EventConfigChangeApprovalEmailReplyCaptureEnabled;
   approval_mode?: EventConfigChangeApprovalMode;
+  lead_end_statuses?: EventConfigChangeLeadEndStatuses;
   tasks_enabled?: EventConfigChangeTasksEnabled;
 }

@@ -24,6 +24,7 @@ from gtm.modules.alerts import trends
 from gtm.modules.events.logistics_alerts import goodies_shortfall
 from gtm.modules.events.accounts_alerts import event_accounts_unowned
 from gtm.modules.events.accounts_review_alert import event_accounts_review
+from gtm.modules.events.during_alert import event_hot_lead
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
@@ -330,6 +331,7 @@ async def team_activity_drop(run: Run, s: dict[str, Any]) -> list[Alert]:
 CHECKS = {
     "event_accounts_unowned": event_accounts_unowned,
     "event_accounts_review": event_accounts_review,
+    "event_hot_lead": event_hot_lead,
     "lead_waiting": lead_waiting,
     "approval_waiting": approval_waiting,
     "checklist_overdue": checklist_overdue,

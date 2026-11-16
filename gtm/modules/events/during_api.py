@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
@@ -10,9 +11,10 @@ from sqlalchemy import select
 from gtm.modules.events import during_agents as agents
 from gtm.modules.events import during_capture as capture
 from gtm.modules.events import during_debrief as debrief
+from gtm.modules.events import during_ended as ended
 from gtm.modules.events.during_models import EventBriefDraftRecord
 from gtm.modules.events.during_schemas import (
-    BriefDraft, BriefRun, CaptureIn, CaptureOut, DebriefRun, DebriefView, DuringSettings, EventLead, Guest, GuestEdit, GuestIn, LeadEdit, Started, TodayEvent, TouchIn,
+    BriefDraft, BriefRun, CaptureIn, CaptureOut, ConvertOut, DebriefRun, DebriefView, DuringSettings, EndStatuses, EventLead, Guest, GuestEdit, GuestIn, LeadEdit, LeadEnd, Started, TodayEvent, TouchIn,
 )  # fmt: skip
 from gtm.modules.events.models import EventRecord
 from gtm.platform.auth import Actor, CurrentActor
@@ -67,12 +69,35 @@ async def event_leads(event_id: uuid.UUID, session: DbSession, actor: CurrentAct
 
 
 @router.get("/{event_id}/captured-leads", response_model=list[EventLead])
-async def captured_leads(event_id: uuid.UUID, request: Request, session: DbSession, _actor: CurrentActor) -> list[EventLead]:
+async def captured_leads(event_id: uuid.UUID, request: Request, session: DbSession, _actor: CurrentActor, show: Literal["open", "ended", "all"] = "all") -> list[EventLead]:
     """The event page's Leads tab: every lead captured at this event, read-only. Open to signed-in people like the other event reads; never to the Partnerships workspace."""
     if (request.headers.get(workspace.HEADER) or "").strip().lower() == "partner":
         raise Forbidden("Event leads belong to the Sales workspace.")
     workspace.scope(session, "sales")
-    return await debrief.leads_of(session, await capture.get_event(session, event_id))
+    return await debrief.leads_of(session, await capture.get_event(session, event_id), show=show)
+
+
+@router.get("/during/end-statuses", response_model=EndStatuses)
+async def lead_end_statuses(session: DbSession, actor: CurrentActor) -> EndStatuses:
+    """The words an event lead can end with (admins edit the list in the events settings)."""
+    _works(actor)
+    return EndStatuses(statuses=await ended.statuses(session))
+
+
+@router.put("/{event_id}/leads/{lead_id}/end-status", response_model=EventLead)
+async def set_lead_end_status(event_id: uuid.UUID, lead_id: uuid.UUID, body: LeadEnd, session: DbSession, actor: CurrentActor) -> EventLead:
+    """End a lead (not interested, no response, closed) or reopen it (empty). Written to the lead's history. Nothing is sent."""
+    _works(actor)
+    event = await capture.get_event(session, event_id)
+    await ended.set_end_status(session, actor, event, lead_id, body.end_status)
+    return next(lead for lead in await debrief.leads_of(session, event, show="all") if lead.lead_id == lead_id)
+
+
+@router.post("/{event_id}/leads/{lead_id}/convert", response_model=ConvertOut)
+async def convert_lead_to_deal(event_id: uuid.UUID, lead_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ConvertOut:
+    """Make the lead's account a deal (or use its open one), link it and end the lead as "converted to deal". Twice returns the same deal. 422 with the reason when it can't. Nothing is sent."""
+    _works(actor)
+    return await ended.convert_to_deal(session, actor, await capture.get_event(session, event_id), lead_id)
 
 
 @router.post("/{event_id}/leads/{lead_id}/touches", status_code=204)
