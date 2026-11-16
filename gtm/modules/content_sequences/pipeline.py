@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import String, column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.author_voice import service as author_voice
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts import brief as brief_facts
@@ -88,6 +89,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "claims_audit_inputs": audit, "registry_overlap": [], "brief_rework": None,
         "competitor_claims": claims.claims, "competitor_claims_expired": claims.expired, "competitor_claims_truncated": claims.truncated, "competitor_claims_note": claims.note,
+        "author_voice": await author_voice.for_agent(session, (piece.byline_id or piece.author_id) if piece is not None else None),  # additive: whose voice the draft should sound like (the person a founder post is for, else its author)
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

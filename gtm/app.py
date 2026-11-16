@@ -18,6 +18,8 @@ from gtm.modules.ownershiphealth.api import router as ownership_health_router
 from gtm.modules.salesreview.api import router as sales_review_router
 from gtm.modules.assistant.api import router as assistant_router
 from gtm.modules.client_facts.api import router as client_facts_router
+from gtm.modules.author_voice.api import check_router as byline_check_router
+from gtm.modules.author_voice.api import router as author_voice_router
 from gtm.modules.competitor_claims.api import router as competitor_claims_router
 from gtm.modules.calling.api import router as calling_router
 from gtm.modules.calls.api import router as calls_router
@@ -174,6 +176,8 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_attention_router,
     client_facts_router,
     competitor_claims_router,
+    author_voice_router,
+    byline_check_router,
     marketing_briefs_router,
     marketing_campaigns_router,
     marketing_budget_router,
