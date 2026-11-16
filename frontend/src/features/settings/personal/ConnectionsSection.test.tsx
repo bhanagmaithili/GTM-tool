@@ -20,6 +20,11 @@ vi.mock("@/shared/api/generated/mailboxes/mailboxes", () => ({
 vi.mock("@/shared/lib/push", () => ({ listPushDevices: async () => [], getSubscriptionState: vi.fn(), enablePush: vi.fn(), disablePush: vi.fn() }));
 vi.mock("./MyCallingCard", () => ({ MyCallingCard: () => null }));
 vi.mock("@/features/settings/mailboxes/NeverLogCard", () => ({ NeverLogCard: () => null }));
+// Cards under the connectors that this file doesn't test: left real, they pull their own queries and a large import graph in, which is what made the
+// userEvent tests cross the 5 second limit when the machine was busy.
+vi.mock("@/features/settings/watchtower/CatchUpCard", () => ({ CatchUpCard: () => null }));
+vi.mock("@/features/settings/watchtower/LinkedInHistoryCard", () => ({ LinkedInHistoryCard: () => null }));
+vi.mock("./MyTimeZoneCard", () => ({ MyTimeZoneCard: () => null }));
 const watchtower = vi.hoisted(() => ({ current: undefined as WatchtowerCard | undefined }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
   useGetMyWatchtowerCard: () => ({ data: watchtower.current }),
@@ -50,6 +55,9 @@ function renderSection() {
   );
   return client;
 }
+
+// These tests click through real components with userEvent, which is slow when the machine is loaded: allow for it instead of racing the default 5 s.
+const SLOW = 30_000;
 
 describe("connections", () => {
   it("say what each one needs, and send everything Google covers through one sign-in", () => {
@@ -88,7 +96,7 @@ describe("connections", () => {
     expect(downloads.every((link) => link.getAttribute("href") === DOWNLOAD)).toBe(true);
     expect(screen.getByText(/Load unpacked/)).toBeInTheDocument();
     expect(screen.queryByText(/company websites/)).toBeNull();
-  });
+  }, SLOW);
 
   it("say so when an admin hasn't set a download link", async () => {
     status.current = HEALTHY;
@@ -98,7 +106,7 @@ describe("connections", () => {
     expect(screen.getByText("No download link yet. Ask an admin.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "How to install" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Download Watchtower/ })).toBeNull();
-  });
+  }, SLOW);
 
   it("open on the first thing to fix, and Sync now waits for the run it asked for", async () => {
     status.current = { ...HEALTHY, has_send_scope: false, last_error: "3 message(s) failed this run" };
@@ -116,7 +124,7 @@ describe("connections", () => {
     await act(() => client.invalidateQueries({ queryKey: ["settings-personal-sync"] }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sync finished", expect.anything()));
     expect(toast.error).not.toHaveBeenCalled();
-  });
+  }, SLOW);
 
   beforeEach(() => vi.clearAllMocks());
 });
