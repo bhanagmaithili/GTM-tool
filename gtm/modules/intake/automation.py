@@ -197,7 +197,7 @@ async def _events(session: AsyncSession, lead_id: uuid.UUID) -> list[Event]:
 
 
 def view(row: LeadAutomationRecord, **extra: Any) -> dict[str, Any]:
-    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "partner_route_on": row.partner_route_on, "partner_alert_on": row.partner_alert_on, "website_webhook_on": bool(row.website_webhook_on), "arrival_alert_on": bool(row.arrival_alert_on), "sequence_on": bool(row.sequence_on), "unassigned_notice_on": bool(row.unassigned_notice_on), "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
+    return {"qualify_on": row.qualify_on, "location_on": row.location_on, "auto_accept_on": row.auto_accept_on, "chat_post_on": row.chat_post_on, "partner_route_on": row.partner_route_on, "partner_alert_on": row.partner_alert_on, "website_webhook_on": bool(row.website_webhook_on), "arrival_alert_on": bool(row.arrival_alert_on), "linkedin_relay_on": bool(row.linkedin_relay_on), "sequence_on": bool(row.sequence_on), "unassigned_notice_on": bool(row.unassigned_notice_on), "exa_daily_cap": row.exa_daily_cap, "exa_alert_at": row.exa_alert_at, **extra}
 
 
 async def sequence_rules(session: AsyncSession) -> list[LeadSequenceRuleRecord]:

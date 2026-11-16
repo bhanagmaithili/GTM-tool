@@ -1,0 +1,36 @@
+{
+  "id": "admin-linkedin-relay",
+  "title": "LinkedIn lead forms into the Lead inbox",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "A LinkedIn lead form submission can now also arrive in the Lead inbox, with its campaign, behind one switch that is off.",
+  "learned": [
+    "Where the LinkedIn relay switch is",
+    "What the relay changes and what it leaves alone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings, Lead routing, Lead automation: the new switch Also bring LinkedIn lead form leads into the inbox is off. With it on, each row the LinkedIn lead sheet posts also becomes a lead in the Lead inbox, with its campaign, one lead per sheet row.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The sheet's own handling does not change: the prospect is still made and the email still goes as before, and if the relay ever fails the sheet gets the same answer. The lead then waits for qualification like any other, and nothing is sent.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R21"
+  ],
+  "release": "v5.43-lirelay",
+  "version": "v5.43-lirelay",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}
