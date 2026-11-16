@@ -9483,6 +9483,26 @@
         "title": "Body_attach_to_feedback",
         "type": "object"
       },
+      "Body_control_import_metrics": {
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "description": "Check every row and report what would be stored; store nothing. Default true.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_control_import_metrics",
+        "type": "object"
+      },
       "Body_dry_run_partnerships_import": {
         "properties": {
           "file": {
@@ -49993,6 +50013,90 @@
           "created_at"
         ],
         "title": "MessageView",
+        "type": "object"
+      },
+      "MetricImportResult": {
+        "properties": {
+          "added": {
+            "description": "Rows stored, or that would be stored on a dry run.",
+            "title": "Added",
+            "type": "integer"
+          },
+          "bad": {
+            "title": "Bad",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "Every row with its outcome (first 500).",
+            "items": {
+              "$ref": "#/components/schemas/MetricImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "rows_total": {
+            "title": "Rows Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dry_run",
+          "rows_total",
+          "added",
+          "duplicates",
+          "bad",
+          "rows"
+        ],
+        "title": "MetricImportResult",
+        "type": "object"
+      },
+      "MetricImportRow": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "metric_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Key"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "description": "'new' (would be stored / stored), 'duplicate' (already stored, skipped) or 'bad' (could not be read).",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "status"
+        ],
+        "title": "MetricImportRow",
         "type": "object"
       },
       "MetricPoint": {
@@ -118378,6 +118482,48 @@
         "summary": "Control Add Metric",
         "tags": [
           "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/metrics/import": {
+      "post": {
+        "description": "Headings: source, key, value, as_of (date); optional unit, motion, note. Run it as a dry run, read the list, then run it again with dry_run=false.",
+        "operationId": "control_import_metrics",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_control_import_metrics"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Import Metrics",
+        "tags": [
           "marketing control panel"
         ]
       }
