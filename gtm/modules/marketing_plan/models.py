@@ -47,6 +47,7 @@ class ChannelRecord(Base):
     works_in: Mapped[str | None] = mapped_column(String(30))
     approver_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     approver_note: Mapped[str | None] = mapped_column(String(200))
+    points_to_motion: Mapped[str | None] = mapped_column(String(40))  # a channel that only points at another motion (the Events channel on Be there reads the Events motion)
     owner_role: Mapped[str | None] = mapped_column(String(24))  # a role instead of a person (see roles.py); a chosen person wins
     approver_role: Mapped[str | None] = mapped_column(String(24))
     tool: Mapped[str | None] = mapped_column(String(200))

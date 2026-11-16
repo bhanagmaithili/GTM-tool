@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { PlanChannelRow } from "@/shared/api/generated/model";
 import { Link } from "react-router-dom";
 
+import { formatDay } from "@/shared/lib/format";
 import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
 
 type Group = "all" | "running" | "planned" | "parked";
@@ -15,6 +16,17 @@ export const filterOptions = (rows: PlanChannelRow[]) => [
 ];
 
 const Owner = ({ r }: { r: PlanChannelRow }) => <span>{r.owner?.name ?? (r.owner_role_label ? <span>Unassigned <span className="text-fg-muted">({r.owner_role_label})</span></span> : null) ?? r.owner_note ?? <span className="text-fg-subtle">Unassigned</span>}{r.owner && r.owner_note ? <span className="block text-xs text-fg-muted">{r.owner_note}</span> : null}</span>;
+/** A channel that points at another motion shows that motion's own numbers: upcoming events, the next one and the checklist so far. */
+function Pointer({ r }: { r: PlanChannelRow }) {
+  const p = r.pointer;
+  if (!p) return null;
+  return (
+    <span className="mt-0.5 block text-xs font-normal text-fg-muted">
+      {p.events} upcoming {p.events === 1 ? "event" : "events"}{p.next_event ? `, next ${p.next_event.name}${p.next_event.starts ? ` (${formatDay(p.next_event.starts)})` : ""}` : ""}; checklist {p.checklist_done} of {p.checklist_total} done.{" "}
+      <Link to={`/marketing/control/${p.motion_key}`} className="font-medium text-accent hover:underline">See {p.motion_name} tab</Link>
+    </span>
+  );
+}
 const Approver = ({ r }: { r: PlanChannelRow }) => <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>;
 const Result = ({ r }: { r: PlanChannelRow }) => (r.result_so_far ? <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span> : <span className="text-fg-subtle">—</span>);
 
@@ -31,7 +43,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
   const shown = group === "all" ? rows : rows.filter((r) => r.group === group);
   const cols: Col<PlanChannelRow>[] = [
     ...(showMotion ? [{ head: "Motion", cell: (r: PlanChannelRow) => <Link to={`/marketing/control/${r.motion_key}`} className="hover:underline">{r.motion_name}</Link> }] : []),
-    { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}</span> },
+    { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} /></span> },
     { head: "Owner", cell: (r) => <Owner r={r} /> },
     { head: "Rhythm", cell: (r) => r.rhythm ?? "—" },
     { head: "Owner works it in", cell: (r) => <WorksIn channel={r} /> },

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, pointer, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -48,10 +48,22 @@ def _header(m: MotionRecord, people, tiles: list[TileRecord], counts: PlanCounts
     )
 
 
+async def _point(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
+    """A channel that points at another motion reads it: its events, next event and checklist progress. The summary is read once per target."""
+    targets = {r.points_to_motion for r in rows if r.points_to_motion}
+    if not targets:
+        return
+    named = {m.key: m.name for m in (await session.scalars(select(MotionRecord).where(MotionRecord.key.in_(targets)))).all()}
+    today = utc_now_naive().date()
+    found = {k: await pointer.summary(session, k, named[k], today) for k in targets if k in named}
+    for r in rows:
+        r.pointer = found.get(r.points_to_motion or "")
+
+
 def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> PlanChannelRow:
     status = WORKS_IN_STATUS.get(c.works_in or "")
     return PlanChannelRow(
-        id=c.id, motion_key=m.key, motion_name=m.name, name=c.name, owner=people.get(c.owner_user_id) if c.owner_user_id else None, owner_note=c.owner_note, owner_role=c.owner_role, owner_role_label=roles.label(c.owner_role), approver_role=c.approver_role, approver_role_label=roles.label(c.approver_role), rhythm=c.rhythm,
+        id=c.id, motion_key=m.key, motion_name=m.name, name=c.name, owner=people.get(c.owner_user_id) if c.owner_user_id else None, owner_note=c.owner_note, points_to_motion=c.points_to_motion, owner_role=c.owner_role, owner_role_label=roles.label(c.owner_role), approver_role=c.approver_role, approver_role_label=roles.label(c.approver_role), rhythm=c.rhythm,
         works_in=c.works_in, works_in_label=WORKS_IN.get(c.works_in or ""), works_in_status=status, works_in_status_label=WORKS_IN_STATUS_LABELS.get(status or ""),
         approver=people.get(c.approver_user_id) if c.approver_user_id else None, approver_note=c.approver_note, tool=c.tool, measured_by=c.measured_by, state=c.state,
         state_label=STATE_LABELS.get(c.state, c.state), state_reason=c.state_reason, group=group_of(c.state), result_so_far=c.result_so_far, result_source=c.result_source,
@@ -101,6 +113,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
         tiles_of[t.motion_id].append(t)
     headers = [_header(m, people, tiles_of[m.id], _counts(grouped[m.id], start, end)) for m in motions]
     rows = [_channel(c, by_id[c.motion_id], people, _counts([i for i in grouped[c.motion_id] if i.channel == c.name], start, end)) for c in channels]
+    await _point(session, rows)
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
     late = [_item(i, m, people) for i, m in everything if i.overdue]
@@ -124,6 +137,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     mine = _by_program(await items_mod.read(session, now=now), motions)[motion.id]
     my_tiles = [t for t in tiles if t.motion_id == motion.id]
     rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
+    await _point(session, rows)
     parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
     item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
     linked = await campaigns.names(session, {r.campaign_ref for r in item_rows if r.campaign_ref})

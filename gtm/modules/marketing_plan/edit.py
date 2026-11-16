@@ -73,10 +73,16 @@ def _check_channel(state: str | None, reason: str | None, works_in: str | None) 
         raise Unprocessable("That isn't a place an owner works in.")
 
 
+async def _points_ok(session: AsyncSession, motion: MotionRecord, target: str | None) -> None:
+    if target and (target == motion.key or await session.scalar(select(MotionRecord.id).where(MotionRecord.key == target)) is None):
+        raise Unprocessable("A channel can only point at another motion in the plan.")
+
+
 async def add_channel(session: AsyncSession, motion: MotionRecord, actor_id: uuid.UUID, fields: dict[str, Any]) -> ChannelRecord:
     fields = {k: _clean(v) for k, v in fields.items()}
     _check_channel(fields["state"], fields.get("state_reason"), fields.get("works_in"))
     roles.check(fields.get("owner_role")), roles.check(fields.get("approver_role"))
+    await _points_ok(session, motion, fields.get("points_to_motion"))
     await require_users(session, fields.get("owner_user_id"), fields.get("approver_user_id"))
     if await session.scalar(select(ChannelRecord.id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == fields["name"])) is not None:
         raise Unprocessable("This motion already has a channel with that name.")
@@ -95,6 +101,7 @@ async def change_channel(session: AsyncSession, motion: MotionRecord, channel: C
         raise Unprocessable("A channel needs a name.")
     _check_channel(None, None, sent.get("works_in"))
     roles.check(sent.get("owner_role")), roles.check(sent.get("approver_role"))
+    await _points_ok(session, motion, sent.get("points_to_motion"))
     await require_users(session, sent.get("owner_user_id"), sent.get("approver_user_id"))
     if sent.get("name") and sent["name"] != channel.name and await session.scalar(select(ChannelRecord.id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == sent["name"])) is not None:
         raise Unprocessable("This motion already has a channel with that name.")

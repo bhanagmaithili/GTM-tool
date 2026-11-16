@@ -39,6 +39,7 @@ class ChannelBody(BaseModel):
     works_in: str | None = Field(None, description="One of the places the owner works in (see How it feeds).")
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    points_to_motion: str | None = Field(None, max_length=40, description="Make this a channel that points at another motion (for example events), read-only.")
     owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
     approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
@@ -57,6 +58,7 @@ class ChannelChange(BaseModel):
     works_in: str | None = None
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    points_to_motion: str | None = Field(None, max_length=40)
     owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
     approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
