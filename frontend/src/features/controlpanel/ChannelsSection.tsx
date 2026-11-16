@@ -61,7 +61,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Measured by", cell: (r) => r.measured_by ?? "—" },
     { head: "Result so far", cell: (r) => <Result r={r} /> },
     { head: period, cell: (r) => <CountsText counts={r.counts} /> },
-    ...(withStandard ? [{ head: "Standard", cell: (r: PlanChannelRow) => (r.standard ? <StandardStrip standard={r.standard} /> : <span className="text-fg-subtle">—</span>) }] : []),
+    ...(withStandard ? [{ head: "Standard", cell: (r: PlanChannelRow) => (r.standard ? <StandardStrip standard={r.standard} gates={r.gates} /> : <span className="text-fg-subtle">—</span>) }] : []),
     { head: "State", cell: (r) => <StatePill channel={r} /> },
     ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
   ];
