@@ -6,12 +6,10 @@ import json
 import uuid
 from datetime import date, datetime
 
-import httpx
 from sqlalchemy import select, text
 
-from gtm.integrations.studio import AgentAccess, StudioClient
 from gtm.modules.content.models import ContentPieceEventRecord, ContentPieceRecord
-from gtm.modules.content_sequences import agent, runner
+from gtm.modules.content_sequences import agent, pipeline, runner
 from gtm.modules.content_sequences.models import ContentRunRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.platform import workspace
@@ -32,6 +30,8 @@ async def _slots(session, ready=True):
     for key in agent.SLOTS.values():
         slot = await session.get(StudioJobSlotRecord, key) or StudioJobSlotRecord(key=key, kind="agent", schedule="")
         slot.enabled, slot.studio_id = ready, f"id-{key}"
+        if key == agent.PIPELINE_SLOT:
+            slot.kind, slot.webhook_sealed = "workflow", "sealed-address"  # the pipeline is a workflow slot started through its webhook, like marketing.qualify
         session.add(slot)
     await session.flush()
 
@@ -90,9 +90,9 @@ async def test_the_draft_waits_for_the_theme_then_one_studio_run_is_queued_and_t
     payload = await agent.build(db_session, queued[0], datetime(2026, 11, 18))
     assert (payload["stage"], payload["theme"], payload["sequence"]["name"], payload["nothing_is_sent"]) == ("draft", "Encore recap", "Weekly post", True)
 
-    out = {"title": "Encore: 6 weeks, not 14", "body": "We cut onboarding from 14 to 6 weeks.", "checks": ["facts ok"]}
+    out = json.dumps({"status": "succeeded", "draft": {"title": "Encore: 6 weeks, not 14", "body": "We cut onboarding from 14 to 6 weeks."}, "check": ["facts ok"]})
     await agent.finish(db_session, queued[0], status="succeeded", output=out, error=None, now=datetime(2026, 11, 18, 9))
-    await agent.finish(db_session, queued[0], status="succeeded", output={"body": "again"}, error=None, now=datetime(2026, 11, 18, 10))  # once only
+    await agent.finish(db_session, queued[0], status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "again"}}), error=None, now=datetime(2026, 11, 18, 10))  # once only
     run = await _the_run(api, mine, sid)
     piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
     assert run["agent_state"] == "drafted" and (piece["status"], piece["title"], piece["body"]) == ("in_review", "Encore: 6 weeks, not 14", "We cut onboarding from 14 to 6 weeks.")
@@ -109,7 +109,7 @@ async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(
     assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)).json()["agent_state"] == "queued"
     draft = (await db_session.scalars(select(StudioRunRecord))).one()
     now = datetime(2026, 11, 18, 9)
-    await agent.finish(db_session, draft, status="succeeded", output={"body": "Hello"}, error=None, now=now)
+    await agent.finish(db_session, draft, status="succeeded", output=json.dumps({"status": "succeeded", "draft": {"body": "Hello"}}), error=None, now=now)
 
     approved = await api.post(f"/api/v2/content-pieces/{(await _the_run(api, mine, sid))['piece_id']}/approve", headers=theirs)
     assert approved.status_code == 200, approved.text
@@ -117,7 +117,7 @@ async def test_approving_the_piece_makes_the_package_call_with_the_approver_set(
     package = next(r for r in runs if r.request["stage"] == "package")
     payload = await agent.build(db_session, package, now)
     assert payload["approver"]["id"] and payload["approver"]["name"] and payload["piece"]["body"] == "Hello" and payload["stage"] == "package"
-    await agent.finish(db_session, package, status="succeeded", output={"variants": ["a", "b"]}, error=None, now=now)
+    await agent.finish(db_session, package, status="succeeded", output=json.dumps({"status": "succeeded", "package": {"variants": ["a", "b"]}}), error=None, now=now)
     run = await _the_run(api, mine, sid)
     assert run["agent_state"] == "packaged"
     row = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
@@ -178,15 +178,42 @@ async def test_the_agent_switch_and_the_draft_button_are_for_the_right_people_an
                 assert call.status_code == 403, (role, call.text)
 
 
-async def test_a_workflow_with_no_trigger_is_started_by_its_id_through_the_run_agent_call():
-    seen = []
+async def test_the_pipeline_is_a_workflow_slot_with_no_address_in_the_code_and_is_not_ready_until_its_webhook_is_pasted(db_session):
+    slot = StudioJobSlotRecord(key="x.pipeline", kind="workflow", studio_id="6afa9be548f78db8f95bd38e", enabled=True, schedule="")
+    assert not slot.ready
+    slot.webhook_sealed = "sealed-address"
+    assert slot.ready
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(json.loads(request.content))
-        return httpx.Response(202)
 
-    client = StudioClient("https://studio.example", httpx.MockTransport(handler))
-    access = AgentAccess(api_key="k", api_secret="s", user_id=None, callback_url="https://crm.example/cb", callback_token="t")
-    await client.run_agent(access, agent_id="6afa9be548f78db8f95bd38e", query="{}", metadata={}, kind="workflow")
-    await client.run_agent(access, agent_id="6afa710a99722414920c661a", query="{}", metadata={})
-    assert [(b["id"], b["type"]) for b in seen] == [("6afa9be548f78db8f95bd38e", "workflow"), ("6afa710a99722414920c661a", "agent")]
+def test_the_answer_is_read_whether_it_is_the_json_string_or_wrapped_and_a_failed_or_partial_one_is_no_draft():
+    good = json.dumps({"workflow": "marketing.content.pipeline", "crm_run_id": "r", "status": "succeeded", "draft_agent": "draft_article", "brief": {"title": "B"}, "draft": {"title": "T", "body": "Text"},
+                       "check": {"verdict": "pass"}, "package": {"channels": ["blog"]}, "errors": []})
+    for shape in (good, {"data": good}, {"output": {"result": good}}, json.loads(good)):
+        found = pipeline.answer(shape)
+        assert found is not None and pipeline.failure(found) is None
+        drafts, notes = pipeline.draft_of(found)
+        assert drafts[0]["title"] == "T" and drafts[0]["body"] == "Text" and "pass" in drafts[0]["check"] and "B" in (notes or "")
+        assert pipeline.package_of(found) == {"channels": ["blog"]}
+    assert pipeline.failure(pipeline.answer({"status": "failed", "errors": ["no usable brief"]})) == "the pipeline failed: no usable brief"
+    assert "only partly" in pipeline.failure(pipeline.answer({"status": "partial", "draft": {"body": "x"}}))
+    assert pipeline.answer("not json") is None and pipeline.failure(None) == "Studio's answer could not be read"
+    assert pipeline.draft_of({"status": "succeeded", "draft": {"title": "no body"}}) == ([], None)
+    assert pipeline.draft_of({"draft": "raw text"})[0][0]["body"] == "raw text"
+
+
+async def test_a_pipeline_run_sends_the_flattened_input_with_only_approved_facts_and_a_partial_answer_leaves_a_task(api, db_session):
+    sid, _, mine, _, admin = await _setup(api, db_session)
+    await _slots(db_session)
+    await _on(api, admin)
+    await runner.sweep(db_session, date(2026, 11, 18))
+    run = await _the_run(api, mine, sid)
+    await api.patch(f"{BASE}/runs/{run['id']}", headers=mine, json={"theme": "onboarding"})
+    assert (await api.post(f"{BASE}/runs/{run['id']}/draft", headers=mine)).json()["agent_state"] == "queued"
+    studio = (await db_session.scalars(select(StudioRunRecord))).one()
+    payload = await agent.build(db_session, studio, datetime(2026, 11, 18))
+    for key in ("request", "format", "cluster", "accounts", "event", "source_library", "approved_facts", "client_permissions", "registry_overlap", "brief_rework"):
+        assert key in payload, key
+    assert payload["request"]["asset_type"] == payload["format"] and payload["nothing_is_sent"] is True
+    await agent.finish(db_session, studio, status="succeeded", output=json.dumps({"status": "partial", "draft": {"body": "half"}, "errors": ["check agent timed out"]}), error=None, now=datetime(2026, 11, 18, 9))
+    after = await _the_run(api, mine, sid)
+    assert after["agent_state"] == "failed" and "only partly finished" in after["agent_message"] and "check agent timed out" in after["agent_message"]

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import service
+from gtm.modules.content_sequences import pipeline, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -142,6 +142,8 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
     if request.get("agent") == "sequence_run":
         payload["max_drafts"] = MAX_DRAFTS
     piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
+    if request.get("agent") == "pipeline":
+        payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme))
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
@@ -180,7 +182,12 @@ async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[
 
 async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence) -> None:
     steps = await service.steps_of(session, seq.id)
-    found, notes = drafts_in(output) if status == "succeeded" else ([], None)
+    if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
+        parsed = pipeline.answer(output)
+        found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
+        error = error or pipeline.failure(parsed)
+    else:
+        found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     if status != "succeeded" or not found:
         why = error or "Studio finished but sent back no draft text."
         await _fallback(session, seq, run, steps, f"The agent couldn't draft this period ({why.rstrip('.')}). A Draft task was made for a person instead.", now)
@@ -231,8 +238,12 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
 
 async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run) -> None:
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
-    if status == "succeeded" and output:
-        run.package, run.agent_state = output if isinstance(output, dict) else {"result": output}, "packaged"
+    parsed = pipeline.answer(output) if status == "succeeded" else None
+    if status == "succeeded" and parsed is not None and pipeline.failure(parsed) is not None:
+        status, error = "failed", pipeline.failure(parsed)
+    packaged = pipeline.package_of(parsed) if parsed is not None and ("package" in parsed or "status" in parsed) else (output if isinstance(output, dict) and output else None)
+    if status == "succeeded" and packaged:
+        run.package, run.agent_state = packaged, "packaged"
         run.agent_message = "Packaged by the content pipeline after approval. The package is kept here; nothing is posted or sent."
         said = "The content pipeline packaged this piece after approval. Nothing was posted or sent."
     else:

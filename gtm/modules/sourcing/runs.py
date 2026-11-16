@@ -213,7 +213,7 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
             if not slot.studio_id:
                 raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
             metadata = {"crm_run_id": str(run.id), "job": run.job_slot, "entity_type": run.entity_type or "", "entity_id": str(run.entity_id or "")}
-            await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=unknown_domains.message(run) if unknown_domains.is_lookup(run) else text, metadata=metadata, **({"kind": "workflow"} if run.job_slot == content_agent.PIPELINE_SLOT else {}))
+            await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=unknown_domains.message(run) if unknown_domains.is_lookup(run) else text, metadata=metadata)
         else:
             url = unseal(slot.webhook_sealed)
             if not url:
