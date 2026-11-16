@@ -45798,6 +45798,162 @@
         "title": "MarketingBriefWrite",
         "type": "object"
       },
+      "MarketingBudgetMove": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "from_campaign_id": {
+            "format": "uuid",
+            "title": "From Campaign Id",
+            "type": "string"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proposed_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed By Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "to_campaign_id": {
+            "format": "uuid",
+            "title": "To Campaign Id",
+            "type": "string"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_campaign_id",
+          "from_name",
+          "to_campaign_id",
+          "to_name",
+          "amount",
+          "currency",
+          "reason",
+          "status",
+          "proposed_by_id",
+          "decided_at",
+          "created_at"
+        ],
+        "title": "MarketingBudgetMove",
+        "type": "object"
+      },
+      "MarketingBudgetMoveList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingBudgetMove"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MarketingBudgetMoveList",
+        "type": "object"
+      },
+      "MarketingBudgetMoveWrite": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "from_campaign_id": {
+            "format": "uuid",
+            "title": "From Campaign Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "to_campaign_id": {
+            "format": "uuid",
+            "title": "To Campaign Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_campaign_id",
+          "to_campaign_id",
+          "amount"
+        ],
+        "title": "MarketingBudgetMoveWrite",
+        "type": "object"
+      },
       "MarketingCalendar": {
         "properties": {
           "end": {
@@ -47102,6 +47258,134 @@
           "bad"
         ],
         "title": "MarketingSearchUpload",
+        "type": "object"
+      },
+      "MarketingSpendList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingSpendRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "rule": {
+            "description": "How ad rows are matched to a campaign.",
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "rule"
+        ],
+        "title": "MarketingSpendList",
+        "type": "object"
+      },
+      "MarketingSpendRow": {
+        "properties": {
+          "budget_cap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Cap"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "latest_export_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest date the matching rows cover.",
+            "title": "Latest Export To"
+          },
+          "matched_rows": {
+            "title": "Matched Rows",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "other_currencies": {
+            "description": "Currencies of matching rows that are not the campaign's; never added in.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Currencies",
+            "type": "array"
+          },
+          "over_cap": {
+            "title": "Over Cap",
+            "type": "boolean"
+          },
+          "percent_used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Used"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cap minus spent; negative when over. Null when there is no cap or no comparable spend.",
+            "title": "Remaining"
+          },
+          "spent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ad spend in the campaign's currency from the ad exports; null when no export row matches or only other currencies do.",
+            "title": "Spent"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "name",
+          "currency",
+          "budget_cap",
+          "spent",
+          "remaining",
+          "percent_used",
+          "over_cap",
+          "other_currencies",
+          "matched_rows",
+          "latest_export_to"
+        ],
+        "title": "MarketingSpendRow",
         "type": "object"
       },
       "MarketingSummary": {
@@ -117999,6 +118283,154 @@
         ]
       }
     },
+    "/api/v2/marketing/budget-moves": {
+      "get": {
+        "operationId": "list_marketing_budget_moves",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingBudgetMoveList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Marketing Budget Moves",
+        "tags": [
+          "marketing-budget"
+        ]
+      },
+      "post": {
+        "description": "Propose moving part of one campaign's cap to another. Nothing changes until an admin approves.",
+        "operationId": "propose_marketing_budget_move",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingBudgetMoveWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingBudgetMove"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Marketing Budget Move",
+        "tags": [
+          "marketing-budget"
+        ]
+      }
+    },
+    "/api/v2/marketing/budget-moves/{move_id}/approve": {
+      "post": {
+        "description": "Admins only: take the amount off the first cap and add it to the second.",
+        "operationId": "approve_marketing_budget_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "move_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Move Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingBudgetMove"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Marketing Budget Move",
+        "tags": [
+          "marketing-budget"
+        ]
+      }
+    },
+    "/api/v2/marketing/budget-moves/{move_id}/drop": {
+      "post": {
+        "operationId": "drop_marketing_budget_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "move_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Move Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingBudgetMove"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Marketing Budget Move",
+        "tags": [
+          "marketing-budget"
+        ]
+      }
+    },
     "/api/v2/marketing/calendar": {
       "get": {
         "description": "Briefs, planned assets and posted assets between two dates (at most 400 days).",
@@ -118111,6 +118543,28 @@
         "summary": "Create Marketing Campaign",
         "tags": [
           "marketing-campaigns"
+        ]
+      }
+    },
+    "/api/v2/marketing/campaigns-spend": {
+      "get": {
+        "description": "Ad spend from the LinkedIn and Reddit exports against each campaign's cap, in the campaign's currency only.",
+        "operationId": "marketing_campaign_spend",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSpendList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Marketing Campaign Spend",
+        "tags": [
+          "marketing-budget"
         ]
       }
     },

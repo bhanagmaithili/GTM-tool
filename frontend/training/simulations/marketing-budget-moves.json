@@ -1,0 +1,31 @@
+{
+  "id": "marketing-budget-moves",
+  "title": "Spend against cap and budget moves",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.65-budgetmov",
+  "version": "v5.65-budgetmov",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/calendar"
+  ],
+  "summary": "Read spend against a cap and propose a move.",
+  "learned": [
+    "Where spend shows",
+    "Who approves a move"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/calendar",
+      "text": "Marketing's Calendar page, Campaigns card: each campaign shows spend from the LinkedIn and Reddit exports against its cap, in its own currency only. Budget moves: propose moving part of one cap to another with a reason; an admin approves, which changes both caps. Nothing is spent or enforced.",
+      "action": "next"
+    }
+  ]
+}

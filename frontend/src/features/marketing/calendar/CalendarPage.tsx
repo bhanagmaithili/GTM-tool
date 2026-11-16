@@ -7,6 +7,7 @@ import { getListMarketingBriefsQueryKey, useCreateMarketingBrief, useMakeMarketi
 import { getGetMarketingCalendarQueryKey, useGetMarketingCalendar } from "@/shared/api/generated/marketing-briefs/marketing-briefs";
 import { Button, Card, CardHeader, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
 import { BriefForm } from "./BriefForm";
+import { BudgetPanel } from "./BudgetPanel";
 import { CampaignsPanel } from "./CampaignsPanel";
 import { GapListPanel } from "./GapListPanel";
 import { isoDay, parseDay, step, titleFor, windowFor, type CalendarView } from "./range";
@@ -141,6 +142,7 @@ export default function CalendarPage() {
       </Card>
       <GapListPanel />
       <CampaignsPanel />
+      <BudgetPanel />
     </Page>
   );
 }
