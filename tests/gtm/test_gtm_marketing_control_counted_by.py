@@ -83,3 +83,15 @@ async def test_any_of_and_all_of_rules_count_the_right_leads(db_session):
     await db_session.commit()
     counted = await conversion.counts(db_session, sources, datetime.utcnow() - timedelta(days=1), datetime.utcnow() + timedelta(days=1))
     assert [counted[s.id] for s in sources] == [2, 2]  # both lead types; and only linkedin or reddit leads that are paid or social
+
+
+async def test_the_conversion_read_lists_the_lead_fields_and_the_fixed_values_for_the_picker(api, db_session):
+    from tests.gtm.test_gtm_marketing_control import _person
+    from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing")
+    await _plan(db_session, harika)
+    page = (await api.get(f"{BASE}/motions/be-found/conversion", headers=ceo)).json()
+    assert page["rule_fields"] == list(KEY_FIELDS) and "lead_type" in page["rule_fields"]
+    assert page["rule_values"]["lead_type"] == ["demo_request", "contact_sales", "content_download", "event", "partnership", "other"]
