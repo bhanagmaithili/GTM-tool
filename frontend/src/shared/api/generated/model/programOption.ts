@@ -6,6 +6,8 @@
  */
 
 export interface ProgramOption {
+  /** The program's channels, in the order an admin set them. */
+  channels?: string[];
   label: string;
   value: string;
 }

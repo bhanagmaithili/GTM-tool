@@ -7,6 +7,7 @@ import { isApiError } from "@/shared/api/http";
 import { Badge, Button, Dialog, Field, Spinner, Switch, Textarea, toast } from "@/shared/ui";
 
 import { matchLabel } from "./format";
+import { ImportSplitView } from "./ImportSplitView";
 import { GROUPS, GROUP_LABEL, GROUP_TONE } from "./labels";
 
 /**
@@ -69,7 +70,7 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
                 run(async () => {
                   const done = await commitEventAccountImport(eventId, body());
                   await queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
-                  toast.success(`${done.sent_to_review ?? done.added} accounts sent to review, ${done.already_there} already on the list`);
+                  toast.success(`${done.sent_to_review ?? done.added} accounts sent to an approver's review, ${done.already_there} already on the list`);
                   reset();
                 })
               }
@@ -119,6 +120,7 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
               ))}
             </dl>
             <p className="text-xs text-fg-muted">No account is created.</p>
+            {preview.split ? <ImportSplitView split={preview.split} /> : null}
             <div className="flex flex-wrap gap-1">
               {GROUPS.filter((group) => preview.by_group[group]).map((group) => (
                 <Badge key={group} tone={GROUP_TONE[group]}>

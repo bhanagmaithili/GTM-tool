@@ -5,13 +5,13 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intake import keys
-from gtm.modules.intent import alerts, marketing, schedule, watchlist
+from gtm.modules.intent import alerts, marketing, reply_tasks, reply_upload, schedule, watchlist
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
 from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
@@ -111,6 +111,51 @@ async def receive_marketing_signals(body: marketing.MarketingBatch, session: DbS
     result = await marketing.ingest(session, body.events, utc_now_naive())
     await session.commit()
     return result
+
+
+def _require_marketing(actor: Actor) -> None:
+    if not (actor.can("marketing_workspace") or actor.can("manage_sourcing")):
+        raise Forbidden("Marketing signals are for the Marketing team.")
+
+
+@router.post("/marketing-signals/upload", response_model=reply_upload.ReplyUploadResult)
+async def upload_newsletter_replies(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), dry_run: bool = False) -> reply_upload.ReplyUploadResult:
+    """A CSV of newsletter replies (columns: email, reply, date, optional name and newsletter). Each row becomes one signal on that person's account, once.
+
+    Dry run first: it reports what would be kept and writes nothing. While the marketing-signals switch is off nothing is kept.
+    """
+    _require_marketing(actor)
+    content = await file.read(reply_upload.MAX_BYTES + 1)
+    if len(content) > reply_upload.MAX_BYTES:
+        raise Unprocessable("That file is too large (2 MB at most).")
+    try:
+        result = await reply_upload.upload(session, content, utc_now_naive(), uploader_id=actor.user_id, dry_run=dry_run)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    if dry_run:
+        await session.rollback()
+    else:
+        await session.commit()
+    return result
+
+
+@router.get("/marketing-signals/stats", response_model=reply_tasks.SignalStats)
+async def marketing_signal_stats(session: DbSession, actor: CurrentActor, days: int = Query(30, ge=1, le=365)) -> reply_tasks.SignalStats:
+    """How many marketing signals were acted on, how many within 2 days, and how many accounts then had a meeting within 30 days."""
+    _require_marketing(actor)
+    return await reply_tasks.stats(session, utc_now_naive() - timedelta(days=days), days)
+
+
+@router.post("/marketing-signals/{signal_id}/acted")
+async def mark_marketing_signal_acted(signal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> dict[str, Any]:
+    """Someone followed up on this signal. Stamps the time and who, once, and closes its task on My day."""
+    _require_marketing(actor)
+    signal = await session.get(IntentSignalRecord, signal_id)
+    if signal is None or signal.source != "marketing":
+        raise NotFound("No such marketing signal.")
+    changed = await reply_tasks.mark_acted(session, signal, actor.user_id, utc_now_naive())
+    await session.commit()
+    return {"id": signal.id, "acted_on_at": signal.acted_on_at, "changed": changed}
 
 
 @router.get("/marketing-signals")

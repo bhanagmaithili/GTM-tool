@@ -1,25 +1,26 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, ChevronDown, Handshake, User } from "lucide-react";
+import { Building2, CalendarDays, ChevronDown, Handshake, User } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
+import { useListCrmEvents } from "@/shared/api/generated/events/events";
 import { useGetDealOptions, useListDeals } from "@/shared/api/generated/deals/deals";
 import { useListPartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { cn } from "@/shared/lib/cn";
-import { humanize } from "@/shared/lib/format";
+import { formatDay, humanize } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { usePageWorkspace } from "@/shared/session/workspace";
 import { Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/shared/ui";
 
 export interface PickedRecord {
-  type: "contact" | "deal" | "company";
+  type: "contact" | "deal" | "company" | "event";
   id: string;
   name: string;
   subtitle?: string | null;
 }
 
-const ICONS = { contact: User, deal: Handshake, company: Building2 } as const;
+const ICONS = { contact: User, deal: Handshake, company: Building2, event: CalendarDays } as const;
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -32,13 +33,22 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 type RecordType = PickedRecord["type"];
 const ALL: RecordType[] = ["contact", "deal", "company"];
-const NOUNS: Record<RecordType, string> = { contact: "prospects", deal: "deals", company: "accounts" };
+const NOUNS: Record<RecordType, string> = { contact: "prospects", deal: "deals", company: "accounts", event: "events" };
+const SALES_TYPES: RecordType[] = ["contact", "deal", "company"];
+
+/** Events matching what was typed, by name, from the events list (there are few); each shows its first day. Mounted only where events are offered. */
+function EventGroup({ term, row, nothingElse }: { term: string; row: (record: PickedRecord) => ReactNode; nothingElse: boolean }) {
+  const events = useListCrmEvents();
+  const found = term.length < 2 ? [] : (events.data?.items ?? []).filter((event) => event.name.toLowerCase().includes(term.toLowerCase())).slice(0, 8);
+  if (found.length) return <Group title="Events">{found.map((event) => row({ type: "event", id: event.id, name: event.name, subtitle: event.date_start ? formatDay(event.date_start) : null }))}</Group>;
+  return term.length >= 2 && nothingElse && events.data ? <li className="px-2 py-3 text-center text-sm text-fg-muted">Nothing matches</li> : null;
+}
 
 interface Props {
   value: PickedRecord | null;
   onChange: (record: PickedRecord) => void;
   invalid?: boolean;
-  /** Which kinds of record to offer (all three by default). */
+  /** Which kinds of record to offer (prospect, deal and account by default; "event" only where asked for). */
   types?: RecordType[];
   /** Only this account's deals, listed before anything is typed. */
   accountId?: string | null;
@@ -69,6 +79,8 @@ export function RecordPicker({ value, onChange, invalid, types = ALL, accountId,
   const stages = useGetDealOptions({ query: { enabled: open && accountDeals, staleTime: 5 * 60_000 } }).data?.stages;
   const stageLabel = (id: string) => stages?.find((stage) => stage.id === id)?.label ?? humanize(id);
 
+  const withEvents = types.includes("event");
+  const emptyOthers = enabled && [prospects, deals, accounts].every((list, index) => !types.includes(SALES_TYPES[index]) || (list.data && !list.data.items.length));
   const pick = (record: PickedRecord) => {
     onChange(record);
     setOpen(false);
@@ -121,9 +133,8 @@ export function RecordPicker({ value, onChange, invalid, types = ALL, accountId,
           {enabled && types.includes("company") && accounts.data?.items.length ? (
             <Group title="Accounts">{accounts.data.items.map((a) => row({ type: "company", id: a.id, name: a.name, subtitle: a.domain }))}</Group>
           ) : null}
-          {enabled && [prospects, deals, accounts].every((list, index) => !types.includes(ALL[index]) || (list.data && !list.data.items.length)) ? (
-            <li className="px-2 py-3 text-center text-sm text-fg-muted">Nothing matches</li>
-          ) : null}
+          {withEvents && enabled ? <EventGroup term={term} row={row} nothingElse={emptyOthers} /> : null}
+          {!withEvents && emptyOthers ? <li className="px-2 py-3 text-center text-sm text-fg-muted">Nothing matches</li> : null}
         </ul>
       </PopoverContent>
     </Popover>

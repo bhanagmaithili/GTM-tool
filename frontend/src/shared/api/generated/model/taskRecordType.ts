@@ -14,4 +14,5 @@ export const TaskRecordType = {
   deal: 'deal',
   company: 'company',
   sequence: 'sequence',
+  event: 'event',
 } as const;

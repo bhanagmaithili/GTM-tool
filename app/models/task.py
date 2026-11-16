@@ -10,7 +10,7 @@ from sqlmodel import Field, SQLModel
 from app.models.meeting import to_naive_utc
 
 
-TASK_ENTITY_TYPES = {"company", "contact", "deal"}
+TASK_ENTITY_TYPES = {"company", "contact", "deal", "event"}
 TASK_STATUSES = {"open", "completed", "dismissed"}
 TASK_PRIORITIES = {"low", "medium", "high"}
 TASK_ASSIGNED_ROLES = {"admin", "ae", "sdr"}
@@ -40,6 +40,17 @@ class Task(TaskBase, table=True):
     assigned_to_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)
     # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
     workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales"))
+    # Marketing tasks (M1a): the program and channel they belong to, who approves them, what done means, how they repeat, and the import key that
+    # makes loading the action items idempotent. All null on every other task.
+    program: Optional[str] = Field(default=None, sa_column=Column(String(80), nullable=True))
+    channel: Optional[str] = Field(default=None, sa_column=Column(String(120), nullable=True))
+    approver_id: Optional[UUID] = Field(default=None, foreign_key="users.id")
+    done_when: Optional[str] = Field(default=None, sa_column=Column(Text))
+    recurrence: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=True))
+    depends_on_id: Optional[UUID] = Field(default=None, foreign_key="tasks.id")
+    approved_at: Optional[datetime] = None
+    approved_by_id: Optional[UUID] = Field(default=None, foreign_key="users.id")
+    import_key: Optional[str] = Field(default=None, sa_column=Column(String(64), nullable=True))
     # Cadence context — set only when source="cadence" (an Outreach Sequence
     # step's task). Lets the step-completion hook find which enrollment/step
     # to advance when the rep saves the reused Call/LinkedIn/Email dialog.

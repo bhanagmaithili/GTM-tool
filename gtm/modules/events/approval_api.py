@@ -10,8 +10,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.events import approval_email, approval_request, finance
-from gtm.modules.events.approval_schemas import ApprovalDocumentLink, ApprovalEdit, ApprovalNote, ApprovalRequest, EmailTestResult
+from gtm.modules.events import approval_email, approval_reply, approval_request, config, finance
+from gtm.modules.events.approval_schemas import ApprovalDocumentLink, ApprovalEdit, ApprovalNote, ApprovalRequest, EmailReplyTest, EmailReplyTestResult, EmailTestResult
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -28,6 +28,19 @@ async def send_approval_email_test(session: DbSession, actor: CurrentActor) -> E
     queued = await approval_email.send_test(session, actor, utc_now_naive())
     await session.commit()
     return EmailTestResult(queued=queued, sent_to=actor.email, detail="Test queued. It goes within a minute, to you only.")
+
+
+@router.post("/approvals/email-reply-test", response_model=EmailReplyTestResult)
+async def try_an_email_reply(body: EmailReplyTest, session: DbSession, actor: CurrentActor) -> EmailReplyTestResult:
+    """An admin's check of reply capture on a PASTED sample: runs the same matching and cleaning as the real thing and says what would be captured and why or why not.
+    It reads no mailbox, writes nothing (no history line, no setting) and works with the switches off. Not on Finance's allow-list."""
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up events isn't part of your role.")
+    settings = await config.get(session)
+    found = await approval_reply.judge(session, subject=body.subject, text=body.text, sender=body.from_email, settings=settings)
+    hint = approval_reply.DECISION_HINT if found.decision_like else None
+    line = f"Note by email from {found.user.name}: {found.text}" + (f" ({hint})" if hint else "") if found.outcome == "captured" and found.user else None
+    return EmailReplyTestResult(outcome=found.outcome, detail=found.detail, approval_id=found.approval.id if found.approval else None, from_name=found.user.name if found.user else None, cleaned_text=found.text, hint=hint, switch_on=approval_reply.switch_on(settings), history_line=line)
 
 
 @router.get("/approvals/{approval_id}", response_model=ApprovalRequest)

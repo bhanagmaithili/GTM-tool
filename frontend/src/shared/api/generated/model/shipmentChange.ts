@@ -7,9 +7,11 @@
 import type { ShipmentChangeAmount } from './shipmentChangeAmount';
 import type { ShipmentChangeCarrier } from './shipmentChangeCarrier';
 import type { ShipmentChangeCurrency } from './shipmentChangeCurrency';
+import type { ShipmentChangeDueDate } from './shipmentChangeDueDate';
 import type { ShipmentChangeEta } from './shipmentChangeEta';
 import type { ShipmentChangeFromPlace } from './shipmentChangeFromPlace';
 import type { ShipmentChangeItems } from './shipmentChangeItems';
+import type { ShipmentChangeOwnerId } from './shipmentChangeOwnerId';
 import type { ShipmentChangeReturnLabel } from './shipmentChangeReturnLabel';
 import type { ShipmentChangeStatus } from './shipmentChangeStatus';
 import type { ShipmentChangeToPlace } from './shipmentChangeToPlace';
@@ -20,9 +22,11 @@ export interface ShipmentChange {
   amount?: ShipmentChangeAmount;
   carrier?: ShipmentChangeCarrier;
   currency?: ShipmentChangeCurrency;
+  due_date?: ShipmentChangeDueDate;
   eta?: ShipmentChangeEta;
   from_place?: ShipmentChangeFromPlace;
   items?: ShipmentChangeItems;
+  owner_id?: ShipmentChangeOwnerId;
   return_label?: ShipmentChangeReturnLabel;
   status?: ShipmentChangeStatus;
   to_place?: ShipmentChangeToPlace;

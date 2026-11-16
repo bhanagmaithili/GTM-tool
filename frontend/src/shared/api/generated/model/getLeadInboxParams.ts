@@ -30,6 +30,14 @@ date_to?: string | null;
  */
 side?: 'sales' | 'partnership' | 'unclear' | null;
 /**
+ * Only leads with this importance (A, B or C), or none for leads without one.
+ */
+importance?: string | null;
+/**
+ * importance puts A first, then B, C and the rest, newest first within each.
+ */
+sort?: 'newest' | 'importance' | null;
+/**
  * @minimum 1
  * @maximum 200
  */

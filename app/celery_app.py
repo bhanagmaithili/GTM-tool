@@ -33,6 +33,7 @@ celery_app = Celery(
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
         "app.tasks.notifications",
+        "app.tasks.event_approval_replies",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -221,10 +222,9 @@ celery_app.conf.update(
             "task": "app.tasks.team_activity_report.send_team_activity_report",
             "schedule": crontab(minute="*/15"),
         },
-        "sync-instantly-campaigns": {
-            "task": "app.tasks.instantly_sync.sync_active_instantly_campaigns",
-            "schedule": 900,  # every 15 minutes — fallback for webhook delivery gaps
-        },
+        # Instantly is no longer used (Rakesh, 16 Nov 2026), so its campaign sync is not scheduled: every run was failing. The task
+        # (app.tasks.instantly_sync) and everything it wrote stay as they are; System health lists scheduled jobs only, so its row
+        # goes from the screen while its job_health history stays in the table.
         # Nudge reps when a deal's next step comes due. Runs every 15 min; the
         # notification dedup_key keeps each due date to a single reminder.
         "send-due-next-step-reminders": {
@@ -269,11 +269,8 @@ celery_app.conf.update(
             "task": "app.tasks.outreach_sending.sync_outreach_inboxes",
             "schedule": 180,
         },
-        # The migration's CRM-only jobs. Nothing happens until the snapshot is confirmed on Settings → Migration.
-        "migration-tick": {
-            "task": "app.tasks.migration.run_migration",
-            "schedule": 20,
-        },
+        # "migration-tick" (app.tasks.migration.run_migration, every 20 s) is no longer scheduled: the migration is finished (Rakesh, 16 Nov
+        # 2026). The task, the migration module, its Settings screen and its tables stay. Nothing on that screen that waits for a tick runs now.
         "sourcing-tick": {
             "task": "app.tasks.sourcing.sourcing_tick",
             "schedule": 60,
@@ -303,6 +300,12 @@ celery_app.conf.update(
         "notifications-tick": {
             "task": "app.tasks.notifications.notifications_tick",
             "schedule": 60,
+        },
+        # Event approval requests: emailed replies become notes. OFF: the task ends at once unless both approval_email_enabled and
+        # approval_email_reply_capture_enabled are on (event settings).
+        "capture-approval-replies": {
+            "task": "app.tasks.event_approval_replies.capture_approval_replies",
+            "schedule": 300,
         },
     },
 )

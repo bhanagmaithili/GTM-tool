@@ -1,0 +1,31 @@
+{
+  "id": "marketing-task-plan",
+  "title": "Plan fields on a Marketing task",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.40-mktplan",
+  "version": "v5.40-mktplan",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/tasks"
+  ],
+  "summary": "A Marketing task carries its program, channel, approver, done-when and repeat.",
+  "learned": [
+    "The plan fields on a Marketing task"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/tasks",
+      "target": "nav-marketing-tasks",
+      "text": "On Tasks, New task now lets you pick a program and a channel under it, who approves the task, what done means and whether it repeats weekly or monthly.",
+      "action": "next"
+    }
+  ]
+}

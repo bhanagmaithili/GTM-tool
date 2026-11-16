@@ -9,6 +9,7 @@ import MarketingPage from "./MarketingPage";
 const state = vi.hoisted(() => ({ canApprove: true, inbox: { counts: { pending: 2 }, can_approve: true } as Record<string, unknown> | undefined }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "1", role: "marketing_head", is_admin: false, view_only: false } }) }));
 vi.mock("@/shared/api/generated/intake/intake", () => ({ useGetLeadInbox: () => ({ data: state.inbox }) }));
+vi.mock("./assets/AssetsPanel", () => ({ AssetsPanel: () => null }));
 vi.mock("@/shared/api/generated/marketing/marketing", () => ({
   useGetMarketingSummary: () => ({ data: undefined, isLoading: true, error: null, refetch: () => undefined }),
   getGetMarketingSummaryQueryKey: () => ["s"],

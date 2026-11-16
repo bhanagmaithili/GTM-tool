@@ -14,4 +14,5 @@ export const GetMarketingAttributionBy = {
   medium: 'medium',
   campaign: 'campaign',
   content: 'content',
+  asset: 'asset',
 } as const;

@@ -1,0 +1,31 @@
+{
+  "id": "admin-asset-dashboard",
+  "title": "Asset dashboard",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 14"
+  ],
+  "release": "v5.38-assetdash",
+  "version": "v5.38-assetdash",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "See the Asset grouping, Meetings and Time to first touch on the Marketing dashboard.",
+  "learned": [
+    "What the new columns read from",
+    "That nothing is written"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "The Marketing dashboard's Lead attribution table now groups by Asset, with Meetings beside Demos and Time to first touch (median and 90th percentile). MQL people shows under MQL accounts and marketing deal lists show the asset used. It all reads data the CRM already holds, and writes nothing.",
+      "action": "next"
+    }
+  ]
+}

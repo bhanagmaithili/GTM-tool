@@ -32,6 +32,8 @@ import type {
   BoothSlotBook,
   BoothSlotChange,
   BoothSlotIn,
+  EventBulkDone,
+  EventBulkIn,
   EventReopenAllDone,
   EventReviewDetail,
   EventReviewDone,
@@ -681,6 +683,79 @@ export function useGetEventAccountReview<TData = Awaited<ReturnType<typeof getEv
 
 
 /**
+ * Approve the waiting rows of one group that carry no blocking flag. 409 with the fresh count when it changed since the person looked; flagged rows are never included.
+ * @summary Approve Event Account Group
+ */
+export const getApproveEventAccountGroupUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/accounts/review/approve-group`
+}
+
+export const approveEventAccountGroup = async (eventId: string,
+    eventBulkIn: EventBulkIn, options?: RequestInit): Promise<EventBulkDone> => {
+  
+  return apiFetch<EventBulkDone>(getApproveEventAccountGroupUrl(eventId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      eventBulkIn,)
+  }
+);}
+
+
+
+
+export const getApproveEventAccountGroupMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveEventAccountGroup>>, TError,{eventId: string;data: EventBulkIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveEventAccountGroup>>, TError,{eventId: string;data: EventBulkIn}, TContext> => {
+
+const mutationKey = ['approveEventAccountGroup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveEventAccountGroup>>, {eventId: string;data: EventBulkIn}> = (props) => {
+          const {eventId,data} = props ?? {};
+
+          return  approveEventAccountGroup(eventId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveEventAccountGroupMutationResult = NonNullable<Awaited<ReturnType<typeof approveEventAccountGroup>>>
+    export type ApproveEventAccountGroupMutationBody = EventBulkIn
+    export type ApproveEventAccountGroupMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Event Account Group
+ */
+export const useApproveEventAccountGroup = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveEventAccountGroup>>, TError,{eventId: string;data: EventBulkIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveEventAccountGroup>>,
+        TError,
+        {eventId: string;data: EventBulkIn},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveEventAccountGroupMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Send this event's imported rows back to review without importing again. Admin-level only; owners and matches stay and every row gets a history line.
  * @summary Reopen All Event Accounts
  */

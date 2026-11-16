@@ -5,15 +5,18 @@ import { formatRelative } from "@/shared/lib/format";
 import { Button, Tag } from "@/shared/ui";
 import { attributionChips, attributionOf } from "./attribution";
 import { leadName, leadOrigin } from "./leads";
-import { canMoveSide, partnerFitLabel, sideLabel, type SidedLead } from "./side";
+import { canMoveSide, importanceTag, partnerFitLabel, sideLabel, type SidedLead } from "./side";
 
 export type LeadAction = "accept" | "reject" | "duplicate" | "reopen" | "history" | "overturn" | "side";
 
 /** Which side the lead is on, with its motion; whether it could also be a partner; how good a partner it looks; and that no one has acted in 24 hours. */
 function SideTags({ lead }: { lead: SidedLead }) {
   const label = sideLabel(lead);
+  const importance = importanceTag(lead.importance);
   return (
     <>
+      {importance ? <Tag color={importance.color} title={lead.importance_reason ?? undefined}>{importance.label}</Tag> : null}
+      {importance && lead.importance_reason ? <span className="text-xs text-fg-muted">{lead.importance_reason}</span> : null}
       {label ? <Tag color={lead.side === "partnership" ? "purple" : lead.side === "unclear" ? "amber" : "blue"}>{label}</Tag> : null}
       {lead.also_partner ? <Tag color="amber">Could also be a partner</Tag> : null}
       {lead.side === "partnership" && lead.partner_fit ? <Tag color={lead.partner_fit === "strong" ? "green" : lead.partner_fit === "possible" ? "teal" : "gray"}>{partnerFitLabel[lead.partner_fit]}</Tag> : null}

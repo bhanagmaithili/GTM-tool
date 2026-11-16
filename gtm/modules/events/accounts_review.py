@@ -6,7 +6,9 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.events import accounts_flags as flags_lib
 from gtm.modules.events import accounts_review_state as state
+from gtm.modules.events import accounts_review_bulk as bulk
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events import accounts_vocab as v
 from gtm.modules.events.accounts_models import EventAccountRecord
@@ -27,7 +29,7 @@ async def queue(session: AsyncSession, event_id: uuid.UUID, which: str, actor: A
     for item in items:
         by_group[item.group] += 1
     counts = await service.review_counts(session, event_id)
-    return EventReviewQueue(event_id=event_id, state=which, can_approve=state.may_approve(actor), pending=counts["pending"], ignored=counts["ignored"], approved=counts["approved"], by_group=by_group, items=items)  # type: ignore[arg-type]
+    return EventReviewQueue(event_id=event_id, state=which, can_approve=state.may_approve(actor), pending=counts["pending"], ignored=counts["ignored"], approved=counts["approved"], by_group=by_group, groups=await bulk.group_counts(session, event_id), items=items)  # type: ignore[arg-type]
 
 
 async def approve(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID, actor_id: uuid.UUID, comment: str | None) -> EventReviewDone:
@@ -39,6 +41,8 @@ async def approve(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID,
         raise Conflict("That company was ignored. Re-open it first, then approve it.")
     if row.account_id is None:
         raise Unprocessable("Link the account first: this company isn't tied to an account in the CRM yet, and only a real account can join the list.")
+    if await flags_lib.deleted_ids(session, [row.account_id]):
+        raise Unprocessable(flags_lib.DELETED_WORDS)
     state.append(session, row, state.APPROVED, actor_id, utc_now_naive(), (comment or "").strip()[:2000] or None)
     await session.commit()
     return EventReviewDone(row_id=row.id, review_state=state.APPROVED)

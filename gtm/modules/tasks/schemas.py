@@ -9,16 +9,16 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
 TaskKind = Literal["task", "sequence", "suggested"]
-EntityType = Literal["contact", "deal", "company"]
+EntityType = Literal["contact", "deal", "company", "event"]
 
 
 class TaskRecord(BaseModel):
-    """What the task is about: a prospect, a deal or an account."""
+    """What the task is about: a prospect, a deal, an account or an event."""
 
-    type: Literal["contact", "deal", "company", "sequence"]  # a campaign, for the missing-data notice
+    type: Literal["contact", "deal", "company", "sequence", "event"]  # a campaign, for the missing-data notice
     id: uuid.UUID
     name: str
-    subtitle: str | None = Field(description="A prospect's title and account; a deal's account; an account's domain.")
+    subtitle: str | None = Field(description="A prospect's title and account; a deal's account; an account's domain; an event's first day.")
 
 
 class TaskProspect(BaseModel):
@@ -63,6 +63,12 @@ class TaskItem(BaseModel):
     created_by: PersonRef | None
     record: TaskRecord | None
     program: str | None = Field(None, description="A Marketing task's program, from the admin-edited list; null for every other task.")
+    channel: str | None = Field(None, description="The channel under its program, from the program's own choices.")
+    approver: PersonRef | None = Field(None, description="Who approves it once it is done.")
+    done_when: str | None = Field(None, description="What done means, in the plan's words.")
+    recurrence: str | None = Field(None, description="weekly or monthly; null for a one-off.")
+    depends_on_id: uuid.UUID | None = Field(None, description="The task this one waits for (shown, not enforced).")
+    approved_at: UtcDatetime | None = Field(None, description="When the approver approved it.")
     prospect: TaskProspect | None
     step: TaskStep | None
     comment_count: int

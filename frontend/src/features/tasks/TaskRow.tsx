@@ -1,4 +1,4 @@
-import { AlarmClock, Building2, Check, Handshake, MessageSquare, RotateCcw, Send, Sparkles, User } from "lucide-react";
+import { AlarmClock, Building2, CalendarDays, Check, Handshake, MessageSquare, RotateCcw, Send, Sparkles, User } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,7 +12,7 @@ import { DoIt } from "./DoIt";
 import { actionHref, bucketOf, CAMPAIGN_ACTIONS, dueLabel, recordHref, SNOOZES, snoozeTo } from "./taskDue";
 import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 
-const RECORD_ICON = { contact: User, deal: Handshake, company: Building2, sequence: Send } as const;
+const RECORD_ICON = { contact: User, deal: Handshake, company: Building2, sequence: Send, event: CalendarDays } as const;
 
 interface Props {
   task: TaskItem;
@@ -103,7 +103,7 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
               {task.record.subtitle ? <span className="truncate text-fg-subtle">· {task.record.subtitle}</span> : null}
             </Link>
           ) : null}
-          {task.program ? <Tag>{task.program}</Tag> : null}
+          {task.program ? <Tag>{task.channel ? `${task.program} · ${task.channel}` : task.program}</Tag> : null}
           {task.comment_count ? (
             <span className="inline-flex items-center gap-0.5">
               <MessageSquare aria-hidden className="size-3" /> {task.comment_count}

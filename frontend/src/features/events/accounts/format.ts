@@ -1,3 +1,4 @@
+import type { EventReviewGroup } from "@/shared/api/generated/model";
 import type { BadgeTone } from "@/shared/ui";
 
 import { humanise } from "../logistics/shared";
@@ -23,4 +24,9 @@ export function crmState(item: { deal_stage?: string | null; deal_owner?: { name
   if (item.deal_stage) return { label: `Deal at ${humanise(item.deal_stage).toLowerCase()}`, tone: "warning", detail: item.deal_owner ? `Owner ${item.deal_owner.name}` : undefined };
   if (item.status) return { label: humanise(item.status), tone: GOOD.has(item.status) ? "success" : item.status === "in_sequence" ? "info" : "neutral" };
   return { label: "Nothing yet", tone: "neutral" };
+}
+
+/** "12 waiting · 9 can be approved together · 3 need a look": the counts for one group, as the review queue and the bulk button use them. */
+export function groupCounts(group: EventReviewGroup): string {
+  return `${group.pending} waiting · ${group.eligible} can be approved together · ${group.flagged} need a look`;
 }

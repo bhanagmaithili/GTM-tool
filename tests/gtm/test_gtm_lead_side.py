@@ -1,13 +1,14 @@
 """Sales or Partnership on marketing leads (R24 part B): the tolerant parse, a person's move, the partner route and accept, the 24-hour alert, and the switches off."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.intake import activity, automation, qualify_leads, side
+from gtm.modules.intake.models import InboundLeadRecord
 from gtm.modules.notifications.models import ChatSpaceRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingSettingsRecord, StudioRunRecord
 from gtm.platform.secrets import seal
@@ -255,3 +256,30 @@ def test_parse_motion_outside_m1_m5_is_read_as_none():
     assert sales["side"] == "sales" and sales["motion"] is None
     assert side.parse({"side": "partnership", "motion": "Out"})["side"] == "unclear"
     assert side.parse({"side": "sales", "motion": "M3"})["side"] == "unclear"
+
+
+def test_importance_is_read_tolerantly_and_shows_in_the_chat_line():
+    assert side.importance_of({"importance": "b", "importance_reason": " Mid-size buyer "}) == ("B", "Mid-size buyer")
+    assert side.importance_of({"importance": "Urgent!", "importance_reason": None}) == ("Urgent!", None)  # an unknown word is kept as text
+    assert side.importance_of({}) == (None, None) and side.importance_of(None) == (None, None) and side.importance_of({"importance": 5}) == (None, None)
+    lead = InboundLeadRecord(importance="A", importance_reason="Fortune 500 CFO")
+    assert side.importance_line(lead) == " Importance A: Fortune 500 CFO." and side.importance_line(InboundLeadRecord()) == ""
+
+
+async def test_importance_is_stored_filtered_and_sorted(api, db_session):
+    admin_id, token, _ = await _team(api, db_session)
+    leads = [await _lead(db_session, f"{n}@{n}.example", domain=f"{n}.example", country="India", received=datetime(2026, 12, 1, 15, 0, tzinfo=UTC) - timedelta(hours=i)) for i, n in enumerate(("c", "a", "none", "b", "odd"))]
+    await _answer(db_session, admin_id, leads, [
+        {"domain": "c.example", "verdict": "Target", "importance": "C", "importance_reason": "Small"},
+        {"domain": "a.example", "verdict": "Target", "importance": "A", "importance_reason": "Big buyer"},
+        {"domain": "none.example", "verdict": "Target"},
+        {"domain": "b.example", "verdict": "Target", "importance": "B"},
+        {"domain": "odd.example", "verdict": "Target", "importance": "Urgent"},
+    ])
+    got = (await api.get("/api/v2/intake/leads?status=all&sort=importance", headers=bearer(token))).json()["items"]
+    assert [i["company_name"] and i["domain"].split(".")[0] for i in got] == ["a", "b", "c", "odd", "none"]  # A, B, C, other words, then none
+    assert got[0]["importance"] == "A" and got[0]["importance_reason"] == "Big buyer" and got[4]["importance"] is None
+    only_a = (await api.get("/api/v2/intake/leads?status=all&importance=a", headers=bearer(token))).json()["items"]
+    assert [i["domain"] for i in only_a] == ["a.example"]
+    none = (await api.get("/api/v2/intake/leads?status=all&importance=none", headers=bearer(token))).json()["items"]
+    assert [i["domain"] for i in none] == ["none.example"]

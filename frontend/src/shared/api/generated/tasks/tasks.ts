@@ -27,6 +27,7 @@ import type {
   GetTaskQueueParams,
   HTTPValidationError,
   ListRecordTasksParams,
+  MarketingTaskChange,
   MarketingTaskCreate,
   ProgramOption,
   TaskDetail,
@@ -218,6 +219,79 @@ export const useCreateMarketingTask = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getCreateMarketingTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Change a Marketing task's plan fields: the owner, its creator or an admin may. Only the fields sent change; an empty value clears one.
+ * @summary Change Marketing Task
+ */
+export const getChangeMarketingTaskUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/tasks/marketing/${taskId}`
+}
+
+export const changeMarketingTask = async (taskId: string,
+    marketingTaskChange: MarketingTaskChange, options?: RequestInit): Promise<TaskItem> => {
+  
+  return apiFetch<TaskItem>(getChangeMarketingTaskUrl(taskId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      marketingTaskChange,)
+  }
+);}
+
+
+
+
+export const getChangeMarketingTaskMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMarketingTask>>, TError,{taskId: string;data: MarketingTaskChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMarketingTask>>, TError,{taskId: string;data: MarketingTaskChange}, TContext> => {
+
+const mutationKey = ['changeMarketingTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMarketingTask>>, {taskId: string;data: MarketingTaskChange}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  changeMarketingTask(taskId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMarketingTaskMutationResult = NonNullable<Awaited<ReturnType<typeof changeMarketingTask>>>
+    export type ChangeMarketingTaskMutationBody = MarketingTaskChange
+    export type ChangeMarketingTaskMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Marketing Task
+ */
+export const useChangeMarketingTask = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMarketingTask>>, TError,{taskId: string;data: MarketingTaskChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeMarketingTask>>,
+        TError,
+        {taskId: string;data: MarketingTaskChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeMarketingTaskMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

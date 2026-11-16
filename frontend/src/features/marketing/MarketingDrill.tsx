@@ -41,10 +41,10 @@ function accountsCsv(rows: MarketingAccount[]) {
 }
 
 function dealsCsv(rows: MarketingDeal[]) {
-  const header = ["Deal", "Account", "AE", "SDR", "Reached on", "Date of meeting", "Meeting booked with", "Value", "Currency", "Events"];
+  const header = ["Deal", "Account", "AE", "SDR", "Reached on", "Date of meeting", "Meeting booked with", "Asset", "Value", "Currency", "Events"];
   return toCsv([
     header,
-    ...rows.map((r) => [r.name, r.account?.name, r.owner?.name, r.sdr?.name, r.reached_at.slice(0, 10), r.meeting_date, r.meeting_with, r.value, r.currency, r.events.join("; ")]),
+    ...rows.map((r) => [r.name, r.account?.name, r.owner?.name, r.sdr?.name, r.reached_at.slice(0, 10), r.meeting_date, r.meeting_with, r.asset_title ?? r.asset, r.value, r.currency, r.events.join("; ")]),
   ]);
 }
 
@@ -90,6 +90,7 @@ function Deals({ rows }: { rows: MarketingDeal[] }) {
               Reached {formatDate(r.reached_at)}
               {r.meeting_date ? ` · meeting ${formatDay(r.meeting_date)}` : ""}
               {r.meeting_with ? ` with ${r.meeting_with}` : ""}
+              {r.asset ? ` · asset ${r.asset_title ?? r.asset}` : ""}
             </p>
           </div>
           <span className="shrink-0 text-fg tabular-nums">{r.value !== null ? money(r.value, r.currency) : ""}</span>

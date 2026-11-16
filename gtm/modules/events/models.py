@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text as sql_text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -107,6 +107,8 @@ class EventApprovalActivityRecord(Base):
     (Answers and comments from phase 1 stay in ``event_approval_decisions``; the request page merges both lists.)"""
 
     __tablename__ = "event_approval_activity"
+    # One captured email reply per mail message, however often the mailbox is read (see approval_reply).
+    __table_args__ = (Index("uq_event_approval_activity_email_reply", sql_text("(ref->>'message_id')"), unique=True, postgresql_where=sql_text("kind = 'email_reply'")),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     approval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("event_approvals.id", ondelete="CASCADE"), index=True)

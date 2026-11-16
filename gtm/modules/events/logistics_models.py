@@ -34,6 +34,8 @@ class EventTravellerRecord(Base):
     region: Mapped[str | None] = mapped_column(String(20))
     # {item key: {status pending|done|not_needed, note, amount, currency, vat_included}}
     items: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # When the trip's arrangements should be done by. The traveller (user_id) is who the task is for.
+    due_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -55,6 +57,8 @@ class EventBoothItemRecord(Base):
     vat_included: Mapped[bool | None] = mapped_column(Boolean)
     supplier: Mapped[str | None] = mapped_column(String(120))
     note: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    due_date: Mapped[date | None] = mapped_column(Date)
     sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -111,6 +115,8 @@ class EventShipmentRecord(Base):
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
     vat_included: Mapped[bool | None] = mapped_column(Boolean)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    due_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

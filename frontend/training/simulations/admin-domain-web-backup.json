@@ -1,0 +1,43 @@
+{
+  "id": "admin-domain-web-backup",
+  "title": "AI domain check: web look as a backup",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.48-domainweb",
+  "version": "v5.48-domainweb",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "A second agent may search the web, only for the company and domain pairs the first agent could not decide.",
+  "learned": [
+    "When the web look is used",
+    "Where to switch it on, and its limit"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "The AI check of email domains still asks its first agent about every company and domain pair, with no web search. Only a pair it could not decide is sent, once, to a second agent that may search the web, at most two searches a pair.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings",
+      "text": "The backup is off until its Studio agent is set up and switched on in Settings > Agents & Workflows, job email.domain_fit_web. It only runs while 'Check email domains with AI before flagging' is on, and at most 60 pairs an hour go to it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/settings",
+      "text": "Nothing else changes: a domain accepted with high or medium confidence stops the flag and shows on the account as Accepted by AI, anything else stays flagged with the reason, and a domain a person removed is never accepted again.",
+      "action": "next"
+    }
+  ]
+}

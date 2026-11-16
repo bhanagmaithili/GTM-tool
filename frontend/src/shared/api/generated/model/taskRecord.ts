@@ -8,12 +8,12 @@ import type { TaskRecordSubtitle } from './taskRecordSubtitle';
 import type { TaskRecordType } from './taskRecordType';
 
 /**
- * What the task is about: a prospect, a deal or an account.
+ * What the task is about: a prospect, a deal, an account or an event.
  */
 export interface TaskRecord {
   id: string;
   name: string;
-  /** A prospect's title and account; a deal's account; an account's domain. */
+  /** A prospect's title and account; a deal's account; an account's domain; an event's first day. */
   subtitle: TaskRecordSubtitle;
   type: TaskRecordType;
 }

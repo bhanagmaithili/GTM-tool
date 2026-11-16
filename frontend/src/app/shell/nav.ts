@@ -2,6 +2,7 @@ import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, 
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
+import { isMarketingRole, marketingSalesMenu } from "./marketingFence";
 
 export interface CreateAction {
   label: string;
@@ -157,8 +158,9 @@ export const PARTNER_NAV: NavGroup[] = [
 export const MARKETING_NAV: NavGroup[] = [
   {
     items: [
-      // My day (W2e): leads waiting on Sales and the person's own tasks; Tasks opens from inside it.
-      { label: "My day", icon: Sun, to: "/marketing/my-day", also: ["/marketing/tasks"] },
+      // My day (W2e): leads waiting on Sales and the person's own counts. Tasks has its own entry, so each lights only on its own page.
+      { label: "My day", icon: Sun, to: "/marketing/my-day" },
+      { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
@@ -177,7 +179,9 @@ const WORKSPACE_NAV: Record<Workspace, NavGroup[]> = { sales: NAV, partner: PART
 const PARTNER_ONLY = new Set(["/partner-sourcing"]);
 
 /** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
-export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales"): NavGroup[] {
+export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales", role?: string): NavGroup[] {
+  // Marketing people look at Sales' pipeline, accounts and prospects and nothing else of it (Rakesh, 16 Nov).
+  if (workspace === "sales" && isMarketingRole(role)) return marketingSalesMenu(NAV);
   const groups = workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
   const allowed = (item: NavItem) => (!item.capability || can(item.capability)) && (!item.anyCapability || item.anyCapability.some((capability) => can(capability)));
   return groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);

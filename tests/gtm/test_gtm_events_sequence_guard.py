@@ -104,7 +104,8 @@ async def test_the_preview_follows_the_same_permissions_and_own_accounts_rule_as
     await approve_all(db_session)
     base = f"/api/v2/events/{event}"
     by_name = {i["name"]: i["id"] for i in (await api.get(f"{base}/accounts", headers=ada_token)).json()["items"]}
-    sequence = await live(api, mkt, [CALL])
+    _, admin_token = await who(db_session, "admin", "Sequencer")
+    sequence = await live(api, admin_token, [CALL])  # a sales sequence is made by Sales; marketing only starts it for an event's accounts
     group = {"sequence_id": sequence, "group": "already_prospected"}
     before = await counts(db_session)
     assert (await api.post(f"{base}/sequences/preview", json=group, headers=ada_token)).status_code == 403

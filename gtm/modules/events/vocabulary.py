@@ -21,9 +21,10 @@ PAYABLE_STATUSES = ("pending", "sent", "paid", "failed")
 APPROVAL_MODES = ("sequence", "all")
 COMMENT = "comment"  # a note on an approval: never a yes or a no, never changes its status
 # What a request's history lines are called. "decision" and "comment" also come from event_approval_decisions (phase 1), merged in when the page reads.
-ACTIVITY_KINDS = ("note", "comment", "document", "change", "decision", "ask", "email", "reset")
+ACTIVITY_KINDS = ("note", "comment", "document", "change", "decision", "ask", "email", "reset", "email_reply")
+# approval_email_reply_capture_enabled: capture emailed replies to those emails as notes (off; works only while approval_email_enabled is on too).
 # approval_email_enabled: the one switch for emailing approvers about a request (off). approval_email_cc: user ids copied on those emails (empty).
-SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": []}
+SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False}
 
 
 def rank(status: str) -> int:

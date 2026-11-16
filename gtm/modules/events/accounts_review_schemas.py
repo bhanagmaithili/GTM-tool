@@ -17,6 +17,29 @@ class EventReviewIn(BaseModel):
     comment: str | None = Field(default=None, max_length=2000, description="Why. Required to ignore, re-open or send an event's rows back to review; optional to approve.")
 
 
+class EventReviewGroup(BaseModel):
+    group: Group
+    pending: int = Field(description="Rows of this group waiting for review.")
+    eligible: int = Field(description="Waiting rows tied to a real account with no blocking flag: the ones a bulk approval would add.")
+    flagged: int = Field(description="Waiting rows that need a look one by one (unlinked, loose match, set aside, on hold, partner-only).")
+
+
+class EventBulkIn(BaseModel):
+    group: Group
+    expected_count: int = Field(ge=0, description="How many rows the person saw as ready to approve. A different number now answers 409 with the fresh count and approves nothing.")
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class EventBulkSkipped(BaseModel):
+    row: uuid.UUID
+    reason: str
+
+
+class EventBulkDone(BaseModel):
+    approved: int
+    skipped: list[EventBulkSkipped] = Field(default_factory=list)
+
+
 class EventReviewQueue(BaseModel):
     event_id: uuid.UUID
     state: ReviewState
@@ -25,6 +48,7 @@ class EventReviewQueue(BaseModel):
     ignored: int
     approved: int
     by_group: dict[str, int]
+    groups: list[EventReviewGroup] = Field(default_factory=list, description="For the waiting rows, per group: how many wait, can be approved together and need a look.")
     items: list[EventAccount]
 
 

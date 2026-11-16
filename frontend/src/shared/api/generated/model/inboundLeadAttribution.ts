@@ -4,9 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { Attribution } from './attribution';
+import type { AttributionOutput } from './attributionOutput';
 
 /**
  * Campaign, asset and UTM fields, when the sender gave them.
  */
-export type InboundLeadAttribution = Attribution | null;
+export type InboundLeadAttribution = AttributionOutput | null;
