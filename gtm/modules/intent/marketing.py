@@ -25,7 +25,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from gtm.modules.watchtower.matching import trigger_watch
 from gtm.platform.workspace import ALL_WORKSPACES
 
-MarketingType = Literal["lead_form_filled", "event_attended", "ad_engagement", "newsletter_reply", "high_intent_page_visit"]
+MarketingType = Literal["lead_form_filled", "event_attended", "ad_engagement", "newsletter_reply", "high_intent_page_visit", "post_reply"]
 _ONE_PER_KEY = text("source = 'marketing'")  # written out: a bound value stops matching the partial index
 _contacts = table("contacts", column("id", UUID), column("email", String))
 
@@ -149,6 +149,16 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime) ->
         trigger_watch(watch, MARKETING_TRIGGER, now)
         flagged = True
     return True, bool(watch), flagged
+
+
+async def record_reply(session: AsyncSession, *, reply_id: str, domain: str | None, text: str | None, channel: str | None = None, person: Person | None = None,
+                       url: str | None = None, occurred_at: datetime | None = None, now: datetime, kind: str = "post_reply") -> MarketingResult:
+    """A reply someone logged on a marketing post, newsletter or follow-up becomes one signal (the reply's id keeps it once). The caller commits."""
+    event = MarketingEvent(
+        event_id=f"reply:{reply_id}", type="newsletter_reply" if kind == "newsletter_reply" else "post_reply", occurred_at=occurred_at, company=Company(domain=domain), person=person,
+        source=channel or "other", detail=(text or "")[:500] or None, url=url,
+    )  # fmt: skip
+    return await ingest(session, [event], now)
 
 
 async def ingest(session: AsyncSession, events: list[MarketingEvent], now: datetime) -> MarketingResult:

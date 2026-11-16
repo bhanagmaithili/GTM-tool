@@ -36783,7 +36783,8 @@
               "event_attended",
               "ad_engagement",
               "newsletter_reply",
-              "high_intent_page_visit"
+              "high_intent_page_visit",
+              "post_reply"
             ],
             "title": "Type",
             "type": "string"

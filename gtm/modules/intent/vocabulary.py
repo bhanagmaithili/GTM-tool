@@ -76,9 +76,9 @@ def segment_of_deal(stage: str, group: str | None, entered: date | None, revisit
 # Marketing engagement signals (M3, 15 Nov 2026): what the marketing tools push in, stored as intent signals with source "marketing".
 MARKETING_SOURCE = "marketing"
 MARKETING_TRIGGER = "marketing_engagement"
-MARKETING_TYPES = ("lead_form_filled", "event_attended", "ad_engagement", "newsletter_reply", "high_intent_page_visit")
+MARKETING_TYPES = ("lead_form_filled", "event_attended", "ad_engagement", "newsletter_reply", "high_intent_page_visit", "post_reply")
 MARKETING_STRENGTHS = ("weak", "medium", "strong")
-DEFAULT_STRENGTH = {"lead_form_filled": "strong", "event_attended": "medium", "ad_engagement": "weak", "newsletter_reply": "medium", "high_intent_page_visit": "medium"}
+DEFAULT_STRENGTH = {"lead_form_filled": "strong", "event_attended": "medium", "ad_engagement": "weak", "newsletter_reply": "medium", "high_intent_page_visit": "medium", "post_reply": "medium"}
 STRONG_PAGE_WORDS = ("pricing", "demo", "contact", "book")
 STRONG_EVENT_WORDS = ("demo", "hands-on", "hands on", "workshop")
 MAX_MARKETING_EVENTS = 100

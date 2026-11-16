@@ -60,3 +60,21 @@ async def test_flat_utm_names_win_over_nested(api, db_session):
     assert sent.json()["stored"] == 1
     row = (await api.get(f"{URL}?domain=acme.com", headers=bearer(admin))).json()[0]
     assert row["utm"] == {"utm_source": "linkedin", "utm_medium": "paid", "utm_term": "cpq"} and row["landing_page_url"] == "https://beacon.li/x"
+
+
+async def test_a_logged_reply_becomes_one_signal_and_is_off_with_the_switch(api, db_session):
+    from gtm.modules.intent.marketing import Person, record_reply
+    from gtm.platform.types import utc_now_naive
+
+    now = utc_now_naive()
+    ask = dict(reply_id="r1", domain="acme.com", text="Can we see pricing?", channel="linkedin", person=Person(name="A B"), now=now)
+    assert (await record_reply(db_session, **ask)).disabled is True  # switch off: nothing stored
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    db_session.add(IntentWatchRecord(domain="acme.com", company_name="Acme", segment="warm", sweep_state={}))
+    await db_session.commit()
+    assert (await record_reply(db_session, **ask)).stored == 1
+    assert (await record_reply(db_session, **ask)).duplicates == 1
+    await db_session.commit()
+    rows = (await db_session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "reply:r1"))).all()
+    assert len(rows) == 1 and (rows[0].type, rows[0].source, rows[0].strength) == ("post_reply", "marketing", "medium")
