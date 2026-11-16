@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import links, roles
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content.schemas import ChainState, ChainStep, ChainStepIn
+from gtm.modules.content.schemas import ChainDelegate, ChainDelegateIn, ChainState, ChainStep, ChainStepIn
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -21,7 +21,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-CHAINS_KEY, HOLDERS_KEY, MAX_STEPS = "content_approval_chains", "content_role_holders", 5
+CHAINS_KEY, HOLDERS_KEY, DELEGATE_KEY, MAX_STEPS = "content_approval_chains", "content_role_holders", "content_chain_delegate", 5
 
 
 async def stored(session: AsyncSession) -> dict[str, list[dict]]:
@@ -30,6 +30,34 @@ async def stored(session: AsyncSession) -> dict[str, list[dict]]:
 
 async def holders(session: AsyncSession) -> dict[str, str]:
     return dict(((await load_settings(session)).event_sweeps or {}).get(HOLDERS_KEY) or {})
+
+
+async def delegate(session: AsyncSession) -> dict:
+    return dict(((await load_settings(session)).event_sweeps or {}).get(DELEGATE_KEY) or {})
+
+
+async def delegate_view(session: AsyncSession) -> ChainDelegate:
+    """The stand-in for an approver who is away, as the settings screen shows it. Off until an admin turns it on."""
+    raw = await delegate(session)
+    people = await _people(session, {uuid.UUID(raw[k]) for k in ("from", "to") if raw.get(k)})
+    ref = lambda key: PersonRef(id=people[uuid.UUID(raw[key])].id, name=people[uuid.UUID(raw[key])].name) if raw.get(key) and uuid.UUID(raw[key]) in people else None  # noqa: E731
+    return ChainDelegate(from_person=ref("from"), to_person=ref("to"), kinds=list(raw.get("kinds") or []), away=bool(raw.get("away")))
+
+
+async def save_delegate(session: AsyncSession, change: ChainDelegateIn) -> dict:
+    for who in (change.from_id, change.to_id):
+        if who and await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
+            raise Unprocessable("The stand-in and the person who is away must be active teammates.")
+    if change.away and (change.from_id is None or change.to_id is None or not change.kinds):
+        raise Unprocessable("To switch the stand-in on, pick who is away, who stands in, and the kinds it covers.")
+    return {"from": str(change.from_id) if change.from_id else None, "to": str(change.to_id) if change.to_id else None, "kinds": sorted(set(change.kinds)), "away": change.away}
+
+
+def _stand_in(cfg: dict, kind: str, who: uuid.UUID) -> uuid.UUID:
+    """While the stand-in is on and covers this kind, the approver who is away is replaced by their stand-in. A role step is never swapped."""
+    if cfg.get("away") and kind in (cfg.get("kinds") or []) and cfg.get("from") == str(who) and cfg.get("to"):
+        return uuid.UUID(cfg["to"])
+    return who
 
 
 async def _people(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, UserRecord]:
@@ -92,9 +120,9 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
     if not steps:
         piece.chain, piece.chain_step = None, 0
         return
-    held, chain = await holders(session), []
+    held, away, chain = await holders(session), await delegate(session), []
     for s in steps:
-        who = uuid.UUID(s["approver_id"]) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, holders=held)
+        who = _stand_in(away, piece.kind, uuid.UUID(s["approver_id"])) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, holders=held)
         if who is None:
             if s.get("optional"):
                 continue  # nobody behind an optional role: the step is skipped

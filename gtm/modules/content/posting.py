@@ -13,10 +13,10 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, publish, service
+from gtm.modules.content import chains, publish, service, suggested
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
-from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
+from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted, SuggestedChains, SuggestedChainsIn
 from gtm.modules.marketing_assets import service as assets
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.sourcing.settings import load as load_settings
@@ -38,7 +38,7 @@ async def _settings(session: DbSession) -> ContentApprovalSettings:
     ids = {kind: uuid.UUID(who) for kind, who in (stored.get(APPROVERS_KEY) or {}).items()}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(ids.values())), UserRecord.is_active.is_(True)))).all()} if ids else {}
     return ContentApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people},
-                            chains=await chains.view(session), role_holders=await chains.holders_view(session))  # fmt: skip
+                            chains=await chains.view(session), role_holders=await chains.holders_view(session), delegate=await chains.delegate_view(session))  # fmt: skip
 
 
 async def standing_approver(session: DbSession, kind: str) -> uuid.UUID | None:
@@ -77,6 +77,8 @@ async def put_content_approval_settings(body: ContentApprovalSettingsChange, ses
         stored[chains.CHAINS_KEY] = await chains.save(session, dict(stored.get(chains.CHAINS_KEY) or {}), body.chains)
     if body.role_holders is not None:
         stored[chains.HOLDERS_KEY] = await chains.save_holders(session, dict(stored.get(chains.HOLDERS_KEY) or {}), body.role_holders)
+    if body.delegate is not None:
+        stored[chains.DELEGATE_KEY] = await chains.save_delegate(session, body.delegate)
     row.event_sweeps = stored
     await session.commit()
     return await _settings(session)
@@ -103,6 +105,31 @@ async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, addre
     piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
     session.add(service.Event(piece_id=piece.id, kind="posted", by_id=by_id, body=url, created_at=now))
     piece.updated_at = now
+
+
+async def _seats(body: SuggestedChainsIn) -> dict[str, uuid.UUID]:
+    return {seat: who for seat, who in (("seo", body.seo), ("head", body.head)) if who is not None}
+
+
+@router.post("/settings/suggested-chains/preview", response_model=SuggestedChains)
+async def preview_suggested_chains(body: SuggestedChainsIn, session: DbSession, actor: CurrentActor) -> SuggestedChains:
+    """Admins only: what Suggested chains would do, kind by kind. Writes nothing."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    return SuggestedChains(kinds=await suggested.plan(session, await _seats(body)))
+
+
+@router.post("/settings/suggested-chains/apply", response_model=SuggestedChains)
+async def apply_suggested_chains(body: SuggestedChainsIn, session: DbSession, actor: CurrentActor) -> SuggestedChains:
+    """Admins only: fill in the approval steps for every kind that has none. A kind that already has steps is never changed; a kind whose seat you left empty is skipped and reported."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    row = await load_settings(session)
+    stored = dict(row.event_sweeps or {})
+    stored[chains.CHAINS_KEY], rows = await suggested.apply(session, dict(stored.get(chains.CHAINS_KEY) or {}), await _seats(body))
+    row.event_sweeps = stored
+    await session.commit()
+    return SuggestedChains(kinds=rows)
 
 
 @router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)

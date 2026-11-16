@@ -134,11 +134,26 @@ class MarkPosted(BaseModel):
     asset_id: uuid.UUID | None = Field(None, description="An existing asset to write the URL to; left out, an asset is made from the piece.")
 
 
+class ChainDelegate(BaseModel):
+    from_person: PersonRef | None
+    to_person: PersonRef | None
+    kinds: list[str]
+    away: bool
+
+
+class ChainDelegateIn(BaseModel):
+    from_id: uuid.UUID | None = Field(None, description="The approver who is sometimes away.")
+    to_id: uuid.UUID | None = Field(None, description="The teammate who approves in their place while it is on.")
+    kinds: list[Kind] = Field(default_factory=list, max_length=22, description="Which kinds of piece the stand-in covers.")
+    away: bool = Field(False, description="While on, a piece sent for review goes to the stand-in at every step of those kinds that names the person who is away. Off by default.")
+
+
 class ContentApprovalSettings(BaseModel):
     email_link_approval: bool = Field(description="Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.")
     approvers: dict[str, PersonRef] = Field(description="The standing approver for each kind of piece; the New piece form offers them.")
     chains: dict[str, list[ChainStep]] = Field(description="Kinds with more than one approval step, in order. A kind not listed has one approval, as before.")
     role_holders: dict[str, PersonRef] = Field(description="The person behind the product and named-answerer roles, if an admin named them.")
+    delegate: ChainDelegate = Field(description="The stand-in for an approver who is away, for the kinds an admin chose. Off by default.")
 
 
 class ContentApprovalSettingsChange(BaseModel):
@@ -146,6 +161,28 @@ class ContentApprovalSettingsChange(BaseModel):
     approvers: dict[str, uuid.UUID | None] | None = Field(None, description="Kind -> approver; null clears that kind.")
     chains: dict[str, list[ChainStepIn] | None] | None = Field(None, description="Kind -> approval steps in order (at most 5); null or an empty list clears that kind.")
     role_holders: dict[Literal["product", "client", "named_answerer"], uuid.UUID | None] | None = Field(None, description="Role -> the person behind it; null clears it.")
+    delegate: ChainDelegateIn | None = Field(None, description="Set or switch off the stand-in for an approver who is away.")
+
+
+class SuggestedChainsIn(BaseModel):
+    seo: uuid.UUID | None = Field(None, description="The teammate for the SEO check step.")
+    head: uuid.UUID | None = Field(None, description="The teammate for the head of marketing's approval step.")
+
+
+class SuggestedStep(BaseModel):
+    label: str
+    who: str
+
+
+class SuggestedChain(BaseModel):
+    kind: str
+    state: Literal["create", "skip", "blocked"] = Field(description="create: written on Apply. skip: this kind already has steps and is never overwritten. blocked: a teammate for a seat is not picked yet.")
+    steps: list[SuggestedStep]
+    reason: str | None
+
+
+class SuggestedChains(BaseModel):
+    kinds: list[SuggestedChain]
 
 
 class ApprovalLink(BaseModel):
