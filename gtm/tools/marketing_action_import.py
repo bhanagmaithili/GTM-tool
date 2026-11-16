@@ -28,6 +28,7 @@ import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from functools import partial
 
 from sqlalchemy import select, text
 
@@ -70,12 +71,16 @@ class Row:
         return "\n".join(line for line in lines if line)
 
 
+def _cell(raw: dict, key: str) -> str:
+    return (raw.get(key) or "").strip()
+
+
 def parse(path: str) -> list[Row]:
     """The file's rows, cleaned; a row's own problems (no title, bad date, repeated id) are listed on it and the row is skipped by the plan."""
     rows, seen = [], set()
     with open(path, newline="", encoding="utf-8-sig") as handle:
         for raw in csv.DictReader(handle):
-            get = lambda key: (raw.get(key) or "").strip()  # noqa: E731
+            get = partial(_cell, raw)
             kind = get("type").lower()
             row = Row(get("external_id"), get("program") or None, None if kind == CONVERSION_FIX else (get("channel") or None), get("title"), get("owner_email").lower(), get("owner_name"),
                       get("approver_email").lower(), None, kind, get("done_when") or None, re.findall(r"M-\d+", get("depends_on")),
