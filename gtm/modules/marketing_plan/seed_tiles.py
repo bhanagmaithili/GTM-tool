@@ -29,6 +29,7 @@ METRIC_KEYS = frozenset({
     *(f"beacontrack_mention_rate_{e}" for e in ("chatgpt", "perplexity", "gemini", "claude", "google_ai_overviews", "copilot", "all")), "beacontrack_prompts_tracked", "beacontrack_prompts_mentioned",
     *(f"search_console_{k}" for k in ("clicks", "nonbrand_clicks", "impressions", "ctr", "avg_position", "indexed_pages", "page_errors")),
     *(f"linkedin_company_{k}" for k in ("followers", "impressions", "unique_visitors", "clicks", "reactions", "engagement_rate")),
+    "community_answers_weekly", "community_answers_verified_weekly", "reddit_referral_sessions",  # W1 (A7-2): answered and verified counts are computed by gtm.modules.community_watch.metrics; Reddit referral sessions come from M2's CF-3 sync
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})

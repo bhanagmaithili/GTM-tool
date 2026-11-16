@@ -199,3 +199,20 @@ async def test_a_check_that_fails_or_a_result_for_another_link_never_verifies_th
     await db_session.commit()
     got = (await api.get(f"{CARDS}?status=answered", headers=mine)).json()[0]
     assert got["check_status"] == "not_checked" and "Studio is down" in got["check_label"]
+
+
+async def test_the_community_metric_keys_are_registered_and_the_reader_gives_answered_verified_and_the_synced_referrals(db_session):
+    from gtm.modules.community_watch import metrics
+    from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+    from gtm.modules.marketing_plan.seed_tiles import METRIC_KEYS
+    from gtm.platform.types import utc_now_naive
+
+    assert set(metrics.KEYS) <= METRIC_KEYS
+    now = utc_now_naive()
+    assert [v for v in await metrics.read(db_session, 2) if v.key == metrics.REDDIT_REFERRALS] == []  # the sync has not run: nothing is invented
+    db_session.add(MetricValueRecord(metric_key=metrics.REDDIT_REFERRALS, value=42, as_of=now, source="GA4 (CF-3)"))
+    await db_session.commit()
+    values = await metrics.read(db_session, 2)
+    assert {v.key for v in values} == set(metrics.KEYS)
+    assert [v.value for v in values if v.key == metrics.REDDIT_REFERRALS] == [42.0]
+    assert [v.value for v in values if v.key == metrics.ANSWERED] == [0.0, 0.0]

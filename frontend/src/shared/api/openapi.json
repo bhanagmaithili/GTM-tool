@@ -6617,6 +6617,64 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "AnswerCounts": {
+        "properties": {
+          "weeks": {
+            "description": "Answered cards per week by when they were answered, this week first.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks"
+        ],
+        "title": "AnswerCounts",
+        "type": "object"
+      },
+      "AnswerWeek": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "not_checked": {
+            "description": "Answered, but the check was off or could not run. Never counted as verified.",
+            "title": "Not Checked",
+            "type": "integer"
+          },
+          "unverified": {
+            "title": "Unverified",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Answered, check still to come back.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "answered",
+          "verified",
+          "unverified",
+          "waiting",
+          "not_checked"
+        ],
+        "title": "AnswerWeek",
+        "type": "object"
+      },
       "AnsweredBody": {
         "properties": {
           "answer_url": {
@@ -13881,6 +13939,12 @@
             "title": "Answered",
             "type": "integer"
           },
+          "verified": {
+            "default": 0,
+            "description": "Of those answered, how many the check found live.",
+            "title": "Verified",
+            "type": "integer"
+          },
           "week_start": {
             "format": "date",
             "title": "Week Start",
@@ -17220,6 +17284,30 @@
             "title": "Can Change",
             "type": "boolean"
           },
+          "check_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to show about the answer link: Waiting for check, Verified live, Not verified: why, or Not checked (check is off). Null until answered.",
+            "title": "Check Label"
+          },
+          "check_status": {
+            "default": "not_checked",
+            "description": "Whether the answer link was checked live. Only a check result makes it verified.",
+            "enum": [
+              "not_checked",
+              "waiting",
+              "verified",
+              "unverified"
+            ],
+            "title": "Check Status",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -17504,6 +17592,306 @@
           "question"
         ],
         "title": "CommunityCardCreate",
+        "type": "object"
+      },
+      "CommunityWatchChange": {
+        "description": "Only the fields sent change. An empty value clears an optional one.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "answerer_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer User Id"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "subreddit",
+                  "forum",
+                  "slack",
+                  "linkedin",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "CommunityWatchChange",
+        "type": "object"
+      },
+      "CommunityWatchCreate": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "answerer_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer User Id"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Topics to look for, one per line or comma separated.",
+            "title": "Keywords"
+          },
+          "kind": {
+            "enum": [
+              "subreddit",
+              "forum",
+              "slack",
+              "linkedin",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where the community is (a web link).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "url"
+        ],
+        "title": "CommunityWatchCreate",
+        "type": "object"
+      },
+      "CommunityWatchEntry": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "answerer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person named to answer here; wins over the role."
+          },
+          "answerer_now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who a new card from here goes to today (the person, else whoever holds the role), or null when nobody is named."
+          },
+          "answerer_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_answerer",
+                  "product"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answerer Role"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "kind": {
+            "enum": [
+              "subreddit",
+              "forum",
+              "slack",
+              "linkedin",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "url",
+          "keywords",
+          "answerer_role",
+          "answerer",
+          "answerer_now",
+          "active",
+          "updated_at"
+        ],
+        "title": "CommunityWatchEntry",
+        "type": "object"
+      },
+      "CommunityWatchList": {
+        "properties": {
+          "can_edit": {
+            "description": "Admins and the head of marketing change the list; everyone else in Marketing reads it.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CommunityWatchEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "entries"
+        ],
+        "title": "CommunityWatchList",
         "type": "object"
       },
       "Company": {
@@ -102306,6 +102694,208 @@
           }
         },
         "summary": "Skip Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch": {
+      "get": {
+        "description": "The community watch list, active ones first.",
+        "operationId": "list_watch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Watch",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "operationId": "add_watch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityWatchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Watch",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch/answer-counts": {
+      "get": {
+        "description": "Answered community cards per week, with how many were verified live by the check. This week first.",
+        "operationId": "get_answer_counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerCounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Answer Counts",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-watch/{watch_id}": {
+      "delete": {
+        "description": "Take a community off the list. Cards already made from it stay.",
+        "operationId": "remove_watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Watch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Watch",
+        "tags": [
+          "community"
+        ]
+      },
+      "patch": {
+        "operationId": "change_watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Watch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityWatchChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityWatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Watch",
         "tags": [
           "community"
         ]
