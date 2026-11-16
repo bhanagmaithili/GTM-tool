@@ -1,7 +1,7 @@
 """What's new: every event is listed on the Events page, and the list fits a phone (Rakesh, 16 Nov).
 
-Revision ID: 577
-Revises: 564
+Revision ID: 575
+Revises: 574
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "577"
-down_revision = "564"
+revision = "575"
+down_revision = "574"
 branch_labels = None
 depends_on = None
 
