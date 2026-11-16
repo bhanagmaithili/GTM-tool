@@ -101,10 +101,10 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
     await _asset(api, db_session)
     first = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert (first.pages_read, first.pages_matched) == (
-        2,
+        3,
         1,
-    )  # big-book (both spellings) and no-asset; (not set) is not a page
-    assert [u.page for u in first.unmatched] == ["beacon.li/no-asset"]
+    )  # big-book (both spellings), no-asset and elsewhere (page views only); (not set) is not a page
+    assert [u.page for u in first.unmatched] == ["beacon.li/no-asset", "beacon.li/elsewhere"]
     rows = await _rows(db_session)
     assert (
         rows[("search_console", "clicks")] == 40
@@ -140,8 +140,8 @@ async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(
     again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
     assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
     assert (
-        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 7
-    )  # replaced in place, not added
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 12
+    )  # 7 totals + 3 return-visit numbers + 2 for the campaign; replaced in place, not added
 
 
 async def test_the_calculator_event_the_indexing_check_and_a_refused_inspection(api, db_session):

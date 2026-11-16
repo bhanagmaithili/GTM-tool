@@ -13,7 +13,7 @@ import {
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { GoogleSyncBackfillResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
-import { Button, Card, CardBody, CardHeader, ErrorState, Field, Skeleton, Textarea, toast } from "@/shared/ui";
+import { Button, Card, CardBody, CardHeader, ErrorState, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
 import { problem } from "./forms";
 
 /** One plain line: when the Google sync last ran and how it went. Shows nothing until the sync has been turned on or has run. */

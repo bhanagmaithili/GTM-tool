@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GoogleSyncStatusCalculatorEvent } from './googleSyncStatusCalculatorEvent';
 import type { GoogleSyncStatusLastError } from './googleSyncStatusLastError';
 import type { GoogleSyncStatusLastStatus } from './googleSyncStatusLastStatus';
 import type { GoogleSyncStatusLastSyncedAt } from './googleSyncStatusLastSyncedAt';
@@ -12,6 +13,8 @@ import type { GoogleSyncRunView } from './googleSyncRunView';
 import type { GoogleSyncStatusServiceAccountEmail } from './googleSyncStatusServiceAccountEmail';
 
 export interface GoogleSyncStatus {
+  /** The GA4 event name that counts a finished ROI calculator. Empty: not counted. */
+  calculator_event?: GoogleSyncStatusCalculatorEvent;
   /** False when the CRM has no encryption key, so a key cannot be saved safely. */
   can_save_key: boolean;
   /** The switch. Off by default; while off nothing calls Google. */
