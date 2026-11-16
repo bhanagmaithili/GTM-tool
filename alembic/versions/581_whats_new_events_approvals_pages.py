@@ -1,7 +1,7 @@
 """What's new: the Approvals pages are easier to read (Rakesh, 16 Nov).
 
 Revision ID: 581
-Revises: 569
+Revises: 580
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "581"
-down_revision = "569"
+down_revision = "580"
 branch_labels = None
 depends_on = None
 

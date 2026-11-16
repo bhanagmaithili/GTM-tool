@@ -1,7 +1,7 @@
 """What's new: the Event approvals card in Settings is easier to read and use (Rakesh, 16 Nov).
 
 Revision ID: 582
-Revises: 569
+Revises: 581
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "582"
-down_revision = "569"
+down_revision = "581"
 branch_labels = None
 depends_on = None
 
