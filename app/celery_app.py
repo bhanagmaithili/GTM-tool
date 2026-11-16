@@ -362,6 +362,11 @@ celery_app.conf.update(
             "task": "app.tasks.expansion_sync.sync_expansion",
             "schedule": crontab(hour=5, minute=30),
         },
+        # Marketing expansion check (D42-1, slot marketing.advocacy.expansion): a play card for each anniversary or coming renewal that has just arrived (off until an admin turns the switch on). Daily, 06:00 UTC.
+        "check-expansion": {
+            "task": "app.tasks.expansion_sync.check_expansion",
+            "schedule": crontab(hour=6, minute=0),
+        },
         # Event tasks: hourly at :07, one open task per owned and dated item. Skipped (the first query ends it) while the Event tasks switch is OFF.
         "sweep-event-tasks": {
             "task": "app.tasks.event_task_sweep.sweep_event_tasks",
