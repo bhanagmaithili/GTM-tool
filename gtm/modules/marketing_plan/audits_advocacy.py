@@ -63,7 +63,7 @@ async def reference_pool(session: AsyncSession) -> dict[str, Any]:
             rows.append(_row(name, "stale_contact", account_id, "low", f"The permission was granted by {old[0].granted_by_name or 'someone'} on {old[0].granted_on}, over a year ago.", "check that person still works there and still agrees"))
         if info[account_id].assigned_to_id is None:
             rows.append(_row(name, "missing_owner", account_id, "low", "This customer has no account owner.", "give the account an owner"))
-    return {"findings": rows, "summary": f"{len(ids)} reference customers checked, {len(rows)} findings."}
+    return {"findings": rows, "summary": f"{len(ids)} reference customers checked, {len(rows)} findings.", "complete": len(ids) < CAP}
 
 
 async def expansion_clients(session: AsyncSession) -> list[dict[str, Any]]:

@@ -49,4 +49,4 @@ async def abm_coverage(session: AsyncSession) -> dict[str, Any]:
         for role, label in ROLES.items():
             if role not in roles.get(account.id, set()):
                 rows.append({"title": f"No {role.replace('_', ' ')} on {account.name}", "detail": f"This Tier 1 account has no contact tagged as {label}.", "severity": "low"})
-    return {"findings": rows, "summary": f"{len(accounts)} Tier 1 accounts checked, {len(rows)} findings."}
+    return {"findings": rows, "summary": f"{len(accounts)} Tier 1 accounts checked, {len(rows)} findings.", "complete": len(accounts) < CAP}  # a capped list is not everything: nothing is closed then

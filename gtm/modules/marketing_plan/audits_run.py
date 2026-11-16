@@ -96,6 +96,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
     reason = blocked(audit, await enabled(session))
     if reason:
         raise Unprocessable(reason)
+    await session.execute(select(AuditRecord.id).where(AuditRecord.id == audit.id).with_for_update())  # one start at a time: a beat tick and a Run now cannot both pass the check below
     if await _running(session, audit):
         raise Unprocessable("This audit is already running.")
     run = AuditRunRecord(audit_id=audit.id, status="running", started_by_id=by, started_at=utc_now_naive())
@@ -105,7 +106,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         from gtm.modules.marketing_plan import audits_reports
 
         out = await audits_reports.compute(session, audit)
-        await findings.apply(session, audit, run, out, complete=True)
+        await findings.apply(session, audit, run, out, complete=bool(out.get("complete", True)))
         run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out.get("summary"), out
         await session.commit()
         return run
@@ -130,7 +131,7 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
             return run
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

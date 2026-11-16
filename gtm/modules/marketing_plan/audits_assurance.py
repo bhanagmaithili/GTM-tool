@@ -66,10 +66,12 @@ def failing(runs: list[AuditRunRecord]) -> int:
 
 async def missed(session: AsyncSession, audit: AuditRecord, now: datetime | None = None) -> bool:
     """A timed audit that is on, has an agent (or is a CRM report) and has had no run since its period began plus the grace."""
+    from gtm.modules.marketing_plan import audits_run
+
     now = now or utc_now_naive()
     if audit.schedule not in audits_schedule.TIMED or not audit.enabled or audit.key == "assurance_schedule":
         return False
-    if audit.kind == "studio" and not audit.agent_id:
+    if audits_run.blocked(audit, await audits_run.enabled(session)):  # switched off, blocked or no agent: nothing could run, so it is not late
         return False
     return not await session.scalar(select(AuditRunRecord.id).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= expected_since(audit, now)).limit(1))
 
@@ -95,4 +97,4 @@ async def schedule_findings(session: AsyncSession) -> dict[str, Any]:
         if failing(runs) >= FAILS_IN_A_ROW:
             rows.append({"title": f"Failed {failing(runs)} times in a row: {audit.name}", "detail": f"Last error: {(runs[0].error or 'none given')[:300]}", "severity": "high", "channel": audit.channel,
                          "fingerprint": f"assurance:failing:{audit.key}", "owner_audit": audit.key})  # fmt: skip
-    return {"findings": rows, "summary": f"{len(rows)} audits late or failing."}
+    return {"findings": rows, "summary": f"{len(rows)} audits late or failing.", "complete": True}

@@ -51,13 +51,19 @@ async def due(session: AsyncSession, now: datetime | None = None) -> list[AuditR
 async def _start_all(session: AsyncSession, audits: list[AuditRecord]) -> list[str]:
     started = []
     for audit in audits:
-        key = audit.key
+        key, audit_id = audit.key, audit.id
         try:
             await audits_run.start(session, audit, None)
             started.append(key)
         except Unprocessable as why:  # switched off, no agent id yet, already running: skipped without noise
             await session.rollback()
             logger.info("Audit %s not started: %s", key, why.detail)
+        except Exception as problem:  # noqa: BLE001  one audit that breaks must not stop the others, nor be retried every hour: a failed run row counts as this period's run
+            await session.rollback()
+            logger.exception("Audit %s could not be started", key)
+            now = utc_now_naive()
+            session.add(AuditRunRecord(audit_id=audit_id, status="failed", started_at=now, ended_at=now, error=f"It could not be started ({type(problem).__name__}). The cause is in the server log."))
+            await session.commit()
     return started
 
 

@@ -54,8 +54,8 @@ async def _plan(session, owner):
     await session.commit()
 
 
-def _answer(run_id, findings, summary="done"):
-    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps({"findings": findings, "summary": summary})}}
+def _answer(run_id, findings, summary="done", complete=True):
+    return {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "agent_response": {"result": json.dumps({"findings": findings, "summary": summary, "complete": complete})}}
 
 
 async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
@@ -337,10 +337,22 @@ async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_ass
     await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
     await db_session.commit()
     blocking = await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a", "https://beacon.li/b"])
-    assert [f.asset_ref for f in blocking] == ["https://beacon.li/a"] and blocking[0].screenshot_url == "https://shots/1.png"  # only the high one, about a page asked about
+    assert [f.asset_ref for f in blocking] == ["beacon.li/a"] and blocking[0].screenshot_url == "https://shots/1.png"  # only the high one, about a page asked about
     assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/other"]) == [] and await findings.open_blocking_findings(db_session) == []
+    variants = await findings.open_blocking_findings(db_session, urls=["http://www.Beacon.li/a/?utm_source=x#top"])
+    assert [f.id for f in variants] == [blocking[0].id]  # trailing slash, case, www, http, query and fragment make no difference
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a/"]))["status"] == "blocked"
+    assert (await findings.gate(db_session))["status"] == "unchecked"  # nothing given is not 'assured'
+    assert (await findings.gate(db_session, urls=["https://beacon.li/other"]))["status"] == "unchecked"  # no claims run yet: unknown, not assured
     await api.post(f"{BASE}/findings/{blocking[0].id}/dismiss", headers=ceo)
     assert await findings.open_blocking_findings(db_session, urls=["https://beacon.li/a"]) == []  # dismissed: unblocked
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a"]))["status"] == "unchecked"  # the claims audit has still never run lately
+    from gtm.modules.marketing_plan.audit_models import AuditRunRecord as _Run
+
+    for key in ("claims", "claims_site"):
+        await db_session.execute(text("INSERT INTO mp_audit_run (id, audit_id, status) SELECT gen_random_uuid(), id, 'succeeded' FROM mp_audit WHERE key = :k"), {"k": key})
+    await db_session.commit()
+    assert (await findings.gate(db_session, urls=["https://beacon.li/a"]))["status"] == "assured" and _Run
     report = (await api.get(f"{BASE}/audits/assurance", headers=ceo)).json()
     sanity = next(r for r in report["rows"] if r["key"] == "website_sanity")
     assert sanity["new"] == 2 and sanity["open"] == 1 and sanity["low"] == 1 and sanity["runs_this_week"] == 1
@@ -359,3 +371,60 @@ async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_ass
     db_session.add(AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=now - timedelta(hours=1)))
     await db_session.commit()
     assert await audits_assurance.missed(db_session, audit, now) is False
+
+
+async def test_an_answer_that_does_not_say_it_checked_everything_closes_nothing(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [{"title": "Tag missing", "url": "https://beacon.li/a"}]), headers=TOKEN)
+    await db_session.commit()
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [], complete=False), headers=TOKEN)  # an empty answer from an agent that could not load pages
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM mp_finding"))).scalar() == "open"
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'audit_finding'"))).scalar() == "open"
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    body = _answer(run["id"], [], complete=False)
+    body["agent_response"]["result"] = json.dumps({"findings": [], "summary": "ok", "checked": ["https://Beacon.li/a/"]})  # names the page it did check
+    await api.post(f"{BASE}/audits/callback", json=body, headers=TOKEN)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM mp_finding"))).scalar() == "fixed"
+
+
+async def test_a_late_audit_is_not_late_while_audits_are_off_and_one_broken_audit_does_not_stop_the_others_or_retry_every_hour(api, db_session, studio, monkeypatch):
+    from sqlalchemy import select
+
+    from gtm.modules.marketing_plan import audits_assurance, audits_reports, audits_schedule
+    from gtm.modules.marketing_plan.audit_models import AuditRecord
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
+    await api.patch(f"{BASE}/audits/abm_coverage", json={"schedule": "daily"}, headers=ceo)
+    links = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "links"))
+    assert await audits_assurance.missed(db_session, links) is False  # the audit switch is off: nothing could run
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+
+    async def boom(session, audit):
+        raise RuntimeError("odd data")
+
+    monkeypatch.setattr(audits_reports, "compute", boom)
+    started = await audits_schedule.run_due(db_session)
+    assert "links" in started  # the audit after the broken one still started
+    failed = (await db_session.execute(text("SELECT status, error FROM mp_audit_run r JOIN mp_audit a ON a.id = r.audit_id WHERE a.key = 'abm_coverage'"))).all()
+    assert len(failed) == 1 and failed[0][0] == "failed" and "RuntimeError" in failed[0][1]
+    again = await audits_schedule.run_due(db_session)
+    assert "abm_coverage" not in again and "links" not in again  # a failed run counts for the period: no retry every hour
+
+
+async def test_a_finding_with_nobody_named_goes_to_the_marketing_head_not_to_nobody(api, db_session):
+    from gtm.modules.marketing_plan import findings
+
+    owner, ceo = await _person(db_session, "ceo")
+    head, _ = await _person(db_session, "marketing_head")
+    await db_session.commit()
+    assert await findings._owner(db_session, None, None, None, None) == head
