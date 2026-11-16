@@ -1,0 +1,124 @@
+"""Builds the PlanOverview and the motion pages from the plan rows and the Marketing tasks."""
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_plan import items as items_mod, period as period_mod
+from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
+from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
+from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+
+async def _people(session: AsyncSession) -> dict[uuid.UUID, PersonRef]:
+    rows = (await session.scalars(select(UserRecord))).all()
+    return {u.id: PersonRef(id=u.id, name=u.name) for u in rows}
+
+
+def _counts(items: list[items_mod.Item], start: datetime, end: datetime) -> PlanCounts:
+    done, due, overdue = items_mod.counts(items, start, end)
+    return PlanCounts(done=done, due=due, overdue=overdue)
+
+
+def _tile(t: TileRecord) -> PlanTileRow:
+    value = float(t.value) if t.value is not None else None
+    target = float(t.target) if t.target is not None else None
+    progress = min(1.0, value / target) if value is not None and target else None
+    return PlanTileRow(id=t.id, label=t.label, value=value, target=target, context=t.context, source=t.value_source, as_of=t.value_as_of, progress=progress)
+
+
+def _headline(tiles: list[TileRecord]) -> str | None:
+    first = tiles[0] if tiles else None
+    return f"{first.label}: {first.value:g}" if first is not None and first.value is not None else None
+
+
+def _header(m: MotionRecord, people, tiles: list[TileRecord], counts: PlanCounts) -> PlanMotionHeader:
+    return PlanMotionHeader(
+        key=m.key, letter=m.letter, name=m.name, purpose=m.purpose, goal=m.goal, leads=[people[uuid.UUID(i)] for i in m.lead_user_ids if uuid.UUID(i) in people], lead_note=m.lead_note,
+        verdict=m.verdict, verdict_label=VERDICT_LABELS.get(m.verdict or ""), verdict_reason=m.verdict_reason, verdict_set_by=people.get(m.verdict_set_by_id) if m.verdict_set_by_id else None,
+        verdict_set_at=m.verdict_set_at, counts=counts, headline=_headline(tiles),
+    )
+
+
+def _channel(c: ChannelRecord, m: MotionRecord, people, counts: PlanCounts) -> PlanChannelRow:
+    status = WORKS_IN_STATUS.get(c.works_in or "")
+    return PlanChannelRow(
+        id=c.id, motion_key=m.key, motion_name=m.name, name=c.name, owner=people.get(c.owner_user_id) if c.owner_user_id else None, owner_note=c.owner_note, rhythm=c.rhythm,
+        works_in=c.works_in, works_in_label=WORKS_IN.get(c.works_in or ""), works_in_status=status, works_in_status_label=WORKS_IN_STATUS_LABELS.get(status or ""),
+        approver=people.get(c.approver_user_id) if c.approver_user_id else None, approver_note=c.approver_note, tool=c.tool, measured_by=c.measured_by, state=c.state,
+        state_label=STATE_LABELS.get(c.state, c.state), state_reason=c.state_reason, group=group_of(c.state), result_so_far=c.result_so_far, result_source=c.result_source,
+        result_as_of=c.result_as_of, counts=counts,
+    )
+
+
+def _item(i: items_mod.Item, motion: MotionRecord | None, people) -> PlanItemRow:
+    status = "done" if i.completed else "needs_approval" if i.awaiting_approval else "todo"
+    labels = {"done": "Done", "needs_approval": "Needs approval", "todo": "To do"}
+    return PlanItemRow(
+        id=i.id, title=i.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
+        approver=people.get(i.approver_id) if i.approver_id else None, due_at=i.due_at, status=status, status_label=labels[status], overdue=i.overdue, done_when=i.done_when,
+    )
+
+
+async def _load(session: AsyncSession):
+    motions = (await session.scalars(select(MotionRecord).order_by(MotionRecord.sort_order, MotionRecord.name))).all()
+    channels = (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all()
+    tiles = (await session.scalars(select(TileRecord).order_by(TileRecord.sort_order))).all()
+    return motions, channels, tiles
+
+
+def _by_program(items: list[items_mod.Item], motions: list[MotionRecord]) -> dict[uuid.UUID, list[items_mod.Item]]:
+    by_value = {m.program_value or m.key: m for m in motions}
+    grouped: dict[uuid.UUID, list[items_mod.Item]] = defaultdict(list)
+    for i in items:
+        if i.program in by_value:
+            grouped[by_value[i.program].id].append(i)
+    return grouped
+
+
+async def overview(session: AsyncSession, period: str) -> PlanOverview:
+    now = utc_now_naive()
+    start, end = period_mod.bounds(period, now.date())
+    motions, channels, tiles = await _load(session)
+    people = await _people(session)
+    grouped = _by_program(await items_mod.read(session, now=now), motions)
+    by_id = {m.id: m for m in motions}
+    tiles_of = defaultdict(list)
+    for t in tiles:
+        tiles_of[t.motion_id].append(t)
+    headers = [_header(m, people, tiles_of[m.id], _counts(grouped[m.id], start, end)) for m in motions]
+    rows = [_channel(c, by_id[c.motion_id], people, _counts([i for i in grouped[c.motion_id] if i.channel == c.name], start, end)) for c in channels]
+    everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
+    waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
+    late = [_item(i, m, people) for i, m in everything if i.overdue]
+    late.sort(key=lambda r: r.due_at or now)
+    open_by_owner: dict[uuid.UUID, list[items_mod.Item]] = defaultdict(list)
+    for i, _ in everything:
+        if not i.completed and i.owner_id in people:
+            open_by_owner[i.owner_id].append(i)
+    load = sorted((PlanOwnerLoad(owner=people[o], open=len(v), overdue=sum(1 for i in v if i.overdue)) for o, v in open_by_owner.items()), key=lambda x: (-x.overdue, -x.open, x.owner.name))
+    return PlanOverview(period_label=period_mod.label(period, start, end), motions=headers, needs_approval=waiting, overdue=late, channels=rows, load=load, plan_loaded=bool(motions))
+
+
+async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotionPage | None:
+    now = utc_now_naive()
+    start, end = period_mod.bounds(period, now.date())
+    motions, channels, tiles = await _load(session)
+    motion = next((m for m in motions if m.key == key), None)
+    if motion is None:
+        return None
+    people = await _people(session)
+    mine = _by_program(await items_mod.read(session, now=now), motions)[motion.id]
+    my_tiles = [t for t in tiles if t.motion_id == motion.id]
+    rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
+    item_rows = sorted((_item(i, motion, people) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
+    owners = list({r.owner.id: r.owner for r in item_rows if r.owner}.values())
+    return PlanMotionPage(header=_header(motion, people, my_tiles, _counts(mine, start, end)), period_label=period_mod.label(period, start, end), tiles=[_tile(t) for t in my_tiles],
+                      channels=rows, items=item_rows, owners=owners)

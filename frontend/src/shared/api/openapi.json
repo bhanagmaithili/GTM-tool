@@ -50467,6 +50467,379 @@
         "title": "PlanAeRules",
         "type": "object"
       },
+      "PlanChannelRow": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approver_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Note"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PlanCounts"
+          },
+          "group": {
+            "description": "running, planned or parked: the filter group.",
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "measured_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured By"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Note"
+          },
+          "result_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result As Of"
+          },
+          "result_so_far": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result So Far"
+          },
+          "result_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Source"
+          },
+          "rhythm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhythm"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          },
+          "works_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works In"
+          },
+          "works_in_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works In Label"
+          },
+          "works_in_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "exists, partly or needs_build: whether the place the owner works in exists in the CRM.",
+            "title": "Works In Status"
+          },
+          "works_in_status_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works In Status Label"
+          }
+        },
+        "required": [
+          "id",
+          "motion_key",
+          "motion_name",
+          "name",
+          "owner",
+          "owner_note",
+          "rhythm",
+          "works_in",
+          "works_in_label",
+          "works_in_status",
+          "works_in_status_label",
+          "approver",
+          "approver_note",
+          "tool",
+          "measured_by",
+          "state",
+          "state_label",
+          "state_reason",
+          "group",
+          "result_so_far",
+          "result_source",
+          "result_as_of",
+          "counts"
+        ],
+        "title": "PlanChannelRow",
+        "type": "object"
+      },
+      "PlanCounts": {
+        "properties": {
+          "done": {
+            "default": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "due": {
+            "default": 0,
+            "title": "Due",
+            "type": "integer"
+          },
+          "overdue": {
+            "default": 0,
+            "title": "Overdue",
+            "type": "integer"
+          }
+        },
+        "title": "PlanCounts",
+        "type": "object"
+      },
+      "PlanItemRow": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "conversion": {
+            "default": false,
+            "title": "Conversion",
+            "type": "boolean"
+          },
+          "done_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done When"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motion_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Key"
+          },
+          "motion_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Name"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "todo, needs_approval, blocked or done; overdue is derived (overdue=true), never stored.",
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "motion_key",
+          "motion_name",
+          "channel",
+          "owner",
+          "approver",
+          "due_at",
+          "status",
+          "status_label",
+          "overdue",
+          "done_when"
+        ],
+        "title": "PlanItemRow",
+        "type": "object"
+      },
       "PlanMotion": {
         "properties": {
           "key": {
@@ -50496,6 +50869,287 @@
           "points"
         ],
         "title": "PlanMotion",
+        "type": "object"
+      },
+      "PlanMotionHeader": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PlanCounts"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first Results tile as 'label: value', when it has a value.",
+            "title": "Headline"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "lead_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Note"
+          },
+          "leads": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Leads",
+            "type": "array"
+          },
+          "letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "verdict_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Label"
+          },
+          "verdict_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Reason"
+          },
+          "verdict_set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Set At"
+          },
+          "verdict_set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "letter",
+          "name",
+          "purpose",
+          "goal",
+          "leads",
+          "lead_note",
+          "verdict",
+          "verdict_label",
+          "verdict_reason",
+          "verdict_set_by",
+          "verdict_set_at",
+          "counts",
+          "headline"
+        ],
+        "title": "PlanMotionHeader",
+        "type": "object"
+      },
+      "PlanMotionPage": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/PlanChannelRow"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "header": {
+            "$ref": "#/components/schemas/PlanMotionHeader"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTileRow"
+            },
+            "title": "Tiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "header",
+          "period_label",
+          "tiles",
+          "channels",
+          "items",
+          "owners"
+        ],
+        "title": "PlanMotionPage",
+        "type": "object"
+      },
+      "PlanOverview": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/PlanChannelRow"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "load": {
+            "items": {
+              "$ref": "#/components/schemas/PlanOwnerLoad"
+            },
+            "title": "Load",
+            "type": "array"
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMotionHeader"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "needs_approval": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemRow"
+            },
+            "title": "Needs Approval",
+            "type": "array"
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemRow"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "plan_loaded": {
+            "description": "False until an admin has loaded the plan; the page then says so.",
+            "title": "Plan Loaded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "period_label",
+          "motions",
+          "needs_approval",
+          "overdue",
+          "channels",
+          "load",
+          "plan_loaded"
+        ],
+        "title": "PlanOverview",
+        "type": "object"
+      },
+      "PlanOwnerLoad": {
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "owner",
+          "open",
+          "overdue"
+        ],
+        "title": "PlanOwnerLoad",
         "type": "object"
       },
       "PlanPerson": {
@@ -50999,6 +51653,99 @@
           }
         },
         "title": "PlanSettings",
+        "type": "object"
+      },
+      "PlanTileRow": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value as a share of target, 0 to 1; null without a target or a value.",
+            "title": "Progress"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "value",
+          "target",
+          "context",
+          "source",
+          "as_of",
+          "progress"
+        ],
+        "title": "PlanTileRow",
         "type": "object"
       },
       "PlanUpdate": {
@@ -101496,6 +102243,115 @@
         "summary": "Get Marketing Attribution",
         "tags": [
           "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/motions/{key}": {
+      "get": {
+        "description": "One motion: its header, results tiles, channels and action items.",
+        "operationId": "control_motion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "enum": [
+                "week",
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMotionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Motion",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/overview": {
+      "get": {
+        "description": "Where each motion stands, what needs approval or is overdue, every channel and the load by owner.",
+        "operationId": "control_overview",
+        "parameters": [
+          {
+            "description": "The period the counts follow.",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "description": "The period the counts follow.",
+              "enum": [
+                "week",
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Overview",
+        "tags": [
+          "marketing control panel"
         ]
       }
     },

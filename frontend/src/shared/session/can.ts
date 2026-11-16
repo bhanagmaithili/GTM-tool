@@ -4,6 +4,8 @@ const LEADERS_ONLY: Record<string, string[]> = { view_sales_review: ["ceo", "sup
 /** Whether this person may do something: admins can do everything, except what is kept for the leaders. */
 export function meCan(me: { role: string; is_admin: boolean; capabilities: string[] } | null | undefined, capability: string): boolean {
   if (!me) return false;
+  // The marketing plan: the CEO and superadmin, and others only when given it by name. Other admin roles do not carry it. Matches gtm/platform/identity.py.
+  if (capability === "marketing_admin") return ["ceo", "superadmin"].includes(me.role) || (!me.is_admin && me.capabilities.includes(capability));
   const only = LEADERS_ONLY[capability];
   if (only) return only.includes(me.role);
   return me.is_admin || me.capabilities.includes(capability);
