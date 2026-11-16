@@ -1,0 +1,118 @@
+"""The Control panel's audits: list, run one or all, read and dismiss findings. Marketing admins only; every run is behind an OFF switch and nothing is sent."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter
+from sqlalchemy import func, select
+
+from gtm.modules.marketing_plan import audits_run, findings
+from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord, FindingRecord
+from gtm.modules.marketing_plan.audits_callback import router as callback_router
+from gtm.modules.marketing_plan.audits_schemas import AuditEdit, AuditList, AuditRow, AuditRunView, AuditSwitch, FindingRow, RunAllItem, RunAllResult
+from gtm.modules.marketing_plan.models import MotionRecord
+from gtm.platform.db import DbSession
+from gtm.platform.errors import NotFound
+
+router = APIRouter()
+router.include_router(callback_router)
+
+
+async def _audit(session: DbSession, key: str) -> AuditRecord:
+    audit = await session.scalar(select(AuditRecord).where(AuditRecord.key == key))
+    if audit is None:
+        raise NotFound("That audit isn't in the plan.")
+    return audit
+
+
+def _run_view(run: AuditRunRecord) -> AuditRunView:
+    return AuditRunView(id=run.id, status=run.status, started_at=run.started_at, ended_at=run.ended_at, summary=run.summary, error=run.error, found=run.found, new_found=run.new_found, fixed=run.fixed)  # type: ignore[arg-type]
+
+
+async def _list(session: DbSession) -> AuditList:
+    await audits_run.expire(session)
+    on = await audits_run.enabled(session)
+    motions = {m.id: m for m in await session.scalars(select(MotionRecord))}
+    open_by = dict((await session.execute(select(FindingRecord.audit_id, func.count()).where(FindingRecord.status == "open").group_by(FindingRecord.audit_id))).all())
+    flagged_by = dict((await session.execute(select(FindingRecord.audit_id, func.count()).where(FindingRecord.status == "fixed", FindingRecord.flagged.is_(True)).group_by(FindingRecord.audit_id))).all())
+    last: dict[uuid.UUID, AuditRunRecord] = {}
+    for run in await session.scalars(select(AuditRunRecord).order_by(AuditRunRecord.started_at.asc())):
+        last[run.audit_id] = run
+    rows = []
+    for a in await session.scalars(select(AuditRecord).order_by(AuditRecord.sort_order, AuditRecord.name)):
+        why = audits_run.blocked(a, on)
+        motion = motions.get(a.motion_id) if a.motion_id else None
+        rows.append(AuditRow(key=a.key, name=a.name, kind=a.kind, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, mode=a.mode, agent_id=a.agent_id,  # type: ignore[arg-type]
+                             can_run=why is None, blocked_reason=why, open_findings=open_by.get(a.id, 0), flagged=flagged_by.get(a.id, 0), last_run=_run_view(last[a.id]) if a.id in last else None))  # fmt: skip
+    return AuditList(enabled=on, audits=rows)
+
+
+@router.get("/audits", response_model=AuditList)
+async def list_audits(session: DbSession, actor: MarketingAdmin) -> AuditList:
+    """Every audit with whether it can run now (and why not), its open findings and its last run. A run Studio never answered is marked Failed after 30 minutes."""
+    result = await _list(session)
+    await session.commit()
+    return result
+
+
+@router.post("/audits/load", response_model=AuditList)
+async def load_audits(session: DbSession, actor: MarketingAdmin) -> AuditList:
+    """Add the audits the CRM knows (seven Studio agents, two CRM reports) that are not in the list yet. Never changes one already there."""
+    await audits_run.load_known(session)
+    await session.commit()
+    return await _list(session)
+
+
+@router.put("/audits/switch", response_model=AuditSwitch)
+async def set_audit_switch(body: AuditSwitch, session: DbSession, actor: MarketingAdmin) -> AuditSwitch:
+    """Turn audit runs on or off. They ship off: every Studio run costs money."""
+    await audits_run.set_enabled(session, body.enabled)
+    await session.commit()
+    return AuditSwitch(enabled=body.enabled)
+
+
+@router.post("/audits/run-all", response_model=RunAllResult)
+async def run_all_audits(session: DbSession, actor: MarketingAdmin) -> RunAllResult:
+    """Run every audit that can run; the rest are listed with the reason they were skipped."""
+    items = [RunAllItem(**row) for row in await audits_run.run_all(session, actor.user_id)]
+    started = sum(1 for i in items if i.started)
+    return RunAllResult(items=items, started=started, skipped=len(items) - started)
+
+
+@router.patch("/audits/{key}", response_model=AuditRow)
+async def edit_audit(key: str, body: AuditEdit, session: DbSession, actor: MarketingAdmin) -> AuditRow:
+    """Set the Studio agent id (and mode) an audit runs with."""
+    audit = await _audit(session, key)
+    sent = body.model_dump(exclude_unset=True)
+    if "agent_id" in sent:
+        audit.agent_id = (sent["agent_id"] or "").strip() or None
+    if "mode" in sent:
+        audit.mode = (sent["mode"] or "").strip() or None
+    await session.commit()
+    return next(r for r in (await _list(session)).audits if r.key == key)
+
+
+@router.post("/audits/{key}/run", response_model=AuditRunView, status_code=202)
+async def run_audit(key: str, session: DbSession, actor: MarketingAdmin) -> AuditRunView:
+    """Start one audit. A Studio audit answers later on the callback; a CRM report finishes here."""
+    run = await audits_run.start(session, await _audit(session, key), actor.user_id)
+    return _run_view(run)
+
+
+@router.get("/audits/{key}/findings", response_model=list[FindingRow])
+async def audit_findings(key: str, session: DbSession, actor: MarketingAdmin) -> list[FindingRow]:
+    audit = await _audit(session, key)
+    rows = (await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id).order_by(FindingRecord.status.asc(), FindingRecord.last_seen_at.desc()))).all()
+    return [FindingRow(id=f.id, title=f.title, detail=f.detail, channel=f.channel, severity=f.severity, status=f.status, flagged=f.flagged, task_id=f.task_id,  # type: ignore[arg-type]
+                       first_seen_at=f.first_seen_at, last_seen_at=f.last_seen_at) for f in rows]  # fmt: skip
+
+
+@router.post("/findings/{finding_id}/dismiss", status_code=204)
+async def dismiss_finding(finding_id: uuid.UUID, session: DbSession, actor: MarketingAdmin) -> None:
+    """Dismiss a finding. It is not raised again unless its detail changes."""
+    finding = await session.get(FindingRecord, finding_id)
+    if finding is None:
+        raise NotFound("That finding isn't there.")
+    await findings.dismiss(session, finding, actor.user_id)
+    await session.commit()
