@@ -11,6 +11,8 @@ import { formatDay, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, DataTable, Dialog, ErrorState, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { meCan } from "@/shared/session/can";
+import { EventApprovalsCard } from "./EventApprovalsCard";
 import { EventDialog } from "./EventDialog";
 import { EventParticipants } from "./EventParticipants";
 import { OwnerRouting } from "./OwnerRouting";
@@ -29,7 +31,7 @@ function LastSweep({ event }: { event: EventRow }) {
 }
 
 /** The events we watch: who's going, what's been found, and the matches a person needs to look at. */
-export function EventsSection({ canEdit }: SectionProps) {
+export function EventsSection({ canEdit, me }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useListCrmEvents({ query: { refetchInterval: 30_000 } });
   const [open, setOpen] = useState<string | null>(null);
@@ -136,6 +138,8 @@ export function EventsSection({ canEdit }: SectionProps) {
         <OwnerRouting editable={editable} />
         {!view.slot_ready ? <p className="px-4 py-2.5 text-sm text-fg-muted">The events.participation slot is off or has no webhook, so nothing can be swept. Set it in Agents & Workflows.</p> : !view.connected ? <p className="px-4 py-2.5 text-sm text-fg-muted">Agent Studio isn't connected, so sweeps will fail until its credentials are set.</p> : null}
       </SettingsCard>
+      {/* Only people who set events up (admins) see the approval settings; Marketing and the rest never do. */}
+      {editable && meCan(me, "manage_sourcing") ? <EventApprovalsCard /> : null}
       <div className="min-w-0 overflow-hidden rounded-lg border border-line">
         <DataTable<EventRow>
           columns={columns}

@@ -6,6 +6,8 @@ import type { MeRead } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { EventsSection } from "./EventsSection";
 
+vi.mock("./EventApprovalsCard", () => ({ EventApprovalsCard: () => <p>Event approvals card</p> }));
+
 const api = vi.hoisted(() => ({
   view: null as unknown, people: [] as unknown[], sweep: vi.fn(async () => ({ run_id: "r" })), create: vi.fn(), remove: vi.fn(async () => undefined), confirm: vi.fn(async () => undefined), reject: vi.fn(async () => undefined), save: vi.fn(),
 }));
@@ -31,11 +33,14 @@ const row = (fields: object = {}) => ({ id: "e1", name: "TSIA World", website: "
 const overview = (fields: object = {}) => ({ can_edit: true, weekly_enabled: false, schedule_allowed: true, slot_ready: true, connected: true, items: [row()], ...fields });
 const participant = (fields: object = {}) => ({ id: "p1", company_id: "c1", company_name: "Clio", domain: "clio.com", deal_id: null, edition_year: 2026, role: "sponsor", event_date: null, source_url: "https://tsia.example/s", matched_on: "name", matched_text: "CLIO", confirmed: false, segment: "hot", owner: { id: "o1", name: "Olu" }, contacts: [{ name: "Jane Doe", title: "VP Services" }], ...fields });
 
-function show(canEdit = true) {
+const adminMe = { role: "admin", is_admin: true, capabilities: [] } as unknown as MeRead;
+const marketingMe = { role: "marketing", is_admin: false, capabilities: ["manage_events"] } as unknown as MeRead;
+
+function show(canEdit = true, me: MeRead = adminMe) {
   render(
     <MemoryRouter>
       <TooltipProvider>
-        <EventsSection canEdit={canEdit} me={{} as MeRead} />
+        <EventsSection canEdit={canEdit} me={me} />
       </TooltipProvider>
     </MemoryRouter>,
   );
@@ -50,6 +55,21 @@ describe("Settings: Events", () => {
     api.remove.mockClear();
     api.confirm.mockClear();
     api.reject.mockClear();
+  });
+
+  it("shows the Event approvals card to an admin and not to Marketing or a reader", () => {
+    show(true, adminMe);
+    expect(screen.getByText("Event approvals card")).toBeTruthy();
+  });
+
+  it("hides the Event approvals card from Marketing and from a read-only viewer", () => {
+    show(true, marketingMe);
+    expect(screen.queryByText("Event approvals card")).toBeNull();
+  });
+
+  it("hides the Event approvals card when the section is read only", () => {
+    show(false, adminMe);
+    expect(screen.queryByText("Event approvals card")).toBeNull();
   });
 
   it("lists each event with who's going and what's been found", () => {

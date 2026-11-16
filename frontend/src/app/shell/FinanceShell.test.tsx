@@ -16,6 +16,7 @@ const open = (path: string) =>
         <Route path="/" element={<FinanceShell />}>
           <Route path="approvals" element={<p>Approvals page</p>} />
           <Route path="approvals/:id" element={<p>One request</p>} />
+          <Route path="events/spend" element={<p>Spend page</p>} />
           <Route path="*" element={<p>Some other page</p>} />
         </Route>
       </Routes>
@@ -23,14 +24,22 @@ const open = (path: string) =>
   );
 
 describe("the Finance frame", () => {
-  it("shows Approvals as the only menu item", () => {
+  it("shows Approvals and Event spend as the only menu items", () => {
     open("/approvals");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(nav.querySelectorAll("a")).toHaveLength(1);
+    expect(nav.querySelectorAll("a")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Event spend" })).toHaveAttribute("href", "/events/spend");
     expect(screen.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", "/approvals");
     expect(screen.getByText("Approvals page")).toBeInTheDocument();
     expect(screen.queryByText("Settings")).toBeNull();
     expect(screen.queryByText("Search")).toBeNull();
+  });
+
+  it("keeps the Event spend page inside the frame and marks it as the current item", () => {
+    open("/events/spend");
+    expect(screen.getByText("Spend page")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Event spend" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Approvals" })).not.toHaveAttribute("aria-current");
   });
 
   it("keeps a single request inside the frame, where an email's link opens", () => {
@@ -39,7 +48,7 @@ describe("the Finance frame", () => {
     expect(screen.getByRole("link", { name: "Approvals" })).toBeInTheDocument();
   });
 
-  it.each(["/approvals/abc/def", "/approvals-x", "/events/approvals/abc"])("still sends %s to /approvals", (path) => {
+  it.each(["/approvals/abc/def", "/approvals-x", "/events/approvals/abc", "/events/spend/x", "/events/abc"])("still sends %s to /approvals", (path) => {
     open(path);
     expect(screen.getByText("Approvals page")).toBeInTheDocument();
   });

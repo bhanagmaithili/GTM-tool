@@ -1,0 +1,48 @@
+{
+  "id": "events-spend-view",
+  "title": "The Event spend page",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-spend-view"
+  ],
+  "release": "v5.41-evspend",
+  "version": "v5.41-evspend",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/spend"
+  ],
+  "summary": "The Event spend page shows each event's expected cost, the logistics costs entered and its approval requests, with a total per currency. Amounts are never converted, only approved requests count as approved spend, and nothing is paid or sent from it.",
+  "learned": [
+    "Finding the Event spend page",
+    "Reading amounts in their own currency",
+    "Telling approved from pending approval"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "nav-events-spend",
+      "text": "Open Event spend in the menu, right under Approvals.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "route": "/events/spend",
+      "target": "event-spend-table",
+      "text": "Each event shows what it is expected to cost, the logistics costs entered so far (travel, booth, goodies, shipping, other), the approval requests that were approved, and the ones still pending approval. The filters above narrow it by year and stage.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-spend-totals",
+      "text": "The totals row has one line per currency. Pounds and dollars are never converted or added together. Only approved requests count as approved spend, and nothing here is paid or sent. Admins can also set the approval email switch (off) under Settings, Events.",
+      "action": "next"
+    }
+  ]
+}

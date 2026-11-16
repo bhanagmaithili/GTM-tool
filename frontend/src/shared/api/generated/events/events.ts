@@ -46,6 +46,8 @@ import type {
   EventCreate,
   EventDetail,
   EventSettingsChange,
+  EventSpend,
+  EventSpendParams,
   EventStatusSummary,
   EventsOverview,
   FinanceApproval,
@@ -1731,6 +1733,114 @@ export const useSaveEventSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Per event and per category, with one total per currency. No conversion; only approved requests count as approved spend; no payments.
+ * @summary Event Spend
+ */
+export const getEventSpendUrl = (params?: EventSpendParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/spend?${stringifiedParams}` : `/api/v2/events/spend`
+}
+
+export const eventSpend = async (params?: EventSpendParams, options?: RequestInit): Promise<EventSpend> => {
+  
+  return apiFetch<EventSpend>(getEventSpendUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getEventSpendQueryKey = (params?: EventSpendParams,) => {
+    return [
+    `/api/v2/events/spend`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getEventSpendQueryOptions = <TData = Awaited<ReturnType<typeof eventSpend>>, TError = HTTPValidationError>(params?: EventSpendParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEventSpendQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof eventSpend>>> = ({ signal }) => eventSpend(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EventSpendQueryResult = NonNullable<Awaited<ReturnType<typeof eventSpend>>>
+export type EventSpendQueryError = HTTPValidationError
+
+
+export function useEventSpend<TData = Awaited<ReturnType<typeof eventSpend>>, TError = HTTPValidationError>(
+ params: undefined |  EventSpendParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventSpend>>,
+          TError,
+          Awaited<ReturnType<typeof eventSpend>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventSpend<TData = Awaited<ReturnType<typeof eventSpend>>, TError = HTTPValidationError>(
+ params?: EventSpendParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof eventSpend>>,
+          TError,
+          Awaited<ReturnType<typeof eventSpend>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useEventSpend<TData = Awaited<ReturnType<typeof eventSpend>>, TError = HTTPValidationError>(
+ params?: EventSpendParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Event Spend
+ */
+
+export function useEventSpend<TData = Awaited<ReturnType<typeof eventSpend>>, TError = HTTPValidationError>(
+ params?: EventSpendParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof eventSpend>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEventSpendQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Delete Crm Event
  */
 export const getDeleteCrmEventUrl = (eventId: string,) => {
