@@ -106,12 +106,14 @@ describe("shell navigation", () => {
 describe("the Marketing menu", () => {
   it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
     const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing", "/marketing/inbound", "/events", "/approvals", "/events/spend", "/training"]);
-    expect(isActive(items[0], "/marketing/tasks")).toBe(true);
-    expect(isActive(items[1], "/marketing")).toBe(true);
-    expect(isActive(items[1], "/marketing/inbound")).toBe(false);
-    expect(isActive(items[2], "/marketing/inbound")).toBe(true);
-    expect(isActive(items[3], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
+    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing/tasks", "/marketing", "/marketing/inbound", "/events", "/approvals", "/events/spend", "/training"]);
+    expect(isActive(items[0], "/marketing/my-day")).toBe(true);
+    expect(isActive(items[0], "/marketing/tasks")).toBe(false); // Tasks has its own entry now, so each lights only itself
+    expect(isActive(items[1], "/marketing/tasks")).toBe(true);
+    expect(isActive(items[2], "/marketing")).toBe(true);
+    expect(isActive(items[2], "/marketing/inbound")).toBe(false);
+    expect(isActive(items[3], "/marketing/inbound")).toBe(true);
+    expect(isActive(items[4], "/events/12000000-0000-4000-8000-000000000301")).toBe(true);
   });
 });
 

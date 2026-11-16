@@ -29,6 +29,12 @@ export function ProspectRedirect() {
   return <Navigate to={`/prospects/${id}`} replace />;
 }
 
+/** /marketing/events/<id>: that event's page, which is shared with every workspace. */
+export function EventRedirect() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/events/${id}`} replace />;
+}
+
 /** /meetings/manage and /pre-meeting-assistance: the meetings list (keeping the quick-create "New meeting"). */
 export function MeetingsRedirect() {
   const params = new URLSearchParams(useLocation().search);
