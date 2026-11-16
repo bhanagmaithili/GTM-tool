@@ -1,0 +1,31 @@
+{
+  "id": "marketing-community",
+  "title": "Community cards",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.44-mktcommun",
+  "version": "v5.44-mktcommun",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/community"
+  ],
+  "summary": "Add a question from a community, answer it, mark it answered.",
+  "learned": [
+    "Where community cards live and how to mark one answered"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-community",
+      "text": "Community is in the Marketing menu. Add a question you spotted on Reddit, Slack, LinkedIn or a forum, with its link, and name who answers it. They get a task. When they have replied, Mark as answered with the link to the reply. The page counts what was answered each week. Nothing is posted from the CRM.",
+      "action": "next"
+    }
+  ]
+}

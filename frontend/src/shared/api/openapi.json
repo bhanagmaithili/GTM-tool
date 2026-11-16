@@ -6310,6 +6310,22 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "AnsweredBody": {
+        "properties": {
+          "answer_url": {
+            "description": "The link to your reply (required).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Answer Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_url"
+        ],
+        "title": "AnsweredBody",
+        "type": "object"
+      },
       "Applied": {
         "properties": {
           "added": {
@@ -12505,6 +12521,71 @@
         "title": "Card",
         "type": "object"
       },
+      "CardAccount": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CardAccount",
+        "type": "object"
+      },
+      "CardSummary": {
+        "properties": {
+          "answered_this_week": {
+            "title": "Answered This Week",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "weeks": {
+            "description": "Answered per week, this week first, last 8 weeks.",
+            "items": {
+              "$ref": "#/components/schemas/CardWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "open",
+          "answered_this_week",
+          "weeks"
+        ],
+        "title": "CardSummary",
+        "type": "object"
+      },
+      "CardWeek": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "answered"
+        ],
+        "title": "CardWeek",
+        "type": "object"
+      },
       "CatchUp": {
         "description": "Work overdue by more than a week: kept out of today's list so it doesn't bury it, but not dropped.",
         "properties": {
@@ -14043,6 +14124,353 @@
           "people"
         ],
         "title": "CommitteeRole",
+        "type": "object"
+      },
+      "CommunityCard": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Url"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "can_change": {
+            "description": "You are its owner (or an admin) and it is still new.",
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "enum": [
+              "reddit",
+              "slack",
+              "linkedin",
+              "forum",
+              "other"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "answered",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "thread_url": {
+            "title": "Thread Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "thread_url",
+          "asked_by_name",
+          "question",
+          "suggested_reply",
+          "owner",
+          "account",
+          "status",
+          "answer_url",
+          "answered_at",
+          "answered_by",
+          "skip_reason",
+          "task_id",
+          "created_at",
+          "can_change"
+        ],
+        "title": "CommunityCard",
+        "type": "object"
+      },
+      "CommunityCardChange": {
+        "description": "Only the fields sent change, and only while the card is new. An empty value clears an optional one.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reddit",
+                  "slack",
+                  "linkedin",
+                  "forum",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "thread_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Url"
+          }
+        },
+        "title": "CommunityCardChange",
+        "type": "object"
+      },
+      "CommunityCardCreate": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An account it is about, if any (read only).",
+            "title": "Account Id"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who answers it; you, when left out.",
+            "title": "Owner Id"
+          },
+          "platform": {
+            "enum": [
+              "reddit",
+              "slack",
+              "linkedin",
+              "forum",
+              "other"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "suggested_reply": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Reply"
+          },
+          "thread_url": {
+            "description": "Where the thread is (a web link).",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Thread Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "thread_url",
+          "question"
+        ],
+        "title": "CommunityCardCreate",
         "type": "object"
       },
       "Company": {
@@ -65624,6 +66052,24 @@
         "title": "SimulationStatus",
         "type": "object"
       },
+      "SkipBody": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "SkipBody",
+        "type": "object"
+      },
       "Skipped": {
         "properties": {
           "company": {
@@ -85222,6 +85668,346 @@
         "summary": "Get Campaign Timeline Summaries",
         "tags": [
           "timeline"
+        ]
+      }
+    },
+    "/api/v2/community-cards": {
+      "get": {
+        "description": "Cards, open ones first then newest. 'mine' keeps only the ones you answer.",
+        "operationId": "list_community_cards",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "answered",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "reddit",
+                    "slack",
+                    "linkedin",
+                    "forum",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Platform"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CommunityCard"
+                  },
+                  "title": "Response List Community Cards",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Community Cards",
+        "tags": [
+          "community"
+        ]
+      },
+      "post": {
+        "description": "Add a thread to answer. The owner gets a Marketing task for it. Nothing is posted.",
+        "operationId": "create_community_card",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityCardCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/summary": {
+      "get": {
+        "description": "Open cards and how many were answered each week (this week first).",
+        "operationId": "get_community_summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 26,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Community Summary",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}": {
+      "patch": {
+        "description": "Change a new card: its owner or an admin. A closed card (answered or skipped) is final.",
+        "operationId": "change_community_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityCardChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Community Card",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}/answered": {
+      "post": {
+        "description": "Mark as answered: the link to your reply is required. Closes the owner's task. Its owner or an admin.",
+        "operationId": "mark_card_answered",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnsweredBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Card Answered",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v2/community-cards/{card_id}/skip": {
+      "post": {
+        "description": "Not worth answering: closes the card and its task, with an optional reason. Its owner or an admin.",
+        "operationId": "skip_community_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Community Card",
+        "tags": [
+          "community"
         ]
       }
     },
