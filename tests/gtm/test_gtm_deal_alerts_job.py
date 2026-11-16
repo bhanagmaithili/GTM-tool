@@ -82,7 +82,7 @@ async def test_live_it_posts_once_a_day_tags_the_owner_and_john_only_past_the_li
     assert len(rows) == 1
     body = rows[0].body
     assert "Ada Seller" in body and "<users/" not in body   # the AE owns it: named in plain words, as Settings has no numeric Chat ID for them (an email is not a mention)
-    assert "John Head" in body and "past the limit" in body   # 40 days quiet is past the 14-day limit
+    assert "John" in body and "<users/" not in body and "past the limit" in body  # tagged by his first name, in plain words   # 40 days quiet is past the 14-day limit
     assert await _email(db_session, scene["rakesh"]) not in body and "Rakesh" not in body
     assert "Sam Starter" not in body   # the SDR owns nothing in Demo Done
 
