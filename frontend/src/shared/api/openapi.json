@@ -17900,6 +17900,88 @@
         "title": "DeletedProspect",
         "type": "object"
       },
+      "DeliverableRow": {
+        "properties": {
+          "bucket": {
+            "enum": [
+              "overdue",
+              "due_today",
+              "next_14_days"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "The event page is /events/<event_id>.",
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "kind": {
+            "description": "A task already made for the person, or a checklist item they own that has no task (yet).",
+            "enum": [
+              "task",
+              "item"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "description": "What is due, without the event's name.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "due",
+          "bucket",
+          "event_id",
+          "event_name"
+        ],
+        "title": "DeliverableRow",
+        "type": "object"
+      },
       "Deliveries": {
         "properties": {
           "can_choose_rep": {
@@ -43352,6 +43434,53 @@
           "overdue"
         ],
         "title": "MyDecision",
+        "type": "object"
+      },
+      "MyDeliverables": {
+        "properties": {
+          "due_today": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeliverableRow"
+            },
+            "title": "Due Today",
+            "type": "array"
+          },
+          "next_14_days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeliverableRow"
+            },
+            "title": "Next 14 Days",
+            "type": "array"
+          },
+          "overdue": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeliverableRow"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "sales",
+              "marketing"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "today"
+        ],
+        "title": "MyDeliverables",
         "type": "object"
       },
       "MyMailboxes": {
@@ -89902,6 +90031,81 @@
           }
         },
         "summary": "Set Member Function",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/my-deliverables": {
+      "get": {
+        "description": "Open event tasks and open checklist items owned by the caller with a due date: overdue, due today, and the next 14 days. Read only.",
+        "operationId": "my_event_deliverables",
+        "parameters": [
+          {
+            "description": "The caller's own date (the browser's day); the server's UTC date when omitted.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's own date (the browser's day); the server's UTC date when omitted.",
+              "title": "Today"
+            }
+          },
+          {
+            "description": "Which workspace's list; the caller's own when omitted.",
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "sales"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which workspace's list; the caller's own when omitted.",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDeliverables"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Event Deliverables",
         "tags": [
           "events"
         ]

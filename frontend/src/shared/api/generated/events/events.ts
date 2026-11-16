@@ -60,6 +60,8 @@ import type {
   ListAllEventApprovalsParams,
   ListEventDocumentsParams,
   MemberFunction,
+  MyDeliverables,
+  MyEventDeliverablesParams,
   Participant,
   PayableView,
   StatusMove,
@@ -1597,6 +1599,114 @@ export const useSetMemberFunction = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Open event tasks and open checklist items owned by the caller with a due date: overdue, due today, and the next 14 days. Read only.
+ * @summary My Event Deliverables
+ */
+export const getMyEventDeliverablesUrl = (params?: MyEventDeliverablesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/events/my-deliverables?${stringifiedParams}` : `/api/v2/events/my-deliverables`
+}
+
+export const myEventDeliverables = async (params?: MyEventDeliverablesParams, options?: RequestInit): Promise<MyDeliverables> => {
+  
+  return apiFetch<MyDeliverables>(getMyEventDeliverablesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMyEventDeliverablesQueryKey = (params?: MyEventDeliverablesParams,) => {
+    return [
+    `/api/v2/events/my-deliverables`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getMyEventDeliverablesQueryOptions = <TData = Awaited<ReturnType<typeof myEventDeliverables>>, TError = HTTPValidationError>(params?: MyEventDeliverablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMyEventDeliverablesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof myEventDeliverables>>> = ({ signal }) => myEventDeliverables(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MyEventDeliverablesQueryResult = NonNullable<Awaited<ReturnType<typeof myEventDeliverables>>>
+export type MyEventDeliverablesQueryError = HTTPValidationError
+
+
+export function useMyEventDeliverables<TData = Awaited<ReturnType<typeof myEventDeliverables>>, TError = HTTPValidationError>(
+ params: undefined |  MyEventDeliverablesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myEventDeliverables>>,
+          TError,
+          Awaited<ReturnType<typeof myEventDeliverables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyEventDeliverables<TData = Awaited<ReturnType<typeof myEventDeliverables>>, TError = HTTPValidationError>(
+ params?: MyEventDeliverablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myEventDeliverables>>,
+          TError,
+          Awaited<ReturnType<typeof myEventDeliverables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyEventDeliverables<TData = Awaited<ReturnType<typeof myEventDeliverables>>, TError = HTTPValidationError>(
+ params?: MyEventDeliverablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary My Event Deliverables
+ */
+
+export function useMyEventDeliverables<TData = Awaited<ReturnType<typeof myEventDeliverables>>, TError = HTTPValidationError>(
+ params?: MyEventDeliverablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myEventDeliverables>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMyEventDeliverablesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Confirm Event Participation
  */
 export const getConfirmEventParticipationUrl = (participationId: string,) => {

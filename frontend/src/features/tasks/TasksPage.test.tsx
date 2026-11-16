@@ -25,6 +25,7 @@ vi.mock("@/shared/api/generated/tasks/tasks", async (importOriginal) => ({
     };
   },
 }));
+vi.mock("@/features/events/MyDeliverablesDue", () => ({ MyDeliverablesDue: () => null }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", name: "Sam", role: "sdr", is_admin: false } }) }));
 vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(_key: string, fallback: T) => [fallback, () => undefined] }));

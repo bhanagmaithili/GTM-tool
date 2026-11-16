@@ -2,6 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { ListChecks, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { MyDeliverablesDue } from "@/features/events/MyDeliverablesDue";
 import { useGetTaskQueue } from "@/shared/api/generated/tasks/tasks";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import type { TaskItem } from "@/shared/api/generated/model";
@@ -32,7 +33,8 @@ const DONE_MAX = 500;
 /** Every to-do in one list, soonest first, cleared in place: tick it, snooze it, hand it over, or do the step. */
 export function TasksPage() {
   const now = useNow();
-  const marketing = usePageWorkspace() === "marketing";
+  const pageWorkspace = usePageWorkspace();
+  const marketing = pageWorkspace === "marketing";
   const { data: me } = useMe();
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const { state, update, query, newTask, setNewTask, openTask, setOpenTask } = useTaskListState();
@@ -147,6 +149,7 @@ export function TasksPage() {
         </div>
       ) : null}
       <div className="flex flex-col gap-5 px-4 py-4 md:px-6">
+        {state.scope === "mine" && state.status === "open" && (pageWorkspace === "sales" || pageWorkspace === "marketing") ? <MyDeliverablesDue workspace={pageWorkspace} /> : null}
         {queue.isLoading ? (
           <Skeleton className="h-64" />
         ) : queue.error ? (

@@ -1,6 +1,7 @@
 import { Inbox, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { MyDeliverablesDue } from "@/features/events/MyDeliverablesDue";
 import { useGetPickup } from "@/shared/api/generated/my-day/my-day";
 import { useGetTaskQueue } from "@/shared/api/generated/tasks/tasks";
 import { formatNumber } from "@/shared/lib/format";
@@ -33,7 +34,7 @@ export function MarketingMyDayPage() {
           </IconMark>
         }
         title="My day"
-        description="Leads waiting for Sales to pick up, and your own tasks."
+        description="Leads waiting for Sales to pick up, your own tasks and your event deliverables."
         actions={
           <Button asChild size="sm" variant="secondary">
             <Link to="/marketing/inbound">
@@ -56,6 +57,7 @@ export function MarketingMyDayPage() {
             </div>
           </Card>
         )}
+        <MyDeliverablesDue workspace="marketing" showEmpty />
         <p className="text-sm text-fg-muted">These numbers only look at Sales' work. Marketing doesn't change leads, accounts or deals.</p>
       </div>
     </Page>
