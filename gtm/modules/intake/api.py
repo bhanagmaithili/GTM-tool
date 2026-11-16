@@ -11,10 +11,10 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, keys, location, qualify_leads, routing, service, side as lead_side, website
+from gtm.modules.intake import activity, automation, keys, linkedin_csv, location, qualify_leads, routing, service, side as lead_side, website
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
     AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
@@ -158,6 +158,22 @@ async def import_leads(body: ImportRequest, session: DbSession, actor: CurrentAc
     """An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows)."""
     await _triage(session, actor)
     return await service.import_rows(session, actor, body)
+
+
+@router.post("/linkedin-form/upload", response_model=linkedin_csv.LinkedinCsvResult, dependencies=[Depends(acts_in_sales)])
+async def upload_linkedin_form_csv(session: DbSession, actor: CurrentActor, form: str = Query(min_length=1, max_length=200, description="The form's name in Campaign Manager."),
+                                   file: UploadFile = File(...), dry_run: bool = False) -> linkedin_csv.LinkedinCsvResult:  # fmt: skip
+    """A LinkedIn lead form's CSV, downloaded from Campaign Manager, into the inbox: each row a lead under this form (also its campaign), once. Dry run first: nothing is written."""
+    await _triage(session, actor)
+    content = await file.read(linkedin_csv.MAX_BYTES + 1)
+    if len(content) > linkedin_csv.MAX_BYTES:
+        raise Unprocessable("That file is too large (2 MB at most).")
+    try:
+        result = await linkedin_csv.upload(session, actor, content, form, dry_run=dry_run)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    await session.rollback() if dry_run else await session.commit()
+    return result
 
 
 @router.post("/leads/add", response_model=AddLeadResult, dependencies=[Depends(acts_in_sales)])

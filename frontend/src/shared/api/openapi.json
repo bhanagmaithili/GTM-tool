@@ -9647,6 +9647,20 @@
         "title": "Body_upload_asset_metrics",
         "type": "object"
       },
+      "Body_upload_linkedin_form_csv": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_linkedin_form_csv",
+        "type": "object"
+      },
       "Body_upload_newsletter_replies": {
         "properties": {
           "file": {
@@ -43108,6 +43122,70 @@
           "monitor_on"
         ],
         "title": "LinkedinCatchUp",
+        "type": "object"
+      },
+      "LinkedinCsvResult": {
+        "properties": {
+          "added": {
+            "default": 0,
+            "description": "Leads added to the inbox (on a dry run: that would be).",
+            "title": "Added",
+            "type": "integer"
+          },
+          "bad": {
+            "default": 0,
+            "title": "Bad",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "default": 0,
+            "description": "Rows already uploaded, repeated in the file, or the same person already waiting in the inbox.",
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "kept_as_answers": {
+            "description": "Columns kept with each lead as the form's own questions.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept As Answers",
+            "type": "array"
+          },
+          "matched": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each lead field and the column it was read from.",
+            "title": "Matched",
+            "type": "object"
+          },
+          "notes": {
+            "description": "The first rows that were refused, and why.",
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form",
+          "rows"
+        ],
+        "title": "LinkedinCsvResult",
         "type": "object"
       },
       "LiveDeal": {
@@ -110640,6 +110718,73 @@
           }
         },
         "summary": "Set Lead Side",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/linkedin-form/upload": {
+      "post": {
+        "description": "A LinkedIn lead form's CSV, downloaded from Campaign Manager, into the inbox: each row a lead under this form (also its campaign), once. Dry run first: nothing is written.",
+        "operationId": "upload_linkedin_form_csv",
+        "parameters": [
+          {
+            "description": "The form's name in Campaign Manager.",
+            "in": "query",
+            "name": "form",
+            "required": true,
+            "schema": {
+              "description": "The form's name in Campaign Manager.",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Form",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_linkedin_form_csv"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedinCsvResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Linkedin Form Csv",
         "tags": [
           "intake"
         ]

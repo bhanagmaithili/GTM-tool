@@ -12,6 +12,7 @@ import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, Sear
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { AddLeadDialog } from "./AddLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
+import { LinkedinFormUploadDialog } from "./LinkedinFormUploadDialog";
 import { IMPORTANCE_FILTERS } from "./side";
 import { LeadHistoryDialog } from "./LeadHistoryDialog";
 import { PartnerAcceptDialog } from "./PartnerAcceptDialog";
@@ -67,6 +68,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject" | "history" | "side"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [linkedin, setLinkedin] = useState(false);
   const [adding, setAdding] = useState(false);
   const set = (key: string, value: string | null) =>
     setParams((current) => {
@@ -152,6 +154,11 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
             {triage && !partner ? (
               <Button size="sm" variant="primary" onClick={() => setImporting(true)}>
                 <Upload /> Import a list
+              </Button>
+            ) : null}
+            {triage && !partner ? (
+              <Button size="sm" onClick={() => setLinkedin(true)}>
+                <Upload /> LinkedIn form CSV
               </Button>
             ) : null}
           </>
@@ -254,6 +261,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
           }}
         />
       ) : null}
+      {linkedin ? <LinkedinFormUploadDialog onClose={() => setLinkedin(false)} onDone={() => (setLinkedin(false), void done())} /> : null}
       {importing ? <ImportListDialog onClose={() => setImporting(false)} onDone={() => void done()} /> : null}
     </Page>
   );
