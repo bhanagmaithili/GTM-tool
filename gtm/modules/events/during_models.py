@@ -36,6 +36,10 @@ class EventLeadDetailRecord(Base):
     note: Mapped[str | None] = mapped_column(Text)
     day: Mapped[date | None] = mapped_column(Date)
     workspace: Mapped[str] = mapped_column(String, default="sales")
+    # How the lead ended (a word from the admin-editable list in the events settings, e.g. "converted to deal"). Null while the lead is open. Each change is also a line in the lead's history.
+    end_status: Mapped[str | None] = mapped_column(String(60))
+    end_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_status_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class EventGuestRecord(Base):

@@ -14498,6 +14498,42 @@
         "title": "ContactReview",
         "type": "object"
       },
+      "ConvertOut": {
+        "properties": {
+          "created": {
+            "description": "False when the lead already had its deal, or the account's open deal was used.",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "end_status": {
+            "title": "End Status",
+            "type": "string"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "deal_id",
+          "deal_name",
+          "created",
+          "end_status"
+        ],
+        "title": "ConvertOut",
+        "type": "object"
+      },
       "CostLine": {
         "properties": {
           "calls": {
@@ -20429,6 +20465,22 @@
         "title": "EmailThread",
         "type": "object"
       },
+      "EndStatuses": {
+        "properties": {
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "title": "EndStatuses",
+        "type": "object"
+      },
       "EngageList": {
         "properties": {
           "engage": {
@@ -22905,6 +22957,19 @@
             "title": "Approval Mode",
             "type": "object"
           },
+          "lead_end_statuses": {
+            "default": [
+              "converted to deal",
+              "not interested",
+              "no response",
+              "closed"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Lead End Statuses",
+            "type": "array"
+          },
           "tasks_enabled": {
             "default": false,
             "title": "Tasks Enabled",
@@ -22987,6 +23052,20 @@
               }
             ],
             "title": "Approval Mode"
+          },
+          "lead_end_statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead End Statuses"
           },
           "tasks_enabled": {
             "anyOf": [
@@ -23386,6 +23465,31 @@
             ],
             "title": "Company"
           },
+          "convert_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Convert to deal can't be used now, in plain words; empty when it can.",
+            "title": "Convert Blocked"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal this lead was converted to, or the open deal on its account.",
+            "title": "Deal Id"
+          },
           "email": {
             "anyOf": [
               {
@@ -23396,6 +23500,30 @@
               }
             ],
             "title": "Email"
+          },
+          "end_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the lead ended (a word from the admin's list); empty while it is open.",
+            "title": "End Status"
+          },
+          "end_status_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Status At"
           },
           "lead_id": {
             "format": "uuid",
@@ -35228,6 +35356,25 @@
           }
         },
         "title": "LeadEdit",
+        "type": "object"
+      },
+      "LeadEnd": {
+        "properties": {
+          "end_status": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A word from the end-status list, or empty to reopen the lead.",
+            "title": "End Status"
+          }
+        },
+        "title": "LeadEnd",
         "type": "object"
       },
       "LeadEvent": {
@@ -90053,6 +90200,28 @@
         ]
       }
     },
+    "/api/v2/events/during/end-statuses": {
+      "get": {
+        "description": "The words an event lead can end with (admins edit the list in the events settings).",
+        "operationId": "lead_end_statuses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndStatuses"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Lead End Statuses",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
     "/api/v2/events/during/settings": {
       "get": {
         "operationId": "get_during_settings",
@@ -91966,6 +92135,21 @@
               "title": "Event Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "open",
+                "ended",
+                "all"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -93182,6 +93366,124 @@
           }
         },
         "summary": "Capture Event Lead",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/leads/{lead_id}/convert": {
+      "post": {
+        "description": "Make the lead's account a deal (or use its open one), link it and end the lead as \"converted to deal\". Twice returns the same deal. 422 with the reason when it can't. Nothing is sent.",
+        "operationId": "convert_lead_to_deal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Lead To Deal",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/leads/{lead_id}/end-status": {
+      "put": {
+        "description": "End a lead (not interested, no response, closed) or reopen it (empty). Written to the lead's history. Nothing is sent.",
+        "operationId": "set_lead_end_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventLead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Lead End Status",
         "tags": [
           "events during"
         ]

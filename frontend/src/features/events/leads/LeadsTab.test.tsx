@@ -1,11 +1,23 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { LeadsTab } from "./LeadsTab";
 
-const api = vi.hoisted(() => ({ result: {} as Record<string, unknown> }));
-vi.mock("./api", () => ({ useCapturedLeads: () => api.result }));
+const api = vi.hoisted(() => ({
+  result: {} as Record<string, unknown>,
+  can: true,
+  setEnd: vi.fn(),
+  convert: vi.fn(),
+  statuses: ["converted to deal", "not interested", "no response", "closed"],
+}));
+vi.mock("./api", () => ({
+  useCapturedLeads: () => api.result,
+  useEndStatuses: () => ({ data: { statuses: api.statuses } }),
+  useSetEndStatus: () => ({ mutate: api.setEnd, isPending: false }),
+  useConvertLead: () => ({ mutate: api.convert, isPending: false }),
+}));
+vi.mock("@/shared/session/me", () => ({ useCan: () => api.can, useMe: () => ({ data: null, isLoading: false }) }));
 
 const lead = (fields: object) => ({ lead_id: "l1", name: "Cy Foe", company: "Northwind", title: "CCO", status: "pending", rating: "hot", next_step: "Send the demo link", next_step_due: "2026-12-04", outcome: "demo_scheduled", source: "phone", captured_at: "2026-12-01T15:00:00Z", captured_by: "Ada", ...fields });
 const show = () => render(<MemoryRouter><LeadsTab eventId="e1" /></MemoryRouter>);
@@ -24,6 +36,75 @@ describe("event Leads tab", () => {
     expect(screen.getAllByText("Ada").length).toBe(2);
     expect(screen.getByRole("link", { name: "Open the lead inbox" })).toHaveAttribute("href", "/marketing-inbound");
     expect(screen.queryByRole("button", { name: /save|edit|delete/i })).toBeNull();
+  });
+
+  it("shows only open leads by default and keeps the ended ones under the Ended filter, with counts", () => {
+    api.result = { data: [lead({}), lead({ lead_id: "l2", name: "Di Ray", end_status: "not interested" })], isLoading: false, error: null };
+    show();
+    expect(screen.getByText("Cy Foe")).toBeInTheDocument();
+    expect(screen.queryByText("Di Ray")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Open (1)" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Ended (1)" }));
+    expect(screen.getByText("Di Ray")).toBeInTheDocument();
+    expect(screen.queryByText("Cy Foe")).toBeNull();
+    expect((screen.getByLabelText("How Di Ray ended") as HTMLSelectElement).value).toBe("not interested");
+    fireEvent.click(screen.getByRole("radio", { name: "All (2)" }));
+    expect(screen.getByText("Cy Foe")).toBeInTheDocument();
+    expect(screen.getByText("Di Ray")).toBeInTheDocument();
+  });
+
+  it("says so when every lead has ended and when none has", () => {
+    api.result = { data: [lead({ end_status: "closed" })], isLoading: false, error: null };
+    show();
+    expect(screen.getByText(/No open leads: every lead has ended/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Ended (1)" }));
+    expect(screen.getByText("Cy Foe")).toBeInTheDocument();
+  });
+
+  it("ends a lead from a dropdown that shows the chosen value, and reopens it", () => {
+    api.setEnd.mockClear();
+    api.result = { data: [lead({})], isLoading: false, error: null };
+    show();
+    const pick = screen.getByLabelText("How Cy Foe ended") as HTMLSelectElement;
+    expect(pick.value).toBe("");
+    expect(within(pick).getAllByRole("option").map((option) => option.textContent)).toEqual(["Open", "Not interested", "No response", "Closed"]);
+    fireEvent.change(pick, { target: { value: "no response" } });
+    expect(api.setEnd).toHaveBeenCalledWith({ leadId: "l1", endStatus: "no response" }, expect.anything());
+    fireEvent.change(pick, { target: { value: "" } });
+    expect(api.setEnd).toHaveBeenLastCalledWith({ leadId: "l1", endStatus: null }, expect.anything());
+  });
+
+  it("offers Convert to deal, and says in plain words when it cannot", () => {
+    api.convert.mockClear();
+    api.result = { data: [lead({}), lead({ lead_id: "l2", name: "Di Ray", convert_blocked: "This lead isn't matched to a company in the CRM yet, so there is no account to put a deal on." })], isLoading: false, error: null };
+    show();
+    const buttons = screen.getAllByRole("button", { name: "Convert to deal" });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBeEnabled();
+    expect(buttons[1]).toBeDisabled();
+    expect(screen.getByText(/isn't matched to a company in the CRM yet/)).toBeInTheDocument();
+    fireEvent.click(buttons[0]);
+    expect(api.convert).toHaveBeenCalledWith("l1", expect.anything());
+  });
+
+  it("shows a converted lead with its deal and no way to change or convert it again", () => {
+    api.result = { data: [lead({ end_status: "converted to deal", deal_id: "d1" })], isLoading: false, error: null };
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Ended (1)" }));
+    expect(screen.getByText("Converted to deal")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the deal" })).toHaveAttribute("href", "/deals/d1");
+    expect(screen.queryByRole("button", { name: "Convert to deal" })).toBeNull();
+    expect(screen.queryByLabelText("How Cy Foe ended")).toBeNull();
+  });
+
+  it("is read-only for people who do not work event leads", () => {
+    api.can = false;
+    api.result = { data: [lead({}), lead({ lead_id: "l2", name: "Di Ray", end_status: "closed" })], isLoading: false, error: null };
+    show();
+    expect(screen.queryByLabelText(/ended/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Convert to deal" })).toBeNull();
+    expect(screen.getByText("Open", { selector: "span" })).toBeInTheDocument();
+    api.can = true;
   });
 
   it("says where leads come from when there are none, with a way to Booth capture", () => {

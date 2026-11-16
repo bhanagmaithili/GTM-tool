@@ -9,7 +9,11 @@ import type { EventLeadAssignedTo } from './eventLeadAssignedTo';
 import type { EventLeadAttended } from './eventLeadAttended';
 import type { EventLeadCapturedBy } from './eventLeadCapturedBy';
 import type { EventLeadCompany } from './eventLeadCompany';
+import type { EventLeadConvertBlocked } from './eventLeadConvertBlocked';
+import type { EventLeadDealId } from './eventLeadDealId';
 import type { EventLeadEmail } from './eventLeadEmail';
+import type { EventLeadEndStatus } from './eventLeadEndStatus';
+import type { EventLeadEndStatusAt } from './eventLeadEndStatusAt';
 import type { EventLeadNextStep } from './eventLeadNextStep';
 import type { EventLeadNextStepDue } from './eventLeadNextStepDue';
 import type { EventLeadNote } from './eventLeadNote';
@@ -26,7 +30,14 @@ export interface EventLead {
   captured_at: string;
   captured_by?: EventLeadCapturedBy;
   company?: EventLeadCompany;
+  /** Why Convert to deal can't be used now, in plain words; empty when it can. */
+  convert_blocked?: EventLeadConvertBlocked;
+  /** The deal this lead was converted to, or the open deal on its account. */
+  deal_id?: EventLeadDealId;
   email?: EventLeadEmail;
+  /** How the lead ended (a word from the admin's list); empty while it is open. */
+  end_status?: EventLeadEndStatus;
+  end_status_at?: EventLeadEndStatusAt;
   lead_id: string;
   name: string;
   next_step?: EventLeadNextStep;

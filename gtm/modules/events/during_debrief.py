@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events import during_capture as capture
+from gtm.modules.events import during_ended as ended
 from gtm.modules.events.during_models import EventDebriefSuggestionRecord, EventGuestRecord, EventLeadDetailRecord
 from gtm.modules.events.during_schemas import DebriefView, EventLead, Guest, GuestEdit, GuestIn, LeadEdit
 from gtm.modules.events.models import EventRecord
@@ -24,9 +25,14 @@ async def _names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid
     return {r.id: r.name for r in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))} if ids else {}
 
 
-async def leads_of(session: AsyncSession, event: EventRecord, day: date | None = None) -> list[EventLead]:
+async def leads_of(session: AsyncSession, event: EventRecord, day: date | None = None, *, show: str = "open") -> list[EventLead]:
+    """``show``: open (no end status: the working views), ended (only ended leads) or all."""
     d = EventLeadDetailRecord
     statement = select(d, Lead).join(Lead, Lead.id == d.lead_id).where(d.event_id == event.id)
+    if show == "open":
+        statement = statement.where(d.end_status.is_(None))
+    elif show == "ended":
+        statement = statement.where(d.end_status.is_not(None))
     if day is not None:
         statement = statement.where(d.day == day)
     rows = (await session.execute(statement.order_by(d.captured_at))).all()
@@ -44,6 +50,7 @@ async def leads_of(session: AsyncSession, event: EventRecord, day: date | None =
             captured_at=det.captured_at, captured_by=people.get(det.captured_by_id), assigned_to=people.get(lead.assigned_to_id),
             account=await capture.account_match(session, accounts.get(lead.account_id)) if lead.account_id else None,
             suggestion=sug.proposed if sug else None, suggestion_id=sug.id if sug else None,
+            end_status=det.end_status, end_status_at=det.end_status_at, deal_id=det.deal_id, convert_blocked=ended.blocked_reason(lead, accounts.get(lead.account_id), det),
         ))  # fmt: skip
     return out
 

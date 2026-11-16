@@ -47,6 +47,10 @@ export interface EventLead {
   account?: AccountMatch | null;
   suggestion?: Record<string, string> | null;
   suggestion_id?: string | null;
+  end_status?: string | null;
+  end_status_at?: string | null;
+  deal_id?: string | null;
+  convert_blocked?: string | null;
 }
 export interface LeadEdit {
   rating?: Rating;

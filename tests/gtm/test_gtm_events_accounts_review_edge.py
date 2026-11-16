@@ -48,7 +48,7 @@ async def run_job(monkeypatch, db_session, alerts):
 
 async def test_the_review_alert_is_bell_only_and_every_other_rule_still_pushes(db_session, monkeypatch):
     assert catalog.BY_KEY["event_accounts_review"].push is False
-    assert [r.key for r in catalog.RULES if r.key != "event_accounts_review" and not r.push] == []  # the default is unchanged: every other rule pushes
+    assert [r.key for r in catalog.RULES if r.key not in ("event_accounts_review", "event_hot_lead") and not r.push] == []  # the default is unchanged: every other rule pushes (the hot-lead alert is the second bell-only rule)
     assert catalog.BY_KEY["approval_waiting"].push is True
     user = await make_user(db_session, role="admin")
     alerts = [Alert(user_id=user, kind=kind, title=kind, body="b", dedup_key=f"alert:{kind}:{uuid.uuid4()}") for kind in ("event_accounts_review", "approval_waiting")]
