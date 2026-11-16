@@ -89,10 +89,10 @@ class CompetitorClaimChange(BaseModel):
     _source = field_validator("source_url")(check_source)
 
 
-class Retire(BaseModel):
+class ClaimRetire(BaseModel):
     reason: str | None = Field(None, max_length=500)
 
 
-class UseCheck(BaseModel):
+class ClaimUseCheck(BaseModel):
     ok: bool
     reasons: list[str] = Field(default_factory=list, description="One line per claim that may not be used, with why.")

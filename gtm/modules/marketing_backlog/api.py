@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from gtm.modules.marketing_backlog import approval, intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
-from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status, SuggestStarted, SuggestStatus
+from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, BacklogItemChange, BacklogItemCreate, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Conflict, Forbidden
@@ -68,7 +68,7 @@ async def list_backlog_items(session: DbSession, actor: CurrentActor, channel_id
 
 
 @router.post("/items", response_model=BacklogItemDetail, status_code=201)
-async def add_backlog_item(body: ItemCreate, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+async def add_backlog_item(body: BacklogItemCreate, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     """A person adds an idea to a channel's backlog: it starts Accepted (the owner's own decision). A duplicate of anything in the backlog, rejected or posted is refused."""
     service.require_marketing(actor)
     channel = await service.channel_of(session, body.channel_id)
@@ -84,7 +84,7 @@ async def get_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Curren
 
 
 @router.patch("/items/{item_id}", response_model=BacklogItemDetail)
-async def change_backlog_item(item_id: uuid.UUID, body: ItemChange, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+async def change_backlog_item(item_id: uuid.UUID, body: BacklogItemChange, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
     item = await service.get(session, item_id, for_update=True)
     await service.change(session, actor, item, body.model_dump(exclude_unset=True), utc_now_naive())

@@ -14,16 +14,16 @@ Status = Literal["suggested", "accepted", "scheduled", "done", "rejected"]
 Source = Literal["agent", "person"]
 
 
-class Evidence(BaseModel):
+class BacklogEvidence(BaseModel):
     source: str | None = Field(None, max_length=60)
     ref: str | None = Field(None, max_length=500)
     excerpt: str | None = Field(None, max_length=600)
 
 
-class ItemFields(BaseModel):
+class BacklogItemFields(BaseModel):
     title: str = Field(min_length=3, max_length=300)
     why_now: str | None = Field(None, max_length=2000)
-    evidence: list[Evidence] = Field(default_factory=list, max_length=10)
+    evidence: list[BacklogEvidence] = Field(default_factory=list, max_length=10)
     target_phrase: str | None = Field(None, max_length=300)
     audience: str | None = Field(None, max_length=300)
     angle: str | None = Field(None, max_length=300)
@@ -31,15 +31,15 @@ class ItemFields(BaseModel):
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
 
-class ItemCreate(ItemFields):
+class BacklogItemCreate(BacklogItemFields):
     channel_id: uuid.UUID
     kind: Kind = "content_topic"
 
 
-class ItemChange(BaseModel):
+class BacklogItemChange(BaseModel):
     title: str | None = Field(None, min_length=3, max_length=300)
     why_now: str | None = Field(None, max_length=2000)
-    evidence: list[Evidence] | None = Field(None, max_length=10)
+    evidence: list[BacklogEvidence] | None = Field(None, max_length=10)
     target_phrase: str | None = Field(None, max_length=300)
     audience: str | None = Field(None, max_length=300)
     angle: str | None = Field(None, max_length=300)
@@ -65,7 +65,7 @@ class BacklogItem(BaseModel):
     kind: Kind
     title: str
     why_now: str | None
-    evidence: list[Evidence]
+    evidence: list[BacklogEvidence]
     target_phrase: str | None
     audience: str | None
     angle: str | None

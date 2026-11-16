@@ -14,7 +14,7 @@ Status = Literal["requested", "granted", "declined", "withdrawn"]
 EffectiveStatus = Literal["requested", "granted", "declined", "withdrawn", "expired"]
 
 
-class CustomerRef(BaseModel):
+class AdvocacyCustomerRef(BaseModel):
     id: uuid.UUID
     name: str
 
@@ -31,7 +31,7 @@ class PendingChange(BaseModel):
 
 class ClientPermission(BaseModel):
     id: uuid.UUID
-    account: CustomerRef
+    account: AdvocacyCustomerRef
     kind: Kind
     status: EffectiveStatus = Field(description="What it is today: a granted permission past its end date reads 'expired'.")
     recorded_status: Status
@@ -114,7 +114,7 @@ AskStatus = Literal["asked", "agreed", "declined", "no_response", "done"]
 
 class AdvocacyAsk(BaseModel):
     id: uuid.UUID
-    account: CustomerRef
+    account: AdvocacyCustomerRef
     kind: AskKind
     status: AskStatus
     asked_by: PersonRef | None

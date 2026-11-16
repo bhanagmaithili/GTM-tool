@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from gtm.modules.competitor_claims import importer, service
 from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Record
-from gtm.modules.competitor_claims.schemas import CompetitorClaim, CompetitorClaimChange, CompetitorClaimCreate, CompetitorClaimDetail, Retire, Status
+from gtm.modules.competitor_claims.schemas import CompetitorClaim, CompetitorClaimChange, CompetitorClaimCreate, CompetitorClaimDetail, ClaimRetire, Status
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -39,15 +39,15 @@ async def list_competitors(session: DbSession, actor: CurrentActor) -> list[str]
     return await service.competitors(session)
 
 
-@router.post("/import/dry-run", response_model=importer.ImportResult)
-async def check_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
+@router.post("/import/dry-run", response_model=importer.ClaimImportResult)
+async def check_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ClaimImportResult:
     """Check a CSV (ID, competitor, claim, source URL, date seen, expires): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
     service.require_marketing(actor)
     return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
 
 
-@router.post("/import/apply", response_model=importer.ImportResult, status_code=201)
-async def apply_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), confirm_sha: Annotated[str, Form(description="The file_sha the check of this same file returned.")] = "") -> importer.ImportResult:
+@router.post("/import/apply", response_model=importer.ClaimImportResult, status_code=201)
+async def apply_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), confirm_sha: Annotated[str, Form(description="The file_sha the check of this same file returned.")] = "") -> importer.ClaimImportResult:
     """Create the new claims from a CSV that was checked, as drafts for the product reviewer or an admin to approve. A claim that already exists is never changed; refused rows are listed, not dropped."""
     service.require_marketing(actor)
     return await importer.apply(session, actor, await file.read(importer.MAX_BYTES + 1), confirm_sha)
@@ -117,7 +117,7 @@ async def approve_competitor_claim(claim_id: uuid.UUID, session: DbSession, acto
 
 
 @router.post("/{claim_id}/retire", response_model=CompetitorClaimDetail)
-async def retire_competitor_claim(claim_id: uuid.UUID, body: Retire, session: DbSession, actor: CurrentActor) -> CompetitorClaimDetail:
+async def retire_competitor_claim(claim_id: uuid.UUID, body: ClaimRetire, session: DbSession, actor: CurrentActor) -> CompetitorClaimDetail:
     """Take a claim out of use for good (nothing is deleted). A new claim replaces it."""
     service.require_marketing(actor)
     claim = await service.get(session, claim_id)

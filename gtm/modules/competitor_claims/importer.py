@@ -36,7 +36,7 @@ HEADINGS = {
 Action = Literal["create", "skip_exists", "skip_duplicate", "invalid"]
 
 
-class ImportRow(BaseModel):
+class ClaimImportRow(BaseModel):
     line: int = Field(description="The line in the file (the heading is line 1).")
     external_id: str | None
     competitor: str
@@ -46,7 +46,7 @@ class ImportRow(BaseModel):
     warning: str | None = None
 
 
-class ImportResult(BaseModel):
+class ClaimImportResult(BaseModel):
     file_sha: str = Field(description="Send this back with the apply call: it proves the check was run on this same file.")
     applied: bool
     total: int
@@ -54,7 +54,7 @@ class ImportResult(BaseModel):
     skip_exists: int
     skip_duplicate: int
     invalid: int
-    rows: list[ImportRow]
+    rows: list[ClaimImportRow]
 
 
 def _key(text: str) -> str:
@@ -96,7 +96,7 @@ def _words(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], list[dict]]:
+async def plan(session: AsyncSession, data: bytes) -> tuple[list[ClaimImportRow], list[dict]]:
     """Every row of the file with what would happen to it; the second list is the claims to create. Reads only."""
     rows = _read(data)
     existing = (await session.execute(select(Claim.external_id, Claim.competitor, Claim.claim, Claim.status))).all()
@@ -104,7 +104,7 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
     seen_words = {(_words(r.competitor), _words(r.claim)) for r in existing if r.status != "retired"}  # a retired claim is replaced by a new one, so it does not block the same wording
     file_ids: set[str] = set()
     file_words: set[tuple[str, str]] = set()
-    out: list[ImportRow] = []
+    out: list[ClaimImportRow] = []
     to_create: list[dict] = []
     for line, row in rows:
         ext, competitor, claim = row.get("id") or None, row.get("competitor", ""), row.get("claim", "")
@@ -118,17 +118,17 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
             else "The ID is longer than 60 characters." if ext and len(ext) > 60 else None
         )  # fmt: skip
         if problem:
-            out.append(ImportRow(**base, action="invalid", reason=problem))
+            out.append(ClaimImportRow(**base, action="invalid", reason=problem))
             continue
         words = (_words(competitor), _words(claim))
         if (ext and ext.lower() in seen_ids) or words in seen_words:
-            out.append(ImportRow(**base, action="skip_exists", reason=f"Left as it is: a claim with the same {'ID' if ext and ext.lower() in seen_ids else 'wording for this competitor'} is already recorded."))
+            out.append(ClaimImportRow(**base, action="skip_exists", reason=f"Left as it is: a claim with the same {'ID' if ext and ext.lower() in seen_ids else 'wording for this competitor'} is already recorded."))
             continue
         if (ext and ext.lower() in file_ids) or words in file_words:
-            out.append(ImportRow(**base, action="skip_duplicate", reason="Left out: an earlier row in this file has the same ID or the same wording for this competitor."))
+            out.append(ClaimImportRow(**base, action="skip_duplicate", reason="Left out: an earlier row in this file has the same ID or the same wording for this competitor."))
             continue
         end = expires or service.six_months_after(seen)
-        out.append(ImportRow(**base, action="create", warning="The end date has already passed: change it before this can be approved." if end < service.today() else None))
+        out.append(ClaimImportRow(**base, action="create", warning="The end date has already passed: change it before this can be approved." if end < service.today() else None))
         file_words.add(words)
         if ext:
             file_ids.add(ext.lower())
@@ -136,19 +136,19 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
     return out, to_create
 
 
-def result(rows: list[ImportRow], sha: str, applied: bool) -> ImportResult:
+def result(rows: list[ClaimImportRow], sha: str, applied: bool) -> ClaimImportResult:
     count = lambda action: sum(1 for r in rows if r.action == action)  # noqa: E731
-    return ImportResult(file_sha=sha, applied=applied, total=len(rows), create=count("create"), skip_exists=count("skip_exists"), skip_duplicate=count("skip_duplicate"), invalid=count("invalid"), rows=rows)
+    return ClaimImportResult(file_sha=sha, applied=applied, total=len(rows), create=count("create"), skip_exists=count("skip_exists"), skip_duplicate=count("skip_duplicate"), invalid=count("invalid"), rows=rows)
 
 
-async def check(session: AsyncSession, actor: Actor, data: bytes) -> ImportResult:
+async def check(session: AsyncSession, actor: Actor, data: bytes) -> ClaimImportResult:
     """The dry run: what would be created, left alone or refused. Nothing is written."""
     service.require_marketing(actor)
     rows, _ = await plan(session, data)
     return result(rows, hashlib.sha256(data).hexdigest(), False)
 
 
-async def apply(session: AsyncSession, actor: Actor, data: bytes, confirm_sha: str) -> ImportResult:
+async def apply(session: AsyncSession, actor: Actor, data: bytes, confirm_sha: str) -> ClaimImportResult:
     """Create the new claims as drafts (the product reviewer or an admin approves them). Needs the file_sha from the check of this same file. A claim that exists is never changed."""
     service.require_marketing(actor)
     sha = hashlib.sha256(data).hexdigest()

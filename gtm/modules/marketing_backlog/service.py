@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.marketing_backlog.models import BacklogEventRecord as Event
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
-from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogEvent, BacklogItem, BacklogItemDetail, Counters, Evidence
+from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogEvent, BacklogItem, BacklogItemDetail, Counters, BacklogEvidence
 from gtm.modules.marketing_plan import roles as plan_roles
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.auth import Actor
@@ -207,7 +207,7 @@ async def items(session: AsyncSession, actor: Actor, rows: list[Item]) -> list[B
     for i in rows:
         who = people.get(i.added_by_id) if i.added_by_id else None
         out.append(BacklogItem(
-            id=i.id, channel_id=i.channel_id, channel_name=channels[i.channel_id].name, kind=i.kind, title=i.title, why_now=i.why_now, evidence=[Evidence(**e) for e in i.evidence or []],
+            id=i.id, channel_id=i.channel_id, channel_name=channels[i.channel_id].name, kind=i.kind, title=i.title, why_now=i.why_now, evidence=[BacklogEvidence(**e) for e in i.evidence or []],
             target_phrase=i.target_phrase, audience=i.audience, angle=i.angle, suggested_format=i.suggested_format, priority=i.priority, fact_ids=[uuid.UUID(str(f)) for f in i.fact_ids or []],
             status=i.status, source=i.source, source_label="Agent suggestion" if i.source == "agent" else f"Added by {who.name if who else 'a person'}", added_by=who, reject_reason=i.reject_reason,
             accepted_by=people.get(i.accepted_by_id) if i.accepted_by_id else None, accepted_at=i.accepted_at, awaiting_approval=bool(i.awaiting_approval), sequence_id=i.sequence_id, run_id=i.run_id,

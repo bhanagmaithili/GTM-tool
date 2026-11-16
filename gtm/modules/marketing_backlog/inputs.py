@@ -17,6 +17,8 @@ from gtm.modules.client_facts.models import ClientFactRecord as Fact
 from gtm.modules.marketing.tables import companies
 
 MAX_FACTS = 40
+# A call row says which kind of call it was; anything else counts as a sales call. A lookup, not a workspace test.
+_CALL_KINDS: dict[str, Literal["sales", "partner"]] = {"sales": "sales", "partner": "partner"}
 EMPTY_INPUTS = ("search_rows", "ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims")  # no CRM source yet: sent as empty lists
 
 
@@ -62,7 +64,7 @@ async def call_mentions(session: AsyncSession, days: int = MENTION_DAYS) -> list
         day = when if isinstance(when, date) else (date.fromisoformat(str(when)[:10]) if when else None)
         if day is None:
             continue
-        kind = "partner" if str(row.get("kind") or "").lower() == "partner" else "sales"
+        kind = _CALL_KINDS.get(str(row.get("kind") or "").lower(), "sales")
         out.append(mention(day=day, account=row.get("account"), kind=kind, topic=row.get("topic"), competitor=row.get("competitor"), question=row.get("question")))
     return out
 

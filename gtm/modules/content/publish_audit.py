@@ -45,7 +45,7 @@ def _words(finding: object) -> str:
 ASSURED, BLOCKED, UNCHECKED = "assured", "blocked", "unchecked"
 
 
-class Gate(NamedTuple):
+class PublishGate(NamedTuple):
     """The claims and website audits' answer about one page (M3 gate G10), three ways: `blocked` (a serious finding is open: `blockers` says what), `assured` (checked lately, nothing serious open) or `unchecked` (nobody has looked, or the checks are not on).
     An empty list of findings is NOT 'assured'. Only `blocked` stops 'Staged - ready to go live'; `unchecked` is shown as 'Not yet checked' and does not stop anything until the claims and website agents are switched on."""
     status: str
@@ -53,10 +53,10 @@ class Gate(NamedTuple):
     blockers: list[str]
 
 
-UNKNOWN = Gate(UNCHECKED, "The claims and website checks are not set up.", [])
+UNKNOWN = PublishGate(UNCHECKED, "The claims and website checks are not set up.", [])
 
 
-async def gate(session: AsyncSession, piece: object) -> Gate:
+async def gate(session: AsyncSession, piece: object) -> PublishGate:
     """X-10 / G10: is this staged page assured, blocked or unchecked? Import-tolerant: the module absent, an older build with only open_blocking_findings, or any failure answers `unchecked` (never raises, never blocks, never says assured on its own).
     It only shows a reason; it never deletes the staged copy or fixes anything, and a person can still deploy by hand."""
     try:
@@ -73,12 +73,12 @@ async def gate(session: AsyncSession, piece: object) -> Gate:
             found = (answer.get("findings") if isinstance(answer, dict) else getattr(answer, "findings", None)) or []
             words = [_words(f) for f in found]
             if status == BLOCKED:
-                return Gate(BLOCKED, reason or "A serious finding is open about this page.", words or [reason or "A serious finding is open about this page."])
+                return PublishGate(BLOCKED, reason or "A serious finding is open about this page.", words or [reason or "A serious finding is open about this page."])
             if status == ASSURED:
-                return Gate(ASSURED, reason, [])
-            return Gate(UNCHECKED, reason or UNKNOWN.reason, [])  # anything else (or a status we do not know) is not assured
+                return PublishGate(ASSURED, reason, [])
+            return PublishGate(UNCHECKED, reason or UNKNOWN.reason, [])  # anything else (or a status we do not know) is not assured
         found = await findings.open_blocking_findings(session, urls=urls, asset_ids=asset_ids)  # an older build: findings mean blocked, an empty list proves nothing
-        return Gate(BLOCKED, "A serious finding is open about this page.", [_words(f) for f in found]) if found else UNKNOWN
+        return PublishGate(BLOCKED, "A serious finding is open about this page.", [_words(f) for f in found]) if found else UNKNOWN
     except Exception:  # noqa: BLE001 - a findings problem must never hide or block a staged page
         logger.exception("Reading the findings gate for a staged page failed; it shows as not yet checked")
         return UNKNOWN

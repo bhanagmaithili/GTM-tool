@@ -11,7 +11,7 @@ from gtm.modules.advocacy import change_chain, permissions as service
 from gtm.modules.advocacy.models import ClientPermissionEventRecord as Event
 from gtm.modules.advocacy.models import ClientPermissionRecord as Record
 from gtm.modules.advocacy.schemas import (
-    CustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, CancelPending, ClientPermissionDetail, Kind, Signoff, Status,
+    AdvocacyCustomerRef, AdvocacySettings, AdvocacySettingsChange, ClientPermission, ClientPermissionChange, ClientPermissionCreate, CancelPending, ClientPermissionDetail, Kind, Signoff, Status,
 )  # fmt: skip
 from gtm.modules.marketing.tables import companies
 from gtm.platform.auth import CurrentActor
@@ -36,8 +36,8 @@ async def list_client_permissions(session: DbSession, actor: CurrentActor, accou
     return await service.items(session, list((await session.scalars(query)).all()))
 
 
-@router.get("/customers", response_model=list[CustomerRef])
-async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[CustomerRef]:
+@router.get("/customers", response_model=list[AdvocacyCustomerRef])
+async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Annotated[str, Query(max_length=100)] = "") -> list[AdvocacyCustomerRef]:
     """Customer accounts (a live Closed Won deal) to record a permission against, by name."""
     service.require_marketing(actor)
     query = select(companies.c.id, companies.c.name).where(companies.c.deleted_at.is_(None)).order_by(companies.c.name).limit(300)
@@ -45,7 +45,7 @@ async def list_customer_accounts(session: DbSession, actor: CurrentActor, q: Ann
         query = query.where(companies.c.name.ilike(f"%{q.strip()}%"))
     rows = (await session.execute(query)).all()
     mine = await service.customers_of(session, {r.id for r in rows})
-    return [CustomerRef(id=r.id, name=r.name) for r in rows if r.id in mine][:50]
+    return [AdvocacyCustomerRef(id=r.id, name=r.name) for r in rows if r.id in mine][:50]
 
 
 @router.get("/signoff", response_model=Signoff)
