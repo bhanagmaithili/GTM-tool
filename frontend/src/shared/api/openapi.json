@@ -11361,6 +11361,24 @@
         "title": "BulkSkipped",
         "type": "object"
       },
+      "CalculatorRow": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "CalculatorRow",
+        "type": "object"
+      },
       "Calibration": {
         "properties": {
           "payload": {
@@ -20234,6 +20252,24 @@
           "count"
         ],
         "title": "Count",
+        "type": "object"
+      },
+      "CountRow": {
+        "properties": {
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "leads"
+        ],
+        "title": "CountRow",
         "type": "object"
       },
       "CoverageReport": {
@@ -38925,6 +38961,21 @@
             ],
             "description": "Campaign, asset and UTM fields, when the sender gave them."
           },
+          "calculator": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CalculatorRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value.",
+            "title": "Calculator"
+          },
           "channel": {
             "anyOf": [
               {
@@ -43937,6 +43988,35 @@
           "by_end_status"
         ],
         "title": "LeadsActual",
+        "type": "object"
+      },
+      "LeadsByPage": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/CountRow"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/CountRow"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pages",
+          "assets",
+          "total"
+        ],
+        "title": "LeadsByPage",
         "type": "object"
       },
       "LearnedRule": {
@@ -116783,6 +116863,28 @@
           }
         },
         "summary": "Add Lead",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/by-page": {
+      "get": {
+        "description": "Leads per landing page and per asset (Marketing side).",
+        "operationId": "leads_by_page",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadsByPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Leads By Page",
         "tags": [
           "intake"
         ]
