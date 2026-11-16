@@ -14,6 +14,7 @@ export const PlanTileBodySourceKind = {
   metric: 'metric',
   asset_metric: 'asset_metric',
   ads_spend: 'ads_spend',
+  crm_record: 'crm_record',
   tasks: 'tasks',
   leads: 'leads',
   content: 'content',

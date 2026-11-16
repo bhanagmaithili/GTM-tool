@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PlanTileConfigListCrmReaders } from './planTileConfigListCrmReaders';
 import type { PlanTileConfig } from './planTileConfig';
 import type { PlanTileConfigListKinds } from './planTileConfigListKinds';
 
 export interface PlanTileConfigList {
+  /** The readers a CRM record tile can use: key and what it counts. */
+  crm_readers?: PlanTileConfigListCrmReaders;
   items: PlanTileConfig[];
   /** Every source kind and what it reads. */
   kinds: PlanTileConfigListKinds;

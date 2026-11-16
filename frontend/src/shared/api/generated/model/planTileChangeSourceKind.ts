@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type PlanTileChangeSourceKind = 'manual' | 'metric' | 'asset_metric' | 'ads_spend' | 'tasks' | 'leads' | 'content' | 'events' | null;
+export type PlanTileChangeSourceKind = 'manual' | 'metric' | 'asset_metric' | 'ads_spend' | 'crm_record' | 'tasks' | 'leads' | 'content' | 'events' | null;
