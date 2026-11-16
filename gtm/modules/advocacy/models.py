@@ -1,0 +1,64 @@
+"""Marketing's client permissions and advocacy asks. Marketing only: no Sales or Partnerships table points here, and an account is only ever read."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+from gtm.platform.identity import UserRecord  # noqa: F401  (the foreign keys below resolve through it)
+
+
+def _user() -> Mapped:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ClientPermissionRecord(Base):
+    """What a customer has agreed to let us use (a quote, their logo, a case study, a reference), who agreed, until when, and the sign-off that proves it."""
+
+    __tablename__ = "client_permissions"
+    __table_args__ = (Index("ix_client_permissions_account", "account_id", "kind"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: a customer account
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), server_default="requested")
+    granted_by_name: Mapped[str | None] = mapped_column(String(200))
+    granted_by_title: Mapped[str | None] = mapped_column(String(200))
+    scope: Mapped[str | None] = mapped_column(Text)
+    granted_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    evidence_url: Mapped[str | None] = mapped_column(Text)  # the sign-off: a link to the file or to the email
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by_id: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ClientPermissionEventRecord(Base):
+    """One line of a permission's change log: created, or changed with what it was and what it became."""
+
+    __tablename__ = "client_permission_events"
+    __table_args__ = (Index("ix_client_permission_events_permission", "permission_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    permission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("client_permissions.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    by_id: Mapped[uuid.UUID | None] = _user()
+    body: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class AdvocacySettingsRecord(Base):
+    """The two rules an admin sets for advocacy work (one row, id 1)."""
+
+    __tablename__ = "advocacy_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_study_needs_signoff: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    updated_by_id: Mapped[uuid.UUID | None] = _user()
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+

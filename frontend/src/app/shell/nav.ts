@@ -169,6 +169,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
+  // Customers: what each one has agreed to let us use (P-18). Advocacy asks join this group (P-10).
+  { label: "Customers", items: [{ label: "Permissions", icon: ShieldCheck, to: "/marketing/permissions" }] },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
 ];
 

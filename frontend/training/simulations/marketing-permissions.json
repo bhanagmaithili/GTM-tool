@@ -1,0 +1,31 @@
+{
+  "id": "marketing-permissions",
+  "title": "Customer permissions",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.42-mktperm",
+  "version": "v5.42-mktperm",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/permissions"
+  ],
+  "summary": "Record what a customer has agreed to let us use, with the sign-off.",
+  "learned": [
+    "Where customer permissions are recorded"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-permissions",
+      "text": "Customer permissions are in the Marketing menu under Customers. Record what a customer agreed to (a quote, their logo, a case study, a reference) with who agreed and a link to the sign-off. A case study waits until its sign-off is on file.",
+      "action": "next"
+    }
+  ]
+}
