@@ -13,8 +13,9 @@ DECISIONS = ("approve", "reject", "more_info", "go", "go_with_changes", "no_go")
 POSITIVE = frozenset({"approve", "go", "go_with_changes"})
 NEGATIVE = frozenset({"reject", "no_go"})
 NEEDS_REASON = frozenset({"reject", "no_go", "more_info", "go_with_changes"})
-ITEM_STATUSES = ("pending", "done", "covered_by_package", "to_buy", "to_ship")
-CLOSED_ITEM = frozenset({"done", "covered_by_package"})
+# not_needed: the way to take a row off a checklist (there is no delete). It is closed like done: it counts as done, needs nothing from anyone, and closes its task.
+ITEM_STATUSES = ("pending", "done", "covered_by_package", "to_buy", "to_ship", "not_needed")
+CLOSED_ITEM = frozenset({"done", "covered_by_package", "not_needed"})
 # A marketing member's function, which routes a checklist item's task (owner_function).
 FUNCTIONS = ("events", "content", "seo_aeo", "demand_gen", "abm")
 PAYABLE_STATUSES = ("pending", "sent", "paid", "failed")

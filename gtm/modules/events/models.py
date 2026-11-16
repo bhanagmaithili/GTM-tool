@@ -179,7 +179,7 @@ class EventChecklistItemRecord(Base):
     stage: Mapped[str] = mapped_column(String(16))
     group: Mapped[str | None] = mapped_column(String)
     label: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | done | covered_by_package | to_buy | to_ship
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | done | covered_by_package | to_buy | to_ship | not_needed
     required: Mapped[bool] = mapped_column(Boolean, server_default="false", default=False)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     due_date: Mapped[date | None] = mapped_column(Date)

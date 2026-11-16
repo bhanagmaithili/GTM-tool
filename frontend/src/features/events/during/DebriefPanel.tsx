@@ -1,16 +1,37 @@
 import { isApiError } from "@/shared/api/http";
-import { Badge, Button, EmptyState, ErrorState, Input, Select, Spinner, toast } from "@/shared/ui";
+import { useState } from "react";
+
+import { Badge, Button, EmptyState, ErrorState, Input, Select, Spinner, Textarea, toast } from "@/shared/ui";
 
 import { humanise } from "../logistics/shared";
 import { StatusOptions } from "../logistics/Section";
 
-import { useDebrief, useDecideSuggestion, useEditLead, useLogTouch, type EventLead, type LeadEdit, type Outcome, type Rating } from "./api";
+import { SlotButton } from "../SlotRun";
+import { useDebrief, useDecideSuggestion, useEditLead, useLogTouch, useRunDebrief, type EventLead, type LeadEdit, type Outcome, type Rating } from "./api";
 
 /** Every value the backend can store for a lead's outcome ("" is no outcome yet). A stored value outside these is still shown, humanised. */
 const OUTCOMES: Record<string, string> = { "": "Open", demo_scheduled: "Demo scheduled", cold: "Cold", no_show: "No-show" };
 /** Every value the backend can store for a rating. */
 const RATINGS: Record<string, string> = { hot: "Hot", warm: "Warm", cold: "Cold" };
 const LEAD_STATUS: Record<string, string> = { pending: "Waiting for a decision", marketing_lead: "Marketing lead", rejected: "Rejected" };
+
+/** Ask the debrief agent about the day's leads. Its proposals show on each lead below, and nothing changes until a person applies one. */
+function AskDebrief({ eventId, refresh }: { eventId: string; refresh: () => unknown }) {
+  const run = useRunDebrief(eventId);
+  const [day, setDay] = useState("");
+  const [transcript, setTranscript] = useState("");
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-surface-raised p-3" data-tour="event-debrief-run">
+      <p className="text-fg-muted">Paste the day's notes or a call transcript and ask the agent to propose a rating, status and next step for each lead. It only proposes: you apply or dismiss each one.</p>
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+        <label htmlFor="debrief-day" className="text-sm text-fg-muted">Day (optional)</label>
+        <Input id="debrief-day" type="date" className="w-full sm:w-44" value={day} onChange={(event) => setDay(event.target.value)} />
+      </div>
+      <Textarea aria-label="Transcript or notes for the debrief" rows={4} maxLength={20000} className="w-full" placeholder="Transcript or notes (optional)" value={transcript} onChange={(event) => setTranscript(event.target.value)} />
+      <SlotButton slot="events.debrief" run={() => run.mutateAsync({ day: day || null, transcript: transcript.trim() || null })} refresh={refresh} note="Asked. Proposals show on the leads below when ready.">Run debrief</SlotButton>
+    </div>
+  );
+}
 
 /** The day's event leads in one place: set rating, status, next step and due date for each. Every change is written to the lead's history. */
 export function DebriefPanel({ eventId }: { eventId: string }) {
@@ -28,6 +49,7 @@ export function DebriefPanel({ eventId }: { eventId: string }) {
   const counts = debrief.data?.counts ?? {};
   return (
     <div className="flex flex-col gap-3" data-tour="event-debrief">
+      <AskDebrief eventId={eventId} refresh={() => debrief.refetch()} />
       <p className="text-fg-muted">
         {counts.total} leads: {counts.hot ?? 0} hot, {counts.warm ?? 0} warm, {counts.cold ?? 0} cold. {counts.untouched ?? 0} still have no next step.
       </p>

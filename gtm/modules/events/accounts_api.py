@@ -22,7 +22,8 @@ from gtm.modules.events.accounts_schemas import (
 from sqlalchemy import select
 
 from gtm.modules.events.accounts_models import EventFitRecord
-from gtm.modules.sourcing.models import StudioJobSlotRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -187,16 +188,19 @@ async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: Current
     row = await session.scalar(select(EventFitRecord).where(EventFitRecord.event_id == event_id, workspace.mine(EventFitRecord.workspace, session)))
     slot = await session.get(StudioJobSlotRecord, fit.FIT_SLOT)
     ready = slot is not None and slot.ready
+    last = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == fit.FIT_SLOT, StudioRunRecord.request["event_id"].astext == str(event_id)).order_by(StudioRunRecord.queued_at.desc()).limit(1))).first()
+    running = last is not None and last.status in ACTIVE_RUN_STATES
+    progress = {"running": running, "parts_done": int((last.request or {}).get("chunk") or 0) if running else 0, "parts_total": int((last.request or {}).get("chunks") or 1) if running else 0, "run_status": last.status if last else None, "run_error": last.error if last else None}
     if row is None:
-        return FitSummary(event_id=event_id, scored=False, slot_ready=ready)
-    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=row.accounts, recommendation=row.recommendation, slot_ready=ready)
+        return FitSummary(event_id=event_id, scored=False, slot_ready=ready, **progress)
+    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=row.accounts, recommendation=row.recommendation, slot_ready=ready, **progress)
 
 
 @router.post("/{event_id}/fit/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
 async def score_event_fit(event_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SlotRunStarted:
     """Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up."""
     _may_run_studio(actor)
-    run = await fit.queue(session, await service.event_of(session, event_id), fit.FIT_SLOT, utc_now_naive(), started_by=actor.user_id)
+    run = await fit.queue_fit(session, await service.event_of(session, event_id), utc_now_naive(), started_by=actor.user_id)
     await session.commit()
     return SlotRunStarted(run_id=run.id)
 

@@ -253,7 +253,7 @@ async def test_payables_are_provision_only_a_table_a_read_and_no_way_to_create_o
     assert not columns & {"payment_link", "bank_account", "iban", "invoice_number"}
 
 
-async def test_the_studio_slot_is_registered_off_and_a_run_only_adds_what_the_event_lacks(db_session):
+async def test_the_studio_slot_is_registered_off_and_a_run_only_suggests_and_adds_nothing(db_session):
     admin = await make_user(db_session, role="admin")
     slot = await db_session.get(StudioJobSlotRecord, checklist_run.SLOT)
     assert slot is not None and slot.enabled is False and slot.ready is False
@@ -268,12 +268,14 @@ async def test_the_studio_slot_is_registered_off_and_a_run_only_adds_what_the_ev
     sent = __import__("json").loads(payload["data"])
     assert {i["key"] for i in sent["template_items"]} == {i["key"] for i in v.DEFAULT_TEMPLATE} and set(sent["template_items"][0]) == {"key", "stage", "label", "required"}
     assert "date_end" in sent["event"]
+    before = [(i.template_key, i.status) for i in await checklist.items(db_session, event.id)]
     out = {"items": [{"key": "booth_plan", "stage": "Confirmed", "title": "x", "state": "covered_by_package"}, {"key": "badges", "stage": "Confirmed", "title": "Print badges", "owner_function": "events", "due_date": "2026-11-27", "required": False, "state": "open"}, {"key": "junk", "stage": "Nope", "title": "x"}]}
     await checklist_run.finish(db_session, run, status="succeeded", output=out, error=None, now=NOW)
-    items = {i.template_key: i for i in await checklist.items(db_session, event.id)}
-    assert items["booth_plan"].status == "covered_by_package" and items["badges"].due_date == date(2026, 11, 27) and "junk" not in items
-    await checklist_run.finish(db_session, run, status="succeeded", output=out, error=None, now=NOW)  # a second delivery adds nothing
-    assert len([i for i in await checklist.items(db_session, event.id)]) == len(v.DEFAULT_TEMPLATE) + 1
+    # Nothing was added, covered or changed: the extra item is only kept on the run for a person to add.
+    assert [(i.template_key, i.status) for i in await checklist.items(db_session, event.id)] == before
+    assert [s["key"] for s in run.counts["suggested"]] == ["badges"] and run.counts["suggested"][0]["due_date"] == "2026-11-27"
+    await checklist_run.finish(db_session, run, status="succeeded", output=out, error=None, now=NOW)  # a second delivery changes nothing
+    assert len(await checklist.items(db_session, event.id)) == len(v.DEFAULT_TEMPLATE)
 
 
 async def test_the_two_alert_rules_ship_off_and_follow_the_chain(db_session, api):

@@ -6,11 +6,13 @@ import { PassesPanel } from "./PassesPanel";
 
 const api = vi.hoisted(() => ({ data: {} as Record<string, unknown>, set: vi.fn(async () => ({})), decline: vi.fn(async () => ({})), approve: vi.fn(async () => ({})), arrange: vi.fn(async () => ({})) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn(async () => undefined) }) }));
+vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: [], isError: false }) }));
+vi.mock("@/shared/session/me", () => ({ useCan: () => false, useMe: () => ({ data: null }) }));
 vi.mock("@/shared/api/generated/event-passes/event-passes", () => ({
   useListEventPasses: () => ({ data: api.data, isLoading: false, isError: false }),
   getListEventPassesQueryKey: () => ["passes"],
   setEventPassesIncluded: api.set,
-  approveEventPass: api.approve, arrangeEventPass: api.arrange, confirmEventPass: vi.fn(), declineEventPass: api.decline, nominateEventPass: vi.fn(),
+  approveEventPass: api.approve, arrangeEventPass: api.arrange, confirmEventPass: vi.fn(), declineEventPass: api.decline, nominateEventPass: vi.fn(), suggestEventPasses: vi.fn(),
 }));
 
 const list = (fields: object = {}) => ({ event_id: "e1", included: 0, used: 0, left: 0, items: [], can_nominate: true, can_arrange: true, can_set_included: true, suggestions: [], ...fields });

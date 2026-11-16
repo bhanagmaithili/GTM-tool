@@ -277,6 +277,11 @@ class FitSummary(BaseModel):
     accounts: list[dict] = Field(default_factory=list)
     recommendation: str | None = None
     slot_ready: bool = False
+    running: bool = Field(default=False, description="A scoring run is in line or going. Big events are scored 50 participants at a time.")
+    parts_done: int = Field(default=0, description="While running: how many parts of the scoring are finished.")
+    parts_total: int = Field(default=0, description="While running: how many parts the scoring has.")
+    run_status: str | None = Field(default=None, description="The last scoring run's status.")
+    run_error: str | None = None
 
 
 class SlotRunStarted(BaseModel):

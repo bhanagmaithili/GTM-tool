@@ -1,6 +1,9 @@
 """Studio slot ``events.checklist`` (OFF): an agent that tailors a checklist to an event's package. Never needed: the checklist is built from the
 template in the service layer. The slot ships disabled with no agent ID, so nothing starts until an admin sets it up.
 
+The agent only SUGGESTS: its extra items are kept on the run and shown on the Checklist, and a person adds the ones they want. Nothing is added,
+changed or closed by the answer itself.
+
 In:  {event{name,type,date_start,date_end,city,region}, template_key, template_items[{key,stage,label,required}], package{covers[]}, owners{}, event_id}
 Out: {items[{key,stage,title,owner_function,due_date,required,state open|covered_by_package}]}
 """
@@ -11,13 +14,15 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.events import checklist
 from gtm.modules.events import vocabulary as v
-from gtm.modules.events.models import EventChecklistItemRecord, EventRecord
+from gtm.modules.events.models import EventRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.errors import Conflict
 
 SLOT = "events.checklist"
@@ -33,6 +38,8 @@ async def queue(session: AsyncSession, event: EventRecord, now: datetime, *, sta
     slot = await usable_slot(session)
     if slot is None:
         raise Conflict(f"The {SLOT} slot is switched off or has no agent ID.")
+    if await latest(session, event.id, active_only=True) is not None:
+        raise Conflict("The checklist is already being tailored for this event.")
     run = StudioRunRecord(
         id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[],
         request={"event_id": str(event.id), "covers": covers or []},
@@ -62,32 +69,41 @@ def _day(value: Any) -> date | None:
         return None
 
 
+async def latest(session: AsyncSession, event_id: uuid.UUID, *, active_only: bool = False) -> StudioRunRecord | None:
+    query = select(StudioRunRecord).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.request["event_id"].as_string() == str(event_id))
+    if active_only:
+        query = query.where(StudioRunRecord.status.in_(ACTIVE_RUN_STATES))
+    return (await session.scalars(query.order_by(StudioRunRecord.queued_at.desc()).limit(1))).first()
+
+
+async def suggestions(session: AsyncSession, event_id: uuid.UUID) -> tuple[str, list[dict[str, Any]], str | None]:
+    """The last run's status, its extra items the checklist does not hold yet (by key or by label), and its error. Nothing is added by reading."""
+    run = await latest(session, event_id)
+    if run is None:
+        return "none", [], None
+    have = [i for i in await checklist.items(session, event_id)]
+    keys, labels = {i.template_key for i in have if i.template_key}, {i.label.strip().lower() for i in have}
+    fresh = [s for s in (run.counts or {}).get("suggested") or [] if s.get("key") not in keys and str(s.get("title", "")).strip().lower() not in labels]
+    return run.status, fresh, run.error
+
+
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime | None = None, partial: bool = False) -> None:
-    """Take in the items Studio proposes: new ones are added, ones the event has are only marked covered. Nothing is removed or reopened."""
+    """Keep the extra items Studio proposes on the run, once, for a person to add from the Checklist. Items the event already has (by key) and items the
+    package covers are left out. No checklist row is added, changed, closed or removed here."""
     at = now or datetime.utcnow()
     run.status, run.ended_at, run.error = status, at, error
     event = await session.get(EventRecord, uuid.UUID(str((run.request or {}).get("event_id")))) if (run.request or {}).get("event_id") else None
     if event is None or not output or run.ingested_at is not None:
         return
-    have = {i.template_key: i for i in await checklist.items(session, event.id) if i.template_key}
-    added = covered = 0
+    have = {i.template_key for i in await checklist.items(session, event.id) if i.template_key}
+    found: list[dict[str, Any]] = []
     for raw in output.get("items") or []:
         if not isinstance(raw, dict) or not raw.get("key") or not raw.get("title") or raw.get("stage") not in v.STATUSES:
             continue
         key = str(raw["key"])[:64]
-        done = raw.get("state") == "covered_by_package"
-        if key in have:
-            if done and have[key].status == "pending":
-                have[key].status, have[key].done_at = "covered_by_package", at
-                covered += 1
+        if key in have or raw.get("state") == "covered_by_package" or any(s["key"] == key for s in found):
             continue
-        owner = await checklist.owner_for(session, event, raw.get("owner_function"))
-        session.add(EventChecklistItemRecord(
-            id=uuid.uuid4(), event_id=event.id, stage=raw["stage"], label=str(raw["title"]), status="covered_by_package" if done else "pending", required=bool(raw.get("required")),
-            owner_id=owner, owner_function=raw.get("owner_function"), due_date=_day(raw.get("due_date")), template_key=key, sort=1000 + added, done_at=at if done else None, created_at=at, workspace=event.workspace,
-        ))  # fmt: skip
-        added += 1
-    await session.flush()
-    await checklist.sync_tasks(session, event, at)
+        due = _day(raw.get("due_date"))
+        found.append({"key": key, "stage": raw["stage"], "title": str(raw["title"])[:1000], "owner_function": raw.get("owner_function") if raw.get("owner_function") in v.FUNCTIONS else None, "due_date": due.isoformat() if due else None, "required": bool(raw.get("required"))})
     run.ingested_at = at
-    run.counts = {**(run.counts or {}), "added": added, "covered": covered, "partial": partial}
+    run.counts = {**(run.counts or {}), "suggested": found, "partial": partial}
