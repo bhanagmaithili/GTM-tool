@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import customers
@@ -62,6 +62,12 @@ async def need_customer(session: AsyncSession, account_id: uuid.UUID) -> None:
         raise Unprocessable("That account isn't a customer yet: facts are recorded for accounts with a Closed Won deal.")
 
 
+async def need_account(session: AsyncSession, account_id: uuid.UUID) -> None:
+    """A fact may be about any live account in the CRM (a Closed Won deal is not needed); the account is only read."""
+    if (await session.execute(select(companies.c.id).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first() is None:
+        raise NotFound("That account doesn't exist.")
+
+
 async def customer_ids(session: AsyncSession, ids: set[uuid.UUID]) -> set[uuid.UUID]:
     before = workspace.current(session)
     workspace.scope(session, workspace.SALES)
@@ -90,7 +96,7 @@ async def _lookups(session: AsyncSession, facts: list[Fact]) -> tuple[dict, dict
 async def items(session: AsyncSession, facts: list[Fact]) -> list[ClientFact]:
     accounts, people = await _lookups(session, facts)
     return [ClientFact(
-        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")), kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
+        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
         status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
         expires_on=f.expires_on, notes=f.notes, created_by=_ref(people.get(f.created_by_id)), created_at=f.created_at, updated_at=f.updated_at) for f in facts]  # fmt: skip
 
@@ -142,9 +148,10 @@ def check_approvable(fact: Fact, actor: Actor) -> None:
         raise Conflict("Someone else has to approve this.")
 
 
-async def for_studio(session: AsyncSession, account_id: uuid.UUID, confirmed_only: bool) -> list[StudioFact]:
-    """What a Studio run receives: each fact still in play with its confirmed flag, so an unconfirmed one is labelled, never presented as approved."""
-    rows = (await session.scalars(select(Fact).where(Fact.account_id == account_id, Fact.status != "retired").order_by(Fact.updated_at.desc(), Fact.id))).all()
+async def for_studio(session: AsyncSession, account_id: uuid.UUID | None, confirmed_only: bool, customer_name: str | None = None) -> list[StudioFact]:
+    """What a Studio run receives: each fact still in play with its confirmed flag, so an unconfirmed one is labelled, never presented as approved. Asked for by account, or by the typed customer name."""
+    where = Fact.account_id == account_id if account_id else func.lower(Fact.customer_name) == (customer_name or "").strip().lower()
+    rows = (await session.scalars(select(Fact).where(where, Fact.status != "retired").order_by(Fact.updated_at.desc(), Fact.id))).all()
     return [StudioFact(id=f.id, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url, confirmed=usable(f), label="Confirmed" if usable(f) else UNCONFIRMED, expires_on=f.expires_on)
             for f in rows if usable(f) or not confirmed_only]  # fmt: skip
 

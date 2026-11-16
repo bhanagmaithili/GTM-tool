@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,10 +20,14 @@ class ClientFactRecord(Base):
     """One fact about a customer ("cut onboarding from 14 to 6 weeks"), with where it came from. Only an approved, unexpired one may be used in content."""
 
     __tablename__ = "client_facts"
-    __table_args__ = (Index("ix_client_facts_account", "account_id", "status"),)
+    __table_args__ = (
+        Index("ix_client_facts_account", "account_id", "status"),
+        CheckConstraint("account_id IS NOT NULL OR customer_name IS NOT NULL", name="ck_client_facts_customer"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: a customer account
+    account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: any account; empty when the customer is only a typed name
+    customer_name: Mapped[str | None] = mapped_column(String(200))  # the customer as typed, when it is not an account in the CRM (a fact has an account or a name, never neither)
     kind: Mapped[str] = mapped_column(String(16), server_default="number")
     claim: Mapped[str] = mapped_column(String(500))  # what the fact says, in words
     value: Mapped[str | None] = mapped_column(String(200))  # the number or figure itself, as written (no unit maths)

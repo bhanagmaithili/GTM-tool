@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from gtm.platform.schemas import PersonRef
 
@@ -21,7 +21,8 @@ class CustomerRef(BaseModel):
 
 class ClientFact(BaseModel):
     id: uuid.UUID
-    account: CustomerRef
+    account: CustomerRef | None = Field(description="The CRM account it is about; empty when the customer was only typed as a name.")
+    customer: str = Field(description="The customer's name for display: the account's, else the name that was typed.")
     kind: Kind
     claim: str
     value: str | None
@@ -52,7 +53,8 @@ class ClientFactDetail(ClientFact):
 
 
 class ClientFactCreate(BaseModel):
-    account_id: uuid.UUID
+    account_id: uuid.UUID | None = Field(None, description="Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM.")
+    customer_name: str | None = Field(None, max_length=200, description="A typed customer name, only used when there is no account_id.")
     kind: Kind = "number"
     claim: str = Field(min_length=1, max_length=500)
     value: str | None = Field(None, max_length=200)
@@ -60,6 +62,12 @@ class ClientFactCreate(BaseModel):
     approver_id: uuid.UUID | None = Field(None, description="Who must approve it; anyone but its author when left out.")
     expires_on: date | None = None
     notes: str | None = Field(None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _has_a_customer(self) -> ClientFactCreate:
+        if self.account_id is None and not (self.customer_name or "").strip():
+            raise ValueError("Pick a customer account or type the customer's name.")
+        return self
 
 
 class ClientFactChange(BaseModel):
@@ -90,7 +98,8 @@ class StudioFact(BaseModel):
 
 
 class StudioFacts(BaseModel):
-    account: CustomerRef
+    account: CustomerRef | None = Field(description="The account asked for; empty when the facts were asked for by a typed customer name.")
+    customer: str
     facts: list[StudioFact]
 
 

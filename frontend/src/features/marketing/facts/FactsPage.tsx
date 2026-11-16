@@ -54,7 +54,7 @@ export function FactsPage() {
                 <li key={item.id}>
                   <button type="button" onClick={() => setOpen(item.id)} className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{item.account.name}</span>
+                      <span className="font-medium">{item.customer}</span>
                       <Tag color="gray">{kindLabel(item.kind)}</Tag>
                       <Tag color={status.color}>{status.label}</Tag>
                     </span>

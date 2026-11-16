@@ -19,7 +19,7 @@ import { kindLabel, STATUS } from "./facts";
 export function FactDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const fact = useGetClientFact(id);
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={fact.data ? `${fact.data.account.name}: ${kindLabel(fact.data.kind)}` : "Fact"}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={fact.data ? `${fact.data.customer}: ${kindLabel(fact.data.kind)}` : "Fact"}>
       {fact.isLoading ? <Skeleton className="h-64" /> : fact.error || !fact.data ? <ErrorState title="Couldn't open this fact" /> : <Body fact={fact.data} />}
     </Dialog>
   );
