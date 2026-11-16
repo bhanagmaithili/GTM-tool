@@ -1,7 +1,7 @@
 """Event approval requests get their own page (event finance approvals, phase 3): a vendor, one activity history, linked documents, and the email rule (OFF).
 
-Revision ID: 565
-Revises: 564
+Revision ID: 566
+Revises: 565
 Create Date: 2026-11-16
 
 Renumbered by Build onto train 305: phases 1 and 2 landed in line (560/561 and 564), so this follows 564 and is no longer a merge revision.
@@ -14,8 +14,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "565"
-down_revision = "564"
+revision = "566"
+down_revision = "565"
 branch_labels = None
 depends_on = None
 
