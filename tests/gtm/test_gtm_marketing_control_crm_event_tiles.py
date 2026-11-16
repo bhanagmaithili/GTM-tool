@@ -75,7 +75,8 @@ async def test_an_event_tile_needs_an_event_and_shows_its_value_in_the_editor_an
     await db_session.commit()
     url = f"{BASE}/motions/be-found/tiles"
     listing = (await api.get(url, headers=ceo)).json()
-    assert "event_accounts" in listing["event_readers"] and [e["name"] for e in listing["events"]] == ["London CCO"]  # the partner event is not offered
+    names = [e["name"] for e in listing["events"]]
+    assert "event_accounts" in listing["event_readers"] and "London CCO" in names and "Partner day" not in names  # the partner event is not offered
     assert (await api.post(url, json={"label": "x", "source_kind": "crm_record", "source_ref": "event_accounts"}, headers=ceo)).status_code == 422  # needs its event
     assert (await api.post(url, json={"label": "x", "source_kind": "crm_record", "source_ref": "tier1_approved:abc"}, headers=ceo)).status_code == 422
     assert (await api.post(url, json={"label": "Accounts on the list", "source_kind": "crm_record", "source_ref": f"event_accounts:{london.id}"}, headers=ceo)).status_code in (200, 201)

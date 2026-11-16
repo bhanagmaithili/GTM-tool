@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.advocacy.models import AdvocacyAskRecord, ClientPermissionRecord
+from gtm.modules.advocacy.models import AdvocacyAskRecord
 from gtm.modules.client_facts.models import ClientFactRecord
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.deals import stages

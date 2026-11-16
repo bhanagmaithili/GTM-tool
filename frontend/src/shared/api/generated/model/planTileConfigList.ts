@@ -5,13 +5,23 @@
  * OpenAPI spec version: 2
  */
 import type { PlanTileConfigListCrmReaders } from './planTileConfigListCrmReaders';
+import type { PlanEventChoice } from './planEventChoice';
 import type { PlanTileConfig } from './planTileConfig';
 import type { PlanTileConfigListKinds } from './planTileConfigListKinds';
+import type { PlanSourceChoice } from './planSourceChoice';
 
 export interface PlanTileConfigList {
   /** The readers a CRM record tile can use: key and what it counts. */
   crm_readers?: PlanTileConfigListCrmReaders;
+  /** The readers that are about one event: the tile's source detail is reader:<event id>. */
+  event_readers?: string[];
+  /** The events a tile can point at. */
+  events?: PlanEventChoice[];
   items: PlanTileConfig[];
   /** Every source kind and what it reads. */
   kinds: PlanTileConfigListKinds;
+  /** The lead sources a tile can point at, with their Counted by rule. */
+  lead_sources?: PlanSourceChoice[];
+  /** The readers that are about one lead source: the tile's source detail is reader:<lead source id>. */
+  source_readers?: string[];
 }

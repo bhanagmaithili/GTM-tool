@@ -48,7 +48,7 @@ async def event_meetings(session: AsyncSession, tile: TileRecord, event) -> Resu
     if event.date_start is None:
         return None
     start = datetime(event.date_start.year, event.date_start.month, event.date_start.day)
-    on_list = select(_accounts.c.account_id).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.account_id.is_not(None))
+    on_list = select(_accounts.c.account_id).where(_accounts.c.event_id == event.id, _accounts.c.workspace.in_(_SEEN), _accounts.c.attending.is_(True), _accounts.c.account_id.is_not(None))
     n = await session.scalar(select(func.count()).select_from(_meetings).where(
         _meetings.c.company_id.in_(on_list), _meetings.c.is_internal.is_(False), _meetings.c.status.in_(("scheduled", "completed")), _meetings.c.workspace.in_(_SEEN),
         _meetings.c.scheduled_at >= start, _meetings.c.scheduled_at < start + timedelta(days=MEETING_DAYS))) or 0

@@ -61635,6 +61635,38 @@
         "title": "PlanCounts",
         "type": "object"
       },
+      "PlanEventChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "starts"
+        ],
+        "title": "PlanEventChoice",
+        "type": "object"
+      },
       "PlanExperiment": {
         "properties": {
           "change": {
@@ -63284,6 +63316,37 @@
         "title": "PlanSettings",
         "type": "object"
       },
+      "PlanSourceChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rule"
+        ],
+        "title": "PlanSourceChoice",
+        "type": "object"
+      },
       "PlanSourceRow": {
         "properties": {
           "attribution_key": {
@@ -63687,6 +63750,22 @@
             "title": "Crm Readers",
             "type": "object"
           },
+          "event_readers": {
+            "description": "The readers that are about one event: the tile's source detail is reader:<event id>.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Event Readers",
+            "type": "array"
+          },
+          "events": {
+            "description": "The events a tile can point at.",
+            "items": {
+              "$ref": "#/components/schemas/PlanEventChoice"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PlanTileConfig"
@@ -63701,6 +63780,22 @@
             "description": "Every source kind and what it reads.",
             "title": "Kinds",
             "type": "object"
+          },
+          "lead_sources": {
+            "description": "The lead sources a tile can point at, with their Counted by rule.",
+            "items": {
+              "$ref": "#/components/schemas/PlanSourceChoice"
+            },
+            "title": "Lead Sources",
+            "type": "array"
+          },
+          "source_readers": {
+            "description": "The readers that are about one lead source: the tile's source detail is reader:<lead source id>.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Readers",
+            "type": "array"
           }
         },
         "required": [
@@ -63723,6 +63818,12 @@
               }
             ],
             "title": "As Of"
+          },
+          "bound": {
+            "default": true,
+            "description": "False when the tile has no source yet (nothing typed and nothing to read): the page says No source yet, never zero.",
+            "title": "Bound",
+            "type": "boolean"
           },
           "context": {
             "anyOf": [

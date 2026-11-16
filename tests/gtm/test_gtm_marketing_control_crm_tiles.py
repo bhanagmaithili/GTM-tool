@@ -10,7 +10,7 @@ from gtm.modules.advocacy.models import ClientPermissionRecord
 from gtm.modules.client_facts.models import ClientFactRecord
 from gtm.modules.expansion.models import ExpansionMilestoneRecord, ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
-from gtm.modules.marketing_plan import crm_readers, seed, tile_values
+from gtm.modules.marketing_plan import crm_readers, seed, seed_sources, tile_values
 from gtm.modules.marketing_plan.models import MotionRecord, TileRecord
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import make_account, make_deal, make_prospect
@@ -127,6 +127,7 @@ async def test_the_loader_creates_the_tiles_that_now_have_a_reader(db_session):
     from gtm.modules.marketing_plan import seed_tiles
 
     await seed.apply(db_session, dry_run=False)
+    await seed_sources.apply(db_session, dry_run=False)  # the lead tiles resolve their lead source by name
     report = await seed_tiles.apply(db_session, dry_run=True)
     assert report["tile counts"]["to create"] == 24 and report["tile counts"]["to create, no source yet"] == 5
     assert {t["label"] for t in report["tiles"] if t["action"] == "create" and t["kind"] == "crm_record"} >= {"Tier 1 accounts approved", "Meetings from Tier 1", "Reference customers"}
