@@ -4,9 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ApprovalSettingsChangeChainsAnyOf } from './approvalSettingsChangeChainsAnyOf';
+import type { ContentApprovalSettingsChangeChainsAnyOf } from './contentApprovalSettingsChangeChainsAnyOf';
 
 /**
  * Kind -> approval steps in order (at most 5); null or an empty list clears that kind.
  */
-export type ApprovalSettingsChangeChains = ApprovalSettingsChangeChainsAnyOf | null;
+export type ContentApprovalSettingsChangeChains = ContentApprovalSettingsChangeChainsAnyOf | null;

@@ -13578,6 +13578,104 @@
         "title": "CategorySpend",
         "type": "object"
       },
+      "ChainState": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "current",
+              "waiting"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "approver",
+          "state"
+        ],
+        "title": "ChainState",
+        "type": "object"
+      },
+      "ChainStep": {
+        "properties": {
+          "account_owner": {
+            "title": "Account Owner",
+            "type": "boolean"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "approver",
+          "account_owner"
+        ],
+        "title": "ChainStep",
+        "type": "object"
+      },
+      "ChainStepIn": {
+        "properties": {
+          "account_owner": {
+            "default": false,
+            "description": "The step goes to the owner of the customer account the piece is about.",
+            "title": "Account Owner",
+            "type": "boolean"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves this step. Leave out when the step goes to the account's owner.",
+            "title": "Approver Id"
+          },
+          "label": {
+            "description": "What this step is, for example Product check.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "ChainStepIn",
+        "type": "object"
+      },
       "ChannelBody": {
         "properties": {
           "approver_note": {
@@ -17338,6 +17436,17 @@
             "title": "Approvers",
             "type": "object"
           },
+          "chains": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ChainStep"
+              },
+              "type": "array"
+            },
+            "description": "Kinds with more than one approval step, in order. A kind not listed has one approval, as before.",
+            "title": "Chains",
+            "type": "object"
+          },
           "email_link_approval": {
             "description": "Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.",
             "title": "Email Link Approval",
@@ -17346,7 +17455,8 @@
         },
         "required": [
           "email_link_approval",
-          "approvers"
+          "approvers",
+          "chains"
         ],
         "title": "ContentApprovalSettings",
         "type": "object"
@@ -17375,6 +17485,31 @@
             ],
             "description": "Kind -> approver; null clears that kind.",
             "title": "Approvers"
+          },
+          "chains": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/ChainStepIn"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind -> approval steps in order (at most 5); null or an empty list clears that kind.",
+            "title": "Chains"
           },
           "email_link_approval": {
             "anyOf": [
@@ -17524,6 +17659,14 @@
             "title": "Can Submit",
             "type": "boolean"
           },
+          "chain": {
+            "description": "Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.",
+            "items": {
+              "$ref": "#/components/schemas/ChainState"
+            },
+            "title": "Chain",
+            "type": "array"
+          },
           "channel": {
             "anyOf": [
               {
@@ -17573,6 +17716,7 @@
               "email_template",
               "review_ask",
               "advocacy_ask",
+              "briefing",
               "other"
             ],
             "title": "Kind",
@@ -17673,6 +17817,7 @@
           "asset_id",
           "account",
           "facts",
+          "chain",
           "created_at",
           "updated_at",
           "can_edit",
@@ -17772,6 +17917,7 @@
                   "email_template",
                   "review_ask",
                   "advocacy_ask",
+                  "briefing",
                   "other"
                 ],
                 "type": "string"
@@ -17918,6 +18064,7 @@
               "email_template",
               "review_ask",
               "advocacy_ask",
+              "briefing",
               "other"
             ],
             "title": "Kind",
@@ -18043,6 +18190,14 @@
             "title": "Can Submit",
             "type": "boolean"
           },
+          "chain": {
+            "description": "Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.",
+            "items": {
+              "$ref": "#/components/schemas/ChainState"
+            },
+            "title": "Chain",
+            "type": "array"
+          },
           "channel": {
             "anyOf": [
               {
@@ -18099,6 +18254,7 @@
               "email_template",
               "review_ask",
               "advocacy_ask",
+              "briefing",
               "other"
             ],
             "title": "Kind",
@@ -18199,6 +18355,7 @@
           "asset_id",
           "account",
           "facts",
+          "chain",
           "created_at",
           "updated_at",
           "can_edit",
@@ -18253,7 +18410,8 @@
               "approved",
               "approved_by_link",
               "posted",
-              "link_made"
+              "link_made",
+              "step_approved"
             ],
             "title": "Kind",
             "type": "string"
@@ -18677,6 +18835,7 @@
                   "email_template",
                   "review_ask",
                   "advocacy_ask",
+                  "briefing",
                   "other"
                 ],
                 "type": "string"
@@ -18809,6 +18968,7 @@
               "email_template",
               "review_ask",
               "advocacy_ask",
+              "briefing",
               "other"
             ],
             "title": "Piece Kind",

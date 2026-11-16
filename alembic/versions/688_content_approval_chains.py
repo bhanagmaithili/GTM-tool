@@ -1,7 +1,7 @@
 """Content pieces: approval chains per kind (Ask 12).
 
-Revision ID: 680
-Revises: 671
+Revision ID: 688
+Revises: 687
 Create Date: 2026-11-16
 
 content_pieces gets chain (the steps copied from the setting when the piece is sent for review) and chain_step (which step it is on). Existing pieces have no chain and keep their single
@@ -10,8 +10,8 @@ approver. The chains themselves live in the existing Marketing settings row, so 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "680"
-down_revision = "671"
+revision = "688"
+down_revision = "687"
 branch_labels = None
 depends_on = None
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { ApprovalSettingsChains, TeamMember } from "@/shared/api/generated/model";
+import type { ContentApprovalSettingsChains, TeamMember } from "@/shared/api/generated/model";
 import { Button, Input, Select } from "@/shared/ui";
 import { KINDS } from "./pieces";
 
@@ -8,11 +8,11 @@ type Step = { label: string; who: string };
 type Saved = { label: string; approver_id: string | null; account_owner: boolean };
 const OWNER = "__account_owner__";
 
-const toSteps = (chains: ApprovalSettingsChains, kind: string): Step[] =>
+const toSteps = (chains: ContentApprovalSettingsChains, kind: string): Step[] =>
   (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.account_owner ? OWNER : (step.approver?.id ?? "") }));
 
 /** Admins: give a kind of piece several approval steps, in order, each a person or the account's owner. A kind with no steps keeps one approval. */
-export function ChainEditor({ chains, team, busy, onSave }: { chains: ApprovalSettingsChains; team: TeamMember[] | undefined; busy: boolean; onSave: (kind: string, steps: Saved[] | null) => Promise<void> }) {
+export function ChainEditor({ chains, team, busy, onSave }: { chains: ContentApprovalSettingsChains; team: TeamMember[] | undefined; busy: boolean; onSave: (kind: string, steps: Saved[] | null) => Promise<void> }) {
   const first = KINDS.find((k) => (chains[k.value]?.length ?? 0) > 0)?.value ?? KINDS[0].value;
   const [kind, setKind] = useState<string>(first);
   const [steps, setSteps] = useState<Step[]>(() => toSteps(chains, first));

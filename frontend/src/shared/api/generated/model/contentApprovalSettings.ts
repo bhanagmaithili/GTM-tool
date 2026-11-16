@@ -5,10 +5,13 @@
  * OpenAPI spec version: 2
  */
 import type { ContentApprovalSettingsApprovers } from './contentApprovalSettingsApprovers';
+import type { ContentApprovalSettingsChains } from './contentApprovalSettingsChains';
 
 export interface ContentApprovalSettings {
   /** The standing approver for each kind of piece; the New piece form offers them. */
   approvers: ContentApprovalSettingsApprovers;
+  /** Kinds with more than one approval step, in order. A kind not listed has one approval, as before. */
+  chains: ContentApprovalSettingsChains;
   /** Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way. */
   email_link_approval: boolean;
 }

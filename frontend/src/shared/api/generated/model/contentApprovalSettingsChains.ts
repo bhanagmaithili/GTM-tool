@@ -9,4 +9,4 @@ import type { ChainStep } from './chainStep';
 /**
  * Kinds with more than one approval step, in order. A kind not listed has one approval, as before.
  */
-export type ApprovalSettingsChains = {[key: string]: ChainStep[]};
+export type ContentApprovalSettingsChains = {[key: string]: ChainStep[]};

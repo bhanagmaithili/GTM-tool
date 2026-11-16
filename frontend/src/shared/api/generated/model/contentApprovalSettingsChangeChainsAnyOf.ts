@@ -6,4 +6,4 @@
  */
 import type { ChainStepIn } from './chainStepIn';
 
-export type ApprovalSettingsChangeChainsAnyOf = {[key: string]: ChainStepIn[] | null};
+export type ContentApprovalSettingsChangeChainsAnyOf = {[key: string]: ChainStepIn[] | null};
