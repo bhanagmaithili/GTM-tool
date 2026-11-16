@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, side as lead_side, test_identity
+from gtm.modules.intake import lead_source
 from gtm.modules.intake.attribution import merge, normalise
 from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.marketing_briefs.lead_match import with_campaign
@@ -112,6 +113,8 @@ def _card_label(record: Lead, options: list[PicklistOption]) -> str | None:
     kind = (record.raw or {}).get("lead_type")
     if record.form == HAND and kind and kind != "other":
         return f"{HAND} · {kind.replace('_', ' ').capitalize()}"
+    if source := lead_source.source_for(kind, (record.attribution or {}).get("landing_page_url")):
+        return source
     return channel_label(record.channel, options)
 
 
