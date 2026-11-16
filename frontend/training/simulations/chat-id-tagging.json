@@ -1,0 +1,36 @@
+{
+  "id": "chat-id-tagging",
+  "title": "Fill in Google Chat IDs",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.79-chatid",
+  "version": "v5.79-chatid",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Add each person's numeric Chat ID so Google Chat tags them.",
+  "learned": [
+    "Who gets tagged",
+    "Where the IDs go"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "In Settings, Notifications, open Google Chat IDs. Each person is listed with a box for their numeric Chat ID.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A person is tagged only when their ID is filled in; otherwise their name is written in plain words and nobody is notified.",
+      "action": "next"
+    }
+  ]
+}
