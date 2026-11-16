@@ -1,7 +1,7 @@
 """What's new: Marketing sets the passes included in an event package (Rakesh, 15 Nov).
 
-Revision ID: 557
-Revises: 556
+Revision ID: 559
+Revises: 558
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "557"
-down_revision = "556"
+revision = "559"
+down_revision = "558"
 branch_labels = None
 depends_on = None
 
