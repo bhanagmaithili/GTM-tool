@@ -10,7 +10,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import uuid
 from datetime import UTC, datetime
 from typing import Any
 
