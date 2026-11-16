@@ -5,7 +5,6 @@ import type { PlanChannelRow, PlanItemRow, PlanMotionPage, PlanTileRow } from "@
 import { formatDateTime } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import { Button, Card, CardBody, ErrorState, Skeleton } from "@/shared/ui";
-import { AuditsSection } from "./AuditsSection";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
 import { ConversionBody } from "./ConversionSection";
 import { ChannelDialog, StateDialog } from "./ChannelDialogs";
@@ -20,7 +19,7 @@ import { Section, sectionDomId } from "./Section";
 import { usePersisted, type Period } from "./useUiState";
 
 const SECTIONS = [
-  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "audits", title: "5. Audits" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" },
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" },
 ] as const;
 
 function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
@@ -127,9 +126,6 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </Section>
       <Section id="conversion" title="4. Conversion, how this motion's leads are captured and tracked" subtitle="Leads are counted from the lead intake by the field an admin maps to each source." open={isOpen("conversion")} onToggle={() => toggle("conversion")}>
         <ConversionBody motionKey={motionKey} period={period} editing={editing} />
-      </Section>
-      <Section id="audits" title="5. Audits, what the checks found" subtitle="Run an audit and its findings become action items for the channel owner. Nothing is sent." open={isOpen("audits")} onToggle={() => toggle("audits")}>
-        <AuditsSection motionKey={motionKey} />
       </Section>
       <Section id="experiments" title="6. Experiments, what we are testing" subtitle="Hypothesis, change, dates, metric, result and decision." open={isOpen("experiments")} onToggle={() => toggle("experiments")}>
         <ExperimentsSection motionKey={motionKey} channels={page.channels} editing={editing} />
