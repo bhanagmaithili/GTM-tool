@@ -61,6 +61,7 @@ const ReviewSendPage = lazy(() => import("@/features/outreach/ReviewSendPage"));
 const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
 const ClaimsPage = lazy(() => import("@/features/marketing/claims/ClaimsPage"));
+const BacklogPage = lazy(() => import("@/features/marketing/backlog/BacklogPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -217,6 +218,7 @@ export default function App() {
                     <Route path="marketing/expansion" element={<WorkspacePage workspace="marketing"><ExpansionPage /></WorkspacePage>} />
                     <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/competitor-claims" element={<WorkspacePage workspace="marketing"><ClaimsPage /></WorkspacePage>} />
+                    <Route path="marketing/backlog" element={<WorkspacePage workspace="marketing"><BacklogPage /></WorkspacePage>} />
                     <Route path="marketing/replies" element={<WorkspacePage workspace="marketing"><MarketingRepliesPage /></WorkspacePage>} />
                     <Route path="marketing/tier1-report" element={<WorkspacePage workspace="marketing"><Tier1ReportPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
