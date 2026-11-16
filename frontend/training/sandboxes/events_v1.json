@@ -634,6 +634,13 @@
       "years": [
         2026
       ]
+    },
+    "/api/v2/events/config": {
+      "approval_chain": {},
+      "approval_mode": {},
+      "tasks_enabled": false,
+      "approval_email_enabled": false,
+      "approval_email_cc": []
     }
   }
 }
