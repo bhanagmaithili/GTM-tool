@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MarketingTaskDialog } from "./MarketingTaskDialog";
 
 const mutateAsync = vi.fn().mockResolvedValue({});
-let programs: { value: string; label: string }[] = [];
+let programs: { value: string; label: string; channels?: string[] }[] = [];
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({
   useListPrograms: () => ({ data: programs }),
   useCreateMarketingTask: () => ({ mutateAsync, isPending: false }),
@@ -36,5 +36,22 @@ describe("MarketingTaskDialog", () => {
     programs = [{ value: "abm", label: "ABM" }];
     show();
     expect(screen.getByText("Program (optional)")).toBeInTheDocument();
+  });
+
+  it("offers a program's channels, the approver, done-when and repeat, and sends them", async () => {
+    mutateAsync.mockClear();
+    programs = [{ value: "Be found", label: "Be found", channels: ["Blog articles", "Pillar pages"] }];
+    show();
+    await userEvent.type(screen.getByPlaceholderText(/Encore artwork/), "Publish the payroll pillar page");
+    expect(screen.queryByText("Channel (optional)")).not.toBeInTheDocument(); // none until a program is picked
+    await userEvent.selectOptions(screen.getByLabelText("Program (optional)"), "Be found");
+    await userEvent.selectOptions(screen.getByLabelText("Channel (optional)"), "Pillar pages");
+    await userEvent.selectOptions(screen.getByLabelText("Approved by (optional)"), "me");
+    await userEvent.selectOptions(screen.getByLabelText("Repeats"), "monthly");
+    await userEvent.type(screen.getByPlaceholderText(/live and indexed/), "Page live");
+    await userEvent.click(screen.getByRole("button", { name: "Add task" }));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      data: expect.objectContaining({ program: "Be found", channel: "Pillar pages", approver_id: "me", recurrence: "monthly", done_when: "Page live" }),
+    });
   });
 });

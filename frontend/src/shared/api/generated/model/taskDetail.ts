@@ -4,11 +4,16 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TaskDetailApprovedAt } from './taskDetailApprovedAt';
+import type { TaskDetailApprover } from './taskDetailApprover';
 import type { TaskDetailAssignee } from './taskDetailAssignee';
+import type { TaskDetailChannel } from './taskDetailChannel';
 import type { TaskComment } from './taskComment';
 import type { TaskDetailCompletedAt } from './taskDetailCompletedAt';
 import type { TaskDetailCreatedBy } from './taskDetailCreatedBy';
+import type { TaskDetailDependsOnId } from './taskDetailDependsOnId';
 import type { TaskDetailDescription } from './taskDetailDescription';
+import type { TaskDetailDoneWhen } from './taskDetailDoneWhen';
 import type { TaskDetailDueAt } from './taskDetailDueAt';
 import type { TaskDetailKind } from './taskDetailKind';
 import type { TaskDetailPriority } from './taskDetailPriority';
@@ -16,20 +21,31 @@ import type { TaskDetailProgram } from './taskDetailProgram';
 import type { TaskDetailProspect } from './taskDetailProspect';
 import type { TaskDetailRecommendedAction } from './taskDetailRecommendedAction';
 import type { TaskDetailRecord } from './taskDetailRecord';
+import type { TaskDetailRecurrence } from './taskDetailRecurrence';
 import type { TaskDetailStep } from './taskDetailStep';
 
 export interface TaskDetail {
+  /** When the approver approved it. */
+  approved_at?: TaskDetailApprovedAt;
+  /** Who approves it once it is done. */
+  approver?: TaskDetailApprover;
   assignee: TaskDetailAssignee;
   /** Its creator or an admin. */
   can_delete: boolean;
   /** You may complete, reschedule, reassign and comment: the assignee, its creator or an admin. */
   can_manage: boolean;
+  /** The channel under its program, from the program's own choices. */
+  channel?: TaskDetailChannel;
   comment_count: number;
   comments: TaskComment[];
   completed_at: TaskDetailCompletedAt;
   created_at: string;
   created_by: TaskDetailCreatedBy;
+  /** The task this one waits for (shown, not enforced). */
+  depends_on_id?: TaskDetailDependsOnId;
   description: TaskDetailDescription;
+  /** What done means, in the plan's words. */
+  done_when?: TaskDetailDoneWhen;
   due_at: TaskDetailDueAt;
   id: string;
   /** Added by a person, a sequence step, or suggested by the CRM. */
@@ -41,6 +57,8 @@ export interface TaskDetail {
   /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskDetailRecommendedAction;
   record: TaskDetailRecord;
+  /** weekly or monthly; null for a one-off. */
+  recurrence?: TaskDetailRecurrence;
   /** open, completed or dismissed */
   status: string;
   step: TaskDetailStep;

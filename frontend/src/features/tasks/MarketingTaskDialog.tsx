@@ -23,10 +23,15 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
   const [title, setTitle] = useState("");
   const [account, setAccount] = useState<PickedRecord | null>(null);
   const [program, setProgram] = useState("");
+  const [channel, setChannel] = useState("");
+  const [approver, setApprover] = useState("");
+  const [doneWhen, setDoneWhen] = useState("");
+  const [repeats, setRepeats] = useState<"" | "weekly" | "monthly">("");
   const [due, setDue] = useState(() => toLocalInput(snoozeTo("tomorrow", new Date(), morningHour)));
   const [assignee, setAssignee] = useState(meId ?? "");
   const [description, setDescription] = useState("");
   const [tried, setTried] = useState(false);
+  const channels = programs.find((option) => option.value === program)?.channels ?? [];
   const problem = title.trim().length < 3 ? "Say what needs doing" : null;
 
   const save = async () => {
@@ -41,6 +46,10 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
           ...(dueAt ? { due_at: dueAt } : {}),
           ...(assignee ? { assigned_to_id: assignee } : {}),
           ...(program ? { program } : {}),
+          ...(program && channel ? { channel } : {}),
+          ...(approver ? { approver_id: approver } : {}),
+          ...(doneWhen.trim() ? { done_when: doneWhen.trim() } : {}),
+          ...(repeats ? { recurrence: repeats } : {}),
           ...(account ? { link_type: "company" as const, link_id: account.id } : {}),
         },
       });
@@ -78,16 +87,36 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
           <Input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Send the Encore artwork to the supplier" />
         </Field>
         {programs.length ? (
-          <Field label="Program (optional)">
-            <Select value={program} onChange={(event) => setProgram(event.target.value)}>
-              <option value="">No program</option>
-              {programs.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Program (optional)">
+              <Select
+                value={program}
+                onChange={(event) => {
+                  setProgram(event.target.value);
+                  setChannel("");
+                }}
+              >
+                <option value="">No program</option>
+                {programs.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {channels.length ? (
+              <Field label="Channel (optional)">
+                <Select value={channel} onChange={(event) => setChannel(event.target.value)}>
+                  <option value="">No channel</option>
+                  {channels.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+          </div>
         ) : null}
         <Field label="About an account (optional)">
           <RecordPicker value={account} onChange={setAccount} types={["company"]} placeholder="An account, or leave empty" />
@@ -106,6 +135,28 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
             </Select>
           </Field>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Approved by (optional)">
+            <Select value={approver} onChange={(event) => setApprover(event.target.value)}>
+              <option value="">Nobody</option>
+              {team?.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Repeats">
+            <Select value={repeats} onChange={(event) => setRepeats(event.target.value as typeof repeats)}>
+              <option value="">Doesn't repeat</option>
+              <option value="weekly">Every week</option>
+              <option value="monthly">Every month</option>
+            </Select>
+          </Field>
+        </div>
+        <Field label="Done when (optional)">
+          <Input value={doneWhen} onChange={(event) => setDoneWhen(event.target.value)} placeholder="The page is live and indexed" />
+        </Field>
         <Field label="Details (optional)">
           <Textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>

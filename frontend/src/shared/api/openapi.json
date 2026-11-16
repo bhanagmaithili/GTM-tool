@@ -36999,8 +36999,149 @@
         "title": "MarketingSummary",
         "type": "object"
       },
+      "MarketingTaskChange": {
+        "description": "Only the fields sent change. Sending null (or an empty text) clears a field.",
+        "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "assigned_to_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "done_when": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done When"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "weekly",
+                  "monthly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrence"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "MarketingTaskChange",
+        "type": "object"
+      },
       "MarketingTaskCreate": {
         "properties": {
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves it once it is done.",
+            "title": "Approver Id"
+          },
           "assigned_to_id": {
             "anyOf": [
               {
@@ -37014,6 +37155,31 @@
             "description": "The owner; you, when left out.",
             "title": "Assigned To Id"
           },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of that program's channels.",
+            "title": "Channel"
+          },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another Marketing task this one waits for.",
+            "title": "Depends On Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -37025,6 +37191,19 @@
               }
             ],
             "title": "Description"
+          },
+          "done_when": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What done means.",
+            "title": "Done When"
           },
           "due_at": {
             "anyOf": [
@@ -37077,6 +37256,22 @@
             ],
             "description": "One of the values of GET /tasks/programs.",
             "title": "Program"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "weekly",
+                  "monthly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Repeats; null for a one-off.",
+            "title": "Recurrence"
           },
           "title": {
             "maxLength": 500,
@@ -50005,6 +50200,14 @@
       },
       "ProgramOption": {
         "properties": {
+          "channels": {
+            "description": "The program's channels, in the order an admin set them.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -68406,6 +68609,30 @@
       },
       "TaskDetail": {
         "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the approver approved it.",
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves it once it is done."
+          },
           "assignee": {
             "anyOf": [
               {
@@ -68425,6 +68652,18 @@
             "description": "You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.",
             "title": "Can Manage",
             "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The channel under its program, from the program's own choices.",
+            "title": "Channel"
           },
           "comment_count": {
             "title": "Comment Count",
@@ -68464,6 +68703,19 @@
               }
             ]
           },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task this one waits for (shown, not enforced).",
+            "title": "Depends On Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -68474,6 +68726,18 @@
               }
             ],
             "title": "Description"
+          },
+          "done_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What done means, in the plan's words.",
+            "title": "Done When"
           },
           "due_at": {
             "anyOf": [
@@ -68556,6 +68820,18 @@
                 "type": "null"
               }
             ]
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "weekly or monthly; null for a one-off.",
+            "title": "Recurrence"
           },
           "status": {
             "description": "open, completed or dismissed",
@@ -68609,6 +68885,30 @@
       },
       "TaskItem": {
         "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the approver approved it.",
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves it once it is done."
+          },
           "assignee": {
             "anyOf": [
               {
@@ -68628,6 +68928,18 @@
             "description": "You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.",
             "title": "Can Manage",
             "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The channel under its program, from the program's own choices.",
+            "title": "Channel"
           },
           "comment_count": {
             "title": "Comment Count",
@@ -68660,6 +68972,19 @@
               }
             ]
           },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task this one waits for (shown, not enforced).",
+            "title": "Depends On Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -68670,6 +68995,18 @@
               }
             ],
             "title": "Description"
+          },
+          "done_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What done means, in the plan's words.",
+            "title": "Done When"
           },
           "due_at": {
             "anyOf": [
@@ -68752,6 +69089,18 @@
                 "type": "null"
               }
             ]
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "weekly or monthly; null for a one-off.",
+            "title": "Recurrence"
           },
           "status": {
             "description": "open, completed or dismissed",
@@ -118108,6 +118457,60 @@
           }
         },
         "summary": "Create Marketing Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/marketing/{task_id}": {
+      "patch": {
+        "description": "Change a Marketing task's plan fields: the owner, its creator or an admin may. Only the fields sent change; an empty value clears one.",
+        "operationId": "change_marketing_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingTaskChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Marketing Task",
         "tags": [
           "tasks"
         ]

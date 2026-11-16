@@ -4,23 +4,38 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MarketingTaskCreateApproverId } from './marketingTaskCreateApproverId';
 import type { MarketingTaskCreateAssignedToId } from './marketingTaskCreateAssignedToId';
+import type { MarketingTaskCreateChannel } from './marketingTaskCreateChannel';
+import type { MarketingTaskCreateDependsOnId } from './marketingTaskCreateDependsOnId';
 import type { MarketingTaskCreateDescription } from './marketingTaskCreateDescription';
+import type { MarketingTaskCreateDoneWhen } from './marketingTaskCreateDoneWhen';
 import type { MarketingTaskCreateDueAt } from './marketingTaskCreateDueAt';
 import type { MarketingTaskCreateLinkId } from './marketingTaskCreateLinkId';
 import type { MarketingTaskCreateLinkType } from './marketingTaskCreateLinkType';
 import type { MarketingTaskCreateProgram } from './marketingTaskCreateProgram';
+import type { MarketingTaskCreateRecurrence } from './marketingTaskCreateRecurrence';
 
 export interface MarketingTaskCreate {
+  /** Who approves it once it is done. */
+  approver_id?: MarketingTaskCreateApproverId;
   /** The owner; you, when left out. */
   assigned_to_id?: MarketingTaskCreateAssignedToId;
+  /** One of that program's channels. */
+  channel?: MarketingTaskCreateChannel;
+  /** Another Marketing task this one waits for. */
+  depends_on_id?: MarketingTaskCreateDependsOnId;
   description?: MarketingTaskCreateDescription;
+  /** What done means. */
+  done_when?: MarketingTaskCreateDoneWhen;
   due_at?: MarketingTaskCreateDueAt;
   link_id?: MarketingTaskCreateLinkId;
   /** What it is about, if anything. */
   link_type?: MarketingTaskCreateLinkType;
   /** One of the values of GET /tasks/programs. */
   program?: MarketingTaskCreateProgram;
+  /** Repeats; null for a one-off. */
+  recurrence?: MarketingTaskCreateRecurrence;
   /**
    * @minLength 1
    * @maxLength 500

@@ -63,6 +63,12 @@ class TaskItem(BaseModel):
     created_by: PersonRef | None
     record: TaskRecord | None
     program: str | None = Field(None, description="A Marketing task's program, from the admin-edited list; null for every other task.")
+    channel: str | None = Field(None, description="The channel under its program, from the program's own choices.")
+    approver: PersonRef | None = Field(None, description="Who approves it once it is done.")
+    done_when: str | None = Field(None, description="What done means, in the plan's words.")
+    recurrence: str | None = Field(None, description="weekly or monthly; null for a one-off.")
+    depends_on_id: uuid.UUID | None = Field(None, description="The task this one waits for (shown, not enforced).")
+    approved_at: UtcDatetime | None = Field(None, description="When the approver approved it.")
     prospect: TaskProspect | None
     step: TaskStep | None
     comment_count: int
