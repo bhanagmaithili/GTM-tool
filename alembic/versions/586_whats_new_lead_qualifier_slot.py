@@ -1,7 +1,7 @@
 """What's new: marketing lead qualification has its own Studio slot (Rakesh, 16 Nov 2026).
 
-Revision ID: 573
-Revises: 572
+Revision ID: 586
+Revises: 585
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only (admin audience). The number is a placeholder: Build re-parents it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "573"
-down_revision = "572"
+revision = "586"
+down_revision = "585"
 branch_labels = None
 depends_on = None
 
