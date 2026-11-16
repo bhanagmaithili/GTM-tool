@@ -321,8 +321,6 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         # What nobody can override comes first, so no judgement call can stand in front of it.
         if not may_enroll(actor_id, is_admin, *who):
             reason = "Only their AE or SDR, or an admin, can add them."
-        elif not as_sender and send_as != "me" and is_admin and sender == actor_id and here in (workspace.SALES, workspace.PARTNER) and actor_id not in owners_of(*who):
-            reason = OWN_MAILBOX if not owners_of(*who) else OWN_MAILBOX_OWNED  # an admin who doesn't work them is never the named sender, or the From address
         elif held := next((row for row in busy.get(prospect_id, []) if row.workspace != here or row.sender_id == sender), None):
             reason = held_by(held, here, actor_id)
         elif (hold := account_holds.on(on_hold, contact.company_id)) is not None:
@@ -338,6 +336,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         # Instantly's "pushed" no longer holds anyone back: we don't send through it any more (Rakesh, 5 Nov 2026).
         elif dnd and not let_stop:
             reason = stops.REASONS[stops.ACCOUNT_DND]
+        elif not as_sender and send_as != "me" and is_admin and sender == actor_id and here in (workspace.SALES, workspace.PARTNER) and actor_id not in owners_of(*who):
+            reason = OWN_MAILBOX if not owners_of(*who) else OWN_MAILBOX_OWNED  # an admin who doesn't work them is never the named sender, or the From address
         else:
             # All of them, as an override has to last past each one.
             judged = [(stop, stops.stop_words(contact, stop))] if stop else []
