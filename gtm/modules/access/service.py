@@ -87,8 +87,11 @@ async def save_personal(session: AsyncSession, actor: Actor, user_id: uuid.UUID,
     _require_edit(actor)
     if body.capability not in BY_KEY:
         raise Unprocessable(f"No such permission: {body.capability}.")
-    if body.capability in NAMED_ONLY and not (actor.role == "ceo" or "marketing_admin" in actor.capabilities):
-        raise Forbidden("Only the CEO, or someone who runs the marketing plan, gives or takes this permission.")  # an admin cannot grant it to themselves
+    if body.capability in NAMED_ONLY:
+        if not (actor.role == "ceo" or "marketing_admin" in actor.capabilities):
+            raise Forbidden("Only the CEO, or someone who runs the marketing plan, gives or takes this permission.")
+        if user_id == actor.user_id and actor.role != "ceo":  # a holder may give or take it for other people, never for themselves: only the CEO changes their own
+            raise Forbidden("You cannot give or take this permission for yourself.")
     user = await session.get(UserRecord, user_id)
     if user is None or not user.is_active:
         raise NotFound("No active teammate with that id.")

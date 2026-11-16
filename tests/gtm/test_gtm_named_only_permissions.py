@@ -15,7 +15,7 @@ async def test_a_role_wide_grant_of_a_named_only_permission_is_refused(api, db_s
     _, admin = await _who(db_session, "admin")
     refused = await api.put(f"{BASE}/roles", json={"roles": {"sales_head": {"marketing_admin": True}}}, headers=bearer(admin))
     assert refused.status_code == 422
-    ok = await api.put(f"{BASE}/roles", json={"roles": {"sales_head": {"work_event_leads": True}}}, headers=bearer(admin))
+    ok = await api.put(f"{BASE}/roles", json={"roles": {"ae": {"work_event_leads": True}}}, headers=bearer(admin))
     assert ok.status_code == 200  # other permissions still work
 
 
@@ -32,6 +32,10 @@ async def test_an_admin_cannot_give_themselves_a_named_only_permission_but_the_c
     seen = (await api.get(f"{BASE}/permissions", headers=bearer(ceo))).json()
     other = next(p for p in seen["people"] if p["user"]["id"] == str(other_user))
     assert "marketing_admin" not in other["effective"]  # another admin is not shown as holding it
-    taken = await api.put(f"{BASE}/people/{admin_user}", json={"capability": "marketing_admin", "allowed": None}, headers=bearer(admin))
-    assert taken.status_code == 403  # nor can an admin take it back or keep it by themselves
+    own = await api.put(f"{BASE}/people/{admin_user}", json={"capability": "marketing_admin", "allowed": None}, headers=bearer(admin))
+    assert own.status_code == 403  # a holder never changes their own grant: only the CEO does
+    for_other = await api.put(f"{BASE}/people/{other_user}", json={"capability": "marketing_admin", "allowed": True}, headers=bearer(admin))
+    assert for_other.status_code == 200  # but may give it to someone else
+    assert (await api.put(f"{BASE}/people/{other_user}", json={"capability": "marketing_admin", "allowed": None}, headers=bearer(admin))).status_code == 200  # and take it back from them
+    assert (await api.put(f"{BASE}/people/{admin_user}", json={"capability": "marketing_admin", "allowed": None}, headers=bearer(ceo))).status_code == 200  # the CEO changes anyone's
     assert ceo_user
