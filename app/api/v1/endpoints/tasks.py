@@ -194,6 +194,9 @@ async def _visible_entity_or_raise(
         stmt = await ContactRepository.visible_to(session, current_user)
     elif entity_type == "deal":
         stmt = DealRepository.visible_to(current_user)
+    elif entity_type in ("event", "marketing"):
+        # An event's checklist task, or a Marketing task with no record: neither has a page to hide.
+        return None
     elif entity_type == "sourcing_account":
         # An agency row with no account yet: only its revisit task is about one, and it has no page to hide.
         return None

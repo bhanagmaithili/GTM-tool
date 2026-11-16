@@ -10,7 +10,9 @@ import { useNow } from "@/shared/lib/useNow";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@/shared/ui";
+import { MarketingTaskDialog } from "./MarketingTaskDialog";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskBulkBar } from "./TaskBulkBar";
 import { TaskDetailSheet } from "./TaskDetailSheet";
@@ -30,6 +32,7 @@ const DONE_MAX = 500;
 /** Every to-do in one list, soonest first, cleared in place: tick it, snooze it, hand it over, or do the step. */
 export function TasksPage() {
   const now = useNow();
+  const marketing = usePageWorkspace() === "marketing";
   const { data: me } = useMe();
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const { state, update, query, newTask, setNewTask, openTask, setOpenTask } = useTaskListState();
@@ -178,7 +181,9 @@ export function TasksPage() {
       {openTask ? (
         <TaskDetailSheet taskId={openTask} team={team} actions={actions} onClose={() => setOpenTask(null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} />
       ) : null}
-      {newTask ? <NewTaskDialog team={team} meId={me?.id} morningHour={morningHour} onClose={() => setNewTask(false)} /> : null}
+      {newTask ? (
+        marketing ? <MarketingTaskDialog team={team} meId={me?.id} morningHour={morningHour} onClose={() => setNewTask(false)} /> : <NewTaskDialog team={team} meId={me?.id} morningHour={morningHour} onClose={() => setNewTask(false)} />
+      ) : null}
       <TaskWork work={work} />
     </Page>
   );

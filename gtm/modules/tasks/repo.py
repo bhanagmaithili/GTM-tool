@@ -30,7 +30,7 @@ tasks = table(
     column("title", String), column("description", Text), column("status", String), column("priority", String),
     column("source", String), column("recommended_action", String), column("due_at"), column("assigned_to_id", UUID),
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
-    column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String),
+    column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String), column("action_payload", JSONB),
 )  # fmt: skip
 _events = table("access_events", column("action", String), column("target_id", String), column("detail", JSONB))
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
@@ -190,6 +190,7 @@ async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list
             assignee=PersonRef(id=row.assigned_to_id, name=row.assignee_name) if row.assignee_name else None,
             created_by=PersonRef(id=row.created_by_id, name=row.creator_name) if row.creator_name else None,
             record=records.get((row.entity_type, row.entity_id)),
+            program=(row.action_payload or {}).get("program") if isinstance(row.action_payload, dict) else None,
             prospect=prospects.get(row.entity_id) if row.entity_type == "contact" else None,
             step=steps.get(row.step_id) if row.step_id else None,
             comment_count=counted.get(row.id, 0),

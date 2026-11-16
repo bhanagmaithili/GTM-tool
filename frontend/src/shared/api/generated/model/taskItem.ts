@@ -11,6 +11,7 @@ import type { TaskItemDescription } from './taskItemDescription';
 import type { TaskItemDueAt } from './taskItemDueAt';
 import type { TaskItemKind } from './taskItemKind';
 import type { TaskItemPriority } from './taskItemPriority';
+import type { TaskItemProgram } from './taskItemProgram';
 import type { TaskItemProspect } from './taskItemProspect';
 import type { TaskItemRecommendedAction } from './taskItemRecommendedAction';
 import type { TaskItemRecord } from './taskItemRecord';
@@ -32,6 +33,8 @@ export interface TaskItem {
   /** Added by a person, a sequence step, or suggested by the CRM. */
   kind: TaskItemKind;
   priority: TaskItemPriority;
+  /** A Marketing task's program, from the admin-edited list; null for every other task. */
+  program?: TaskItemProgram;
   prospect: TaskItemProspect;
   /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskItemRecommendedAction;
