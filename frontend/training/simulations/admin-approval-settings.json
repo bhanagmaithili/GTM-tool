@@ -1,0 +1,31 @@
+{
+  "id": "admin-approval-settings",
+  "title": "Approval settings for Review & send",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.42-mktposted",
+  "version": "v5.42-mktposted",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Set who approves each kind of piece, and the approval link switch.",
+  "learned": [
+    "Where the standing approvers are set",
+    "That approval links are off until you turn them on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Approval settings (top right, admins only) sets who approves each kind of piece by default, and the switch for approval links. The links are off until you turn them on; each works once, for its approver, who still signs in. Nothing is emailed from here.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+import { useState } from "react";
+
+import { useMarkContentPiecePosted } from "@/shared/api/generated/content/content";
+import type { ContentPieceDetail } from "@/shared/api/generated/model";
+import { formatDateTime } from "@/shared/lib/format";
+import { Button, Field, Input } from "@/shared/ui";
+
+interface Props {
+  piece: ContentPieceDetail;
+  busy: boolean;
+  run: (action: () => Promise<unknown>, done: string) => Promise<void>;
+}
+
+/** After an approved piece is posted by hand: say where (the address is required and is kept on its asset). Once posted, show where. */
+export function PostPanel({ piece, busy, run }: Props) {
+  const mark = useMarkContentPiecePosted();
+  const [url, setUrl] = useState("");
+  if (piece.status === "posted") {
+    return (
+      <p className="text-sm text-fg-muted">
+        Posted{piece.posted_at ? ` ${formatDateTime(piece.posted_at)}` : ""}:{" "}
+        {piece.posted_url ? (
+          <a className="break-all text-brand underline" href={piece.posted_url} target="_blank" rel="noreferrer">
+            {piece.posted_url}
+          </a>
+        ) : null}
+      </p>
+    );
+  }
+  if (piece.status !== "approved") return null;
+  if (!piece.can_post) return <p className="text-sm text-fg-muted">Approved. {piece.author?.name ?? "Its author"} posts it by hand and marks it as posted; the CRM posts nothing.</p>;
+  const valid = /^https?:\/\/\S+\.\S+/.test(url.trim());
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+      <p className="text-sm text-fg-muted">Approved. Post it by hand, then say where. The CRM posts nothing.</p>
+      <Field label="Where it was posted (required)">
+        <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://www.linkedin.com/posts/..." inputMode="url" />
+      </Field>
+      <div>
+        <Button variant="primary" disabled={busy || !valid} onClick={() => void run(() => mark.mutateAsync({ pieceId: piece.id, data: { url: url.trim() } }), "Marked as posted")}>
+          Mark as posted
+        </Button>
+      </div>
+    </div>
+  );
+}

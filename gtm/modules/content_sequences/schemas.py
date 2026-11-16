@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.modules.content.schemas import Kind as PieceKind
+from gtm.platform.schemas import PersonRef
+
+ContentRhythm = Literal["weekly", "monthly", "custom"]
+ContentSeqStatus = Literal["draft", "awaiting_approval", "approved", "paused"]
+ContentStepKind = Literal["theme_request", "agent", "review", "approve", "publish", "measure"]
+
+
+class ContentStepIn(BaseModel):
+    kind: ContentStepKind
+    label: str | None = Field(None, max_length=200)
+    user_id: uuid.UUID | None = Field(None, description="Who does it; the sequence's owner when left out.")
+    offset_days: int = Field(0, ge=0, le=365, description="Days after the period starts.")
+
+
+class ContentStep(ContentStepIn):
+    id: uuid.UUID
+    position: int
+    user: PersonRef | None = None
+
+
+class ContentRunItem(BaseModel):
+    id: uuid.UUID
+    period_start: date
+    theme: str | None = None
+    notes: str | None = None
+    references: str | None = None
+    piece_id: uuid.UUID | None = None
+    piece_status: str | None = None
+    open_steps: int = 0
+    created_at: datetime
+
+
+class ContentRunChange(BaseModel):
+    theme: str | None = Field(None, max_length=2000)
+    notes: str | None = Field(None, max_length=5000)
+    references: str | None = Field(None, max_length=5000)
+
+
+class ContentSequenceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    channel: str | None = None
+    program: str | None = None
+    piece_kind: PieceKind = "post"
+    rhythm: ContentRhythm = "weekly"
+    interval_days: int | None = Field(None, ge=1, le=366, description="Custom rhythm: days between periods.")
+    start_date: date
+    owner_id: uuid.UUID | None = Field(None, description="You, when left out.")
+    approver_id: uuid.UUID | None = None
+
+
+class ContentSequenceChange(BaseModel):
+    """Only the fields sent change. Changing an approved sequence puts it back to awaiting approval."""
+
+    name: str | None = Field(None, min_length=1, max_length=200)
+    channel: str | None = None
+    program: str | None = None
+    piece_kind: PieceKind | None = None
+    rhythm: ContentRhythm | None = None
+    interval_days: int | None = Field(None, ge=1, le=366)
+    start_date: date | None = None
+    owner_id: uuid.UUID | None = None
+    approver_id: uuid.UUID | None = None
+
+
+class ContentSequenceItem(BaseModel):
+    id: uuid.UUID
+    name: str
+    channel: str | None
+    program: str | None
+    piece_kind: str
+    rhythm: str
+    interval_days: int | None
+    start_date: date
+    status: ContentSeqStatus
+    owner: PersonRef | None
+    approver: PersonRef | None
+    approved_at: datetime | None
+    steps: int
+    next_due: date | None = Field(None, description="The start of the next period, for an approved sequence.")
+    last_run: date | None = None
+    can_edit: bool
+    can_submit: bool
+    can_approve: bool
+
+
+class ContentSequenceDetail(ContentSequenceItem):
+    step_list: list[ContentStep]
+    runs: list[ContentRunItem]
+
+
+class ContentSequenceNote(BaseModel):
+    note: str | None = Field(None, max_length=2000)
+
+
+class ContentSequenceSettings(BaseModel):
+    runner_on: bool = Field(description="Whether the daily runner makes runs and tasks for approved sequences. Off until an admin turns it on.")
+
+
+class ContentSequenceSettingsChange(BaseModel):
+    runner_on: bool | None = None

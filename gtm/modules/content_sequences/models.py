@@ -1,0 +1,67 @@
+"""Marketing content sequences: a repeating content job (a weekly post, a monthly newsletter) as steps, and one run per period. Marketing only: no Sales or Partnerships table points here."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+from gtm.platform.identity import UserRecord  # noqa: F401  (the foreign keys below resolve through it)
+
+
+def _user() -> Mapped:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ContentSequenceRecord(Base):
+    __tablename__ = "content_sequences"
+    __table_args__ = (Index("ix_content_sequences_status", "status"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(200))
+    channel: Mapped[str | None] = mapped_column(String(120))
+    program: Mapped[str | None] = mapped_column(String(80))
+    piece_kind: Mapped[str] = mapped_column(String(32), server_default="post")  # the kind of content piece each run starts
+    rhythm: Mapped[str] = mapped_column(String(10), server_default="weekly")  # weekly | monthly | custom
+    interval_days: Mapped[int | None] = mapped_column(Integer)  # custom rhythm only
+    start_date: Mapped[date] = mapped_column(Date)  # the first period starts here; later ones follow the rhythm
+    status: Mapped[str] = mapped_column(String(20), server_default="draft")  # draft | awaiting_approval | approved | paused
+    owner_id: Mapped[uuid.UUID | None] = _user()
+    approver_id: Mapped[uuid.UUID | None] = _user()
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    approved_by_id: Mapped[uuid.UUID | None] = _user()
+    created_by_id: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ContentStepRecord(Base):
+    __tablename__ = "content_sequence_steps"
+    __table_args__ = (UniqueConstraint("sequence_id", "position", name="uq_content_step_position"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sequence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_sequences.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))  # theme_request | agent | review | approve | publish (measure comes later)
+    label: Mapped[str | None] = mapped_column(String(200))
+    user_id: Mapped[uuid.UUID | None] = _user()  # who does it; the sequence's owner when empty
+    offset_days: Mapped[int] = mapped_column(Integer, server_default="0")  # days after the period starts
+
+
+class ContentRunRecord(Base):
+    """One period of one sequence: made once (unique), holds what the theme step collected and points at the manual content piece the run started."""
+
+    __tablename__ = "content_sequence_runs"
+    __table_args__ = (UniqueConstraint("sequence_id", "period_start", name="uq_content_run_period"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sequence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_sequences.id", ondelete="CASCADE"))
+    period_start: Mapped[date] = mapped_column(Date)
+    theme: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    references: Mapped[str | None] = mapped_column(Text)
+    piece_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_pieces.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

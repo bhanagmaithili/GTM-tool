@@ -1,0 +1,38 @@
+{
+  "id": "marketing-review-send",
+  "title": "Review & send for content",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.41-mktreview",
+  "version": "v5.41-mktreview",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Draft a post, send it for review, and approve or send it back.",
+  "learned": [
+    "Where drafts waiting for a look are",
+    "How a piece is sent for review, approved or sent back"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-review-send",
+      "text": "Review & send is in the Marketing menu. It holds posts, newsletters, pages and ad copy waiting for a look.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/review-send",
+      "text": "Start a draft with New piece: paste the text, pick who approves it, then Send for review. The approver sees it under To approve and can approve it or send it back with a note. Nothing is posted from here: you post it yourself once it is approved.",
+      "action": "next"
+    }
+  ]
+}

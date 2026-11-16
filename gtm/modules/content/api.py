@@ -1,0 +1,129 @@
+"""Marketing's Review and send: content pieces (a post, a newsletter, a page, ad copy) drafted, reviewed, sent back or approved. Nothing is posted from here."""
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from gtm.modules.content import posting, service
+from gtm.modules.content.models import ContentPieceRecord as Record
+from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/content-pieces", tags=["content"])
+router.include_router(posting.router)  # R2: first, so /settings is not read as a piece id
+
+
+@router.get("", response_model=list[ContentPiece])
+async def list_content_pieces(session: DbSession, actor: CurrentActor, scope: Annotated[Scope, Query()] = "mine", status: Status | None = None) -> list[ContentPiece]:
+    """Pieces for the Marketing team: waiting on you (mine), waiting for your approval, ones you drafted, or all."""
+    service.require_marketing(actor)
+    return await service.items(session, actor, await service.listing(session, actor, scope, status))
+
+
+@router.get("/counts", response_model=ContentPieceCounts)
+async def get_content_piece_counts(session: DbSession, actor: CurrentActor) -> ContentPieceCounts:
+    service.require_marketing(actor)
+    waiting, approving = await service.counts(session, actor)
+    return ContentPieceCounts(waiting_on_me=waiting, approving=approving)
+
+
+@router.post("", response_model=ContentPieceDetail, status_code=201)
+async def create_content_piece(body: ContentPieceCreate, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """A manual draft: you are its author and it is waiting on you until you send it for review."""
+    service.require_marketing(actor)
+    approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
+    await service.check_approver(session, approver_id)
+    now = utc_now_naive()
+    piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
+                   program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
+                   created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+    session.add(piece)
+    await session.flush()
+    service.log(session, piece, actor, "created")
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.get("/{piece_id}", response_model=ContentPieceDetail)
+async def get_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    service.require_marketing(actor)
+    return await service.detail(session, actor, await service.get(session, piece_id))
+
+
+@router.patch("/{piece_id}", response_model=ContentPieceDetail)
+async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Edit the draft: its author or an admin, while it is a draft or sent back (send it back first to change what is in review)."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(service.may_edit(actor, piece), "Only its author or an admin can change it.")
+    service.need_status(piece, *service.EDITABLE)
+    sent = body.model_dump(exclude_unset=True)
+    if "approver_id" in sent:
+        await service.check_approver(session, sent["approver_id"])
+        piece.approver_id = sent["approver_id"]
+    if "title" in sent:
+        piece.title = service.need_title(sent["title"] or "")
+    for name in ("kind", "body"):
+        if sent.get(name) is not None:
+            setattr(piece, name, sent[name])
+    for name in ("channel", "program", "link"):
+        if name in sent:
+            setattr(piece, name, service.tidy(sent[name]))
+    service.log(session, piece, actor, "edited")
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/comment", response_model=ContentPieceDetail)
+async def comment_on_content_piece(piece_id: uuid.UUID, body: Say, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.log(session, piece, actor, "comment", body.body.strip())
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/submit", response_model=ContentPieceDetail)
+async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Send it for review: it now waits on its approver."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(service.may_edit(actor, piece), "Only its author or an admin can send it for review.")
+    service.need_status(piece, *service.EDITABLE)
+    service.need_approver(piece)
+    piece.status, piece.owner_id = "in_review", piece.approver_id
+    service.log(session, piece, actor, "submitted")
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/send-back", response_model=ContentPieceDetail)
+async def send_back_content_piece(piece_id: uuid.UUID, body: Say, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """The approver sends it back to its author, with what to change."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(service.may_review(actor, piece), "Only its approver or an admin can send it back.")
+    service.need_status(piece, "in_review")
+    service.need_someone_else(actor, piece)
+    piece.status, piece.owner_id = "sent_back", piece.author_id
+    service.log(session, piece, actor, "sent_back", body.body.strip())
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/approve", response_model=ContentPieceDetail)
+async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
+    service.need_status(piece, "in_review")
+    service.need_someone_else(actor, piece)
+    piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
+    service.log(session, piece, actor, "approved")
+    await session.commit()
+    return await service.detail(session, actor, piece)
