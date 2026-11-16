@@ -79,7 +79,9 @@ async def test_admins_get_every_capability(api, db_session):
     body = (await api.get("/api/v2/me", headers=bearer(token_for(user_id, "admin")))).json()
 
     assert body["is_admin"] is True
-    assert set(body["capabilities"]) == set(CAPABILITIES)
+    # Admins hold every capability EXCEPT marketing_admin, which is the CEO's by role and anyone else's only by a personal grant.
+    assert "marketing_admin" not in body["capabilities"]
+    assert set(body["capabilities"]) == set(CAPABILITIES) - {"marketing_admin"}
 
 
 async def test_unknown_roles_get_no_capabilities(api, db_session):

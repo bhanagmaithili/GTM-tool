@@ -1,0 +1,29 @@
+"""The Control panel's read endpoints. Marketing admins only (``MarketingAdmin``); nothing here writes."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Query
+
+from gtm.modules.marketing_plan import service
+from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_plan.edit_api import router as edit_router
+from gtm.modules.marketing_plan.schemas import PlanMotionPage, PlanOverview, Period
+from gtm.platform.db import DbSession
+from gtm.platform.errors import NotFound
+
+router = APIRouter(prefix="/marketing/control", tags=["marketing control panel"])
+router.include_router(edit_router)
+
+
+@router.get("/overview", response_model=PlanOverview)
+async def control_overview(session: DbSession, actor: MarketingAdmin, period: Period = Query("week", description="The period the counts follow.")) -> PlanOverview:
+    """Where each motion stands, what needs approval or is overdue, every channel and the load by owner."""
+    return await service.overview(session, period)
+
+
+@router.get("/motions/{key}", response_model=PlanMotionPage)
+async def control_motion(key: str, session: DbSession, actor: MarketingAdmin, period: Period = Query("week")) -> PlanMotionPage:
+    """One motion: its header, results tiles, channels and action items."""
+    page = await service.motion_page(session, key, period)
+    if page is None:
+        raise NotFound("That motion isn't in the plan.")
+    return page

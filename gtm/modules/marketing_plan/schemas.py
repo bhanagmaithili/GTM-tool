@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+Period = Literal["week", "month", "quarter"]
+
+
+class PlanCounts(BaseModel):
+    done: int = 0
+    due: int = 0
+    overdue: int = 0
+
+
+class PlanChoice(BaseModel):
+    value: str
+    label: str
+
+
+class PlanItemRow(BaseModel):
+    id: uuid.UUID
+    title: str
+    motion_key: str | None
+    motion_name: str | None
+    channel: str | None
+    owner: PersonRef | None
+    approver: PersonRef | None
+    due_at: UtcDatetime | None
+    status: str = Field(description="todo, needs_approval, blocked or done; overdue is derived (overdue=true), never stored.")
+    status_label: str
+    overdue: bool
+    done_when: str | None
+    conversion: bool = False
+    channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
+
+
+class PlanChannelRow(BaseModel):
+    id: uuid.UUID
+    motion_key: str
+    motion_name: str
+    name: str
+    owner: PersonRef | None
+    owner_note: str | None
+    rhythm: str | None
+    works_in: str | None
+    works_in_label: str | None
+    works_in_status: str | None = Field(description="exists, partly or needs_build: whether the place the owner works in exists in the CRM.")
+    works_in_status_label: str | None
+    approver: PersonRef | None
+    approver_note: str | None
+    tool: str | None
+    measured_by: str | None
+    state: str
+    state_label: str
+    state_reason: str | None
+    group: str = Field(description="running, planned or parked: the filter group.")
+    result_so_far: str | None
+    result_source: str | None
+    result_as_of: UtcDatetime | None
+    counts: PlanCounts
+
+
+class PlanTileRow(BaseModel):
+    id: uuid.UUID
+    label: str
+    value: float | None
+    target: float | None
+    context: str | None
+    source: str | None
+    as_of: UtcDatetime | None
+    progress: float | None = Field(description="Value as a share of target, 0 to 1; null without a target or a value.")
+
+
+class PlanMotionHeader(BaseModel):
+    id: uuid.UUID
+    key: str
+    letter: str | None
+    name: str
+    purpose: str | None
+    goal: str | None
+    leads: list[PersonRef]
+    lead_note: str | None
+    verdict: str | None
+    verdict_label: str | None
+    verdict_reason: str | None
+    verdict_set_by: PersonRef | None
+    verdict_set_at: UtcDatetime | None
+    verdict_due: bool = Field(False, description="True when there is no verdict or it was last set more than 7 days ago: the Friday review is due.")
+    counts: PlanCounts
+    headline: str | None = Field(description="The first Results tile as 'label: value', when it has a value.")
+
+
+class PlanMotionPage(BaseModel):
+    header: PlanMotionHeader
+    period_label: str
+    tiles: list[PlanTileRow]
+    channels: list[PlanChannelRow]
+    items: list[PlanItemRow]
+    owners: list[PersonRef]
+    states: list[PlanChoice] = Field(default_factory=list, description="The channel states an admin can choose.")
+    works_in: list[PlanChoice] = Field(default_factory=list, description="The places an owner can work a channel in.")
+
+
+class PlanOwnerLoad(BaseModel):
+    owner: PersonRef
+    open: int
+    overdue: int
+
+
+class PlanOverview(BaseModel):
+    period_label: str
+    motions: list[PlanMotionHeader]
+    needs_approval: list[PlanItemRow]
+    overdue: list[PlanItemRow]
+    channels: list[PlanChannelRow]
+    load: list[PlanOwnerLoad]
+    plan_loaded: bool = Field(description="False until an admin has loaded the plan; the page then says so.")

@@ -1,0 +1,131 @@
+import { useEffect, useState } from "react";
+
+import { useControlMotion } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
+import type { PlanChannelRow, PlanItemRow, PlanMotionPage, PlanTileRow } from "@/shared/api/generated/model";
+import { formatDateTime } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/cn";
+import { Button, Card, CardBody, ErrorState, Skeleton } from "@/shared/ui";
+import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
+import { ChannelDialog, StateDialog } from "./ChannelDialogs";
+import { ItemDialog } from "./ItemDialog";
+import { MotionDialog } from "./MotionDialog";
+import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { VerdictControl } from "./VerdictControl";
+import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
+import { Section, sectionDomId } from "./Section";
+import { usePersisted, type Period } from "./useUiState";
+
+const SECTIONS = [
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "log", title: "7. Review log" },
+] as const;
+
+function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
+  if (tiles.length === 0) return <p className="text-sm text-fg-muted">No results tiles are set up for this motion yet. They are fed from execution and connected tools once an admin configures them.</p>;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.id} className="rounded-md border border-line-subtle p-3" title={t.source ? `${t.source}${t.as_of ? `, as of ${formatDateTime(t.as_of)}` : ""}` : undefined}>
+          <div className="text-xs text-fg-muted">{t.label}</div>
+          <div className="mt-1 text-xl font-semibold tabular-nums">{t.value ?? "—"}</div>
+          <div className="text-xs text-fg-muted">{t.target != null ? `Target ${t.target}` : t.context ?? ""}</div>
+          {t.progress != null ? <Bar className="mt-2 w-full" parts={[[t.progress, "fill-accent"]]} /> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Header({ page, periodLabel, editing, onEdit }: { page: PlanMotionPage; periodLabel: string; editing: boolean; onEdit: () => void }) {
+  const h = page.header;
+  const border = h.verdict === "working" ? "border-l-green-500" : h.verdict === "too_early" ? "border-l-amber-500" : h.verdict === "not_working" ? "border-l-red-500" : "border-l-line";
+  return (
+    <Card>
+      <CardBody className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h2 className="text-lg font-semibold">{h.letter ? `${h.letter}. ` : ""}{h.name}</h2>
+          {h.purpose ? <p className="text-sm text-fg-muted">{h.purpose}</p> : null}
+          <p className="text-sm"><span className="text-fg-muted">Motion lead: </span>{h.leads.map((l) => l.name).join(", ") || h.lead_note || "Not set"}</p>
+          <p className="text-sm"><span className="text-fg-muted">Goal: </span>{h.goal ?? "Not set"}</p>
+          <p className="text-xs text-fg-muted">Period shown: {periodLabel}</p>
+          {editing ? <span className="flex gap-2"><Button size="sm" onClick={onEdit}>Change lead, goal or purpose</Button><HistoryButton recordId={page.header.id} label={h.name} /></span> : null}
+        </div>
+        <div className={cn("flex flex-col gap-1.5 rounded-md border border-line-subtle border-l-4 p-3", border)}>
+          <span className="text-xs font-medium text-fg-muted">Is it working?</span>
+          <VerdictControl header={h} />
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+export function MotionPage({ motionKey, period, periodText }: { motionKey: string; period: Period; periodText: string }) {
+  const query = useControlMotion(motionKey, { period });
+  const [open, setOpen] = usePersisted<Record<string, boolean>>(`collapse:${motionKey}`, {});
+  const [group, setGroup] = useGroup();
+  const [owner, setOwner] = useState("all");
+  const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<"motion" | "channel" | "item" | null>(null);
+  const [picked, setPicked] = useState<PlanChannelRow | PlanItemRow | null>(null);
+  const [stateOf, setStateOf] = useState<PlanChannelRow | null>(null);
+  useEffect(() => { setGroup("all"); setOwner("all"); setEditing(false); }, [motionKey, setGroup]);
+  if (query.isPending) return <Skeleton className="h-64 w-full" />;
+  if (query.isError || !query.data) return <ErrorState title="This motion could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />;
+  const page = query.data;
+  const isOpen = (id: string) => open[id] !== false;
+  const toggle = (id: string) => setOpen({ ...open, [id]: !isOpen(id) });
+  const all = (value: boolean) => setOpen(Object.fromEntries(SECTIONS.map((s) => [s.id, value])));
+  const jump = (id: string) => {
+    setOpen({ ...open, [id]: true });
+    window.setTimeout(() => document.getElementById(sectionDomId(id))?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  const items = owner === "all" ? page.items : page.items.filter((i) => i.owner?.id === owner);
+  const itemCols: Col<PlanItemRow>[] = [
+    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}</span> },
+    { head: "Owner", cell: (i) => i.owner?.name ?? "—" },
+    { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
+    { head: "Status", cell: (i) => <ItemStatus item={i} /> },
+    { head: "Approver", cell: (i) => i.approver?.name ?? <span className="text-fg-subtle">None</span> },
+    ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button><HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
+  ];
+  const channelActions = (r: PlanChannelRow) => (
+    <span className="flex flex-wrap gap-1">
+      <Button variant="ghost" size="sm" onClick={() => { setPicked(r); setDialog("channel"); }}>Edit or reassign</Button>
+      <Button variant="ghost" size="sm" onClick={() => setStateOf(r)}>Park or restart</Button>
+      <HistoryButton recordId={r.id} label={r.name} />
+    </span>
+  );
+  const close = () => { setDialog(null); setPicked(null); };
+  return (
+    <div className="flex flex-col gap-4">
+      <Header page={page} periodLabel={page.period_label} editing={editing} onEdit={() => setDialog("motion")} />
+      <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-b border-line bg-surface/95 px-1 py-2 backdrop-blur" role="navigation" aria-label="Jump to a section">
+        {SECTIONS.map((s) => <Button key={s.id} variant="ghost" size="sm" onClick={() => jump(s.id)}>{s.title}</Button>)}
+        <span className="ml-auto flex flex-wrap gap-1.5">
+          <Button variant={editing ? "primary" : "ghost"} size="sm" onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit plan"}</Button>
+          <Button variant="ghost" size="sm" onClick={() => all(false)}>Collapse all</Button>
+          <Button variant="ghost" size="sm" onClick={() => all(true)}>Expand all</Button>
+        </span>
+      </div>
+      <Section id="results" title="1. Results against target" count={`${page.tiles.length} tiles`} subtitle="Fed automatically from execution and connected tools." open={isOpen("results")} onToggle={() => toggle("results")}>
+        <Tiles tiles={page.tiles} />
+      </Section>
+      <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>
+        <ChannelFilter rows={page.channels} value={group} onChange={setGroup} />
+        {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("channel"); }}>Add channel</Button> : null}
+        <ChannelsTable rows={page.channels} group={group} period={periodText} actions={editing ? channelActions : undefined} />
+      </Section>
+      <Section id="items" title="3. Execution, action items" count={`${page.items.length} items`} subtitle="Overdue items and anything needing approval will also appear in Raghav's My day." open={isOpen("items")} onToggle={() => toggle("items")}>
+        {editing ? <Button size="sm" className="self-start" onClick={() => { setPicked(null); setDialog("item"); }}>Add action item</Button> : null}
+        <Chips label="Filter action items by owner" options={[{ value: "all", label: "All" }, ...page.owners.map((o) => ({ value: o.id, label: o.name }))]} value={owner} onChange={setOwner} />
+        <Rows cols={itemCols} rows={items} keyOf={(i) => i.id} empty="No action items filed under this motion yet." grid="md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" />
+      </Section>
+      <Section id="log" title="7. Review log, what we changed and why" subtitle="Verdicts and plan changes, newest first. Entries by the System are data loads." open={isOpen("log")} onToggle={() => toggle("log")}>
+        <ReviewLog motionKey={motionKey} />
+      </Section>
+      {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
+      {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
+      {dialog === "item" ? <ItemDialog motionKey={motionKey} channels={page.channels} item={(picked as PlanItemRow | null) ?? undefined} onClose={close} /> : null}
+      {stateOf ? <StateDialog channel={stateOf} states={page.states ?? []} onClose={() => setStateOf(null)} /> : null}
+    </div>
+  );
+}
