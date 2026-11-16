@@ -31181,6 +31181,12 @@
             "description": "Why, in the qualifier's words.",
             "title": "Importance Reason"
           },
+          "is_test": {
+            "default": false,
+            "description": "An internal address playing a lead: it runs the whole flow, nothing is sent outside, and it is left out of every count.",
+            "title": "Is Test",
+            "type": "boolean"
+          },
           "last_name": {
             "anyOf": [
               {
@@ -35412,6 +35418,26 @@
               }
             ],
             "title": "Last Name"
+          },
+          "lead_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo_request",
+                  "contact_sales",
+                  "content_download",
+                  "event",
+                  "partnership",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of lead it is, when the sender knows: it picks the marketing sequence.",
+            "title": "Lead Type"
           },
           "linkedin_url": {
             "anyOf": [

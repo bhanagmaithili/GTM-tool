@@ -24,7 +24,7 @@ from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, is_test_lead, may_reach
 
 _d = OutreachDraftRecord
 
@@ -348,7 +348,7 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     contact = await session.get(ProspectRecord, draft.contact_id)
     if draft.channel not in EMAIL_CHANNELS or draft.status != "approved":
         raise Unprocessable("Only an approved email can be sent by hand.")
-    if contact is None or not may_reach(contact.email):
+    if contact is None or not may_reach(contact.email) or is_test_lead(contact):
         raise Unprocessable(BLOCKED_NOTE)
     subject = draft.subject
     if draft.channel == REPLY_EMAIL:

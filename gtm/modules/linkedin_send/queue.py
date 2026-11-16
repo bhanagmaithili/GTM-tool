@@ -47,7 +47,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.outbound import may_reach
+from gtm.platform.outbound import is_test_lead, may_reach
 
 _q = LinkedInSendItemRecord
 _d = OutreachDraftRecord
@@ -70,7 +70,7 @@ async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approve
     if contact is None or not (contact.linkedin_url or "").strip():
         draft.send_note = NO_PROFILE_NOTE
         return
-    if not may_reach(contact.email):
+    if not may_reach(contact.email) or is_test_lead(contact):
         draft.send_note = BLOCKED_NOTE
         return
     await cancel_for_draft(session, draft.id, now)

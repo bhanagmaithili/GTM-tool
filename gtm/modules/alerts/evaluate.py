@@ -97,7 +97,7 @@ async def lead_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
     lead = InboundLeadRecord
     after = timedelta(hours=float(s["after_hours"]))
     rows = (await run.session.scalars(
-        select(lead).where(lead.status == "pending", lead.source == "api", lead.received_at <= run.now - after,
+        select(lead).where(lead.status == "pending", lead.is_test.is_(False), lead.source == "api", lead.received_at <= run.now - after,
                            lead.received_at > run.now - after - LEAD_LOOKBACK).order_by(lead.received_at).limit(200)
     )).all()  # fmt: skip
     if not rows:

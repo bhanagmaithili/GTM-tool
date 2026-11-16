@@ -24,7 +24,7 @@ from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, is_test_lead, may_reach
 
 NO_ROOM = "Today's limit on this inbox is used up, so it can't go now. Use Send manually to send it from Gmail yourself."
 AFTER_HOURS = "It's after hours where they are. Confirm to send it now anyway."
@@ -53,7 +53,7 @@ async def after_hours(session: AsyncSession, draft: OutreachDraftRecord, enrollm
 async def _email(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, enrollment, after_hours_ok: bool, now: datetime) -> None:
     contact = await session.get(ProspectRecord, draft.contact_id)
     past = enrollment.id in await stops.past_optout(session, [enrollment.id])
-    if contact is None or (contact.do_not_contact and not past) or not may_reach(contact.email):
+    if contact is None or (contact.do_not_contact and not past) or not may_reach(contact.email) or is_test_lead(contact):
         raise Unprocessable(BLOCKED_NOTE if contact is not None and not contact.do_not_contact else "They're do not contact, so nothing goes to them.")
     if not rules.can_be_emailed(contact, past):
         raise Unprocessable("Their address can't be emailed: it bounced, or may be wrong. Accept or skip it on their card, or ask an admin to validate it.")

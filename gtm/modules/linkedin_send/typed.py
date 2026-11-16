@@ -14,7 +14,7 @@ from gtm.modules.outreach import linkedin_touch, message_check, system_tasks
 from gtm.modules.prospects import reach
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, is_test_lead, may_reach
 
 CONNECT_LIMIT = 300
 WAITING = "Watchtower only reads LinkedIn. Copy it across, send it on LinkedIn yourself, then press Mark sent."
@@ -41,7 +41,7 @@ async def send(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, 
         raise Unprocessable(state.reason or "Nothing should go to them on LinkedIn.")
     if not (contact.linkedin_url or "").strip():
         raise Unprocessable("They have no LinkedIn profile on file, so Watchtower can't send this.")
-    if not may_reach(contact.email):
+    if not may_reach(contact.email) or is_test_lead(contact):
         raise Unprocessable(BLOCKED_NOTE)
     if not words:
         raise Unprocessable("Write the message first.")

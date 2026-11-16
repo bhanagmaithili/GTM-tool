@@ -36,7 +36,7 @@ export function LeadAutomationCard() {
       icon={<Bot aria-hidden className="size-4 text-fg-muted" />}
       description="New marketing leads can be qualified as they arrive, located, and given to an SDR by territory. Everything here is off until you switch it on. Leads that arrived before you switch qualification on are never touched."
     >
-      <SettingRow label="Qualify new leads as they arrive" description={view.qualify_slot_ready ? "The qualification agent (sourcing.qualify) is on." : "Needs the sourcing.qualify agent switched on in Agents & Workflows first."}>
+      <SettingRow label="Qualify new leads as they arrive" description={view.qualify_slot_ready ? "The marketing qualification agent (marketing.qualify) is on." : "Needs the marketing.qualify agent set up and switched on in Agents & Workflows first (sourcing.qualify is account research, a different agent)."}>
         <Switch label="Qualify new leads" checked={view.qualify_on} disabled={busy} onChange={(on) => void change({ qualify_on: on })} />
       </SettingRow>
       <SettingRow label="Find where a lead's person is when the form doesn't say" description={view.location_slot_ready ? "The location lookup (marketing.location) is on. MoltSets first, Exa as the fallback; never Apollo." : "Needs the marketing.location agent set up and switched on in Agents & Workflows first."}>

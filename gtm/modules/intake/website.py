@@ -206,7 +206,7 @@ async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadA
         row.outcome = "duplicate"  # the same person was already waiting; receive() counted it
         return row.outcome
     row.lead_id = lead.id
-    lead.raw = {**(lead.raw or {}), "lead_type": lead_in.model_extra.get("lead_type"), "form_key": row.form_key, "website_capture": str(row.id)}
+    lead.raw = {**(lead.raw or {}), "lead_type": lead_in.lead_type, "form_key": row.form_key, "website_capture": str(row.id)}
     if form is None:
         activity.add(session, lead.id, "arrived", f"The form key '{row.form_key}' isn't in the website forms table (or is switched off), so this is filed as type other. An admin can add it in Settings, Lead automation.", agent="Website form")
     if form is not None and form.side == "partnership":

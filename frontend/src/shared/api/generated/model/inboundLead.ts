@@ -55,6 +55,8 @@ export interface InboundLead {
   importance?: InboundLeadImportance;
   /** Why, in the qualifier's words. */
   importance_reason?: InboundLeadImportanceReason;
+  /** An internal address playing a lead: it runs the whole flow, nothing is sent outside, and it is left out of every count. */
+  is_test?: boolean;
   last_name: InboundLeadLastName;
   /** A partnership lead nobody has acted on in 24 hours: the inbox shows "Late: 24 hours, no one has acted". */
   late?: boolean;

@@ -15,6 +15,7 @@ import type { LeadInFirstName } from './leadInFirstName';
 import type { LeadInForm } from './leadInForm';
 import type { LeadInLandingPageUrl } from './leadInLandingPageUrl';
 import type { LeadInLastName } from './leadInLastName';
+import type { LeadInLeadType } from './leadInLeadType';
 import type { LeadInLinkedinUrl } from './leadInLinkedinUrl';
 import type { LeadInMessage } from './leadInMessage';
 import type { LeadInName } from './leadInName';
@@ -48,6 +49,8 @@ export interface LeadIn {
   /** Attribution: the landing page; missing utm_* fields are read from its query string. */
   landing_page_url?: LeadInLandingPageUrl;
   last_name?: LeadInLastName;
+  /** What kind of lead it is, when the sender knows: it picks the marketing sequence. */
+  lead_type?: LeadInLeadType;
   /** The person's LinkedIn profile. */
   linkedin_url?: LeadInLinkedinUrl;
   message?: LeadInMessage;

@@ -68,6 +68,8 @@ class InboundLeadRecord(Base):
     # How important the lead looks (migration 574): the Marketing Lead Qualifier's A, B or C (from its tier) and why. An unknown value is kept as text; NULL = not said.
     importance: Mapped[str | None] = mapped_column(String(16))
     importance_reason: Mapped[str | None] = mapped_column(Text)
+    # An internal address playing a lead (migration 587): runs the whole flow, never sends outside, listed under Tests, left out of every count.
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class LeadActivityRecord(Base):

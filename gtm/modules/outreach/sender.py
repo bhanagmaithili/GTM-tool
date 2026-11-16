@@ -28,7 +28,7 @@ from gtm.modules.sequences import engine, rules, sending, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.identity import UserRecord
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, TEST_LEAD_NOTE, is_test_lead, may_reach
 
 logger = logging.getLogger(__name__)
 _d = OutreachDraftRecord
@@ -117,8 +117,8 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         status = contact.email_status if contact is not None else None
         _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else GRADE_HOLD, now)
         return None
-    if not may_reach(contact.email):
-        _hold(draft, BLOCKED_NOTE, now)
+    if not may_reach(contact.email) or is_test_lead(contact):
+        _hold(draft, TEST_LEAD_NOTE if is_test_lead(contact) else BLOCKED_NOTE, now)
         return None
     if not own and await own_mailbox.on_live_deals(session, [contact.id]):
         # They've reached a live deal since this was placed, so it's placed again, on their own mailbox.

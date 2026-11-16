@@ -29,6 +29,7 @@ from gtm.platform.identity import UserRecord
 log = logging.getLogger(__name__)
 SPACE_KEY = "marketing_leads"
 TAG = "marketing"
+TEST_LABEL = "[TEST] "  # a test lead's posts say so
 
 
 async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> str:
@@ -48,7 +49,7 @@ async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> s
         activity.add(session, lead.id, "research_started", f"{row.company_name} is already in Sales sourcing ({row.status.replace('_', ' ')}).", agent="Lead automation", detail={"sourcing_account_id": str(row.id)})
         return "exists"
     row = SourcingAccountRecord(
-        id=uuid.uuid4(), section="sales", motion=motion, domain=domain, company_name=lead.company_name or domain, status=AGENCY_REVIEW, is_test=False, channel=TAG, source_id=f"lead:{lead.id}",
+        id=uuid.uuid4(), section="sales", motion=motion, domain=domain, company_name=lead.company_name or domain, status=AGENCY_REVIEW, is_test=bool(lead.is_test), channel=TAG, source_id=f"lead:{lead.id}",
         research={"source": "marketing_lead", "lead_id": str(lead.id), "title": lead.title, "country": lead.country, "form": lead.form}, research_history=[], review_loop_state="none",
         routing_notes=[{"reason": "A marketing lead was accepted for this company; company research hasn't run yet.", "at": now.isoformat(), "routed_from": "marketing_lead"}], created_at=now, updated_at=now,
     )  # fmt: skip
@@ -72,7 +73,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     name = " ".join(filter(None, [lead.first_name, lead.last_name])) or lead.email or "A lead"
     company = lead.company_name or lead.domain
     try:
-        await google_chat.post(url, f"Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}")
+        await google_chat.post(url, f"{TEST_LABEL if lead.is_test else ''}Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}")
     except Exception as error:  # a chat problem never undoes the assignment
         log.warning("marketing lead chat post failed: %s", error)
         activity.add(session, lead.id, "chat_posted", f"The chat post failed: {str(error)[:200]}", agent="Lead automation", detail={"ok": False}, at=now.replace(tzinfo=UTC))
