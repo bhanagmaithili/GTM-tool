@@ -1,6 +1,6 @@
 """What's new: the Event spend page, and the approval email switch for admins (Rakesh, 16 Nov).
 
-Revision ID: 569
+Revision ID: 568
 Revises: 567
 Create Date: 2026-11-16
 
@@ -14,7 +14,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "569"
+revision = "568"
 down_revision = "567"
 branch_labels = None
 depends_on = None
