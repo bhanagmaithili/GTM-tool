@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getEventLogisticsReadLogisticsQueryKey, useEventLogisticsReadLogistics } from "@/shared/api/generated/event-logistics/event-logistics";
 import type { Logistics } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { formatDay } from "@/shared/lib/format";
 import { toast } from "@/shared/ui";
 
 export const CURRENCIES = ["USD", "GBP", "INR", "EUR"] as const;
@@ -68,3 +69,23 @@ export interface Cost {
 
 export const emptyCost = (): Cost => ({ amount: "", currency: "USD", vat: "" });
 export const costBody = (cost: Cost) => ({ amount: cost.amount.trim() || null, currency: cost.amount.trim() ? cost.currency : null, vat_included: cost.vat === "" ? null : cost.vat === "yes" });
+
+const dayStart = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate());
+
+/** A due date in words: "Today", "Tomorrow", "in 3 days", "Yesterday", "3 days ago", and the date itself past two weeks. */
+export function dueWords(due: string | null | undefined, now: Date = new Date()): string {
+  const match = due ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(due) : null;
+  if (!match) return "";
+  const days = Math.round((new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime() - dayStart(now).getTime()) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  if (Math.abs(days) > 14) return formatDay(due);
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/** Past its day and still open. */
+export function isLate(due: string | null | undefined, open: boolean, now: Date = new Date()): boolean {
+  const match = due ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(due) : null;
+  return open && Boolean(match) && new Date(Number(match![1]), Number(match![2]) - 1, Number(match![3])).getTime() < dayStart(now).getTime();
+}

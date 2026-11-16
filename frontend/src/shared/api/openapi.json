@@ -8721,6 +8721,18 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "group": {
             "title": "Group",
             "type": "string"
@@ -8755,6 +8767,16 @@
               }
             ],
             "title": "Note"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "qty": {
             "title": "Qty",
@@ -8839,6 +8861,18 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "name": {
             "anyOf": [
               {
@@ -8863,6 +8897,18 @@
               }
             ],
             "title": "Note"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
           },
           "qty": {
             "anyOf": [
@@ -8949,6 +8995,18 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "group": {
             "enum": [
               "Structure",
@@ -8978,6 +9036,19 @@
               }
             ],
             "title": "Note"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gets this done; an active person.",
+            "title": "Owner Id"
           },
           "qty": {
             "default": 1,
@@ -63443,6 +63514,18 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "eta": {
             "anyOf": [
               {
@@ -63486,6 +63569,16 @@
               }
             ],
             "title": "Items"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "return_label": {
             "title": "Return Label",
@@ -63579,6 +63672,18 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "eta": {
             "anyOf": [
               {
@@ -63614,6 +63719,18 @@
               }
             ],
             "title": "Items"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
           },
           "return_label": {
             "anyOf": [
@@ -63723,6 +63840,19 @@
             ],
             "title": "Currency"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it has to be sent by (the arrival date stays in eta).",
+            "title": "Due Date"
+          },
           "eta": {
             "anyOf": [
               {
@@ -63758,6 +63888,19 @@
               }
             ],
             "title": "Items"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gets this shipped; an active person.",
+            "title": "Owner Id"
           },
           "return_label": {
             "default": false,
@@ -69799,7 +69942,7 @@
         "type": "object"
       },
       "TaskRecord": {
-        "description": "What the task is about: a prospect, a deal or an account.",
+        "description": "What the task is about: a prospect, a deal, an account or an event.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -69819,7 +69962,7 @@
                 "type": "null"
               }
             ],
-            "description": "A prospect's title and account; a deal's account; an account's domain.",
+            "description": "A prospect's title and account; a deal's account; an account's domain; an event's first day.",
             "title": "Subtitle"
           },
           "type": {
@@ -69827,7 +69970,8 @@
               "contact",
               "deal",
               "company",
-              "sequence"
+              "sequence",
+              "event"
             ],
             "title": "Type",
             "type": "string"
@@ -71659,6 +71803,18 @@
       },
       "Traveller": {
         "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "event_id": {
             "format": "uuid",
             "title": "Event Id",
@@ -71714,6 +71870,18 @@
       },
       "TravellerChange": {
         "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "international": {
             "anyOf": [
               {
@@ -71757,6 +71925,19 @@
       },
       "TravellerCreate": {
         "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the trip's arrangements should be done by.",
+            "title": "Due Date"
+          },
           "international": {
             "default": false,
             "title": "International",
@@ -119420,7 +119601,8 @@
               "enum": [
                 "contact",
                 "deal",
-                "company"
+                "company",
+                "event"
               ],
               "title": "Entity Type",
               "type": "string"
@@ -119670,7 +119852,8 @@
                   "enum": [
                     "contact",
                     "deal",
-                    "company"
+                    "company",
+                    "event"
                   ],
                   "type": "string"
                 },

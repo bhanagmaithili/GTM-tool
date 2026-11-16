@@ -57,11 +57,13 @@ class TravellerCreate(BaseModel):
     user_id: uuid.UUID
     international: bool = False
     region: Region | None = None
+    due_date: date | None = Field(default=None, description="When the trip's arrangements should be done by.")
 
 
 class TravellerChange(BaseModel):
     international: bool | None = None
     region: Region | None = None
+    due_date: date | None = None
     items: dict[str, TravelItemChange] = Field(default_factory=dict, description="Only the items that change, by key.")
 
 
@@ -71,6 +73,7 @@ class Traveller(BaseModel):
     user: PersonRef
     international: bool
     region: Region | None = None
+    due_date: date | None = None
     items: list[TravelItem]
 
 
@@ -81,6 +84,8 @@ class BoothItemCreate(Money):
     qty: int = Field(default=1, ge=0, le=10000)
     supplier: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=1000)
+    owner_id: uuid.UUID | None = Field(default=None, description="Who gets this done; an active person.")
+    due_date: date | None = None
 
 
 class BoothItemChange(BaseModel):
@@ -94,6 +99,8 @@ class BoothItemChange(BaseModel):
     vat_included: bool | None = None
     supplier: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=1000)
+    owner_id: uuid.UUID | None = None
+    due_date: date | None = None
 
     _check_currency = field_validator("currency")(_currency)
 
@@ -107,6 +114,8 @@ class BoothItem(Money):
     qty: int
     supplier: str | None = None
     note: str | None = None
+    owner: PersonRef | None = None
+    due_date: date | None = None
 
 
 class InventoryCreate(Money):
@@ -180,6 +189,8 @@ class ShipmentCreate(Money):
     status: ShipmentStatus = "planned"
     items: str | None = Field(default=None, max_length=2000)
     return_label: bool = False
+    owner_id: uuid.UUID | None = Field(default=None, description="Who gets this shipped; an active person.")
+    due_date: date | None = Field(default=None, description="When it has to be sent by (the arrival date stays in eta).")
 
 
 class ShipmentChange(BaseModel):
@@ -194,6 +205,8 @@ class ShipmentChange(BaseModel):
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     currency: str | None = None
     vat_included: bool | None = None
+    owner_id: uuid.UUID | None = None
+    due_date: date | None = None
 
     _check_currency = field_validator("currency")(_currency)
 
@@ -209,6 +222,8 @@ class Shipment(Money):
     status: str
     items: str | None = None
     return_label: bool
+    owner: PersonRef | None = None
+    due_date: date | None = None
 
 
 class PromotionCreate(BaseModel):

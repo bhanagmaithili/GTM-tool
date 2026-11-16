@@ -1,0 +1,49 @@
+{
+  "id": "events-logistics-owner-due",
+  "title": "An owner and a due date on booth items and shipments",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-logistics-owner-due"
+  ],
+  "release": "v5.56-evlogowner",
+  "version": "v5.56-evlogowner",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Booth items, travel and shipments now have an owner and a due date, so each one has a person and a day. A late one shows in red, and with the event tasks switch on an item with both becomes a task for its owner.",
+  "learned": [
+    "Giving a booth item an owner and a due date",
+    "Giving a shipment an owner and a send-by date",
+    "Telling a late item by its red date"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-logistics",
+      "text": "Open the Logistics tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-booth",
+      "text": "Each booth item has an Owner and a Due date under its status. Pick who gets it done and by when. The date reads in words, such as Tomorrow, and turns red once it is late and the item is still open.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-shipments",
+      "text": "Shipments have the same two fields. The due date is when it has to be sent by; the arrival date stays as it was. When the event tasks switch is on, an open item with an owner and a due date becomes a task for that person, and it closes when the item is marked done.",
+      "action": "next"
+    }
+  ]
+}

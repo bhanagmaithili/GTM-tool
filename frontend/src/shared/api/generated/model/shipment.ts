@@ -7,9 +7,11 @@
 import type { ShipmentAmount } from './shipmentAmount';
 import type { ShipmentCarrier } from './shipmentCarrier';
 import type { ShipmentCurrency } from './shipmentCurrency';
+import type { ShipmentDueDate } from './shipmentDueDate';
 import type { ShipmentEta } from './shipmentEta';
 import type { ShipmentFromPlace } from './shipmentFromPlace';
 import type { ShipmentItems } from './shipmentItems';
+import type { ShipmentOwner } from './shipmentOwner';
 import type { ShipmentToPlace } from './shipmentToPlace';
 import type { ShipmentTracking } from './shipmentTracking';
 import type { ShipmentVatIncluded } from './shipmentVatIncluded';
@@ -18,11 +20,13 @@ export interface Shipment {
   amount?: ShipmentAmount;
   carrier?: ShipmentCarrier;
   currency?: ShipmentCurrency;
+  due_date?: ShipmentDueDate;
   eta?: ShipmentEta;
   event_id: string;
   from_place?: ShipmentFromPlace;
   id: string;
   items?: ShipmentItems;
+  owner?: ShipmentOwner;
   return_label: boolean;
   status: string;
   to_place?: ShipmentToPlace;
