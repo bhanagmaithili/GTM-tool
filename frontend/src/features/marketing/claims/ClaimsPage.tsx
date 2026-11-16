@@ -1,4 +1,4 @@
-import { Scale, Plus } from "lucide-react";
+import { Plus, Scale, Upload } from "lucide-react";
 import { useState } from "react";
 
 import { formatDate } from "@/shared/lib/format";
@@ -6,6 +6,7 @@ import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, 
 import { ClaimDetail } from "./ClaimDetail";
 import { useClaims } from "./claimsApi";
 import { STATUS } from "./claims";
+import { ImportClaimsDialog } from "./ImportClaimsDialog";
 import { NewClaimDialog } from "./NewClaimDialog";
 
 const FILTERS = [
@@ -20,6 +21,7 @@ export function ClaimsPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const claims = useClaims(filter === "all" ? undefined : filter);
 
   return (
@@ -33,9 +35,14 @@ export function ClaimsPage() {
         title="Competitor claims"
         description="What we may say about a competitor, with where it was seen. Only an approved claim that hasn't expired can go into content, and a comparison page can't be approved while one of its claims is waiting or expired."
         actions={
-          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus /> Add a claim
-          </Button>
+          <>
+            <Button size="sm" onClick={() => setImporting(true)}>
+              <Upload /> Import a CSV
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+              <Plus /> Add a claim
+            </Button>
+          </>
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
@@ -78,6 +85,7 @@ export function ClaimsPage() {
           }}
         />
       ) : null}
+      {importing ? <ImportClaimsDialog onClose={() => setImporting(false)} /> : null}
       {open ? <ClaimDetail id={open} onClose={() => setOpen(null)} /> : null}
     </Page>
   );

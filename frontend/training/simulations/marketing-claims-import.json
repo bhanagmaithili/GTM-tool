@@ -1,0 +1,30 @@
+{
+  "id": "marketing-claims-import",
+  "title": "Import competitor claims",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.81-mktclaimcsv",
+  "version": "v5.81-mktclaimcsv",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/competitor-claims"
+  ],
+  "summary": "Add a whole list of competitor claims from a CSV, checked first.",
+  "learned": [
+    "That a claims CSV is checked first and never changes a claim that exists"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/competitor-claims",
+      "text": "On Competitor claims, Import a CSV adds a whole list: columns ID, competitor, claim, source URL, date seen and expires. It checks the file first and shows what it would add, leave alone or refuse, then adds them as drafts for the product reviewer or an admin to approve. A claim that already exists is never changed. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

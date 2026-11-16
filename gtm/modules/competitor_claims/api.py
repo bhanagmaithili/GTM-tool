@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.competitor_claims import service
+from gtm.modules.competitor_claims import importer, service
 from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Record
 from gtm.modules.competitor_claims.schemas import CompetitorClaim, CompetitorClaimChange, CompetitorClaimCreate, CompetitorClaimDetail, Retire, Status
 from gtm.platform.auth import CurrentActor
@@ -33,6 +35,20 @@ async def list_competitors(session: DbSession, actor: CurrentActor) -> list[str]
     """The competitors named so far, for the picker."""
     service.require_marketing(actor)
     return await service.competitors(session)
+
+
+@router.post("/import/dry-run", response_model=importer.ImportResult)
+async def check_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
+    """Check a CSV (ID, competitor, claim, source URL, date seen, expires): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
+    service.require_marketing(actor)
+    return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
+
+
+@router.post("/import/apply", response_model=importer.ImportResult, status_code=201)
+async def apply_claims_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), confirm_sha: Annotated[str, Form(description="The file_sha the check of this same file returned.")] = "") -> importer.ImportResult:
+    """Create the new claims from a CSV that was checked, as drafts for the product reviewer or an admin to approve. A claim that already exists is never changed; refused rows are listed, not dropped."""
+    service.require_marketing(actor)
+    return await importer.apply(session, actor, await file.read(importer.MAX_BYTES + 1), confirm_sha)
 
 
 @router.post("", response_model=CompetitorClaimDetail, status_code=201)
