@@ -15,6 +15,7 @@ import { PostedDialog } from "./PostedDialog";
 import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { LastSynced } from "./GoogleSyncTab";
 import { TilesEditor } from "./TilesEditor";
 import { VerdictControl } from "./VerdictControl";
 import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
@@ -116,6 +117,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </div>
       <Section id="results" title="1. Results against target" count={`${page.tiles.length} tiles`} subtitle="Fed automatically from execution and connected tools." open={isOpen("results")} onToggle={() => toggle("results")}>
         {editing ? <Button size="sm" className="self-start" onClick={() => setTilesOpen(true)}>Edit tiles and numbers</Button> : null}
+        <LastSynced />
         <Tiles tiles={page.tiles} />
       </Section>
       <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>
