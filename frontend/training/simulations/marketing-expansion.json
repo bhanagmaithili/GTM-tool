@@ -1,0 +1,31 @@
+{
+  "id": "marketing-expansion",
+  "title": "Expansion plays",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.45-mktexpand",
+  "version": "v5.45-mktexpand",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/expansion"
+  ],
+  "summary": "Accept or decline the play card a customer go-live raises.",
+  "learned": [
+    "Where expansion play cards are decided"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-expansion",
+      "text": "Expansion is in the Marketing menu under Customers. When a customer goes live it raises a play card: open it and accept it, or decline it with a reason. Check for new customers adds the go-lives from Closed Won deals. Nothing is sent and no deal changes.",
+      "action": "next"
+    }
+  ]
+}

@@ -34,6 +34,7 @@ celery_app = Celery(
         "app.tasks.ae_meeting_reminder",
         "app.tasks.notifications",
         "app.tasks.event_approval_replies",
+        "app.tasks.expansion_sync",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -306,6 +307,11 @@ celery_app.conf.update(
         "capture-approval-replies": {
             "task": "app.tasks.event_approval_replies.capture_approval_replies",
             "schedule": 300,
+        },
+        # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
+        "sync-expansion": {
+            "task": "app.tasks.expansion_sync.sync_expansion",
+            "schedule": crontab(hour=5, minute=30),
         },
     },
 )
