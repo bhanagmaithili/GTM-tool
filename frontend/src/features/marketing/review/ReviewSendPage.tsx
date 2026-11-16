@@ -12,6 +12,7 @@ import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, 
 import { ApprovalSettingsDialog } from "./ApprovalSettingsDialog";
 import { NewPieceDialog } from "./NewPieceDialog";
 import { PieceDetail } from "./PieceDetail";
+import { CheckerTag } from "./CheckerPanel";
 import { kindLabel, PUBLISH_STATE, STATUS } from "./pieces";
 
 const MINUTE = 60_000;
@@ -109,6 +110,7 @@ export function ReviewSendPage() {
                       <span className="font-medium">{piece.title}</span>
                       <Tag color={status.color}>{status.label}</Tag>
                       {piece.publish_state && PUBLISH_STATE[piece.publish_state] && piece.publish_state !== "live" ? <Tag color={PUBLISH_STATE[piece.publish_state].color}>{PUBLISH_STATE[piece.publish_state].label}</Tag> : null}
+                      <CheckerTag piece={piece} />
                     </span>
                     <span className="text-sm text-fg-muted">
                       {kindLabel(piece.kind)}

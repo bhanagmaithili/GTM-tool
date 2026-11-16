@@ -54,6 +54,10 @@ class ContentPieceRecord(Base):
     publish_checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the website was last asked whether it is live
     stage: Mapped[int] = mapped_column(server_default="1")  # which approval stage it is in (only a video has a second: the script, then the final file)
     byline_id: Mapped[uuid.UUID | None] = _user()  # who a founder or leader post is written for (the byline role of its chain)
+    check_verdict: Mapped[str | None] = mapped_column(String(8))  # the pipeline Checker's verdict: pass, flag or fail; empty when it said nothing, or something that is not one of those (kept in check_raw)
+    check_issues: Mapped[list | None] = mapped_column(JSONB)  # what it found: [{rule, excerpt, severity}]
+    check_at: Mapped[datetime | None] = mapped_column(DateTime)  # when its answer came in
+    check_raw: Mapped[dict | None] = mapped_column(JSONB)  # its answer as sent, cut to a small size (gtm.modules.content_sequences.checker)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

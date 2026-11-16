@@ -18,7 +18,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.client_facts import anonymise
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.content.models import ContentPieceRecord as Piece
-from gtm.modules.content_sequences import pipeline, service
+from gtm.modules.content_sequences import checker, pipeline, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -192,12 +192,14 @@ async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[
 
 async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence, partial: bool = False) -> None:
     steps = await service.steps_of(session, seq.id)
+    checked = None  # the pipeline Checker's verdict, kept on the piece (display only)
     if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
         parsed = pipeline.answer(output)
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
         error = error or pipeline.failure(parsed) or ("the pipeline only partly finished" if partial else None)
+        checked = checker.parse(parsed) if found else None
         if partial:
-            found, notes = [], None  # Studio's own callback said partial: never taken as a draft
+            found, notes, checked = [], None, None  # Studio's own callback said partial: never taken as a draft
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     if status != "succeeded" or not found:
@@ -222,6 +224,8 @@ async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status
         piece.status, piece.owner_id = ("in_review", piece.approver_id) if waiting else ("draft", drafter)
         said = f"Drafted by {who} in Studio (run {str(studio.id)[:8]}). " + (f"Its own check: {draft['check']}. " if draft["check"] else "") + ("Waiting for its approver." if waiting else "Pick who approves it, then send it for review.")
         session.add(PieceEvent(piece_id=piece.id, kind="submitted" if waiting else "comment", by_id=None, body=said.strip(), created_at=now))
+        if number == 1:
+            checker.apply(piece, checked, now)
     if notes:
         run.notes = f"{run.notes}\n\n" if run.notes else ""
         run.notes += f"Research notes (agent): {notes}"

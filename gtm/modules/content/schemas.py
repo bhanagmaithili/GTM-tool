@@ -95,6 +95,12 @@ class ChainState(BaseModel):
     state: Literal["done", "current", "waiting"]
 
 
+class CheckIssue(BaseModel):
+    rule: str = Field(description="What the Checker flagged, in its words.")
+    excerpt: str = Field(description="The text it pointed at; empty when it gave none.")
+    severity: str = Field(description="How serious it called it, as sent; empty when it gave none.")
+
+
 class ContentPiece(BaseModel):
     id: uuid.UUID
     kind: Kind
@@ -123,6 +129,9 @@ class ContentPiece(BaseModel):
     can_review: bool = Field(description="You may approve it or send it back (its approver or an admin, while it is in review).")
     can_post: bool = Field(description="You may mark it as posted (its author or an admin, once it is approved).")
     publish_state: PublishState | None = Field(None, description="Where it is with the website (a page, article or comparison page only; empty for every other kind): none, publishing, staged, live, failed, edited or removed.")
+    check_verdict: Literal["pass", "flag", "fail"] | None = Field(None, description="What the pipeline's Checker said about the draft: pass, flag or fail; empty when it said nothing (or something that is not one of those). Display only: it blocks nothing, approval stays a person's call.")
+    check_issues: list[CheckIssue] = Field(default_factory=list, description="What the Checker found, when it said anything.")
+    check_at: datetime | None = Field(None, description="When the Checker's answer came in.")
 
 
 class ContentPieceDetail(ContentPiece):
