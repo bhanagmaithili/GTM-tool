@@ -15,4 +15,5 @@ export const MarketingEventType = {
   ad_engagement: 'ad_engagement',
   newsletter_reply: 'newsletter_reply',
   high_intent_page_visit: 'high_intent_page_visit',
+  post_reply: 'post_reply',
 } as const;

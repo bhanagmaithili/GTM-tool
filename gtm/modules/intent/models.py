@@ -87,6 +87,9 @@ class IntentSignalRecord(Base):
     # What a source says beyond the columns: Signado's AI score, why they fit, location, and who wrote the post.
     extra: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # A person followed up on a marketing signal (a newsletter reply, say): when, and who.
+    acted_on_at: Mapped[datetime | None] = mapped_column(DateTime)
+    acted_on_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class IntentScoreRecord(Base):

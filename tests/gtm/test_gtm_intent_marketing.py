@@ -60,3 +60,75 @@ async def test_flat_utm_names_win_over_nested(api, db_session):
     assert sent.json()["stored"] == 1
     row = (await api.get(f"{URL}?domain=acme.com", headers=bearer(admin))).json()[0]
     assert row["utm"] == {"utm_source": "linkedin", "utm_medium": "paid", "utm_term": "cpq"} and row["landing_page_url"] == "https://beacon.li/x"
+
+
+async def test_a_logged_reply_becomes_one_signal_and_is_off_with_the_switch(api, db_session):
+    from gtm.modules.intent.marketing import Person, record_reply
+    from gtm.platform.types import utc_now_naive
+
+    now = utc_now_naive()
+    ask = dict(reply_id="r1", domain="acme.com", text="Can we see pricing?", channel="linkedin", person=Person(name="A B"), now=now)
+    assert (await record_reply(db_session, **ask)).disabled is True  # switch off: nothing stored
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    db_session.add(IntentWatchRecord(domain="acme.com", company_name="Acme", segment="warm", sweep_state={}))
+    await db_session.commit()
+    assert (await record_reply(db_session, **ask)).stored == 1
+    assert (await record_reply(db_session, **ask)).duplicates == 1
+    await db_session.commit()
+    rows = (await db_session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "reply:r1"))).all()
+    assert len(rows) == 1 and (rows[0].type, rows[0].source, rows[0].strength) == ("post_reply", "marketing", "medium")
+
+
+async def test_newsletter_reply_csv_keeps_each_row_once_on_the_account(api, db_session):
+    from tests.gtm.factories import make_account, make_prospect
+
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    account = await make_account(db_session, name="Acme", domain="acme.com")
+    await make_prospect(db_session, account, email="pat@acme.com")
+    await db_session.commit()
+    csv_text = "email,reply,date,newsletter\npat@acme.com,Loved the CPQ piece. Can we talk?,2026-11-14,Nov issue\nnobody@gmail.com,hi,2026-11-14,Nov issue\nbad,hi,,x\n"
+    url = f"{URL}/upload"
+
+    def send(**params):
+        return api.post(url, files={"file": ("replies.csv", csv_text, "text/csv")}, params=params, headers=bearer(admin))
+
+    assert (await send()).json()["disabled"] is True
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    dry = (await send(dry_run="true")).json()
+    assert (dry["stored"], dry["no_account"], dry["bad"], dry["dry_run"]) == (1, 1, 1, True)
+    assert await db_session.scalar(select(func.count()).select_from(IntentSignalRecord)) == 0
+    first = (await send()).json()
+    assert (first["stored"], first["duplicates"]) == (1, 0)
+    again = (await send()).json()
+    assert (again["stored"], again["duplicates"]) == (0, 1)
+    row = await db_session.scalar(select(IntentSignalRecord))
+    assert (row.type, row.company_id, row.triage, row.domain) == ("newsletter_reply", account, None, "acme.com") and row.contact_id is not None
+    assert (await api.post(url, files={"file": ("r.csv", csv_text, "text/csv")}, headers=bearer(token_for(await make_user(db_session, role="rep"), "rep")))).status_code == 403
+
+
+async def test_reply_makes_a_task_acted_on_closes_it_and_counts(api, db_session):
+    from gtm.modules.tasks.repo import tasks
+    from tests.gtm.factories import make_account, make_prospect
+
+    boss = await make_user(db_session, role="admin")
+    admin = token_for(boss, "admin")
+    owner = await make_user(db_session, role="admin")
+    account = await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=owner)
+    await make_prospect(db_session, account, email="pat@acme.com")
+    await db_session.commit()
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    body = "email,reply,date\npat@acme.com,Interested,2026-11-14\n"
+    sent = (await api.post(f"{URL}/upload", files={"file": ("r.csv", body, "text/csv")}, headers=bearer(admin))).json()
+    assert (sent["stored"], sent["tasks"]) == (1, 1)
+    assert (await api.post(f"{URL}/upload", files={"file": ("r.csv", body, "text/csv")}, headers=bearer(admin))).json()["tasks"] == 0
+    task = (await db_session.execute(select(tasks).where(tasks.c.source == "marketing_signal"))).one()
+    assert (task.workspace, task.status, task.assigned_to_id, task.entity_id) == ("marketing", "open", owner, account)
+    signal = await db_session.scalar(select(IntentSignalRecord))
+    acted = await api.post(f"{URL}/{signal.id}/acted", headers=bearer(admin))
+    assert acted.status_code == 200 and acted.json()["changed"] is True
+    assert (await api.post(f"{URL}/{signal.id}/acted", headers=bearer(admin))).json()["changed"] is False
+    db_session.expire_all()
+    assert (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "marketing_signal"))).scalar_one() == "completed"
+    stats = (await api.get(f"{URL}/stats", headers=bearer(admin))).json()
+    assert (stats["signals"], stats["acted_on"], stats["acted_within_2_days"], stats["led_to_meeting"]) == (1, 1, 1, 0)
