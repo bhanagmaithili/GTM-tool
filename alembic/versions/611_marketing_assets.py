@@ -1,6 +1,6 @@
 """Marketing assets: the smallest record a post, page, newsletter, community card or share kit can have (M2 phase 0).
 
-Revision ID: 575
+Revision ID: 611
 Revises: 571
 Create Date: 2026-11-16
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "575"
-down_revision = "574"
+revision = "611"
+down_revision = "610"
 branch_labels = None
 depends_on = None
 
