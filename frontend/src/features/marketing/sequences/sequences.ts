@@ -44,7 +44,7 @@ export const AGENT_STATE: Record<string, { label: string; color: TagColor }> = {
 /** An approver is a person or a role someone holds (named in Review and send > Approval settings). The select's value is a user id, or "role:<name>". */
 export const APPROVER_ROLES = [
   { value: "product", label: "The product reviewer" },
-  { value: "client", label: "The person who gets the client's sign-off" },
+  { value: "client", label: "The client step" },
   { value: "named_answerer", label: "The named answerer" },
 ] as const;
 export type ApproverRoleName = (typeof APPROVER_ROLES)[number]["value"];
