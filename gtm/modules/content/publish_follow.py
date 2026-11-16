@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -50,6 +51,8 @@ async def make_task(session: AsyncSession, piece: Piece, now: datetime) -> bool:
             who = await owners._admin_fallback(session)
     task_id = uuid.uuid4()
     text = f"\"{piece.title}\" is on the website staging area. Look at it, then deploy it in Framer. The CRM sees it go live by itself (hourly, or press Refresh status on the piece) and marks it posted.\n\nStaging copy: {piece.staging_url or 'not given yet'}"
+    if stopped := await publish_audit.blockers(session, piece):  # X-10: an open serious claims or website finding says why it is not ready to go live (a person can still deploy it)
+        text += "\n\nNot ready to go live. Blocked: " + "; ".join(stopped)
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"Deploy in Framer: {piece.title}"[:500], description=text + ("" if who else "\n\nNobody active owns this piece: an admin hands this task to someone."),
         status="open", priority="medium", source=TASK_SOURCE, system_key=key, assigned_to_id=who, created_by_id=piece.publish_requested_by_id, program=piece.program, channel=piece.channel,

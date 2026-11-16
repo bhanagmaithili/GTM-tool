@@ -39,8 +39,12 @@ class NotConnected(Conflict):
 
 
 async def ask_studio(session: AsyncSession, payload: dict[str, Any]) -> dict[str, Any] | None:
-    """P2: the call to the Studio Publisher (the slot's webhook). Not connected yet."""
-    raise NotConnected()
+    """The status call to the Studio Publisher (the slot's webhook): queues one run; the answer arrives later on the shared results route and is applied by `publish_studio.finish`. While the slot is OFF it says so."""
+    from gtm.modules.content import publish_studio
+
+    if not await publish.slot_on(session):
+        raise NotConnected()
+    return await publish_studio.ask(session, payload)
 
 
 async def begin(session: AsyncSession, piece: Piece, by_id, start: Ask | None = None) -> bool:
@@ -100,6 +104,8 @@ async def apply_result(session: AsyncSession, piece: Piece, result: dict[str, An
         piece.live_url, piece.publish_note = live_url, None
         if piece.status == "approved":
             await posting.apply_posted(session, None, piece, live_url)  # the existing Mark as posted: asset, posted URL, so S3 Measure follows
+        await publish_audit.trigger(session, "after_deploy")  # X-10: the deploy is seen live, then the page is posted; each starts the audits set to run then (import-tolerant, never blocks)
+        await publish_audit.trigger(session, "after_posted")
     elif status == "failed":
         piece.publish_note = service.tidy(result.get("error")) or "The website step failed."
     else:  # edited, removed

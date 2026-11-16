@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.content import publish, publish_flow, service
+from gtm.modules.content import publish, publish_flow, publish_studio, service
 from gtm.modules.content.publish_schemas import PublishDetailsIn, PublishRefreshed, PublishTarget, PublishTargets, PublishTargetsChange
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.marketing_assets.service import slug as make_slug
@@ -82,5 +82,20 @@ async def refresh_content_piece_publish_status(piece_id: uuid.UUID, session: DbS
     if not publish.may_refresh(actor, piece):
         raise Conflict("There is nothing staged on the website to check for this piece.")
     await publish_flow.check_status(session, piece)  # until P2 this says the check isn't connected
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/publish", response_model=ContentPieceDetail)
+async def send_content_piece_to_website(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Send to website: put an approved page or article on the website STAGING area (the Studio Publisher does it; the CRM holds no website key). A team member then deploys it in Framer and the CRM sees it live by itself.
+    Its author, its approver or an admin. It needs the website step turned on (an admin's Studio slot), the piece's details filled in and its section's collection set. Sending again from staged, edited, removed or failed makes a fresh staging copy. Nothing goes live from here."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(actor.is_admin or actor.user_id in (piece.author_id, piece.approver_id), "Only its author, its approver or an admin can send it to the website.")
+    if not await publish.slot_on(session):
+        raise publish_flow.NotConnected()
+    if await publish_flow.begin(session, piece, actor.user_id, start=publish_studio.start):
+        service.log(session, piece, actor, "publish_sent")
     await session.commit()
     return await service.detail(session, actor, piece)

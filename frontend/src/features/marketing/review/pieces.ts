@@ -57,4 +57,5 @@ export const EVENT_TEXT: Record<string, string> = {
   link_made: "made an approval link",
   posted: "marked it as posted",
   publish_details: "changed the website details",
+  publish_sent: "sent it to the website staging area",
 };

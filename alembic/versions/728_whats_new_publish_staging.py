@@ -22,7 +22,7 @@ depends_on = None
 SLOT = "marketing.content_publish"
 VERSION = "v5.52-mktpublish"
 _NOTES = {
-    "marketing": "An approved page or article can now go to the website staging area: fill in its address, meta texts and website section, then a team member deploys it in Framer. The CRM checks every hour (or press Refresh status on the piece or the list) and marks it posted by itself when the website shows it live, so there is no Mark as posted button for it. If the staged copy is edited or removed on the website, the piece says so. Nothing goes live from the CRM, and nothing starts until an admin turns the website step on.",
+    "marketing": "An approved page or article can now go to the website staging area: fill in its address, meta texts and website section, then a team member deploys it in Framer. The CRM checks every hour (or press Refresh status on the piece or the list) and marks it posted by itself when the website shows it live, so there is no Mark as posted button for it. If the staged copy is edited or removed on the website, the piece says so. Press Send to website on the piece to put it on staging (its author, its approver or an admin). If an audit finds a serious problem with a staged page, the piece says Not ready to go live and why. Nothing goes live from the CRM, and nothing starts until an admin turns the website step on.",
 }
 _SIMULATIONS = {"marketing-publish-staging": ["marketing"]}
 

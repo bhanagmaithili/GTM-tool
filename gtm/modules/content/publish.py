@@ -9,6 +9,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.publish_schemas import PublishBlock
 from gtm.modules.marketing_assets.service import slug as make_slug
@@ -53,6 +54,15 @@ def may_edit_details(actor: Actor, piece: Piece) -> bool:
 def may_refresh(actor: Actor, piece: Piece) -> bool:
     """Refresh status: any Marketing user may ask whether a staged piece is live (it only reads; the website is never changed from here)."""
     return piece.publish_state in CHECKED_STATES and piece.status == "approved" and actor.can("marketing_workspace")
+
+
+SENDABLE_STATES = ("none", "failed", "staged", "edited", "removed")  # where 'Send to website' is offered (from staged, edited or removed it makes a fresh staging copy)
+
+
+def may_send(actor: Actor, piece: Piece) -> bool:
+    """Send to website: the author, the piece's approver or an admin, for an approved piece that goes to the website, once its details are filled in. Nothing goes live from here: it only puts the approved text on the staging area."""
+    who = actor.is_admin or actor.user_id in (piece.author_id, piece.approver_id)
+    return who and eligible(piece) and piece.status == "approved" and bool(piece.publish_target) and not missing(piece) and piece.publish_state in SENDABLE_STATES and actor.can("marketing_workspace")
 
 
 def by_check_only(piece: Piece) -> bool:
@@ -114,4 +124,5 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece) -> PublishBlo
         return None
     return PublishBlock(state=piece.publish_state, slug=address_end(piece), meta_title=piece.publish_meta_title, meta_description=piece.publish_meta_description, target=piece.publish_target,
                         targets=await targets(session), missing=missing(piece), staging_url=piece.staging_url, live_url=piece.live_url, note=piece.publish_note, checked_at=piece.publish_checked_at, by_check_only=by_check_only(piece),
-                        can_edit_details=may_edit_details(actor, piece), can_refresh=may_refresh(actor, piece))  # fmt: skip
+                        can_edit_details=may_edit_details(actor, piece), can_refresh=may_refresh(actor, piece), can_send=may_send(actor, piece) and await slot_on(session),
+                        blocked=await publish_audit.blockers(session, piece) if piece.publish_state in CHECKED_STATES else [])  # fmt: skip

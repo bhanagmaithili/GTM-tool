@@ -32,6 +32,8 @@ class PublishBlock(BaseModel):
     checked_at: datetime | None = Field(description="When the website was last asked whether it is live.")
     can_edit_details: bool = Field(description="You may change these details (its author or an admin, before it is with the website, or after a failure).")
     can_refresh: bool = Field(description="You may ask the website now whether the staged piece is live (Refresh status).")
+    can_send: bool = Field(False, description="You may send it to the website staging area now (Send to website): it is approved, its details are filled in and the website step is turned on. Nothing goes live from here.")
+    blocked: list[str] = Field(default_factory=list, description="Why a staged page is not 'ready to go live': open serious findings from the claims or website audits, in plain words. Empty when none. It only shows a reason; a person can still deploy it in Framer.")
 
 
 class PublishTarget(BaseModel):
