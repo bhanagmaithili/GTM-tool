@@ -46,7 +46,7 @@ function Count({ label, value, hint }: { label: string; value: number | undefine
 }
 
 function Summary({ result }: { result: ReplyUploadResult }) {
-  if (result.disabled) return <p className="text-sm text-warning">Marketing signals are switched off, so nothing was kept. An admin turns them on in Intent settings.</p>;
+  if (result.disabled) return <p className="text-sm text-warning">Marketing signals are switched off, so nothing was kept. An admin turns them on in Settings, Workspace, Agents, Intent tracking, Marketing signals.</p>;
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="font-medium text-fg">

@@ -1,0 +1,36 @@
+{
+  "id": "marketing-signals-switch",
+  "title": "Turn marketing signals on",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G-05"
+  ],
+  "release": "v5.74-sigswitch",
+  "version": "v5.74-sigswitch",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Switch on marketing signals so uploaded replies become reply tasks.",
+  "learned": [
+    "What the switch does",
+    "Where it is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "In Settings, Workspace, Agents, Intent tracking, find Marketing signals. It is Off until you turn it on.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Turning it on asks you to confirm. Then uploaded newsletter replies become reply tasks and Recotap rows show on the account timeline. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
