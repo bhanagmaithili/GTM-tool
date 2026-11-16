@@ -274,8 +274,6 @@ async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves
 
 
 async def test_the_reference_pool_check_is_exact_date_and_count_rules_in_the_crm(api, db_session):
-    from datetime import date
-
     from gtm.modules.advocacy.models import AdvocacyAskRecord, ClientPermissionRecord
     from gtm.modules.marketing_plan import audits_advocacy
 
@@ -298,8 +296,6 @@ async def test_the_reference_pool_check_is_exact_date_and_count_rules_in_the_crm
     assert got[("Nope Co", "no_permission")] == "high"  # asked for, and no permission in force
     assert ("Tired Co", "overused") in got and ("Old Co", "stale_contact") in got
     assert not any(name == "Good Co" and issue != "missing_owner" for name, issue in got)  # a clean customer has only the owner rule to answer to
-    assert all(("Good Co", i) != k for k in got for i in ("no_permission", "overused", "stale_contact"))
-    assert date  # (kept for the reader: dates are all relative to today)
 
 
 async def test_the_expansion_sweep_leaves_out_customers_with_an_open_deal_or_a_play_in_hand_before_the_agent_is_called(api, db_session, studio):
