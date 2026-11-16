@@ -13760,6 +13760,18 @@
             ],
             "title": "Approver Note"
           },
+          "approver_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
+          },
           "approver_user_id": {
             "anyOf": [
               {
@@ -13801,6 +13813,19 @@
               }
             ],
             "title": "Owner Note"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.",
+            "title": "Owner Role"
           },
           "owner_user_id": {
             "anyOf": [
@@ -13889,6 +13914,18 @@
             ],
             "title": "Approver Note"
           },
+          "approver_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
+          },
           "approver_user_id": {
             "anyOf": [
               {
@@ -13937,6 +13974,19 @@
               }
             ],
             "title": "Owner Note"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.",
+            "title": "Owner Role"
           },
           "owner_user_id": {
             "anyOf": [
@@ -40583,6 +40633,19 @@
       },
       "ItemBody": {
         "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client account the item is about; Account owner resolves through it.",
+            "title": "Account Id"
+          },
           "approver_id": {
             "anyOf": [
               {
@@ -40594,6 +40657,18 @@
               }
             ],
             "title": "Approver Id"
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
           },
           "campaign_ref": {
             "anyOf": [
@@ -40667,6 +40742,19 @@
             ],
             "title": "Owner Id"
           },
+          "owner_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used when no owner is named: resolved to a person or left on the admin queue.",
+            "title": "Owner Role"
+          },
           "recurrence": {
             "anyOf": [
               {
@@ -40733,6 +40821,18 @@
       "ItemChange": {
         "description": "Only the fields sent change. A new owner moves it to their My day and Tasks; a new due date moves it there too.",
         "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
           "approver_id": {
             "anyOf": [
               {
@@ -40744,6 +40844,18 @@
               }
             ],
             "title": "Approver Id"
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
           },
           "campaign_ref": {
             "anyOf": [
@@ -40803,6 +40915,18 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role"
           },
           "recurrence": {
             "anyOf": [
@@ -60468,6 +60592,28 @@
             ],
             "title": "Approver Note"
           },
+          "approver_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
+          },
+          "approver_role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role Label"
+          },
           "counts": {
             "$ref": "#/components/schemas/PlanCounts"
           },
@@ -60524,6 +60670,28 @@
               }
             ],
             "title": "Owner Note"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role"
+          },
+          "owner_role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role Label"
           },
           "result_as_of": {
             "anyOf": [
@@ -60979,6 +61147,18 @@
       },
       "PlanItemRow": {
         "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
           "approver": {
             "anyOf": [
               {
@@ -60988,6 +61168,28 @@
                 "type": "null"
               }
             ]
+          },
+          "approver_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role"
+          },
+          "approver_role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Role Label"
           },
           "campaign_name": {
             "anyOf": [
@@ -61115,6 +61317,28 @@
               }
             ]
           },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role"
+          },
+          "owner_role_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role Label"
+          },
           "published_link": {
             "anyOf": [
               {
@@ -61154,6 +61378,12 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unassigned": {
+            "default": false,
+            "description": "A role names the owner or approver but no person is chosen yet: it waits on the admin queue.",
+            "title": "Unassigned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -62826,6 +63056,82 @@
           "new_value"
         ],
         "title": "PlanTrailEntry",
+        "type": "object"
+      },
+      "PlanUnassigned": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "item or channel",
+            "title": "Kind",
+            "type": "string"
+          },
+          "motion_key": {
+            "title": "Motion Key",
+            "type": "string"
+          },
+          "motion_name": {
+            "title": "Motion Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_label": {
+            "title": "Role Label",
+            "type": "string"
+          },
+          "side": {
+            "description": "owner or approver",
+            "title": "Side",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "motion_key",
+          "motion_name",
+          "channel",
+          "side",
+          "role",
+          "role_label",
+          "due_at"
+        ],
+        "title": "PlanUnassigned",
         "type": "object"
       },
       "PlanUpdate": {
@@ -121863,6 +122169,32 @@
         "summary": "Control Audit Trail",
         "tags": [
           "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/unassigned": {
+      "get": {
+        "description": "Items and channels whose owner or approver is a role nobody has been chosen for yet: the admin queue.",
+        "operationId": "control_unassigned",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanUnassigned"
+                  },
+                  "title": "Response Control Unassigned",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Control Unassigned",
+        "tags": [
           "marketing control panel"
         ]
       }

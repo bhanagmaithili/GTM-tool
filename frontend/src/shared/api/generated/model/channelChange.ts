@@ -5,10 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { ChannelChangeApproverNote } from './channelChangeApproverNote';
+import type { ChannelChangeApproverRole } from './channelChangeApproverRole';
 import type { ChannelChangeApproverUserId } from './channelChangeApproverUserId';
 import type { ChannelChangeMeasuredBy } from './channelChangeMeasuredBy';
 import type { ChannelChangeName } from './channelChangeName';
 import type { ChannelChangeOwnerNote } from './channelChangeOwnerNote';
+import type { ChannelChangeOwnerRole } from './channelChangeOwnerRole';
 import type { ChannelChangeOwnerUserId } from './channelChangeOwnerUserId';
 import type { ChannelChangeRhythm } from './channelChangeRhythm';
 import type { ChannelChangeTool } from './channelChangeTool';
@@ -19,10 +21,13 @@ import type { ChannelChangeWorksIn } from './channelChangeWorksIn';
  */
 export interface ChannelChange {
   approver_note?: ChannelChangeApproverNote;
+  approver_role?: ChannelChangeApproverRole;
   approver_user_id?: ChannelChangeApproverUserId;
   measured_by?: ChannelChangeMeasuredBy;
   name?: ChannelChangeName;
   owner_note?: ChannelChangeOwnerNote;
+  /** A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent. */
+  owner_role?: ChannelChangeOwnerRole;
   owner_user_id?: ChannelChangeOwnerUserId;
   rhythm?: ChannelChangeRhythm;
   tool?: ChannelChangeTool;

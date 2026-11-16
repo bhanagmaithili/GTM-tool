@@ -4,20 +4,26 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ItemBodyAccountId } from './itemBodyAccountId';
 import type { ItemBodyApproverId } from './itemBodyApproverId';
+import type { ItemBodyApproverRole } from './itemBodyApproverRole';
 import type { ItemBodyCampaignRef } from './itemBodyCampaignRef';
 import type { ItemBodyChannel } from './itemBodyChannel';
 import type { ItemBodyDoneWhen } from './itemBodyDoneWhen';
 import type { ItemBodyDueAt } from './itemBodyDueAt';
 import type { ItemBodyItemType } from './itemBodyItemType';
 import type { ItemBodyOwnerId } from './itemBodyOwnerId';
+import type { ItemBodyOwnerRole } from './itemBodyOwnerRole';
 import type { ItemBodyRecurrence } from './itemBodyRecurrence';
 import type { ItemBodySource } from './itemBodySource';
 import type { ItemBodySourceRef } from './itemBodySourceRef';
 import type { ItemBodyStatus } from './itemBodyStatus';
 
 export interface ItemBody {
+  /** The client account the item is about; Account owner resolves through it. */
+  account_id?: ItemBodyAccountId;
   approver_id?: ItemBodyApproverId;
+  approver_role?: ItemBodyApproverRole;
   /** Optional, Campaign items only: sequence:<id> or content_sequence:<id>. Read-only link; nothing is written to the campaign. */
   campaign_ref?: ItemBodyCampaignRef;
   channel?: ItemBodyChannel;
@@ -25,6 +31,8 @@ export interface ItemBody {
   due_at?: ItemBodyDueAt;
   item_type?: ItemBodyItemType;
   owner_id?: ItemBodyOwnerId;
+  /** Used when no owner is named: resolved to a person or left on the admin queue. */
+  owner_role?: ItemBodyOwnerRole;
   recurrence?: ItemBodyRecurrence;
   source?: ItemBodySource;
   /** What made it: the audit finding, the sequence run or the checklist row. */
