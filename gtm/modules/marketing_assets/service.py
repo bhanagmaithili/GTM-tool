@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing_assets.models import AssetRecord
+from gtm.modules.marketing_briefs.campaign_models import CampaignRecord
 from gtm.modules.marketing_assets.schemas import MarketingAsset, MarketingAssetList, MarketingAssetUpdate, MarketingAssetWrite
 from gtm.modules.marketing_assets.vocabulary import ENTITY
 from gtm.platform import picklists
@@ -43,6 +44,16 @@ async def _unique_key(session: AsyncSession, base: str) -> str:
     key, n = base, 2
     while await session.scalar(select(AssetRecord.id).where(AssetRecord.asset_key == key)):
         key, n = f"{base[:110]}-{n}", n + 1
+    return key
+
+
+async def campaign_key(session: AsyncSession, campaign_id: uuid.UUID | None) -> str | None:
+    """The key of a campaign record (404 when it doesn't exist); an asset in a campaign takes it as its campaign, so its tracked link and its leads carry it."""
+    if campaign_id is None:
+        return None
+    key = await session.scalar(select(CampaignRecord.campaign_key).where(CampaignRecord.id == campaign_id))
+    if key is None:
+        raise NotFound("That campaign doesn't exist.")
     return key
 
 
@@ -88,11 +99,14 @@ async def create(session: AsyncSession, actor: Actor, body: MarketingAssetWrite)
         raise Unprocessable("The asset key needs letters or numbers.")
     if body.asset_key and slug(body.asset_key) and await session.scalar(select(AssetRecord.id).where(AssetRecord.asset_key == base)):
         raise Conflict("Another asset already has this key.")
+    key = await campaign_key(session, body.campaign_id)
     row = AssetRecord(
-        id=uuid.uuid4(), asset_key=await _unique_key(session, base), title=title, kind=await _kind(session, body.kind), url=await _check_url(session, body.url),
+        id=uuid.uuid4(), campaign_id=body.campaign_id, asset_key=await _unique_key(session, base), title=title, kind=await _kind(session, body.kind), url=await _check_url(session, body.url),
         owner_id=body.owner_id, author_id=body.author_id, status=_tidy(body.status) or "draft", posted_at=body.posted_at, created_by_id=actor.user_id,
         **{name: _tidy(getattr(body, name)) for name in TEXT_FIELDS},
     )  # fmt: skip
+    if key and not row.campaign:
+        row.campaign = key
     session.add(row)
     await session.commit()
     return view(row)
@@ -120,6 +134,11 @@ async def update(session: AsyncSession, actor: Actor, asset_id: uuid.UUID, body:
     for name in TEXT_FIELDS:
         if name in sent:
             setattr(row, name, _tidy(getattr(body, name)))
+    if "campaign_id" in sent:
+        key = await campaign_key(session, body.campaign_id)
+        row.campaign_id = body.campaign_id
+        if key and not row.campaign:
+            row.campaign = key
     for name in ("owner_id", "author_id", "posted_at"):
         if name in sent:
             setattr(row, name, getattr(body, name))

@@ -16,6 +16,7 @@ class MarketingAssetWrite(BaseModel):
     channel: str | None = Field(None, max_length=120)
     program: str | None = Field(None, max_length=200)
     campaign: str | None = Field(None, max_length=200)
+    campaign_id: uuid.UUID | None = Field(None, description="A campaign record this asset belongs to; its key becomes the asset's campaign when none is set.")
     url: str | None = Field(None, max_length=2000, description="The posted or live address. Unique when set.")
     owner_id: uuid.UUID | None = None
     author_id: uuid.UUID | None = None
@@ -37,6 +38,7 @@ class MarketingAssetUpdate(BaseModel):
     channel: str | None = Field(None, max_length=120)
     program: str | None = Field(None, max_length=200)
     campaign: str | None = Field(None, max_length=200)
+    campaign_id: uuid.UUID | None = None
     url: str | None = Field(None, max_length=2000)
     owner_id: uuid.UUID | None = None
     author_id: uuid.UUID | None = None
@@ -57,6 +59,7 @@ class MarketingAsset(BaseModel):
     channel: str | None
     program: str | None
     campaign: str | None
+    campaign_id: uuid.UUID | None = None
     url: str | None
     owner_id: uuid.UUID | None
     author_id: uuid.UUID | None

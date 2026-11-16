@@ -7,6 +7,7 @@
 import type { MarketingBriefAssetId } from './marketingBriefAssetId';
 import type { MarketingBriefAssetTitle } from './marketingBriefAssetTitle';
 import type { MarketingBriefAudience } from './marketingBriefAudience';
+import type { MarketingBriefCampaignId } from './marketingBriefCampaignId';
 import type { MarketingBriefChannel } from './marketingBriefChannel';
 import type { MarketingBriefDueOn } from './marketingBriefDueOn';
 import type { MarketingBriefGoal } from './marketingBriefGoal';
@@ -19,6 +20,7 @@ export interface MarketingBrief {
   asset_id: MarketingBriefAssetId;
   asset_title?: MarketingBriefAssetTitle;
   audience: MarketingBriefAudience;
+  campaign_id?: MarketingBriefCampaignId;
   channel: MarketingBriefChannel;
   created_at: string;
   due_on: MarketingBriefDueOn;

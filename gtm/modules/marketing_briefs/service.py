@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_assets.schemas import MarketingAssetWrite
 from gtm.modules.marketing_assets.service import create as create_asset
-from gtm.modules.marketing_assets.service import require_marketing
+from gtm.modules.marketing_assets.service import campaign_key, require_marketing
 from gtm.modules.marketing_briefs.models import BriefRecord
 from gtm.modules.marketing_briefs.schemas import MarketingBrief, MarketingBriefList, MarketingBriefTask, MarketingBriefUpdate, MarketingBriefWrite
 from gtm.modules.tasks.repo import tasks
@@ -71,10 +71,11 @@ async def create(session: AsyncSession, actor: Actor, body: MarketingBriefWrite)
     if asset_id:
         await _asset(session, asset_id)
     elif body.asset_kind:  # a draft asset record, made in the same step, that the brief then points at
-        asset = await create_asset(session, actor, MarketingAssetWrite(title=title, kind=body.asset_kind, channel=body.channel, program=body.program, owner_id=body.owner_id or actor.user_id))
+        asset = await create_asset(session, actor, MarketingAssetWrite(title=title, kind=body.asset_kind, channel=body.channel, program=body.program, campaign_id=body.campaign_id, owner_id=body.owner_id or actor.user_id))
         asset_id = asset.id
+    await campaign_key(session, body.campaign_id)
     row = BriefRecord(
-        id=uuid.uuid4(), title=title, asset_id=asset_id, due_on=body.due_on, owner_id=body.owner_id or actor.user_id, status=body.status, source=body.source,
+        id=uuid.uuid4(), title=title, asset_id=asset_id, campaign_id=body.campaign_id, due_on=body.due_on, owner_id=body.owner_id or actor.user_id, status=body.status, source=body.source,
         source_ref=_tidy(body.source_ref), created_by_id=actor.user_id, program=_tidy(body.program), channel=_tidy(body.channel), goal=_long(body.goal), audience=_long(body.audience),
     )  # fmt: skip
     session.add(row)
@@ -100,6 +101,9 @@ async def update(session: AsyncSession, actor: Actor, brief_id: uuid.UUID, body:
         row.due_on = body.due_on
     if "owner_id" in sent:
         row.owner_id = body.owner_id
+    if "campaign_id" in sent:
+        await campaign_key(session, body.campaign_id)
+        row.campaign_id = body.campaign_id
     if "asset_id" in sent:
         if body.asset_id:
             await _asset(session, body.asset_id)

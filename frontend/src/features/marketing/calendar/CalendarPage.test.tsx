@@ -12,6 +12,12 @@ vi.mock("@/shared/api/generated/marketing-briefs/marketing-briefs", () => ({
   useCreateMarketingBrief: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useMakeMarketingBriefTask: () => ({ isPending: false, mutateAsync: async (v: unknown) => state.made.push(v) }),
 }));
+vi.mock("@/shared/api/generated/marketing-campaigns/marketing-campaigns", () => ({
+  useListMarketingCampaigns: () => ({ data: { items: [] } }),
+  getListMarketingCampaignsQueryKey: () => ["campaigns"],
+  useCreateMarketingCampaign: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useMakeMarketingCampaignLink: () => ({ isPending: false, mutateAsync: vi.fn() }),
+}));
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({ useListPrograms: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/marketing-assets/marketing-assets", () => ({ useListMarketingAssets: () => ({ data: { kinds: [] } }) }));
 
