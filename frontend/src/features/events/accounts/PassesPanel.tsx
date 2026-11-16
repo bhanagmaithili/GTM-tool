@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, setEventPassesIncluded, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
 import { isApiError } from "@/shared/api/http";
+import { formatDate } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 
 const LABEL: Record<string, string> = {
@@ -33,16 +34,16 @@ export function PassesPanel({ eventId }: { eventId: string }) {
   return (
     <div className="flex flex-col gap-3" data-tour="event-passes">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={data.left ? "info" : "warning"}>
+        <Badge tone={data.left ? "info" : "warning"} className="self-start">
           {data.used} of {data.included} passes used
         </Badge>
         {data.can_nominate ? (
-          <>
-            <Input className="w-56" placeholder="Name a person to nominate" value={person} onChange={(event) => setPerson(event.target.value)} aria-label="Person to nominate" />
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-1" data-layout="passes-nominate">
+            <Input className="min-w-[12rem] flex-1" placeholder="Name a person to nominate" value={person} onChange={(event) => setPerson(event.target.value)} aria-label="Person to nominate" />
             <Button variant="primary" disabled={!person.trim()} onClick={() => guarded(async () => { await nominateEventPass(eventId, { person: person.trim() }); setPerson(""); })}>
               Nominate
             </Button>
-          </>
+          </div>
         ) : null}
       </div>
       {data.can_set_included ? (
@@ -66,19 +67,20 @@ export function PassesPanel({ eventId }: { eventId: string }) {
         <ul className="divide-y divide-line rounded-md border border-line text-sm">
           {data.items.map((item) => (
             <li key={item.id} className="flex flex-col gap-1 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-fg">{item.person}</span>
-                <span className="text-fg-muted">{item.company_name}</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="min-w-0 font-medium break-words text-fg">{item.person}</span>
+                <span className="min-w-0 break-words text-fg-muted">{item.company_name}</span>
                 {item.sponsored ? <Badge tone="info">Sponsored</Badge> : null}
                 <Badge tone={item.state === "declined" ? "danger" : "neutral"}>{LABEL[item.state]}</Badge>
-                <span className="flex-1" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {item.can_approve ? <Button variant="primary" onClick={() => guarded(() => approveEventPass(eventId, item.id, {}))}>Approve</Button> : null}
                 {data.can_arrange && item.state === "approved_by_rakesh" ? <Button variant="ghost" onClick={() => guarded(() => arrangeEventPass(eventId, item.id, {}))}>Mark arranged</Button> : null}
                 {data.can_arrange && item.state === "arranged" ? <Button variant="ghost" onClick={() => guarded(() => confirmEventPass(eventId, item.id, {}))}>Confirmed</Button> : null}
                 {data.can_arrange && item.state !== "declined" && item.state !== "confirmed_attending" ? <Button variant="ghost" onClick={() => guarded(() => declineEventPass(eventId, item.id, {}))}>Decline</Button> : null}
               </div>
-              <div className="text-xs text-fg-muted">
-                {item.history.map((line) => `${LABEL[line.state]} by ${line.actor?.name ?? "someone"}, ${new Date(line.at).toLocaleDateString()}`).join(" · ")}
+              <div className="text-xs break-words text-fg-muted">
+                {item.history.map((line) => `${LABEL[line.state]} by ${line.actor?.name ?? "someone"}, ${formatDate(line.at)}`).join(" · ")}
               </div>
             </li>
           ))}

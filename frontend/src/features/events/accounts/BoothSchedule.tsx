@@ -4,9 +4,8 @@ import { useState } from "react";
 import { addEventBoothTime, bookEventBoothTime, confirmEventBoothMeeting, getGetEventBoothQueryKey, useGetEventBooth, useListEventAccounts } from "@/shared/api/generated/event-accounts/event-accounts";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
+import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Field, Input, Select, Skeleton, toast } from "@/shared/ui";
-
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The booth schedule: times with a named host, the meetings booked into them, and the ones to confirm. Exported for the event page's Booth tab. */
 export function BoothSchedule({ eventId }: { eventId: string }) {
@@ -17,7 +16,8 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [host, setHost] = useState("");
-  const [accountId, setAccountId] = useState("");
+  // One choice per open time: picking an account for one time never changes the others.
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const refresh = () => queryClient.invalidateQueries({ queryKey: getGetEventBoothQueryKey(eventId) });
   const guarded = async (work: () => Promise<unknown>) => {
     try {
@@ -31,17 +31,17 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
   if (isError || !data) return <ErrorState title="Couldn't load the booth schedule" />;
   return (
     <div className="flex flex-col gap-3" data-tour="event-booth">
-      {data.unconfirmed ? <Badge tone="warning">{data.unconfirmed} meeting{data.unconfirmed === 1 ? "" : "s"} to confirm</Badge> : null}
+      {data.unconfirmed ? <Badge tone="warning" className="self-start">{data.unconfirmed} meeting{data.unconfirmed === 1 ? "" : "s"} to confirm</Badge> : null}
       {data.can_edit ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end" data-layout="booth-form">
           <Field label="Starts">
-            <Input type="datetime-local" value={start} onChange={(event) => setStart(event.target.value)} />
+            <Input type="datetime-local" className="min-w-0" value={start} onChange={(event) => setStart(event.target.value)} />
           </Field>
           <Field label="Ends">
-            <Input type="datetime-local" value={end} onChange={(event) => setEnd(event.target.value)} />
+            <Input type="datetime-local" className="min-w-0" value={end} onChange={(event) => setEnd(event.target.value)} />
           </Field>
           <Field label="Host">
-            <Select value={host} onChange={(event) => setHost(event.target.value)}>
+            <Select className="min-w-0" value={host} onChange={(event) => setHost(event.target.value)}>
               <option value="">No host yet</option>
               {(team ?? []).map((person) => (
                 <option key={person.id} value={person.id}>
@@ -50,7 +50,7 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
               ))}
             </Select>
           </Field>
-          <Button variant="primary" disabled={!start || !end} onClick={() => guarded(() => addEventBoothTime(eventId, { starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(), host_user_id: host || null }))}>
+          <Button variant="primary" className="sm:col-span-2 lg:col-span-1" disabled={!start || !end} onClick={() => guarded(() => addEventBoothTime(eventId, { starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(), host_user_id: host || null }))}>
             Add time
           </Button>
         </div>
@@ -60,13 +60,15 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
       ) : (
         <ul className="divide-y divide-line rounded-md border border-line text-sm">
           {data.items.map((slot) => (
-            <li key={slot.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <span className="w-44 text-fg">{when(slot.starts_at)}</span>
-              <span className="w-28 text-fg-muted">{slot.host?.name ?? "No host"}</span>
+            <li key={slot.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:min-w-[16rem]">
+                <span className="font-medium text-fg">{formatDateTime(slot.starts_at)}</span>
+                <span className="break-words text-fg-muted">{slot.host?.name ?? "No host"}</span>
+              </div>
               {slot.open ? (
                 data.can_edit ? (
-                  <span className="flex items-center gap-2">
-                    <Select className="w-56" value={accountId} onChange={(event) => setAccountId(event.target.value)} aria-label="Account to book">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <Select className="min-w-[12rem] flex-1" value={picks[slot.id] ?? ""} onChange={(event) => setPicks({ ...picks, [slot.id]: event.target.value })} aria-label="Account to book">
                       <option value="">No account</option>
                       {(list?.items ?? []).filter((item) => item.account_id).map((item) => (
                         <option key={item.id} value={item.account_id!}>
@@ -74,16 +76,16 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
                         </option>
                       ))}
                     </Select>
-                    <Button variant="ghost" onClick={() => guarded(() => bookEventBoothTime(eventId, slot.id, { account_id: accountId || null }))}>
+                    <Button variant="ghost" onClick={() => guarded(() => bookEventBoothTime(eventId, slot.id, { account_id: picks[slot.id] || null }))}>
                       Book meeting
                     </Button>
-                  </span>
+                  </div>
                 ) : (
-                  <Badge tone="neutral">Open</Badge>
+                  <Badge tone="neutral" className="self-start">Open</Badge>
                 )
               ) : (
-                <>
-                  <span className="min-w-0 flex-1 truncate">{slot.meeting_title}</span>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <span className="min-w-0 flex-1 break-words">{slot.meeting_title}</span>
                   {slot.confirmed ? (
                     <Badge tone="success">Confirmed</Badge>
                   ) : data.can_edit ? (
@@ -93,7 +95,7 @@ export function BoothSchedule({ eventId }: { eventId: string }) {
                   ) : (
                     <Badge tone="warning">Unconfirmed</Badge>
                   )}
-                </>
+                </div>
               )}
             </li>
           ))}
