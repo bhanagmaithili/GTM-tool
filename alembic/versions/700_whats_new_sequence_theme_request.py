@@ -1,7 +1,7 @@
 """What's new: a sequence can say what its theme task asks for.
 
-Revision ID: 693
-Revises: 692
+Revision ID: 700
+Revises: 699
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "693"
-down_revision = "692"
+revision = "700"
+down_revision = "699"
 branch_labels = None
 depends_on = None
 

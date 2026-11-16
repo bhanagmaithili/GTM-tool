@@ -1,7 +1,7 @@
 """What's new: a sequence's audience (inbound or outbound).
 
-Revision ID: 678
-Revises: 677
+Revision ID: 693
+Revises: 692
 Create Date: 2026-11-16
 
 A What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "678"
-down_revision = "677"
+revision = "693"
+down_revision = "692"
 branch_labels = None
 depends_on = None
 

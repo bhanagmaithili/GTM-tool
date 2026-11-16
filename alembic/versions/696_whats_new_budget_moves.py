@@ -1,7 +1,7 @@
 """What's new: Campaigns show ad spend against the cap and budget moves can be proposed (16 Nov).
 
-Revision ID: 682
-Revises: 681
+Revision ID: 696
+Revises: 695
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Provisional number; Build renumbers it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "682"
-down_revision = "681"
+revision = "696"
+down_revision = "695"
 branch_labels = None
 depends_on = None
 

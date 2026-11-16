@@ -1,7 +1,7 @@
 """Budget moves between campaigns.
 
-Revision ID: 681
-Revises: 680
+Revision ID: 695
+Revises: 694
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. New table only.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "681"
-down_revision = "680"
+revision = "695"
+down_revision = "694"
 branch_labels = None
 depends_on = None
 

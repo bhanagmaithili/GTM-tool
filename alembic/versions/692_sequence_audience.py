@@ -1,7 +1,7 @@
 """Sequences get an audience (inbound or outbound); sequences named inbound are backfilled as inbound.
 
-Revision ID: 677
-Revises: 676
+Revision ID: 692
+Revises: 691
 Create Date: 2026-11-16
 
 settings is JSONB: no schema change. Everything else reads as outbound. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ settings is JSONB: no schema change. Everything else reads as outbound. The numb
 import sqlalchemy as sa
 from alembic import op
 
-revision = "677"
-down_revision = "676"
+revision = "692"
+down_revision = "691"
 branch_labels = None
 depends_on = None
 
