@@ -195,6 +195,7 @@ export function EventApprovalsCard() {
                   </Select>
                   <span>{explain}</span>
                 </label>
+                {kind === "finance" ? <p className="text-xs break-words text-fg-muted">Name the Finance holder here, as a person and not a role, so Finance approvals wait only on them.</p> : null}
                 {kindSteps.length === 0 ? (
                   <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm break-words text-fg">
                     With no one listed, any admin can decide it, but nobody is asked and nobody is emailed.
