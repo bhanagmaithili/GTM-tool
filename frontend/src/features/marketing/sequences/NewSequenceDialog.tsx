@@ -1,0 +1,122 @@
+import { useState } from "react";
+
+import { useCreateContentSequence } from "@/shared/api/generated/content/content";
+import type { ContentSequenceCreateRhythm, TeamMember } from "@/shared/api/generated/model";
+import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
+import { KINDS } from "../review/pieces";
+import { RHYTHMS } from "./sequences";
+
+interface Props {
+  team: TeamMember[] | undefined;
+  onClose: () => void;
+  onMade: (id: string) => void;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A repeating content job: what it makes, how often, and who approves it. Steps are added next. Nothing runs until it is approved. */
+export function NewSequenceDialog({ team, onClose, onMade }: Props) {
+  const create = useCreateContentSequence();
+  const [name, setName] = useState("");
+  const [channel, setChannel] = useState("");
+  const [kind, setKind] = useState("post");
+  const [rhythm, setRhythm] = useState<ContentSequenceCreateRhythm>("weekly");
+  const [days, setDays] = useState("7");
+  const [start, setStart] = useState(today());
+  const [approver, setApprover] = useState("");
+  const [tried, setTried] = useState(false);
+  const problem = name.trim().length < 3 ? "Give the sequence a name" : rhythm === "custom" && !(Number(days) >= 1) ? "Say how many days between periods" : null;
+
+  const save = async () => {
+    setTried(true);
+    if (problem) return;
+    try {
+      const made = await create.mutateAsync({
+        data: {
+          name: name.trim(),
+          piece_kind: kind as (typeof KINDS)[number]["value"],
+          rhythm,
+          start_date: start,
+          ...(rhythm === "custom" ? { interval_days: Number(days) } : {}),
+          ...(channel.trim() ? { channel: channel.trim() } : {}),
+          ...(approver ? { approver_id: approver } : {}),
+        },
+      });
+      toast.success("Sequence started");
+      onMade(made.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The sequence wasn't saved");
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !create.isPending && onClose()}
+      title="New sequence"
+      description="A repeating content job, like a weekly post. Add its steps next, then send it for approval."
+      footer={
+        <>
+          {tried && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={create.isPending} onClick={() => void save()}>
+            Start sequence
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="Name">
+          <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Weekly LinkedIn post" />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Makes">
+            <Select value={kind} onChange={(event) => setKind(event.target.value)}>
+              {KINDS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Channel (optional)">
+            <Input value={channel} onChange={(event) => setChannel(event.target.value)} placeholder="LinkedIn company page" />
+          </Field>
+          <Field label="Repeats">
+            <Select value={rhythm} onChange={(event) => setRhythm(event.target.value as ContentSequenceCreateRhythm)}>
+              {RHYTHMS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {rhythm === "custom" ? (
+            <Field label="Days between periods">
+              <Input type="number" min={1} value={days} onChange={(event) => setDays(event.target.value)} />
+            </Field>
+          ) : null}
+          <Field label="First period starts">
+            <Input type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+          </Field>
+          <Field label="Approved by">
+            <Select value={approver} onChange={(event) => setApprover(event.target.value)}>
+              <option value="">Pick someone</option>
+              {team?.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

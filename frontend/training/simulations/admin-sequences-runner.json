@@ -1,0 +1,30 @@
+{
+  "id": "admin-sequences-runner",
+  "title": "The sequences runner",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.43-mktseq",
+  "version": "v5.43-mktseq",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Turn the daily sequence runner on or off.",
+  "learned": [
+    "Why the runner is off by default"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "On Sequences, the Runner switch (admins only) decides whether the daily runner makes tasks and draft pieces for approved sequences. It is off until you turn it on, and it never posts or sends anything.",
+      "action": "next"
+    }
+  ]
+}

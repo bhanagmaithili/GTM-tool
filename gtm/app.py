@@ -80,6 +80,7 @@ from gtm.modules.sourcing.sources_api import router as sourcing_sources_router
 from gtm.modules.watchtower.api import router as watchtower_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.content.api import router as content_router
+from gtm.modules.content_sequences.api import router as content_sequences_router
 from gtm.modules.tasks.marketing import router as marketing_tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.training.api import router as training_router
@@ -127,6 +128,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     re_enrich_router,
     sequences_router,
     content_router,
+    content_sequences_router,
     marketing_tasks_router,  # before tasks_router: /tasks/programs must not be read as a task id
     tasks_router,
     myday_router,

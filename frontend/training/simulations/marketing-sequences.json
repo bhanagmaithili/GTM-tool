@@ -1,0 +1,37 @@
+{
+  "id": "marketing-sequences",
+  "title": "Content sequences",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.43-mktseq",
+  "version": "v5.43-mktseq",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Set up a repeating content job and see what each period creates.",
+  "learned": [
+    "What a sequence is",
+    "What the approver does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Sequences, in the Marketing menu, are repeating content jobs such as a weekly post. Add the steps (give the theme, draft, review, approve, publish), who does each and how many days after the period starts.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/sequences",
+      "text": "Send the sequence for approval. Its approver, not its owner, approves it. Once approved, each period gets its tasks in My day and a draft piece in Review & send. The CRM posts and sends nothing. Changing an approved sequence sends it back for approval.",
+      "action": "next"
+    }
+  ]
+}

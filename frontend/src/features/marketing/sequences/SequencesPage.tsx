@@ -1,0 +1,109 @@
+import { Plus, Repeat } from "lucide-react";
+import { useState } from "react";
+
+import { getGetContentSequenceSettingsQueryKey, useGetContentSequenceSettings, useListContentSequences, usePutContentSequenceSettings } from "@/shared/api/generated/content/content";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { formatDate } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { kindLabel } from "../review/pieces";
+import { NewSequenceDialog } from "./NewSequenceDialog";
+import { rhythmText, SEQ_STATUS } from "./sequences";
+import { SequenceDetail } from "./SequenceDetail";
+
+const MINUTE = 60_000;
+
+/** Marketing's Sequences: repeating content jobs. An approved sequence gets tasks and a draft piece each period once an admin turns the runner on. Nothing is posted or sent. */
+export function SequencesPage() {
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const me = useMe();
+  const queryClient = useQueryClient();
+  const sequences = useListContentSequences(undefined, { query: { staleTime: MINUTE } });
+  const settings = useGetContentSequenceSettings({ query: { staleTime: MINUTE } });
+  const saveSettings = usePutContentSequenceSettings();
+  const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
+  const toggle = async (on: boolean) => {
+    try {
+      await saveSettings.mutateAsync({ data: { runner_on: on } });
+      await queryClient.invalidateQueries({ queryKey: getGetContentSequenceSettingsQueryKey() });
+      toast.success(on ? "The daily runner is on" : "The daily runner is off");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That wasn't saved");
+    }
+  };
+
+  return (
+    <Page>
+      <PageHeader
+        icon={
+          <IconMark>
+            <Repeat />
+          </IconMark>
+        }
+        title="Sequences"
+        description="Repeating content jobs, like a weekly post: the steps, who does each, and who approves it. The CRM makes the tasks and a draft; people post by hand."
+        actions={
+          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+            <Plus /> New sequence
+          </Button>
+        }
+      />
+      <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
+        {me.data?.is_admin && settings.data ? (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-line bg-surface p-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Daily runner</p>
+              <p className="text-sm text-fg-muted">When on, each approved sequence gets its tasks and a draft piece when a period starts. Off until you turn it on. It never posts or sends anything.</p>
+            </div>
+            <Switch label="Daily runner" checked={settings.data.runner_on} disabled={saveSettings.isPending} onChange={(on) => void toggle(on)} />
+          </div>
+        ) : null}
+        {sequences.isLoading ? (
+          <Skeleton className="h-48" />
+        ) : sequences.error || !sequences.data ? (
+          <ErrorState title="Couldn't load the sequences" />
+        ) : sequences.data.length === 0 ? (
+          <EmptyState title="No sequences yet" description="Start one with New sequence: a weekly post, a monthly newsletter." />
+        ) : (
+          <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line bg-surface">
+            {sequences.data.map((sequence) => {
+              const status = SEQ_STATUS[sequence.status] ?? { label: sequence.status, color: "gray" as const };
+              return (
+                <li key={sequence.id}>
+                  <button type="button" onClick={() => setOpen(sequence.id)} className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{sequence.name}</span>
+                      <Tag color={status.color}>{status.label}</Tag>
+                    </span>
+                    <span className="text-sm text-fg-muted">
+                      {kindLabel(sequence.piece_kind)}
+                      {sequence.channel ? ` · ${sequence.channel}` : ""} · {rhythmText(sequence.rhythm, sequence.interval_days)} · {sequence.steps} step{sequence.steps === 1 ? "" : "s"}
+                      {sequence.next_due ? ` · next ${formatDate(sequence.next_due)}` : ""}
+                      {sequence.last_run ? ` · last period ${formatDate(sequence.last_run)}` : ""}
+                      {sequence.approver ? ` · approver ${sequence.approver.name}` : ""}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {adding ? (
+        <NewSequenceDialog
+          team={team.data}
+          onClose={() => setAdding(false)}
+          onMade={(id) => {
+            setAdding(false);
+            setOpen(id);
+          }}
+        />
+      ) : null}
+      {open ? <SequenceDetail id={open} team={team.data} onClose={() => setOpen(null)} /> : null}
+    </Page>
+  );
+}
+
+export default SequencesPage;

@@ -165,6 +165,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Content pieces (posts, newsletters, pages) waiting for a look; a separate page from the email-draft Review & send (R1).
       { label: "Review & send", icon: ClipboardCheck, to: "/marketing/review-send" },
+      // Repeating content jobs (a weekly post): steps, an approver, and a run per period (S1). Marketing only.
+      { label: "Sequences", icon: Repeat, to: "/marketing/sequences" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },

@@ -1,0 +1,188 @@
+"""Marketing's content sequences: a repeating content job as steps, approved by one person, run once per period by a daily runner that only makes tasks and a draft piece."""
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+from sqlalchemy import delete, select
+
+from gtm.modules.content_sequences import runner, service
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
+from gtm.modules.content_sequences.schemas import ContentRunChange, ContentRunItem, ContentSequenceNote, ContentSeqStatus, ContentSequenceChange, ContentSequenceCreate, ContentSequenceDetail, ContentSequenceItem, ContentSequenceSettings, ContentSequenceSettingsChange, ContentStepIn
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/content-sequences", tags=["content"])
+
+
+def _today():
+    return utc_now_naive().date()
+
+
+@router.get("", response_model=list[ContentSequenceItem])
+async def list_content_sequences(session: DbSession, actor: CurrentActor, status: Annotated[ContentSeqStatus | None, Query()] = None) -> list[ContentSequenceItem]:
+    service.require_marketing(actor)
+    query = select(Sequence).order_by(Sequence.name, Sequence.id)
+    if status:
+        query = query.where(Sequence.status == status)
+    return await service.items(session, actor, list((await session.scalars(query)).all()), _today())
+
+
+@router.get("/settings", response_model=ContentSequenceSettings)
+async def get_content_sequence_settings(session: DbSession, actor: CurrentActor) -> ContentSequenceSettings:
+    service.require_marketing(actor)
+    return ContentSequenceSettings(runner_on=await runner.runner_on(session))
+
+
+@router.put("/settings", response_model=ContentSequenceSettings)
+async def put_content_sequence_settings(body: ContentSequenceSettingsChange, session: DbSession, actor: CurrentActor) -> ContentSequenceSettings:
+    """Admins only: turn the daily runner on or off (default off)."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    row = await load_settings(session)
+    if body.runner_on is not None:
+        row.event_sweeps = {**(row.event_sweeps or {}), runner.SETTING_KEY: body.runner_on}
+        await session.commit()
+    return ContentSequenceSettings(runner_on=await runner.runner_on(session))
+
+
+@router.post("", response_model=ContentSequenceDetail, status_code=201)
+async def create_content_sequence(body: ContentSequenceCreate, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    service.require_marketing(actor)
+    service.check_rhythm(body.rhythm, body.interval_days)
+    await service.check_people(session, body.owner_id, body.approver_id)
+    now = utc_now_naive()
+    seq = Sequence(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, rhythm=body.rhythm,
+                   interval_days=body.interval_days if body.rhythm == "custom" else None, start_date=body.start_date, status="draft", owner_id=body.owner_id or actor.user_id,
+                   approver_id=body.approver_id, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+    if not seq.name:
+        raise Unprocessable("A sequence needs a name.")
+    session.add(seq)
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.patch("/runs/{run_id}", response_model=ContentRunItem)
+async def change_content_run(run_id: uuid.UUID, body: ContentRunChange, session: DbSession, actor: CurrentActor) -> ContentRunItem:
+    """Fill in what the theme step asks for: the theme, notes and references of one period. Anyone on the Marketing team may."""
+    service.require_marketing(actor)
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise NotFound("That run doesn't exist.")
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(run, field, (value or "").strip() or None)
+    await session.commit()
+    return ContentRunItem(id=run.id, period_start=run.period_start, theme=run.theme, notes=run.notes, references=run.references, piece_id=run.piece_id, created_at=run.created_at)
+
+
+@router.get("/{sequence_id}", response_model=ContentSequenceDetail)
+async def get_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    service.require_marketing(actor)
+    return await service.detail(session, actor, await service.get(session, sequence_id), _today())
+
+
+@router.patch("/{sequence_id}", response_model=ContentSequenceDetail)
+async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceChange, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Its owner, creator or an admin edits it; a change to an approved sequence sends it back to awaiting approval."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can change it.")
+    sent = body.model_dump(exclude_unset=True)
+    service.check_rhythm(sent.get("rhythm", seq.rhythm), sent.get("interval_days", seq.interval_days))
+    await service.check_people(session, sent.get("owner_id"), sent.get("approver_id"))
+    for field, value in sent.items():
+        if field in ("name", "channel", "program") and isinstance(value, str):
+            value = value.strip() or None
+            if field == "name" and not value:
+                raise Unprocessable("A sequence needs a name.")
+        setattr(seq, field, value)
+    if seq.rhythm != "custom":
+        seq.interval_days = None
+    if sent:
+        service.reopen(seq)
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.put("/{sequence_id}/steps", response_model=ContentSequenceDetail)
+async def put_content_sequence_steps(sequence_id: uuid.UUID, body: list[ContentStepIn], session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can change it.")
+    if len(body) > 20:
+        raise Unprocessable("A sequence has at most 20 steps.")
+    if any(step.kind not in service.S1_KINDS for step in body):
+        raise Unprocessable("Measuring isn't available yet.")
+    await service.check_people(session, *[step.user_id for step in body])
+    await session.execute(delete(ContentStep).where(ContentStep.sequence_id == seq.id))
+    await session.flush()
+    session.add_all(ContentStep(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=(s.label or "").strip() or None, user_id=s.user_id, offset_days=s.offset_days) for i, s in enumerate(body))
+    service.reopen(seq)
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.post("/{sequence_id}/submit", response_model=ContentSequenceDetail)
+async def submit_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Ask its approver to approve it. Needs an approver and at least one step."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can send it for approval.")
+    service.need_status(seq, "draft", "paused")
+    if seq.approver_id is None:
+        raise Unprocessable("Pick who approves it first.")
+    if not await service.steps_of(session, seq.id):
+        raise Unprocessable("Add at least one step first.")
+    seq.status, seq.updated_at = "awaiting_approval", utc_now_naive()
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.post("/{sequence_id}/approve", response_model=ContentSequenceDetail)
+async def approve_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Its approver or an admin. Not its owner, unless an admin."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(actor.is_admin or actor.user_id == seq.approver_id, "Only its approver or an admin can approve it.")
+    service.need_status(seq, "awaiting_approval")
+    if service.reviews_own(actor, seq):
+        raise Conflict("Someone else has to approve this.")
+    now = utc_now_naive()
+    seq.status, seq.approved_at, seq.approved_by_id, seq.updated_at = "approved", now, actor.user_id, now
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.post("/{sequence_id}/send-back", response_model=ContentSequenceDetail)
+async def send_back_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceNote, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Its approver or an admin returns it to draft, with a note."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(actor.is_admin or actor.user_id == seq.approver_id, "Only its approver or an admin can send it back.")
+    service.need_status(seq, "awaiting_approval")
+    if service.reviews_own(actor, seq):
+        raise Conflict("Someone else has to approve this.")
+    if not (body.note or "").strip():
+        raise Unprocessable("ContentSequenceNote what to change.")
+    seq.status, seq.updated_at = "draft", utc_now_naive()
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())
+
+
+@router.post("/{sequence_id}/pause", response_model=ContentSequenceDetail)
+async def pause_content_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentSequenceDetail:
+    """Stop new runs. Resuming needs approval again (send it for approval)."""
+    service.require_marketing(actor)
+    seq = await service.get(session, sequence_id)
+    service.need(service.may_edit(actor, seq), "Only its owner, its creator or an admin can pause it.")
+    service.need_status(seq, "approved")
+    seq.status, seq.approved_at, seq.approved_by_id, seq.updated_at = "paused", None, None, utc_now_naive()
+    await session.commit()
+    return await service.detail(session, actor, seq, _today())

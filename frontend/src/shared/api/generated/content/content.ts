@@ -33,8 +33,19 @@ import type {
   ContentPieceCounts,
   ContentPieceCreate,
   ContentPieceDetail,
+  ContentRunChange,
+  ContentRunItem,
+  ContentSequenceChange,
+  ContentSequenceCreate,
+  ContentSequenceDetail,
+  ContentSequenceItem,
+  ContentSequenceNote,
+  ContentSequenceSettings,
+  ContentSequenceSettingsChange,
+  ContentStepIn,
   HTTPValidationError,
   ListContentPiecesParams,
+  ListContentSequencesParams,
   MarkPosted,
   Say
 } from '.././model';
@@ -1172,6 +1183,961 @@ export const useSubmitContentPiece = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSubmitContentPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Content Sequences
+ */
+export const getListContentSequencesUrl = (params?: ListContentSequencesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/content-sequences?${stringifiedParams}` : `/api/v2/content-sequences`
+}
+
+export const listContentSequences = async (params?: ListContentSequencesParams, options?: RequestInit): Promise<ContentSequenceItem[]> => {
+  
+  return apiFetch<ContentSequenceItem[]>(getListContentSequencesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContentSequencesQueryKey = (params?: ListContentSequencesParams,) => {
+    return [
+    `/api/v2/content-sequences`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListContentSequencesQueryOptions = <TData = Awaited<ReturnType<typeof listContentSequences>>, TError = HTTPValidationError>(params?: ListContentSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentSequencesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentSequences>>> = ({ signal }) => listContentSequences(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContentSequencesQueryResult = NonNullable<Awaited<ReturnType<typeof listContentSequences>>>
+export type ListContentSequencesQueryError = HTTPValidationError
+
+
+export function useListContentSequences<TData = Awaited<ReturnType<typeof listContentSequences>>, TError = HTTPValidationError>(
+ params: undefined |  ListContentSequencesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listContentSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentSequences<TData = Awaited<ReturnType<typeof listContentSequences>>, TError = HTTPValidationError>(
+ params?: ListContentSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentSequences>>,
+          TError,
+          Awaited<ReturnType<typeof listContentSequences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentSequences<TData = Awaited<ReturnType<typeof listContentSequences>>, TError = HTTPValidationError>(
+ params?: ListContentSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Content Sequences
+ */
+
+export function useListContentSequences<TData = Awaited<ReturnType<typeof listContentSequences>>, TError = HTTPValidationError>(
+ params?: ListContentSequencesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentSequences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContentSequencesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Create Content Sequence
+ */
+export const getCreateContentSequenceUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences`
+}
+
+export const createContentSequence = async (contentSequenceCreate: ContentSequenceCreate, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getCreateContentSequenceUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentSequenceCreate,)
+  }
+);}
+
+
+
+
+export const getCreateContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentSequence>>, TError,{data: ContentSequenceCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createContentSequence>>, TError,{data: ContentSequenceCreate}, TContext> => {
+
+const mutationKey = ['createContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createContentSequence>>, {data: ContentSequenceCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createContentSequence(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof createContentSequence>>>
+    export type CreateContentSequenceMutationBody = ContentSequenceCreate
+    export type CreateContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Content Sequence
+ */
+export const useCreateContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createContentSequence>>, TError,{data: ContentSequenceCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createContentSequence>>,
+        TError,
+        {data: ContentSequenceCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateContentSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Fill in what the theme step asks for: the theme, notes and references of one period. Anyone on the Marketing team may.
+ * @summary Change Content Run
+ */
+export const getChangeContentRunUrl = (runId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/runs/${runId}`
+}
+
+export const changeContentRun = async (runId: string,
+    contentRunChange: ContentRunChange, options?: RequestInit): Promise<ContentRunItem> => {
+  
+  return apiFetch<ContentRunItem>(getChangeContentRunUrl(runId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentRunChange,)
+  }
+);}
+
+
+
+
+export const getChangeContentRunMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentRun>>, TError,{runId: string;data: ContentRunChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentRun>>, TError,{runId: string;data: ContentRunChange}, TContext> => {
+
+const mutationKey = ['changeContentRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentRun>>, {runId: string;data: ContentRunChange}> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  changeContentRun(runId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentRunMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentRun>>>
+    export type ChangeContentRunMutationBody = ContentRunChange
+    export type ChangeContentRunMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Run
+ */
+export const useChangeContentRun = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentRun>>, TError,{runId: string;data: ContentRunChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentRun>>,
+        TError,
+        {runId: string;data: ContentRunChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentRunMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Content Sequence Settings
+ */
+export const getGetContentSequenceSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/settings`
+}
+
+export const getContentSequenceSettings = async ( options?: RequestInit): Promise<ContentSequenceSettings> => {
+  
+  return apiFetch<ContentSequenceSettings>(getGetContentSequenceSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentSequenceSettingsQueryKey = () => {
+    return [
+    `/api/v2/content-sequences/settings`
+    ] as const;
+    }
+
+    
+export const getGetContentSequenceSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getContentSequenceSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentSequenceSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentSequenceSettings>>> = ({ signal }) => getContentSequenceSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentSequenceSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getContentSequenceSettings>>>
+export type GetContentSequenceSettingsQueryError = unknown
+
+
+export function useGetContentSequenceSettings<TData = Awaited<ReturnType<typeof getContentSequenceSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentSequenceSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getContentSequenceSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentSequenceSettings<TData = Awaited<ReturnType<typeof getContentSequenceSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentSequenceSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getContentSequenceSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentSequenceSettings<TData = Awaited<ReturnType<typeof getContentSequenceSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Sequence Settings
+ */
+
+export function useGetContentSequenceSettings<TData = Awaited<ReturnType<typeof getContentSequenceSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequenceSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentSequenceSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: turn the daily runner on or off (default off).
+ * @summary Put Content Sequence Settings
+ */
+export const getPutContentSequenceSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-sequences/settings`
+}
+
+export const putContentSequenceSettings = async (contentSequenceSettingsChange: ContentSequenceSettingsChange, options?: RequestInit): Promise<ContentSequenceSettings> => {
+  
+  return apiFetch<ContentSequenceSettings>(getPutContentSequenceSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentSequenceSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutContentSequenceSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSettings>>, TError,{data: ContentSequenceSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSettings>>, TError,{data: ContentSequenceSettingsChange}, TContext> => {
+
+const mutationKey = ['putContentSequenceSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContentSequenceSettings>>, {data: ContentSequenceSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putContentSequenceSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutContentSequenceSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putContentSequenceSettings>>>
+    export type PutContentSequenceSettingsMutationBody = ContentSequenceSettingsChange
+    export type PutContentSequenceSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Content Sequence Settings
+ */
+export const usePutContentSequenceSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSettings>>, TError,{data: ContentSequenceSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putContentSequenceSettings>>,
+        TError,
+        {data: ContentSequenceSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutContentSequenceSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Content Sequence
+ */
+export const getGetContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}`
+}
+
+export const getContentSequence = async (sequenceId: string, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getGetContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentSequenceQueryKey = (sequenceId?: string,) => {
+    return [
+    `/api/v2/content-sequences/${sequenceId}`
+    ] as const;
+    }
+
+    
+export const getGetContentSequenceQueryOptions = <TData = Awaited<ReturnType<typeof getContentSequence>>, TError = HTTPValidationError>(sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentSequenceQueryKey(sequenceId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentSequence>>> = ({ signal }) => getContentSequence(sequenceId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(sequenceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentSequenceQueryResult = NonNullable<Awaited<ReturnType<typeof getContentSequence>>>
+export type GetContentSequenceQueryError = HTTPValidationError
+
+
+export function useGetContentSequence<TData = Awaited<ReturnType<typeof getContentSequence>>, TError = HTTPValidationError>(
+ sequenceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getContentSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentSequence<TData = Awaited<ReturnType<typeof getContentSequence>>, TError = HTTPValidationError>(
+ sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentSequence>>,
+          TError,
+          Awaited<ReturnType<typeof getContentSequence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentSequence<TData = Awaited<ReturnType<typeof getContentSequence>>, TError = HTTPValidationError>(
+ sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Sequence
+ */
+
+export function useGetContentSequence<TData = Awaited<ReturnType<typeof getContentSequence>>, TError = HTTPValidationError>(
+ sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentSequence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentSequenceQueryOptions(sequenceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Its owner, creator or an admin edits it; a change to an approved sequence sends it back to awaiting approval.
+ * @summary Change Content Sequence
+ */
+export const getChangeContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}`
+}
+
+export const changeContentSequence = async (sequenceId: string,
+    contentSequenceChange: ContentSequenceChange, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getChangeContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentSequenceChange,)
+  }
+);}
+
+
+
+
+export const getChangeContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentSequence>>, TError,{sequenceId: string;data: ContentSequenceChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentSequence>>, TError,{sequenceId: string;data: ContentSequenceChange}, TContext> => {
+
+const mutationKey = ['changeContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentSequence>>, {sequenceId: string;data: ContentSequenceChange}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  changeContentSequence(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentSequence>>>
+    export type ChangeContentSequenceMutationBody = ContentSequenceChange
+    export type ChangeContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Sequence
+ */
+export const useChangeContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentSequence>>, TError,{sequenceId: string;data: ContentSequenceChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentSequence>>,
+        TError,
+        {sequenceId: string;data: ContentSequenceChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Its approver or an admin. Not its owner, unless an admin.
+ * @summary Approve Content Sequence
+ */
+export const getApproveContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}/approve`
+}
+
+export const approveContentSequence = async (sequenceId: string, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getApproveContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getApproveContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext> => {
+
+const mutationKey = ['approveContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentSequence>>, {sequenceId: string}> = (props) => {
+          const {sequenceId} = props ?? {};
+
+          return  approveContentSequence(sequenceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof approveContentSequence>>>
+    
+    export type ApproveContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Content Sequence
+ */
+export const useApproveContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveContentSequence>>,
+        TError,
+        {sequenceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveContentSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Stop new runs. Resuming needs approval again (send it for approval).
+ * @summary Pause Content Sequence
+ */
+export const getPauseContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}/pause`
+}
+
+export const pauseContentSequence = async (sequenceId: string, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getPauseContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPauseContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseContentSequence>>, TError,{sequenceId: string}, TContext> => {
+
+const mutationKey = ['pauseContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseContentSequence>>, {sequenceId: string}> = (props) => {
+          const {sequenceId} = props ?? {};
+
+          return  pauseContentSequence(sequenceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof pauseContentSequence>>>
+    
+    export type PauseContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Pause Content Sequence
+ */
+export const usePauseContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseContentSequence>>,
+        TError,
+        {sequenceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseContentSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Its approver or an admin returns it to draft, with a note.
+ * @summary Send Back Content Sequence
+ */
+export const getSendBackContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}/send-back`
+}
+
+export const sendBackContentSequence = async (sequenceId: string,
+    contentSequenceNote: ContentSequenceNote, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getSendBackContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentSequenceNote,)
+  }
+);}
+
+
+
+
+export const getSendBackContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBackContentSequence>>, TError,{sequenceId: string;data: ContentSequenceNote}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendBackContentSequence>>, TError,{sequenceId: string;data: ContentSequenceNote}, TContext> => {
+
+const mutationKey = ['sendBackContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendBackContentSequence>>, {sequenceId: string;data: ContentSequenceNote}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  sendBackContentSequence(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendBackContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof sendBackContentSequence>>>
+    export type SendBackContentSequenceMutationBody = ContentSequenceNote
+    export type SendBackContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Back Content Sequence
+ */
+export const useSendBackContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBackContentSequence>>, TError,{sequenceId: string;data: ContentSequenceNote}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendBackContentSequence>>,
+        TError,
+        {sequenceId: string;data: ContentSequenceNote},
+        TContext
+      > => {
+
+      const mutationOptions = getSendBackContentSequenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval.
+ * @summary Put Content Sequence Steps
+ */
+export const getPutContentSequenceStepsUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}/steps`
+}
+
+export const putContentSequenceSteps = async (sequenceId: string,
+    contentStepIn: ContentStepIn[], options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getPutContentSequenceStepsUrl(sequenceId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contentStepIn,)
+  }
+);}
+
+
+
+
+export const getPutContentSequenceStepsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSteps>>, TError,{sequenceId: string;data: ContentStepIn[]}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSteps>>, TError,{sequenceId: string;data: ContentStepIn[]}, TContext> => {
+
+const mutationKey = ['putContentSequenceSteps'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContentSequenceSteps>>, {sequenceId: string;data: ContentStepIn[]}> = (props) => {
+          const {sequenceId,data} = props ?? {};
+
+          return  putContentSequenceSteps(sequenceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutContentSequenceStepsMutationResult = NonNullable<Awaited<ReturnType<typeof putContentSequenceSteps>>>
+    export type PutContentSequenceStepsMutationBody = ContentStepIn[]
+    export type PutContentSequenceStepsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Content Sequence Steps
+ */
+export const usePutContentSequenceSteps = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentSequenceSteps>>, TError,{sequenceId: string;data: ContentStepIn[]}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putContentSequenceSteps>>,
+        TError,
+        {sequenceId: string;data: ContentStepIn[]},
+        TContext
+      > => {
+
+      const mutationOptions = getPutContentSequenceStepsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask its approver to approve it. Needs an approver and at least one step.
+ * @summary Submit Content Sequence
+ */
+export const getSubmitContentSequenceUrl = (sequenceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-sequences/${sequenceId}/submit`
+}
+
+export const submitContentSequence = async (sequenceId: string, options?: RequestInit): Promise<ContentSequenceDetail> => {
+  
+  return apiFetch<ContentSequenceDetail>(getSubmitContentSequenceUrl(sequenceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSubmitContentSequenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitContentSequence>>, TError,{sequenceId: string}, TContext> => {
+
+const mutationKey = ['submitContentSequence'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitContentSequence>>, {sequenceId: string}> = (props) => {
+          const {sequenceId} = props ?? {};
+
+          return  submitContentSequence(sequenceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitContentSequenceMutationResult = NonNullable<Awaited<ReturnType<typeof submitContentSequence>>>
+    
+    export type SubmitContentSequenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Submit Content Sequence
+ */
+export const useSubmitContentSequence = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitContentSequence>>, TError,{sequenceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitContentSequence>>,
+        TError,
+        {sequenceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getSubmitContentSequenceMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

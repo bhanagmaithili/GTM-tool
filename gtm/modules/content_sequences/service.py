@@ -1,0 +1,157 @@
+"""Content sequences: the rhythm's periods, who may do what, the approval path, and the read models. Nothing here posts or sends anything."""
+from __future__ import annotations
+
+import calendar
+import uuid
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
+from gtm.modules.content_sequences.models import ContentRunRecord as Run
+from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.content_sequences.schemas import ContentRunItem, ContentSequenceDetail, ContentSequenceItem, ContentStep as StepOut
+from gtm.modules.tasks.repo import tasks
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+S1_KINDS = ("theme_request", "agent", "review", "approve", "publish")  # measuring comes later (S3)
+TASK_SOURCE = "content_sequence"
+
+
+def task_key(run_id: uuid.UUID, step_id: uuid.UUID) -> str:
+    return f"content_run:{run_id}:{step_id}"
+
+
+def add_months(day: date, months: int) -> date:
+    index = day.month - 1 + months
+    year, month = day.year + index // 12, index % 12 + 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def period_after(seq: Sequence, start: date, k: int) -> date:
+    """The start of period number k (0 = the first one)."""
+    if seq.rhythm == "monthly":
+        return add_months(start, k)
+    return start + timedelta(days=k * (7 if seq.rhythm == "weekly" else (seq.interval_days or 7)))
+
+
+def latest_period(seq: Sequence, today: date) -> date | None:
+    """The newest period that has started by today: a missed week does not pile up, only the latest is made."""
+    if seq.start_date > today:
+        return None
+    k = 0
+    while period_after(seq, seq.start_date, k + 1) <= today:
+        k += 1
+    return period_after(seq, seq.start_date, k)
+
+
+def next_due(seq: Sequence, today: date) -> date | None:
+    if seq.status != "approved":
+        return None
+    k = 0
+    while period_after(seq, seq.start_date, k) <= today:
+        k += 1
+    return period_after(seq, seq.start_date, k)
+
+
+def may_edit(actor: Actor, seq: Sequence) -> bool:
+    return actor.is_admin or actor.user_id in (seq.owner_id, seq.created_by_id)
+
+
+def reviews_own(actor: Actor, seq: Sequence) -> bool:
+    """Whoever owns a sequence may not approve it, unless they are an admin (same rule as a content piece)."""
+    return actor.user_id == seq.owner_id and not actor.is_admin
+
+
+def _can(actor: Actor, seq: Sequence) -> tuple[bool, bool, bool]:
+    edit = may_edit(actor, seq)
+    submit = edit and seq.status in ("draft", "paused") and seq.approver_id is not None
+    approve = (actor.is_admin or actor.user_id == seq.approver_id) and not reviews_own(actor, seq) and seq.status == "awaiting_approval"
+    return edit, submit, approve
+
+
+async def people(session: AsyncSession, *ids: uuid.UUID | None) -> dict[uuid.UUID, UserRecord]:
+    wanted = {i for i in ids if i}
+    return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))).all()} if wanted else {}
+
+
+def _ref(row: UserRecord | None) -> PersonRef | None:
+    return PersonRef(id=row.id, name=row.name) if row else None
+
+
+async def get(session: AsyncSession, sequence_id: uuid.UUID) -> Sequence:
+    seq = await session.get(Sequence, sequence_id)
+    if seq is None:
+        raise NotFound("That sequence doesn't exist.")
+    return seq
+
+
+async def steps_of(session: AsyncSession, sequence_id: uuid.UUID) -> list[Step]:
+    return list((await session.scalars(select(Step).where(Step.sequence_id == sequence_id).order_by(Step.position))).all())
+
+
+async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today: date) -> list[ContentSequenceItem]:
+    who = await people(session, *[i for s in seqs for i in (s.owner_id, s.approver_id)])
+    ids = [s.id for s in seqs]
+    counts = dict((await session.execute(select(Step.sequence_id, func.count()).where(Step.sequence_id.in_(ids)).group_by(Step.sequence_id))).all()) if ids else {}
+    last = dict((await session.execute(select(Run.sequence_id, func.max(Run.period_start)).where(Run.sequence_id.in_(ids)).group_by(Run.sequence_id))).all()) if ids else {}
+    out = []
+    for s in seqs:
+        edit, submit, approve = _can(actor, s)
+        out.append(ContentSequenceItem(
+            id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
+            owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
+            can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip
+    return out
+
+
+async def detail(session: AsyncSession, actor: Actor, seq: Sequence, today: date) -> ContentSequenceDetail:
+    steps = await steps_of(session, seq.id)
+    who = await people(session, *[st.user_id for st in steps])
+    runs = (await session.scalars(select(Run).where(Run.sequence_id == seq.id).order_by(Run.period_start.desc()).limit(30))).all()
+    pieces = {p.id: p.status for p in (await session.scalars(select(Piece).where(Piece.id.in_([r.piece_id for r in runs if r.piece_id])))).all()} if runs else {}
+    open_by_run = {}
+    for r in runs:
+        keys = [task_key(r.id, st.id) for st in steps]
+        open_by_run[r.id] = (await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.system_key.in_(keys), tasks.c.status == "open"))) or 0 if keys else 0
+    base = (await items(session, actor, [seq], today))[0]
+    return ContentSequenceDetail(
+        **base.model_dump(),
+        step_list=[StepOut(id=st.id, position=st.position, kind=st.kind, label=st.label, user_id=st.user_id, offset_days=st.offset_days, user=_ref(who.get(st.user_id))) for st in steps],
+        runs=[ContentRunItem(id=r.id, period_start=r.period_start, theme=r.theme, notes=r.notes, references=r.references, piece_id=r.piece_id, piece_status=pieces.get(r.piece_id), open_steps=open_by_run[r.id], created_at=r.created_at) for r in runs],
+    )  # fmt: skip
+
+
+def need(allowed: bool, message: str) -> None:
+    if not allowed:
+        raise Forbidden(message)
+
+
+def need_status(seq: Sequence, *statuses: str) -> None:
+    if seq.status not in statuses:
+        raise Conflict(f"That can't be done while the sequence is {seq.status.replace('_', ' ')}.")
+
+
+async def check_people(session: AsyncSession, *ids: uuid.UUID | None) -> None:
+    for i in {i for i in ids if i}:
+        if await session.scalar(select(UserRecord.id).where(UserRecord.id == i, UserRecord.is_active.is_(True))) is None:
+            raise NotFound("That person isn't an active teammate.")
+
+
+def check_rhythm(rhythm: str, interval_days: int | None) -> None:
+    if rhythm == "custom" and not interval_days:
+        raise Unprocessable("A custom rhythm needs the number of days between periods.")
+
+
+def reopen(seq: Sequence) -> None:
+    """A change to an approved sequence puts it back to awaiting approval; nothing runs for it until it is approved again."""
+    if seq.status == "approved":
+        seq.status, seq.approved_at, seq.approved_by_id = "awaiting_approval", None, None
+    seq.updated_at = utc_now_naive()
