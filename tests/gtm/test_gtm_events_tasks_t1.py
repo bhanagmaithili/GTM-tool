@@ -16,7 +16,7 @@ NEW_KEYS = {"artwork_to_supplier", "screen_content", "keynote_details", "pass_re
 
 
 async def tasks_for(session, item):
-    return (await session.execute(select(task_table.c.status, task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == checklist.task_key(item.id)))).all()
+    return (await session.execute(select(task_table.c.status, task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == checklist.task_key(item.id)).order_by(task_table.c.status, task_table.c.id))).all()
 
 
 async def switch(session, owner, on):
@@ -79,7 +79,7 @@ async def test_item_done_closes_task_but_task_done_never_closes_item(db_session)
     await db_session.refresh(kept)
     assert kept.status == "pending"
     await checklist.change(db_session, event, kept.id, {"status": "pending", "label": "Artwork 2"}, NOW)
-    assert [t.status for t in await tasks_for(db_session, kept)] == ["completed", "open"]  # item still open: a fresh task, item untouched
+    assert sorted(t.status for t in await tasks_for(db_session, kept)) == ["completed", "open"]  # item still open: a fresh task, item untouched
 
 
 async def test_start_date_set_then_changed_recomputes_only_template_defaults(db_session):
