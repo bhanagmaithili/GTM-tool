@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import service
+from gtm.modules.content import posting, service
 from gtm.modules.content.models import ContentPieceRecord as Record
 from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
@@ -14,6 +14,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
+router.include_router(posting.router)  # R2: first, so /settings is not read as a piece id
 
 
 @router.get("", response_model=list[ContentPiece])
@@ -34,10 +35,11 @@ async def get_content_piece_counts(session: DbSession, actor: CurrentActor) -> C
 async def create_content_piece(body: ContentPieceCreate, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     """A manual draft: you are its author and it is waiting on you until you send it for review."""
     service.require_marketing(actor)
-    await service.check_approver(session, body.approver_id)
+    approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
+    await service.check_approver(session, approver_id)
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
-                   program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=body.approver_id,
+                   program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
                    created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()

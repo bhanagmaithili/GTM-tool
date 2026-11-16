@@ -21,7 +21,7 @@ class ContentPieceRecord(Base):
     __table_args__ = (Index("ix_content_pieces_owner", "owner_id", "status"), Index("ix_content_pieces_approver", "approver_id", "status"))
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    kind: Mapped[str] = mapped_column(String(24), server_default="post")
+    kind: Mapped[str] = mapped_column(String(32), server_default="post")
     title: Mapped[str] = mapped_column(String(300))
     channel: Mapped[str | None] = mapped_column(String(120))
     program: Mapped[str | None] = mapped_column(String(80))
@@ -35,6 +35,7 @@ class ContentPieceRecord(Base):
     approved_by_id: Mapped[uuid.UUID | None] = _user()
     posted_url: Mapped[str | None] = mapped_column(Text)  # filled by Mark as posted (R2)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("marketing_assets.id", ondelete="SET NULL"))  # the asset Mark as posted wrote the URL to
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -48,7 +49,21 @@ class ContentPieceEventRecord(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     piece_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_pieces.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(24))
     by_id: Mapped[uuid.UUID | None] = _user()
     body: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ApprovalLinkRecord(Base):
+    """One single-use approval link (OFF unless an admin turns it on). The signed token carries this row's id; the token itself is never stored."""
+
+    __tablename__ = "content_approval_links"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    piece_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content_pieces.id", ondelete="CASCADE"))
+    approver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

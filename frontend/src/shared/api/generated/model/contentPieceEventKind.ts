@@ -16,4 +16,7 @@ export const ContentPieceEventKind = {
   submitted: 'submitted',
   sent_back: 'sent_back',
   approved: 'approved',
+  approved_by_link: 'approved_by_link',
+  posted: 'posted',
+  link_made: 'link_made',
 } as const;

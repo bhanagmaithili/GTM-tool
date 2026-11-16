@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
@@ -13,6 +14,9 @@ const api = vi.hoisted(() => ({
   approve: vi.fn(),
   back: vi.fn(),
   submit: vi.fn(),
+  mark: vi.fn(),
+  link: vi.fn(),
+  linksOn: { current: false },
 }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentPieces: (params: { scope: string }) => ({ data: api.list(params.scope), isLoading: false, error: null }),
@@ -24,25 +28,34 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useApproveContentPiece: () => ({ mutateAsync: api.approve, isPending: false }),
   useSendBackContentPiece: () => ({ mutateAsync: api.back, isPending: false }),
   useSubmitContentPiece: () => ({ mutateAsync: api.submit, isPending: false }),
+  useMarkContentPiecePosted: () => ({ mutateAsync: api.mark, isPending: false }),
+  useMakeContentApprovalLink: () => ({ mutateAsync: api.link, isPending: false }),
+  useApproveContentPieceByLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  usePutContentApprovalSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useGetContentApprovalSettings: () => ({ data: { email_link_approval: api.linksOn.current, approvers: {} }, isLoading: false }),
+  getGetContentApprovalSettingsQueryKey: () => ["approval-settings"],
   getGetContentPieceQueryKey: (id: string) => ["piece", id],
   getListContentPiecesQueryKey: () => ["pieces"],
   getGetContentPieceCountsQueryKey: () => ["piece-counts"],
 }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "marketing_head", is_admin: false } }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
 
 const PERSON = { id: "u1", name: "Raghav" };
 const piece = (over: Partial<ContentPieceDetail> = {}): ContentPieceDetail => ({
   id: "p1", kind: "post", title: "Encore launch post", channel: "LinkedIn company page", program: null, body: "We are at Encore.", link: null, status: "in_review", author: { id: "u2", name: "Harika" },
-  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
-  can_edit: false, can_submit: false, can_review: true, events: [{ id: "e1", kind: "submitted", by: { id: "u2", name: "Harika" }, body: null, created_at: "2026-11-16T05:00:00" }], ...over,
+  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, asset_id: null, created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
+  can_edit: false, can_submit: false, can_review: true, can_post: false, events: [{ id: "e1", kind: "submitted", by: { id: "u2", name: "Harika" }, body: null, created_at: "2026-11-16T05:00:00" }], ...over,
 });
 
 function show() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <TooltipProvider>
-        <ReviewSendPage />
-      </TooltipProvider>
+      <MemoryRouter>
+        <TooltipProvider>
+          <ReviewSendPage />
+        </TooltipProvider>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -50,6 +63,7 @@ function show() {
 describe("Marketing Review & send", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    api.linksOn.current = false;
     api.list.mockReturnValue([piece()]);
     api.detail.mockReturnValue(piece());
   });
@@ -87,5 +101,52 @@ describe("Marketing Review & send", () => {
     await user.click(screen.getByText("Encore launch post"));
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.getByLabelText("Draft")).toHaveAttribute("readonly");
+  });
+
+  it("opens the draft link when the approver chooses Approve and open", async () => {
+    api.detail.mockReturnValue(piece({ link: "https://docs.example.com/draft" }));
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    await user.click(screen.getByRole("button", { name: "Approve and open" }));
+    expect(api.approve).toHaveBeenCalledWith({ pieceId: "p1" });
+    expect(open).toHaveBeenCalledWith("https://docs.example.com/draft", "_blank", "noopener,noreferrer");
+    open.mockRestore();
+  });
+
+  it("needs a real address before an approved piece can be marked as posted", async () => {
+    api.detail.mockReturnValue(piece({ status: "approved", can_review: false, can_post: true }));
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    const mark = screen.getByRole("button", { name: "Mark as posted" });
+    expect(mark).toBeDisabled();
+    await user.type(screen.getByLabelText(/Where it was posted/), "not an address");
+    expect(mark).toBeDisabled();
+    await user.clear(screen.getByLabelText(/Where it was posted/));
+    await user.type(screen.getByLabelText(/Where it was posted/), "https://www.linkedin.com/posts/x");
+    await user.click(mark);
+    expect(api.mark).toHaveBeenCalledWith({ pieceId: "p1", data: { url: "https://www.linkedin.com/posts/x" } });
+  });
+
+  it("shows where a posted piece went, and the approval link button only when an admin turned links on", async () => {
+    api.detail.mockReturnValue(piece({ status: "posted", can_review: false, posted_url: "https://www.linkedin.com/posts/x" }));
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.getByRole("link", { name: "https://www.linkedin.com/posts/x" })).toBeInTheDocument();
+  });
+
+  it("offers Copy approval link only while links are on", async () => {
+    const user = userEvent.setup();
+    const view = show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.queryByRole("button", { name: "Copy approval link" })).toBeNull();
+    view.unmount();
+    api.linksOn.current = true;
+    show();
+    await user.click(screen.getByText("Encore launch post"));
+    expect(screen.getByRole("button", { name: "Copy approval link" })).toBeInTheDocument();
   });
 });

@@ -48,6 +48,11 @@ def reviews_own(actor: Actor, piece: Piece) -> bool:
     return actor.user_id == piece.author_id and not actor.is_admin
 
 
+def may_post(actor: Actor, piece: Piece) -> bool:
+    """Whoever drafted it, or an admin, once it is approved: they are the one who posts it by hand."""
+    return may_edit(actor, piece) and piece.status == "approved"
+
+
 def _may(actor: Actor, piece: Piece) -> tuple[bool, bool, bool]:
     """(can_edit, can_submit, can_review) for this person on this piece, as the buttons need it."""
     editable = may_edit(actor, piece) and piece.status in EDITABLE
@@ -61,8 +66,8 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
         edit, submit, review = _may(actor, p)
         out.append(ContentPiece(
             id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
-            owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at,
-            created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review))  # fmt: skip
+            owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
+            created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p)))  # fmt: skip
     return out
 
 

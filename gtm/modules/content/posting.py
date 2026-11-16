@@ -1,0 +1,155 @@
+"""Content pieces, R2: Mark as posted (the URL is required and lands on the marketing asset), the standing approver per kind, and the approval link (OFF).
+
+Nothing here posts or sends anything: a person posts, then says where. The approval link is a signed, single-use, expiring token; using it still needs the approver
+to be signed in as themselves, and it is refused unless an admin turned the setting on (default OFF).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+from urllib.parse import urlparse
+
+import jwt
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from gtm.modules.content import service
+from gtm.modules.content.models import ApprovalLinkRecord as Link
+from gtm.modules.content.schemas import ApprovalLink, ApprovalSettings, ApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
+from gtm.modules.marketing_assets import service as assets
+from gtm.modules.marketing_assets.models import AssetRecord
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.platform.auth import CurrentActor
+from gtm.platform.config import get_settings
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict, Forbidden, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(tags=["content"])  # included by gtm.modules.content.api, before its /{piece_id} routes
+LINK_KEY, APPROVERS_KEY, LINK_DAYS, TOKEN_TYPE = "content_email_link_approval", "content_kind_approvers", 3, "content-approve"
+ASSET_KIND = {"post": "post", "newsletter": "newsletter", "page": "page", "article": "article", "case_study": "article", "ad_copy": "ad", "video": "video", "share_kit": "share_kit"}
+
+
+async def _settings(session: DbSession) -> ApprovalSettings:
+    stored = (await load_settings(session)).event_sweeps or {}
+    ids = {kind: uuid.UUID(who) for kind, who in (stored.get(APPROVERS_KEY) or {}).items()}
+    people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(ids.values())), UserRecord.is_active.is_(True)))).all()} if ids else {}
+    return ApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people})
+
+
+async def standing_approver(session: DbSession, kind: str) -> uuid.UUID | None:
+    """The approver an admin set for this kind of piece, used when a new draft names none."""
+    person = (await _settings(session)).approvers.get(kind)
+    return person.id if person else None
+
+
+@router.get("/settings", response_model=ApprovalSettings)
+async def get_content_approval_settings(session: DbSession, actor: CurrentActor) -> ApprovalSettings:
+    """The standing approver for each kind of piece, and whether approval links are on."""
+    service.require_marketing(actor)
+    return await _settings(session)
+
+
+@router.put("/settings", response_model=ApprovalSettings)
+async def put_content_approval_settings(body: ApprovalSettingsChange, session: DbSession, actor: CurrentActor) -> ApprovalSettings:
+    """Admins only: choose a standing approver per kind, and turn approval links on (default off)."""
+    service.require_marketing(actor)
+    service.need(actor.is_admin, "Only an admin changes these settings.")
+    row = await load_settings(session)
+    stored = dict(row.event_sweeps or {})
+    if body.email_link_approval is not None:
+        stored[LINK_KEY] = body.email_link_approval
+    if body.approvers is not None:
+        chosen = dict(stored.get(APPROVERS_KEY) or {})
+        for kind, who in body.approvers.items():
+            if who is None:
+                chosen.pop(kind, None)
+            elif await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
+                raise Unprocessable("The approver must be an active teammate.")
+            else:
+                chosen[kind] = str(who)
+        stored[APPROVERS_KEY] = chosen
+    row.event_sweeps = stored
+    await session.commit()
+    return await _settings(session)
+
+
+@router.post("/{piece_id}/mark-posted", response_model=ContentPieceDetail)
+async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
+    service.need_status(piece, "approved")
+    url = body.url.strip()
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise Unprocessable("Give the address it was posted at, starting with http:// or https://.")
+    now = utc_now_naive()
+    asset = await session.get(AssetRecord, body.asset_id or piece.asset_id) if (body.asset_id or piece.asset_id) else None
+    if (body.asset_id or piece.asset_id) and asset is None:
+        raise Unprocessable("That asset doesn't exist.")
+    if asset is None:
+        key = await assets._unique_key(session, assets.slug(piece.title) or "piece")
+        asset = AssetRecord(id=uuid.uuid4(), asset_key=key, title=piece.title[:300], kind=ASSET_KIND.get(piece.kind, "other"), channel=piece.channel, program=piece.program,
+                            author_id=piece.author_id, owner_id=piece.owner_id, created_by_id=actor.user_id)  # fmt: skip
+        session.add(asset)
+    asset.url = await assets._check_url(session, url, asset.id)
+    asset.status, asset.posted_at = "posted", asset.posted_at or now
+    await session.flush()
+    piece.status, piece.posted_url, piece.posted_at, piece.asset_id, piece.owner_id = "posted", url, now, asset.id, None
+    service.log(session, piece, actor, "posted", url)
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+async def _link_allowed(session: DbSession) -> None:
+    if not (await _settings(session)).email_link_approval:
+        raise Forbidden("Approval links aren't turned on.")
+
+
+@router.post("/{piece_id}/approval-link", response_model=ApprovalLink, status_code=201)
+async def make_content_approval_link(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ApprovalLink:
+    """A single-use link that opens the piece for its approver to approve; only while it is in review and only if an admin turned links on. Nothing is sent."""
+    service.require_marketing(actor)
+    await _link_allowed(session)
+    piece = await service.get(session, piece_id)
+    service.need(actor.is_admin or actor.user_id in (piece.author_id, piece.approver_id), "Only its author, its approver or an admin can make a link.")
+    service.need_status(piece, "in_review")
+    service.need_approver(piece)
+    now = utc_now_naive()
+    link = Link(id=uuid.uuid4(), piece_id=piece.id, approver_id=piece.approver_id, expires_at=now + timedelta(days=LINK_DAYS), created_by_id=actor.user_id, created_at=now)
+    session.add(link)
+    service.log(session, piece, actor, "link_made")
+    await session.commit()
+    settings = get_settings()
+    token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return ApprovalLink(url=f"/marketing/review-send?approve={token}", expires_at=link.expires_at)
+
+
+@router.post("/approve-by-link", response_model=ContentPieceDetail)
+async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve."""
+    service.require_marketing(actor)
+    await _link_allowed(session)
+    settings = get_settings()
+    try:
+        claims = jwt.decode(body.token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        link = await session.get(Link, uuid.UUID(claims["jti"])) if claims.get("typ") == TOKEN_TYPE else None
+    except (jwt.PyJWTError, ValueError, KeyError):
+        link = None
+    if link is None or link.expires_at < utc_now_naive():
+        raise Unprocessable("This link has expired or isn't valid.")
+    if link.used_at is not None:
+        raise Conflict("This link has already been used.")
+    piece = await service.get(session, link.piece_id)
+    service.need(actor.is_admin or actor.user_id == link.approver_id, "This link is for its approver: sign in as them.")
+    service.need_status(piece, "in_review")
+    service.need_someone_else(actor, piece)
+    link.used_at = utc_now_naive()
+    piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
+    service.log(session, piece, actor, "approved_by_link")
+    await session.commit()
+    return await service.detail(session, actor, piece)

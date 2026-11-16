@@ -6,6 +6,8 @@ import {
   getListContentPiecesQueryKey,
   getGetContentPieceCountsQueryKey,
   useApproveContentPiece,
+  useGetContentApprovalSettings,
+  useMakeContentApprovalLink,
   useChangeContentPiece,
   useCommentOnContentPiece,
   useGetContentPiece,
@@ -14,7 +16,9 @@ import {
 } from "@/shared/api/generated/content/content";
 import type { ContentPieceDetail } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { PostPanel } from "./PostPanel";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
 
 /** One piece: its draft (editable while it is a draft or sent back), the buttons its status allows you, and its comments and history. */
@@ -36,7 +40,10 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
   const approve = useApproveContentPiece();
   const back = useSendBackContentPiece();
   const comment = useCommentOnContentPiece();
-  const busy = [change, submit, approve, back, comment].some((m) => m.isPending);
+  const makeLink = useMakeContentApprovalLink();
+  const links = useGetContentApprovalSettings();
+  const me = useMe();
+  const busy = [change, submit, approve, back, comment, makeLink].some((m) => m.isPending);
   const status = STATUS[piece.status] ?? { label: piece.status, color: "gray" as const };
 
   const refresh = () => {
@@ -54,6 +61,15 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
   };
   const save = () => change.mutateAsync({ pieceId: piece.id, data: { body: text } });
   const needsNote = !note.trim();
+  const mayMakeLink = !!links.data?.email_link_approval && piece.status === "in_review" && (piece.can_review || piece.author?.id === me.data?.id || !!me.data?.is_admin);
+  const approveAndOpen = async () => {
+    await approve.mutateAsync({ pieceId: piece.id });
+    if (piece.link) window.open(piece.link, "_blank", "noopener,noreferrer");
+  };
+  const copyLink = async () => {
+    const made = await makeLink.mutateAsync({ pieceId: piece.id });
+    await navigator.clipboard.writeText(`${window.location.origin}${made.url}`);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,16 +111,26 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
             <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ pieceId: piece.id }), "Approved")}>
               Approve
             </Button>
+            {piece.link ? (
+              <Button variant="primary" disabled={busy} onClick={() => void run(approveAndOpen, "Approved. The draft link is open")}>
+                Approve and open
+              </Button>
+            ) : null}
             <Button disabled={busy || needsNote} onClick={() => void run(() => back.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Sent back", true)}>
               Send back
             </Button>
           </>
         ) : null}
+        {mayMakeLink ? (
+          <Button disabled={busy} onClick={() => void run(copyLink, "Approval link copied. It works once, for the approver, signed in")}>
+            Copy approval link
+          </Button>
+        ) : null}
         <Button disabled={busy || needsNote} onClick={() => void run(() => comment.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Comment added", true)}>
           Comment
         </Button>
       </div>
-      {piece.status === "approved" ? <p className="text-sm text-fg-muted">Approved. Post it by hand; the CRM posts nothing.</p> : null}
+      <PostPanel piece={piece} busy={busy} run={run} />
       <section aria-label="History">
         <h3 className="mb-2 text-sm font-medium">History</h3>
         <ol className="flex flex-col gap-2">

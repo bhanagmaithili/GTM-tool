@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApprovalLink,
+  ApprovalSettings,
+  ApprovalSettingsChange,
+  ApproveByLink,
   ContentPiece,
   ContentPieceChange,
   ContentPieceCounts,
@@ -31,6 +35,7 @@ import type {
   ContentPieceDetail,
   HTTPValidationError,
   ListContentPiecesParams,
+  MarkPosted,
   Say
 } from '.././model';
 
@@ -222,6 +227,78 @@ export const useCreateContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve.
+ * @summary Approve Content Piece By Link
+ */
+export const getApproveContentPieceByLinkUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/approve-by-link`
+}
+
+export const approveContentPieceByLink = async (approveByLink: ApproveByLink, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getApproveContentPieceByLinkUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveByLink,)
+  }
+);}
+
+
+
+
+export const getApproveContentPieceByLinkMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPieceByLink>>, TError,{data: ApproveByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveContentPieceByLink>>, TError,{data: ApproveByLink}, TContext> => {
+
+const mutationKey = ['approveContentPieceByLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveContentPieceByLink>>, {data: ApproveByLink}> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveContentPieceByLink(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveContentPieceByLinkMutationResult = NonNullable<Awaited<ReturnType<typeof approveContentPieceByLink>>>
+    export type ApproveContentPieceByLinkMutationBody = ApproveByLink
+    export type ApproveContentPieceByLinkMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Content Piece By Link
+ */
+export const useApproveContentPieceByLink = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveContentPieceByLink>>, TError,{data: ApproveByLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveContentPieceByLink>>,
+        TError,
+        {data: ApproveByLink},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveContentPieceByLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Content Piece Counts
  */
 export const getGetContentPieceCountsUrl = () => {
@@ -322,6 +399,179 @@ export function useGetContentPieceCounts<TData = Awaited<ReturnType<typeof getCo
 
 
 /**
+ * The standing approver for each kind of piece, and whether approval links are on.
+ * @summary Get Content Approval Settings
+ */
+export const getGetContentApprovalSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/settings`
+}
+
+export const getContentApprovalSettings = async ( options?: RequestInit): Promise<ApprovalSettings> => {
+  
+  return apiFetch<ApprovalSettings>(getGetContentApprovalSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentApprovalSettingsQueryKey = () => {
+    return [
+    `/api/v2/content-pieces/settings`
+    ] as const;
+    }
+
+    
+export const getGetContentApprovalSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getContentApprovalSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentApprovalSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentApprovalSettings>>> = ({ signal }) => getContentApprovalSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentApprovalSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getContentApprovalSettings>>>
+export type GetContentApprovalSettingsQueryError = unknown
+
+
+export function useGetContentApprovalSettings<TData = Awaited<ReturnType<typeof getContentApprovalSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentApprovalSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getContentApprovalSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentApprovalSettings<TData = Awaited<ReturnType<typeof getContentApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentApprovalSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getContentApprovalSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentApprovalSettings<TData = Awaited<ReturnType<typeof getContentApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Approval Settings
+ */
+
+export function useGetContentApprovalSettings<TData = Awaited<ReturnType<typeof getContentApprovalSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentApprovalSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentApprovalSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: choose a standing approver per kind, and turn approval links on (default off).
+ * @summary Put Content Approval Settings
+ */
+export const getPutContentApprovalSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/settings`
+}
+
+export const putContentApprovalSettings = async (approvalSettingsChange: ApprovalSettingsChange, options?: RequestInit): Promise<ApprovalSettings> => {
+  
+  return apiFetch<ApprovalSettings>(getPutContentApprovalSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approvalSettingsChange,)
+  }
+);}
+
+
+
+
+export const getPutContentApprovalSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext> => {
+
+const mutationKey = ['putContentApprovalSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContentApprovalSettings>>, {data: ApprovalSettingsChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  putContentApprovalSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutContentApprovalSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putContentApprovalSettings>>>
+    export type PutContentApprovalSettingsMutationBody = ApprovalSettingsChange
+    export type PutContentApprovalSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Put Content Approval Settings
+ */
+export const usePutContentApprovalSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContentApprovalSettings>>, TError,{data: ApprovalSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putContentApprovalSettings>>,
+        TError,
+        {data: ApprovalSettingsChange},
+        TContext
+      > => {
+
+      const mutationOptions = getPutContentApprovalSettingsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Content Piece
  */
 export const getGetContentPieceUrl = (pieceId: string,) => {
@@ -495,6 +745,77 @@ export const useChangeContentPiece = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A single-use link that opens the piece for its approver to approve; only while it is in review and only if an admin turned links on. Nothing is sent.
+ * @summary Make Content Approval Link
+ */
+export const getMakeContentApprovalLinkUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/approval-link`
+}
+
+export const makeContentApprovalLink = async (pieceId: string, options?: RequestInit): Promise<ApprovalLink> => {
+  
+  return apiFetch<ApprovalLink>(getMakeContentApprovalLinkUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMakeContentApprovalLinkMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeContentApprovalLink>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeContentApprovalLink>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['makeContentApprovalLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeContentApprovalLink>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  makeContentApprovalLink(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeContentApprovalLinkMutationResult = NonNullable<Awaited<ReturnType<typeof makeContentApprovalLink>>>
+    
+    export type MakeContentApprovalLinkMutationError = HTTPValidationError
+
+    /**
+ * @summary Make Content Approval Link
+ */
+export const useMakeContentApprovalLink = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeContentApprovalLink>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeContentApprovalLink>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMakeContentApprovalLinkMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here.
  * @summary Approve Content Piece
  */
@@ -634,6 +955,79 @@ export const useCommentOnContentPiece = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getCommentOnContentPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset.
+ * @summary Mark Content Piece Posted
+ */
+export const getMarkContentPiecePostedUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/mark-posted`
+}
+
+export const markContentPiecePosted = async (pieceId: string,
+    markPosted: MarkPosted, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getMarkContentPiecePostedUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      markPosted,)
+  }
+);}
+
+
+
+
+export const getMarkContentPiecePostedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext> => {
+
+const mutationKey = ['markContentPiecePosted'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markContentPiecePosted>>, {pieceId: string;data: MarkPosted}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  markContentPiecePosted(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkContentPiecePostedMutationResult = NonNullable<Awaited<ReturnType<typeof markContentPiecePosted>>>
+    export type MarkContentPiecePostedMutationBody = MarkPosted
+    export type MarkContentPiecePostedMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Content Piece Posted
+ */
+export const useMarkContentPiecePosted = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markContentPiecePosted>>, TError,{pieceId: string;data: MarkPosted}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markContentPiecePosted>>,
+        TError,
+        {pieceId: string;data: MarkPosted},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkContentPiecePostedMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -8,7 +8,10 @@ from pydantic import BaseModel, Field
 
 from gtm.platform.schemas import PersonRef
 
-Kind = Literal["post", "newsletter", "page", "case_study", "ad_copy", "review_ask", "other"]
+Kind = Literal[
+    "post", "newsletter", "page", "article", "case_study", "ad_copy", "budget_move", "video", "webinar", "share_kit", "pitch", "message", "listing", "site_fix", "account_page",
+    "email_template", "review_ask", "advocacy_ask", "other",
+]
 Status = Literal["draft", "in_review", "sent_back", "approved", "posted"]
 Scope = Literal["mine", "approving", "authored", "all"]
 
@@ -41,7 +44,7 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made"]
     by: PersonRef | None
     body: str | None
     created_at: datetime
@@ -62,11 +65,13 @@ class ContentPiece(BaseModel):
     approved_at: datetime | None
     posted_url: str | None
     posted_at: datetime | None
+    asset_id: uuid.UUID | None = Field(description="The marketing asset the posted URL was written to.")
     created_at: datetime
     updated_at: datetime
     can_edit: bool = Field(description="You may change the draft (its author or an admin, while it is a draft or sent back).")
     can_submit: bool = Field(description="You may send it for review.")
     can_review: bool = Field(description="You may approve it or send it back (its approver or an admin, while it is in review).")
+    can_post: bool = Field(description="You may mark it as posted (its author or an admin, once it is approved).")
 
 
 class ContentPieceDetail(ContentPiece):
@@ -76,3 +81,27 @@ class ContentPieceDetail(ContentPiece):
 class ContentPieceCounts(BaseModel):
     waiting_on_me: int
     approving: int
+
+
+class MarkPosted(BaseModel):
+    url: str = Field(min_length=8, max_length=2000, description="Where it was posted: an http(s) address. Required.")
+    asset_id: uuid.UUID | None = Field(None, description="An existing asset to write the URL to; left out, an asset is made from the piece.")
+
+
+class ApprovalSettings(BaseModel):
+    email_link_approval: bool = Field(description="Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.")
+    approvers: dict[str, PersonRef] = Field(description="The standing approver for each kind of piece; the New piece form offers them.")
+
+
+class ApprovalSettingsChange(BaseModel):
+    email_link_approval: bool | None = None
+    approvers: dict[str, uuid.UUID | None] | None = Field(None, description="Kind -> approver; null clears that kind.")
+
+
+class ApprovalLink(BaseModel):
+    url: str = Field(description="The link for the approver. Single use, expires, and still needs them to sign in. Nothing is sent: pass it on yourself.")
+    expires_at: datetime
+
+
+class ApproveByLink(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)

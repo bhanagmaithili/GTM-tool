@@ -6649,6 +6649,26 @@
         "title": "ApprovalEdit",
         "type": "object"
       },
+      "ApprovalLink": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "description": "The link for the approver. Single use, expires, and still needs them to sign in. Nothing is sent: pass it on yourself.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "ApprovalLink",
+        "type": "object"
+      },
       "ApprovalNote": {
         "properties": {
           "text": {
@@ -6850,6 +6870,69 @@
         "title": "ApprovalRequest",
         "type": "object"
       },
+      "ApprovalSettings": {
+        "properties": {
+          "approvers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "description": "The standing approver for each kind of piece; the New piece form offers them.",
+            "title": "Approvers",
+            "type": "object"
+          },
+          "email_link_approval": {
+            "description": "Whether an approval link can be made for a piece. Off until an admin turns it on; the CRM sends no email either way.",
+            "title": "Email Link Approval",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_link_approval",
+          "approvers"
+        ],
+        "title": "ApprovalSettings",
+        "type": "object"
+      },
+      "ApprovalSettingsChange": {
+        "properties": {
+          "approvers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind -> approver; null clears that kind.",
+            "title": "Approvers"
+          },
+          "email_link_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Link Approval"
+          }
+        },
+        "title": "ApprovalSettingsChange",
+        "type": "object"
+      },
       "ApprovalStepIn": {
         "properties": {
           "role": {
@@ -7031,6 +7114,21 @@
           "created_at"
         ],
         "title": "ApprovalView",
+        "type": "object"
+      },
+      "ApproveByLink": {
+        "properties": {
+          "token": {
+            "maxLength": 2000,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ApproveByLink",
         "type": "object"
       },
       "ApproveLater": {
@@ -14503,6 +14601,19 @@
               }
             ]
           },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset the posted URL was written to.",
+            "title": "Asset Id"
+          },
           "author": {
             "anyOf": [
               {
@@ -14520,6 +14631,11 @@
           "can_edit": {
             "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
             "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_post": {
+            "description": "You may mark it as posted (its author or an admin, once it is approved).",
+            "title": "Can Post",
             "type": "boolean"
           },
           "can_review": {
@@ -14558,9 +14674,21 @@
               "post",
               "newsletter",
               "page",
+              "article",
               "case_study",
               "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
               "review_ask",
+              "advocacy_ask",
               "other"
             ],
             "title": "Kind",
@@ -14658,11 +14786,13 @@
           "approved_at",
           "posted_url",
           "posted_at",
+          "asset_id",
           "created_at",
           "updated_at",
           "can_edit",
           "can_submit",
-          "can_review"
+          "can_review",
+          "can_post"
         ],
         "title": "ContentPiece",
         "type": "object"
@@ -14713,9 +14843,21 @@
                   "post",
                   "newsletter",
                   "page",
+                  "article",
                   "case_study",
                   "ad_copy",
+                  "budget_move",
+                  "video",
+                  "webinar",
+                  "share_kit",
+                  "pitch",
+                  "message",
+                  "listing",
+                  "site_fix",
+                  "account_page",
+                  "email_template",
                   "review_ask",
+                  "advocacy_ask",
                   "other"
                 ],
                 "type": "string"
@@ -14824,9 +14966,21 @@
               "post",
               "newsletter",
               "page",
+              "article",
               "case_study",
               "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
               "review_ask",
+              "advocacy_ask",
               "other"
             ],
             "title": "Kind",
@@ -14894,6 +15048,19 @@
               }
             ]
           },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset the posted URL was written to.",
+            "title": "Asset Id"
+          },
           "author": {
             "anyOf": [
               {
@@ -14911,6 +15078,11 @@
           "can_edit": {
             "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
             "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_post": {
+            "description": "You may mark it as posted (its author or an admin, once it is approved).",
+            "title": "Can Post",
             "type": "boolean"
           },
           "can_review": {
@@ -14956,9 +15128,21 @@
               "post",
               "newsletter",
               "page",
+              "article",
               "case_study",
               "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
               "review_ask",
+              "advocacy_ask",
               "other"
             ],
             "title": "Kind",
@@ -15056,11 +15240,13 @@
           "approved_at",
           "posted_url",
           "posted_at",
+          "asset_id",
           "created_at",
           "updated_at",
           "can_edit",
           "can_submit",
           "can_review",
+          "can_post",
           "events"
         ],
         "title": "ContentPieceDetail",
@@ -15106,7 +15292,10 @@
               "comment",
               "submitted",
               "sent_back",
-              "approved"
+              "approved",
+              "approved_by_link",
+              "posted",
+              "link_made"
             ],
             "title": "Kind",
             "type": "string"
@@ -37971,6 +38160,35 @@
           "company_id"
         ],
         "title": "MapRow",
+        "type": "object"
+      },
+      "MarkPosted": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing asset to write the URL to; left out, an asset is made from the piece.",
+            "title": "Asset Id"
+          },
+          "url": {
+            "description": "Where it was posted: an http(s) address. Required.",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "MarkPosted",
         "type": "object"
       },
       "MarkSent": {
@@ -86000,6 +86218,49 @@
         ]
       }
     },
+    "/api/v2/content-pieces/approve-by-link": {
+      "post": {
+        "description": "Approve through a link: the approver signed in as themselves (an admin may too), once, before it expires. Same rules as Approve.",
+        "operationId": "approve_content_piece_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveByLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Content Piece By Link",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/counts": {
       "get": {
         "operationId": "get_content_piece_counts",
@@ -86017,6 +86278,70 @@
         },
         "summary": "Get Content Piece Counts",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/settings": {
+      "get": {
+        "description": "The standing approver for each kind of piece, and whether approval links are on.",
+        "operationId": "get_content_approval_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Content Approval Settings",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only: choose a standing approver per kind, and turn approval links on (default off).",
+        "operationId": "put_content_approval_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Content Approval Settings",
+        "tags": [
+          "content",
           "content"
         ]
       }
@@ -86116,6 +86441,51 @@
         ]
       }
     },
+    "/api/v2/content-pieces/{piece_id}/approval-link": {
+      "post": {
+        "description": "A single-use link that opens the piece for its approver to approve; only while it is in review and only if an admin turned links on. Nothing is sent.",
+        "operationId": "make_content_approval_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Content Approval Link",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/{piece_id}/approve": {
       "post": {
         "description": "The approver approves it; it goes back to its author, who posts it by hand. Nothing is posted from here.",
@@ -86209,6 +86579,61 @@
         },
         "summary": "Comment On Content Piece",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/{piece_id}/mark-posted": {
+      "post": {
+        "description": "After you posted an approved piece by hand: say where. The address is required and is written to the piece's marketing asset.",
+        "operationId": "mark_content_piece_posted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkPosted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Content Piece Posted",
+        "tags": [
+          "content",
           "content"
         ]
       }

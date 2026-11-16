@@ -1,11 +1,14 @@
-import { ClipboardCheck, Plus } from "lucide-react";
-import { useState } from "react";
+import { ClipboardCheck, Plus, Settings2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
-import { useGetContentPieceCounts, useListContentPieces } from "@/shared/api/generated/content/content";
+import { useApproveContentPieceByLink, useGetContentPieceCounts, useListContentPieces } from "@/shared/api/generated/content/content";
 import type { ListContentPiecesScope } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatRelative } from "@/shared/lib/format";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag } from "@/shared/ui";
+import { useMe } from "@/shared/session/me";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
+import { ApprovalSettingsDialog } from "./ApprovalSettingsDialog";
 import { NewPieceDialog } from "./NewPieceDialog";
 import { PieceDetail } from "./PieceDetail";
 import { kindLabel, STATUS } from "./pieces";
@@ -23,6 +26,25 @@ export function ReviewSendPage() {
   const [scope, setScope] = useState<ListContentPiecesScope>("mine");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const me = useMe();
+  const [params, setParams] = useSearchParams();
+  const byLink = useApproveContentPieceByLink();
+  const used = useRef(false);
+  // An approval link (?approve=TOKEN): the approver signed in opens it, and it approves once.
+  useEffect(() => {
+    const token = params.get("approve");
+    if (!token || used.current) return;
+    used.current = true;
+    byLink.mutateAsync({ data: { token } }).then(
+      (piece) => {
+        toast.success("Approved");
+        setOpen(piece.id);
+      },
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "That link didn't work"),
+    );
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("approve"); return next; }, { replace: true });
+  }, [params, setParams, byLink]);
   const pieces = useListContentPieces({ scope }, { query: { staleTime: MINUTE } });
   const counts = useGetContentPieceCounts({ query: { staleTime: MINUTE } });
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });
@@ -39,9 +61,16 @@ export function ReviewSendPage() {
         title="Review & send"
         description="Posts, newsletters and pages waiting for a look. Approve, or send back with a note; people post them by hand."
         actions={
-          <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-            <Plus /> New piece
-          </Button>
+          <div className="flex gap-2">
+            {me.data?.is_admin ? (
+              <Button size="sm" onClick={() => setSettingsOpen(true)}>
+                <Settings2 /> Approval settings
+              </Button>
+            ) : null}
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+              <Plus /> New piece
+            </Button>
+          </div>
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
@@ -86,6 +115,7 @@ export function ReviewSendPage() {
           }}
         />
       ) : null}
+      {settingsOpen ? <ApprovalSettingsDialog team={team.data} onClose={() => setSettingsOpen(false)} /> : null}
       {open ? <PieceDetail id={open} onClose={() => setOpen(null)} /> : null}
     </Page>
   );

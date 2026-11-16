@@ -6,6 +6,7 @@
  */
 import type { ContentPieceDetailApprovedAt } from './contentPieceDetailApprovedAt';
 import type { ContentPieceDetailApprover } from './contentPieceDetailApprover';
+import type { ContentPieceDetailAssetId } from './contentPieceDetailAssetId';
 import type { ContentPieceDetailAuthor } from './contentPieceDetailAuthor';
 import type { ContentPieceDetailChannel } from './contentPieceDetailChannel';
 import type { ContentPieceEvent } from './contentPieceEvent';
@@ -20,10 +21,14 @@ import type { ContentPieceDetailStatus } from './contentPieceDetailStatus';
 export interface ContentPieceDetail {
   approved_at: ContentPieceDetailApprovedAt;
   approver: ContentPieceDetailApprover;
+  /** The marketing asset the posted URL was written to. */
+  asset_id: ContentPieceDetailAssetId;
   author: ContentPieceDetailAuthor;
   body: string;
   /** You may change the draft (its author or an admin, while it is a draft or sent back). */
   can_edit: boolean;
+  /** You may mark it as posted (its author or an admin, once it is approved). */
+  can_post: boolean;
   /** You may approve it or send it back (its approver or an admin, while it is in review). */
   can_review: boolean;
   /** You may send it for review. */

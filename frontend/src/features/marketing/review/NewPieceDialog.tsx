@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useCreateContentPiece } from "@/shared/api/generated/content/content";
+import { useCreateContentPiece, useGetContentApprovalSettings } from "@/shared/api/generated/content/content";
 import type { TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { KINDS } from "./pieces";
@@ -14,6 +14,7 @@ interface Props {
 /** A manual draft: paste or write the text (or link to it), say who approves it. Nothing is posted from here. */
 export function NewPieceDialog({ team, onClose, onMade }: Props) {
   const create = useCreateContentPiece();
+  const standing = useGetContentApprovalSettings().data?.approvers;
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<string>("post");
   const [channel, setChannel] = useState("");
@@ -86,7 +87,7 @@ export function NewPieceDialog({ team, onClose, onMade }: Props) {
         </div>
         <Field label="Approved by">
           <Select value={approver} onChange={(event) => setApprover(event.target.value)}>
-            <option value="">Pick someone</option>
+            <option value="">{standing?.[kind] ? `${standing[kind].name} (standing approver)` : "Pick someone"}</option>
             {team?.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
