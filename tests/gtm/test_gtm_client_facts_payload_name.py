@@ -13,7 +13,7 @@ from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import agent, pipeline, runner
 from gtm.modules.content_sequences.models import ContentRunRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
-from tests.gtm.factories import make_account
+from tests.gtm.factories import make_account, make_deal
 from tests.gtm.test_gtm_client_facts import SOURCE, URL, _marketer
 from tests.gtm.test_gtm_content_sequence_agent import BASE, _on, _setup, _slots, _the_run
 
@@ -31,6 +31,7 @@ async def test_a_payload_with_only_anonymised_facts_has_the_customer_name_nowher
     _, mine = await _marketer(db_session)
     _, theirs = await _marketer(db_session)
     account = await make_account(db_session, name=NAME)
+    await make_deal(db_session, account, stage="closed_won")  # a piece's own account must be a customer
     fid = await _fact(api, mine, theirs, account, named=False, claim="A mid-size HRTech cut setup from 10 to 4 weeks")
     made = await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Keka's story", "account_id": str(account), "fact_ids": [fid]})
     assert made.status_code == 201, made.text
@@ -45,6 +46,7 @@ async def test_a_named_fact_keeps_the_account_name_because_the_customer_agreed_t
     _, mine = await _marketer(db_session)
     _, theirs = await _marketer(db_session)
     account = await make_account(db_session, name=NAME)
+    await make_deal(db_session, account, stage="closed_won")
     hidden = await _fact(api, mine, theirs, account, named=False, claim="A mid-size HRTech cut setup")
     shown = await _fact(api, mine, theirs, account, named=True, claim="Keka went live in 4 weeks")
     piece = await db_session.get(Piece, (await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Pillar", "account_id": str(account), "fact_ids": [hidden, shown]})).json()["id"])
