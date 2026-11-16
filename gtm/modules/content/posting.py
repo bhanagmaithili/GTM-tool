@@ -13,7 +13,7 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import links, service
+from gtm.modules.content import chains, service
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
@@ -37,7 +37,8 @@ async def _settings(session: DbSession) -> ContentApprovalSettings:
     stored = (await load_settings(session)).event_sweeps or {}
     ids = {kind: uuid.UUID(who) for kind, who in (stored.get(APPROVERS_KEY) or {}).items()}
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(set(ids.values())), UserRecord.is_active.is_(True)))).all()} if ids else {}
-    return ContentApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people})
+    return ContentApprovalSettings(email_link_approval=bool(stored.get(LINK_KEY)), approvers={k: PersonRef(id=i, name=people[i].name) for k, i in ids.items() if i in people},
+                            chains=await chains.view(session))  # fmt: skip
 
 
 async def standing_approver(session: DbSession, kind: str) -> uuid.UUID | None:
@@ -72,6 +73,8 @@ async def put_content_approval_settings(body: ContentApprovalSettingsChange, ses
             else:
                 chosen[kind] = str(who)
         stored[APPROVERS_KEY] = chosen
+    if body.chains is not None:
+        stored[chains.CHAINS_KEY] = await chains.save(session, dict(stored.get(chains.CHAINS_KEY) or {}), body.chains)
     row.event_sweeps = stored
     await session.commit()
     return await _settings(session)
@@ -149,10 +152,10 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     service.need(actor.is_admin or actor.user_id == link.approver_id, "This link is for its approver: sign in as them.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
-    await links.need_clear_to_approve(session, piece)
     link.used_at = utc_now_naive()
-    piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
-    service.log(session, piece, actor, "approved_by_link")
-    await content_agent.start_package(session, piece, link.used_at)
+    if await chains.approve(session, actor, piece):
+        piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
+        service.log(session, piece, actor, "approved_by_link")
+        await content_agent.start_package(session, piece, link.used_at)
     await session.commit()
     return await service.detail(session, actor, piece)

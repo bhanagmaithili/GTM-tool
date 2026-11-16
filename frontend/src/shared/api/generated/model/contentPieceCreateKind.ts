@@ -28,5 +28,6 @@ export const ContentPieceCreateKind = {
   email_template: 'email_template',
   review_ask: 'review_ask',
   advocacy_ask: 'advocacy_ask',
+  briefing: 'briefing',
   other: 'other',
 } as const;

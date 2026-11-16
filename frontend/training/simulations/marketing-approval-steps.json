@@ -1,0 +1,37 @@
+{
+  "id": "marketing-approval-steps",
+  "title": "Approval steps on a piece",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.45-mktchains",
+  "version": "v5.45-mktchains",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "See which approval step a piece is on and who it waits for.",
+  "learned": [
+    "Where the current step shows",
+    "What happens when a step is approved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open a piece in Review & send. If its kind has approval steps, the piece shows each step with who it is for: done, current or waiting.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/review-send",
+      "text": "Approving moves it to the next approver and it stays In review. Only the last approval makes it Approved. Sending it back returns it to its author, and sending it for review again starts at step one. Analyst and PR briefings are now a kind of piece you can choose.",
+      "action": "next"
+    }
+  ]
+}

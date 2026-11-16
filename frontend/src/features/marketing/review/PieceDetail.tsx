@@ -20,6 +20,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { PieceLinks } from "./PieceLinks";
 import { PostPanel } from "./PostPanel";
+import { ChainProgress } from "./ChainProgress";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
 
 /** One piece: its draft (editable while it is a draft or sent back), the buttons its status allows you, and its comments and history. */
@@ -84,6 +85,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         {piece.owner ? <span>Waiting on {piece.owner.name}</span> : null}
         {piece.approver ? <span>Approver {piece.approver.name}</span> : null}
       </div>
+      <ChainProgress steps={piece.chain} />
       {piece.link ? (
         <a className="text-sm text-brand underline" href={piece.link} target="_blank" rel="noreferrer">
           Open the draft link

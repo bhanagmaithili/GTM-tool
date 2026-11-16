@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import links, posting, service
+from gtm.modules.content import chains, links, posting, service
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ContentPieceRecord as Record
 from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
@@ -101,6 +101,7 @@ async def submit_content_piece(piece_id: uuid.UUID, session: DbSession, actor: C
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can send it for review.")
     service.need_status(piece, *service.EDITABLE)
+    await chains.start(session, actor, piece)
     service.need_approver(piece)
     piece.status, piece.owner_id = "in_review", piece.approver_id
     service.log(session, piece, actor, "submitted")
@@ -130,9 +131,9 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
-    await links.need_clear_to_approve(session, piece)
-    piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
-    service.log(session, piece, actor, "approved")
-    await content_agent.start_package(session, piece, utc_now_naive())
+    if await chains.approve(session, actor, piece):
+        piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
+        service.log(session, piece, actor, "approved")
+        await content_agent.start_package(session, piece, utc_now_naive())
     await session.commit()
     return await service.detail(session, actor, piece)

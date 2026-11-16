@@ -38,6 +38,8 @@ class ContentPieceRecord(Base):
     asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("marketing_assets.id", ondelete="SET NULL"))  # the asset Mark as posted wrote the URL to
     account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"))  # the customer it is about (read-only link)
     fact_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # approved facts (client_facts ids) it uses
+    chain: Mapped[list | None] = mapped_column(JSONB)  # the approval steps copied from the setting when it was sent for review: [{label, approver_id}]
+    chain_step: Mapped[int] = mapped_column(server_default="0")  # which step it is on now
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

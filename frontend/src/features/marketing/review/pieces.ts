@@ -19,6 +19,7 @@ export const KINDS = [
   { value: "email_template", label: "Email template" },
   { value: "review_ask", label: "Review ask" },
   { value: "advocacy_ask", label: "Advocacy ask" },
+  { value: "briefing", label: "Analyst or PR briefing" },
   { value: "other", label: "Other" },
 ] as const;
 
@@ -38,6 +39,7 @@ export const EVENT_TEXT: Record<string, string> = {
   comment: "commented",
   submitted: "sent it for review",
   sent_back: "sent it back",
+  step_approved: "approved a step",
   approved: "approved it",
   approved_by_link: "approved it from a link",
   link_made: "made an approval link",

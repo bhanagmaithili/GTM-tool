@@ -1,0 +1,56 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { ChainEditor } from "./ChainEditor";
+import { ChainProgress } from "./ChainProgress";
+
+const person = { id: "u1", name: "Harika" };
+
+describe("ChainProgress", () => {
+  it("shows nothing for a single approval", () => {
+    const { container } = render(<ChainProgress steps={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows each step with who it is for and which one is current", () => {
+    render(<ChainProgress steps={[{ label: "Product check", approver: person, state: "done" }, { label: "Final approval", approver: null, state: "current" }]} />);
+    const steps = within(screen.getByRole("region", { name: "Approval steps" })).getAllByRole("listitem");
+    expect(steps[0]).toHaveTextContent("DoneProduct checkHarika");
+    expect(steps[1]).toHaveTextContent("NowFinal approvalthe account owner");
+  });
+});
+
+describe("ChainEditor", () => {
+  const team = [{ id: "u1", name: "Harika" }, { id: "u2", name: "Raghav" }] as never;
+
+  it("saves the steps in order, a person or the account owner, and clears a kind when no steps are left", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ChainEditor chains={{ post: [{ label: "Check", approver: person, account_owner: false }] }} team={team} busy={false} onSave={onSave} />);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText("Kind of piece"), "page");
+    expect(screen.queryByLabelText("Step 1 name")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add a step" }));
+    await user.type(screen.getByLabelText("Step 1 name"), "Account owner");
+    await user.selectOptions(screen.getByLabelText("Step 1 approver"), "The account owner");
+    await user.click(screen.getByRole("button", { name: "Add a step" }));
+    await user.type(screen.getByLabelText("Step 2 name"), "Final");
+    await user.selectOptions(screen.getByLabelText("Step 2 approver"), "Raghav");
+    await user.click(screen.getByRole("button", { name: "Save steps" }));
+    expect(onSave).toHaveBeenCalledWith("page", [
+      { label: "Account owner", approver_id: null, account_owner: true },
+      { label: "Final", approver_id: "u2", account_owner: false },
+    ]);
+    await user.selectOptions(screen.getByLabelText("Kind of piece"), "post");
+    await user.click(screen.getByRole("button", { name: "Remove step 1" }));
+    await user.click(screen.getByRole("button", { name: "Save steps" }));
+    expect(onSave).toHaveBeenLastCalledWith("post", null);
+  });
+
+  it("will not save a step with no name or no approver", async () => {
+    render(<ChainEditor chains={{}} team={team} busy={false} onSave={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add a step" }));
+    expect(screen.getByRole("button", { name: "Save steps" })).toBeDisabled();
+  });
+});

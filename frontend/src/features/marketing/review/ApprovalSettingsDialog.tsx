@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getGetContentApprovalSettingsQueryKey, useGetContentApprovalSettings, usePutContentApprovalSettings } from "@/shared/api/generated/content/content";
 import type { TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Select, Skeleton, Switch, toast } from "@/shared/ui";
+import { ChainEditor } from "./ChainEditor";
 import { KINDS } from "./pieces";
 
 /** Admins only: who approves each kind of piece by default, and whether an approval link can be made (off until you turn it on; the CRM sends nothing). */
@@ -10,7 +11,7 @@ export function ApprovalSettingsDialog({ team, onClose }: { team: TeamMember[] |
   const queryClient = useQueryClient();
   const settings = useGetContentApprovalSettings();
   const save = usePutContentApprovalSettings();
-  const apply = async (data: { email_link_approval?: boolean; approvers?: Record<string, string | null> }) => {
+  const apply = async (data: { email_link_approval?: boolean; approvers?: Record<string, string | null>; chains?: Record<string, { label: string; approver_id: string | null; account_owner: boolean }[] | null> }) => {
     try {
       await save.mutateAsync({ data });
       await queryClient.invalidateQueries({ queryKey: getGetContentApprovalSettingsQueryKey() });
@@ -32,6 +33,7 @@ export function ApprovalSettingsDialog({ team, onClose }: { team: TeamMember[] |
             </div>
             <Switch label="Approval links" checked={settings.data.email_link_approval} disabled={save.isPending} onChange={(on) => void apply({ email_link_approval: on })} />
           </div>
+          <ChainEditor chains={settings.data.chains} team={team} busy={save.isPending} onSave={(kind, steps) => apply({ chains: { [kind]: steps } })} />
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium">Standing approver by kind</p>
             {KINDS.map((kind) => (

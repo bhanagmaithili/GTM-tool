@@ -9,6 +9,7 @@ import type { ContentPieceDetailApprovedAt } from './contentPieceDetailApprovedA
 import type { ContentPieceDetailApprover } from './contentPieceDetailApprover';
 import type { ContentPieceDetailAssetId } from './contentPieceDetailAssetId';
 import type { ContentPieceDetailAuthor } from './contentPieceDetailAuthor';
+import type { ChainState } from './chainState';
 import type { ContentPieceDetailChannel } from './contentPieceDetailChannel';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { LinkedFact } from './linkedFact';
@@ -37,6 +38,8 @@ export interface ContentPieceDetail {
   can_review: boolean;
   /** You may send it for review. */
   can_submit: boolean;
+  /** Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval. */
+  chain: ChainState[];
   channel: ContentPieceDetailChannel;
   created_at: string;
   events: ContentPieceEvent[];

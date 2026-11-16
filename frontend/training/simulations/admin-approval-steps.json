@@ -1,0 +1,37 @@
+{
+  "id": "admin-approval-steps",
+  "title": "Set approval steps",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.45-mktchains",
+  "version": "v5.45-mktchains",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Give a kind of piece more than one approver in order.",
+  "learned": [
+    "Where approval steps are set",
+    "What a step can be"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "In Review & send, open Approval settings. Under Approval steps, pick a kind, then add steps: a name (such as Product check) and a person, or the owner of the customer account.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/review-send",
+      "text": "Nothing changes for a kind until you add steps. A piece takes a copy of the steps when it is sent for review, so changing them later does not move a piece already in review.",
+      "action": "next"
+    }
+  ]
+}

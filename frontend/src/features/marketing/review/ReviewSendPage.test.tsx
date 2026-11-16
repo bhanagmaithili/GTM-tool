@@ -33,7 +33,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useMakeContentApprovalLink: () => ({ mutateAsync: api.link, isPending: false }),
   useApproveContentPieceByLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePutContentApprovalSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useGetContentApprovalSettings: () => ({ data: { email_link_approval: api.linksOn.current, approvers: {} }, isLoading: false }),
+  useGetContentApprovalSettings: () => ({ data: { email_link_approval: api.linksOn.current, approvers: {}, chains: {} }, isLoading: false }),
   getGetContentApprovalSettingsQueryKey: () => ["approval-settings"],
   getGetContentPieceQueryKey: (id: string) => ["piece", id],
   getListContentPiecesQueryKey: () => ["pieces"],
@@ -49,7 +49,7 @@ vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => (
 const PERSON = { id: "u1", name: "Raghav" };
 const piece = (over: Partial<ContentPieceDetail> = {}): ContentPieceDetail => ({
   id: "p1", kind: "post", title: "Encore launch post", channel: "LinkedIn company page", program: null, body: "We are at Encore.", link: null, status: "in_review", author: { id: "u2", name: "Harika" },
-  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, asset_id: null, account: null, facts: [], created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
+  owner: PERSON, approver: PERSON, approved_at: null, posted_url: null, posted_at: null, asset_id: null, account: null, facts: [], chain: [], created_at: "2026-11-16T05:00:00", updated_at: "2026-11-16T05:00:00",
   can_edit: false, can_submit: false, can_review: true, can_post: false, events: [{ id: "e1", kind: "submitted", by: { id: "u2", name: "Harika" }, body: null, created_at: "2026-11-16T05:00:00" }], ...over,
 });
 
