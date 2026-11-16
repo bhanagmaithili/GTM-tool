@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func, text, true
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -41,6 +41,8 @@ class ClientFactRecord(Base):
     approved_by_id: Mapped[uuid.UUID | None] = _user()
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     expires_on: Mapped[date | None] = mapped_column(Date)
+    chain: Mapped[list | None] = mapped_column(JSONB)  # the approval steps copied from the setting when the first approval was tried: [{label, approver_id, role}]
+    chain_step: Mapped[int] = mapped_column(server_default="0")  # which step it is on now
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

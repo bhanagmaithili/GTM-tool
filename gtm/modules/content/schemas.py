@@ -173,6 +173,8 @@ class ContentApprovalSettingsChange(BaseModel):
 class SuggestedChainsIn(BaseModel):
     seo: uuid.UUID | None = Field(None, description="The teammate for the SEO check step.")
     head: uuid.UUID | None = Field(None, description="The teammate for the head of marketing's approval step.")
+    keeper: uuid.UUID | None = Field(None, description="The teammate who keeps the approved facts: the second step of every fact approval.")
+    final: uuid.UUID | None = Field(None, description="The teammate who gives the last approval to a NEW fact.")
 
 
 class SuggestedStep(BaseModel):

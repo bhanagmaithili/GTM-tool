@@ -34,6 +34,7 @@ class ClientFact(BaseModel):
     recorded_status: Status
     usable: bool = Field(description="True only for an approved fact that has not expired: the only kind content may use.")
     approver: PersonRef | None
+    approval_step: str | None = Field(None, description="Where it is in its approval steps, e.g. 'Step 2 of 3: Keeper check'; empty when it has a single approval.")
     approved_by: PersonRef | None
     approved_at: datetime | None
     expires_on: date | None

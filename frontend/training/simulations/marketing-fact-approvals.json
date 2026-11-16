@@ -1,0 +1,30 @@
+{
+  "id": "marketing-fact-approvals",
+  "title": "Approval steps for facts",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.55-mktfactchain",
+  "version": "v5.55-mktfactchain",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A new approved fact can go through three approval steps, a change through two.",
+  "learned": [
+    "Where fact approval steps are set, and where a fact shows its step"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/approved-facts",
+      "text": "In Review and send, Approval settings has two new kinds: New approved fact and Change to an approved fact. Give them steps (the account owner, the facts keeper, and for a new fact a final approver) or fill them in with Suggested chains. A fact then shows Step 2 of 3 beside who approves it, and only that person can approve it. With no steps, a fact has one approver as before. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

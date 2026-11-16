@@ -31,10 +31,10 @@ async def test_the_dry_run_lists_every_kind_and_writes_nothing(api, db_session):
     _, admin = await _admin(db_session)
     seo, _ = await _marketer(db_session)
     head, _ = await _marketer(db_session, "marketing_head")
-    done = await api.post(PREVIEW, headers=admin, json={"seo": str(seo), "head": str(head)})
+    done = await api.post(PREVIEW, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})
     assert done.status_code == 200, done.text
     kinds = _by_kind(done.json())
-    assert len(kinds) == 11 and {k["state"] for k in kinds.values()} == {"create"}
+    assert len(kinds) == 13 and {k["state"] for k in kinds.values()} == {"create"}
     assert [s["who"] for s in kinds["comparison_page"]["steps"]] == ["the piece's author", "the product reviewer", "the SEO reviewer", "the head of marketing"]
     assert (await api.get(SETTINGS, headers=admin)).json()["chains"] == {}  # nothing was written
 
@@ -45,7 +45,7 @@ async def test_apply_fills_empty_kinds_and_never_overwrites_a_chain_that_exists(
     head, _ = await _marketer(db_session, "marketing_head")
     own = [{"label": "Mine", "approver_id": str(head)}]
     await api.put(SETTINGS, headers=admin, json={"chains": {"page": own}})
-    applied = await api.post(APPLY, headers=admin, json={"seo": str(seo), "head": str(head)})
+    applied = await api.post(APPLY, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})
     assert applied.status_code == 200, applied.text
     kinds = _by_kind(applied.json())
     assert kinds["page"]["state"] == "skip" and kinds["article"]["state"] == "create"
@@ -54,7 +54,7 @@ async def test_apply_fills_empty_kinds_and_never_overwrites_a_chain_that_exists(
     assert [s["label"] for s in saved["article"]] == ["Writer check", "SEO check", "Head approval"] and saved["article"][1]["approver"]["id"] == str(seo)
     assert saved["comparison_page"][1]["role"] == "product" and saved["comparison_page"][1]["optional"] is False  # a required step: nobody named, so it stops sending
     assert saved["case_study"][2]["optional"] is True  # the client step is skipped when nobody holds it
-    again = _by_kind((await api.post(APPLY, headers=admin, json={"seo": str(seo), "head": str(head)})).json())
+    again = _by_kind((await api.post(APPLY, headers=admin, json={"seo": str(seo), "head": str(head), "keeper": str(seo), "final": str(head)})).json())
     assert {k["state"] for k in again.values()} == {"skip"}  # a second click changes nothing
 
 

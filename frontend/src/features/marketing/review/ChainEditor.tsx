@@ -18,6 +18,10 @@ const ROLES = [
 ] as const;
 const HOLDER_ROLES = ROLES.filter((role) => role.value === "product" || role.value === "client" || role.value === "named_answerer");
 const ROLE = "role:";
+const FACT_KINDS = [
+  { value: "fact_new", label: "New approved fact" },
+  { value: "fact_edit", label: "Change to an approved fact" },
+];
 
 const toSteps = (chains: ContentApprovalSettingsChains, kind: string): Step[] =>
   (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.role ? `${ROLE}${step.role}` : (step.approver?.id ?? ""), optional: step.optional, stage: step.stage ?? 1 }));
@@ -50,7 +54,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
       <p className="text-sm font-medium">Approval steps by kind</p>
       <p className="text-sm text-fg-muted">Add steps to send a kind of piece through more than one approver, in order. A step is a person or a role. An optional step is skipped when nobody holds its role. With no steps, a piece has one approval as before.</p>
       <Select aria-label="Kind of piece" value={kind} onChange={(event) => pick(event.target.value)}>
-        {KINDS.map((k) => (
+        {[...KINDS, ...FACT_KINDS].map((k) => (
           <option key={k.value} value={k.value}>
             {k.label}
             {(chains[k.value]?.length ?? 0) > 0 ? ` (${chains[k.value]?.length} steps)` : ""}

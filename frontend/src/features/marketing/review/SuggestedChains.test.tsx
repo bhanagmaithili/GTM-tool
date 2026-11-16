@@ -33,13 +33,13 @@ describe("SuggestedChains", () => {
     await user.selectOptions(screen.getByLabelText("Person for the SEO check"), "Vinay");
     await user.selectOptions(screen.getByLabelText("Person for the head approval"), "Raghav");
     await user.click(screen.getByRole("button", { name: "Check what it would do" }));
-    expect(preview).toHaveBeenCalledWith({ data: { seo: "u1", head: "u2" } });
+    expect(preview).toHaveBeenCalledWith({ data: { seo: "u1", head: "u2", keeper: null, final: null } });
     const list = screen.getByRole("list", { name: "What it would do" });
     expect(list).toHaveTextContent("Page: Will be filled in (the piece's author, then the head of marketing)");
     expect(list).toHaveTextContent("Article: Already has steps, left as is");
     expect(list).toHaveTextContent("Listing: Pick a person first Pick the SEO reviewer first.");
     await user.click(screen.getByRole("button", { name: "Fill in the empty kinds" }));
-    expect(apply).toHaveBeenCalledWith({ data: { seo: "u1", head: "u2" } });
+    expect(apply).toHaveBeenCalledWith({ data: { seo: "u1", head: "u2", keeper: null, final: null } });
     expect(onDone).toHaveBeenCalled();
   });
 });

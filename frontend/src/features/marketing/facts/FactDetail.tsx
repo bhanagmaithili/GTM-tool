@@ -69,7 +69,10 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             {fact.approved_at ? ` · ${formatDate(fact.approved_at)}` : ""}
           </span>
         ) : (
-          <span>{fact.approver ? `${fact.approver.name} approves it` : "Someone other than its author approves it"}</span>
+          <span>
+            {fact.approver ? `${fact.approver.name} approves it` : "Someone other than its author approves it"}
+            {fact.approval_step ? ` · ${fact.approval_step}` : ""}
+          </span>
         )}
       </div>
       <div className="grid gap-3">

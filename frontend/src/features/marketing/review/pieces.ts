@@ -43,7 +43,8 @@ export const PUBLISH_STATE: Record<string, { label: string; color: TagColor; tex
   live: { label: "Live on the website", color: "green", text: "The website shows it live." },
 };
 
-export const kindLabel = (value: string) => KINDS.find((kind) => kind.value === value)?.label ?? value;
+const EXTRA_KINDS: Record<string, string> = { fact_new: "New approved fact", fact_edit: "Change to an approved fact" };
+export const kindLabel = (value: string) => KINDS.find((kind) => kind.value === value)?.label ?? EXTRA_KINDS[value] ?? value;
 
 export const EVENT_TEXT: Record<string, string> = {
   created: "started the draft",

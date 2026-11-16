@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import customers
-from gtm.modules.client_facts import anonymise
+from gtm.modules.client_facts import anonymise, chain
 from gtm.modules.client_facts.models import ClientFactEventRecord as Event
 from gtm.modules.client_facts.models import ClientFactRecord as Fact
 from gtm.modules.client_facts.schemas import ClientFact, ClientFactDetail, CustomerRef, FactEvent, StudioFact, UseCheck
@@ -98,7 +98,7 @@ async def items(session: AsyncSession, facts: list[Fact]) -> list[ClientFact]:
     accounts, people = await _lookups(session, facts)
     return [ClientFact(
         id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", named=f.named, anonymised_name=f.anonymised_name, external_id=f.external_id, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
-        status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
+        status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approval_step=chain.step_text(f), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
         expires_on=f.expires_on, notes=f.notes, created_by=_ref(people.get(f.created_by_id)), created_at=f.created_at, updated_at=f.updated_at) for f in facts]  # fmt: skip
 
 

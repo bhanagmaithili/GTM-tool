@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.client_facts import importer, service
+from gtm.modules.client_facts import chain, importer, service
 from gtm.modules.client_facts.models import ClientFactRecord as Record
 from gtm.modules.client_facts.schemas import (
     ClientFact, ClientFactChange, ClientFactCreate, ClientFactDetail, CustomerRef, Retire, Status, StudioFacts, UseCheck, UseCheckRequest,
@@ -128,6 +128,7 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
         service.log(session, fact, actor, "changed", changed)
         if reopen:
             fact.status, fact.approved_by_id, fact.approved_at = "draft", None, None
+            chain.reset(fact)
             service.log(session, fact, actor, "reopened", "What it says changed, so it needs a new approval.")
         await session.commit()
     return await service.detail(session, fact)
@@ -138,9 +139,11 @@ async def approve_client_fact(fact_id: uuid.UUID, session: DbSession, actor: Cur
     """Approve a draft fact: the named approver (or, when none is named, anyone but its author) or an admin. It needs its figure and its source."""
     service.require_marketing(actor)
     fact = await service.get(session, fact_id)
+    await chain.prepare(session, fact)  # a kind with approval steps: the current step's person is the approver
     service.check_approvable(fact, actor, await service.customer_names(session, fact))
-    fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
-    service.log(session, fact, actor, "approved", None)
+    if chain.advance(session, actor, fact):
+        fact.status, fact.approved_by_id, fact.approved_at = "approved", actor.user_id, utc_now_naive()
+        service.log(session, fact, actor, "approved", None)
     await session.commit()
     return await service.detail(session, fact)
 

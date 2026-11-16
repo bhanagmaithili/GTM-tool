@@ -11,10 +11,12 @@ const STATE: Record<SuggestedChain["state"], string> = { create: "Will be filled
 export function SuggestedChains({ team, onDone }: { team: TeamMember[] | undefined; onDone: () => void }) {
   const [seo, setSeo] = useState("");
   const [head, setHead] = useState("");
+  const [keeper, setKeeper] = useState("");
+  const [last, setLast] = useState("");
   const [rows, setRows] = useState<SuggestedChain[] | null>(null);
   const preview = usePreviewSuggestedChains();
   const apply = useApplySuggestedChains();
-  const body = { seo: seo || null, head: head || null };
+  const body = { seo: seo || null, head: head || null, keeper: keeper || null, final: last || null };
   const run = async (write: boolean) => {
     try {
       const done = await (write ? apply : preview).mutateAsync({ data: body });
@@ -47,6 +49,20 @@ export function SuggestedChains({ team, onDone }: { team: TeamMember[] | undefin
       <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
         <span>The head of marketing</span>
         <Select aria-label="Person for the head approval" value={head} onChange={(event) => setHead(event.target.value)}>
+          <option value="">Nobody picked</option>
+          {options}
+        </Select>
+      </label>
+      <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
+        <span>The facts keeper</span>
+        <Select aria-label="Person for the facts keeper" value={keeper} onChange={(event) => setKeeper(event.target.value)}>
+          <option value="">Nobody picked</option>
+          {options}
+        </Select>
+      </label>
+      <label className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
+        <span>Final approver of new facts</span>
+        <Select aria-label="Person for the final approval of new facts" value={last} onChange={(event) => setLast(event.target.value)}>
           <option value="">Nobody picked</option>
           {options}
         </Select>

@@ -16,9 +16,9 @@ from gtm.modules.content.schemas import ChainStepIn, SuggestedChain, SuggestedSt
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
 
-Seat = Literal["seo", "head"]
-SEATS: tuple[str, ...] = ("seo", "head")
-SEAT_WORDS = {"seo": "the SEO reviewer", "head": "the head of marketing"}
+Seat = Literal["seo", "head", "keeper", "final"]
+SEATS: tuple[str, ...] = ("seo", "head", "keeper", "final")
+SEAT_WORDS = {"seo": "the SEO reviewer", "head": "the head of marketing", "keeper": "the facts keeper", "final": "the final approver of new facts"}
 # kind -> steps: (label, role or seat, optional, stage). Product reviewer stays a required step: with nobody named it stops sending and shows on "Needs a person".
 TEMPLATES: dict[str, list[tuple[str, str, bool, int]]] = {
     "page": [("Writer check", "author", False, 1), ("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
@@ -32,6 +32,9 @@ TEMPLATES: dict[str, list[tuple[str, str, bool, int]]] = {
     "account_page": [("Writer check", "author", False, 1), ("Owner check", "account_owner", False, 1), ("Head approval", "head", False, 1)],
     "case_study": [("Writer check", "author", False, 1), ("Owner check", "account_owner", False, 1), ("Client step", "client", True, 1), ("Head approval", "head", False, 1)],
     "site_fix": [("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    # approved facts (D38-5): a NEW fact goes owner -> keeper -> final approver; an edit needs the owner and the keeper. The owner step is optional so a customer typed by name (no account) still works.
+    "fact_new": [("Owner check", "account_owner", True, 1), ("Keeper check", "keeper", False, 1), ("Final approval", "final", False, 1)],
+    "fact_edit": [("Owner check", "account_owner", True, 1), ("Keeper check", "keeper", False, 1)],
     "review_ask": [("Owner check", "account_owner", False, 1), ("Head approval", "head", False, 1)],
 }
 

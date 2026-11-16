@@ -108,7 +108,7 @@ async def apply_posted(session: DbSession, by_id: uuid.UUID | None, piece, addre
 
 
 async def _seats(body: SuggestedChainsIn) -> dict[str, uuid.UUID]:
-    return {seat: who for seat, who in (("seo", body.seo), ("head", body.head)) if who is not None}
+    return {seat: who for seat, who in (("seo", body.seo), ("head", body.head), ("keeper", body.keeper), ("final", body.final)) if who is not None}
 
 
 @router.post("/settings/suggested-chains/preview", response_model=SuggestedChains)
