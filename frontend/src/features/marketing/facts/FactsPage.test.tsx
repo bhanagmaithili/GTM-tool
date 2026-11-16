@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TooltipProvider } from "@/shared/ui";
+import { FactsPage } from "./FactsPage";
+
+const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), approve: vi.fn(), one: vi.fn(), me: vi.fn() }));
+vi.mock("@/shared/api/generated/client-facts/client-facts", () => ({
+  useListClientFacts: (params: { status?: string }) => ({ data: api.list(params.status), isLoading: false, error: null }),
+  useListFactCustomers: () => ({ data: [{ id: "a1", name: "Encore Co" }] }),
+  useCreateClientFact: () => ({ mutateAsync: api.create, isPending: false }),
+  useGetClientFact: () => ({ data: api.one(), isLoading: false, error: null }),
+  useChangeClientFact: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useApproveClientFact: () => ({ mutateAsync: api.approve, isPending: false }),
+  useRetireClientFact: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  getGetClientFactQueryKey: (id: string) => ["fact", id],
+  getListClientFactsQueryKey: () => ["facts"],
+}));
+
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
+
+const row = (over = {}) => ({
+  id: "f1", account: { id: "a1", name: "Encore Co" }, kind: "number", claim: "Cut onboarding from 14 to 6 weeks", value: "6 weeks", source_url: "https://mail.example/t/1", status: "approved", recorded_status: "approved",
+  usable: true, approver: null, approved_by: { id: "u2", name: "Raghav" }, approved_at: "2026-11-02T00:00:00", expires_on: null, notes: null, created_by: null, created_at: "2026-11-01T00:00:00", updated_at: "2026-11-01T00:00:00", ...over,
+});
+
+function show() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <FactsPage />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("Approved facts", () => {
+  beforeEach(() => {
+    api.list.mockReset().mockReturnValue([row(), row({ id: "f2", claim: "Saved $2M", value: null, source_url: null, status: "draft", recorded_status: "draft", usable: false, approved_by: null })]);
+    api.create.mockReset().mockResolvedValue({ id: "f9" });
+    api.approve.mockReset().mockResolvedValue({});
+    api.me.mockReset().mockReturnValue({ id: "u2", is_admin: false, view_only: false });
+    api.one.mockReset().mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null }), events: [{ id: "e1", kind: "created", by: { id: "u1", name: "Harika" }, body: "number: Saved $2M", created_at: "2026-11-01T00:00:00" }] });
+  });
+
+  it("lists each fact with its figure, its status and whether the source is on file", () => {
+    show();
+    expect(screen.getAllByText("Encore Co")).toHaveLength(2);
+    expect(screen.getByText("Cut onboarding from 14 to 6 weeks")).toBeInTheDocument();
+    expect(screen.getByText("Approved", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
+    expect(screen.getByText(/6 weeks · source on file/)).toBeInTheDocument();
+    expect(screen.getByText(/No figure yet · no source yet/)).toBeInTheDocument();
+  });
+
+  it("asks for the customer and the fact before saving", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Add a fact/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Pick the customer")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Customer"), "a1");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Say what the fact is")).toBeInTheDocument();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it("lets someone approve a waiting fact from its panel", async () => {
+    show();
+    await userEvent.click(screen.getByText("Saved $2M"));
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(api.approve).toHaveBeenCalledWith({ factId: "f2" });
+    expect(screen.getByText("added it")).toBeInTheDocument();
+  });
+
+  it("keeps the Approve button from the author, who the server would refuse", async () => {
+    api.me.mockReturnValue({ id: "u1", is_admin: false, view_only: false });
+    api.one.mockReturnValue({ ...row({ id: "f2", status: "draft", recorded_status: "draft", usable: false, approved_by: null, created_by: { id: "u1", name: "Harika" } }), events: [] });
+    show();
+    await userEvent.click(screen.getByText("Saved $2M"));
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+});

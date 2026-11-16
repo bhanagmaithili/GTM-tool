@@ -1,0 +1,53 @@
+"""Marketing's approved facts per customer: a number or claim about a customer, its source, and who approved it. Marketing only; an account is only ever read."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+from gtm.platform.identity import UserRecord  # noqa: F401  (the foreign keys below resolve through it)
+
+
+def _user() -> Mapped:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ClientFactRecord(Base):
+    """One fact about a customer ("cut onboarding from 14 to 6 weeks"), with where it came from. Only an approved, unexpired one may be used in content."""
+
+    __tablename__ = "client_facts"
+    __table_args__ = (Index("ix_client_facts_account", "account_id", "status"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: a customer account
+    kind: Mapped[str] = mapped_column(String(16), server_default="number")
+    claim: Mapped[str] = mapped_column(String(500))  # what the fact says, in words
+    value: Mapped[str | None] = mapped_column(String(200))  # the number or figure itself, as written (no unit maths)
+    source_url: Mapped[str | None] = mapped_column(Text)  # where it came from: the customer's email, a call recording, a published page
+    status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    approver_id: Mapped[uuid.UUID | None] = _user()  # who must approve it; anyone but its author when empty
+    approved_by_id: Mapped[uuid.UUID | None] = _user()
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by_id: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ClientFactEventRecord(Base):
+    """One line of a fact's change log: created, changed (what it was and became), approved, reopened for approval, retired."""
+
+    __tablename__ = "client_fact_events"
+    __table_args__ = (Index("ix_client_fact_events_fact", "fact_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    fact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("client_facts.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    by_id: Mapped[uuid.UUID | None] = _user()
+    body: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
