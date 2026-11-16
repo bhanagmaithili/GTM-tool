@@ -4,9 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { Attribution } from './attribution';
+import type { AttributionInput } from './attributionInput';
 
 /**
  * List-level attribution, used for rows that don't carry the value.
  */
-export type ImportRequestAttribution = Attribution | null;
+export type ImportRequestAttribution = AttributionInput | null;

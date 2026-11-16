@@ -3523,6 +3523,282 @@
         "title": "ActivityTotals",
         "type": "object"
       },
+      "AdExport": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "has_review": {
+            "title": "Has Review",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "period_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period From"
+          },
+          "period_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period To"
+          },
+          "platform": {
+            "enum": [
+              "linkedin",
+              "reddit"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "studio_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Run Id"
+          },
+          "totals": {
+            "additionalProperties": true,
+            "description": "by_currency {spend, impressions, clicks, conversions} (never summed across currencies), rows, bad_rows, errors.",
+            "title": "Totals",
+            "type": "object"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "period_from",
+          "period_to",
+          "file_name",
+          "status",
+          "totals",
+          "uploaded_by",
+          "created_at",
+          "has_review",
+          "rows",
+          "review",
+          "studio_run_id"
+        ],
+        "title": "AdExport",
+        "type": "object"
+      },
+      "AdExportResult": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "status": {
+            "default": "succeeded",
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "AdExportResult",
+        "type": "object"
+      },
+      "AdExportSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "has_review": {
+            "title": "Has Review",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "period_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period From"
+          },
+          "period_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period To"
+          },
+          "platform": {
+            "enum": [
+              "linkedin",
+              "reddit"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "totals": {
+            "additionalProperties": true,
+            "description": "by_currency {spend, impressions, clicks, conversions} (never summed across currencies), rows, bad_rows, errors.",
+            "title": "Totals",
+            "type": "object"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "period_from",
+          "period_to",
+          "file_name",
+          "status",
+          "totals",
+          "uploaded_by",
+          "created_at",
+          "has_review"
+        ],
+        "title": "AdExportSummary",
+        "type": "object"
+      },
+      "AdExportUploaded": {
+        "properties": {
+          "export": {
+            "$ref": "#/components/schemas/AdExport"
+          },
+          "message": {
+            "description": "\"Review started\" or \"Stored, review not started\" with the reason.",
+            "title": "Message",
+            "type": "string"
+          },
+          "review_started": {
+            "title": "Review Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "export",
+          "review_started",
+          "message"
+        ],
+        "title": "AdExportUploaded",
+        "type": "object"
+      },
       "AddContact": {
         "properties": {
           "linkedin_url": {
@@ -3845,6 +4121,39 @@
           "features"
         ],
         "title": "AdoptionReport",
+        "type": "object"
+      },
+      "AdsReviewSwitch": {
+        "properties": {
+          "on": {
+            "description": "Whether an upload starts the Studio ads review run. Off by default.",
+            "title": "On",
+            "type": "boolean"
+          },
+          "slot_ready": {
+            "description": "Whether the marketing.ads_review Studio slot is on and has what it needs to start.",
+            "title": "Slot Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "slot_ready"
+        ],
+        "title": "AdsReviewSwitch",
+        "type": "object"
+      },
+      "AdsReviewSwitchChange": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AdsReviewSwitchChange",
         "type": "object"
       },
       "AeCard": {
@@ -6804,6 +7113,38 @@
         "title": "AskToMove",
         "type": "object"
       },
+      "AssetSummary": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "asset_key": {
+            "title": "Asset Key",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_key",
+          "title",
+          "metrics"
+        ],
+        "title": "AssetSummary",
+        "type": "object"
+      },
       "AssignAccounts": {
         "properties": {
           "ae_id": {
@@ -7299,7 +7640,7 @@
         "title": "Attention",
         "type": "object"
       },
-      "Attribution": {
+      "Attribution-Input": {
         "description": "Where a lead came from. Every field is optional text.",
         "properties": {
           "asset": {
@@ -7314,6 +7655,18 @@
             ],
             "description": "The content piece, form or ad.",
             "title": "Asset"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset it came through, set by the CRM when the asset or campaign matches; anything a sender sends here is dropped.",
+            "title": "Asset Id"
           },
           "campaign": {
             "anyOf": [
@@ -7405,6 +7758,10 @@
         "title": "Attribution",
         "type": "object"
       },
+      "Attribution-Output": {
+        "additionalProperties": true,
+        "type": "object"
+      },
       "AttributionRow": {
         "properties": {
           "assigned": {
@@ -7433,6 +7790,35 @@
             "title": "Leads",
             "type": "integer"
           },
+          "meetings": {
+            "description": "Leads whose account has a meeting booked or held (not cancelled, not internal) after the lead was added.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "ttft_median_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median hours from the lead arriving to its first outbound touch; null when none was touched.",
+            "title": "Ttft Median Hours"
+          },
+          "ttft_p90_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "90th percentile of the same hours; null when none was touched.",
+            "title": "Ttft P90 Hours"
+          },
           "value": {
             "description": "The UTM value, lower-cased and trimmed; \"\" is the \"Not tracked\" row (leads that came in without it).",
             "title": "Value",
@@ -7446,9 +7832,32 @@
           "assigned",
           "first_touch",
           "demos",
+          "meetings",
           "converted"
         ],
         "title": "AttributionRow",
+        "type": "object"
+      },
+      "AuthorSummary": {
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "author_id",
+          "metrics"
+        ],
+        "title": "AuthorSummary",
         "type": "object"
       },
       "AutomationChange": {
@@ -8573,6 +8982,80 @@
           "page"
         ],
         "title": "Body_send_feedback",
+        "type": "object"
+      },
+      "Body_upload_ads_export": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "linkedin",
+                  "reddit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_ads_export",
+        "type": "object"
+      },
+      "Body_upload_asset_metrics": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "preview": {
+            "default": false,
+            "description": "Check the file and match it, store nothing.",
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "search_console or linkedin; read from the headings when not given.",
+            "title": "Source"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week the file covers, when it has no date column.",
+            "title": "Week Start"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_asset_metrics",
         "type": "object"
       },
       "Body_upload_newsletter_replies": {
@@ -30386,7 +30869,7 @@
           "attribution": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Attribution"
+                "$ref": "#/components/schemas/Attribution-Input"
               },
               {
                 "type": "null"
@@ -30551,7 +31034,7 @@
           "attribution": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Attribution"
+                "$ref": "#/components/schemas/Attribution-Output"
               },
               {
                 "type": "null"
@@ -30904,6 +31387,45 @@
           "decided_at"
         ],
         "title": "InboundLead",
+        "type": "object"
+      },
+      "InboundMessages": {
+        "properties": {
+          "count": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to this week.",
+            "title": "Week Start"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "InboundMessages",
         "type": "object"
       },
       "Inbox": {
@@ -36972,6 +37494,719 @@
         "title": "MarketingAccount",
         "type": "object"
       },
+      "MarketingAsset": {
+        "properties": {
+          "asset_key": {
+            "title": "Asset Key",
+            "type": "string"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "required": [
+          "id",
+          "asset_key",
+          "title",
+          "kind",
+          "channel",
+          "program",
+          "campaign",
+          "url",
+          "owner_id",
+          "author_id",
+          "author_name",
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_content",
+          "status",
+          "posted_at",
+          "created_by_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MarketingAsset",
+        "type": "object"
+      },
+      "MarketingAssetLink": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "asset_key": {
+            "title": "Asset Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address with its tracking; null while the asset has no http(s) address.",
+            "title": "Link"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no link.",
+            "title": "Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "utm_campaign": {
+            "title": "Utm Campaign",
+            "type": "string"
+          },
+          "utm_content": {
+            "title": "Utm Content",
+            "type": "string"
+          },
+          "utm_medium": {
+            "title": "Utm Medium",
+            "type": "string"
+          },
+          "utm_source": {
+            "title": "Utm Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_key",
+          "title",
+          "kind",
+          "link",
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_content"
+        ],
+        "title": "MarketingAssetLink",
+        "type": "object"
+      },
+      "MarketingAssetLinks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingAssetLink"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MarketingAssetLinks",
+        "type": "object"
+      },
+      "MarketingAssetList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketingAsset"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kinds": {
+            "description": "The kinds Settings offers, for the add form.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "kinds"
+        ],
+        "title": "MarketingAssetList",
+        "type": "object"
+      },
+      "MarketingAssetUpdate": {
+        "description": "Only the fields sent change; an empty text clears an optional one.",
+        "properties": {
+          "asset_key": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Key"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "title": "MarketingAssetUpdate",
+        "type": "object"
+      },
+      "MarketingAssetWrite": {
+        "properties": {
+          "asset_key": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slug leads carry as their asset. Made from the title when left out.",
+            "title": "Asset Key"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "kind": {
+            "description": "One of the kinds in Settings (page, post, article, newsletter, community_card, share_kit, ad, video, other by default).",
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The posted or live address. Unique when set.",
+            "title": "Url"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_content": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Content"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "MarketingAssetWrite",
+        "type": "object"
+      },
       "MarketingAttribution": {
         "properties": {
           "by": {
@@ -36979,7 +38214,8 @@
               "source",
               "medium",
               "campaign",
-              "content"
+              "content",
+              "asset"
             ],
             "title": "By",
             "type": "string"
@@ -37033,6 +38269,30 @@
                 "type": "null"
               }
             ]
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The asset the deal's first touch came through (deals.marketing_attribution.asset), read-only.",
+            "title": "Asset"
+          },
+          "asset_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That asset's title when its record is found.",
+            "title": "Asset Title"
           },
           "currency": {
             "title": "Currency",
@@ -37443,6 +38703,11 @@
             "description": "Median hours from being added to the first call, email, LinkedIn touch or meeting.",
             "title": "Hours To First Touch"
           },
+          "mql_people": {
+            "description": "Marketing-channel contacts (prospects) added in the range, beside the MQL accounts count.",
+            "title": "Mql People",
+            "type": "integer"
+          },
           "pickup": {
             "$ref": "#/components/schemas/PickupCounts"
           },
@@ -37471,6 +38736,7 @@
           "days",
           "funnel",
           "prospects_added",
+          "mql_people",
           "hours_to_first_touch",
           "pickup",
           "pickup_window_hours",
@@ -40338,6 +41604,280 @@
           "created_at"
         ],
         "title": "MessageView",
+        "type": "object"
+      },
+      "MetricPoint": {
+        "properties": {
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "week_start",
+          "source",
+          "metric",
+          "value"
+        ],
+        "title": "MetricPoint",
+        "type": "object"
+      },
+      "MetricSeries": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MetricPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset_id",
+          "points"
+        ],
+        "title": "MetricSeries",
+        "type": "object"
+      },
+      "MetricUploadResult": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a preview: nothing was stored.",
+            "title": "Id"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "metrics_written": {
+            "title": "Metrics Written",
+            "type": "integer"
+          },
+          "preview": {
+            "default": false,
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "rows_total": {
+            "title": "Rows Total",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRow"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "file_name",
+          "rows_total",
+          "matched",
+          "unmatched",
+          "weeks",
+          "metrics_written"
+        ],
+        "title": "MetricUploadResult",
+        "type": "object"
+      },
+      "MetricValue": {
+        "properties": {
+          "metric": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Metric",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "metric",
+          "value"
+        ],
+        "title": "MetricValue",
+        "type": "object"
+      },
+      "MetricWrite": {
+        "properties": {
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credit the numbers to this author on the asset.",
+            "title": "Author Id"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricValue"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Metrics",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "default": "manual",
+            "title": "Source",
+            "type": "string"
+          },
+          "week_start": {
+            "description": "Any day in the week; stored as that week's Monday.",
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "metrics"
+        ],
+        "title": "MetricWrite",
+        "type": "object"
+      },
+      "MetricsSummary": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetSummary"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "authors": {
+            "items": {
+              "$ref": "#/components/schemas/AuthorSummary"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "assets",
+          "authors"
+        ],
+        "title": "MetricsSummary",
         "type": "object"
       },
       "MigrationOverview": {
@@ -68840,6 +70380,29 @@
         "title": "Suggestions",
         "type": "object"
       },
+      "SummaryMetric": {
+        "properties": {
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "metric",
+          "value"
+        ],
+        "title": "SummaryMetric",
+        "type": "object"
+      },
       "SweepStarted": {
         "properties": {
           "run_id": {
@@ -72287,6 +73850,41 @@
           "ids"
         ],
         "title": "UnignoreAccounts",
+        "type": "object"
+      },
+      "UnmatchedRow": {
+        "properties": {
+          "kind": {
+            "default": "unmatched",
+            "description": "'unmatched' (no asset has this address) or 'bad' (the row could not be read).",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "line",
+          "reason"
+        ],
+        "title": "UnmatchedRow",
         "type": "object"
       },
       "UnmatchedView": {
@@ -99057,9 +100655,786 @@
         ]
       }
     },
+    "/api/v2/marketing/ads-exports": {
+      "get": {
+        "operationId": "list_ads_exports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdExportSummary"
+                  },
+                  "title": "Response List Ads Exports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Ads Exports",
+        "tags": [
+          "marketing-ads"
+        ]
+      },
+      "post": {
+        "description": "A CSV from LinkedIn Campaign Manager or Reddit Ads. The platform is read from the headings unless given. One unreadable row never rejects the file.",
+        "operationId": "upload_ads_export",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_ads_export"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdExportUploaded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Ads Export",
+        "tags": [
+          "marketing-ads"
+        ]
+      }
+    },
+    "/api/v2/marketing/ads-exports/switch": {
+      "get": {
+        "operationId": "get_ads_review_switch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsReviewSwitch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ads Review Switch",
+        "tags": [
+          "marketing-ads"
+        ]
+      },
+      "put": {
+        "description": "Admins only: whether an upload starts the Studio ads review run (token spend). Off by default.",
+        "operationId": "set_ads_review_switch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdsReviewSwitchChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsReviewSwitch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Ads Review Switch",
+        "tags": [
+          "marketing-ads"
+        ]
+      }
+    },
+    "/api/v2/marketing/ads-exports/{export_id}": {
+      "get": {
+        "operationId": "get_ads_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ads Export",
+        "tags": [
+          "marketing-ads"
+        ]
+      }
+    },
+    "/api/v2/marketing/ads-exports/{export_id}/result": {
+      "post": {
+        "description": "Store the review (the Studio run's answer) on the export.",
+        "operationId": "post_ads_export_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdExportResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ads Export Result",
+        "tags": [
+          "marketing-ads"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets": {
+      "get": {
+        "operationId": "list_marketing_assets",
+        "parameters": [
+          {
+            "description": "Only this kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this kind.",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAssetList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Marketing Assets",
+        "tags": [
+          "marketing-assets"
+        ]
+      },
+      "post": {
+        "description": "Add an asset. Its key (the slug leads carry as their asset) is made from the title when not given.",
+        "operationId": "create_marketing_asset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingAssetWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAsset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Marketing Asset",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/metrics/summary": {
+      "get": {
+        "operationId": "metrics_summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 104,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Metrics Summary",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/metrics/upload": {
+      "post": {
+        "description": "A Search Console pages CSV or a LinkedIn analytics CSV. Rows are matched to assets by address; the rest are listed with a reason. The same week again replaces it.",
+        "operationId": "upload_asset_metrics",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_asset_metrics"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Asset Metrics",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/metrics/uploads": {
+      "get": {
+        "operationId": "list_metric_uploads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MetricUploadResult"
+                  },
+                  "title": "Response List Metric Uploads",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Metric Uploads",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/tracked-links": {
+      "get": {
+        "description": "Every asset's tracked link, for the newsletters, community cards and share kits that go out in bulk.",
+        "operationId": "list_tracked_links",
+        "parameters": [
+          {
+            "description": "Only this kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this kind.",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAssetLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tracked Links",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/{asset_id}": {
+      "get": {
+        "operationId": "get_marketing_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAsset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Marketing Asset",
+        "tags": [
+          "marketing-assets"
+        ]
+      },
+      "patch": {
+        "operationId": "update_marketing_asset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingAssetUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAsset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Marketing Asset",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/{asset_id}/inbound-messages": {
+      "post": {
+        "description": "Quick log of the messages a post brought in. Each log adds to the week's count.",
+        "operationId": "log_inbound_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboundMessages"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log Inbound Messages",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/{asset_id}/metrics": {
+      "get": {
+        "operationId": "asset_metric_series",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weeks",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 104,
+              "minimum": 1,
+              "title": "Weeks",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Asset Metric Series",
+        "tags": [
+          "marketing-assets"
+        ]
+      },
+      "post": {
+        "description": "Type in a week's numbers for one asset, or credit them to an author on it. The same week again replaces it.",
+        "operationId": "write_asset_metrics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Asset Metrics",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/assets/{asset_id}/tracked-link": {
+      "post": {
+        "description": "One asset's tracked link. Asking again gives the same link.",
+        "operationId": "make_tracked_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingAssetLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Tracked Link",
+        "tags": [
+          "marketing-assets"
+        ]
+      }
+    },
     "/api/v2/marketing/attribution": {
       "get": {
-        "description": "The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked.",
+        "description": "The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content) or by the marketing asset they came through; leads without it read Not tracked.",
         "operationId": "get_marketing_attribution",
         "parameters": [
           {
@@ -99077,18 +101452,19 @@
             }
           },
           {
-            "description": "Which UTM field to group by.",
+            "description": "Which UTM field, or the asset, to group by.",
             "in": "query",
             "name": "by",
             "required": false,
             "schema": {
               "default": "source",
-              "description": "Which UTM field to group by.",
+              "description": "Which UTM field, or the asset, to group by.",
               "enum": [
                 "source",
                 "medium",
                 "campaign",
-                "content"
+                "content",
+                "asset"
               ],
               "title": "By",
               "type": "string"

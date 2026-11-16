@@ -22,6 +22,7 @@ DEFAULT_CHANNELS = [
     {"value": "quora_ads", "label": "Quora Ads"},
     {"value": "g2_ads", "label": "G2 Ads"},
     {"value": "linkedin_ads", "label": "LinkedIn Ads"},
+    {"value": "community", "label": "Community"},
     {"value": "other", "label": "Other"},
     {"value": "events", "label": "Events"},
 ]

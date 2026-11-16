@@ -1,0 +1,31 @@
+{
+  "id": "marketing-asset-dashboard",
+  "title": "Lead attribution by asset",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 14"
+  ],
+  "release": "v5.38-assetdash",
+  "version": "v5.38-assetdash",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Group leads by the asset they came through and read meetings and time to first touch.",
+  "learned": [
+    "Where to group by asset",
+    "What Meetings and Time to first touch mean"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "text": "In Lead attribution, choose Asset to see leads, demos, meetings and wins per post, newsletter, community card or the ROI calculator; leads with no matching asset read Not tracked. Meetings counts leads whose account has a meeting booked or held after the lead arrived, apart from Demos. Time to first touch shows the median and the 90th percentile from the lead arriving to the first call, email or LinkedIn touch. Nothing is sent by this.",
+      "action": "next"
+    }
+  ]
+}

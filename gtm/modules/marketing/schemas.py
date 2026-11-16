@@ -39,7 +39,7 @@ class ChannelRow(BaseModel):
     to_demo_pct: float | None
 
 
-AttributionBy = Literal["source", "medium", "campaign", "content"]
+AttributionBy = Literal["source", "medium", "campaign", "content", "asset"]
 
 
 class AttributionRow(BaseModel):
@@ -49,7 +49,10 @@ class AttributionRow(BaseModel):
     assigned: int
     first_touch: int
     demos: int = Field(description="Demo scheduled or later.")
+    meetings: int = Field(description="Leads whose account has a meeting booked or held (not cancelled, not internal) after the lead was added.")
     converted: int = Field(description="Won.")
+    ttft_median_hours: float | None = Field(None, description="Median hours from the lead arriving to its first outbound touch; null when none was touched.")
+    ttft_p90_hours: float | None = Field(None, description="90th percentile of the same hours; null when none was touched.")
 
 
 class MarketingAttribution(BaseModel):
@@ -68,6 +71,7 @@ class MarketingSummary(BaseModel):
     days: int
     funnel: list[FunnelStep]
     prospects_added: int
+    mql_people: int = Field(description="Marketing-channel contacts (prospects) added in the range, beside the MQL accounts count.")
     hours_to_first_touch: float | None = Field(description="Median hours from being added to the first call, email, LinkedIn touch or meeting.")
     pickup: PickupCounts
     pickup_window_hours: int
@@ -120,3 +124,5 @@ class MarketingDeal(BaseModel):
     value: float | None
     currency: str
     events: list[str]
+    asset: str | None = Field(None, description="The asset the deal's first touch came through (deals.marketing_attribution.asset), read-only.")
+    asset_title: str | None = Field(None, description="That asset's title when its record is found.")

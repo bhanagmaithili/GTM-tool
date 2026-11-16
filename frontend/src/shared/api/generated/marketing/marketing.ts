@@ -146,7 +146,7 @@ export function useListMarketingAccounts<TData = Awaited<ReturnType<typeof listM
 
 
 /**
- * The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked.
+ * The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content) or by the marketing asset they came through; leads without it read Not tracked.
  * @summary Get Marketing Attribution
  */
 export const getGetMarketingAttributionUrl = (params?: GetMarketingAttributionParams,) => {

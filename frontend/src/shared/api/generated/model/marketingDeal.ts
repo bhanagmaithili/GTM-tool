@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { MarketingDealAccount } from './marketingDealAccount';
+import type { MarketingDealAsset } from './marketingDealAsset';
+import type { MarketingDealAssetTitle } from './marketingDealAssetTitle';
 import type { MarketingDealMeetingDate } from './marketingDealMeetingDate';
 import type { MarketingDealMeetingWith } from './marketingDealMeetingWith';
 import type { MarketingDealOwner } from './marketingDealOwner';
@@ -13,6 +15,10 @@ import type { MarketingDealValue } from './marketingDealValue';
 
 export interface MarketingDeal {
   account: MarketingDealAccount;
+  /** The asset the deal's first touch came through (deals.marketing_attribution.asset), read-only. */
+  asset?: MarketingDealAsset;
+  /** That asset's title when its record is found. */
+  asset_title?: MarketingDealAssetTitle;
   currency: string;
   events: string[];
   id: string;

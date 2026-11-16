@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intake import activity, routing, side as lead_side
 from gtm.modules.intake.attribution import merge, normalise
+from gtm.modules.marketing_assets.match import with_asset
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
 from gtm.modules.intake.schemas import AddLeadResult, Attribution, Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
 from gtm.modules.prospects.models import ProspectRecord
@@ -138,6 +139,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         tracked = merge(normalise(lead.model_dump()), attribution or {})
         if attribution:  # the list's defaults fill what the row lacks, and the filled fields are normalised with the landing page last
             tracked = normalise(tracked)
+        tracked = await with_asset(session, tracked)  # the marketing asset it came through, when one matches; never stops a lead
         if lead.linkedin_url:
             raw["linkedin_url"] = linkedin(lead.linkedin_url) or lead.linkedin_url.strip()
         record = Lead(

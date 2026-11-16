@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AttributionRowTtftMedianHours } from './attributionRowTtftMedianHours';
+import type { AttributionRowTtftP90Hours } from './attributionRowTtftP90Hours';
 
 export interface AttributionRow {
   assigned: number;
@@ -14,6 +16,12 @@ export interface AttributionRow {
   first_touch: number;
   label: string;
   leads: number;
+  /** Leads whose account has a meeting booked or held (not cancelled, not internal) after the lead was added. */
+  meetings: number;
+  /** Median hours from the lead arriving to its first outbound touch; null when none was touched. */
+  ttft_median_hours?: AttributionRowTtftMedianHours;
+  /** 90th percentile of the same hours; null when none was touched. */
+  ttft_p90_hours?: AttributionRowTtftP90Hours;
   /** The UTM value, lower-cased and trimmed; "" is the "Not tracked" row (leads that came in without it). */
   value: string;
 }
