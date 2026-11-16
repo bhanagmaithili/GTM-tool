@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import type { PlanChannelRow, PlanItemRow, PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { Card, CardBody, CardHeader, EmptyState } from "@/shared/ui";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
+import { FridaySummary } from "./FridaySummary";
 import { UnassignedQueue } from "./UnassignedQueue";
+import type { Period } from "./useUiState";
 import { CountsText, DueDate, Rows, VerdictPill, type Col } from "./parts";
 
 const path = (key: string) => `/marketing/control/${key}`;
@@ -39,7 +41,7 @@ function ItemList({ title, items, late }: { title: string; items: PlanItemRow[];
   );
 }
 
-export function OverviewTab({ data, periodText }: { data: PlanOverview; periodText: string }) {
+export function OverviewTab({ data, periodText, period }: { data: PlanOverview; periodText: string; period: Period }) {
   const [group, setGroup] = useGroup();
   const channels: PlanChannelRow[] = data.channels;
   if (!data.plan_loaded) {
@@ -55,6 +57,7 @@ export function OverviewTab({ data, periodText }: { data: PlanOverview; periodTe
         <ItemList title="Needs approval" items={data.needs_approval} />
         <ItemList title="Overdue" items={data.overdue} late />
       </div>
+      <FridaySummary period={period} />
       <UnassignedQueue />
       <Card>
         <CardHeader title={`All channels across motions (${channels.length})`} />

@@ -51,7 +51,7 @@ export default function ControlPanelPage() {
         </nav>
         {tab === "how-it-feeds" ? <HowItFeedsTab /> : query.isPending ? <Skeleton className="h-64 w-full" /> : query.isError || !data ? (
           <ErrorState title="The Control panel could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />
-        ) : tab === "overview" ? <OverviewTab data={data} periodText={periodText} /> : motion ? <MotionPage motionKey={tab} period={period} periodText={periodText} /> : <Navigate to={`${base}/overview`} replace />}
+        ) : tab === "overview" ? <OverviewTab data={data} periodText={periodText} period={period} /> : motion ? <MotionPage motionKey={tab} period={period} periodText={periodText} /> : <Navigate to={`${base}/overview`} replace />}
       </div>
     </Page>
   );

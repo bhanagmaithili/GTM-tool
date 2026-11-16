@@ -12,6 +12,7 @@ import { ChannelDialog, StateDialog } from "./ChannelDialogs";
 import { ExperimentsSection } from "./ExperimentsSection";
 import { ItemDialog } from "./ItemDialog";
 import { PostedDialog } from "./PostedDialog";
+import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
 import { TilesEditor } from "./TilesEditor";
@@ -22,7 +23,7 @@ import { usePersisted, type Period } from "./useUiState";
 
 const SOURCE_LABEL: Record<string, string> = { audit_finding: "an audit finding", sequence: "a sequence", checklist: "a checklist" };
 const SECTIONS = [
-  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "audits", title: "5. Audits" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" },
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "audits", title: "5. Audits" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" }, { id: "report", title: "8. Report" },
 ] as const;
 
 function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
@@ -138,6 +139,9 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </Section>
       <Section id="log" title="7. Review log, what we changed and why" subtitle="Verdicts and plan changes, newest first. Entries by the System are data loads." open={isOpen("log")} onToggle={() => toggle("log")}>
         <ReviewLog motionKey={motionKey} />
+      </Section>
+      <Section id="report" title="8. Report, what this motion's report says" subtitle="Choose what it holds and who it is for. It is read here; nothing is sent." open={isOpen("report")} onToggle={() => toggle("report")}>
+        <ReportBody motionKey={motionKey} period={period} editing={editing} />
       </Section>
       {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
       {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
