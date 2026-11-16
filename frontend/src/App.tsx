@@ -17,6 +17,7 @@ import { HomeRedirect, PartnerPage, SalesPage, WorkspacePage } from "@/app/works
 import {
   AccountRedirect,
   AccountsRedirect,
+  EventRedirect,
   MeetingsRedirect,
   PipelineRedirect,
   ProspectRedirect,
@@ -190,6 +191,9 @@ export default function App() {
                     <Route path="marketing" element={<WorkspacePage workspace="marketing"><MarketingPage /></WorkspacePage>} />
                     <Route path="marketing/my-day" element={<WorkspacePage workspace="marketing"><MarketingMyDayPage /></WorkspacePage>} />
                     <Route path="marketing/tasks" element={<WorkspacePage workspace="marketing"><TasksPage key="marketing" /></WorkspacePage>} />
+                    {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
+                    <Route path="marketing/events" element={<Navigate to="/events" replace />} />
+                    <Route path="marketing/events/:id" element={<EventRedirect />} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"
