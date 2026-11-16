@@ -3,8 +3,8 @@
 Tiles come from tiles.json, rules from attribution_rules.json (both inside the package, so they ship in the image). What it does:
 - A tile whose kind the CRM can read today (metric, manual, asset_metric, ads_spend) is created if it is not there. A tile that is already there is never changed: an admin may
   have edited it ("differs, left alone" says so). A metric tile whose key is not a known outside-tool key is REFUSED, and a refusal stops an apply before anything is written.
-- A tile that needs the "CRM record" tile kind (Tier 1 fields, signals, meetings, deals, approved facts, reference pool, expansion, event checklist, accounts, meetings, spend, lead
-  counts by source) is listed as waiting and not created: that kind is not built yet, and no typed figure stands in for it.
+- A "CRM record" tile is created when its reader exists (crm_readers.READERS); one with no reader yet (event checklist, accounts, meetings, spend, lead counts by source) is listed
+  as waiting and not created, and no typed figure stands in for it.
 - A "Counted by" rule is checked as field=value against the real lead fields and set only on a source that has no mapping yet; an admin's own mapping is never changed.
 - Everything it writes is journaled: a trail row per tile and a System line in the motion's Review log.
 """
@@ -18,13 +18,13 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import sources as sources_mod, trail
+from gtm.modules.marketing_plan import crm_readers, sources as sources_mod, trail
 from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord, TileRecord
 from gtm.platform.errors import Unprocessable
 
 HERE = Path(__file__).resolve().parent
 TILES_FILE, RULES_FILE = HERE / "tiles.json", HERE / "attribution_rules.json"  # inside the package: the image leaves docs/ out
-READABLE = ("manual", "metric", "asset_metric", "ads_spend")
+READABLE = ("manual", "metric", "asset_metric", "ads_spend", "crm_record")
 METRIC_KEYS = frozenset({
     *(f"beacontrack_mention_rate_{e}" for e in ("chatgpt", "perplexity", "gemini", "claude", "google_ai_overviews", "copilot", "all")), "beacontrack_prompts_tracked", "beacontrack_prompts_mentioned",
     *(f"search_console_{k}" for k in ("clicks", "nonbrand_clicks", "impressions", "ctr", "avg_position", "indexed_pages", "page_errors")),
@@ -32,7 +32,7 @@ METRIC_KEYS = frozenset({
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
-WAITING = "waiting: the CRM record tile kind is not built, so it is not created"
+WAITING = "waiting: no CRM reader for this yet, so it is not created"
 
 
 def _check(t: dict) -> str | None:
@@ -42,7 +42,7 @@ def _check(t: dict) -> str | None:
         return f"refused: unknown metric key {ref!r}"
     if kind == "ads_spend" and ref and ref.lower() not in ADS_PLATFORMS:
         return f"refused: unknown ads platform {ref!r}"
-    if kind not in (*READABLE, "crm_record"):
+    if kind not in READABLE:
         return f"refused: unknown tile kind {kind!r}"
     return None
 
@@ -66,7 +66,7 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
         elif motion is None:
             line["action"] = "skipped: the motion is not loaded"
             counts["skipped"] += 1
-        elif t["kind"] == "crm_record":
+        elif t["kind"] == "crm_record" and t.get("ref") not in crm_readers.READERS:
             line["action"] = WAITING
             counts["waiting for the CRM record tile kind"] += 1
         else:

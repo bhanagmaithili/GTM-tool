@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-crm-tiles",
+  "title": "Add a tile that counts CRM records",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.79-crmtiles",
+  "version": "v5.79-crmtiles",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Add a Results tile whose number is counted from CRM records.",
+  "learned": [
+    "How a tile counts CRM records"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion page, open Edit plan, then Edit tiles and numbers, then Add tile. Choose CRM records as where the number comes from and pick what it counts, for example Tier 1 accounts approved. The number is counted for you and shows where it came from. If it cannot be worked out it shows no value, never zero.",
+      "action": "next"
+    }
+  ]
+}

@@ -5,12 +5,12 @@ import type { PlanTileConfig } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
 import { Choice, dayOf, problem, useRefreshPlan } from "./forms";
 
-type Kind = "manual" | "metric" | "asset_metric" | "ads_spend";
-const LABELS: Record<string, string> = { manual: "Typed number", metric: "Outside-tool number (by metric key)", asset_metric: "Asset metrics uploads", ads_spend: "Ad spend (ads exports)" };
+type Kind = "manual" | "metric" | "asset_metric" | "ads_spend" | "crm_record";
+const LABELS: Record<string, string> = { manual: "Typed number", metric: "Outside-tool number (by metric key)", asset_metric: "Asset metrics uploads", ads_spend: "Ad spend (ads exports)", crm_record: "CRM records (counted for you)" };
 const REF_HELP: Record<string, string> = { metric: "Metric key, e.g. recotap_engaged", asset_metric: "Metric name, e.g. clicks", ads_spend: "linkedin, reddit, or empty for all" };
 
 /** Add a tile or change one: its label, where its number comes from, its target and window. */
-export function TileForm({ motionKey, tile, kinds, onClose }: { motionKey: string; tile?: PlanTileConfig; kinds: Record<string, string>; onClose: () => void }) {
+export function TileForm({ motionKey, tile, kinds, readers = {}, onClose }: { motionKey: string; tile?: PlanTileConfig; kinds: Record<string, string>; readers?: Record<string, string>; onClose: () => void }) {
   const [f, setF] = useState({ label: tile?.label ?? "", kind: tile?.source_kind ?? "manual", ref: tile?.source_ref ?? "", target: tile?.target?.toString() ?? "", context: tile?.context ?? "", window: tile?.window_days?.toString() ?? "" });
   const [error, setError] = useState<string | null>(null);
   const refresh = useRefreshPlan();
@@ -31,7 +31,8 @@ export function TileForm({ motionKey, tile, kinds, onClose }: { motionKey: strin
       <div className="flex flex-col gap-3">
         <Field label="Label"><Input value={f.label} onChange={(e) => set("label")(e.target.value)} /></Field>
         <Field label="Where the number comes from"><Choice label="Where the number comes from" value={f.kind} options={options} onChange={set("kind")} /></Field>
-        {f.kind !== "manual" ? <Field label="Source detail" hint={REF_HELP[f.kind]}><Input value={f.ref} onChange={(e) => set("ref")(e.target.value)} /></Field> : null}
+        {f.kind === "crm_record" ? <Field label="What it counts" hint="Counted from CRM records, read-only. Nothing to type."><Choice label="What it counts" value={f.ref} none="Pick what it counts" options={Object.entries(readers).map(([value, label]) => ({ value, label }))} onChange={set("ref")} /></Field> : null}
+        {f.kind !== "manual" && f.kind !== "crm_record" ? <Field label="Source detail" hint={REF_HELP[f.kind]}><Input value={f.ref} onChange={(e) => set("ref")(e.target.value)} /></Field> : null}
         <Field label="Target"><Input inputMode="decimal" value={f.target} onChange={(e) => set("target")(e.target.value)} /></Field>
         <Field label="Window in days" hint="For asset metrics and ad spend; 30 when empty."><Input inputMode="numeric" value={f.window} onChange={(e) => set("window")(e.target.value)} /></Field>
         <Field label="Note under the number"><Input value={f.context} onChange={(e) => set("context")(e.target.value)} /></Field>

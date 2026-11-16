@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import edit, trail
+from gtm.modules.marketing_plan import crm_readers, edit, trail
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.metric_schemas import ENTRY_KINDS, KIND_HELP, PlanMetricBody, PlanMetricList, PlanMetricValue, PlanTileConfig, PlanTileConfigList, PlanValueBody
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
@@ -29,7 +29,7 @@ def config(t: TileRecord) -> PlanTileConfig:
 async def listing(session: AsyncSession, motion: MotionRecord) -> PlanTileConfigList:
     tiles = list((await session.scalars(select(TileRecord).where(TileRecord.motion_id == motion.id).order_by(TileRecord.sort_order, TileRecord.label))).all())
     await apply(session, tiles)
-    return PlanTileConfigList(items=[config(t) for t in tiles], kinds=KIND_HELP)
+    return PlanTileConfigList(items=[config(t) for t in tiles], kinds=KIND_HELP, crm_readers=crm_readers.LABELS)
 
 
 async def tile_of(session: AsyncSession, tile_id: uuid.UUID) -> tuple[MotionRecord, TileRecord]:
@@ -37,6 +37,11 @@ async def tile_of(session: AsyncSession, tile_id: uuid.UUID) -> tuple[MotionReco
     if tile is None:
         raise NotFound("That tile isn't in the plan.")
     return await session.get(MotionRecord, tile.motion_id), tile
+
+
+def _crm_ok(kind: str | None, ref: str | None) -> None:
+    if kind == "crm_record" and ref not in crm_readers.READERS:
+        raise Unprocessable("Pick one of the CRM readers for this tile.")
 
 
 def _clean(body: dict[str, Any]) -> dict[str, Any]:
@@ -54,6 +59,7 @@ async def add_tile(session: AsyncSession, motion: MotionRecord, actor_id: uuid.U
         raise Unprocessable("A tile needs a label.")
     if data.get("source_kind") in ("metric", "asset_metric") and not data.get("source_ref"):
         raise Unprocessable("This kind of tile needs its metric key or name.")
+    _crm_ok(data.get("source_kind"), data.get("source_ref"))
     last = await session.scalar(select(TileRecord.sort_order).where(TileRecord.motion_id == motion.id).order_by(TileRecord.sort_order.desc()).limit(1))
     tile = TileRecord(motion_id=motion.id, sort_order=(last or 0) + 1, **data)
     session.add(tile)
@@ -73,6 +79,7 @@ async def change_tile(session: AsyncSession, motion: MotionRecord, tile: TileRec
         setattr(tile, name, value)
     if data.get("source_kind") in ("metric", "asset_metric") and not tile.source_ref:
         raise Unprocessable("This kind of tile needs its metric key or name.")
+    _crm_ok(tile.source_kind, tile.source_ref)
     if diffs:
         trail.log(session, by=actor_id, motion_id=motion.id, kind="edit", text=f"Changed the results tile '{tile.label}': {', '.join(sorted(data))}.")
 
