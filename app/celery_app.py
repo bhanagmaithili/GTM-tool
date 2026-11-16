@@ -15,6 +15,7 @@ celery_app = Celery(
         "app.tasks.deal_documents",
         "app.tasks.outreach_aliases",
         "app.tasks.google_sync",
+        "app.tasks.tool_sync",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
         "app.tasks.account_upkeep",
@@ -123,6 +124,11 @@ celery_app.conf.update(
             "schedule": crontab(hour=3, minute=45),
         },
         # Search Console and GA4 for last week into the metric store (gtm.modules.google_sync). Tuesday 11:00 IST = 05:30 UTC. Does nothing while the switch is off.
+        # The other marketing tools' numbers (gtm.modules.tool_sync): 06:00 IST = 00:30 UTC. A tool that is off is skipped.
+        "tool-sync-daily": {
+            "task": "app.tasks.tool_sync.daily_sync",
+            "schedule": crontab(hour=0, minute=30),
+        },
         "google-sync-weekly": {
             "task": "app.tasks.google_sync.weekly_sync",
             "schedule": crontab(hour=5, minute=30, day_of_week=2),
