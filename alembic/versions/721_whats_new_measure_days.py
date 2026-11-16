@@ -1,7 +1,7 @@
-"""What's new: a posted piece shows what it has earned (the Measure step).
+"""What's new: a posted piece shows what it has earned (the Measure days).
 
-Revision ID: 731
-Revises: 730
+Revision ID: 721
+Revises: 720
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,23 +14,23 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "731"
-down_revision = "730"
+revision = "721"
+down_revision = "720"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.49-mktmsrtask"
+VERSION = "v5.50-mktmsrdays"
 _NOTES = {
-    "marketing": "A week or two after a piece is posted (7 days for posts and newsletters, 14 for articles and pages) you get a Measure task for it, with the numbers so far and \"No data yet\" where none were uploaded. You can add a Measure step to a sequence to set its own days. It only makes the task; nothing is posted or sent, and it runs only while the daily runner is on.",
+    "admin": "On Sequences you can now set how many days after posting each kind of piece gets its Measure task (posts and newsletters 7, articles and pages 14 to start). Put 0 to switch it off for a kind. Tasks already made keep their dates. Nothing is posted or sent.",
 }
-_SIMULATIONS = {"marketing-measure-task": ["marketing"]}
+_SIMULATIONS = {"marketing-measure-days": ["admin"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Measure step', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Measure days', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 16), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

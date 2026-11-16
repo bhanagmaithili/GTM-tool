@@ -1,7 +1,7 @@
 """What's new: a posted piece shows what it has earned (the Measure card).
 
-Revision ID: 730
-Revises: 716
+Revision ID: 719
+Revises: 718
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "730"
-down_revision = "716"
+revision = "719"
+down_revision = "718"
 branch_labels = None
 depends_on = None
 
