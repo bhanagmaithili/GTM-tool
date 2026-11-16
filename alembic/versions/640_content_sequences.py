@@ -1,7 +1,7 @@
 """Marketing content sequences (S1): a repeating content job as steps, and one run per period.
 
-Revision ID: 630
-Revises: 619
+Revision ID: 640
+Revises: 639
 Create Date: 2026-11-16
 
 Three new tables, marketing only; nothing existing changes and nothing is backfilled. A run is unique per (sequence, period), so the daily runner can run twice and make
@@ -10,8 +10,8 @@ one. The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "630"
-down_revision = "619"
+revision = "640"
+down_revision = "639"
 branch_labels = None
 depends_on = None
 

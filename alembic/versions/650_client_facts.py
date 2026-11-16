@@ -1,7 +1,7 @@
 """Approved client facts (P-27, item 27): a number or claim per customer with its source and approval, and its change log.
 
-Revision ID: 640
-Revises: 615
+Revision ID: 650
+Revises: 649
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. New tables only, no existing row is touched; nothing is backfilled.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "640"
-down_revision = "615"
+revision = "650"
+down_revision = "649"
 branch_labels = None
 depends_on = None
 

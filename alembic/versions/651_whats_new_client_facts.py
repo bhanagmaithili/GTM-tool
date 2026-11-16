@@ -1,7 +1,7 @@
 """What's new: approved facts in the Marketing menu (P-27).
 
-Revision ID: 641
-Revises: 640
+Revision ID: 651
+Revises: 650
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "641"
-down_revision = "640"
+revision = "651"
+down_revision = "650"
 branch_labels = None
 depends_on = None
 

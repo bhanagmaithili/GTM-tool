@@ -1,7 +1,7 @@
 """What's new: advocacy asks in the Marketing menu (P-10).
 
-Revision ID: 619
-Revises: 618
+Revision ID: 645
+Revises: 644
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "619"
-down_revision = "618"
+revision = "645"
+down_revision = "644"
 branch_labels = None
 depends_on = None
 

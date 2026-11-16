@@ -1,7 +1,7 @@
 """Content pieces, R2: the asset a piece was posted as, the longer kind names, and the one-time approval links.
 
-Revision ID: 618
-Revises: 617
+Revision ID: 638
+Revises: 637
 Create Date: 2026-11-16
 
 content_pieces gets asset_id (the marketing_assets row Mark as posted wrote the URL to); the kind and event-kind columns are widened for the new item types;
@@ -11,8 +11,8 @@ The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "618"
-down_revision = "617"
+revision = "638"
+down_revision = "637"
 branch_labels = None
 depends_on = None
 

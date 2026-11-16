@@ -1,7 +1,7 @@
 """Client permissions (Marketing, P-18): what each customer has agreed to let us use, with its sign-off and change log; and the advocacy rules row.
 
-Revision ID: 616
-Revises: 615
+Revision ID: 642
+Revises: 641
 Create Date: 2026-11-16
 
 New tables only, nothing touched, nothing to backfill. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ New tables only, nothing touched, nothing to backfill. The number is a placehold
 import sqlalchemy as sa
 from alembic import op
 
-revision = "616"
-down_revision = "615"
+revision = "642"
+down_revision = "641"
 branch_labels = None
 depends_on = None
 

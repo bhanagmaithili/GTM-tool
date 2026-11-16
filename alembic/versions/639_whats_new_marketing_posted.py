@@ -1,7 +1,7 @@
 """What's new: Approve and open, Mark as posted, more kinds of piece, approval settings (R2).
 
-Revision ID: 619
-Revises: 618
+Revision ID: 639
+Revises: 638
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "619"
-down_revision = "618"
+revision = "639"
+down_revision = "638"
 branch_labels = None
 depends_on = None
 

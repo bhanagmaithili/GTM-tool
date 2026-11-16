@@ -1,7 +1,7 @@
 """Community cards (Marketing, P-17): a thread in a community that someone should answer, and the link to the answer.
 
-Revision ID: 620
-Revises: 615
+Revision ID: 646
+Revises: 645
 Create Date: 2026-11-16
 
 One new table; nothing touched, nothing to backfill. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ One new table; nothing touched, nothing to backfill. The number is a placeholder
 import sqlalchemy as sa
 from alembic import op
 
-revision = "620"
-down_revision = "615"
+revision = "646"
+down_revision = "645"
 branch_labels = None
 depends_on = None
 

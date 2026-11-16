@@ -1,7 +1,7 @@
 """Advocacy asks (Marketing, P-10): who we asked a customer for what, how it ended, and the days-between-asks rule.
 
-Revision ID: 618
-Revises: 617
+Revision ID: 644
+Revises: 643
 Create Date: 2026-11-16
 
 One new table and one column (default 90) on the advocacy rules row; nothing touched, nothing to backfill. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ One new table and one column (default 90) on the advocacy rules row; nothing tou
 import sqlalchemy as sa
 from alembic import op
 
-revision = "618"
-down_revision = "617"
+revision = "644"
+down_revision = "643"
 branch_labels = None
 depends_on = None
 

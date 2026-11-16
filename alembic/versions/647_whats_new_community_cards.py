@@ -1,7 +1,7 @@
 """What's new: Community cards in the Marketing menu (P-17).
 
-Revision ID: 621
-Revises: 620
+Revision ID: 647
+Revises: 646
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "621"
-down_revision = "620"
+revision = "647"
+down_revision = "646"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Content pieces (Marketing Review and send, R1): a draft of a post, newsletter, page or ad copy, who reviews it, its comments and its history.
 
-Revision ID: 616
-Revises: 615
+Revision ID: 636
+Revises: 635
 Create Date: 2026-11-16
 
 New tables only, nothing touched, nothing to backfill. Separate from the email-draft tables on purpose: no Sales or Partnerships query can ever see these rows.
@@ -10,8 +10,8 @@ The number is a placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "616"
-down_revision = "615"
+revision = "636"
+down_revision = "635"
 branch_labels = None
 depends_on = None
 

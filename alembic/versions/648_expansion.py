@@ -1,7 +1,7 @@
 """Expansion (Marketing, P-13): milestones on customer accounts, the play card a go-live raises, the change log and the sweep switch.
 
-Revision ID: 650
-Revises: 615
+Revision ID: 648
+Revises: 647
 Create Date: 2026-11-16
 
 New tables only; nothing existing is touched and nothing is backfilled. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ New tables only; nothing existing is touched and nothing is backfilled. The numb
 import sqlalchemy as sa
 from alembic import op
 
-revision = "650"
-down_revision = "615"
+revision = "648"
+down_revision = "647"
 branch_labels = None
 depends_on = None
 
