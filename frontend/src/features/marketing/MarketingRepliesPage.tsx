@@ -15,6 +15,8 @@ import type { ReplyUploadResult } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tag, toast } from "@/shared/ui";
 
+import { ReplyOwnerRow } from "./ReplyOwnerRow";
+
 const asUpload = (file: File) => file as unknown as string;
 const DAYS = 30;
 
@@ -128,6 +130,8 @@ export function MarketingRepliesPage() {
             </div>
           </CardBody>
         </Card>
+
+        <ReplyOwnerRow />
 
         <Card>
           <CardHeader title="Upload replies" />
