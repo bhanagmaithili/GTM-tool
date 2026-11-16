@@ -46,6 +46,27 @@ class RecotapSyncFailed(RuntimeError):
     """Every step of a sync run failed — nothing reached or left Recotap."""
 
 
+FEED_TIMEOUT_SECONDS = 120
+
+
+async def _feed_isolated() -> dict[str, Any]:
+    """The metric/signal feed, never raising. Its own session, its own time limit."""
+    import asyncio
+
+    from app.database import task_session
+    from gtm.modules.recotap_feed.service import feed
+
+    async def _run() -> dict[str, Any]:
+        async with task_session() as session:
+            return await feed(session)
+
+    try:
+        return await asyncio.wait_for(_run(), FEED_TIMEOUT_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - the old steps must never be affected by this one (a cancel or shutdown still passes through)
+        logger.exception("recotap sync: feed_metrics failed (ignored)")
+        return {"feed": "error", "error": str(exc)[:300]}
+
+
 async def _sync(full: bool) -> dict[str, Any]:
     # task_session(), never the module-level AsyncSessionLocal: the shared engine
     # binds its asyncpg protocols to the first event loop that touches it, and
@@ -61,7 +82,6 @@ async def _sync(full: bool) -> dict[str, Any]:
         sync_crm_journey,
     )
     from app.services.recotap_activities import push_activities
-    from gtm.modules.recotap_feed.service import feed
     from app.services.recotap_deals import push_deals
 
     if not RecotapClient().configured():
@@ -78,8 +98,6 @@ async def _sync(full: bool) -> dict[str, Any]:
         ("pull", lambda s: pull_into_db(s, incremental=not full)),
         ("link", link_recotap_accounts),
         ("crm_journey", sync_crm_journey),
-        # Read only, from our own table: today's Recotap numbers into the metric store, and the week's signals onto accounts (switch OFF = none kept).
-        ("feed_metrics", feed),
         # Before the account push, because push_crm_status resolves the CRM-stage
         # custom field and we want the stage taxonomy registered alongside it.
         # Returns "already_registered" on every run after the first — Recotap
@@ -100,12 +118,14 @@ async def _sync(full: bool) -> dict[str, Any]:
         # A step can also report its own failure without raising.
         if isinstance(out[key], dict) and str(out[key].get("status") or "").lower() == "error":
             failed_steps.append(key)
+    # LAST and isolated: today's Recotap numbers into the metric store and the week's signals onto accounts (reads our own table, sends nothing). Whatever happens here
+    # is logged and swallowed: it never fails, retries or delays the steps above, and it is not counted in failed_steps. It is bounded so it cannot hold the worker.
+    if failed_steps != [key for key, _ in steps]:  # the steps all failing raises below; the feed adds nothing then
+        out["feed_metrics"] = await _feed_isolated()
     if failed_steps:
         out["status"] = "partial"
     if len(failed_steps) == len(steps):
-        raise RecotapSyncFailed(
-            "; ".join(f"{key}: {out[key].get('error') or 'error'}" for key in failed_steps)[:1000]
-        )
+        raise RecotapSyncFailed("; ".join(f"{key}: {out[key].get('error') or 'error'}" for key in failed_steps)[:1000])
     return out
 
 

@@ -119,3 +119,103 @@ async def test_with_the_switch_on_a_signal_lands_on_the_account_once(api, db_ses
     assert (
         await db_session.scalar(select(IntentSignalRecord.company_id).where(IntentSignalRecord.source == "marketing"))
     ) == account
+
+
+# ---- isolation inside the live classic sync ---------------------------------------------------------------------------------------------------------------
+
+
+async def _run_sync(monkeypatch, feed_fn, order):
+    import contextlib
+
+    import app.clients.recotap as client_module
+    import app.database as database
+    import app.services.recotap as svc
+    import app.services.recotap_activities as activities
+    import app.services.recotap_deals as deals
+    import gtm.modules.recotap_feed.service as feed_module
+    from app.tasks import recotap as task
+
+    def step(name):
+        async def run(session, *a, **k):
+            order.append(name)
+            return {"done": name}
+
+        return run
+
+    @contextlib.asynccontextmanager
+    async def fake_session():
+        yield object()
+
+    monkeypatch.setattr(client_module.RecotapClient, "configured", lambda self: True)
+    monkeypatch.setattr(database, "task_session", fake_session)
+    for name in (
+        "pull_into_db",
+        "link_recotap_accounts",
+        "sync_crm_journey",
+        "register_deal_stages",
+        "push_crm_status",
+    ):
+        monkeypatch.setattr(svc, name, step(name))
+    monkeypatch.setattr(activities, "push_activities", step("push_activities"))
+    monkeypatch.setattr(deals, "push_deals", step("push_deals"))
+    monkeypatch.setattr(feed_module, "feed", feed_fn)
+    return await task._sync(False)
+
+
+async def test_a_failing_feed_never_touches_the_old_steps_and_runs_last(monkeypatch):
+    order: list[str] = []
+
+    async def broken(session):
+        order.append("feed")
+        raise RuntimeError("feed exploded")
+
+    out = await _run_sync(monkeypatch, broken, order)
+    assert out["status"] == "ok"  # the classic sync still reports success
+    assert order == [
+        "pull_into_db",
+        "link_recotap_accounts",
+        "sync_crm_journey",
+        "register_deal_stages",
+        "push_crm_status",
+        "push_deals",
+        "push_activities",
+        "feed",
+    ]  # the feed is last
+    assert (
+        out["feed_metrics"]["feed"] == "error"
+        and "status" not in out["feed_metrics"]
+        and out["pull"] == {"done": "pull_into_db"}
+    )
+
+
+async def test_a_slow_feed_is_cut_off_and_does_not_hold_or_fail_the_sync(monkeypatch):
+    import asyncio
+
+    from app.tasks import recotap as task
+
+    monkeypatch.setattr(task, "FEED_TIMEOUT_SECONDS", 0.05)
+
+    async def slow(session):
+        await asyncio.sleep(5)
+
+    out = await _run_sync(monkeypatch, slow, [])
+    assert out["status"] == "ok" and out["feed_metrics"]["feed"] == "error"
+
+
+async def test_the_feed_sends_nothing_to_recotap_and_with_the_switch_off_keeps_only_numbers(db_session, monkeypatch):
+    import httpx
+
+    calls: list[str] = []
+
+    async def trap(self, *args, **kwargs):
+        calls.append("http")
+        raise AssertionError("the feed must not call anything")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", trap)
+    monkeypatch.setattr(httpx.AsyncClient, "get", trap)
+    monkeypatch.setattr(httpx.AsyncClient, "request", trap)
+    await _insert(db_session, "acme.com", 80, 4)
+    await db_session.commit()
+    out = await feed(db_session, NOW)
+    assert calls == [] and out["signals_off"] is True and out["signals_stored"] == 0 and out["numbers_written"] == 7
+    assert await db_session.scalar(select(func.count()).select_from(IntentSignalRecord)) == 0
