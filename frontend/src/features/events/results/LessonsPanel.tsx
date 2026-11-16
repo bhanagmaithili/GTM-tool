@@ -53,7 +53,7 @@ export function LessonsPanel({ l, action }: { l: Lessons; action: ReactNode }) {
   const prev = l.previous;
   return (
     <div className="flex min-w-0 flex-col gap-3" data-tour="event-results-lessons">
-      <p className="min-w-0 break-words text-sm text-fg-muted">{prev ? `Last edition: ${prev.name}${prev.date_start ? `, ${formatDay(prev.date_start)}` : ""}.` : "There is no earlier edition of this event in the CRM to look back on."}</p>
+      <p className="min-w-0 break-words text-sm text-fg-muted">{prev ? `Last edition: ${prev.name}${prev.date_start ? `, ${formatDay(prev.date_start)}` : ""}.` : "There is no earlier edition of this event in the CRM to look back on. An earlier edition is another event with the same name and an earlier start date, so a first edition, or an event with no start date, has none."}</p>
       {action}
       {running ? <p role="status" className="text-sm text-fg-muted">The agent is reading last edition. The lessons show here when they are ready.</p> : null}
       {l.status === "failed" ? <p role="alert" className="min-w-0 break-words text-sm text-danger">The last attempt failed{l.error ? `: ${l.error}` : "."}{l.summary ? " The lessons below are from the earlier run." : ""}</p> : null}
