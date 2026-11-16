@@ -13,7 +13,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import approvals
+from gtm.modules.events import approvals, spend_lines
 from gtm.modules.events.logistics_models import EventBoothItemRecord, EventGoodiesAllocRecord, EventShipmentRecord, EventTravellerRecord, GoodiesInventoryRecord
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.spend_schemas import CategorySpend, EventSpend, SpendAmount, SpendColumns, SpendEvent
@@ -48,9 +48,10 @@ class _Sheet:
         self.logistics: dict[str, Pot] = {c: defaultdict(int) for c in CATEGORIES}
         self.approved: Pot = defaultdict(int)
         self.pending: Pot = defaultdict(int)
+        self.lines: Pot = defaultdict(int)
 
     def columns(self) -> dict[str, object]:
-        return {"expected_cost": lines(self.expected), "logistics": [CategorySpend(category=c, amounts=lines(self.logistics[c])) for c in CATEGORIES], "approved": lines(self.approved), "pending": lines(self.pending)}  # type: ignore[arg-type]
+        return {"expected_cost": lines(self.expected), "logistics": [CategorySpend(category=c, amounts=lines(self.logistics[c])) for c in CATEGORIES], "approved": lines(self.approved), "pending": lines(self.pending), "spend_lines": lines(self.lines)}  # type: ignore[arg-type]
 
 
 def _add(pot: Pot, currency: str | None, amount: int, fallback: str) -> None:
@@ -105,11 +106,14 @@ async def build(session: AsyncSession, *, year: int | None = None, status: str |
             if event_id in sheets:
                 _add(sheets[event_id].approved if st == approvals.APPROVED else sheets[event_id].pending, currency, int(total), currency_of[event_id])
         await _logistics(session, sheets, currency_of)
+        for event_id, amounts in (await spend_lines.by_event(session, list(sheets))).items():
+            for a in amounts:
+                sheets[event_id].lines[a.currency] += a.amount_cents
     total = _Sheet()
     for sheet in sheets.values():
-        for src, dst in ((sheet.expected, total.expected), (sheet.approved, total.approved), (sheet.pending, total.pending), *((sheet.logistics[c], total.logistics[c]) for c in CATEGORIES)):
+        for src, dst in ((sheet.expected, total.expected), (sheet.approved, total.approved), (sheet.pending, total.pending), (sheet.lines, total.lines), *((sheet.logistics[c], total.logistics[c]) for c in CATEGORIES)):
             for currency, amount in src.items():
                 dst[currency] += amount  # the same currency only: a pot is one currency's money
     rows = [SpendEvent(id=e.id, name=e.name, status=e.status, edition_year=e.edition_year, date_start=e.date_start, date_end=e.date_end, **sheets[e.id].columns()) for e in events]  # type: ignore[arg-type]
-    seen = sorted({a.currency for r in rows for a in (*r.expected_cost, *r.approved, *r.pending, *(x for c in r.logistics for x in c.amounts))})
+    seen = sorted({a.currency for r in rows for a in (*r.expected_cost, *r.approved, *r.pending, *r.spend_lines, *(x for c in r.logistics for x in c.amounts))})
     return EventSpend(events=rows, totals=SpendColumns(**total.columns()), currencies=seen, years=years)  # type: ignore[arg-type]

@@ -1,0 +1,50 @@
+{
+  "id": "events-spend-lines",
+  "title": "Spend lines on an event",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-spend-lines"
+  ],
+  "release": "v5.57-evspend",
+  "version": "v5.57-evspend",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301",
+    "/events/spend"
+  ],
+  "summary": "Every event page now has a Spend section: a plain list of what the event costs, each line in its own currency, with a total per currency.",
+  "learned": [
+    "Seeing an event's spend lines and a total per currency",
+    "Adding a line in any three-letter currency",
+    "Finding the lines on the Event spend page"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-spend",
+      "text": "Every event page now has a Spend section. It lists what the event costs, one line each, with the line's own currency. Here a dollar line and a pound line sit side by side.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-spend-line-totals",
+      "text": "The totals are one per currency. Dollars and pounds are never added together and nothing is converted. Use Add a spend line to enter another, with any three-letter currency code such as USD, GBP, INR or AED. People who only read events see the list but no buttons.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/events/spend",
+      "target": "event-spend-totals",
+      "text": "The Event spend page reads the same lines in a Spend lines entered column, with a total per currency. Approved and pending still come only from approval requests: an entered line is not approved spend.",
+      "action": "next"
+    }
+  ]
+}

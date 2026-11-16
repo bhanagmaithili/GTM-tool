@@ -19,10 +19,10 @@ vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/shared/session/auth", () => ({ useAuth: () => ({ user: { role: state.role } }) }));
 
 const cats = (fields: Record<string, { currency: string; amount_cents: number }[]> = {}) => ["travel", "booth", "goodies", "shipping", "other"].map((category) => ({ category, amounts: fields[category] ?? [] }));
-const event = (fields: object = {}) => ({ id: "e1", name: "US Summit", status: "Proposed", edition_year: 2026, date_start: "2026-12-01", date_end: null, expected_cost: [{ currency: "USD", amount_cents: 1000000 }], logistics: cats({ travel: [{ currency: "USD", amount_cents: 41250 }], booth: [{ currency: "GBP", amount_cents: 122810 }] }), approved: [{ currency: "USD", amount_cents: 200000 }], pending: [], ...fields });
+const event = (fields: object = {}) => ({ id: "e1", name: "US Summit", status: "Proposed", edition_year: 2026, date_start: "2026-12-01", date_end: null, expected_cost: [{ currency: "USD", amount_cents: 1000000 }], logistics: cats({ travel: [{ currency: "USD", amount_cents: 41250 }], booth: [{ currency: "GBP", amount_cents: 122810 }] }), approved: [{ currency: "USD", amount_cents: 200000 }], pending: [], spend_lines: [{ currency: "GBP", amount_cents: 80000 }, { currency: "USD", amount_cents: 120050 }], ...fields });
 const body = () => ({
-  events: [event(), event({ id: "e2", name: "UK Summit", expected_cost: [{ currency: "GBP", amount_cents: 500000 }], logistics: cats(), approved: [], pending: [{ currency: "GBP", amount_cents: 70000 }] })],
-  totals: { expected_cost: [{ currency: "GBP", amount_cents: 500000 }, { currency: "USD", amount_cents: 1000000 }], logistics: cats({ travel: [{ currency: "USD", amount_cents: 41250 }] }), approved: [{ currency: "USD", amount_cents: 200000 }], pending: [{ currency: "GBP", amount_cents: 70000 }] },
+  events: [event(), event({ id: "e2", name: "UK Summit", expected_cost: [{ currency: "GBP", amount_cents: 500000 }], logistics: cats(), approved: [], pending: [{ currency: "GBP", amount_cents: 70000 }], spend_lines: [] })],
+  totals: { expected_cost: [{ currency: "GBP", amount_cents: 500000 }, { currency: "USD", amount_cents: 1000000 }], logistics: cats({ travel: [{ currency: "USD", amount_cents: 41250 }] }), approved: [{ currency: "USD", amount_cents: 200000 }], pending: [{ currency: "GBP", amount_cents: 70000 }], spend_lines: [{ currency: "GBP", amount_cents: 80000 }, { currency: "USD", amount_cents: 120050 }] },
   currencies: ["GBP", "USD"], years: [2026, 2025],
 });
 const open = () => render(<MemoryRouter><EventSpendPage /></MemoryRouter>);
@@ -52,6 +52,15 @@ describe("the Event spend page", () => {
     expect(screen.getByRole("columnheader", { name: "Approved requests" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Pending approval" })).toBeInTheDocument();
     expect(screen.queryByText(/paid/i, { selector: "th, td" })).toBeNull();
+  });
+
+  it("shows the spend lines entered on each event as one line per currency, apart from approved spend", () => {
+    open();
+    expect(screen.getByRole("columnheader", { name: "Spend lines entered" })).toBeInTheDocument();
+    const totals = screen.getByText(/Total per currency/).closest("tr")!;
+    expect(within(totals).getByText("£800")).toBeInTheDocument();
+    expect(within(totals).getByText("$1,200.50")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Approved requests" })).toBeInTheDocument(); // the labels stay as they were
   });
 
   it("links each event to its page for a role that can open events, and not for Finance", () => {
