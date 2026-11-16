@@ -1,0 +1,31 @@
+{
+  "id": "admin-metrics-import",
+  "title": "Import outside-tool numbers from a CSV",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.63-metricimp",
+  "version": "v5.63-metricimp",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control"
+  ],
+  "summary": "Check a CSV of numbers, then store it.",
+  "learned": [
+    "Where the import is",
+    "Why Check file comes first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control",
+      "text": "Control panel, a motion, Edit plan on, Edit tiles and numbers: Import numbers from a CSV (source, key, value, as_of; optional unit, motion, note). Check file is a dry run; Store keeps the new rows. The same file twice adds nothing. Marketing admins only; nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
