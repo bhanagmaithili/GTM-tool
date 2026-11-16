@@ -65,6 +65,8 @@ class PlanStandardPoint(BaseModel):
 class PlanStandard(BaseModel):
     points: list[PlanStandardPoint] = Field(description="Rakesh's 7 points, in order.")
     ticks: int = Field(description="How many are met.")
+    checked: int | None = Field(None, description="Pieces of the channel the Checker gave a verdict on; null while the CRM does not store Checker verdicts.")
+    open_flags: int | None = Field(None, description="Pieces of the channel with a flag or fail verdict that are still draft, in review or sent back; null while verdicts are not stored.")
 
 
 class PlanGate(BaseModel):

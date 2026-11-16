@@ -29,6 +29,18 @@ _connections = table("marketing_tool_connections", column("tool"), column("enabl
 _google = table("marketing_google_sync", column("enabled"), column("last_synced_at"), column("last_status"))
 
 
+def g4(r: PlanChannelRow, facts) -> PlanGate:
+    """Drafts use central facts only, and the Checker's flags are shown: facts cited by the channel's pieces, and Checker verdicts on them once the CRM stores them."""
+    if facts is None or facts.state != "yes":
+        return _g("G4", "no", "No piece of this channel cites approved facts yet.")
+    checked = r.standard.checked if r.standard else None
+    if checked is None:
+        return _g("G4", "not_built", "Its pieces cite approved facts, but Checker verdicts are not stored on pieces yet, so the gate cannot be shown as met.")
+    if not checked:
+        return _g("G4", "no", "Its pieces cite approved facts, but the Checker has not given a verdict on any piece yet.")
+    return _g("G4", "yes", f"Its pieces cite approved facts and the Checker gave a verdict on {checked}; {r.standard.open_flags} with an open flag or fail.")
+
+
 def _g(key: str, state: str, why: str) -> PlanGate:
     return PlanGate(key=key, label=dict(LABELS)[key], state=state, why=why)
 
@@ -82,8 +94,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             g1,
             _g("G2", "not_built", "Agent suggestions with evidence are not in the CRM yet."),
             _g("G3", "not_built", "The suggestion backlog and its cadence are not in the CRM yet."),
-            _g("G4", "no" if facts is None or facts.state != "yes" else "not_built", "No piece of this channel cites approved facts yet." if facts is None or facts.state != "yes" else
-               "Its pieces cite approved facts, but checker flags are not stored on pieces yet, so the gate cannot be shown as met."),
+            g4(r, facts),
             _g("G5", points["chain"].state if "chain" in points else "no", points["chain"].why if "chain" in points else "No approval chain is known for this channel."),
             _g("G6", "not_built", "No publish slot puts an approved item in the tool's safe state yet."),
             _g("G7", "not_built", "No scheduled status check reads the tool back yet."),

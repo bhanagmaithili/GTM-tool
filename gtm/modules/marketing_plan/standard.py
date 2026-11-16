@@ -26,8 +26,30 @@ MEASURE_DAYS = 30
 ROLE_HOLDERS = ("product", "client", "named_answerer")  # the roles an admin names a person for; account owner and author resolve per piece
 
 
+def draft_point(seqs: list, drafting: set, key: tuple, cited: set, checker: dict | None) -> PlanStandardPoint:
+    """Agents draft + a claims check: an agent drafting step, and what the Checker said about the channel's pieces when the CRM stores its verdicts."""
+    if not any(s.id in drafting for s in seqs):
+        return _p("draft", "no", "No content sequence of this channel has an agent drafting step.")
+    if checker is None:
+        tail = "its pieces cite approved facts or claims, checked when a piece is approved (Checker verdicts are not stored in the CRM yet)." if key in cited else "no piece of it cites approved facts or claims yet, and Checker verdicts are not stored in the CRM yet."
+        return _p("draft", "yes", "A content sequence of this channel has an agent drafting step; " + tail)
+    checked, flags = checker.get(key, (0, 0))
+    if not checked:
+        return _p("draft", "no", "An agent drafts it, but the Checker has not given a verdict on any piece of this channel yet.")
+    return _p("draft", "yes", f"An agent drafts it and the Checker gave a verdict on {checked} {'piece' if checked == 1 else 'pieces'}; {flags} with an open flag or fail.")
+
+
 def _p(key: str, state: str, why: str) -> PlanStandardPoint:
     return PlanStandardPoint(key=key, label=dict(POINTS)[key], state=state, why=why)
+
+
+async def _checker(session: AsyncSession) -> dict[tuple, tuple[int, int]] | None:
+    """Per (program, channel): pieces the Checker gave a verdict on, and pieces with an open flag or fail. None while the pieces do not store Checker verdicts (the column is not there yet)."""
+    if not await session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'check_verdict')")):
+        return None
+    rows = (await session.execute(text("SELECT program, channel, count(*) FILTER (WHERE check_verdict IS NOT NULL), "
+                                       "count(*) FILTER (WHERE check_verdict IN ('flag', 'fail') AND status IN ('draft', 'in_review', 'sent_back')) FROM content_pieces GROUP BY program, channel"))).all()
+    return {(prog, name): (int(checked), int(flags)) for prog, name, checked, flags in rows}
 
 
 async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
@@ -45,6 +67,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     cited = {k for k, v in pieces.items() if any(v.values())}  # facts cited
     if await session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'claim_ids')")):  # approved competitor claims, when that column exists
         cited |= {(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
+    checker = await _checker(session)
     recurring = {(i.program, i.channel) for i in await items_mod.read(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await chains.view(session), await chains.holders_view(session)
     if held:  # a role whose holder has left (inactive) is empty, the same rule the Needs a person queue uses (content.needs_person)
@@ -61,9 +84,7 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             _p("start", "yes", "A recurring action item sets its start and channel.") if key in recurring else
             _p("start", "no", "A content sequence exists but is not approved yet." if seqs else "No content sequence or recurring action item names this channel."),
             _p("inputs", "yes", "Its pieces cite approved facts.") if any(pieces.get(key, {}).values()) else _p("inputs", "no", "No piece of this channel cites approved facts yet."),
-            _p("draft", "yes", "A content sequence of this channel has an agent drafting step; " + ("its pieces cite approved facts or claims, which are checked when a piece is approved (checker flags themselves are not stored yet)." if key in cited else
-                                                                                                    "no piece of it cites approved facts or claims yet, so there is no claims-check evidence.")) if any(s.id in drafting for s in seqs) else
-            _p("draft", "no", "No content sequence of this channel has an agent drafting step."),
+            draft_point(seqs, drafting, key, cited, checker),
         ]
         if not kinds:
             points.append(_p("chain", "no", "No content kind is known for this channel, so no approval chain applies."))
@@ -74,4 +95,5 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
         points += [_p("publish", "not_built", "No publish slot for this tool yet (waits for X-2 / CF-2)."), _p("status", "not_built", "No scheduled status check from the tool yet (waits for X-1)."),
                    _p("measure", "yes", f"A synced or entered number for this channel is from the last {MEASURE_DAYS} days.") if r.id in measured else
                    _p("measure", "no", f"No number for this channel from the last {MEASURE_DAYS} days.")]
-        r.standard = PlanStandard(points=points, ticks=sum(1 for p in points if p.state == "yes"))
+        counts = checker.get(key, (0, 0)) if checker is not None else (None, None)
+        r.standard = PlanStandard(points=points, ticks=sum(1 for p in points if p.state == "yes"), checked=counts[0], open_flags=counts[1])

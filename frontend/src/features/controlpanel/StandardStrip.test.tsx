@@ -67,3 +67,18 @@ describe("the Standard strip", () => {
     expect(screen.queryByLabelText("The 11 build gates")).toBeNull();
   });
 });
+
+
+describe("the Checker count on the strip", () => {
+  const base = { points: [], ticks: 3 };
+  it("shows pieces with open Checker flags, and nothing when there are none or the CRM does not store verdicts", () => {
+    const { rerender } = render(<StandardStrip standard={{ ...base, checked: 4, open_flags: 2 }} />);
+    expect(screen.getByText("2 pieces with open Checker flags")).toBeTruthy();
+    rerender(<StandardStrip standard={{ ...base, checked: 4, open_flags: 1 }} />);
+    expect(screen.getByText("1 piece with open Checker flags")).toBeTruthy();
+    rerender(<StandardStrip standard={{ ...base, checked: 4, open_flags: 0 }} />);
+    expect(screen.queryByText(/open Checker flags/)).toBeNull();
+    rerender(<StandardStrip standard={{ ...base, checked: null, open_flags: null }} />);
+    expect(screen.queryByText(/open Checker flags/)).toBeNull();
+  });
+});

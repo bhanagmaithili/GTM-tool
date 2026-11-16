@@ -22,6 +22,7 @@ export function StandardStrip({ standard, gates }: { standard: PlanStandard; gat
           {standard.points.map((p) => <span key={p.key} title={describe(p)} className={cn("size-2.5 rounded-full border", MARK[p.state] ?? MARK.no)} />)}
         </span>
         <span className="text-xs font-medium tabular-nums text-fg">{standard.ticks} of 7</span>
+        {standard.open_flags ? <Tag color="amber">{standard.open_flags} {standard.open_flags === 1 ? "piece" : "pieces"} with open Checker flags</Tag> : null}
       </button>
       {open ? (
         <div className="flex flex-col gap-1.5">

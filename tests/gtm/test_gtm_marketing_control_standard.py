@@ -101,3 +101,30 @@ async def test_a_role_whose_holder_is_inactive_is_empty_for_the_strip_as_it_is_f
     await db_session.execute(text("UPDATE users SET is_active = false WHERE id = :i"), {"i": holder})
     await db_session.commit()
     assert {p["key"]: p["state"] for p in _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]["points"]}["chain"] == "no"
+
+
+async def test_the_checker_verdicts_are_read_when_the_pieces_store_them_and_not_built_when_they_do_not(api, db_session):
+    from sqlalchemy import text
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing")
+    await _plan(db_session, harika)
+    seq = ContentSequenceRecord(name="Blog run", channel="Blog articles", program="be-found", piece_kind="post", status="approved", interval_days=14, start_date=date(2026, 11, 20))
+    db_session.add(seq)
+    await db_session.flush()
+    db_session.add_all([ContentStepRecord(sequence_id=seq.id, position=1, kind="agent", agent="pipeline"),
+                        ContentPieceRecord(kind="post", title="Cited", channel="Blog articles", program="be-found", fact_ids=[str(uuid.uuid4())])])
+    await db_session.commit()
+    has_column = bool(await db_session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'check_verdict')")))
+    standard = _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())
+    draft = next(p for p in standard["standard"]["points"] if p["key"] == "draft")
+    g4 = next(g for g in standard["gates"]["gates"] if g["key"] == "G4")
+    if not has_column:  # until the Checker verdict columns land, the half that cannot be read says so and nothing errors
+        assert standard["standard"]["checked"] is None and standard["standard"]["open_flags"] is None and draft["state"] == "yes" and "not stored" in draft["why"] and g4["state"] == "not_built"
+        return
+    assert standard["standard"]["checked"] == 0 and draft["state"] == "no" and g4["state"] == "no"  # nothing checked yet
+    await db_session.execute(text("UPDATE content_pieces SET check_verdict = 'flag', check_issues = '[]'::jsonb, check_at = now(), status = 'in_review' WHERE title = 'Cited'"))
+    await db_session.commit()
+    again = _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())
+    assert again["standard"]["checked"] == 1 and again["standard"]["open_flags"] == 1
+    assert next(p for p in again["standard"]["points"] if p["key"] == "draft")["state"] == "yes" and next(g for g in again["gates"]["gates"] if g["key"] == "G4")["state"] == "yes"
