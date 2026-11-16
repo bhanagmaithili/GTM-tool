@@ -22166,6 +22166,117 @@
         "title": "EnrollmentView",
         "type": "object"
       },
+      "EscalationChange": {
+        "properties": {
+          "first_after_days": {
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "First After Days",
+            "type": "integer"
+          },
+          "last_after_days": {
+            "maximum": 180.0,
+            "minimum": 1.0,
+            "title": "Last After Days",
+            "type": "integer"
+          },
+          "marketing": {
+            "$ref": "#/components/schemas/EscalationSide"
+          },
+          "owner_after_days": {
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Owner After Days",
+            "type": "integer"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/EscalationSide"
+          }
+        },
+        "required": [
+          "owner_after_days",
+          "first_after_days",
+          "last_after_days",
+          "marketing",
+          "sales"
+        ],
+        "title": "EscalationChange",
+        "type": "object"
+      },
+      "EscalationSide": {
+        "properties": {
+          "first": {
+            "description": "Told first, once the item has been overdue the first step's days.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "First",
+            "type": "array"
+          },
+          "last": {
+            "description": "Told last, once the item has been overdue the last step's days.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Last",
+            "type": "array"
+          }
+        },
+        "title": "EscalationSide",
+        "type": "object"
+      },
+      "EscalationView": {
+        "description": "Who is told about an overdue event item: the settings of the ``checklist_overdue`` alert. Days count after the due date and are shared by both sides.",
+        "properties": {
+          "alert_enabled": {
+            "description": "Whether the alert is ON. Read only here: the switch is in Settings > Alerts.",
+            "title": "Alert Enabled",
+            "type": "boolean"
+          },
+          "first_after_days": {
+            "title": "First After Days",
+            "type": "integer"
+          },
+          "last_after_days": {
+            "title": "Last After Days",
+            "type": "integer"
+          },
+          "marketing": {
+            "$ref": "#/components/schemas/EscalationSide"
+          },
+          "owner_after_days": {
+            "title": "Owner After Days",
+            "type": "integer"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/EscalationSide"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "alert_enabled",
+          "owner_after_days",
+          "first_after_days",
+          "last_after_days",
+          "marketing",
+          "sales"
+        ],
+        "title": "EscalationView",
+        "type": "object"
+      },
       "EstimateSide": {
         "description": "Part 1 or the held accounts. Accounts and gaps are all of them, and the spend is a ceiling for what's still to go.",
         "properties": {
@@ -89749,6 +89860,68 @@
         "summary": "Events Today",
         "tags": [
           "events during"
+        ]
+      }
+    },
+    "/api/v2/events/escalation": {
+      "get": {
+        "description": "Who hears about an overdue event item, and after how many days (the checklist_overdue alert's settings). Also says whether that alert is on.",
+        "operationId": "get_event_escalation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Event Escalation",
+        "tags": [
+          "events"
+        ]
+      },
+      "put": {
+        "description": "Save the ladder's days and people. Never switches the alert on or off, and sends nothing.",
+        "operationId": "save_event_escalation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalationChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Event Escalation",
+        "tags": [
+          "events"
         ]
       }
     },
