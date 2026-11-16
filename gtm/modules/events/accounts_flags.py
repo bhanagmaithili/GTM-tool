@@ -80,8 +80,22 @@ async def facts_of(session: AsyncSession, account_ids: Iterable[uuid.UUID | None
     return out
 
 
-def flags_of(facts: AccountFacts | None, *, suggested_name: str | None, ae_id: uuid.UUID | None, sdr_id: uuid.UUID | None) -> list[EventReviewFlag]:
+DELETED_WORDS = "This account was deleted. Link another account or ignore it."
+
+
+async def deleted_ids(session: AsyncSession, account_ids: Iterable[uuid.UUID | None]) -> set[uuid.UUID]:
+    """Which of these accounts have been soft-deleted (their rows can't be approved: the account is gone)."""
+    ids = list({i for i in account_ids if i})
+    out: set[uuid.UUID] = set()
+    for part in _chunks(ids):
+        out |= set((await session.scalars(select(AccountRecord.id).where(AccountRecord.id.in_(part), AccountRecord.deleted_at.is_not(None)))).all())
+    return out
+
+
+def flags_of(facts: AccountFacts | None, *, suggested_name: str | None, ae_id: uuid.UUID | None, sdr_id: uuid.UUID | None, account_deleted: bool = False) -> list[EventReviewFlag]:
     """The flags for one row. ``blocking`` ones stop a bulk approval; the others only tell."""
+    if account_deleted:
+        return [EventReviewFlag(key="account_deleted", label=DELETED_WORDS, blocking=True)]
     if facts is None:
         return [EventReviewFlag(key="loose_match" if suggested_name else "unmatched", label="Link the account first.", blocking=True,
                                 detail=f"Suggested account: {suggested_name} (not linked until a person confirms)." if suggested_name else "No account in the CRM matches.")]  # fmt: skip

@@ -31,6 +31,7 @@ async def _deliver() -> dict:
     from app.models.notification import Notification
     from app.models.task import Task
     from app.services.notifications import create_notification
+    from gtm.modules.alerts.catalog import BY_KEY
     from gtm.modules.alerts.engine import due_alerts
 
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
@@ -48,6 +49,7 @@ async def _deliver() -> dict:
                 await create_notification(
                     session, user_id=alert.user_id, type=alert.kind, title=alert.title, body=alert.body,
                     action_payload=alert.payload or None, dedup_key=alert.dedup_key, commit=False,
+                    push=BY_KEY[alert.kind].push if alert.kind in BY_KEY else True,  # a rule marked push=False stays in the bell
                 )
                 sent += 1
                 if alert.task:

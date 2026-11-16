@@ -83,7 +83,10 @@ async def detail(session: AsyncSession, actor: Actor, event_id: uuid.UUID, row_i
     deal: DealRecord | None = None
     prospected_by: list[str] = []
     people: list[ProspectRecord] = []
-    if account is None:
+    gone = account is not None and account.deleted_at is not None
+    if gone:
+        rule = flags_lib.DELETED_WORDS
+    elif account is None:
         rule = "Not tied to an account in the CRM yet, so nothing is known about it." + (f" It may be {suggested.name}." if suggested else "")
     elif group == v.CUSTOMER:
         deal = await session.scalar(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).order_by(DealRecord.updated_at.desc()).limit(1))
@@ -99,13 +102,13 @@ async def detail(session: AsyncSession, actor: Actor, event_id: uuid.UUID, row_i
         rule = "Already prospected: " + ", and ".join(said[p] for p in prospected_by) + "."
     else:
         rule = "New to Beacon: no people, no deals and no status."
-    if account is not None:
+    if account is not None and not gone:
         people = list((await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == account.id).order_by(ProspectRecord.created_at, ProspectRecord.id))).all())
     owner_ids = {row.owner_ae_id, row.owner_sdr_id, account.assigned_to_id if account else None, account.sdr_id if account else None, deal.assigned_to_id if deal else None}
     names = await match.user_names(session, owner_ids)
     ae_id, sdr_id = row.owner_ae_id or (account.assigned_to_id if account else None), row.owner_sdr_id or (account.sdr_id if account else None)
     facts = (await flags_lib.facts_of(session, [account.id])).get(account.id) if account is not None else None
-    flags = flags_lib.flags_of(facts, suggested_name=suggested.name if suggested else None, ae_id=ae_id, sdr_id=sdr_id)  # the same flags the bulk approval and the importer count
+    flags = flags_lib.flags_of(facts, suggested_name=suggested.name if suggested else None, ae_id=ae_id, sdr_id=sdr_id, account_deleted=gone)  # the same flags the bulk approval and the importer count
     stops = [rules.contact_stop(p) for p in people]
     dnc, unsub = sum(1 for s in stops if s == "do_not_contact"), sum(1 for s in stops if s == "unsubscribed")
     summary = EventReviewPeople(total=len(people), do_not_contact=dnc, unsubscribed=unsub)
@@ -116,7 +119,9 @@ async def detail(session: AsyncSession, actor: Actor, event_id: uuid.UUID, row_i
     history_rows = (await session.scalars(select(EventAccountReviewRecord).where(EventAccountReviewRecord.row_id == row.id, workspace.mine(EventAccountReviewRecord.workspace, session)).order_by(EventAccountReviewRecord.at, EventAccountReviewRecord.id))).all()
     hist_names = await match.user_names(session, {h.by_id for h in history_rows})
     history = [EventReviewHistoryLine(state=h.state, comment=h.comment, by=_ref(hist_names, h.by_id), at=h.at) for h in history_rows]  # type: ignore[arg-type]
-    if deal is not None and group == v.CUSTOMER:
+    if gone:
+        pass
+    elif deal is not None and group == v.CUSTOMER:
         rule = f"A customer: Closed Won deal {deal.name}, owner {names.get(deal.assigned_to_id, 'nobody')}."
     elif deal is not None:
         rule = f"Has an open deal: {deal.name} at {deal.stage}, owner {names.get(deal.assigned_to_id, 'nobody')}, last updated {_day(deal.updated_at)}."
@@ -125,5 +130,5 @@ async def detail(session: AsyncSession, actor: Actor, event_id: uuid.UUID, row_i
     return EventReviewDetail(
         row_id=row.id, event_id=event_id, account_id=row.account_id, name=(account.name if account else row.raw_name) or row.raw_domain or "Unnamed company", review_state=row.review_state, group=v.NOT_ATTENDING if not row.attending else group,  # type: ignore[arg-type]
         rule=rule, deal=_deal(deal, names) if deal else None, prospected_by=prospected_by, flags=flags, suggested_id=suggested.id if suggested else None, suggested_name=suggested.name if suggested else None,
-        ae=_ref(names, ae_id), sdr=_ref(names, sdr_id), people=summary, history=history, can_approve_now=account is not None,
+        ae=_ref(names, ae_id), sdr=_ref(names, sdr_id), people=summary, history=history, can_approve_now=account is not None and not gone,
     )  # fmt: skip
