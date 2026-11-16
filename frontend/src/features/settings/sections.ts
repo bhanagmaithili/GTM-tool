@@ -24,6 +24,7 @@ export type SectionKey =
   | "calling"
   | "agents"
   | "events"
+  | "marketing"
   | "sequences"
   | "knowledge"
   | "reports"
@@ -182,6 +183,7 @@ export const SECTIONS: SectionInfo[] = [
     access: "read",
     capability: "manage_sourcing",
   },
+  { key: "marketing", label: "Marketing", group: "Sales process", icon: Radar, summary: "The community watch list: where the community scout looks, the topics, and who answers there.", keywords: "marketing community watch list scout reddit subreddit forum slack linkedin group answerer answered cards topics keywords", access: "admin", capability: "marketing_workspace" },
   { key: "routing", label: "Lead routing", group: "Sales process", icon: Route, summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.", keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads", access: "read", capability: "manage_routing" },
   { key: "calling", label: "Calling", group: "Sales process", icon: PhoneCall, summary: "Which tool the Call button uses for each country, the Aircall connection, and each rep's Aircall user and number.", keywords: "call calling aircall phone dial dialer dialler country rules tool number rep mapping", access: "admin" },
   {

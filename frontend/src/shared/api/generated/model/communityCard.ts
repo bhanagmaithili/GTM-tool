@@ -9,6 +9,8 @@ import type { CommunityCardAnswerUrl } from './communityCardAnswerUrl';
 import type { CommunityCardAnsweredAt } from './communityCardAnsweredAt';
 import type { CommunityCardAnsweredBy } from './communityCardAnsweredBy';
 import type { CommunityCardAskedByName } from './communityCardAskedByName';
+import type { CommunityCardCheckLabel } from './communityCardCheckLabel';
+import type { CommunityCardCheckStatus } from './communityCardCheckStatus';
 import type { CommunityCardOwner } from './communityCardOwner';
 import type { CommunityCardPlatform } from './communityCardPlatform';
 import type { CommunityCardSkipReason } from './communityCardSkipReason';
@@ -24,6 +26,10 @@ export interface CommunityCard {
   asked_by_name: CommunityCardAskedByName;
   /** You are its owner (or an admin) and it is still new. */
   can_change: boolean;
+  /** What to show about the answer link: Waiting for check, Verified live, Not verified: why, or Not checked (check is off). Null until answered. */
+  check_label?: CommunityCardCheckLabel;
+  /** Whether the answer link was checked live. Only a check result makes it verified. */
+  check_status?: CommunityCardCheckStatus;
   created_at: string;
   id: string;
   owner: CommunityCardOwner;

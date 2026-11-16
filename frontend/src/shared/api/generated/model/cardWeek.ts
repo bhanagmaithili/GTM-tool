@@ -7,5 +7,7 @@
 
 export interface CardWeek {
   answered: number;
+  /** Of those answered, how many the check found live. */
+  verified?: number;
   week_start: string;
 }

@@ -155,6 +155,11 @@ async def _task(session: AsyncSession, audit: AuditRecord, finding: FindingRecor
 async def apply(session: AsyncSession, audit: AuditRecord, run: AuditRunRecord, raw: Any, *, complete: bool, checked: set[str] | None = None) -> None:
     """Take a run's findings in. ``complete`` is true only when the run says it looked at everything it was sent (a CRM report that was not capped, or an agent answering ``complete: true``):
     then findings it did not show are marked Fixed. Otherwise only findings about a page or asset the run names in ``checked`` can be closed; an empty or partial answer closes nothing."""
+    if audit.key == "answer_check":  # W1: the result marks community cards Verified / Not verified; it makes no findings or tasks
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.take_in(session, run, raw)
+        return
     now = utc_now_naive()
     rows = read(raw)
     existing = {f.fingerprint: f for f in await session.scalars(select(FindingRecord).where(FindingRecord.audit_id == audit.id))}

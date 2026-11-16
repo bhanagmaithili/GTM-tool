@@ -67,5 +67,13 @@ async def audit_callback(session: DbSession, body: dict[str, Any] = Body(...), a
         else:
             run.status, run.ended_at, run.error, run.output = "succeeded", now, None, out
             run.summary = str(out.get("summary") or "")[:1000] or None
+    if run.status == "failed" and audit is not None and audit.key == "answer_check":
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.release(session, run.id, run.error)  # its cards go back to Not checked, to be tried again
     await session.commit()
+    if audit is not None and audit.key == "answer_check":
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.follow_up(session, audit)  # cards marked while this run was in flight
     return {"ok": True}

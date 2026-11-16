@@ -104,6 +104,11 @@ export function CommunityPage() {
                       Our answer{card.answered_at ? `, ${formatDate(card.answered_at)}` : ""}
                     </a>
                   ) : null}
+                  {card.status === "answered" && card.check_label ? (
+                    <Tag color={card.check_status === "verified" ? "green" : card.check_status === "unverified" ? "red" : "gray"} data-testid="answer-check">
+                      {card.check_label}
+                    </Tag>
+                  ) : null}
                   {card.status === "skipped" && card.skip_reason ? <span className="text-sm text-fg-muted">Skipped: {card.skip_reason}</span> : null}
                   {card.can_change ? (
                     <span className="flex flex-wrap gap-2">

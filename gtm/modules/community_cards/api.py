@@ -92,6 +92,10 @@ async def mark_card_answered(card_id: uuid.UUID, body: AnsweredBody, session: Db
     card.status, card.answered_at, card.answered_by_id, card.updated_at = "answered", utc_now_naive(), actor.user_id, utc_now_naive()
     await service.close_task(session, card, "answered")
     await session.commit()
+    from gtm.modules.community_watch import answer_check
+
+    await answer_check.request(session, card, actor.user_id)  # Waiting for check, or Not checked (check is off): never verified until a check says so
+    await session.refresh(card)
     return (await service.items(session, actor, [card]))[0]
 
 

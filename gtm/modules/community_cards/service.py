@@ -72,11 +72,14 @@ async def items(session: AsyncSession, actor: Actor, cards: list[Card]) -> list[
     people = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     accounts = {a for a in (c.account_id for c in cards) if a}
     names = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_(accounts)))).all()} if accounts else {}
+    from gtm.modules.community_watch import answer_check
+
+    off = await answer_check.is_off(session) if any(c.status == "answered" for c in cards) else True
     person = lambda uid: PersonRef(id=uid, name=people[uid].name) if uid in people else None  # noqa: E731
     return [CommunityCard(
         id=c.id, platform=c.platform, thread_url=c.thread_url, asked_by_name=c.asked_by_name, question=c.question, suggested_reply=c.suggested_reply, owner=person(c.owner_id),
         account=CardAccount(id=c.account_id, name=names.get(c.account_id, "An account")) if c.account_id else None, status=c.status, answer_url=c.answer_url, answered_at=c.answered_at,
-        answered_by=person(c.answered_by_id), skip_reason=c.skip_reason, task_id=c.task_id, created_at=c.created_at, can_change=may_change(actor, c)) for c in cards]  # fmt: skip
+        answered_by=person(c.answered_by_id), skip_reason=c.skip_reason, task_id=c.task_id, check_status=c.verify_status or "not_checked", check_label=answer_check.label(c, off), created_at=c.created_at, can_change=may_change(actor, c)) for c in cards]  # fmt: skip
 
 
 def _title(card: Card) -> str:
@@ -110,5 +113,8 @@ async def summary(session: AsyncSession, weeks: int = 8) -> CardSummary:
     rows = (await session.execute(select(week, func.count()).where(Card.status == "answered", Card.answered_at >= since).group_by(week))).all()
     counts = {r[0].date(): r[1] for r in rows}
     opened = await session.scalar(select(func.count()).select_from(Card).where(Card.status == "new"))
-    series = [CardWeek(week_start=this - timedelta(weeks=i), answered=counts.get(this - timedelta(weeks=i), 0)) for i in range(weeks)]
+    from gtm.modules.community_watch import answer_check
+
+    checked = {w.week_start: w.verified for w in (await answer_check.weekly_counts(session, weeks)).weeks}
+    series = [CardWeek(week_start=this - timedelta(weeks=i), answered=counts.get(this - timedelta(weeks=i), 0), verified=checked.get(this - timedelta(weeks=i), 0)) for i in range(weeks)]
     return CardSummary(open=opened or 0, answered_this_week=series[0].answered, weeks=series)

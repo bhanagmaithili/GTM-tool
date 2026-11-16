@@ -35,6 +35,7 @@ import { PermissionsSection } from "./workspace/PermissionsSection";
 import { SequencesSection } from "./workspace/SequencesSection";
 import { AgentsSection } from "./workspace/agents/AgentsSection";
 import { EventsSection } from "./workspace/events/EventsSection";
+import { MarketingSection } from "./workspace/marketing/MarketingSection";
 import { NotificationsSection } from "./workspace/notifications/NotificationsSection";
 import { FeedbackAccessSection } from "./workspace/FeedbackAccessSection";
 import { OutreachSection } from "./workspace/outreach/OutreachSection";
@@ -61,6 +62,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   alerts: AlertRulesSection,
   agents: AgentsSection,
   events: EventsSection,
+  marketing: MarketingSection,
   notifications: NotificationsSection,
   feedback: FeedbackAccessSection,
   outreach: OutreachSection,

@@ -81,6 +81,9 @@ async def expire(session: AsyncSession, now: datetime | None = None) -> int:
     stale = (await session.scalars(select(AuditRunRecord).where(AuditRunRecord.status == "running", AuditRunRecord.started_at < now - TIMEOUT))).all()
     for run in stale:
         run.status, run.ended_at, run.error = "failed", now, "Studio did not answer within 30 minutes. Run it again."
+        from gtm.modules.community_watch import answer_check
+
+        await answer_check.release(session, run.id, "the check did not answer in time")  # its cards go back to Not checked, never stay Waiting
     return len(stale)
 
 
@@ -131,9 +134,26 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
             run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
             await session.commit()
             return run
+    answers = None
+    if audit.key == "answer_check":  # W1: the answer links of cards still waiting or not checked
+        from gtm.modules.community_watch import answer_check
+
+        answers = await answer_check.attach(session, run)
+        if not answers:
+            out = {"findings": [], "summary": "No answered card is waiting for a check."}
+            run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
+            await session.commit()
+            return run
+    watch_rows: list = []
+    if audit.key == "community_scout":  # W1: the watch list in Settings (the audit's plain watch text is used only while the list is empty)
+        from gtm.modules.community_watch import service as watch_service
+
+        watch_rows = await watch_service.for_scout(session)
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": watch_rows or [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "pages": pages, "answers": answers, "idempotency_key": str(run.id), "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?, asset_ref?}], summary, complete: true only if you checked everything you were sent, checked: [the pages or assets you did check]}"}
+    if audit.key == "answer_check":
+        query["callback"] = "For each item in answers, open answer_url and check it is live and answers thread_url. Answer with {findings:[{card_id, answer_url, verified: true|false, reason}], summary}. Never say verified: true without opening the link."
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:
