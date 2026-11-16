@@ -52,4 +52,24 @@ describe("Experiments", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("result before deciding");
     expect(api.change).not.toHaveBeenCalled();
   });
+
+  it("shows the name where the hypothesis is, and each group's numbers or No source yet", () => {
+    const named = { ...exp, name: "Comparison vs category", crm_measure: "leads_by_landing_page", groups: [], group_values: [{ label: "Comparison", patterns: ["/vs/"], sessions: 40, crm: 2, note: null }, { label: "Category", patterns: ["/x/"], sessions: null, crm: null, note: "No source yet" }] } as unknown as PlanExperiment;
+    api.list.mockReturnValue({ isPending: false, isError: false, data: [named] });
+    wrap(<ExperimentsSection motionKey="be-found" channels={[]} editing={false} />);
+    expect(screen.getByText("Comparison vs category")).toBeInTheDocument();
+    expect(screen.getByText(/40 sessions, 2 demo leads/)).toBeInTheDocument();
+    expect(screen.getByText(/No source yet sessions, No source yet demo leads/)).toBeInTheDocument();
+  });
+
+  it("sends the name, the two groups and the CRM measure from the form", async () => {
+    wrap(<ExperimentDialog motionKey="be-found" channels={[] as PlanChannelRow[]} onClose={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Hypothesis"), "h");
+    await userEvent.type(screen.getByLabelText("Name"), "Cmp");
+    await userEvent.type(screen.getByLabelText("Group A label"), "Comparison");
+    await userEvent.type(screen.getByLabelText("Group A page addresses"), "/compare/, /vs/");
+    await userEvent.selectOptions(screen.getByLabelText("CRM measure"), "leads_by_landing_page");
+    await userEvent.click(screen.getByRole("button", { name: "Save experiment" }));
+    await waitFor(() => expect(api.add).toHaveBeenCalledWith({ key: "be-found", data: expect.objectContaining({ name: "Cmp", crm_measure: "leads_by_landing_page", groups: [{ label: "Comparison", patterns: ["/compare/", "/vs/"] }] }) }, expect.anything()));
+  });
 });

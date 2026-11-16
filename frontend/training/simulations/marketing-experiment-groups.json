@@ -1,0 +1,31 @@
+{
+  "id": "marketing-experiment-groups",
+  "title": "Compare two groups of pages",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W9"
+  ],
+  "release": "v5.51-mktexpgroups",
+  "version": "v5.51-mktexpgroups",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Give an experiment a name, two groups of pages to compare and a CRM measure.",
+  "learned": [
+    "Where an experiment's name, groups and CRM measure are set",
+    "What No source yet means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/be-found",
+      "text": "In a motion's Experiments, choose Edit plan, then Add experiment or Edit or decide. Besides the hypothesis there is now a Name (shown first in the list; without one the hypothesis shows as before), Group A and Group B (a label plus the page addresses that belong to it, comma separated, such as /compare/, /vs/) and a CRM measure (Demo leads by landing page). Once the experiment has a start date, the Groups column shows each group's GA4 sessions and demo leads over its dates. A missing number reads No source yet, never zero. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

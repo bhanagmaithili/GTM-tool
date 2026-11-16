@@ -14,6 +14,9 @@ import type { PlanExperimentOwner } from './planExperimentOwner';
 import type { PlanExperimentResult } from './planExperimentResult';
 import type { PlanExperimentStartsOn } from './planExperimentStartsOn';
 import type { PlanExperimentStatus } from './planExperimentStatus';
+import type { ExperimentGroup } from './experimentGroup';
+import type { GroupValue } from './groupValue';
+
 
 export interface PlanExperiment {
   change: PlanExperimentChange;
@@ -32,4 +35,12 @@ export interface PlanExperiment {
   /** Decided once a decision is set; else by the dates: planned before it starts, running until it ends, ended after. */
   status: PlanExperimentStatus;
   updated_at: string;
+  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
+  name?: string | null;
+  /** Two comparison groups, A then B. */
+  groups?: ExperimentGroup[] | null;
+  /** A CRM-record reader id, e.g. leads_by_landing_page. */
+  crm_measure?: string | null;
+  /** What each group measured over the experiment's dates; empty without groups. */
+  group_values?: GroupValue[];
 }

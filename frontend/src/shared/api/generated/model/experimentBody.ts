@@ -10,6 +10,8 @@ import type { ExperimentBodyEndsOn } from './experimentBodyEndsOn';
 import type { ExperimentBodyMetric } from './experimentBodyMetric';
 import type { ExperimentBodyOwnerUserId } from './experimentBodyOwnerUserId';
 import type { ExperimentBodyStartsOn } from './experimentBodyStartsOn';
+import type { ExperimentGroup } from './experimentGroup';
+
 
 export interface ExperimentBody {
   /** What we are changing to test it. */
@@ -27,4 +29,10 @@ export interface ExperimentBody {
   metric?: ExperimentBodyMetric;
   owner_user_id?: ExperimentBodyOwnerUserId;
   starts_on?: ExperimentBodyStartsOn;
+  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
+  name?: string | null;
+  /** Two comparison groups, A then B. */
+  groups?: ExperimentGroup[] | null;
+  /** A CRM-record reader id, e.g. leads_by_landing_page. */
+  crm_measure?: string | null;
 }

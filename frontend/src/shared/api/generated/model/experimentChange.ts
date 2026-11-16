@@ -29,4 +29,10 @@ export interface ExperimentChange {
   /** What came out. */
   result?: ExperimentChangeResult;
   starts_on?: ExperimentChangeStartsOn;
+  /** A short name shown where the hypothesis is; empty keeps the hypothesis text. */
+  name?: string | null;
+  /** Two comparison groups, A then B. */
+  groups?: ExperimentGroup[] | null;
+  /** A CRM-record reader id, e.g. leads_by_landing_page. */
+  crm_measure?: string | null;
 }

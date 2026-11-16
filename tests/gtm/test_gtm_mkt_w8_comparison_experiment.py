@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import csv
-from datetime import datetime
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
 
 from gtm.modules.marketing_plan import experiment_loader as loader
 from gtm.modules.marketing_plan.experiments_models import ExperimentRecord
-from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.marketing_assets.metrics_models import AssetMetric
+from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.tools import load_comparison_experiment as tool
 
@@ -31,8 +32,8 @@ async def test_dry_run_reports_create_and_gaps_and_writes_nothing(db_session):
     await _plan(db_session)
     result = await loader.apply(db_session, dry_run=True)
     assert result["action"] == "create" and result["channel"] == loader.CHANNEL_NAME
-    assert "No source yet" in result["metric"] and loader.SESSIONS_KEY in result["metric"] and len(result["metric"]) <= 300
-    assert len(result["gaps"]) == 3
+    assert "No source yet" in result["metric"] and len(result["metric"]) <= 300
+    assert len(result["gaps"]) == 2 and result["crm_measure"] == loader.CRM_MEASURE and len(result["groups"]) == 2
     assert await _count(db_session) == 0
 
 
@@ -42,7 +43,7 @@ async def test_apply_creates_one_row_once_and_skips_the_second_time(db_session):
     await db_session.commit()
     assert first["action"] == "create" and await _count(db_session) == 1
     row = await db_session.scalar(select(ExperimentRecord))
-    assert row.hypothesis.startswith(loader.NAME) and "Group A" in row.change and row.decision is None
+    assert row.name == loader.NAME and row.crm_measure == loader.CRM_MEASURE and [g["label"] for g in row.groups] == ["Comparison pages", "Category pages"] and row.decision is None
     second = await loader.apply(db_session, dry_run=False)
     assert second["action"] == "skip-existing" and await _count(db_session) == 1
 
@@ -59,10 +60,13 @@ async def test_an_existing_experiment_is_left_exactly_as_it_is(db_session):
 
 async def test_a_registered_sessions_key_drops_the_no_source_gap(db_session):
     await _plan(db_session)
-    db_session.add(MetricValueRecord(metric_key=loader.SESSIONS_KEY, value=Decimal(10), as_of=datetime(2026, 11, 17), source="GA4"))
+    asset = AssetRecord(asset_key="cmp-1", title="Beacon vs X", kind="comparison page", url="https://beacon.li/compare/x")
+    db_session.add(asset)
+    await db_session.flush()
+    db_session.add(AssetMetric(asset_id=asset.id, week_start=date(2026, 11, 9), source="ga4", metric="sessions", value=Decimal(10)))
     await db_session.commit()
     result = await loader.apply(db_session, dry_run=True)
-    assert "No source yet" not in result["metric"] and len(result["gaps"]) == 2
+    assert "No source yet" not in result["metric"] and len(result["gaps"]) == 1
 
 
 async def test_without_the_motion_it_refuses(db_session):
