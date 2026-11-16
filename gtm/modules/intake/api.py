@@ -11,13 +11,13 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import activity, automation, keys, location, qualify_leads, routing, service, side as lead_side
+from gtm.modules.intake import activity, automation, keys, location, qualify_leads, routing, service, side as lead_side, website
 from gtm.modules.intake.models import IntegrationKeyRecord
 from gtm.modules.intake.schemas import (
-    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules,
+    AddLeadResult, AutomationChange, AutomationView, Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadEvent, LeadIn, RoutingSettings, SideChange, RoutingSuggestion, RoutingView, SequenceRule, SequenceRules, WebsiteForms, WebsiteSecret, WebsiteSetup,
 )  # fmt: skip
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
@@ -234,3 +234,80 @@ async def revoke_integration_key(key_id: uuid.UUID, session: DbSession, actor: C
                             target_type="integration_key", target_id=key.id)  # fmt: skip
     await session.commit()
     return Response(status_code=204)
+
+
+# ---- website forms (Framer webhook) ------------------------------------------------------------------------------------------------------------
+
+
+def _first(request: Request, names: tuple[str, ...]) -> str | None:
+    return next((request.headers[n] for n in names if request.headers.get(n)), None)
+
+
+@router.post("/webhooks/framer/{form_key}", status_code=202, include_in_schema=False)
+async def framer_webhook(form_key: str, request: Request, session: DbSession) -> dict[str, str]:
+    """A Framer form submission. No sign-in: the signature is the proof. Off (404) until the switch is on; a bad signature is a 401 and stores nothing;
+    anything else is kept first (website_captures) and answered 202 even when the lead could not be made, so Framer never retries a lead we already hold."""
+    now = datetime.now(UTC)
+    cfg = await automation.load(session)
+    if not cfg.website_webhook_on or not website.FORM_KEY.match(form_key):
+        raise HTTPException(status_code=404, detail="Not found")
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > website.MAX_BODY:
+        raise HTTPException(status_code=413, detail="Too large")
+    body = await request.body()
+    if len(body) > website.MAX_BODY:
+        raise HTTPException(status_code=413, detail="Too large")
+    submission = _first(request, website.SUBMISSION_HEADERS)
+    if not website.signature_ok(await website.secrets_in_force(session, now), body, submission, _first(request, website.SIGNATURE_HEADERS)) or not website.fresh(_first(request, website.TIMESTAMP_HEADERS), now):
+        raise HTTPException(status_code=401, detail="Bad signature")  # nothing is stored for a request that can't prove who it is
+    ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "unknown"))[:64]
+    if website.over_rate(ip, form_key):
+        raise HTTPException(status_code=429, detail="Slow down", headers={"Retry-After": "60"})
+    row = await website.capture(session, form_key, body, submission, ip)
+    capture_id = row.id
+    hook = await session.get(website.WebsiteWebhookRecord, 1)
+    if hook is not None:
+        hook.last_delivery_at = now
+    try:
+        outcome = await website.process(session, row, cfg, now)
+        await session.commit()
+    except Exception as error:  # noqa: BLE001 - the capture was committed first; say what went wrong on it
+        await session.rollback()
+        kept = await session.get(website.WebsiteCaptureRecord, capture_id)
+        if kept is not None:
+            kept.outcome, kept.error = "error", f"commit failed: {type(error).__name__}: {str(error)[:300]}"
+            await session.commit()
+        return {"outcome": "error"}
+    if outcome == "lead" and row.lead_id is not None:
+        try:
+            lead = await session.get(website.Lead, row.lead_id)
+            if lead is not None:
+                await website.arrival_alert(session, lead, cfg, now)
+            await session.commit()
+        except Exception:  # noqa: BLE001 - an alert problem never touches the lead
+            await session.rollback()
+    return {"outcome": outcome}
+
+
+@router.get("/website", response_model=WebsiteSetup)
+async def get_website_setup(session: DbSession, actor: CurrentActor) -> WebsiteSetup:
+    _admin_only(actor, "see")
+    return await website.setup_view(session)
+
+
+@router.put("/website/forms", response_model=WebsiteSetup)
+async def put_website_forms(body: WebsiteForms, session: DbSession, actor: CurrentActor) -> WebsiteSetup:
+    _admin_only(actor, "change")
+    await website.save_forms(session, body)
+    await access_log.record(session, actor_id=actor.user_id, action="website_forms", summary=f"Saved the website forms table ({len(body.forms)} forms)", target_type="website_forms", target_id=None)
+    await session.commit()
+    return await website.setup_view(session)
+
+
+@router.put("/website/secret", response_model=WebsiteSetup)
+async def put_website_secret(body: WebsiteSecret, session: DbSession, actor: CurrentActor) -> WebsiteSetup:
+    _admin_only(actor, "change")
+    await website.set_secret(session, body.secret.strip(), actor.user_id, datetime.now(UTC))
+    await access_log.record(session, actor_id=actor.user_id, action="website_secret", summary="Set the website form signing secret", target_type="website_webhook", target_id=None)
+    await session.commit()
+    return await website.setup_view(session)

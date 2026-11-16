@@ -1,0 +1,41 @@
+{
+  "id": "admin-website-forms",
+  "title": "Website forms into the CRM",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Website form submissions can now arrive in the Lead inbox on their own. One card holds the Framer signing secret and the list of forms; three switches, all off, control what happens next.",
+  "learned": [
+    "Where the signing secret and the form list are",
+    "Which two switches start the flow"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings, Integrations, Website forms: paste the signing secret Framer shows for the webhook. It is stored sealed and never shown again; only its last four characters are. Copy the webhook address and add the form key at the end for each form.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "In the same card, say what each form is: demo request, contact sales, content download, event or partnership. A form you forget still makes a lead, filed as other, with a note on it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Settings, Lead routing, Lead automation has two new switches, both off: Take website form submissions and Post new website leads to chat. A new lead shows as waiting for qualification until the qualifier answers; it is never assigned before that. Nothing is sent to anyone by itself.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R21"
+  ],
+  "release": "v5.40-webforms",
+  "version": "v5.40-webforms",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}

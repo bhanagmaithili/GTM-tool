@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AutomationChangeArrivalAlertOn } from './automationChangeArrivalAlertOn';
 import type { AutomationChangeAutoAcceptOn } from './automationChangeAutoAcceptOn';
 import type { AutomationChangeChatPostOn } from './automationChangeChatPostOn';
 import type { AutomationChangeExaAlertAt } from './automationChangeExaAlertAt';
@@ -14,8 +15,10 @@ import type { AutomationChangePartnerRouteOn } from './automationChangePartnerRo
 import type { AutomationChangeQualifyOn } from './automationChangeQualifyOn';
 import type { AutomationChangeSequenceOn } from './automationChangeSequenceOn';
 import type { AutomationChangeUnassignedNoticeOn } from './automationChangeUnassignedNoticeOn';
+import type { AutomationChangeWebsiteWebhookOn } from './automationChangeWebsiteWebhookOn';
 
 export interface AutomationChange {
+  arrival_alert_on?: AutomationChangeArrivalAlertOn;
   auto_accept_on?: AutomationChangeAutoAcceptOn;
   chat_post_on?: AutomationChangeChatPostOn;
   exa_alert_at?: AutomationChangeExaAlertAt;
@@ -26,4 +29,5 @@ export interface AutomationChange {
   qualify_on?: AutomationChangeQualifyOn;
   sequence_on?: AutomationChangeSequenceOn;
   unassigned_notice_on?: AutomationChangeUnassignedNoticeOn;
+  website_webhook_on?: AutomationChangeWebsiteWebhookOn;
 }

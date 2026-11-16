@@ -6,6 +6,8 @@
  */
 
 export interface AutomationView {
+  /** A chat post the moment a website lead arrives, before anyone is assigned (the Marketing leads space, or Partner Leads for a partnership form). */
+  arrival_alert_on?: boolean;
   /** A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit. */
   auto_accept_on: boolean;
   /** A chat post for a new lead (needs the chat space set in Settings). */
@@ -28,4 +30,6 @@ export interface AutomationView {
   sequence_on: boolean;
   /** Approvers get a daily notice of marketing accounts that still have no SDR. */
   unassigned_notice_on: boolean;
+  /** The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret set. */
+  website_webhook_on?: boolean;
 }

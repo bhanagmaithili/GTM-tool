@@ -4,6 +4,7 @@ import { InboundKeysCard } from "./InboundKeysCard";
 import { ReportSenderCard } from "./MailboxCards";
 import { TldvCard, ZippyCalendarCard } from "./SyncCards";
 import { TeamConnectionsCard } from "./TeamConnectionsCard";
+import { WebsiteFormsCard } from "./WebsiteFormsCard";
 
 /** The workspace's connections: the mailbox automatic email goes out from, the senders that post leads, and the tools the CRM pulls from. (Email comes in from each person's own mailbox: Settings → Connections.) */
 export function IntegrationsSection({ me, canEdit }: SectionProps) {
@@ -14,6 +15,7 @@ export function IntegrationsSection({ me, canEdit }: SectionProps) {
       {seesTeam ? <TeamConnectionsCard /> : null}
       {me.is_admin && !me.view_only ? <AgentStudioCard /> : null}
       <InboundKeysCard canEdit={canEdit} />
+      {me.is_admin && !me.view_only ? <WebsiteFormsCard /> : null}
       <ReportSenderCard canEdit={canEdit} />
       <TldvCard canEdit={canEdit} />
       <ZippyCalendarCard canEdit={canEdit} />
