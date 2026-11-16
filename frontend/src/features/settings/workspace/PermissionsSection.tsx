@@ -6,12 +6,13 @@ import { getGetPermissionsQueryKey, saveRolePermissions, useGetPermissions } fro
 import { getGetMeQueryKey } from "@/shared/api/generated/me/me";
 import type { PermissionInfo } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { ErrorState, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
 import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { MarketingAdminCard } from "./MarketingAdminCard";
+import { PermissionRow } from "./PermissionRow";
 import { PersonalPermissions } from "./PersonalPermissions";
 
 const ROLES = ["ae", "sdr", "marketing"] as const;
@@ -104,25 +105,7 @@ export function PermissionsSection({ canEdit }: SectionProps) {
                     </th>
                   </tr>
                   {permissions.map((permission) => (
-                    <tr key={permission.key}>
-                      <td className="px-4 py-2.5">
-                        <p className="text-fg">{permission.label}</p>
-                        <p className="text-xs text-fg-muted">{permission.does}</p>
-                      </td>
-                      <td className="px-2 py-2.5 text-center">
-                        <Switch checked disabled label={`Admins: ${permission.label}`} onChange={() => undefined} />
-                      </td>
-                      {ROLES.map((role) => (
-                        <td key={role} className="px-2 py-2.5 text-center">
-                          <Switch
-                            checked={(draft[role] ?? []).includes(permission.key)}
-                            disabled={!editable}
-                            label={`${ROLE_INFO[role].label}: ${permission.label}`}
-                            onChange={(on) => toggle(role, permission.key, on)}
-                          />
-                        </td>
-                      ))}
-                    </tr>
+                    <PermissionRow key={permission.key} permission={permission} roles={ROLES} selected={(role) => (draft[role] ?? []).includes(permission.key)} editable={editable} onToggle={(role, on) => toggle(role, permission.key, on)} />
                   ))}
                 </Fragment>
               ))}
