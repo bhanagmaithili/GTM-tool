@@ -1,7 +1,7 @@
 export const TYPE_LABELS: Record<string, string> = { tradeshow: "Tradeshow", roundtable: "Roundtable", webinar: "Webinar" };
 export const APPROVAL_LABELS: Record<string, string> = { qualification: "Qualification", commercial: "Commercial", finance: "Finance", expense: "Small request" };
 export const ITEM_STATUS_LABELS: Record<string, string> = { pending: "To do", done: "Done", covered_by_package: "Covered by package", to_buy: "To buy", to_ship: "To ship" };
-export const DECISION_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", more_info: "Ask for more information", go: "Go", go_with_changes: "Go with changes", no_go: "No go" };
+export const DECISION_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", more_info: "Ask for more information", go: "Go", go_with_changes: "Go with changes", no_go: "No go", comment: "Comment" };
 export const DOC_KIND_LABELS: Record<string, string> = { quote: "Quote", agreement: "Agreement", insurance: "Insurance", manual: "Manual", floorplan: "Floor plan" };
 export const NEEDS_REASON = new Set(["reject", "no_go", "more_info", "go_with_changes"]);
 
@@ -9,3 +9,7 @@ export function money(cents: number | null | undefined, currency: string): strin
   if (cents == null) return "";
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 }
+
+/** The words an approver may answer a request with: a small request takes approve, reject or more information; a gate takes go, go with changes, no go or more information. */
+export const decisionsFor = (kind: string): string[] => (kind === "expense" ? ["approve", "reject", "more_info"] : ["go", "go_with_changes", "no_go", "more_info"]);
+export const STATUS_TONES: Record<string, "neutral" | "success" | "danger" | "warning" | "info"> = { waiting: "info", more_info: "warning", approved: "success", rejected: "danger", withdrawn: "neutral" };

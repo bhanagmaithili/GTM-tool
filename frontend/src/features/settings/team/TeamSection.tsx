@@ -19,7 +19,7 @@ import { ADMIN_ROLES, isOwner } from "@/shared/session/roles";
 
 const ROLE_FILTERS = [
   { value: "", label: "All roles" },
-  ...(["ceo", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency"] as const).map((role) => ({ value: role, label: ROLE_INFO[role].label })),
+  ...(["ceo", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency", "finance"] as const).map((role) => ({ value: role, label: ROLE_INFO[role].label })),
 ];
 
 /** The team: who's on it, what they can do, and who counts in Sales Analytics. Managers change roles and status here. */

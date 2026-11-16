@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.events import brief, foundation_api, service, sweeps
+from gtm.modules.events import brief, finance_api, foundation_api, service, sweeps
 from gtm.modules.events.schemas import AccountEvent, EventChange, EventCreate, EventSettingsChange, EventsOverview, Participant, SweepStarted
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor, CurrentActor
@@ -16,6 +16,7 @@ from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/events", tags=["events"])
+router.include_router(finance_api.router)  # first: GET /events/approvals must not be read as /events/{event_id}
 router.include_router(foundation_api.router)
 
 

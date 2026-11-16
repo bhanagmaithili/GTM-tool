@@ -19,7 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
 
-ROLES = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency")
+ROLES = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency", "finance")
 # The workspace's owners: the CEO and the developers who build the CRM. They hold every power, wipes and view-as included.
 OWNER_ROLES = frozenset({"ceo", "superadmin"})
 # Admin-level: every setting and permission. The sales head runs the team, so he's admin-level too (owner, 2026-10-29).
@@ -32,6 +32,10 @@ LEADER_ROLES = frozenset({*ADMIN_ROLES, "marketing_head"})
 TEAM_ROLES = ("ae", "sdr", "marketing", "marketing_head")
 # The agency is an owner label for prospects an outside partner works; its members never sign in (owner, 2026-10-28).
 EDITABLE_ROLES = TEAM_ROLES
+# Finance (event approvals only, phase 2): signs in, but gtm.platform.auth lets it call only the approval pages' routes. It has its
+# own defaults (just the event finance view) and is not in EDITABLE_ROLES, so Settings can't widen it; it is not a TEAM_ROLES member
+# either, so nothing (lead routing, rosters) treats it as selling staff. Named in no code path as a person.
+FINANCE_ROLE = "finance"
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,8 @@ PERMISSIONS: tuple[Permission, ...] = (
                ("marketing", "marketing_head")),
     Permission("manage_event_accounts", "Run event account lists", "Import an account list onto an event, set who owns each company, start a sequence for a whole group and run the booth schedule. Reps keep viewing, nominating a pass and starting sequences for their own accounts.", "Events",
                ("marketing", "marketing_head")),
+    Permission("view_event_finance", "See event finance approvals", "Read every event's approval requests and its summary on the Approvals page. Deciding stays with the people named in the approval order.",
+               "Events", (FINANCE_ROLE,)),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
     Permission("work_event_leads", "Capture and debrief event leads", "Use the booth phone screen, the expected-guests list and the end-of-day debrief for event leads.", "Marketing",
                ("ae", "sdr", "marketing", "marketing_head")),
@@ -84,7 +90,7 @@ PERMISSIONS: tuple[Permission, ...] = (
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
 BY_KEY = {p.key: p for p in PERMISSIONS}
-CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in EDITABLE_ROLES}
+CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in (*EDITABLE_ROLES, FINANCE_ROLE)}
 # The old all-in-one "manage the team" power, split on 2026-10-27; a role that still only has it gets every part.
 LEGACY_MANAGE_TEAM = ("manage_users", "view_team_scorecards", "manage_plan", "manage_alerts", "manage_routing", "view_team_mailboxes", "manage_knowledge")
 

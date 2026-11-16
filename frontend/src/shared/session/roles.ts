@@ -8,6 +8,10 @@ export const ADMIN_ROLES: ReadonlySet<string> = new Set(["admin", "sales_head", 
 export const LEADER_ROLES: ReadonlySet<string> = new Set([...ADMIN_ROLES, "marketing_head"]);
 export const MARKETING_ROLES: ReadonlySet<string> = new Set(["marketing", "marketing_head"]);
 
+/** Finance accounts open the approval pages and nothing else (the server refuses every other route; gtm/platform/finance_access.py). */
+export const isFinanceRole = (role: string | null | undefined) => role === "finance";
+/** Who is offered the Approvals page: Finance, the people who run events and who set them up (admins always). The server decides what each may do there. */
+export const APPROVALS_CAPABILITIES = ["view_event_finance", "manage_events", "manage_sourcing"];
 export const isOwner = (role: string | null | undefined) => OWNER_ROLES.has(role ?? "");
 export const isAdminRole = (role: string | null | undefined) => ADMIN_ROLES.has(role ?? "");
 
@@ -32,6 +36,7 @@ const LABELS: Record<string, string> = {
   marketing_head: "Head of Marketing",
   marketing: "Marketing",
   agency: "Agency",
+  finance: "Finance",
 };
 
 /** A role as people say it: "Head of Sales", not "sales_head". */

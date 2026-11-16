@@ -97,9 +97,9 @@ PROFILES = {
     "super": Profile("super", "CEO", SUPER.format(sdr=SDR, ae=AE, sales_head=SALES_HEAD, marketing=MARKETING)),
 }
 BY_ROLE = {"sdr": "sdr", "agency": "sdr", "ae": "ae", "sales_head": "sales_head", "marketing": "marketing", "marketing_head": "marketing_head",
-           "admin": "manager", "ceo": "super", "superadmin": "super"}  # fmt: skip
+           "admin": "manager", "ceo": "super", "superadmin": "super", "finance": "sdr"}  # fmt: skip  (finance can't reach the assistant at all; the least-privileged profile, never the Admin fallback)
 LABELS = {"ceo": "CEO", "superadmin": "superadmin", "sales_head": "Head of Sales", "marketing_head": "Head of Marketing", "sdr": "SDR", "ae": "AE",
-          "admin": "admin", "marketing": "marketing", "agency": "agency"}  # fmt: skip
+          "admin": "admin", "marketing": "marketing", "agency": "agency", "finance": "Finance"}  # fmt: skip
 
 
 def for_role(role: str) -> Profile:
