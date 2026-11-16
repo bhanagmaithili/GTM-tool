@@ -8,6 +8,7 @@ import { getGetMarketingCalendarQueryKey, useGetMarketingCalendar } from "@/shar
 import { Button, Card, CardHeader, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
 import { BriefForm } from "./BriefForm";
 import { CampaignsPanel } from "./CampaignsPanel";
+import { GapListPanel } from "./GapListPanel";
 import { isoDay, parseDay, step, titleFor, windowFor, type CalendarView } from "./range";
 
 const KIND_LABEL: Record<MarketingCalendarItem["kind"], string> = { brief: "Brief", planned_asset: "Planned asset", posted_asset: "Posted" };
@@ -138,6 +139,7 @@ export default function CalendarPage() {
         )}
         {query.data?.undated ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">{query.data.undated} brief{query.data.undated === 1 ? "" : "s"} with no due date are not on the calendar.</p> : null}
       </Card>
+      <GapListPanel />
       <CampaignsPanel />
     </Page>
   );

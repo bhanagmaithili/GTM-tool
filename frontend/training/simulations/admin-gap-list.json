@@ -1,0 +1,31 @@
+{
+  "id": "admin-gap-list",
+  "title": "Motion A gap list from Search Console",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.62-gaplist",
+  "version": "v5.62-gaplist",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/calendar"
+  ],
+  "summary": "Upload a Search Console file, read the gaps, make a brief.",
+  "learned": [
+    "Where the gap list is",
+    "What counts as a gap"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/calendar",
+      "text": "Marketing's Calendar page has a Motion A gap list (marketing_search_rows, /marketing/gaps; marketing roles and admins only). Upload the Search Console Queries or Pages CSV, press Check file, then Store. A gap is a non-branded query or page with at least 50 impressions at position 8 to 30, or under 1% CTR in the top 10. Make brief creates a brief for Vinay under Motion A. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
