@@ -1,0 +1,33 @@
+{
+  "id": "marketing-needs-attention",
+  "title": "The Needs your attention card",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "needs-attention"
+  ],
+  "release": "v5.61-needsattn",
+  "version": "v5.61-needsattn",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "summary": "My day shows the marketing head and admins what is overdue in the Control panel or has waited too long for approval.",
+  "learned": [
+    "What puts an item on the card",
+    "Where each item takes you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-my-day",
+      "text": "My day has a Needs your attention card. It counts Control panel action items past their due date and approvals that have waited more than two days, and lists each with a link to its Control panel motion or its task. It is read-only: nothing is changed or sent from it.",
+      "action": "next"
+    }
+  ]
+}

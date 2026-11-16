@@ -12,6 +12,7 @@ vi.mock("@/shared/api/generated/tasks/tasks", () => ({
   useGetApprovalSettings: () => ({ data: { default_approver: { id: "r", name: "Raghav" }, chosen: false }, refetch: vi.fn() }),
   usePutApprovalSettings: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", () => ({ useMarketingAttention: () => ({ data: { count: 0, items: [], control_panel: true }, isLoading: false }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
 // The Events deliverables list has its own tests; here it is left out so this page needs no query client.

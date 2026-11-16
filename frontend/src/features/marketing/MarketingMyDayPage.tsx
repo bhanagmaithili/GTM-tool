@@ -8,8 +8,9 @@ import { useGetApprovalSettings, useGetTaskQueue, usePutApprovalSettings } from 
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatNumber } from "@/shared/lib/format";
 import { dueLabel } from "@/features/tasks/taskDue";
-import { isAdminRole } from "@/shared/session/roles";
+import { isAdminRole, LEADER_ROLES } from "@/shared/session/roles";
 import { useMe } from "@/shared/session/me";
+import { NeedsAttentionCard } from "./NeedsAttentionCard";
 import { Button, Card, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, Tag, toast } from "@/shared/ui";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -104,6 +105,7 @@ export function MarketingMyDayPage() {
             </div>
           </Card>
         )}
+        {LEADER_ROLES.has(me?.role ?? "") ? <NeedsAttentionCard /> : null}
         <Card>
           <h2 className="border-b border-line-subtle px-4 py-2.5 text-sm font-medium">Your next tasks</h2>
           {tasks.isLoading ? (
