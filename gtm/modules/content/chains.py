@@ -17,7 +17,7 @@ from gtm.modules.content.schemas import ChainDelegate, ChainDelegateIn, ChainSta
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
@@ -48,6 +48,10 @@ async def save_delegate(session: AsyncSession, change: ChainDelegateIn) -> dict:
     for who in (change.from_id, change.to_id):
         if who and await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
             raise Unprocessable("The stand-in and the person who is away must be active teammates.")
+    if change.to_id:
+        stand_in = await session.get(UserRecord, change.to_id)
+        if stand_in is not None and "marketing_workspace" not in await capabilities_for(session, stand_in.role, stand_in.id):
+            raise Unprocessable("The stand-in must be someone who works in the Marketing workspace, or they could not open the piece.")
     if change.away and (change.from_id is None or change.to_id is None or not change.kinds):
         raise Unprocessable("To switch the stand-in on, pick who is away, who stands in, and the kinds it covers.")
     return {"from": str(change.from_id) if change.from_id else None, "to": str(change.to_id) if change.to_id else None, "kinds": sorted(set(change.kinds)), "away": change.away}
@@ -110,25 +114,35 @@ async def save(session: AsyncSession, current: dict, change: dict[str, list[Chai
             if step.approver_id and await session.scalar(select(UserRecord.id).where(UserRecord.id == step.approver_id, UserRecord.is_active.is_(True))) is None:
                 raise Unprocessable("Each approver must be an active teammate.")
             rows.append({"label": step.label.strip(), "approver_id": str(step.approver_id) if step.approver_id else None, "role": step.role, "optional": step.optional, "stage": step.stage})
+        stages = sorted({int(r["stage"] or 1) for r in rows})
+        if stages != list(range(1, len(stages) + 1)):
+            raise Unprocessable("Approval stages must run in order: a second stage needs steps in the first.")
         out[kind] = rows
     return out
 
 
 async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
     """On Send for review: copy this kind's chain onto the piece, each step resolved to a person, and point it at step one. No chain set: nothing changes."""
-    steps = [s for s in (await stored(session)).get(piece.kind) or [] if int(s.get("stage") or 1) == piece.stage]  # a video in its second stage goes through the steps marked 2
+    every = (await stored(session)).get(piece.kind) or []
+    steps = [s for s in every if int(s.get("stage") or 1) == piece.stage]  # a video in its second stage goes through the steps marked 2
     if not steps:
+        if every:  # the kind has steps, just none for this stage: never fall back to one author-chosen approver
+            raise Unprocessable("This kind of piece has approval steps, but none for this stage. Ask an admin to check its steps in Approval settings.")
         piece.chain, piece.chain_step = None, 0
         return
     held, away, chain = await holders(session), await delegate(session), []
     for s in steps:
         who = _stand_in(away, piece.kind, uuid.UUID(s["approver_id"])) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, byline_id=piece.byline_id, holders=held)
+        if who is not None and await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
+            who = None  # a deactivated person is nobody: the piece is never routed to them
         if who is None:
             if s.get("optional"):
                 continue  # nobody behind an optional role: the step is skipped
-            raise Unprocessable(_missing(s["role"], piece))
+            raise Unprocessable(_missing(s.get("role") or "named person", piece))
         chain.append({"label": s["label"], "approver_id": str(who), "role": s.get("role")})
     if not chain:
+        if every:  # every step of this stage was optional with nobody behind it: say so instead of skipping the stage
+            raise Unprocessable("Nobody is named for this stage's approval steps yet. Ask an admin to set them in Approval settings.")
         piece.chain, piece.chain_step = None, 0
         return
     if not actor.is_admin and any(c["approver_id"] == str(piece.author_id) and c["role"] != "author" for c in chain):
@@ -141,7 +155,7 @@ def _missing(role: str, piece: Piece) -> str:
         return "This kind of piece goes to the person it is written for: pick them (Who is it for) before sending it for review."
     if role == "account_owner":
         return "This kind of piece goes to the account owner: pick the customer account (one that has an owner) before sending it for review." if piece.account_id is None else "That account has no owner yet, so the approval step for its owner has no one to go to. Ask for an owner to be set."
-    return f"This kind of piece needs {roles.WORDS[role]}, and nobody is named for that role yet. Ask an admin to set it in Approval settings."
+    return f"This kind of piece needs {roles.WORDS.get(role, 'an approver who is still on the team')}, and nobody active is named for that step. Ask an admin to set it in Approval settings."
 
 
 async def _last_stage(session: AsyncSession, kind: str) -> int:

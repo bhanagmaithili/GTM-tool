@@ -13,6 +13,7 @@ from gtm.modules.content.models import ContentPieceRecord as Record
 from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-pieces", tags=["content"])
@@ -83,6 +84,8 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
         piece.claim_ids = [str(i) for i in sent["claim_ids"]]
     if "title" in sent:
         piece.title = service.need_title(sent["title"] or "")
+    if sent.get("kind") not in (None, piece.kind) and piece.stage > 1:
+        raise Conflict("Its kind can't change once it has passed its first approval stage.")
     for name in ("kind", "body"):
         if sent.get(name) is not None:
             setattr(piece, name, sent[name])
