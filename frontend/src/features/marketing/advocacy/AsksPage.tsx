@@ -16,6 +16,15 @@ const FILTERS = [
   { value: "declined", label: "Declined" },
 ] as const;
 
+const OUTCOME_COLUMNS = [
+  { key: "asked", label: "Asked" },
+  { key: "agreed", label: "Agreed" },
+  { key: "done", label: "Done" },
+  { key: "declined", label: "Declined" },
+  { key: "no_response", label: "No answer" },
+  { key: "still_open", label: "Still open" },
+] as const;
+
 /** Asks made to customers (a review, a case study, a reference), how each ended, the cool-down rule, and the weekly outcome report. Nothing is sent from here. */
 export function AsksPage() {
   const queryClient = useQueryClient();
@@ -24,6 +33,8 @@ export function AsksPage() {
   const asks = useListAdvocacyAsks(filter === "all" ? {} : { status: filter }, { query: { staleTime: 60_000 } });
   const report = useGetAskReport({ weeks: 8 }, { query: { staleTime: 60_000 } });
   const record = useRecordAskOutcome();
+  // Weeks with nothing in them are left out, except this week, so the table shows what happened rather than a column of zeros.
+  const weeks = (report.data?.weeks ?? []).filter((week, index) => index === 0 || week.asked > 0);
 
   const refresh = () => {
     for (const key of [getListAdvocacyAsksQueryKey(), getGetAskReportQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
@@ -55,35 +66,49 @@ export function AsksPage() {
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
-        <AdvocacyRules />
-        <section aria-label="Weekly outcomes" className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-sm">
-            <caption className="px-4 pt-3 text-left text-sm font-medium">Asks per week and how they ended</caption>
-            <thead className="text-left text-fg-muted">
-              <tr>
-                <th className="px-4 py-2 font-normal">Week of</th>
-                <th className="px-2 py-2 font-normal">Asked</th>
-                <th className="px-2 py-2 font-normal">Agreed</th>
-                <th className="px-2 py-2 font-normal">Done</th>
-                <th className="px-2 py-2 font-normal">Declined</th>
-                <th className="px-2 py-2 font-normal">No answer</th>
-                <th className="px-2 py-2 font-normal">Still open</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(report.data?.weeks ?? []).map((week) => (
-                <tr key={week.week_start} className="border-t border-line-subtle tabular-nums">
-                  <td className="px-4 py-2">{formatDate(week.week_start)}</td>
-                  <td className="px-2 py-2">{week.asked}</td>
-                  <td className="px-2 py-2">{week.agreed}</td>
-                  <td className="px-2 py-2">{week.done}</td>
-                  <td className="px-2 py-2">{week.declined}</td>
-                  <td className="px-2 py-2">{week.no_response}</td>
-                  <td className="px-2 py-2">{week.still_open}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <AdvocacyRules rule="cooldown" />
+        <section aria-label="Weekly outcomes" className="rounded-lg border border-border bg-surface">
+          <h2 className="px-4 pt-3 text-sm font-medium">Asks per week and how they ended</h2>
+          {weeks.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-fg-muted">No asks in the last 8 weeks.</p>
+          ) : (
+            <>
+              <table className="hidden w-full text-sm sm:table">
+                <thead className="text-left text-fg-muted">
+                  <tr>
+                    <th className="px-4 py-2 font-normal">Week of</th>
+                    {OUTCOME_COLUMNS.map((column) => (
+                      <th key={column.key} className="px-2 py-2 font-normal">
+                        {column.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeks.map((week) => (
+                    <tr key={week.week_start} className="border-t border-line-subtle tabular-nums">
+                      <td className="px-4 py-2">{formatDate(week.week_start)}</td>
+                      {OUTCOME_COLUMNS.map((column) => (
+                        <td key={column.key} className="px-2 py-2">
+                          {week[column.key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <ul className="flex flex-col divide-y divide-line-subtle sm:hidden">
+                {weeks.map((week) => (
+                  <li key={week.week_start} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
+                    <span className="font-medium">
+                      Week of {formatDate(week.week_start)}: {week.asked} asked
+                    </span>
+                    <span className="text-fg-muted">{OUTCOME_COLUMNS.filter((column) => column.key !== "asked").map((column) => `${week[column.key]} ${column.label.toLowerCase()}`).join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
         <Segmented label="Show" options={FILTERS.map((item) => ({ ...item }))} value={filter} onChange={setFilter} className="self-start" />
         {asks.isLoading ? (

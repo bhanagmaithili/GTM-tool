@@ -41,7 +41,7 @@ export function PermissionsPage() {
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
-        <AdvocacyRules />
+        <AdvocacyRules rule="signoff" />
         <Segmented label="Show" options={FILTERS.map((item) => ({ ...item }))} value={filter} onChange={setFilter} className="self-start" />
         {permissions.isLoading ? (
           <Skeleton className="h-48" />

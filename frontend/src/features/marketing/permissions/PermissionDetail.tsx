@@ -68,7 +68,7 @@ function Body({ permission }: { permission: ClientPermissionDetail }) {
         </Field>
       </div>
       {permission.evidence_url ? (
-        <a className="text-sm text-brand underline" href={permission.evidence_url} target="_blank" rel="noreferrer">
+        <a className="text-sm font-medium text-fg underline underline-offset-2" href={permission.evidence_url} target="_blank" rel="noreferrer">
           Open the sign-off
         </a>
       ) : null}

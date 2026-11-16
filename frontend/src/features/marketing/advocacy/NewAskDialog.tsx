@@ -40,7 +40,7 @@ export function NewAskDialog({ onClose, onMade }: { onClose: () => void; onMade:
       description="Record an ask you made to a customer. The CRM sends nothing."
       footer={
         <>
-          {(tried || blocked) && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
+          {tried && !blocked && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" loading={create.isPending} disabled={Boolean(blocked)} onClick={() => void save()}>
             Log the ask
@@ -68,6 +68,11 @@ export function NewAskDialog({ onClose, onMade }: { onClose: () => void; onMade:
             ))}
           </Select>
         </Field>
+        {blocked ? (
+          <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
+            {blocked}
+          </p>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="What you asked for">
             <Select value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
