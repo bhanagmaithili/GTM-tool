@@ -1,0 +1,31 @@
+{
+  "id": "rep-abm-tier-tag",
+  "title": "The Tier 1 hunt list tag",
+  "personas": [
+    "sdr",
+    "ae"
+  ],
+  "feature": "marketing",
+  "sandbox": "my_day_v1",
+  "summary": "An account on marketing's Tier 1 hunt list shows a read only tag in its header.",
+  "learned": [
+    "The Tier 1 tag"
+  ],
+  "routes": [
+    "/accounts"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.39-abmtier",
+  "version": "v5.39-abmtier",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "When marketing puts an account on the Tier 1 hunt list it shows a Tier 1 hunt list tag in the account header. It is read only for you: marketing sets and changes it, and every change is logged.",
+      "action": "next",
+      "route": "/accounts"
+    }
+  ]
+}

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AccountDetailAbmTier } from './accountDetailAbmTier';
 import type { AccountDetailAccountStatus } from './accountDetailAccountStatus';
 import type { AccountDetailAccountStatusReason } from './accountDetailAccountStatusReason';
 import type { AccountDetailAccountThesis } from './accountDetailAccountThesis';
@@ -51,6 +52,8 @@ import type { AccountDetailVertical } from './accountDetailVertical';
 import type { AccountDetailWhyNow } from './accountDetailWhyNow';
 
 export interface AccountDetail {
+  /** The ABM tier (tier_1, tier_2, tier_3) marketing set; None when not on the hunt list. Read only here. */
+  abm_tier?: AccountDetailAbmTier;
   /** A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on. */
   account_status: AccountDetailAccountStatus;
   account_status_reason: AccountDetailAccountStatusReason;

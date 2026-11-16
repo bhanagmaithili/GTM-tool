@@ -243,6 +243,18 @@
       },
       "AccountDetail": {
         "properties": {
+          "abm_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ABM tier (tier_1, tier_2, tier_3) marketing set; None when not on the hunt list. Read only here.",
+            "title": "Abm Tier"
+          },
           "account_status": {
             "anyOf": [
               {
@@ -1226,6 +1238,18 @@
       },
       "AccountListItem": {
         "properties": {
+          "abm_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ABM tier (tier_1, tier_2, tier_3) marketing set; None when not on the hunt list. Read only here.",
+            "title": "Abm Tier"
+          },
           "account_status": {
             "anyOf": [
               {
@@ -24768,6 +24792,25 @@
         "title": "EventsOverview",
         "type": "object"
       },
+      "Exclusion": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why to leave this account out; empty puts it back.",
+            "title": "Reason"
+          }
+        },
+        "title": "Exclusion",
+        "type": "object"
+      },
       "ExclusionWindows": {
         "properties": {
           "backlog_floor": {
@@ -29868,6 +29911,137 @@
           "name"
         ],
         "title": "Holiday",
+        "type": "object"
+      },
+      "HuntList": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HuntRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "tier_1_total": {
+            "title": "Tier 1 Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "tier_1_total",
+          "approved",
+          "excluded"
+        ],
+        "title": "HuntList",
+        "type": "object"
+      },
+      "HuntRow": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approved the list entry; None while it waits for approval.",
+            "title": "Approved By"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "excluded": {
+            "description": "Shown greyed and left out of the LinkedIn export.",
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "excluded_reasons": {
+            "description": "A person's reason and/or what the CRM knows: Customer, Open deal, Not a fit, Do not disturb.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Reasons",
+            "type": "array"
+          },
+          "last_change": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest tier log line, in words.",
+            "title": "Last Change"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "tier": {
+            "enum": [
+              "tier_1",
+              "tier_2",
+              "tier_3"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "name",
+          "domain",
+          "tier",
+          "owner_name",
+          "approved_by",
+          "approved_at",
+          "excluded",
+          "excluded_reasons",
+          "last_change"
+        ],
+        "title": "HuntRow",
         "type": "object"
       },
       "IcpState": {
@@ -36891,6 +37065,42 @@
           "stage_group"
         ],
         "title": "LiveDeal",
+        "type": "object"
+      },
+      "LogLine": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "by_name",
+          "at"
+        ],
+        "title": "LogLine",
         "type": "object"
       },
       "Logistics": {
@@ -64942,6 +65152,37 @@
         "title": "SettingsBody",
         "type": "object"
       },
+      "SetupResult": {
+        "properties": {
+          "tasks_created": {
+            "description": "Setup tasks made for a first Tier 1; 0 when they already existed.",
+            "title": "Tasks Created",
+            "type": "integer"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          }
+        },
+        "required": [
+          "tier",
+          "tasks_created"
+        ],
+        "title": "SetupResult",
+        "type": "object"
+      },
       "SheetPreview": {
         "properties": {
           "fields": {
@@ -72423,6 +72664,40 @@
           }
         },
         "title": "ThreadUpdate",
+        "type": "object"
+      },
+      "TierChange": {
+        "properties": {
+          "reason": {
+            "description": "Why; kept in the tier log.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None takes the account off the hunt list.",
+            "title": "Tier"
+          }
+        },
+        "required": [
+          "tier",
+          "reason"
+        ],
+        "title": "TierChange",
         "type": "object"
       },
       "TimelineEvent": {
@@ -100537,6 +100812,233 @@
         "summary": "Get Team Mailboxes",
         "tags": [
           "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/export": {
+      "get": {
+        "description": "Export for LinkedIn: Tier 1 accounts that are not left out, as a company list. The run is logged.",
+        "operationId": "export_hunt_list",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Hunt List",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/hunt-list": {
+      "get": {
+        "description": "The Tier 1 accounts with approval, what rules each out (shown greyed) and the latest change.",
+        "operationId": "get_hunt_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Hunt List",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/{account_id}/approve": {
+      "post": {
+        "operationId": "approve_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Account",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/{account_id}/exclusion": {
+      "put": {
+        "operationId": "set_exclusion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Exclusion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Exclusion",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/{account_id}/log": {
+      "get": {
+        "operationId": "get_log",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogLine"
+                  },
+                  "title": "Response Get Log",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Log",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/{account_id}/tier": {
+      "put": {
+        "description": "Set (or clear) the account's ABM tier with a reason. A first Tier 1 also makes the setup tasks.",
+        "operationId": "set_account_tier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TierChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Account Tier",
+        "tags": [
+          "marketing-abm"
         ]
       }
     },

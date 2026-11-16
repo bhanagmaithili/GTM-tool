@@ -42,6 +42,7 @@ class AccountListItem(BaseModel):
     priority_tag: str | None
     motion: str | None = Field(default=None, description="The Sales motion: M1, M2 or M4. None until set (Approve carries it from sourcing; a person may change it).")
     motion_label: str | None = Field(default=None, description="'M1 Enterprise' and so on.")
+    abm_tier: str | None = Field(default=None, description="The ABM tier (tier_1, tier_2, tier_3) marketing set; None when not on the hunt list. Read only here.")
     events: list[str]
     lead_origin: str | None
     marketing_channel: str | None = Field(description="The marketing channel it came from, as stored: a key, or key:option.")

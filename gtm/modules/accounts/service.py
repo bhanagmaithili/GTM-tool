@@ -70,7 +70,7 @@ def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountL
         priority_tag=account.priority_tag,
         motion=account.motion or None,
         motion_label=account_motion.label(account.motion),
-        events=list(account.events or []),
+        abm_tier=account.abm_tier or None, events=list(account.events or []),
         lead_origin=account.lead_origin,
         marketing_channel=account.marketing_channel,
         marketing_attribution=account.marketing_attribution or None,

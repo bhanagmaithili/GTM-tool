@@ -28,7 +28,7 @@ CORE_READS = {
     "gtm/modules/accounts/customers.py", "gtm/modules/accounts/engagement.py", "gtm/modules/accounts/export.py", "gtm/modules/accounts/lifecycle.py",
     "gtm/modules/alerts/evaluate.py", "gtm/modules/analytics/journey_tables.py", "gtm/modules/analytics/tables.py", "gtm/modules/calls/repo.py",
     "gtm/modules/dealcycle/notes.py", "gtm/modules/deals/stakeholders.py", "gtm/modules/engagement/store.py", "gtm/modules/inbox/service.py", "gtm/modules/intake/pickup.py", "gtm/modules/mailboxes/privacy.py",
-    "gtm/modules/marketing/tables.py", "gtm/modules/meetings/records.py", "gtm/modules/meetings/repo.py", "gtm/modules/meetings/work.py",
+    "gtm/modules/marketing/tables.py", "gtm/modules/marketing_abm/service.py", "gtm/modules/meetings/records.py", "gtm/modules/meetings/repo.py", "gtm/modules/meetings/work.py",
     "gtm/modules/myday/ownership.py", "gtm/modules/myday/sources.py", "gtm/modules/plan/activity_rows.py", "gtm/modules/plan/ae.py", "gtm/modules/plan/first_meetings.py", "gtm/modules/prospects/lifecycle.py",
     "gtm/modules/reports/calls.py", "gtm/modules/reports/digest.py", "gtm/modules/reports/mail.py", "gtm/modules/reports/pod_report.py",
     "gtm/modules/research/account.py", "gtm/modules/tasks/repo.py", "gtm/modules/timeline/api.py",

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AccountListItemAbmTier } from './accountListItemAbmTier';
 import type { AccountListItemAccountStatus } from './accountListItemAccountStatus';
 import type { AccountListItemAgentIntentScore } from './accountListItemAgentIntentScore';
 import type { AccountListItemAgentIntentTrend } from './accountListItemAgentIntentTrend';
@@ -34,6 +35,8 @@ import type { AccountListItemSourcingFit } from './accountListItemSourcingFit';
 import type { AccountListItemSourcingTier } from './accountListItemSourcingTier';
 
 export interface AccountListItem {
+  /** The ABM tier (tier_1, tier_2, tier_3) marketing set; None when not on the hunt list. Read only here. */
+  abm_tier?: AccountListItemAbmTier;
   /** A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on. */
   account_status: AccountListItemAccountStatus;
   /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
