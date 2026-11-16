@@ -115,6 +115,10 @@ SALES_DATA_PREFIXES = (
     "/prospecting", "/enrichment", "/email-check", "/meetings", "/campaign-timeline",
 )
 # Sales-only tools a marketing person has no reason to read either (Rakesh's decision 2: they read accounts, prospects and pipelines).
+# Accounts and prospects have a rule per record that already lets the marketing role change the records marketing owns (a marketing-origin or shared
+# account, a marketing lead) and refuses the rest. The role fence leaves these two to that rule; the Marketing workspace itself stays wholly read-only.
+MARKETING_OWN_RECORDS = ("/accounts", "/prospects")
+MARKETING_ROLE_NO_WRITE = tuple(prefix for prefix in SALES_DATA_PREFIXES if prefix not in MARKETING_OWN_RECORDS)
 MARKETING_NO_READ = ("/sales-review", "/watchtower", "/ownership-health", "/sourcing", "/sourcing-sources", "/reports", "/mailboxes", "/plan")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -331,7 +335,7 @@ def install(app: FastAPI) -> None:
         if marketer:
             path = request.url.path.removeprefix(request.scope.get("root_path", ""))
             under = lambda prefixes: any(path.startswith(f"/api/v{n}{prefix}") for n in (1, 2) for prefix in prefixes)  # noqa: E731
-            if request.method not in _READS and under(SALES_DATA_PREFIXES):
+            if request.method not in _READS and under(SALES_DATA_PREFIXES if wanted == MARKETING else MARKETING_ROLE_NO_WRITE):
                 return problem_response(403, "Not allowed", "Marketing can look at Sales and Partnerships but not change them.")
             if _claims(request).get("role") in MARKETING_ROLES and under(MARKETING_NO_READ):
                 return problem_response(403, "Not allowed", "That page is for the sales team.")
