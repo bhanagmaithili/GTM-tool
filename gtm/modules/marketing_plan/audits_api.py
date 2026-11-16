@@ -43,7 +43,7 @@ async def _list(session: DbSession) -> AuditList:
     for a in await session.scalars(select(AuditRecord).order_by(AuditRecord.sort_order, AuditRecord.name)):
         why = audits_run.blocked(a, on)
         motion = motions.get(a.motion_id) if a.motion_id else None
-        rows.append(AuditRow(key=a.key, name=a.name, kind=a.kind, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, mode=a.mode, agent_id=a.agent_id,  # type: ignore[arg-type]
+        rows.append(AuditRow(key=a.key, name=a.name, kind=a.kind, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, mode=a.mode, agent_id=a.agent_id, channel=a.channel, enabled=a.enabled,  # type: ignore[arg-type]
                              can_run=why is None, blocked_reason=why, open_findings=open_by.get(a.id, 0), flagged=flagged_by.get(a.id, 0), last_run=_run_view(last[a.id]) if a.id in last else None))  # fmt: skip
     return AuditList(enabled=on, audits=rows)
 
@@ -82,13 +82,17 @@ async def run_all_audits(session: DbSession, actor: MarketingAdmin) -> RunAllRes
 
 @router.patch("/audits/{key}", response_model=AuditRow)
 async def edit_audit(key: str, body: AuditEdit, session: DbSession, actor: MarketingAdmin) -> AuditRow:
-    """Set the Studio agent id (and mode) an audit runs with."""
+    """Set what an audit runs with: the Studio agent id, mode, channel, and whether this one audit is on."""
     audit = await _audit(session, key)
     sent = body.model_dump(exclude_unset=True)
     if "agent_id" in sent:
         audit.agent_id = (sent["agent_id"] or "").strip() or None
     if "mode" in sent:
         audit.mode = (sent["mode"] or "").strip() or None
+    if "channel" in sent:
+        audit.channel = (sent["channel"] or "").strip() or None
+    if sent.get("enabled") is not None:
+        audit.enabled = bool(sent["enabled"])
     await session.commit()
     return next(r for r in (await _list(session)).audits if r.key == key)
 

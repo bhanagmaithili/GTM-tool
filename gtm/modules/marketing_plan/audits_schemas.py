@@ -28,6 +28,8 @@ class AuditRow(BaseModel):
     motion_name: str | None
     mode: str | None
     agent_id: str | None
+    channel: str | None
+    enabled: bool
     can_run: bool
     blocked_reason: str | None = Field(description="Why Run audit is disabled, in words.")
     open_findings: int
@@ -60,6 +62,8 @@ class AuditSwitch(BaseModel):
 class AuditEdit(BaseModel):
     agent_id: str | None = Field(None, max_length=64, description="The Studio agent that runs this audit; empty clears it.")
     mode: str | None = Field(None, max_length=60)
+    channel: str | None = Field(None, max_length=200, description="The channel a finding is filed under when it names none; empty clears it.")
+    enabled: bool | None = Field(None, description="Switch this one audit on or off.")
 
 
 class RunAllItem(BaseModel):

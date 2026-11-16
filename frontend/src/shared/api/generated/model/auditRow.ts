@@ -6,6 +6,7 @@
  */
 import type { AuditRowAgentId } from './auditRowAgentId';
 import type { AuditRowBlockedReason } from './auditRowBlockedReason';
+import type { AuditRowChannel } from './auditRowChannel';
 import type { AuditRowKind } from './auditRowKind';
 import type { AuditRowLastRun } from './auditRowLastRun';
 import type { AuditRowMode } from './auditRowMode';
@@ -17,6 +18,8 @@ export interface AuditRow {
   /** Why Run audit is disabled, in words. */
   blocked_reason: AuditRowBlockedReason;
   can_run: boolean;
+  channel: AuditRowChannel;
+  enabled: boolean;
   /** Findings marked Fixed because a later run no longer showed them: someone should check. */
   flagged: number;
   key: string;

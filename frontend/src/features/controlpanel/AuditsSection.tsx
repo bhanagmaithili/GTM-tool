@@ -12,6 +12,7 @@ import {
 import type { AuditRow } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Skeleton, Tag, toast } from "@/shared/ui";
+import { AuditEditDialog } from "./AuditEditDialog";
 import { problem, useRefreshPlan } from "./forms";
 
 const RUN_WORDS: Record<string, string> = { running: "Running", succeeded: "Done", failed: "Failed" };
@@ -47,6 +48,7 @@ function Findings({ auditKey }: { auditKey: string }) {
 
 function Row({ audit }: { audit: AuditRow }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const refresh = useRefreshPlan();
   const run = useRunAudit({ mutation: { onSuccess: () => { toast.success(audit.kind === "studio" ? "Started. Findings arrive when Studio answers." : "Done"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't start it")) } });
   const last = audit.last_run;
@@ -58,14 +60,17 @@ function Row({ audit }: { audit: AuditRow }) {
           <p className="text-xs text-fg-muted">
             {last ? `${RUN_WORDS[last.status] ?? last.status} ${formatDateTime(last.started_at)}${last.status === "succeeded" ? `, ${last.found} found, ${last.new_found} new, ${last.fixed} fixed` : last.error ? `: ${last.error}` : ""}` : "Never run"}
           </p>
+          <p className="text-xs text-fg-muted">{[audit.kind === "studio" ? `Agent ${audit.agent_id ?? "not set"}` : "Computed in the CRM", audit.channel ? `channel ${audit.channel}` : null].filter(Boolean).join(", ")}</p>
           {!audit.can_run && audit.blocked_reason ? <p className="text-xs text-amber-700 dark:text-amber-400">{audit.blocked_reason}</p> : null}
         </div>
         {audit.flagged ? <Tag color="green">{audit.flagged} fixed, please check</Tag> : null}
         <Tag color={audit.open_findings ? "amber" : "gray"}>{audit.open_findings} open</Tag>
+        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
         <Button size="sm" variant="secondary" onClick={() => setOpen(!open)} aria-expanded={open}>Findings</Button>
         <Button size="sm" disabled={!audit.can_run || run.isPending || last?.status === "running"} title={audit.blocked_reason ?? undefined} onClick={() => run.mutate({ key: audit.key })}>Run audit</Button>
       </div>
       {open ? <Findings auditKey={audit.key} /> : null}
+      {editing ? <AuditEditDialog audit={audit} onClose={() => setEditing(false)} /> : null}
     </li>
   );
 }

@@ -1,0 +1,36 @@
+{
+  "id": "marketing-control-panel-audit-settings",
+  "title": "Set what an audit runs with",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.62-auditedit",
+  "version": "v5.62-auditedit",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Edit an audit's Studio agent id, mode and channel, or switch one audit off.",
+  "learned": [
+    "Where an audit's agent id lives",
+    "How to switch one audit off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/be-found",
+      "text": "In section 5, Audits, each audit shows its agent id and channel. Press Edit to change the Studio agent id, the mode and the channel its findings go under.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The checkbox 'This audit is on' stops just that audit, even when Run all audits is used. Saving never runs the audit.",
+      "action": "next"
+    }
+  ]
+}

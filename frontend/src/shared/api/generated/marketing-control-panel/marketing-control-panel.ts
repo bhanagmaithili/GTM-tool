@@ -376,7 +376,7 @@ export const useSetAuditSwitch = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Set the Studio agent id (and mode) an audit runs with.
+ * Set what an audit runs with: the Studio agent id, mode, channel, and whether this one audit is on.
  * @summary Edit Audit
  */
 export const getEditAuditUrl = (key: string,) => {
