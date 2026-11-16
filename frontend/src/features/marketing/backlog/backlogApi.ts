@@ -51,6 +51,7 @@ export interface BacklogItem {
   reject_reason: string | null;
   awaiting_approval: boolean;
   can_manage: boolean;
+  can_approve: boolean;
   piece_id: string | null;
   created_at: string;
   updated_at: string;
@@ -103,3 +104,20 @@ export interface SuggestStatus {
 export const useSuggestStatus = () => useQuery({ queryKey: [...KEY, "suggest-status"], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 60_000 });
 export const useAskForSuggestions = () =>
   useMutation({ mutationFn: (channelId: string) => apiFetch<{ queued: boolean; message: string }>(`${BASE}/channels/${channelId}/suggest`, json("POST")) });
+
+export interface AcceptStep {
+  on: boolean;
+  approver: Person | null;
+  role: string | null;
+  role_label: string | null;
+}
+export const useAcceptStep = () => useQuery({ queryKey: [...KEY, "accept-step"], queryFn: () => apiFetch<AcceptStep>(`${BASE}/accept-step`), staleTime: 60_000 });
+export function useSaveAcceptStep() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { on: boolean; approver_id: string | null; role: string | null }) => apiFetch<AcceptStep>(`${BASE}/accept-step`, json("PUT", data)),
+    onSuccess: () => void client.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export const useApproveBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/approve`, json("POST")));
+export const useDeclineBacklogItem = () => useChanging(({ id, reason }: { id: string; reason: string }) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/decline`, json("POST", { reason })));

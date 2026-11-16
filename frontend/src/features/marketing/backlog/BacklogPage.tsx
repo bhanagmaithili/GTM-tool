@@ -3,7 +3,9 @@ import { useState } from "react";
 
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast, Tooltip } from "@/shared/ui";
 import { acceptedLine, FILTERS, STATUS } from "./backlog";
-import { type BacklogStatus, useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "./backlogApi";
+import { useMe } from "@/shared/session/me";
+import { AcceptStepCard } from "./AcceptStepCard";
+import { type BacklogStatus, useAcceptStep, useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "./backlogApi";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
 
@@ -17,6 +19,8 @@ export function BacklogPage() {
   const channel = channels.data?.find((c) => c.id === picked) ?? channels.data?.[0];
   const items = useBacklogItems(channel?.id ?? null, status);
   const suggest = useSuggestStatus();
+  const { data: me } = useMe();
+  const acceptStep = useAcceptStep();
   const ask = useAskForSuggestions();
   const canAsk = Boolean(channel?.can_manage && suggest.data?.ready);
   const askNow = async () => {
@@ -85,6 +89,7 @@ export function BacklogPage() {
                 {channel.can_manage ? "" : " · You can read this backlog; its owner decides."}
               </p>
             ) : null}
+            {me?.is_admin && acceptStep.data ? <AcceptStepCard key={String(acceptStep.data.on) + (acceptStep.data.role ?? acceptStep.data.approver?.id ?? "")} step={acceptStep.data} /> : null}
             <Segmented label="Show" options={FILTERS.map((f) => ({ ...f, label: `${f.label} (${channel?.counters[f.value] ?? 0})` }))} value={status} onChange={setStatus} className="max-w-full self-start" />
             {items.isLoading ? (
               <Skeleton className="h-40" />

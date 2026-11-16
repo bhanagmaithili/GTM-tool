@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { acceptedLine } from "./backlog";
 import { BacklogPage } from "./BacklogPage";
 
-const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn(), ready: vi.fn(), ask: vi.fn() }));
+const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn(), ready: vi.fn(), ask: vi.fn(), me: vi.fn(), step: vi.fn(), approve: vi.fn() }));
 vi.mock("./backlogApi", () => ({
   useBacklogChannels: () => ({ data: api.channels(), isLoading: false, error: null }),
   useBacklogItems: (channelId: string | null, status: string | null) => ({ data: api.items(channelId, status), isLoading: false, error: null }),
@@ -19,14 +19,20 @@ vi.mock("./backlogApi", () => ({
   useAddBacklogItem: () => ({ mutateAsync: api.add, isPending: false }),
   useSuggestStatus: () => ({ data: api.ready() }),
   useAskForSuggestions: () => ({ mutateAsync: api.ask, isPending: false }),
+  useAcceptStep: () => ({ data: api.step() }),
+  useSaveAcceptStep: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useApproveBacklogItem: () => ({ mutateAsync: api.approve, isPending: false }),
+  useDeclineBacklogItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: api.me() }) }));
+vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u9", name: "Raghav" }] }) }));
 
 const counters = { suggested: 1, accepted: 2, scheduled: 0, done: 0, rejected: 1, ever_accepted: 2, ever_rejected: 1, accept_rate: 0.667 };
 const channel = (over = {}) => ({ id: "c1", name: "Pillar pages (5)", motion_name: "Be found", owner: { id: "u1", name: "Harika" }, owner_note: null, can_manage: true, counters, ...over });
 const item = (over = {}) => ({
   id: "i1", channel_id: "c1", channel_name: "Pillar pages (5)", kind: "content_topic", title: "Implementation automation vs services", why_now: "Searches are rising", evidence: [{ source: "Search Console", ref: "https://x.example/q", excerpt: "12 clicks" }],
   target_phrase: "implementation automation", audience: "VP of Professional Services", angle: null, suggested_format: null, priority: 2, status: "suggested", source: "agent", source_label: "Agent suggestion", reject_reason: null,
-  awaiting_approval: false, can_manage: true, piece_id: null, created_at: "2026-11-17T00:00:00", updated_at: "2026-11-17T00:00:00", ...over,
+  awaiting_approval: false, can_manage: true, can_approve: false, piece_id: null, created_at: "2026-11-17T00:00:00", updated_at: "2026-11-17T00:00:00", ...over,
 });
 
 function show() {
@@ -46,6 +52,9 @@ describe("Backlog", () => {
     api.one.mockReset().mockReturnValue({ ...item(), events: [{ kind: "created", by: null, body: "Suggested by the agent", created_at: "2026-11-17T00:00:00" }] });
     api.accept.mockReset().mockResolvedValue({});
     api.reject.mockReset().mockResolvedValue({});
+    api.me.mockReset().mockReturnValue({ id: "u1", is_admin: false });
+    api.step.mockReset().mockReturnValue({ on: false, approver: null, role: null, role_label: null });
+    api.approve.mockReset().mockResolvedValue({});
     api.ready.mockReset().mockReturnValue({ ready: false, message: "Suggestions from the Marketing agent aren't switched on yet." });
     api.ask.mockReset().mockResolvedValue({ queued: true, message: "Asked the Marketing agent." });
   });
@@ -96,6 +105,24 @@ describe("Backlog", () => {
     expect(button).toBeDefined();
     await userEvent.click(button!);
     expect(api.ask).toHaveBeenCalledWith("c1");
+  });
+
+  it("shows an admin the approval step, and only an admin", () => {
+    show();
+    expect(screen.queryByLabelText("Approval step for suggestions")).toBeNull();
+    api.me.mockReturnValue({ id: "u1", is_admin: true });
+    show();
+    expect(screen.getByLabelText("Approval step for suggestions")).toBeInTheDocument();
+  });
+
+  it("lets the approver approve an idea that waits, and tells the owner it is waiting", async () => {
+    api.items.mockReturnValue([item({ awaiting_approval: true, can_approve: true })]);
+    api.one.mockReturnValue({ ...item({ awaiting_approval: true, can_approve: true }), events: [] });
+    show();
+    await userEvent.click(screen.getByText("Implementation automation vs services"));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(api.approve).toHaveBeenCalledWith("i1");
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
   it("can switch channel", async () => {

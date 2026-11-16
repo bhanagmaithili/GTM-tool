@@ -84,6 +84,7 @@ class BacklogItem(BaseModel):
     run_id: uuid.UUID | None
     piece_id: uuid.UUID | None
     can_manage: bool = Field(description="True when the signed-in person may accept, edit, reject or add here: the channel's owner, a Marketing head or an admin.")
+    can_approve: bool = Field(False, description="True when this idea waits for the approval step and the signed-in person is the one who approves it (or an admin).")
     created_at: datetime
     updated_at: datetime
 
@@ -121,3 +122,16 @@ class SuggestStatus(BaseModel):
 class SuggestStarted(BaseModel):
     queued: bool
     message: str
+
+
+class AcceptStep(BaseModel):
+    on: bool = Field(description="When on, an owner accepting an Agent suggestion sends it to the approver instead; off by default.")
+    approver: PersonRef | None
+    role: str | None = Field(description="A role (product, client_step, named_answerer) instead of a person: whoever holds it approves.")
+    role_label: str | None
+
+
+class AcceptStepChange(BaseModel):
+    on: bool
+    approver_id: uuid.UUID | None = None
+    role: str | None = None

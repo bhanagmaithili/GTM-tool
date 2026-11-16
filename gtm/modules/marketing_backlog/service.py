@@ -134,6 +134,8 @@ async def accept(session: AsyncSession, actor: Actor, item: Item, now: datetime)
     await require_manage(session, actor, await channel_of(session, item.channel_id))
     if item.status != "suggested":
         raise Conflict("Only a Suggested idea can be accepted.")
+    if item.awaiting_approval:
+        raise Conflict("This idea is waiting for the approval step.")
     item.status, item.accepted_by_id, item.accepted_at, item.updated_at = "accepted", actor.user_id, now, now
     log(session, item, actor.user_id, "accepted", None, now)
     return item

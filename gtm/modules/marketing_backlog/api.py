@@ -6,15 +6,21 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.marketing_backlog import intel, service
+from gtm.modules.marketing_backlog import approval, intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
-from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status, SuggestStarted, SuggestStatus
+from gtm.modules.marketing_backlog.schemas import AcceptStep, AcceptStepChange, BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Conflict
+from gtm.platform.errors import Conflict, Forbidden
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/marketing-backlog", tags=["marketing-backlog"])
+
+
+async def _shown(session: DbSession, actor: CurrentActor, item: Item) -> BacklogItemDetail:
+    view = await service.detail(session, actor, item)
+    await approval.mark(session, actor, [view])
+    return view
 
 
 @router.get("/channels", response_model=list[BacklogChannel])
@@ -56,7 +62,9 @@ async def list_backlog_items(session: DbSession, actor: CurrentActor, channel_id
     if status:
         query = query.where(Item.status == status)
     order = (Item.accepted_at, Item.id) if status == "accepted" else (Item.updated_at.desc(), Item.id)
-    return await service.items(session, actor, list((await session.scalars(query.order_by(*order).limit(limit))).all()))
+    views = await service.items(session, actor, list((await session.scalars(query.order_by(*order).limit(limit))).all()))
+    await approval.mark(session, actor, views)
+    return views
 
 
 @router.post("/items", response_model=BacklogItemDetail, status_code=201)
@@ -66,13 +74,13 @@ async def add_backlog_item(body: ItemCreate, session: DbSession, actor: CurrentA
     channel = await service.channel_of(session, body.channel_id)
     item = await service.add_person(session, actor, channel, body.kind, body.model_dump(exclude={"channel_id", "kind"}), utc_now_naive())
     await session.commit()
-    return await service.detail(session, actor, item)
+    return await _shown(session, actor, item)
 
 
 @router.get("/items/{item_id}", response_model=BacklogItemDetail)
 async def get_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
-    return await service.detail(session, actor, await service.get(session, item_id))
+    return await _shown(session, actor, await service.get(session, item_id))
 
 
 @router.patch("/items/{item_id}", response_model=BacklogItemDetail)
@@ -81,16 +89,17 @@ async def change_backlog_item(item_id: uuid.UUID, body: ItemChange, session: DbS
     item = await service.get(session, item_id)
     await service.change(session, actor, item, body.model_dump(exclude_unset=True), utc_now_naive())
     await session.commit()
-    return await service.detail(session, actor, item)
+    return await _shown(session, actor, item)
 
 
 @router.post("/items/{item_id}/accept", response_model=BacklogItemDetail)
 async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
     item = await service.get(session, item_id)
-    await service.accept(session, actor, item, utc_now_naive())
+    now = utc_now_naive()
+    await (approval.request if await approval.needs_approval(session, item) else service.accept)(session, actor, item, now)  # the approval step (off by default) only applies to the agent's suggestions
     await session.commit()
-    return await service.detail(session, actor, item)
+    return await _shown(session, actor, item)
 
 
 @router.post("/items/{item_id}/reject", response_model=BacklogItemDetail)
@@ -100,7 +109,7 @@ async def reject_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSessi
     item = await service.get(session, item_id)
     await service.reject(session, actor, item, body.reason, utc_now_naive())
     await session.commit()
-    return await service.detail(session, actor, item)
+    return await _shown(session, actor, item)
 
 
 @router.post("/items/{item_id}/reopen", response_model=BacklogItemDetail)
@@ -109,4 +118,42 @@ async def reopen_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cur
     item = await service.get(session, item_id)
     await service.reopen(session, actor, item, utc_now_naive())
     await session.commit()
-    return await service.detail(session, actor, item)
+    return await _shown(session, actor, item)
+
+
+@router.get("/accept-step", response_model=AcceptStep)
+async def get_accept_step(session: DbSession, actor: CurrentActor) -> AcceptStep:
+    """The optional approval step for the agent's suggestions (off by default)."""
+    service.require_marketing(actor)
+    return await approval.view(session)
+
+
+@router.put("/accept-step", response_model=AcceptStep)
+async def put_accept_step(body: AcceptStepChange, session: DbSession, actor: CurrentActor) -> AcceptStep:
+    """Admins only: switch the approval step on or off and name who approves (a person, or a role whose holder is named in Settings). Ideas people add never take it."""
+    service.require_marketing(actor)
+    if not actor.is_admin:
+        raise Forbidden("Only an admin changes the approval step.")
+    out = await approval.save(session, on=body.on, approver_id=body.approver_id, role=body.role)
+    await session.commit()
+    return out
+
+
+@router.post("/items/{item_id}/approve", response_model=BacklogItemDetail)
+async def approve_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """The approver (or an admin) approves an agent suggestion the owner accepted: it becomes Accepted."""
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await approval.approve(session, actor, item, utc_now_naive())
+    await session.commit()
+    return await _shown(session, actor, item)
+
+
+@router.post("/items/{item_id}/decline", response_model=BacklogItemDetail)
+async def decline_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
+    """The approver (or an admin) declines it, with a reason that is kept so the idea is not suggested again."""
+    service.require_marketing(actor)
+    item = await service.get(session, item_id)
+    await approval.decline(session, actor, item, body.reason, utc_now_naive())
+    await session.commit()
+    return await _shown(session, actor, item)

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Input, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { STATUS } from "./backlog";
-import { type BacklogItemDetail, useAcceptBacklogItem, useBacklogItem, useChangeBacklogItem, useRejectBacklogItem, useReopenBacklogItem } from "./backlogApi";
+import { type BacklogItemDetail, useAcceptBacklogItem, useApproveBacklogItem, useBacklogItem, useChangeBacklogItem, useDeclineBacklogItem, useRejectBacklogItem, useReopenBacklogItem } from "./backlogApi";
 
 /** One idea: where it came from, its evidence, what the owner can do with it, and its trail. Nothing is deleted: reject it with a reason instead. */
 export function ItemDialog({ id, onClose }: { id: string; onClose: () => void }) {
@@ -20,6 +20,8 @@ function Body({ item }: { item: BacklogItemDetail }) {
   const accept = useAcceptBacklogItem();
   const reject = useRejectBacklogItem();
   const reopen = useReopenBacklogItem();
+  const approve = useApproveBacklogItem();
+  const decline = useDeclineBacklogItem();
   const [title, setTitle] = useState(item.title);
   const [why, setWhy] = useState(item.why_now ?? "");
   const [phrase, setPhrase] = useState(item.target_phrase ?? "");
@@ -103,7 +105,34 @@ function Body({ item }: { item: BacklogItemDetail }) {
           </ul>
         </div>
       ) : null}
-      {item.can_manage ? (
+      {item.awaiting_approval ? (
+        <div className="flex flex-col gap-2 rounded-md border border-line-subtle p-3">
+          <p className="text-sm">{item.can_approve ? "The owner accepted this suggestion. Approve it to make it the next theme, or decline it with a reason." : "The owner accepted this suggestion. It is waiting for the approval step."}</p>
+          {item.can_approve ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" loading={approve.isPending} onClick={() => void run(() => approve.mutateAsync(item.id), "Approved")}>
+                  Approve
+                </Button>
+                <Button size="sm" onClick={() => setRejecting((on) => !on)}>
+                  Decline
+                </Button>
+              </div>
+              {rejecting ? (
+                <div className="flex flex-col gap-2">
+                  <Field label="Why decline it? (kept, so the same idea isn't suggested again)">
+                    <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} />
+                  </Field>
+                  <Button size="sm" className="self-start" disabled={reason.trim().length < 3} loading={decline.isPending} onClick={() => void run(() => decline.mutateAsync({ id: item.id, reason: reason.trim() }), "Declined")}>
+                    Decline with this reason
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {item.can_manage && !item.awaiting_approval ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {item.status === "suggested" ? (
@@ -133,7 +162,7 @@ function Body({ item }: { item: BacklogItemDetail }) {
             </div>
           ) : null}
         </div>
-      ) : (
+      ) : item.can_manage || item.awaiting_approval ? null : (
         <p className="text-sm text-fg-muted">The channel's owner decides on this idea.</p>
       )}
       <div className="flex flex-col gap-1 text-sm">
