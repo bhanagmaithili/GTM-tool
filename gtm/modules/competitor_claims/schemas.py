@@ -5,9 +5,23 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from gtm.platform.schemas import PersonRef
+
+SOURCE_LINK = re.compile(r"^https?://\S+$", re.IGNORECASE)
+SOURCE_ERROR = "The source must be a link that starts with http:// or https://."
+
+
+def check_source(value: str | None) -> str | None:
+    """A source is shown as a link and sent to Studio: only web links are accepted (never javascript: or data:). Empty clears it."""
+    text = (value or "").strip()
+    if text and not SOURCE_LINK.match(text):
+        raise ValueError(SOURCE_ERROR)
+    return value
+
 
 Status = Literal["draft", "approved", "retired"]
 EffectiveStatus = Literal["draft", "approved", "retired", "expired"]
@@ -53,6 +67,14 @@ class CompetitorClaimCreate(BaseModel):
     seen_on: date | None = Field(None, description="When it was seen; today when left out.")
     expires_on: date | None = Field(None, description="Six months after it was seen when left out.")
 
+    _source = field_validator("source_url")(check_source)
+
+    @model_validator(mode="after")
+    def _ends_after_seen(self):
+        if self.seen_on and self.expires_on and self.expires_on < self.seen_on:
+            raise ValueError("The end date can't be before the day it was seen.")
+        return self
+
 
 class CompetitorClaimChange(BaseModel):
     """Only the fields sent change; an empty text clears source or evidence. Sending expires_on as null puts it back to six months after it was seen. Changing what an approved claim says (competitor, wording, source, end date) sends it back to draft."""
@@ -63,6 +85,8 @@ class CompetitorClaimChange(BaseModel):
     evidence: str | None = Field(None, max_length=4000)
     seen_on: date | None = None
     expires_on: date | None = None
+
+    _source = field_validator("source_url")(check_source)
 
 
 class Retire(BaseModel):

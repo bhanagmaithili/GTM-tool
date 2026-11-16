@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.client_facts import anonymise
 from gtm.modules.competitor_claims import service
 from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Claim
+from gtm.modules.competitor_claims.schemas import SOURCE_LINK
 
 CAP = 40
 NO_MATCH = "no competitor claim matched: all approved claims sent"
+LINKED_UNUSABLE = "the claims this piece links are not usable now (expired, retired or not approved): none sent"
 
 
 @dataclass
@@ -26,7 +28,8 @@ class BriefClaims:
 
 
 def _item(claim: Claim) -> dict:
-    return {"id": str(claim.id), "competitor": claim.competitor, "claim": claim.claim, "source_url": claim.source_url, "expires_on": claim.expires_on.isoformat()}
+    link = claim.source_url if claim.source_url and SOURCE_LINK.match(claim.source_url.strip()) else None  # only web links go to Studio
+    return {"id": str(claim.id), "competitor": claim.competitor, "claim": claim.claim, "source_url": link, "expires_on": claim.expires_on.isoformat()}
 
 
 async def for_brief(session: AsyncSession, words: str, linked: Iterable[uuid.UUID] = (), cap: int = CAP) -> BriefClaims:
@@ -35,8 +38,13 @@ async def for_brief(session: AsyncSession, words: str, linked: Iterable[uuid.UUI
     live = [c for c in rows if service.usable(c)]
     expired = [_item(c) for c in rows if service.effective(c) == "expired"][:cap]
     wanted = {uuid.UUID(str(i)) for i in linked}
-    chosen = [c for c in live if c.id in wanted] or [c for c in live if anonymise.mentions(words, anonymise.names_for(c.competitor))]
     note = None
-    if not chosen and live:
-        chosen, note = live, NO_MATCH
+    if wanted:  # the piece names its claims: only those, even when none is usable now (never another competitor's)
+        chosen = [c for c in live if c.id in wanted]
+        if not chosen:
+            note = LINKED_UNUSABLE
+    else:
+        chosen = [c for c in live if anonymise.mentions(words, anonymise.names_for(c.competitor))]
+        if not chosen and live:
+            chosen, note = live, NO_MATCH
     return BriefClaims(claims=[_item(c) for c in chosen[:cap]], expired=expired, truncated=len(chosen) > cap, note=note)

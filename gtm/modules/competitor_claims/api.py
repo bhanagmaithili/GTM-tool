@@ -13,6 +13,7 @@ from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Record
 from gtm.modules.competitor_claims.schemas import CompetitorClaim, CompetitorClaimChange, CompetitorClaimCreate, CompetitorClaimDetail, Retire, Status
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/competitor-claims", tags=["competitor-claims"])
@@ -24,7 +25,8 @@ async def list_competitor_claims(session: DbSession, actor: CurrentActor, compet
     service.require_marketing(actor)
     query = select(Record).order_by(Record.updated_at.desc(), Record.id).limit(500)
     if competitor:
-        query = query.where(Record.competitor.ilike(competitor.strip()))
+        exact = competitor.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")  # % and _ are letters here, not wildcards
+        query = query.where(Record.competitor.ilike(exact, escape="\\"))
     if status:
         query = query.where(Record.status == status)
     return await service.items(session, actor, list((await session.scalars(query)).all()))
@@ -87,6 +89,8 @@ async def change_competitor_claim(claim_id: uuid.UUID, body: CompetitorClaimChan
         new[must] = new[must] or old[must]  # these can be changed but never emptied
     if new["expires_on"] is None:
         new["expires_on"] = service.six_months_after(new["seen_on"])  # null puts the end date back to its default
+    if new["expires_on"] < new["seen_on"]:
+        raise Unprocessable("The end date can't be before the day it was seen.")
     changed = service.describe(old, new)
     if changed:
         reopen = claim.status == "approved" and any(old[f] != new[f] for f in service.CONTENT)

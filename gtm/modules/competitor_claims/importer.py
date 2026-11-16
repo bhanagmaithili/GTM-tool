@@ -10,12 +10,13 @@ from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.competitor_claims import service
 from gtm.modules.competitor_claims.models import CompetitorClaimEventRecord as Event
 from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Claim
+from gtm.modules.competitor_claims.schemas import SOURCE_LINK
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.types import utc_now_naive
@@ -98,9 +99,9 @@ def _words(text: str) -> str:
 async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], list[dict]]:
     """Every row of the file with what would happen to it; the second list is the claims to create. Reads only."""
     rows = _read(data)
-    existing = (await session.execute(select(Claim.external_id, Claim.competitor, Claim.claim))).all()
-    seen_ids = {r.external_id for r in existing if r.external_id}
-    seen_words = {(_words(r.competitor), _words(r.claim)) for r in existing}
+    existing = (await session.execute(select(Claim.external_id, Claim.competitor, Claim.claim, Claim.status))).all()
+    seen_ids = {r.external_id.lower() for r in existing if r.external_id}  # IDs are compared without regard to case
+    seen_words = {(_words(r.competitor), _words(r.claim)) for r in existing if r.status != "retired"}  # a retired claim is replaced by a new one, so it does not block the same wording
     file_ids: set[str] = set()
     file_words: set[tuple[str, str]] = set()
     out: list[ImportRow] = []
@@ -111,26 +112,27 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
         seen, expires = (_day(row["seen"]) if row.get("seen") else service.today()), (_day(row["expires"]) if row.get("expires") else None)
         problem = (
             "No competitor." if not competitor else "The competitor name is longer than 200 characters." if len(competitor) > 200 else "No claim wording." if not claim
-            else f"The claim is {len(claim)} characters: the limit is 500." if len(claim) > 500 else "The source must be a link (https://…)." if row.get("source") and not re.match(r"https?://", row["source"])
+            else f"The claim is {len(claim)} characters: the limit is 500." if len(claim) > 500 else "The source must be a link (https://…)." if row.get("source") and not SOURCE_LINK.match(row["source"].strip())
             else "The date seen isn't a date: write it as 2026-11-17." if seen is None else "The expiry isn't a date: write it as 2027-05-17." if row.get("expires") and expires is None
+            else "The end date is before the day it was seen." if expires and seen and expires < seen
             else "The ID is longer than 60 characters." if ext and len(ext) > 60 else None
         )  # fmt: skip
         if problem:
             out.append(ImportRow(**base, action="invalid", reason=problem))
             continue
         words = (_words(competitor), _words(claim))
-        if (ext and ext in seen_ids) or words in seen_words:
-            out.append(ImportRow(**base, action="skip_exists", reason=f"Left as it is: a claim with the same {'ID' if ext and ext in seen_ids else 'wording for this competitor'} is already recorded."))
+        if (ext and ext.lower() in seen_ids) or words in seen_words:
+            out.append(ImportRow(**base, action="skip_exists", reason=f"Left as it is: a claim with the same {'ID' if ext and ext.lower() in seen_ids else 'wording for this competitor'} is already recorded."))
             continue
-        if (ext and ext in file_ids) or words in file_words:
+        if (ext and ext.lower() in file_ids) or words in file_words:
             out.append(ImportRow(**base, action="skip_duplicate", reason="Left out: an earlier row in this file has the same ID or the same wording for this competitor."))
             continue
         end = expires or service.six_months_after(seen)
         out.append(ImportRow(**base, action="create", warning="The end date has already passed: change it before this can be approved." if end < service.today() else None))
         file_words.add(words)
         if ext:
-            file_ids.add(ext)
-        to_create.append({"external_id": ext, "competitor": competitor, "claim": claim, "source_url": row.get("source") or None, "evidence": row.get("evidence") or None, "seen_on": seen, "expires_on": end})
+            file_ids.add(ext.lower())
+        to_create.append({"external_id": ext, "competitor": competitor, "claim": claim, "source_url": (row.get("source") or "").strip() or None, "evidence": row.get("evidence") or None, "seen_on": seen, "expires_on": end})
     return out, to_create
 
 
@@ -152,6 +154,7 @@ async def apply(session: AsyncSession, actor: Actor, data: bytes, confirm_sha: s
     sha = hashlib.sha256(data).hexdigest()
     if confirm_sha != sha:
         raise Conflict("Check this file first: run the check on exactly this file and send back its file_sha.")
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtext('competitor_claims_import'))"))  # two submits of the same file run one after the other, so the second sees what the first made
     rows, to_create = await plan(session, data)
     now = utc_now_naive()
     for item in to_create:
