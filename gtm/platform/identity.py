@@ -88,6 +88,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("marketing_workspace", "Work in Marketing", "See the Marketing workspace: its dashboard, My day, tasks and programs, and read Sales and "
                "Partnerships accounts, prospects and pipelines without changing them. Admins have it.", "Marketing",
                ("marketing", "marketing_head")),
+    Permission("marketing_admin", "Run the marketing plan", "Open the Control panel in Marketing: the plan's motions, channels and action items, the verdicts and the audits. The CEO has it; "
+               "give it to the head of marketing by name. Other admin roles do not get it.", "Marketing", ()),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
 BY_KEY = {p.key: p for p in PERMISSIONS}
@@ -173,5 +175,6 @@ def resolve_person(role: str, configured: Any, grants: dict[str, bool]) -> froze
 async def capabilities_for(session: AsyncSession, role: str, user_id: uuid.UUID | None = None) -> frozenset[str]:
     """What someone may do (see ``resolve_person``)."""
     if role in ADMIN_ROLES:
-        return frozenset(CAPABILITIES)
+        # The marketing plan is for the CEO and whoever is named (owner, 2026-11-16), so other admin roles lack it.
+        return frozenset(CAPABILITIES if role in OWNER_ROLES else (c for c in CAPABILITIES if c != "marketing_admin"))
     return resolve_person(role, await role_permissions(session), await personal(session, user_id) if user_id is not None else {})

@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+
+import { MARKETING_NAV, navFor } from "@/app/shell/nav";
+import type { PlanOverview } from "@/shared/api/generated/model";
+import { meCan } from "@/shared/session/can";
+import { OverviewTab } from "./OverviewTab";
+
+const person = (role: string, capabilities: string[] = [], is_admin = false) => ({ role, is_admin, capabilities });
+const channel = (name: string, state: string, group: string) => ({
+  id: name, motion_key: "be-found", motion_name: "Be found", name, owner: null, owner_note: "Account owner", rhythm: "1 a week", works_in: "review_send", works_in_label: "Review and send (content item)",
+  works_in_status: "needs_build", works_in_status_label: "Needs build", approver: null, approver_note: "None", tool: "Framer", measured_by: "Clicks", state, state_label: state, state_reason: null, group,
+  result_so_far: null, result_source: null, result_as_of: null, counts: { done: 0, due: 0, overdue: 0 },
+});
+const data = {
+  period_label: "16 Nov to 22 Nov 2026", plan_loaded: true, needs_approval: [], overdue: [], load: [],
+  motions: [{ key: "be-found", letter: "A", name: "Be found", purpose: null, goal: null, leads: [], lead_note: "Vinay", verdict: null, verdict_label: null, verdict_reason: null, verdict_set_by: null, verdict_set_at: null, counts: { done: 0, due: 0, overdue: 0 }, headline: null }],
+  channels: [channel("Blog articles", "On track", "running"), channel("Reddit", "Parked", "parked")],
+} as unknown as PlanOverview;
+
+describe("who sees the Control panel", () => {
+  it("is the CEO and whoever is named, never another admin role or a plain marketer", () => {
+    expect(meCan(person("ceo", [], true), "marketing_admin")).toBe(true);
+    expect(meCan(person("marketing_head", ["marketing_admin"]), "marketing_admin")).toBe(true);
+    for (const other of [person("admin", [], true), person("sales_head", [], true), person("marketing_head", ["marketing_workspace"]), person("marketing"), person("ae")]) expect(meCan(other, "marketing_admin")).toBe(false);
+  });
+
+  it("is one more item in Marketing's menu, listed only with the permission, and absent from the other workspaces", () => {
+    const labels = (can: (c: string) => boolean, workspace: "marketing" | "sales" | "partner") => navFor(can, workspace).flatMap((g) => g.items.map((i) => i.label));
+    expect(labels(() => true, "marketing")).toContain("Control panel");
+    expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Control panel");
+    expect(labels(() => true, "sales")).not.toContain("Control panel");
+    expect(labels(() => true, "partner")).not.toContain("Control panel");
+    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin")).toHaveLength(1);
+  });
+});
+
+describe("Overview", () => {
+  it("lists every channel and filters them by state group with counts", async () => {
+    render(<MemoryRouter><OverviewTab data={data} periodText="this week" /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
+    expect(screen.getByText("Blog articles")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Parked or blocked (1)" }));
+    expect(screen.queryByText("Blog articles")).not.toBeInTheDocument();
+    expect(screen.getByText("Reddit")).toBeInTheDocument();
+  });
+
+  it("says so when the plan has not been loaded yet", () => {
+    render(<MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" /></MemoryRouter>);
+    expect(screen.getByText("The plan is not loaded yet")).toBeInTheDocument();
+  });
+});
