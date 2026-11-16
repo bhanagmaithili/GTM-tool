@@ -81,4 +81,17 @@ describe("Competitor claims", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.getByText("The product reviewer or an admin approves it")).toBeInTheDocument();
   });
+
+  it("opens a web source as a link but never makes a javascript: source clickable", async () => {
+    api.one.mockReturnValue({ ...row({ id: "c3", status: "draft", recorded_status: "draft", usable: false, can_approve: false, approved_by: null, source_url: "https://rival.example/pricing" }), events: [] });
+    const first = show();
+    await userEvent.click(screen.getByText("Rival Co is slow"));
+    expect(screen.getByRole("link", { name: "Open the source" })).toHaveAttribute("href", "https://rival.example/pricing");
+    first.unmount();
+    api.one.mockReturnValue({ ...row({ id: "c3", status: "draft", recorded_status: "draft", usable: false, can_approve: false, approved_by: null, source_url: "javascript:alert(1)" }), events: [] });
+    show();
+    await userEvent.click(screen.getByText("Rival Co is slow"));
+    expect(screen.queryByRole("link", { name: "Open the source" })).toBeNull();
+    expect(screen.getByText(/isn't a web link/)).toBeInTheDocument();
+  });
 });

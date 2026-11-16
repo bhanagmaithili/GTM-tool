@@ -3,7 +3,7 @@ import { useState } from "react";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Input, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { type ClaimDetail as Detail, useClaim, useClaimActions } from "./claimsApi";
-import { STATUS, VERB } from "./claims";
+import { STATUS, VERB, webLink } from "./claims";
 
 /** One competitor claim: where it stands, its source and end date, approve or retire it, and every change with what it was. Nothing is deleted: retire it instead. */
 export function ClaimDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -70,10 +70,12 @@ function Body({ claim }: { claim: Detail }) {
           <Textarea rows={2} value={evidence} disabled={closed} onChange={(event) => setEvidence(event.target.value)} />
         </Field>
       </div>
-      {claim.source_url ? (
-        <a className="text-sm font-medium text-fg underline underline-offset-2" href={claim.source_url} target="_blank" rel="noreferrer">
+      {webLink(claim.source_url) ? (
+        <a className="text-sm font-medium text-fg underline underline-offset-2" href={webLink(claim.source_url) ?? undefined} target="_blank" rel="noreferrer">
           Open the source
         </a>
+      ) : claim.source_url ? (
+        <p className="text-sm text-danger">The source isn't a web link (it must start with http:// or https://): change it before this can be approved.</p>
       ) : null}
       {claim.recorded_status === "approved" ? <p className="text-sm text-fg-muted">Changing the competitor, wording, source or end date sends it back for a new approval.</p> : null}
       {closed ? (

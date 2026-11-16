@@ -1,5 +1,5 @@
 import type { ContentPieceChange, ContentPieceDetail } from "@/shared/api/generated/model";
-import { Checkbox, Tag } from "@/shared/ui";
+import { Button, Checkbox, Tag } from "@/shared/ui";
 import { STATUS as CLAIM_STATUS } from "../claims/claims";
 import { type ClaimStatus, useClaims } from "../claims/claimsApi";
 
@@ -52,9 +52,14 @@ export function PieceClaims({ piece, busy, save }: { piece: ContentPieceDetail; 
           </div>
         ))}
         {linked.filter((claim) => claim.status !== "approved").map((claim) => (
-          <p key={claim.id} role="alert" className="text-sm text-danger">
-            “{claim.claim}” is {claim.status === "expired" ? "expired" : claim.status === "retired" ? "retired" : "not approved yet"}: it blocks approval until you remove it or it is approved again.
-          </p>
+          <div key={claim.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="alert" className="text-danger">
+              “{claim.claim}” is {claim.status === "expired" ? "expired" : claim.status === "retired" ? "retired" : "not approved yet"}: it blocks approval until you remove it or it is approved again.
+            </p>
+            <Button disabled={busy} onClick={() => toggle(claim.id, false)}>
+              Remove “{claim.claim.slice(0, 40)}”
+            </Button>
+          </div>
         ))}
       </fieldset>
     </section>

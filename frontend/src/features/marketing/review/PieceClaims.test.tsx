@@ -49,6 +49,12 @@ describe("Competitor claims on a piece", () => {
     ]);
   });
 
+  it("lets you remove a linked claim that has expired, so the page is not stuck", async () => {
+    const save = show(piece({ claims: [claim("c1", "Rival Co charges per seat"), claim("c4", "Rival Co has no API", "expired")] }));
+    await userEvent.click(screen.getByRole("button", { name: /Remove “Rival Co has no API”/ }));
+    expect(save).toHaveBeenCalledWith({ claim_ids: ["c1"] });
+  });
+
   it("is read-only when you may not edit the piece", () => {
     show(piece({ can_edit: false, claims: [claim("c1", "Rival Co charges per seat")] }));
     expect(screen.queryByRole("checkbox")).toBeNull();
