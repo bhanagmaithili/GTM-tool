@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RecotapUploadCard } from "./RecotapUploadCard";
 
-const state = vi.hoisted(() => ({ calls: [] as { params: { dry_run: boolean; kind: string } }[], disabled: false }));
+const state = vi.hoisted(() => ({ calls: [] as { params: { dry_run: boolean; kind: string } }[], disabled: false, on: false }));
+vi.mock("@/shared/api/http", () => ({ apiFetch: async () => ({ enabled: state.on }) }));
 vi.mock("@/shared/api/generated/intent/intent", () => ({
   getListMarketingSignalsQueryKey: () => ["signals"],
   useUploadRecotapAccounts: () => ({
@@ -46,5 +47,15 @@ describe("RecotapUploadCard", () => {
     pick();
     fireEvent.click(screen.getByRole("button", { name: /Check the file/ }));
     expect(await screen.findByText(/switched off, so nothing was kept/)).toBeInTheDocument();
+  });
+
+  it("says whether marketing signals are on or off, and that nothing is kept while off", async () => {
+    state.on = false;
+    const view = show();
+    expect(await screen.findByText(/Marketing signals: Off\..*nothing is kept while the switch is off/)).toBeInTheDocument();
+    view.unmount();
+    state.on = true;
+    show();
+    expect(await screen.findByText(/Marketing signals: On\./)).toBeInTheDocument();
   });
 });

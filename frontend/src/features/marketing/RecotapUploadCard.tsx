@@ -1,7 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { apiFetch } from "@/shared/api/http";
 import { getListMarketingSignalsQueryKey, useUploadRecotapAccounts } from "@/shared/api/generated/intent/intent";
 import type { RecotapUploadResult } from "@/shared/api/generated/model";
 import { formatNumber } from "@/shared/lib/format";
@@ -39,6 +40,7 @@ export function RecotapUploadCard() {
   const [kind, setKind] = useState<"ad_engagement" | "high_intent_page_visit">("ad_engagement");
   const [result, setResult] = useState<RecotapUploadResult | null>(null);
   const upload = useUploadRecotapAccounts();
+  const status = useQuery({ queryKey: ["marketing-signals-status"], queryFn: () => apiFetch<{ enabled: boolean }>("/api/v2/intent/marketing-signals/status", { method: "GET" }) });
 
   const send = async (dryRun: boolean) => {
     if (!file) return;
@@ -60,6 +62,13 @@ export function RecotapUploadCard() {
     <Card>
       <CardHeader title="Recotap accounts" />
       <CardBody className="flex flex-col gap-3">
+        {status.data ? (
+          <p className={status.data.enabled ? "text-sm font-medium text-success" : "text-sm font-medium text-warning"}>
+            {status.data.enabled
+              ? "Marketing signals: On. Added rows are kept on their accounts."
+              : "Marketing signals: Off. You can still check a file, but nothing is kept while the switch is off. An admin turns it on in Intent settings."}
+          </p>
+        ) : null}
         <p className="text-sm text-fg-muted">
           A Recotap export of engaged or visiting accounts: a domain column, and optionally account name, activity type, date, campaign, page, score and journey stage. Each row becomes one signal on that account, once. Check it first: nothing is kept until you add it.
         </p>

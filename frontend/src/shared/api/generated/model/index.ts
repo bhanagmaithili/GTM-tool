@@ -3336,6 +3336,7 @@ export * from './marketingSearchUploadCreatedAt';
 export * from './marketingSearchUploadId';
 export * from './marketingSearchUploadKind';
 export * from './marketingSignalStatsParams';
+export * from './marketingSignalsStatus';
 export * from './marketingSpendList';
 export * from './marketingSpendRow';
 export * from './marketingSpendRowBudgetCap';
