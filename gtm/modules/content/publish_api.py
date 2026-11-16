@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter
 
+from gtm.modules.competitor_claims import service as claim_rules
 from gtm.modules.content import publish, publish_flow, publish_studio, service
 from gtm.modules.content.publish_schemas import PublishDetailsIn, PublishRefreshed, PublishTarget, PublishTargets, PublishTargetsChange
 from gtm.modules.content.schemas import ContentPieceDetail
@@ -95,6 +96,11 @@ async def send_content_piece_to_website(piece_id: uuid.UUID, session: DbSession,
     service.need(actor.is_admin or actor.user_id in (piece.author_id, piece.approver_id), "Only its author, its approver or an admin can send it to the website.")
     if not await publish.slot_on(session):
         raise publish_flow.NotConnected()
+    claim_ids = [uuid.UUID(str(i)) for i in piece.claim_ids or []]
+    if claim_ids:  # a claim that was approved when the page was approved may have expired or been retired since: it is not put on the website
+        said = await claim_rules.use_check(session, claim_ids)
+        if not said.ok:
+            raise Conflict("Can't send to the website yet: " + "; ".join(said.reasons) + ".")
     if await publish_flow.begin(session, piece, actor.user_id, start=publish_studio.start):
         service.log(session, piece, actor, "publish_sent")
     await session.commit()
