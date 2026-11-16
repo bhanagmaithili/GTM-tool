@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.events import logistics_tasks as tasks
 from gtm.modules.events import logistics_templates as tpl
 from gtm.modules.events.logistics_models import (
     EventBoothItemRecord, EventOnsiteCheckRecord, EventPromotionRecord, EventShipmentRecord, EventTravellerRecord,
@@ -74,7 +75,7 @@ def _travel_items(row: EventTravellerRecord) -> list[TravelItem]:
 
 
 def traveller_view(row: EventTravellerRecord, found: dict[uuid.UUID, str]) -> Traveller:
-    return Traveller(id=row.id, event_id=row.event_id, user=person(found, row.user_id), international=row.international, region=row.region, items=_travel_items(row))  # type: ignore[arg-type]
+    return Traveller(id=row.id, event_id=row.event_id, user=person(found, row.user_id), international=row.international, region=row.region, due_date=row.due_date, items=_travel_items(row))  # type: ignore[arg-type]
 
 
 def _starting_items(international: bool) -> dict[str, Any]:
@@ -90,15 +91,16 @@ async def add_traveller(session: AsyncSession, event_id: uuid.UUID, body: Travel
     taken = await session.scalar(select(EventTravellerRecord.id).where(EventTravellerRecord.event_id == event_id, EventTravellerRecord.user_id == body.user_id, EventTravellerRecord.workspace == ws))
     if taken:
         raise Conflict("That person is already on this event's travel list.")
-    row = EventTravellerRecord(id=uuid.uuid4(), event_id=event_id, user_id=body.user_id, workspace=ws, international=body.international, region=body.region, items=_starting_items(body.international), created_at=now, updated_at=now)
+    row = EventTravellerRecord(id=uuid.uuid4(), event_id=event_id, user_id=body.user_id, workspace=ws, international=body.international, region=body.region, due_date=body.due_date, items=_starting_items(body.international), created_at=now, updated_at=now)
     session.add(row)
     await session.flush()
+    await tasks.sync(session, await event_of(session, event_id), now)
     return row
 
 
 async def change_traveller(session: AsyncSession, event_id: uuid.UUID, traveller_id: uuid.UUID, body: TravellerChange, now: datetime) -> None:
     row = await row_of(session, EventTravellerRecord, event_id, traveller_id)
-    apply(row, body, only=("international", "region"))
+    apply(row, body, only=("international", "region", "due_date"))
     items = dict(row.items or {})
     for key, change in body.items.items():
         if key not in dict(tpl.TRAVEL_ITEMS):
@@ -107,12 +109,14 @@ async def change_traveller(session: AsyncSession, event_id: uuid.UUID, traveller
         items[key] = {field: value for field, value in merged.items() if value is not None}
     row.items = items  # a new dict, so the JSON column notices the change
     row.updated_at = now
+    await session.flush()
+    await tasks.sync(session, await event_of(session, event_id), now)
 
 
 # ---- Booth ----
 
-def booth_view(row: EventBoothItemRecord) -> BoothItem:
-    return BoothItem(id=row.id, group=row.group, key=row.key, name=row.name, status=row.status, qty=row.qty, amount=row.amount, currency=row.currency, vat_included=row.vat_included, supplier=row.supplier, note=row.note)
+def booth_view(row: EventBoothItemRecord, found: dict[uuid.UUID, str] | None = None) -> BoothItem:
+    return BoothItem(id=row.id, group=row.group, key=row.key, name=row.name, status=row.status, qty=row.qty, amount=row.amount, currency=row.currency, vat_included=row.vat_included, supplier=row.supplier, note=row.note, owner=person(found or {}, row.owner_id), due_date=row.due_date)
 
 
 async def generate_booth(session: AsyncSession, event_id: uuid.UUID, now: datetime) -> int:
@@ -130,33 +134,47 @@ async def generate_booth(session: AsyncSession, event_id: uuid.UUID, now: dateti
 
 
 async def add_booth_item(session: AsyncSession, event_id: uuid.UUID, body: BoothItemCreate, now: datetime) -> EventBoothItemRecord:
-    await event_of(session, event_id)
+    event = await event_of(session, event_id)
+    await check_owner(session, body.owner_id)
     row = EventBoothItemRecord(id=uuid.uuid4(), event_id=event_id, workspace=workspace.current(session), sort=1000, created_at=now, updated_at=now, **body.model_dump())
     session.add(row)
     await session.flush()
+    await tasks.sync(session, event, now)
     return row
 
 
 async def change_booth_item(session: AsyncSession, event_id: uuid.UUID, item_id: uuid.UUID, body: BoothItemChange, now: datetime) -> None:
-    apply(await row_of(session, EventBoothItemRecord, event_id, item_id), body, now=now)
+    event = await event_of(session, event_id)
+    row = await row_of(session, EventBoothItemRecord, event_id, item_id)
+    await check_owner(session, body.owner_id)
+    apply(row, body, now=now)
+    await session.flush()
+    await tasks.sync(session, event, now)
 
 
 # ---- Shipments ----
 
-def shipment_view(row: EventShipmentRecord) -> Shipment:
-    return Shipment(id=row.id, event_id=row.event_id, from_place=row.from_place, to_place=row.to_place, carrier=row.carrier, tracking=row.tracking, eta=row.eta, status=row.status, items=row.items, return_label=row.return_label, amount=row.amount, currency=row.currency, vat_included=row.vat_included)
+def shipment_view(row: EventShipmentRecord, found: dict[uuid.UUID, str] | None = None) -> Shipment:
+    return Shipment(owner=person(found or {}, row.owner_id), due_date=row.due_date, id=row.id, event_id=row.event_id, from_place=row.from_place, to_place=row.to_place, carrier=row.carrier, tracking=row.tracking, eta=row.eta, status=row.status, items=row.items, return_label=row.return_label, amount=row.amount, currency=row.currency, vat_included=row.vat_included)
 
 
 async def add_shipment(session: AsyncSession, event_id: uuid.UUID, body: ShipmentCreate, now: datetime) -> EventShipmentRecord:
-    await event_of(session, event_id)
+    event = await event_of(session, event_id)
+    await check_owner(session, body.owner_id)
     row = EventShipmentRecord(id=uuid.uuid4(), event_id=event_id, workspace=workspace.current(session), created_at=now, updated_at=now, **body.model_dump())
     session.add(row)
     await session.flush()
+    await tasks.sync(session, event, now)
     return row
 
 
 async def change_shipment(session: AsyncSession, event_id: uuid.UUID, shipment_id: uuid.UUID, body: ShipmentChange, now: datetime) -> None:
-    apply(await row_of(session, EventShipmentRecord, event_id, shipment_id), body, now=now)
+    event = await event_of(session, event_id)
+    row = await row_of(session, EventShipmentRecord, event_id, shipment_id)
+    await check_owner(session, body.owner_id)
+    apply(row, body, now=now)
+    await session.flush()
+    await tasks.sync(session, event, now)
 
 
 # ---- Promotion ----
@@ -168,6 +186,17 @@ def promotion_view(row: EventPromotionRecord, found: dict[uuid.UUID, str]) -> Pr
 async def _check_owner(session: AsyncSession, owner_id: uuid.UUID | None) -> None:
     if owner_id and await session.get(UserRecord, owner_id) is None:
         raise NotFound("That person doesn't exist.")
+
+
+async def check_owner(session: AsyncSession, owner_id: uuid.UUID | None) -> None:
+    """An owner is someone who exists and is active (a person who has left can't be given work)."""
+    if owner_id is None:
+        return
+    owner = await session.get(UserRecord, owner_id)
+    if owner is None:
+        raise NotFound("That person doesn't exist.")
+    if not owner.is_active:
+        raise Unprocessable("That person isn't active, so they can't be given this.")
 
 
 async def add_promotion(session: AsyncSession, event_id: uuid.UUID, body: PromotionCreate, now: datetime) -> EventPromotionRecord:

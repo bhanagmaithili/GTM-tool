@@ -4,11 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TravellerChangeDueDate } from './travellerChangeDueDate';
 import type { TravellerChangeInternational } from './travellerChangeInternational';
 import type { TravellerChangeItems } from './travellerChangeItems';
 import type { TravellerChangeRegion } from './travellerChangeRegion';
 
 export interface TravellerChange {
+  due_date?: TravellerChangeDueDate;
   international?: TravellerChangeInternational;
   /** Only the items that change, by key. */
   items?: TravellerChangeItems;

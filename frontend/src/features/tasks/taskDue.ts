@@ -88,6 +88,7 @@ export function snoozeTo(snooze: Snooze, now: Date, morningHour = 9): Date {
 /** Where a task's record lives in the app. */
 export function recordHref(record: { type: string; id: string }): string {
   if (record.type === "sequence") return `/sequences/${record.id}?tab=people&missing=phone`;
+  if (record.type === "event") return `/events/${record.id}`;
   return record.type === "contact" ? `/prospects/${record.id}` : record.type === "deal" ? `/deals/${record.id}` : `/accounts/${record.id}`;
 }
 

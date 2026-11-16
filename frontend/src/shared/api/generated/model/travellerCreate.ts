@@ -4,9 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TravellerCreateDueDate } from './travellerCreateDueDate';
 import type { TravellerCreateRegion } from './travellerCreateRegion';
 
 export interface TravellerCreate {
+  /** When the trip's arrangements should be done by. */
+  due_date?: TravellerCreateDueDate;
   international?: boolean;
   region?: TravellerCreateRegion;
   user_id: string;

@@ -126,6 +126,63 @@ describe("event logistics", () => {
     expect(api.calls.changeOnsite).toHaveBeenCalledWith("e1", "o1", { status: "done" });
   });
 
+  it("booth items have a labelled Owner and Due date, and a change sends just that field", () => {
+    api.view = base({ booth: [{ id: "b2", group: "Furniture", key: "table", name: "6-foot table", status: "to_buy", qty: 2, amount: null, currency: null, vat_included: null, owner: { id: "u1", name: "Ada" }, due_date: "2099-01-10" }] });
+    render(<BoothChecklist eventId="e1" />);
+    expect(screen.getByText("Owner")).toBeTruthy();
+    expect(screen.getByText("Due date")).toBeTruthy();
+    expect((screen.getByLabelText("6-foot table owner") as HTMLSelectElement).value).toBe("u1");
+    fireEvent.change(screen.getByLabelText("6-foot table due date"), { target: { value: "2099-02-01" } });
+    expect(api.calls.changeBooth).toHaveBeenCalledWith("e1", "b2", { due_date: "2099-02-01" });
+    fireEvent.change(screen.getByLabelText("6-foot table owner"), { target: { value: "" } });
+    expect(api.calls.changeBooth).toHaveBeenCalledWith("e1", "b2", { owner_id: null });
+  });
+
+  it("an owner who is not on the team list stays visible and the select is never blank", () => {
+    api.view = base({ booth: [{ id: "b2", group: "Furniture", key: "table", name: "6-foot table", status: null, qty: 1, owner: { id: "gone", name: "Left Company" }, due_date: null }] });
+    render(<BoothChecklist eventId="e1" />);
+    const select = screen.getByLabelText("6-foot table owner") as HTMLSelectElement;
+    expect(select.value).toBe("gone");
+    expect(within(select).getByRole("option", { name: "Left Company" })).toBeTruthy();
+    expect(within(select).getByRole("option", { name: "No owner" })).toBeTruthy();
+  });
+
+  it("an overdue date on an open item reads in words and in red; a done item is not red", () => {
+    const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    api.view = base({ can_edit: false, booth: [
+      { id: "b1", group: "Structure", key: "a", name: "Open late", status: "to_buy", qty: 1, owner: { id: "u1", name: "Ada" }, due_date: day(-3) },
+      { id: "b2", group: "Structure", key: "b", name: "Done late", status: "have", qty: 1, owner: { id: "u1", name: "Ada" }, due_date: day(-3) },
+      { id: "b3", group: "Structure", key: "c", name: "Tomorrow", status: "to_buy", qty: 1, owner: null, due_date: day(1) },
+    ] });
+    render(<BoothChecklist eventId="e1" />);
+    const late = screen.getByText(/Due: 3 days ago \(late\)/);
+    expect(late.className).toContain("text-danger");
+    const fine = screen.getByText("Due: 3 days ago");
+    expect(fine.className).not.toContain("text-danger");
+    expect(screen.getByText("Due: Tomorrow")).toBeTruthy();
+    expect(screen.getAllByText("Owner: Ada").length).toBe(2);
+  });
+
+  it("travel has a due date for the trip, and the traveller is its owner", () => {
+    api.view = base({ travellers: [{ ...base().travellers[0], due_date: "2099-03-05" }] });
+    render(<TravelGrid eventId="e1" />);
+    expect(screen.getByText("Owner: Ada (the traveller)")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Ada due date"), { target: { value: "2099-03-09" } });
+    expect(api.calls.changeTraveller).toHaveBeenCalledWith("e1", "t1", { due_date: "2099-03-09" });
+  });
+
+  it("shipments take an owner and a due date when added and when edited, and the arrival stays", async () => {
+    render(<GoodiesAndShipments eventId="e1" />);
+    expect(screen.getByText(/arrives 2026-12-01/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Ship from"), { target: { value: "India office" } });
+    fireEvent.change(screen.getByLabelText("Shipment owner"), { target: { value: "u1" } });
+    fireEvent.change(screen.getByLabelText("Shipment due date"), { target: { value: "2026-11-24" } });
+    fireEvent.click(screen.getByText("Add shipment"));
+    await waitFor(() => expect(api.calls.addShipment).toHaveBeenCalledWith("e1", expect.objectContaining({ from_place: "India office", owner_id: "u1", due_date: "2026-11-24" })));
+    fireEvent.change(screen.getByLabelText("Shipment SF office due date"), { target: { value: "2026-11-25" } });
+    expect(api.calls.changeShipment).toHaveBeenCalledWith("e1", "s1", { due_date: "2026-11-25" });
+  });
+
   it("is read-only without the permission", () => {
     api.view = base({ can_edit: false });
     render(<><TravelGrid eventId="e1" /><BoothChecklist eventId="e1" /><GoodiesAndShipments eventId="e1" /></>);

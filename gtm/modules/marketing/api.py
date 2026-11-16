@@ -26,9 +26,9 @@ async def get_marketing_summary(session: DbSession, _actor: CurrentActor, days: 
 
 @router.get("/attribution", response_model=MarketingAttribution)
 async def get_marketing_attribution(
-    session: DbSession, _actor: CurrentActor, days: Days = 30, by: Annotated[AttributionBy, Query(description="Which UTM field to group by.")] = "source"
+    session: DbSession, _actor: CurrentActor, days: Days = 30, by: Annotated[AttributionBy, Query(description="Which UTM field, or the asset, to group by.")] = "source"
 ) -> MarketingAttribution:
-    """The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content); leads without it read Not tracked."""
+    """The cohort funnel by where leads came from (utm_source, utm_medium, utm_campaign or utm_content) or by the marketing asset they came through; leads without it read Not tracked."""
     return await service.attribution(session, days, by)
 
 

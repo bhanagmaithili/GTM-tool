@@ -4,11 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TravellerDueDate } from './travellerDueDate';
 import type { TravelItem } from './travelItem';
 import type { TravellerRegion } from './travellerRegion';
 import type { PersonRef } from './personRef';
 
 export interface Traveller {
+  due_date?: TravellerDueDate;
   event_id: string;
   id: string;
   international: boolean;

@@ -1,0 +1,31 @@
+{
+  "id": "marketing-asset-metrics",
+  "title": "Asset and author metrics",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 3"
+  ],
+  "release": "v5.39-assetmet",
+  "version": "v5.39-assetmet",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Upload Search Console and LinkedIn exports and see clicks land on each asset.",
+  "learned": [
+    "Where to upload asset metrics",
+    "What happens to rows that match no asset"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "text": "On the Marketing dashboard, the Assets and tracked links card now has Asset metrics. Choose Upload metrics, pick a Search Console pages export or a LinkedIn analytics export, and check the preview: matched rows show their clicks and impressions against the asset, and rows that match no asset are listed with the reason. Press Save to keep the week; uploading the same week again replaces it. You can also type a week's numbers for one asset, or log the messages a post brought in. Nothing is sent by this.",
+      "action": "next"
+    }
+  ]
+}

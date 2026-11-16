@@ -1,0 +1,31 @@
+{
+  "id": "marketing-ads-export",
+  "title": "Upload an ads export",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 25"
+  ],
+  "release": "v5.37-adsexport",
+  "version": "v5.37-adsexport",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Upload a LinkedIn or Reddit ads export and see spend per currency.",
+  "learned": [
+    "Where to upload an ads export",
+    "Why spend is shown per currency"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "text": "The Marketing dashboard has a new Ads exports card at the bottom. Choose Upload export, pick the CSV from LinkedIn Campaign Manager or Reddit Ads, and the period, platform and spend per currency appear in the list. Rows that cannot be read are listed with their line number; the rest of the file is kept.",
+      "action": "next"
+    }
+  ]
+}

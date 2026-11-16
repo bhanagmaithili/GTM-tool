@@ -23,7 +23,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from gtm.modules.deals.filters import marketing_parts
 from gtm.modules.marketing import channels
-from gtm.modules.marketing.tables import activities, companies, contacts, deal_contacts, deals, milestones, reminders
+from gtm.modules.marketing.tables import activities, companies, contacts, deal_contacts, deals, meetings, milestones, reminders
 from gtm.modules.marketing.vocabulary import PICKUP_WINDOW, TOUCHES
 from gtm.platform.types import utc_now_naive
 
@@ -42,8 +42,16 @@ class Lead:
     demo_scheduled: bool
     demo_done: bool
     won: bool
+    meeting: bool
     shared: bool = False
     attribution: dict = field(default_factory=dict)
+
+    @property
+    def hours_to_first_touch(self) -> float | None:
+        """Hours from the lead arriving in the CRM to the first outbound touch (the clock the funnel's first-touch step uses)."""
+        if not self.first_touch_at:
+            return None
+        return max((self.first_touch_at - self.added_at).total_seconds() / 3600, 0.0)
 
     @property
     def assigned(self) -> bool:
@@ -110,6 +118,17 @@ def _reached(*keys: str) -> ColumnElement:
     )  # fmt: skip
 
 
+def _has_meeting(start: ColumnElement) -> ColumnElement:
+    """A first meeting booked or held for the account after the lead was added: any meeting that isn't cancelled or internal."""
+    m = meetings
+    return exists(
+        select(1).where(
+            m.c.company_id == companies.c.id, m.c.scheduled_at >= start, m.c.status != "cancelled", func.coalesce(m.c.is_internal, False).is_(False),
+            func.coalesce(m.c.workspace, "sales") == "sales",
+        )
+    )  # fmt: skip
+
+
 async def leads(session: AsyncSession, days: int) -> list[Lead]:
     c, r = companies, reminders
     start = added_at()
@@ -123,6 +142,7 @@ async def leads(session: AsyncSession, days: int) -> list[Lead]:
         exists().where(r.c.company_id == c.c.id, r.c.status == "sent"),
         # At least this far: a deal opened straight at Demo done still had its demo scheduled.
         _reached("demo_scheduled", "demo_done", "closed_won"), _reached("demo_done", "closed_won"), _reached("closed_won"),
+        _has_meeting(start),
         ~func.coalesce(marketing_only(), False), func.coalesce(c.c.marketing_attribution, text("'{}'::jsonb")),
     ).where(or_(marketing_only(), c.c.marketing_shared_at.is_not(None)), c.c.deleted_at.is_(None))  # fmt: skip
     if (cutoff := since(days)) is not None:

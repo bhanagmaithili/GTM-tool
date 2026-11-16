@@ -1,0 +1,31 @@
+{
+  "id": "admin-tracked-links",
+  "title": "Tracked links on every asset",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 11"
+  ],
+  "release": "v5.38-tracklink",
+  "version": "v5.38-tracklink",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "Copy a tracked link for a post, newsletter or community card and see the lead it brings.",
+  "learned": [
+    "Where to copy a tracked link",
+    "What a lead through it shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "Marketing now keeps a record per post, newsletter, community card or share kit on the Marketing dashboard, with a Copy tracked link button. Leads that arrive through a link carry its UTM fields and the asset it matched; Community is also a new marketing channel. Admins edit the list of asset kinds in Settings under Fields and options. Marketing roles and admins see the card; nobody else does.",
+      "action": "next"
+    }
+  ]
+}

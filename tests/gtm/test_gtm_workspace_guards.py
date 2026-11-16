@@ -24,7 +24,6 @@ CARRIERS = {
 }
 UNNAMED_WRITERS = {
     "app/api/v1/endpoints/notifications.py:Deal": 1,
-    "app/api/v1/endpoints/tasks.py:Task": 1,
     "app/services/personal_email_sync.py:Meeting": 1,
     "app/services/system_task_store.py:Task": 1,
     "app/services/tldv_sync.py:Meeting": 1,

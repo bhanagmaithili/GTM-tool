@@ -20,7 +20,9 @@ interface Props {
   initialTitle?: string;
 }
 
-/** A to-do for you or a teammate, on a prospect, deal or account, due when it should happen. */
+const ABOUT: PickedRecord["type"][] = ["contact", "deal", "company", "event"];
+
+/** A to-do for you or a teammate, on a prospect, deal, account or event, due when it should happen. */
 export function NewTaskDialog({ onClose, team, meId, record: fixed, morningHour = 9, initialTitle = "" }: Props) {
   const refresh = useRefreshTasks();
   const [title, setTitle] = useState(initialTitle);
@@ -87,7 +89,7 @@ export function NewTaskDialog({ onClose, team, meId, record: fixed, morningHour 
         </Field>
         {fixed ? null : (
           <Field label="About">
-            <RecordPicker value={record} onChange={setRecord} invalid={tried && !record} />
+            <RecordPicker value={record} onChange={setRecord} invalid={tried && !record} types={ABOUT} placeholder="A prospect, deal, account or event" />
           </Field>
         )}
         <Field label="Due">

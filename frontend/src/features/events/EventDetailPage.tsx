@@ -9,6 +9,7 @@ import { isApiError } from "@/shared/api/http";
 import { formatDay } from "@/shared/lib/format";
 import { useCan } from "@/shared/session/me";
 import { Badge, Button, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { EventTasks } from "./EventTasks";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
@@ -60,6 +61,7 @@ export default function EventDetailPage() {
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
     { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} /></div> },
+    { id: "tasks", title: "Tasks", tour: "event-tasks", render: () => <EventTasks eventId={id} name={event.name} canEdit={detail.can_edit} /> },
   ];
   return (
     <Page>

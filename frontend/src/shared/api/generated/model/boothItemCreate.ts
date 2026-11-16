@@ -6,8 +6,10 @@
  */
 import type { BoothItemCreateAmount } from './boothItemCreateAmount';
 import type { BoothItemCreateCurrency } from './boothItemCreateCurrency';
+import type { BoothItemCreateDueDate } from './boothItemCreateDueDate';
 import type { BoothItemCreateGroup } from './boothItemCreateGroup';
 import type { BoothItemCreateNote } from './boothItemCreateNote';
+import type { BoothItemCreateOwnerId } from './boothItemCreateOwnerId';
 import type { BoothItemCreateStatus } from './boothItemCreateStatus';
 import type { BoothItemCreateSupplier } from './boothItemCreateSupplier';
 import type { BoothItemCreateVatIncluded } from './boothItemCreateVatIncluded';
@@ -15,6 +17,7 @@ import type { BoothItemCreateVatIncluded } from './boothItemCreateVatIncluded';
 export interface BoothItemCreate {
   amount?: BoothItemCreateAmount;
   currency?: BoothItemCreateCurrency;
+  due_date?: BoothItemCreateDueDate;
   group: BoothItemCreateGroup;
   /**
    * @minLength 1
@@ -22,6 +25,8 @@ export interface BoothItemCreate {
    */
   name: string;
   note?: BoothItemCreateNote;
+  /** Who gets this done; an active person. */
+  owner_id?: BoothItemCreateOwnerId;
   /**
    * @minimum 0
    * @maximum 10000

@@ -14,7 +14,7 @@ export type GetMarketingAttributionParams = {
  */
 days?: number;
 /**
- * Which UTM field to group by.
+ * Which UTM field, or the asset, to group by.
  */
 by?: GetMarketingAttributionBy;
 };

@@ -79,12 +79,11 @@ def over_rate(ip: str, form_key: str, now: float | None = None) -> bool:
 
 
 def candidates(secret: str, body: bytes, submission_id: str | None) -> list[str]:
-    """What a correct signature would be. Framer signs the body followed by the submission id with HMAC-SHA256; a plain body signature is accepted too.
-    The scheme is confirmed against the first real delivery (the capture keeps what was sent) before the switch goes on."""
-    key = secret.encode()
-    out = [hmac.new(key, body + (submission_id or "").encode(), hashlib.sha256).hexdigest()] if submission_id else []
-    out.append(hmac.new(key, body, hashlib.sha256).hexdigest())
-    return out
+    """What a correct signature would be. Framer signs the raw body followed by the submission id with HMAC-SHA256 (hex, "sha256=" prefix).
+    A body-only signature is not accepted: it would not be bound to the submission id. No submission id, no valid signature."""
+    if not submission_id:
+        return []
+    return [hmac.new(secret.encode(), body + submission_id.encode(), hashlib.sha256).hexdigest()]
 
 
 def signature_ok(secrets: list[str], body: bytes, submission_id: str | None, header: str | None) -> bool:

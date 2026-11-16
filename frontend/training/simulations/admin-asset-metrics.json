@@ -1,0 +1,31 @@
+{
+  "id": "admin-asset-metrics",
+  "title": "Asset and author metrics",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 3"
+  ],
+  "release": "v5.39-assetmet",
+  "version": "v5.39-assetmet",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "Upload Search Console and LinkedIn exports and see clicks land on each asset.",
+  "learned": [
+    "Where to upload asset metrics",
+    "What happens to rows that match no asset"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "Marketing can now upload Search Console and LinkedIn analytics exports from the Assets and tracked links card. Rows are matched to assets by address (https or http, www, query, fragment and a trailing slash are ignored) and kept per week, so a re-upload replaces the week. Unmatched and unreadable rows are listed with a reason. Only marketing roles and admins see the card or can call the routes.",
+      "action": "next"
+    }
+  ]
+}
