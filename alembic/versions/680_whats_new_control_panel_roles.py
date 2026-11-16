@@ -21,7 +21,7 @@ depends_on = None
 
 VERSION = "v5.73-ctrlroles"
 _NOTES = {
-    "admin": "On the Control panel an owner or approver can now be a role (Account owner, Product, Client step, Named answerer, Demo team, To assign, Host to name, Marketing agent), not only a person. Account owner follows the account an item is linked to. A role that no one has been chosen for shows as Unassigned and waits on a new queue on the Overview until an admin picks a person. Nothing is sent from here.",
+    "admin": "On the Control panel an owner or approver can now be a role (Account owner, Product, Client step, Named answerer, Demo team, To assign, Host to name, Marketing agent), not only a person. Account owner follows the account an item is linked to. A role that no one has been chosen for shows as Unassigned and waits on a new queue on the Overview until an admin picks a person. The audits switch now explains what runs and what it costs, and asks you to confirm before it turns audit runs on. Nothing is sent from here.",
     "marketing": "Roles as owners and approvers are on the Control panel, for marketing admins. Your own Tasks and Review and send pages are unchanged.",
 }
 _SIMULATIONS = {"marketing-control-panel-roles": ["admin"]}
