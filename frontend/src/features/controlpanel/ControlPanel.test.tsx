@@ -42,7 +42,7 @@ describe("who sees the Control panel", () => {
 
 describe("Overview", () => {
   it("lists every channel and filters them by state group with counts", async () => {
-    render(<MemoryRouter><OverviewTab data={data} periodText="this week" /></MemoryRouter>);
+    render(<MemoryRouter><OverviewTab data={data} periodText="this week" period="week" /></MemoryRouter>);
     expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
     expect(screen.getByText("Blog articles")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Parked or blocked (1)" }));
@@ -51,7 +51,7 @@ describe("Overview", () => {
   });
 
   it("says so when the plan has not been loaded yet", () => {
-    render(<MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" /></MemoryRouter>);
+    render(<MemoryRouter><OverviewTab data={{ ...data, plan_loaded: false, motions: [], channels: [] }} periodText="this week" period="week" /></MemoryRouter>);
     expect(screen.getByText("The plan is not loaded yet")).toBeInTheDocument();
   });
 });
@@ -73,6 +73,7 @@ describe("Verdict", () => {
 vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", async (original) => ({
   ...(await original<object>()),
   useControlUnassigned: () => ({ data: [] }),
+  useControlFridaySummary: () => ({ isPending: false, isError: false, data: { period_label: "9 Nov to 15 Nov 2026", motions: [] } }),
   useControlConversion: () => ({
     isPending: false, isError: false, refetch: () => undefined,
     data: {
