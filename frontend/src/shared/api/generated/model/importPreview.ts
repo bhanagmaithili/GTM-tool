@@ -27,4 +27,6 @@ export interface ImportPreview {
   /** Rows that would be added with no AE and no SDR. */
   unowned: number;
   will_add: number;
+  /** How many of the rows that would be added wait for an approver; an import adds nothing to the list directly. */
+  will_go_to_review?: number;
 }

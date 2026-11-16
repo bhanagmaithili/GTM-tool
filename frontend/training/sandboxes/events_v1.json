@@ -369,7 +369,9 @@
           "unowned": true,
           "mine": false
         }
-      ]
+      ],
+      "pending_review": 2,
+      "ignored": 0
     },
     "/api/v2/sequences": [
       {
@@ -390,6 +392,100 @@
       "can_arrange": true,
       "can_set_included": true,
       "suggestions": []
+    },
+    "/api/v2/events/{event_id}/accounts/review": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "state": "pending",
+      "can_approve": false,
+      "pending": 2,
+      "ignored": 0,
+      "approved": 3,
+      "by_group": {
+        "new_to_beacon": 1,
+        "already_prospected": 1,
+        "active_deal": 0,
+        "existing_customer": 0,
+        "not_attending_but_should": 0
+      },
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000711",
+          "account_id": "12000000-0000-4000-8000-000000000811",
+          "name": "Tailspin",
+          "domain": "tailspin.example",
+          "matched": true,
+          "match_kind": "domain",
+          "group": "new_to_beacon",
+          "crm_group": "new_to_beacon",
+          "attending": true,
+          "source": "import",
+          "ae": null,
+          "sdr": null,
+          "owner_set_here": false,
+          "unowned": true,
+          "mine": false,
+          "review_state": "pending"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000712",
+          "account_id": "12000000-0000-4000-8000-000000000812",
+          "name": "Wingtip",
+          "domain": "wingtip.example",
+          "matched": true,
+          "match_kind": "domain",
+          "group": "already_prospected",
+          "crm_group": "already_prospected",
+          "attending": true,
+          "source": "import",
+          "ae": null,
+          "sdr": null,
+          "owner_set_here": false,
+          "unowned": true,
+          "mine": false,
+          "review_state": "pending"
+        }
+      ]
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/review/detail": {
+      "row_id": "12000000-0000-4000-8000-000000000711",
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "account_id": "12000000-0000-4000-8000-000000000811",
+      "name": "Tailspin",
+      "review_state": "pending",
+      "group": "already_prospected",
+      "rule": "Already prospected: its status is prospecting, and it has people in the CRM.",
+      "deal": null,
+      "prospected_by": [
+        "status",
+        "people"
+      ],
+      "flags": [
+        {
+          "key": "people_stopped",
+          "label": "People who must not be contacted.",
+          "blocking": false,
+          "detail": "1 do not contact, 0 unsubscribed."
+        }
+      ],
+      "suggested_id": null,
+      "suggested_name": null,
+      "ae": null,
+      "sdr": null,
+      "people": {
+        "total": 3,
+        "do_not_contact": 1,
+        "unsubscribed": 0,
+        "left_out_reasons": {}
+      },
+      "history": [
+        {
+          "state": "pending",
+          "comment": "Imported from past-attendees.csv",
+          "by": null,
+          "at": "2026-11-16T09:00:00"
+        }
+      ],
+      "can_approve_now": true
     }
   },
   "writes": {

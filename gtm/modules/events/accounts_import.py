@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events import accounts_match as match
+from gtm.modules.events import accounts_review_state as review
 from gtm.modules.events import accounts_vocab as v
 from gtm.modules.events.accounts_models import EventAccountRecord, EventImportRecord
 from gtm.modules.events.models import EventRecord
@@ -108,6 +109,7 @@ async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Pl
     directory = await match.Directory.load(session)
     existing = (await session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event_id, workspace.mine(EventAccountRecord.workspace, session)))).all()
     on_event_accounts = {r.account_id for r in existing if r.account_id}
+    waiting = {r.account_id: r.review_state for r in existing if r.account_id and r.review_state != "approved"}  # pending or ignored rows still count as there, so nothing is imported twice
     on_event_raw = {(root_domain(r.raw_domain) or "", normalize_name(r.raw_name)) for r in existing if not r.account_id}
     accounts = {row.id: row for row in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(set(directory.names))))).all()} if directory.names else {}
     chosen = {n: a for n, a in body.links.items() if a}
@@ -137,7 +139,8 @@ async def plan(session: AsyncSession, event_id: uuid.UUID, body: ImportIn) -> Pl
                           suggested_id=suggested.id if suggested else None, suggested_name=suggested.name if suggested else None, note=found.note)  # fmt: skip
         item = Planned(line, account.assigned_to_id if account else None, account.sdr_id if account else None, row.role)
         if (account and (account.id in on_event_accounts)) or (not account and key in on_event_raw):
-            line.outcome, line.note = "already_on_event", "Already on this event's list."
+            line.outcome = "already_on_event"
+            line.note = {"pending": "Already imported: waiting for review.", "ignored": "Already imported: ignored in review."}.get(waiting.get(account.id) if account else None, "Already on this event's list.")
         elif (account and account.id in seen_accounts) or (not account and key in seen_raw):
             line.outcome, line.note = "repeat_in_file", "The same company is higher up in this file."
         else:
@@ -163,7 +166,7 @@ def preview_of(planned: Plan) -> ImportPreview:
         rows=len(lines), matched=sum(1 for i in adding if i.line.account_id), suggested=sum(1 for i in adding if i.line.outcome == "suggest"), unmatched=sum(1 for i in adding if not i.line.account_id),
         excluded_do_not_contact=sum(1 for ln in lines if ln.outcome == "do_not_contact"), do_not_contact_emails_not_applied=planned.emails,
         already_on_event=sum(1 for ln in lines if ln.outcome == "already_on_event"), repeats=sum(1 for ln in lines if ln.outcome == "repeat_in_file"), empty=sum(1 for ln in lines if ln.outcome == "empty"),
-        will_add=len(adding), unowned=sum(1 for i in adding if not i.owner_ae and not i.owner_sdr), by_group=by_group, lines=lines,
+        will_add=len(adding), will_go_to_review=len(adding), unowned=sum(1 for i in adding if not i.owner_ae and not i.owner_sdr), by_group=by_group, lines=lines,
     )  # fmt: skip
 
 
@@ -180,10 +183,13 @@ async def commit(session: AsyncSession, event_id: uuid.UUID, body: ImportIn, act
     await session.flush()
     for i in adding:
         line = i.line
-        session.add(EventAccountRecord(
+        row = EventAccountRecord(
             id=uuid.uuid4(), event_id=event_id, workspace=workspace.current(session), account_id=line.account_id, raw_name=line.company or None, raw_domain=line.domain or None, match_kind=line.match_kind if line.account_id else ("near" if line.suggested_id else "none"),
             suggested_account_id=None if line.account_id else line.suggested_id, source="import", attending=not body.not_attending, role=i.role if i.role in _ROLES else None, import_id=record.id,
             owner_ae_id=i.owner_ae, owner_sdr_id=i.owner_sdr, created_by_id=actor_id, created_at=at, updated_at=at,
-        ))  # fmt: skip
+        )  # fmt: skip
+        session.add(row)
+        # An import never adds to the list directly: every row waits for an approver (accounts_review_state).
+        review.start(session, row, approved=False, by=actor_id, at=at, comment="Imported" + (f" from {body.filename}" if body.filename else ""))
     await session.commit()
-    return ImportDone(import_id=record.id, added=record.added, already_there=record.already_there, unmatched=record.unmatched)
+    return ImportDone(import_id=record.id, added=record.added, already_there=record.already_there, unmatched=record.unmatched, sent_to_review=record.added)

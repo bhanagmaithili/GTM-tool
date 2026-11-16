@@ -42,7 +42,7 @@ async def unowned_counts(session: Any, event_ids: list[uuid.UUID]) -> dict[uuid.
         return {}
     rows = (await session.execute(
         select(EA.event_id, func.count()).select_from(EA).outerjoin(AccountRecord, AccountRecord.id == EA.account_id)
-        .where(EA.event_id.in_(event_ids), workspace.mine(EA.workspace, session), func.coalesce(EA.owner_ae_id, AccountRecord.assigned_to_id).is_(None), func.coalesce(EA.owner_sdr_id, AccountRecord.sdr_id).is_(None))
+        .where(EA.event_id.in_(event_ids), EA.review_state == "approved", workspace.mine(EA.workspace, session), func.coalesce(EA.owner_ae_id, AccountRecord.assigned_to_id).is_(None), func.coalesce(EA.owner_sdr_id, AccountRecord.sdr_id).is_(None))
         .group_by(EA.event_id)
     )).all()  # fmt: skip
     return dict(rows)

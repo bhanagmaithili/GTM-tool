@@ -114,7 +114,7 @@ async def build_rank(session: AsyncSession, run: StudioRunRecord, now: datetime)
         raise StudioError("That event was deleted before its ranking started.")
     request = run.request or {}
     region = str(request.get("region") or "").strip() or None
-    going = {r.account_id for r in (await session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event.id, EventAccountRecord.attending.is_(True)))).all() if r.account_id}
+    going = {r.account_id for r in (await session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event.id, EventAccountRecord.review_state == "approved", EventAccountRecord.attending.is_(True)))).all() if r.account_id}
     going |= set((await session.scalars(select(EventParticipationRecord.company_id).where(EventParticipationRecord.event_id == event.id, EventParticipationRecord.rejected.is_(False)))).all())
     a = AccountRecord
     query = select(a).where(a.deleted_at.is_(None), a.assigned_to_id.is_not(None), a.id.not_in(going) if going else true()).order_by(a.icp_score.desc().nulls_last(), a.name).limit(CANDIDATES * 3)

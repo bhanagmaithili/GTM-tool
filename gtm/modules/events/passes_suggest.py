@@ -29,7 +29,7 @@ async def build(session: AsyncSession, run: Any, now: datetime) -> dict[str, Any
     event = await session.get(EventRecord, _event_id(run))
     if event is None:
         raise StudioError("That event was deleted before its suggestions started.")
-    ids = [r.account_id for r in (await session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event.id))).all() if r.account_id]
+    ids = [r.account_id for r in (await session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event.id, EventAccountRecord.review_state == "approved"))).all() if r.account_id]
     personas: dict[uuid.UUID, list[str]] = {}
     for company_id, persona in (await session.execute(select(ProspectRecord.company_id, ProspectRecord.persona).where(ProspectRecord.company_id.in_(ids)))).all() if ids else []:
         if persona:

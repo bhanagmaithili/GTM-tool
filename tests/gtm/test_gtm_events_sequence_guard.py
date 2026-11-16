@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from gtm.modules.events.accounts_models import EventSequenceRecord
 from gtm.modules.sequences.models import EnrollmentRecord
 from tests.gtm.factories import insert_row, make_account, make_deal, make_prospect
-from tests.gtm.test_gtm_events_accounts import make_event, who
+from tests.gtm.test_gtm_events_accounts import approve_all, make_event, who
 from tests.gtm.test_gtm_sequences import CALL, live
 
 PARTNER = "Partnerships-only account: not started from here."
@@ -32,6 +32,7 @@ async def stage(api, db_session):
     event = await make_event(db_session)
     rows = [{"company": n, "domain": f"{n.split()[0].lower()}.com"} for n in names]
     assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": rows}, headers=token)).status_code == 201
+    await approve_all(db_session)
     sequence = await live(api, token, [CALL])
     listed = (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()
     return rep, token, ids, people, event, sequence, {i["group"] for i in listed["items"]}
@@ -79,6 +80,7 @@ async def test_the_preview_labels_customers_ceos_and_people_below_director_but_t
     await make_prospect(db_session, a, first_name="Joe", title="Analyst", email="joe@cust.com", phone="+14155550122")
     event = await make_event(db_session)
     await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "Cust Co", "domain": "cust.com"}]}, headers=token)
+    await approve_all(db_session)
     sequence = await live(api, token, [CALL])
     group = (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()["items"][0]["group"]
     body = (await api.post(f"/api/v2/events/{event}/sequences/preview", json={"sequence_id": sequence, "group": group}, headers=token)).json()
@@ -99,6 +101,7 @@ async def test_the_preview_follows_the_same_permissions_and_own_accounts_rule_as
     event = await make_event(db_session)
     rows = [{"company": "Acme Corp", "domain": "acme.com"}, {"company": "Globex", "domain": "globex.io"}]
     await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": rows}, headers=mkt)
+    await approve_all(db_session)
     base = f"/api/v2/events/{event}"
     by_name = {i["name"]: i["id"] for i in (await api.get(f"{base}/accounts", headers=ada_token)).json()["items"]}
     sequence = await live(api, mkt, [CALL])

@@ -1185,12 +1185,24 @@
             "title": "Event Id",
             "type": "string"
           },
+          "ignored": {
+            "default": 0,
+            "description": "Rows an approver ignored, with a reason. They are not in the list or its counts.",
+            "title": "Ignored",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/EventAccount"
             },
             "title": "Items",
             "type": "array"
+          },
+          "pending_review": {
+            "default": 0,
+            "description": "Rows waiting for an approver. They are not in the list or its counts.",
+            "title": "Pending Review",
+            "type": "integer"
           },
           "total": {
             "title": "Total",
@@ -21329,6 +21341,49 @@
             ],
             "title": "Rank Score"
           },
+          "review_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Comment"
+          },
+          "review_state": {
+            "default": "approved",
+            "enum": [
+              "pending",
+              "approved",
+              "ignored"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "anyOf": [
               {
@@ -22359,6 +22414,479 @@
           "by_area"
         ],
         "title": "EventProgress",
+        "type": "object"
+      },
+      "EventReopenAllDone": {
+        "properties": {
+          "reopened": {
+            "description": "How many import rows went back to pending. Nothing was re-imported; owners and matches are kept.",
+            "title": "Reopened",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reopened"
+        ],
+        "title": "EventReopenAllDone",
+        "type": "object"
+      },
+      "EventReviewDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage"
+        ],
+        "title": "EventReviewDeal",
+        "type": "object"
+      },
+      "EventReviewDetail": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_approve_now": {
+            "description": "False while a blocker such as an unlinked row stops an approval.",
+            "title": "Can Approve Now",
+            "type": "boolean"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventReviewDeal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Closed Won deal (customer) or the open deal (active deal) behind the group."
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/EventReviewFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "group": {
+            "enum": [
+              "new_to_beacon",
+              "already_prospected",
+              "active_deal",
+              "existing_customer",
+              "not_attending_but_should"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/EventReviewHistoryLine"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "$ref": "#/components/schemas/EventReviewPeople"
+          },
+          "prospected_by": {
+            "description": "For already prospected: which of status, people or a deal made it so.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Prospected By",
+            "type": "array"
+          },
+          "review_state": {
+            "enum": [
+              "pending",
+              "approved",
+              "ignored"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The exact rule that put the account in its group, with the record it came from.",
+            "title": "Rule",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Id"
+          },
+          "suggested_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Name"
+          }
+        },
+        "required": [
+          "row_id",
+          "event_id",
+          "name",
+          "review_state",
+          "group",
+          "rule",
+          "flags",
+          "people",
+          "history",
+          "can_approve_now"
+        ],
+        "title": "EventReviewDetail",
+        "type": "object"
+      },
+      "EventReviewDone": {
+        "properties": {
+          "review_state": {
+            "enum": [
+              "pending",
+              "approved",
+              "ignored"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_id",
+          "review_state"
+        ],
+        "title": "EventReviewDone",
+        "type": "object"
+      },
+      "EventReviewFlag": {
+        "properties": {
+          "blocking": {
+            "description": "True when the usual enrol checks would stop people at this account, or the row can't be approved as it is.",
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "blocking"
+        ],
+        "title": "EventReviewFlag",
+        "type": "object"
+      },
+      "EventReviewHistoryLine": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "ignored"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "at"
+        ],
+        "title": "EventReviewHistoryLine",
+        "type": "object"
+      },
+      "EventReviewIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why. Required to ignore, re-open or send an event's rows back to review; optional to approve.",
+            "title": "Comment"
+          }
+        },
+        "title": "EventReviewIn",
+        "type": "object"
+      },
+      "EventReviewPeople": {
+        "properties": {
+          "do_not_contact": {
+            "title": "Do Not Contact",
+            "type": "integer"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          },
+          "left_out_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Left Out Reasons",
+            "type": "object"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Id"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unsubscribed": {
+            "title": "Unsubscribed",
+            "type": "integer"
+          },
+          "will_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when a sequence was named: how many people a Start would pick (read-only check).",
+            "title": "Will Start"
+          }
+        },
+        "required": [
+          "total",
+          "do_not_contact",
+          "unsubscribed"
+        ],
+        "title": "EventReviewPeople",
+        "type": "object"
+      },
+      "EventReviewQueue": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "by_group": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Group",
+            "type": "object"
+          },
+          "can_approve": {
+            "description": "True for holders of the approve capability and admins. Others read the queue only.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "ignored": {
+            "title": "Ignored",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventAccount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "ignored"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "state",
+          "can_approve",
+          "pending",
+          "ignored",
+          "approved",
+          "by_group",
+          "items"
+        ],
+        "title": "EventReviewQueue",
         "type": "object"
       },
       "EventRow": {
@@ -28325,6 +28853,12 @@
             "title": "Import Id",
             "type": "string"
           },
+          "sent_to_review": {
+            "default": 0,
+            "description": "How many of the added accounts wait for an approver before they join the event's list.",
+            "title": "Sent To Review",
+            "type": "integer"
+          },
           "unmatched": {
             "title": "Unmatched",
             "type": "integer"
@@ -28635,6 +29169,12 @@
           },
           "will_add": {
             "title": "Will Add",
+            "type": "integer"
+          },
+          "will_go_to_review": {
+            "default": 0,
+            "description": "How many of the rows that would be added wait for an approver; an import adds nothing to the list directly.",
+            "title": "Will Go To Review",
             "type": "integer"
           }
         },
@@ -85465,6 +86005,256 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/accounts/review": {
+      "get": {
+        "description": "The companies in one review state (waiting, ignored or approved), grouped like the list.",
+        "operationId": "get_event_account_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "approved",
+                "ignored"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReviewQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Event Account Review",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/review/reopen-all": {
+      "post": {
+        "description": "Send this event's imported rows back to review without importing again. Admin-level only; owners and matches stay and every row gets a history line.",
+        "operationId": "reopen_all_event_accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReopenAllDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen All Event Accounts",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/approve": {
+      "post": {
+        "operationId": "approve_event_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EventReviewIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReviewDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Event Account",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/ignore": {
+      "post": {
+        "operationId": "ignore_event_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReviewDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Event Account",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/accounts/{row_id}/match": {
       "put": {
         "description": "A person decides which existing account a company on the list is.",
@@ -85575,6 +86365,144 @@
         "summary": "Set Event Account Owners",
         "tags": [
           "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/reopen": {
+      "post": {
+        "operationId": "reopen_event_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReviewDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Event Account",
+        "tags": [
+          "event accounts",
+          "event accounts review"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/{row_id}/review/detail": {
+      "get": {
+        "description": "The real reasons for one company: its group and the rule, the flags the enrol checks use, who would start, and its history.",
+        "operationId": "get_event_account_review_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also check who this reviewed sequence would start at the company (read-only).",
+            "in": "query",
+            "name": "sequence_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Also check who this reviewed sequence would start at the company (read-only).",
+              "title": "Sequence Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReviewDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Event Account Review Detail",
+        "tags": [
+          "event accounts",
+          "event accounts review"
         ]
       }
     },
