@@ -33,6 +33,8 @@ from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
 LOOKBACK_WEEKS = 4
+RE_READ_WEEKS = 2  # the last finished weeks are read again every run: Google and GA4 settle for days, so the first read of a week can be short
+FAILURE_KEY = "google_sync_failed"
 BACKFILL_CHUNK = 3  # weeks per press, so a request stays well under a minute
 TASK_SOURCE = "google_sync"
 
@@ -111,13 +113,20 @@ async def _admin_fallback(session: AsyncSession) -> uuid.UUID | None:
 
 
 async def _failure_task(session: AsyncSession, week: date, message: str, now: datetime) -> None:
-    """One open task for a person per failed week."""
-    key = f"google_sync_failed:{week.isoformat()}"
-    if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key, tasks.c.status == "open").limit(1)):
+    """ONE open task for a person, however many weeks fail: a later failure updates its title and text."""
+    key = FAILURE_KEY
+    title = f"Google sync failed for the week of {week:%d %b %Y}"[:500]
+    existing = await session.scalar(
+        select(tasks.c.id).where(tasks.c.system_key == key, tasks.c.status == "open").limit(1)
+    )
+    if existing:
+        await session.execute(
+            tasks.update().where(tasks.c.id == existing).values(title=title, description=message, updated_at=now)
+        )
         return
     task_id = uuid.uuid4()
     await session.execute(tasks.insert().values(
-        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"Google sync failed for the week of {week:%d %b %Y}"[:500], description=message, status="open",
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title, description=message, status="open",
         priority="medium", source=TASK_SOURCE, system_key=key, due_at=now + timedelta(days=2), assigned_to_id=await _admin_fallback(session), created_at=now, updated_at=now, workspace=workspace.MARKETING,
     ))  # fmt: skip
 
@@ -197,13 +206,11 @@ async def _done_weeks(session: AsyncSession, since: date) -> set[date]:
 
 
 async def scheduled(session: AsyncSession, make_client: Any, today: date) -> dict[str, Any]:
-    """The Tuesday job: the last full week, and any of the 4 weeks before it that never succeeded. Does nothing while the switch is off. Stops at the first failure."""
+    """The Tuesday job: the last full week and the one before it (read again, as the first read can be short), plus any of the 4 weeks before that which never succeeded. Does nothing and records nothing while the switch is off. Stops at the first failure."""
     config = await settings_row(session)
     last = last_full_week(today)
     if not config.enabled:
-        await _record(session, last, "weekly", "skipped", datetime.now(UTC), error="Switched off.")
-        await session.commit()
-        return {"status": "off"}
+        return {"status": "off"}  # nothing is recorded and nothing is called while it is off
     key = await stored_key(session)
     if key is None:
         await _record(session, last, "weekly", "failed", datetime.now(UTC), error="No service account key is saved.")
@@ -218,8 +225,11 @@ async def scheduled(session: AsyncSession, make_client: Any, today: date) -> dic
     client = make_client(key)
     done = await _done_weeks(session, last - timedelta(weeks=LOOKBACK_WEEKS))
     ran: list[str] = []
+    again = {
+        last - timedelta(weeks=i) for i in range(RE_READ_WEEKS)
+    }  # read again even if done: the rows are this job's own, replaced in place
     for week in sorted(last - timedelta(weeks=i) for i in range(LOOKBACK_WEEKS + 1)):
-        if week in done:
+        if week in done and week not in again:
             continue
         outcome = await run_week(session, client, week, kind="weekly")
         ran.append(f"{week.isoformat()}:{outcome}")

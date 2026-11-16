@@ -1,6 +1,6 @@
 """Reddit Ads (B17-1): a daily read of the account's spend, impressions, clicks and click-through rate for yesterday, into the metric store. Read only.
 
-Spend is converted from Reddit's micro-units to the account currency (a plain number, unit "currency"); the CRM does not convert between currencies. Creating campaigns (paused) is X-2 and
+Spend is converted from Reddit's micro-units to the account currency (unit = the account currency code when Reddit's account answer carries one, else the literal "currency"); the CRM does not convert between currencies. Creating campaigns (paused) is X-2 and
 is not part of this. Endpoint and field names are unverified against a real account (API access approval pending); see gtm/integrations/reddit_ads.py.
 """
 
@@ -26,9 +26,13 @@ async def _test(client: RedditAds) -> str:
 
 async def _fetch(client: RedditAds, day: date) -> list[Site]:
     report = await client.day_report(day)
+    code = str((await client.account()).get("currency") or "").strip().upper()
+    unit = (
+        code if len(code) == 3 and code.isalpha() else "currency"
+    )  # an unknown currency stays the plain word, never a guess
     impressions, clicks = report["impressions"], report["clicks"]
     return [
-        Site("reddit_ads_spend", spend_dollars(report["spend"]), "currency"),
+        Site("reddit_ads_spend", spend_dollars(report["spend"]), unit),
         Site("reddit_ads_impressions", impressions, "count"),
         Site("reddit_ads_clicks", clicks, "count"),
         Site("reddit_ads_ctr", clicks / impressions * 100 if impressions else 0.0, "percent"),

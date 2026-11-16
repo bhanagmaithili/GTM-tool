@@ -64,6 +64,7 @@ SPEC = ToolSpec(
     about="Reads sent-campaign statistics and list sizes (read only) once a day into the numbers behind the Newsletter tiles. Nothing is created or sent in Brevo.",
     fields=(Field("api_key", "Brevo API key (v3)", secret=True),),
     cadence="daily",
+    catch_up=False,  # a 30-day snapshot as of the day it is read
     make_client=_client,
     test=_test,
     fetch=_fetch,

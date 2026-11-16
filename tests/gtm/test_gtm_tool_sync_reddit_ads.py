@@ -97,3 +97,23 @@ async def test_a_refused_sign_in_asks_for_a_fresh_refresh_token():
     with pytest.raises(ToolError, match="refresh token") as caught:
         await _client(lambda r: httpx.Response(400)).account()
     assert caught.value.access and "RTOKEN" not in str(caught.value)
+
+
+async def test_the_unit_is_the_account_currency_when_reddit_names_it_else_the_plain_word():
+    from gtm.modules.tool_sync.reddit_ads_spec import SPEC
+
+    class Client:
+        def __init__(self, account):
+            self._account = account
+
+        async def day_report(self, day):
+            return {"spend": 2_000_000.0, "impressions": 100.0, "clicks": 2.0}
+
+        async def account(self):
+            return self._account
+
+    from datetime import date
+
+    eur = {s.key: s for s in await SPEC.fetch(Client({"name": "A", "currency": "eur"}), date(2026, 11, 16))}
+    plain = {s.key: s for s in await SPEC.fetch(Client({"name": "A"}), date(2026, 11, 16))}
+    assert eur["reddit_ads_spend"].unit == "EUR" and plain["reddit_ads_spend"].unit == "currency"
