@@ -1,4 +1,5 @@
-import { Badge, Button, EmptyState, Spinner } from "@/shared/ui";
+import { isApiError } from "@/shared/api/http";
+import { Badge, Button, EmptyState, ErrorState, Spinner, toast } from "@/shared/ui";
 
 import { useEditGuest, useGuests } from "./api";
 
@@ -6,7 +7,11 @@ import { useEditGuest, useGuests } from "./api";
 export function GuestsPanel({ eventId }: { eventId: string }) {
   const guests = useGuests(eventId);
   const edit = useEditGuest(eventId);
+  const fail = (problem: unknown) => toast.error(isApiError(problem) ? problem.message : "That didn't save. Try again.");
+  const save = (id: string, changes: { gift_given?: boolean; attended?: boolean }) => edit.mutate({ id, edit: changes }, { onError: fail });
+  const busyId = edit.isPending ? edit.variables?.id : undefined;
   if (guests.isLoading) return <Spinner />;
+  if (guests.isError) return <ErrorState title="Couldn't load the expected guests. Try again." action={<Button size="sm" variant="secondary" onClick={() => void guests.refetch()}>Try again</Button>} />;
   if (!guests.data?.length) return <EmptyState title="No expected guests yet" description="Guests tagged to this event's booth show here with their host, time and gift." />;
   return (
     <ul className="flex flex-col gap-2" data-tour="event-guests">
@@ -26,12 +31,12 @@ export function GuestsPanel({ eventId }: { eventId: string }) {
           <div className="flex items-center gap-2">
             {guest.attended ? <Badge tone="success">Here</Badge> : null}
             {guest.gift ? (
-              <Button size="sm" variant={guest.gift_given ? "ghost" : "secondary"} onClick={() => edit.mutate({ id: guest.id, edit: { gift_given: !guest.gift_given } })}>
+              <Button size="sm" variant={guest.gift_given ? "ghost" : "secondary"} disabled={busyId === guest.id} onClick={() => save(guest.id, { gift_given: !guest.gift_given })}>
                 {guest.gift_given ? "Gift given" : "Gave the gift"}
               </Button>
             ) : null}
             {!guest.attended ? (
-              <Button size="sm" onClick={() => edit.mutate({ id: guest.id, edit: { attended: true } })}>
+              <Button size="sm" disabled={busyId === guest.id} onClick={() => save(guest.id, { attended: true })}>
                 Arrived
               </Button>
             ) : null}

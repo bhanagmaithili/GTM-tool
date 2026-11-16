@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 
 import { formatDateTime, formatDay } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
+
+import { humanise } from "../logistics/shared";
 import { useCapturedLeads } from "./api";
 
 const RATINGS = ["hot", "warm", "cold"] as const;
@@ -12,7 +14,7 @@ const STATUSES: Record<string, string> = { pending: "Waiting for a decision", ma
 export function LeadsTab({ eventId }: { eventId: string }) {
   const query = useCapturedLeads(eventId);
   if (query.isLoading) return <Skeleton className="h-48" />;
-  if (query.error) return <ErrorState title="The leads didn't load" />;
+  if (query.error) return <ErrorState title="Couldn't load the leads. Try again." action={<Button size="sm" variant="secondary" onClick={() => void query.refetch()}>Try again</Button>} />;
   const leads = query.data ?? [];
   if (!leads.length) {
     return <EmptyState title="No leads yet" description="Leads captured at the booth appear here." action={<Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>} />;
@@ -28,6 +30,7 @@ export function LeadsTab({ eventId }: { eventId: string }) {
           {RATINGS.map((rating) => (
             <Badge key={rating}>{`${leads.filter((lead) => lead.rating === rating).length} ${rating}`}</Badge>
           ))}
+          {leads.some((lead) => lead.rating && !RATINGS.includes(lead.rating as (typeof RATINGS)[number])) ? <Badge>{`${leads.filter((lead) => lead.rating && !RATINGS.includes(lead.rating as (typeof RATINGS)[number])).length} other`}</Badge> : null}
           {leads.some((lead) => !lead.rating) ? <Badge>{`${leads.filter((lead) => !lead.rating).length} unrated`}</Badge> : null}
         </p>
         <div className="overflow-x-auto">
@@ -50,10 +53,10 @@ export function LeadsTab({ eventId }: { eventId: string }) {
                     {lead.title ? <p className="text-xs text-fg-muted">{lead.title}</p> : null}
                   </td>
                   <td className="py-2 pr-3">{lead.company ?? "Not given"}</td>
-                  <td className="py-2 pr-3">{lead.rating ?? "Not rated"}</td>
+                  <td className="py-2 pr-3">{lead.rating ? humanise(lead.rating) : "Not rated"}</td>
                   <td className="py-2 pr-3">
-                    {STATUSES[lead.status] ?? lead.status}
-                    {lead.outcome ? <p className="text-xs text-fg-muted">{OUTCOMES[lead.outcome] ?? lead.outcome}</p> : null}
+                    {STATUSES[lead.status] ?? humanise(lead.status)}
+                    {lead.outcome ? <p className="text-xs text-fg-muted">{OUTCOMES[lead.outcome] ?? humanise(lead.outcome)}</p> : null}
                   </td>
                   <td className="py-2 pr-3">
                     {lead.next_step ?? "None yet"}

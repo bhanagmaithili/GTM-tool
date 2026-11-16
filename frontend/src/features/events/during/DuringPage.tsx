@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Page, PageHeader, Segmented, Select, Spinner } from "@/shared/ui";
+import { Button, ErrorState, Page, PageHeader, Segmented, Select, Spinner } from "@/shared/ui";
 
 import { useEventChoices } from "./api";
 import { CaptureForm } from "./CaptureForm";
@@ -15,6 +15,14 @@ export default function DuringPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("capture");
   if (choices.isLoading) return <Spinner />;
+  if (choices.isError) {
+    return (
+      <Page>
+        <PageHeader title="At the event" />
+        <ErrorState title="Couldn't load the events. Try again." action={<Button size="sm" variant="secondary" onClick={() => void choices.refetch()}>Try again</Button>} />
+      </Page>
+    );
+  }
   const today = choices.data?.today ?? [];
   const rest = (choices.data?.all ?? []).filter((event) => !today.some((one) => one.id === event.id));
   const eventId = picked ?? today[0]?.id ?? rest[0]?.id;
@@ -34,13 +42,20 @@ export default function DuringPage() {
               ))}
             </optgroup>
           ) : null}
-          <optgroup label="Other events">
-            {rest.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name}
-              </option>
-            ))}
-          </optgroup>
+          {rest.length ? (
+            <optgroup label="Other events">
+              {rest.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
+          {!today.length && !rest.length ? (
+            <option value="" disabled>
+              No events yet
+            </option>
+          ) : null}
         </Select>
         <Segmented
           label="Screen"

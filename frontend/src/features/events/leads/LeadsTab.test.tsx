@@ -39,4 +39,21 @@ describe("event Leads tab", () => {
     expect(screen.getByText("1 unrated")).toBeInTheDocument();
     expect(screen.getByText("Not given")).toBeInTheDocument();
   });
+
+  it("shows an error state with retry, not 'No leads yet', when the request fails", () => {
+    api.result = { data: undefined, isLoading: false, error: new Error("x"), refetch: vi.fn() };
+    show();
+    expect(screen.getByText("Couldn't load the leads. Try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No leads yet")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shows an unknown rating, status and outcome as readable text and counts it", () => {
+    api.result = { data: [lead({ rating: "lukewarm", status: "on_hold", outcome: "odd_outcome" })], isLoading: false, error: null };
+    show();
+    expect(screen.getByText("Lukewarm")).toBeInTheDocument();
+    expect(screen.getByText("On hold")).toBeInTheDocument();
+    expect(screen.getByText("Odd outcome")).toBeInTheDocument();
+    expect(screen.getByText("1 other")).toBeInTheDocument();
+  });
 });
