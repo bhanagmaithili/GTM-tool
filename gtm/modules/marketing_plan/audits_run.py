@@ -113,9 +113,20 @@ async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None)
         access = dataclasses.replace(await connection.agent_access(session), callback_url=_callback_url())
     except StudioError as problem:
         raise Unprocessable(str(problem)) from None
+    clients = None
+    if audit.key == "expansion_triggers":  # the CRM picks who the agent may look at: holds, open deals and plays already in hand are left out here, not by the model
+        from gtm.modules.marketing_plan import audits_advocacy
+
+        clients = await audits_advocacy.expansion_clients(session)
+        if not clients:
+            out = {"findings": [], "summary": "No customer is free to check (all are on hold, in an open deal or already have a play)."}
+            await findings.apply(session, audit, run, out, complete=False)  # nobody was checked, so nothing found before is called fixed
+            run.status, run.ended_at, run.summary, run.output = "succeeded", utc_now_naive(), out["summary"], out
+            await session.commit()
+            return run
     await session.commit()
     motion = await session.get(MotionRecord, audit.motion_id) if audit.motion_id else None
-    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
+    query = {"audit": audit.key, "mode": audit.mode, "motion": motion.key if motion else None, "audit_id": str(audit.id), "run_id": str(run.id), "watch": [w for w in (audit.watch or "").splitlines() if w.strip()], "clients": clients, "callback": "Answer with {findings:[{title, detail, channel, severity, fingerprint?}], summary}"}
     try:
         await studio_client().run_agent(access, agent_id=audit.agent_id or "", query=json.dumps({k: v for k, v in query.items() if v}), metadata={"crm_run_id": str(run.id), "job": "marketing_audit", "entity_type": "", "entity_id": ""})
     except StudioError as problem:

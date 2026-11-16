@@ -271,3 +271,52 @@ async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves
     await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)
     await db_session.commit()
     assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :t"), {"t": cards[0][2]})).scalar() == "open"
+
+
+async def test_the_reference_pool_check_is_exact_date_and_count_rules_in_the_crm(api, db_session):
+    from datetime import date
+
+    from gtm.modules.advocacy.models import AdvocacyAskRecord, ClientPermissionRecord
+    from gtm.modules.marketing_plan import audits_advocacy
+
+    today = utc_now_naive().date()
+    good = await make_account(db_session, name="Good Co", domain="good.com")
+    nope = await make_account(db_session, name="Nope Co", domain="nope.com")
+    tired = await make_account(db_session, name="Tired Co", domain="tired.com")
+    old = await make_account(db_session, name="Old Co", domain="old.com")
+    db_session.add_all([
+        ClientPermissionRecord(account_id=good, kind="reference", status="granted", granted_on=today - timedelta(days=30)),
+        ClientPermissionRecord(account_id=tired, kind="reference", status="granted", granted_on=today - timedelta(days=30)),
+        ClientPermissionRecord(account_id=old, kind="reference", status="granted", granted_by_name="Ann", granted_on=today - timedelta(days=500)),
+        ClientPermissionRecord(account_id=nope, kind="reference", status="requested"),
+        *[AdvocacyAskRecord(account_id=tired, kind="reference", asked_on=today - timedelta(days=d)) for d in (1, 5, 9)],
+        AdvocacyAskRecord(account_id=nope, kind="reference", asked_on=today - timedelta(days=3)),
+    ])
+    await db_session.commit()
+    out = await audits_advocacy.reference_pool(db_session)
+    got = {(r["title"].split(":")[1].strip(), r["fingerprint"].split(":")[2]): r["severity"] for r in out["findings"]}
+    assert got[("Nope Co", "no_permission")] == "high"  # asked for, and no permission in force
+    assert ("Tired Co", "overused") in got and ("Old Co", "stale_contact") in got
+    assert not any(name == "Good Co" and issue != "missing_owner" for name, issue in got)  # a clean customer has only the owner rule to answer to
+    assert all(("Good Co", i) != k for k in got for i in ("no_permission", "overused", "stale_contact"))
+    assert date  # (kept for the reader: dates are all relative to today)
+
+
+async def test_the_expansion_sweep_leaves_out_customers_with_an_open_deal_or_a_play_in_hand_before_the_agent_is_called(api, db_session, studio):
+    from gtm.modules.expansion.models import ExpansionMilestoneRecord, ExpansionPlayRecord
+    from gtm.modules.marketing_plan import audits_advocacy
+    from tests.gtm.factories import make_deal
+
+    free = await make_account(db_session, name="Free Co", domain="free.com")
+    open_deal = await make_account(db_session, name="Busy Co", domain="busy.com")
+    played = await make_account(db_session, name="Played Co", domain="played.com")
+    miles = {}
+    for account in (free, open_deal, played):
+        await make_deal(db_session, account, name=f"Won {account}", stage="closed_won")
+        miles[account] = ExpansionMilestoneRecord(account_id=account, kind="go_live", title="Live")
+        db_session.add(miles[account])
+    await db_session.flush()
+    await make_deal(db_session, open_deal, name="Upsell", stage="demo_done")
+    db_session.add(ExpansionPlayRecord(account_id=played, milestone_id=miles[played].id, title="Play", status="proposed"))
+    await db_session.commit()
+    assert [c["name"] for c in await audits_advocacy.expansion_clients(db_session)] == ["Free Co"]
