@@ -51,6 +51,7 @@ class LeadIn(BaseModel):
     message: str | None = Field(None, max_length=4000)
     form: str | None = Field(None, max_length=200, description="Which form, campaign or event it came from.")
     external_id: str | None = Field(None, max_length=200, description="The sender's id for the submission, so a retry isn't counted twice.")
+    lead_type: Literal["demo_request", "contact_sales", "content_download", "event", "partnership", "other"] | None = Field(None, description="What kind of lead it is, when the sender knows: it picks the marketing sequence.")
     channel: str | None = Field(None, max_length=160, description="A marketing source to file it under instead of the key's.")
     campaign: str | None = Field(None, max_length=LIMIT, description="Attribution: the campaign's human name.")
     asset: str | None = Field(None, max_length=LIMIT, description="Attribution: the content piece, form or ad.")

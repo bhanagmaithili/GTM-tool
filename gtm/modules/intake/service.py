@@ -172,9 +172,7 @@ async def add_one(session: AsyncSession, actor: Actor, lead: LeadIn) -> AddLeadR
     if isinstance(tidy, str):
         raise Unprocessable(tidy)
     if not tidy["email"]:
-        raise Unprocessable("An email is needed.")
-    if not (tidy["first_name"] or tidy["last_name"]):
-        raise Unprocessable("A name is needed.")
+        raise Unprocessable("An email is needed.")  # a name isn't: a content download often brings an email and nothing else
     address = linkedin(lead.linkedin_url)
     if lead.linkedin_url and lead.linkedin_url.strip() and not address:
         raise Unprocessable("That doesn't look like a LinkedIn profile link (linkedin.com/in/...).")
@@ -186,6 +184,10 @@ async def add_one(session: AsyncSession, actor: Actor, lead: LeadIn) -> AddLeadR
     result = await receive(session, [lead.model_copy(update={"form": HAND, "channel": None, "external_id": None})], form=HAND, channel=f"other:{HAND}", imported_by=actor.user_id)
     if not result.ids:
         raise Unprocessable(result.errors[0].message if result.errors else "That lead wasn't added.")
+    if lead.lead_type == "partnership":  # filed on the partnership side, as a partnership form's lead is
+        added = await session.get(Lead, result.ids[0])
+        added.side = "partnership"
+        await session.commit()
     return AddLeadResult(id=result.ids[0], existing=False, status=None)
 
 
