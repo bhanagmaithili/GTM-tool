@@ -10,13 +10,14 @@ from pydantic import BaseModel, Field
 
 from gtm.platform.types import UtcDatetime
 
-TileKind = Literal["manual", "metric", "asset_metric", "ads_spend", "tasks", "leads", "content", "events"]
+TileKind = Literal["manual", "metric", "asset_metric", "ads_spend", "crm_record", "tasks", "leads", "content", "events"]
 # What each kind reads, in words for the editor; the computed kinds cannot be typed into.
 KIND_HELP = {
     "manual": "A number typed in here, with its source and date.",
     "metric": "The latest outside-tool number with this metric key (typed in or pulled in by a Studio run).",
     "asset_metric": "Asset metrics from the uploads (Search Console, LinkedIn): the sum of one metric over the window, e.g. clicks or impressions.",
     "ads_spend": "Ad spend from the ads exports, in the window. One currency only; several currencies show no total.",
+    "crm_record": "Counted from CRM records by one named reader (Tier 1 accounts, meetings, pipeline, approved facts, permissions, expansion). Read-only; nothing to type.",
     "tasks": "Counted from Marketing tasks. Not connected yet.",
     "leads": "Counted from leads. Not connected yet.",
     "content": "Counted from Review and send pieces. Not connected yet.",
@@ -44,6 +45,7 @@ class PlanTileConfig(BaseModel):
 class PlanTileConfigList(BaseModel):
     items: list[PlanTileConfig]
     kinds: dict[str, str] = Field(description="Every source kind and what it reads.")
+    crm_readers: dict[str, str] = Field(default_factory=dict, description="The readers a CRM record tile can use: key and what it counts.")
 
 
 class PlanTileBody(BaseModel):

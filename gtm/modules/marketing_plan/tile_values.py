@@ -16,7 +16,7 @@ from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.models import TileRecord
 from gtm.platform.types import utc_now_naive
 
-COMPUTED = frozenset({"metric", "asset_metric", "ads_spend"})
+COMPUTED = frozenset({"metric", "asset_metric", "ads_spend", "crm_record"})
 DEFAULT_WINDOW = 30
 
 
@@ -53,7 +53,13 @@ async def _ads_spend(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, 
     return spend, f"Ads exports ({currency}), last {tile.window_days or DEFAULT_WINDOW} days", datetime(last.year, last.month, last.day)
 
 
-_READERS = {"metric": _metric, "asset_metric": _asset_metric, "ads_spend": _ads_spend}
+async def _crm_record(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str, datetime] | None:
+    from gtm.modules.marketing_plan import crm_readers
+
+    return await crm_readers.read(session, tile)
+
+
+_READERS = {"metric": _metric, "asset_metric": _asset_metric, "ads_spend": _ads_spend, "crm_record": _crm_record}
 
 
 async def apply(session: AsyncSession, tiles: list[TileRecord]) -> None:

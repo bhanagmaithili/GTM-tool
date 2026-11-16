@@ -63684,6 +63684,7 @@
               "metric",
               "asset_metric",
               "ads_spend",
+              "crm_record",
               "tasks",
               "leads",
               "content",
@@ -63788,6 +63789,7 @@
                   "metric",
                   "asset_metric",
                   "ads_spend",
+                  "crm_record",
                   "tasks",
                   "leads",
                   "content",
@@ -63972,6 +63974,14 @@
       },
       "PlanTileConfigList": {
         "properties": {
+          "crm_readers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The readers a CRM record tile can use: key and what it counts.",
+            "title": "Crm Readers",
+            "type": "object"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PlanTileConfig"

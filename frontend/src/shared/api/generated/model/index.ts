@@ -4150,6 +4150,7 @@ export * from './planTileChangeWindowDays';
 export * from './planTileConfig';
 export * from './planTileConfigContext';
 export * from './planTileConfigList';
+export * from './planTileConfigListCrmReaders';
 export * from './planTileConfigListKinds';
 export * from './planTileConfigSourceRef';
 export * from './planTileConfigTarget';

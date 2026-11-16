@@ -23,12 +23,12 @@ def _by_label(report):
 async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_record_tiles(db_session):
     await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["dry_run"] is True and report["tile counts"] == {"to create": 5, "waiting for the CRM record tile kind": 15}
+    assert report["dry_run"] is True and report["tile counts"] == {"to create": 13, "waiting for the CRM record tile kind": 7}
     tiles = _by_label(report)
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
-    assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"].startswith("waiting")
+    assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"].startswith("waiting")
     assert len(report["overview tiles not loaded (no Overview motion to hold them)"]) == 4
-    assert report["rule counts"] == {"rules not given": 19}  # nothing guessed: no rule ships
+    assert report["rule counts"] == {"rules to set": 8, "rules not mappable": 2, "rules that are records, not lead fields": 9}  # nothing guessed: the 19 rules from the Marketing agent
     assert (await db_session.scalar(select(func.count()).select_from(TileRecord))) == 0
     assert "_new" not in json.dumps(report)
 
@@ -36,19 +36,19 @@ async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_re
 async def test_apply_creates_the_readable_tiles_once_journals_them_and_leaves_edits_alone(db_session):
     await _loaded(db_session)
     first = await seed_tiles.apply(db_session, dry_run=False)
-    assert first["tile counts"]["to create"] == 5
+    assert first["tile counts"]["to create"] == 13
     rows = (await db_session.scalars(select(TileRecord))).all()
     assert {(r.label, r.source_kind, r.source_ref) for r in rows} >= {("Non-brand search clicks, 28 days", "metric", "search_console_nonbrand_clicks"), ("Newsletter sends, last 60 days", "manual", None)}
     assert all(r.value is None for r in rows)  # no typed figure
     log = (await db_session.scalars(select(LogRecord).where(LogRecord.kind == "data_load"))).all()
     assert any("Results tiles loaded from the plan: 3 tiles" in e.text and e.by_user_id is None for e in log)
-    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 5
+    assert (await db_session.scalar(select(func.count()).select_from(TrailRecord).where(TrailRecord.record_kind == "tile"))) == 13
     # An admin edits one; the next run says so and changes nothing.
     edited = next(r for r in rows if r.label == "Tracked AI prompts")
     edited.target = 12
     await db_session.commit()
     again = await seed_tiles.apply(db_session, dry_run=False)
-    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 4 and again["tile counts"]["differs, left alone"] == 1
+    assert again["tile counts"].get("to create", 0) == 0 and again["tile counts"]["already there"] == 12 and again["tile counts"]["differs, left alone"] == 1
     await db_session.refresh(edited)
     assert edited.target == 12
 
@@ -77,7 +77,7 @@ async def test_counted_by_rules_are_checked_against_real_lead_fields_and_never_o
     report = await seed_tiles.apply(db_session, dry_run=True, rules_file=rules)
     actions = {r["source"]: r["action"] for r in report["rules"]}
     assert actions["LinkedIn lead forms on ads"] == "set" and actions["Community answers"].startswith("refused") and actions["Newsletter replies and clicks"] == "already mapped, left alone"
-    assert actions["A source that is not there"].startswith("skipped") and actions["ROI calculator"] == "no rule given yet"
+    assert actions["A source that is not there"].startswith("skipped") and actions["ROI calculator"] == "no rule: not mappable to one lead field"
     with pytest.raises(Unprocessable):
         await seed_tiles.apply(db_session, dry_run=False, rules_file=rules)  # one refused rule stops the whole apply
     rules.write_text(json.dumps({"rules": {"LinkedIn lead forms on ads": "utm_source=LinkedIn", "Newsletter replies and clicks": "utm_source=brevo"}}))

@@ -31,7 +31,7 @@ export function SourceDialog({ motionKey, source, onClose }: { motionKey: string
         <Field label="Where the lead comes from"><Input value={f.source} onChange={(e) => set("source")(e.target.value)} /></Field>
         <Field label="How it is captured today"><Textarea rows={2} value={f.capture} onChange={(e) => set("capture")(e.target.value)} /></Field>
         <Field label="Reaches the CRM"><Choice label="Reaches the CRM" value={f.reaches} options={REACHES} onChange={set("reaches")} /></Field>
-        <Field label="Counted by (field=value)"><Input placeholder="utm_source=linkedin" value={f.key} onChange={(e) => set("key")(e.target.value)} /></Field>
+        <Field label="Counted by (field=value)" hint="Use | for any of several values and ; for several conditions, for example utm_source=linkedin|reddit;utm_medium=paid|social. A value ending in * matches by its start (channel=events:*)."><Input placeholder="utm_source=linkedin" value={f.key} onChange={(e) => set("key")(e.target.value)} /></Field>
         <Field label="Note"><Textarea rows={2} value={f.note} onChange={(e) => set("note")(e.target.value)} /></Field>
         <button type="submit" hidden />
       </form>
