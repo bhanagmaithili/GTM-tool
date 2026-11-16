@@ -157,7 +157,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
         payload["approver"] = {"id": str(piece.approved_by_id) if piece.approved_by_id else None, "name": who.name if who else None}
         payload["approved_at"] = piece.approved_at.isoformat() if piece.approved_at else None
-    names = await pipeline.anonymous_names(session, piece)  # a piece whose account has only anonymised facts never names it to Studio, in the draft call or the package call
+    names = await pipeline.hidden_names(session, piece, " ".join(part for part in (run.theme, run.notes, piece.title if piece else None) if part))  # an anonymised customer is never named to Studio, in the draft call or the package call
     return anonymise.scrub_deep(payload, names) if names else payload
 
 

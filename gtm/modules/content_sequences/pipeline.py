@@ -42,6 +42,12 @@ async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[st
     return {name.lower(): said for name in anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))}
 
 
+async def hidden_names(session: AsyncSession, piece: Piece | None, words: str) -> list[str]:
+    """Every customer name that must not leave: the piece account's when all its facts are anonymised, and the name of any customer whose facts the run picked (by the words it says) when all of them are anonymised."""
+    chosen = await brief_facts.for_brief(session, piece.account_id if piece is not None else None, words)
+    return sorted(set(await anonymous_names(session, piece)) | set(chosen.hidden), key=len, reverse=True)
+
+
 async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
     """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in. ``approved_facts`` are the piece account's facts, else the customer's the theme, notes or title name, else all usable ones (at most 40, newest first; ``approved_facts_note`` says when no customer matched).
 
@@ -66,7 +72,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
     brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
-    names = await anonymous_names(session, piece)
+    names = sorted(set(await anonymous_names(session, piece)) | set(chosen.hidden), key=len, reverse=True)
     if names:
         accounts = [{"id": a["id"], "name": next(iter(names.values()))} for a in accounts]  # the id stays; the name never goes to Studio
     out = {
