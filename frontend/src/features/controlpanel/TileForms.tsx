@@ -1,0 +1,70 @@
+import { useState } from "react";
+
+import { useControlAddTile, useControlChangeTile, useControlEnterTileValue } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
+import type { PlanTileConfig } from "@/shared/api/generated/model";
+import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+import { Choice, dayOf, problem, useRefreshPlan } from "./forms";
+
+type Kind = "manual" | "metric" | "asset_metric" | "ads_spend";
+const LABELS: Record<string, string> = { manual: "Typed number", metric: "Outside-tool number (by metric key)", asset_metric: "Asset metrics uploads", ads_spend: "Ad spend (ads exports)" };
+const REF_HELP: Record<string, string> = { metric: "Metric key, e.g. recotap_engaged", asset_metric: "Metric name, e.g. clicks", ads_spend: "linkedin, reddit, or empty for all" };
+
+/** Add a tile or change one: its label, where its number comes from, its target and window. */
+export function TileForm({ motionKey, tile, kinds, onClose }: { motionKey: string; tile?: PlanTileConfig; kinds: Record<string, string>; onClose: () => void }) {
+  const [f, setF] = useState({ label: tile?.label ?? "", kind: tile?.source_kind ?? "manual", ref: tile?.source_ref ?? "", target: tile?.target?.toString() ?? "", context: tile?.context ?? "", window: tile?.window_days?.toString() ?? "" });
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useRefreshPlan();
+  const add = useControlAddTile();
+  const change = useControlChangeTile();
+  const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
+  const options = Object.keys(kinds).filter((k) => k in LABELS || k === tile?.source_kind).map((k) => ({ value: k, label: LABELS[k] ?? k }));
+  const done = { onSuccess: () => { toast.success(tile ? "Tile saved" : "Tile added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
+  const save = () => {
+    if (!f.label.trim()) return setError("A tile needs a label.");
+    const data = { label: f.label, source_kind: f.kind as Kind, source_ref: f.ref.trim() || null, target: f.target.trim() || null, context: f.context.trim() || null, window_days: f.window.trim() ? Number(f.window) : null };
+    if (tile) change.mutate({ tileId: tile.id, data }, done);
+    else add.mutate({ key: motionKey, data }, done);
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={tile ? "Edit tile" : "Add tile"}
+      footer={<>{error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}<Button onClick={onClose}>Back</Button><Button variant="primary" loading={add.isPending || change.isPending} onClick={save}>Save tile</Button></>}>
+      <div className="flex flex-col gap-3">
+        <Field label="Label"><Input value={f.label} onChange={(e) => set("label")(e.target.value)} /></Field>
+        <Field label="Where the number comes from"><Choice label="Where the number comes from" value={f.kind} options={options} onChange={set("kind")} /></Field>
+        {f.kind !== "manual" ? <Field label="Source detail" hint={REF_HELP[f.kind]}><Input value={f.ref} onChange={(e) => set("ref")(e.target.value)} /></Field> : null}
+        <Field label="Target"><Input inputMode="decimal" value={f.target} onChange={(e) => set("target")(e.target.value)} /></Field>
+        <Field label="Window in days" hint="For asset metrics and ad spend; 30 when empty."><Input inputMode="numeric" value={f.window} onChange={(e) => set("window")(e.target.value)} /></Field>
+        <Field label="Note under the number"><Input value={f.context} onChange={(e) => set("context")(e.target.value)} /></Field>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Type a number into a manual or metric tile. Its source and the date it is true for are required; the date can't be in the future. */
+export function ValueForm({ tile, onClose }: { tile: PlanTileConfig; onClose: () => void }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [f, setF] = useState({ value: "", source: tile.value_source ?? "", asOf: today, note: "" });
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useRefreshPlan();
+  const enter = useControlEnterTileValue();
+  const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
+  const save = () => {
+    if (!f.value.trim() || Number.isNaN(Number(f.value))) return setError("Type the number.");
+    if (!f.source.trim()) return setError("Say where the number came from.");
+    if (!f.asOf || f.asOf > today) return setError("Pick the date it is true for (not in the future).");
+    enter.mutate({ tileId: tile.id, data: { value: f.value.trim(), source: f.source, as_of: `${f.asOf}T00:00:00Z`, note: f.note.trim() || null } }, {
+      onSuccess: () => { toast.success("Number saved"); void refresh(); onClose(); }, onError: (e) => setError(problem(e, "It didn't save. Try again.")),
+    });
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={`Enter a number for ${tile.label}`} description="The number, where it came from and the date it is true for. Earlier numbers are kept."
+      footer={<>{error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}<Button onClick={onClose}>Back</Button><Button variant="primary" loading={enter.isPending} onClick={save}>Save number</Button></>}>
+      <div className="flex flex-col gap-3">
+        <Field label="Number"><Input inputMode="decimal" value={f.value} onChange={(e) => set("value")(e.target.value)} /></Field>
+        <Field label="Source"><Input value={f.source} onChange={(e) => set("source")(e.target.value)} placeholder="GA4, key events report" /></Field>
+        <Field label="As of"><Input type="date" max={today} value={f.asOf || dayOf(null)} onChange={(e) => set("asOf")(e.target.value)} /></Field>
+        <Field label="Note"><Textarea rows={2} value={f.note} onChange={(e) => set("note")(e.target.value)} /></Field>
+      </div>
+    </Dialog>
+  );
+}

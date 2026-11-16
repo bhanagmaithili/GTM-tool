@@ -51294,6 +51294,190 @@
         "title": "PlanLogEntry",
         "type": "object"
       },
+      "PlanMetricBody": {
+        "properties": {
+          "as_of": {
+            "description": "The day or moment the number is true for. Not in the future.",
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "channel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
+          "metric_key": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Metric Key",
+            "type": "string"
+          },
+          "motion_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The motion it belongs to, if any.",
+            "title": "Motion Key"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "description": "Where the number came from, e.g. 'GA4, key events report'. Required.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "as_of",
+          "metric_key"
+        ],
+        "title": "PlanMetricBody",
+        "type": "object"
+      },
+      "PlanMetricList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMetricValue"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PlanMetricList",
+        "type": "object"
+      },
+      "PlanMetricValue": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who typed it; null when a run or the System wrote it.",
+            "title": "Entered By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "metric_key": {
+            "title": "Metric Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "metric_key",
+          "value",
+          "unit",
+          "as_of",
+          "source",
+          "note",
+          "entered_by",
+          "created_at"
+        ],
+        "title": "PlanMetricValue",
+        "type": "object"
+      },
       "PlanMotion": {
         "properties": {
           "key": {
@@ -52137,6 +52321,344 @@
         "title": "PlanSettings",
         "type": "object"
       },
+      "PlanTileBody": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "source_kind": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "metric",
+              "asset_metric",
+              "ads_spend",
+              "tasks",
+              "leads",
+              "content",
+              "events"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "metric: the metric key. asset_metric: the metric name. ads_spend: linkedin, reddit or empty for all.",
+            "title": "Source Ref"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "maximum": 366.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "PlanTileBody",
+        "type": "object"
+      },
+      "PlanTileChange": {
+        "description": "Only the fields sent change; null clears an optional one.",
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "metric",
+                  "asset_metric",
+                  "ads_spend",
+                  "tasks",
+                  "leads",
+                  "content",
+                  "events"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "maximum": 366.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "title": "PlanTileChange",
+        "type": "object"
+      },
+      "PlanTileConfig": {
+        "properties": {
+          "can_enter": {
+            "description": "True for manual and metric tiles: a number can be typed in.",
+            "title": "Can Enter",
+            "type": "boolean"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "value_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value As Of"
+          },
+          "value_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Source"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "source_kind",
+          "source_ref",
+          "target",
+          "context",
+          "window_days",
+          "sort_order",
+          "value",
+          "value_source",
+          "value_as_of",
+          "can_enter",
+          "help"
+        ],
+        "title": "PlanTileConfig",
+        "type": "object"
+      },
+      "PlanTileConfigList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTileConfig"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every source kind and what it reads.",
+            "title": "Kinds",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items",
+          "kinds"
+        ],
+        "title": "PlanTileConfigList",
+        "type": "object"
+      },
       "PlanTileRow": {
         "properties": {
           "as_of": {
@@ -52336,6 +52858,65 @@
           "effective_from"
         ],
         "title": "PlanUpdate",
+        "type": "object"
+      },
+      "PlanValueBody": {
+        "properties": {
+          "as_of": {
+            "description": "The day or moment the number is true for. Not in the future.",
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "description": "Where the number came from, e.g. 'GA4, key events report'. Required.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "as_of"
+        ],
+        "title": "PlanValueBody",
         "type": "object"
       },
       "PlanVersion": {
@@ -103104,6 +103685,99 @@
         ]
       }
     },
+    "/api/v2/marketing/control/metrics": {
+      "get": {
+        "operationId": "control_metrics",
+        "parameters": [
+          {
+            "description": "Only this metric.",
+            "in": "query",
+            "name": "metric_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this metric.",
+              "title": "Metric Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMetricList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Metrics",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      },
+      "post": {
+        "description": "Add an outside-tool number (GA4, Recotap, Brevo...) under a metric key, with its source and as-of. History is kept.",
+        "operationId": "control_add_metric",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanMetricBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMetricValue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Add Metric",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/motions/{key}": {
       "get": {
         "description": "One motion: its header, results tiles, channels and action items.",
@@ -103445,6 +104119,101 @@
         ]
       }
     },
+    "/api/v2/marketing/control/motions/{key}/tiles": {
+      "get": {
+        "description": "The motion's results tiles as configured: where each number comes from, its target and its current value.",
+        "operationId": "control_tiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTileConfigList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Tiles",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      },
+      "post": {
+        "operationId": "control_add_tile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanTileBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTileConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Add Tile",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/motions/{key}/verdict": {
       "put": {
         "description": "Set or change the verdict. The reason is required; who and when are recorded, and the Review log gets a line.",
@@ -103546,6 +104315,151 @@
         },
         "summary": "Control Overview",
         "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/tiles/{tile_id}": {
+      "delete": {
+        "operationId": "control_delete_tile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Delete Tile",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      },
+      "patch": {
+        "description": "Change a tile's label, source, target, context or window. Only the fields sent change.",
+        "operationId": "control_change_tile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanTileChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTileConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Change Tile",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/tiles/{tile_id}/value": {
+      "put": {
+        "description": "Type a number into a manual or metric tile. Its source and the date it is true for are required.",
+        "operationId": "control_enter_tile_value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanValueBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTileConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Enter Tile Value",
+        "tags": [
+          "marketing control panel",
           "marketing control panel"
         ]
       }

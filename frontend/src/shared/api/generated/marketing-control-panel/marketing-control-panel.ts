@@ -29,6 +29,7 @@ import type {
   ChannelState,
   ChannelStateResult,
   ControlAuditTrailParams,
+  ControlMetricsParams,
   ControlMotionParams,
   ControlOverviewParams,
   ControlReviewLogParams,
@@ -39,10 +40,18 @@ import type {
   PlanChannelRow,
   PlanItemResult,
   PlanLogEntry,
+  PlanMetricBody,
+  PlanMetricList,
+  PlanMetricValue,
   PlanMotionHeader,
   PlanMotionPage,
   PlanOverview,
+  PlanTileBody,
+  PlanTileChange,
+  PlanTileConfig,
+  PlanTileConfigList,
   PlanTrailEntry,
+  PlanValueBody,
   VerdictBody
 } from '.././model';
 
@@ -196,6 +205,185 @@ export const useControlSetChannelState = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getControlSetChannelStateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Control Metrics
+ */
+export const getControlMetricsUrl = (params?: ControlMetricsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/metrics?${stringifiedParams}` : `/api/v2/marketing/control/metrics`
+}
+
+export const controlMetrics = async (params?: ControlMetricsParams, options?: RequestInit): Promise<PlanMetricList> => {
+  
+  return apiFetch<PlanMetricList>(getControlMetricsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlMetricsQueryKey = (params?: ControlMetricsParams,) => {
+    return [
+    `/api/v2/marketing/control/metrics`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlMetricsQueryOptions = <TData = Awaited<ReturnType<typeof controlMetrics>>, TError = HTTPValidationError>(params?: ControlMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlMetricsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlMetrics>>> = ({ signal }) => controlMetrics(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof controlMetrics>>>
+export type ControlMetricsQueryError = HTTPValidationError
+
+
+export function useControlMetrics<TData = Awaited<ReturnType<typeof controlMetrics>>, TError = HTTPValidationError>(
+ params: undefined |  ControlMetricsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof controlMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlMetrics<TData = Awaited<ReturnType<typeof controlMetrics>>, TError = HTTPValidationError>(
+ params?: ControlMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof controlMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlMetrics<TData = Awaited<ReturnType<typeof controlMetrics>>, TError = HTTPValidationError>(
+ params?: ControlMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Metrics
+ */
+
+export function useControlMetrics<TData = Awaited<ReturnType<typeof controlMetrics>>, TError = HTTPValidationError>(
+ params?: ControlMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlMetricsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Add an outside-tool number (GA4, Recotap, Brevo...) under a metric key, with its source and as-of. History is kept.
+ * @summary Control Add Metric
+ */
+export const getControlAddMetricUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/metrics`
+}
+
+export const controlAddMetric = async (planMetricBody: PlanMetricBody, options?: RequestInit): Promise<PlanMetricValue> => {
+  
+  return apiFetch<PlanMetricValue>(getControlAddMetricUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planMetricBody,)
+  }
+);}
+
+
+
+
+export const getControlAddMetricMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddMetric>>, TError,{data: PlanMetricBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlAddMetric>>, TError,{data: PlanMetricBody}, TContext> => {
+
+const mutationKey = ['controlAddMetric'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlAddMetric>>, {data: PlanMetricBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  controlAddMetric(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlAddMetricMutationResult = NonNullable<Awaited<ReturnType<typeof controlAddMetric>>>
+    export type ControlAddMetricMutationBody = PlanMetricBody
+    export type ControlAddMetricMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Add Metric
+ */
+export const useControlAddMetric = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddMetric>>, TError,{data: PlanMetricBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlAddMetric>>,
+        TError,
+        {data: PlanMetricBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlAddMetricMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -725,6 +913,179 @@ export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlRev
 
 
 /**
+ * The motion's results tiles as configured: where each number comes from, its target and its current value.
+ * @summary Control Tiles
+ */
+export const getControlTilesUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/tiles`
+}
+
+export const controlTiles = async (key: string, options?: RequestInit): Promise<PlanTileConfigList> => {
+  
+  return apiFetch<PlanTileConfigList>(getControlTilesUrl(key),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlTilesQueryKey = (key?: string,) => {
+    return [
+    `/api/v2/marketing/control/motions/${key}/tiles`
+    ] as const;
+    }
+
+    
+export const getControlTilesQueryOptions = <TData = Awaited<ReturnType<typeof controlTiles>>, TError = HTTPValidationError>(key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlTilesQueryKey(key);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlTiles>>> = ({ signal }) => controlTiles(key, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlTilesQueryResult = NonNullable<Awaited<ReturnType<typeof controlTiles>>>
+export type ControlTilesQueryError = HTTPValidationError
+
+
+export function useControlTiles<TData = Awaited<ReturnType<typeof controlTiles>>, TError = HTTPValidationError>(
+ key: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlTiles>>,
+          TError,
+          Awaited<ReturnType<typeof controlTiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlTiles<TData = Awaited<ReturnType<typeof controlTiles>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlTiles>>,
+          TError,
+          Awaited<ReturnType<typeof controlTiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlTiles<TData = Awaited<ReturnType<typeof controlTiles>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Tiles
+ */
+
+export function useControlTiles<TData = Awaited<ReturnType<typeof controlTiles>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlTiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlTilesQueryOptions(key,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Control Add Tile
+ */
+export const getControlAddTileUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/tiles`
+}
+
+export const controlAddTile = async (key: string,
+    planTileBody: PlanTileBody, options?: RequestInit): Promise<PlanTileConfig> => {
+  
+  return apiFetch<PlanTileConfig>(getControlAddTileUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planTileBody,)
+  }
+);}
+
+
+
+
+export const getControlAddTileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddTile>>, TError,{key: string;data: PlanTileBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlAddTile>>, TError,{key: string;data: PlanTileBody}, TContext> => {
+
+const mutationKey = ['controlAddTile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlAddTile>>, {key: string;data: PlanTileBody}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlAddTile(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlAddTileMutationResult = NonNullable<Awaited<ReturnType<typeof controlAddTile>>>
+    export type ControlAddTileMutationBody = PlanTileBody
+    export type ControlAddTileMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Add Tile
+ */
+export const useControlAddTile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddTile>>, TError,{key: string;data: PlanTileBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlAddTile>>,
+        TError,
+        {key: string;data: PlanTileBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlAddTileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Set or change the verdict. The reason is required; who and when are recorded, and the Review log gets a line.
  * @summary Control Set Verdict
  */
@@ -906,6 +1267,222 @@ export function useControlOverview<TData = Awaited<ReturnType<typeof controlOver
 
 
 /**
+ * @summary Control Delete Tile
+ */
+export const getControlDeleteTileUrl = (tileId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/tiles/${tileId}`
+}
+
+export const controlDeleteTile = async (tileId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getControlDeleteTileUrl(tileId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getControlDeleteTileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlDeleteTile>>, TError,{tileId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlDeleteTile>>, TError,{tileId: string}, TContext> => {
+
+const mutationKey = ['controlDeleteTile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlDeleteTile>>, {tileId: string}> = (props) => {
+          const {tileId} = props ?? {};
+
+          return  controlDeleteTile(tileId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlDeleteTileMutationResult = NonNullable<Awaited<ReturnType<typeof controlDeleteTile>>>
+    
+    export type ControlDeleteTileMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Delete Tile
+ */
+export const useControlDeleteTile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlDeleteTile>>, TError,{tileId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlDeleteTile>>,
+        TError,
+        {tileId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getControlDeleteTileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Change a tile's label, source, target, context or window. Only the fields sent change.
+ * @summary Control Change Tile
+ */
+export const getControlChangeTileUrl = (tileId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/tiles/${tileId}`
+}
+
+export const controlChangeTile = async (tileId: string,
+    planTileChange: PlanTileChange, options?: RequestInit): Promise<PlanTileConfig> => {
+  
+  return apiFetch<PlanTileConfig>(getControlChangeTileUrl(tileId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planTileChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeTileMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeTile>>, TError,{tileId: string;data: PlanTileChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeTile>>, TError,{tileId: string;data: PlanTileChange}, TContext> => {
+
+const mutationKey = ['controlChangeTile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeTile>>, {tileId: string;data: PlanTileChange}> = (props) => {
+          const {tileId,data} = props ?? {};
+
+          return  controlChangeTile(tileId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeTileMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeTile>>>
+    export type ControlChangeTileMutationBody = PlanTileChange
+    export type ControlChangeTileMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Tile
+ */
+export const useControlChangeTile = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeTile>>, TError,{tileId: string;data: PlanTileChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeTile>>,
+        TError,
+        {tileId: string;data: PlanTileChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeTileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Type a number into a manual or metric tile. Its source and the date it is true for are required.
+ * @summary Control Enter Tile Value
+ */
+export const getControlEnterTileValueUrl = (tileId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/tiles/${tileId}/value`
+}
+
+export const controlEnterTileValue = async (tileId: string,
+    planValueBody: PlanValueBody, options?: RequestInit): Promise<PlanTileConfig> => {
+  
+  return apiFetch<PlanTileConfig>(getControlEnterTileValueUrl(tileId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planValueBody,)
+  }
+);}
+
+
+
+
+export const getControlEnterTileValueMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlEnterTileValue>>, TError,{tileId: string;data: PlanValueBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlEnterTileValue>>, TError,{tileId: string;data: PlanValueBody}, TContext> => {
+
+const mutationKey = ['controlEnterTileValue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlEnterTileValue>>, {tileId: string;data: PlanValueBody}> = (props) => {
+          const {tileId,data} = props ?? {};
+
+          return  controlEnterTileValue(tileId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlEnterTileValueMutationResult = NonNullable<Awaited<ReturnType<typeof controlEnterTileValue>>>
+    export type ControlEnterTileValueMutationBody = PlanValueBody
+    export type ControlEnterTileValueMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Enter Tile Value
+ */
+export const useControlEnterTileValue = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlEnterTileValue>>, TError,{tileId: string;data: PlanValueBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlEnterTileValue>>,
+        TError,
+        {tileId: string;data: PlanValueBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlEnterTileValueMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The full trail of one record: who changed which field, from what to what, newest first.
  * @summary Control Audit Trail
  */

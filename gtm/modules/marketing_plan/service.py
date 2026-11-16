@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import items as items_mod, period as period_mod
+from gtm.modules.marketing_plan import items as items_mod, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, STATES, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
@@ -71,7 +71,8 @@ def _item(i: items_mod.Item, motion: MotionRecord | None, people, parked: frozen
 async def _load(session: AsyncSession):
     motions = (await session.scalars(select(MotionRecord).order_by(MotionRecord.sort_order, MotionRecord.name))).all()
     channels = (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all()
-    tiles = (await session.scalars(select(TileRecord).order_by(TileRecord.sort_order))).all()
+    tiles = list((await session.scalars(select(TileRecord).order_by(TileRecord.sort_order))).all())
+    await tile_values.apply(session, tiles)  # tiles that read metric values, asset metrics or ad exports
     return motions, channels, tiles
 
 

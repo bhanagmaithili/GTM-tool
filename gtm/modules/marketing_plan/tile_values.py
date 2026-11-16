@@ -1,0 +1,67 @@
+"""Where a tile's number comes from when it is not typed on the tile: the latest outside-tool value, the asset metrics uploads, the ads exports.
+
+Applied in memory only: the rows are detached first, so a computed value is never flushed back onto the tile.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_ads.models import AdExportRecord
+from gtm.modules.marketing_assets.metrics_models import AssetMetric
+from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.marketing_plan.models import TileRecord
+from gtm.platform.types import utc_now_naive
+
+COMPUTED = frozenset({"metric", "asset_metric", "ads_spend"})
+DEFAULT_WINDOW = 30
+
+
+async def _metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str, datetime] | None:
+    if not tile.source_ref:
+        return None
+    row = await session.scalar(select(MetricValueRecord).where(MetricValueRecord.metric_key == tile.source_ref).order_by(MetricValueRecord.as_of.desc(), MetricValueRecord.created_at.desc()).limit(1))
+    return (row.value, row.source, row.as_of) if row else None
+
+
+async def _asset_metric(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str, datetime] | None:
+    if not tile.source_ref:
+        return None
+    since = (utc_now_naive() - timedelta(days=tile.window_days or DEFAULT_WINDOW)).date()
+    total, last = (await session.execute(select(func.sum(AssetMetric.value), func.max(AssetMetric.week_start)).where(AssetMetric.metric == tile.source_ref, AssetMetric.asset_id.is_not(None), AssetMetric.week_start >= since))).one()
+    if total is None:
+        return None
+    return total, f"Asset metrics uploads (per asset): {tile.source_ref}, last {tile.window_days or DEFAULT_WINDOW} days", datetime(last.year, last.month, last.day)
+
+
+async def _ads_spend(session: AsyncSession, tile: TileRecord) -> tuple[Decimal, str, datetime] | None:
+    since = (utc_now_naive() - timedelta(days=tile.window_days or DEFAULT_WINDOW)).date()
+    query = select(AdExportRecord).where(AdExportRecord.period_to >= since).order_by(AdExportRecord.period_to)
+    if tile.source_ref:
+        query = query.where(AdExportRecord.platform == tile.source_ref.strip().lower())
+    rows = (await session.scalars(query)).all()
+    totals: dict[str, Decimal] = {}
+    for row in rows:
+        for currency, b in (row.totals or {}).get("by_currency", {}).items():
+            totals[currency] = totals.get(currency, Decimal(0)) + Decimal(str(b.get("spend", 0)))
+    if len(totals) != 1:
+        return None  # nothing yet, or several currencies: never summed across currencies
+    (currency, spend), last = next(iter(totals.items())), rows[-1].period_to
+    return spend, f"Ads exports ({currency}), last {tile.window_days or DEFAULT_WINDOW} days", datetime(last.year, last.month, last.day)
+
+
+_READERS = {"metric": _metric, "asset_metric": _asset_metric, "ads_spend": _ads_spend}
+
+
+async def apply(session: AsyncSession, tiles: list[TileRecord]) -> None:
+    """Fill value, source and as-of on the tiles that read another table. A tile with nothing to read shows no value, not a stale typed one."""
+    for tile in tiles:
+        reader = _READERS.get(tile.source_kind)
+        if reader is None:
+            continue
+        found = await reader(session, tile)
+        session.expunge(tile)
+        tile.value, tile.value_source, tile.value_as_of = found if found else (None, None, None)
