@@ -8,8 +8,8 @@
   "spec_sections": [
     "G-05"
   ],
-  "release": "v5.64-signalsswitch",
-  "version": "v5.64-signalsswitch",
+  "release": "v5.74-sigswitch",
+  "version": "v5.74-sigswitch",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [

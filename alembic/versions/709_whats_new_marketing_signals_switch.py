@@ -18,7 +18,7 @@ down_revision = "708"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.64-signalsswitch"
+VERSION = "v5.74-sigswitch"
 _NOTES = {
     "admin": "Settings > Workspace > Agents > Intent tracking has a new Marketing signals switch, with a confirm. When on, replies uploaded under Newsletter replies become reply tasks, and Recotap rows show on the account timeline for everyone who can see the account. Nothing is sent. It is off until you turn it on.",
 }
