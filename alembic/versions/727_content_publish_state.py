@@ -1,7 +1,7 @@
 """Content pieces: the publish step (a page or article goes to a website preview, then a person promotes it).
 
-Revision ID: 722
-Revises: 721
+Revision ID: 727
+Revises: 726
 Create Date: 2026-11-17
 
 Additive: nullable columns and a state that starts at 'none', so every existing piece behaves as before. The Studio call that moves a piece past 'none' is not built yet.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 import sqlalchemy.dialects.postgresql  # noqa: F401
 from alembic import op
 
-revision = "722"
-down_revision = "721"
+revision = "727"
+down_revision = "726"
 branch_labels = None
 depends_on = None
 
