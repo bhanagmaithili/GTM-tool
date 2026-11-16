@@ -1,7 +1,7 @@
 """Website forms into the CRM: the Framer webhook, its mapping table, raw captures and two OFF switches (M1, 16 Nov 2026).
 
-Revision ID: 572
-Revises: 571
+Revision ID: 589
+Revises: 588
 Create Date: 2026-11-16
 
 website_webhook (one row): the sealed signing secret (and the one before it for 24 hours after a change). website_forms: which form key is which lead type,
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "572"
-down_revision = "571"
+revision = "589"
+down_revision = "588"
 branch_labels = None
 depends_on = None
 
