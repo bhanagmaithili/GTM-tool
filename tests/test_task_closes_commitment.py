@@ -13,7 +13,7 @@ from app.models.task import TaskUpdate
 def _env(monkeypatch, **task):
     row = SimpleNamespace(
         id=uuid4(), task_type="system", source="outreach", enrollment_id=None, status="open", completed_at=datetime(2026, 11, 1),
-        entity_type="deal", entity_id=uuid4(), updated_at=None, recurrence=None, **task,
+        entity_type="deal", entity_id=uuid4(), updated_at=None, **task,
     )
     monkeypatch.setattr(tasks_endpoint, "_can_manage_task", lambda *_: True)
     monkeypatch.setattr(tasks_endpoint, "_visible_entity_or_raise", AsyncMock())
