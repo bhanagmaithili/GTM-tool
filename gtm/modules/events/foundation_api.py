@@ -51,7 +51,7 @@ async def get_event_config(session: DbSession, _actor: CurrentActor) -> EventCon
 
 @router.get("/slot-status", response_model=list[SlotStatus])
 async def get_event_slot_status(session: DbSession, _actor: CurrentActor) -> list[SlotStatus]:
-    """Which of the seven event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled."""
+    """Which of the eight event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled."""
     return await slot_status.statuses(session)
 
 

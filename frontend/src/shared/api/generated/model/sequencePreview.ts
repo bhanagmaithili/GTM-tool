@@ -4,9 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { SequenceInvite } from './sequenceInvite';
 import type { SequencePreviewCounts } from './sequencePreviewCounts';
 import type { SequencePreviewGroup } from './sequencePreviewGroup';
+import type { SequenceInvite } from './sequenceInvite';
 import type { SequencePreviewPerson } from './sequencePreviewPerson';
 
 /**

@@ -1,0 +1,48 @@
+{
+  "id": "events-results-tab",
+  "title": "An event's Results tab",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-results-tab"
+  ],
+  "release": "v5.58-evresults",
+  "version": "v5.58-evresults",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301?tab=results"
+  ],
+  "summary": "Every event page has a Results tab: goals beside what really happened, with meetings, demos, leads, deals, spend and replies by group. Nothing is counted twice and money stays in its own currency.",
+  "learned": [
+    "Reading goals against actuals, and how a meeting that is also a demo is counted",
+    "Why cost and pipeline show one figure per currency",
+    "Where scans of companies that are not in the CRM are listed"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301?tab=results",
+      "target": "event-results-goals",
+      "text": "The Results tab sets the event's goals beside what happened: meetings, demos, pipeline and cost. Here London aimed for 8 meetings and has 1, so it shows 7 short. People who manage events use Set goals; everyone else reads.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-results-counting",
+      "text": "Nothing is counted twice. A meeting that also became a demo is one meeting and one demo, a deal counts once, and a spend line linked to an approval request is that request's money, not extra. Money stays in its own currency and is never added across currencies.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-results-lessons",
+      "text": "Last edition's lessons asks the earlier edition's agent for a read. It is off until an admin sets the agent up and its answer is only a draft for people to read. Scans of companies that are not in the CRM are listed lower down with a note to ask Sourcing or an AE to add them.",
+      "action": "next"
+    }
+  ]
+}

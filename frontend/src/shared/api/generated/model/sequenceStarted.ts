@@ -4,8 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { SequenceInvite } from './sequenceInvite';
 import type { SequenceStartedGroup } from './sequenceStartedGroup';
+import type { SequenceInvite } from './sequenceInvite';
 import type { SequenceLeftOut } from './sequenceLeftOut';
 
 export interface SequenceStarted {

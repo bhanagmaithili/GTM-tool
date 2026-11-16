@@ -17,7 +17,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 # Tabs a later phase fills in. They are registered here so the page has its slots now; ``ready`` flips when that phase lands.
-TABS: list[EventTab] = [EventTab(key="accounts", label="Accounts", ready=True), EventTab(key="logistics", label="Logistics", ready=True), EventTab(key="leads", label="Leads", ready=True), EventTab(key="results", label="Results", ready=False)]
+TABS: list[EventTab] = [EventTab(key="accounts", label="Accounts", ready=True), EventTab(key="logistics", label="Logistics", ready=True), EventTab(key="leads", label="Leads", ready=True), EventTab(key="results", label="Results", ready=True)]
 
 
 async def names_of(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
