@@ -26,7 +26,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import is_finance_title
 from gtm.modules.sequences import touch_kinds
 from gtm.modules.sequences import holds as account_holds, stops, touches
-from gtm.modules.sequences.owners import NOBODY, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
+from gtm.modules.sequences.owners import NOBODY, OWN_MAILBOX, OWN_MAILBOX_OWNED, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
 from gtm.modules.sequences import deal_people
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
@@ -336,6 +336,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         # Instantly's "pushed" no longer holds anyone back: we don't send through it any more (Rakesh, 5 Nov 2026).
         elif dnd and not let_stop:
             reason = stops.REASONS[stops.ACCOUNT_DND]
+        elif not as_sender and send_as != "me" and is_admin and sender == actor_id and here in (workspace.SALES, workspace.PARTNER) and actor_id not in owners_of(*who):
+            reason = OWN_MAILBOX if not owners_of(*who) else OWN_MAILBOX_OWNED  # an admin who doesn't work them is never the named sender, or the From address
         else:
             # All of them, as an override has to last past each one.
             judged = [(stop, stops.stop_words(contact, stop))] if stop else []

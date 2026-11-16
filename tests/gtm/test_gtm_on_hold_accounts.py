@@ -174,3 +174,15 @@ async def test_a_linkedin_connect_at_an_on_hold_account_isnt_served_and_is_held(
     await fresh(db_session, draft)
     assert draft.status == "held" and draft.reason_text == NOTE
     await _still_running(db_session, draft)
+
+
+async def test_the_on_hold_refusal_wins_over_the_own_mailbox_one_and_the_own_mailbox_one_still_applies_after_it(db_session):
+    """An admin who doesn't work the prospect: at an on-hold account the on-hold words come first; elsewhere the email would leave from their own mailbox."""
+    rep, _, held, _ = await _account_with(db_session, "on_hold")
+    admin = await make_user(db_session, role="admin", name="Ann Admin")
+    free = await make_prospect(db_session, await make_account(db_session, name="Free Co"), first_name="Fay")
+    await db_session.commit()
+    for here in ("sales", "partner"):
+        workspace.scope(db_session, here)
+        assert (await _check(db_session, admin, held, reviewed=True, is_admin=True)).reason == REASON
+        assert (await _check(db_session, admin, free, reviewed=True, is_admin=True)).reason == rules.OWN_MAILBOX

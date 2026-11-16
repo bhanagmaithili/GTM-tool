@@ -163,3 +163,11 @@ def test_the_signature_tool_changes_only_a_sign_off_line_naming_rakesh():
     assert tool.plan("Thanks,\nRakesh Kumar\n")[0] == "Thanks,\n{{sender_first_name}}\n"
     assert tool.plan("Rakesh asked me to write.") == ("Rakesh asked me to write.", True)
     assert tool.plan(None) == (None, False)
+
+
+def test_a_reason_is_tidied_for_the_history_line():
+    tidy = qualify_leads._tidy
+    assert tidy("Not a customer: a school.") == "Not a customer: a school"
+    assert tidy("marked not_a_fit by the agent..") == "marked not a fit by the agent"
+    assert tidy("  ") is None and tidy(None) is None
+    assert tidy("keeps http://x.example/a_b") == "keeps http://x.example/a_b"
