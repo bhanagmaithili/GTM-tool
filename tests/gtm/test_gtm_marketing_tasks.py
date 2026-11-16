@@ -83,3 +83,47 @@ async def test_a_marketing_owners_event_task_shows_in_their_marketing_tasks_and_
     mine = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=headers)).json()["items"]
     assert [t["title"] for t in mine] == [f"{event.name}: Artwork to supplier"]
     assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=bearer(token_for(user, "marketing")))).json()["items"] == []
+
+
+async def _programs_with_channels(session):
+    options = '[{"value": "Be found", "label": "Be found", "items": ["Blog articles", "Pillar pages"]}, {"value": "Be there", "label": "Be there", "items": []}]'
+    await session.execute(text("INSERT INTO picklists (entity, field, options, updated_at) VALUES ('task', 'marketing_program', CAST(:o AS jsonb), now())"), {"o": options})
+
+
+async def test_a_task_carries_program_channel_approver_done_when_and_recurrence(api, db_session):
+    user, headers = await _marketer(db_session)
+    raghav = await make_user(db_session, role="marketing_head", name="Raghav")
+    await _programs_with_channels(db_session)
+    listed = (await api.get("/api/v2/tasks/programs", headers=headers)).json()
+    assert listed[0] == {"value": "Be found", "label": "Be found", "channels": ["Blog articles", "Pillar pages"]}
+
+    body = {"title": "Publish the payroll pillar page", "program": "Be found", "channel": "Pillar pages", "approver_id": str(raghav), "done_when": "Page live and indexed", "recurrence": "monthly"}
+    made = await api.post("/api/v2/tasks/marketing", headers=headers, json=body)
+    assert made.status_code == 201, made.text
+    item = made.json()
+    assert (item["program"], item["channel"], item["done_when"], item["recurrence"]) == ("Be found", "Pillar pages", "Page live and indexed", "monthly")
+    assert item["approver"]["id"] == str(raghav) and item["approver"]["name"] == "Raghav"
+    row = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=headers)).json()["items"][0]
+    assert row["channel"] == "Pillar pages" and row["approver"]["name"] == "Raghav"
+
+    for bad in ({"channel": "Pillar pages"}, {"program": "Be found", "channel": "Podcast"}, {"program": "Be found", "approver_id": str(uuid.uuid4())}, {"recurrence": "daily"}):
+        assert (await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "x", **bad})).status_code in (404, 422), bad
+    assert (await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "Free channel", "program": "Be there", "channel": "Anything"})).status_code == 201  # a program with no channels set takes none checked
+
+
+async def test_the_plan_fields_can_be_changed_and_cleared_by_the_owner_an_admin_and_nobody_else(api, db_session):
+    user, headers = await _marketer(db_session)
+    other, other_headers = await _marketer(db_session)
+    admin = await make_user(db_session, role="admin")
+    await _programs_with_channels(db_session)
+    task = (await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "Draft the roundup", "program": "Be found", "channel": "Blog articles", "done_when": "Sent"})).json()["id"]
+
+    changed = await api.patch(f"/api/v2/tasks/marketing/{task}", headers=headers, json={"channel": "Pillar pages", "recurrence": "weekly", "done_when": ""})
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["channel"], changed.json()["recurrence"], changed.json()["done_when"]) == ("Pillar pages", "weekly", None)
+    moved = await api.patch(f"/api/v2/tasks/marketing/{task}", headers=headers, json={"program": "Be there"})
+    assert (moved.json()["program"], moved.json()["channel"]) == ("Be there", None)  # a new program drops the old program's channel
+    assert (await api.patch(f"/api/v2/tasks/marketing/{task}", headers=headers, json={"program": "Be found", "channel": "Podcast"})).status_code == 422
+    assert (await api.patch(f"/api/v2/tasks/marketing/{task}", headers=other_headers, json={"title": "Mine now"})).status_code == 403
+    assert (await api.patch(f"/api/v2/tasks/marketing/{task}", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"title": "Draft the weekly roundup"})).status_code == 200
+    assert (await api.patch(f"/api/v2/tasks/marketing/{uuid.uuid4()}", headers=headers, json={"title": "x"})).status_code == 404

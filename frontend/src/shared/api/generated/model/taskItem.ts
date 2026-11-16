@@ -4,10 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TaskItemApprovedAt } from './taskItemApprovedAt';
+import type { TaskItemApprover } from './taskItemApprover';
 import type { TaskItemAssignee } from './taskItemAssignee';
+import type { TaskItemChannel } from './taskItemChannel';
 import type { TaskItemCompletedAt } from './taskItemCompletedAt';
 import type { TaskItemCreatedBy } from './taskItemCreatedBy';
+import type { TaskItemDependsOnId } from './taskItemDependsOnId';
 import type { TaskItemDescription } from './taskItemDescription';
+import type { TaskItemDoneWhen } from './taskItemDoneWhen';
 import type { TaskItemDueAt } from './taskItemDueAt';
 import type { TaskItemKind } from './taskItemKind';
 import type { TaskItemPriority } from './taskItemPriority';
@@ -15,19 +20,30 @@ import type { TaskItemProgram } from './taskItemProgram';
 import type { TaskItemProspect } from './taskItemProspect';
 import type { TaskItemRecommendedAction } from './taskItemRecommendedAction';
 import type { TaskItemRecord } from './taskItemRecord';
+import type { TaskItemRecurrence } from './taskItemRecurrence';
 import type { TaskItemStep } from './taskItemStep';
 
 export interface TaskItem {
+  /** When the approver approved it. */
+  approved_at?: TaskItemApprovedAt;
+  /** Who approves it once it is done. */
+  approver?: TaskItemApprover;
   assignee: TaskItemAssignee;
   /** Its creator or an admin. */
   can_delete: boolean;
   /** You may complete, reschedule, reassign and comment: the assignee, its creator or an admin. */
   can_manage: boolean;
+  /** The channel under its program, from the program's own choices. */
+  channel?: TaskItemChannel;
   comment_count: number;
   completed_at: TaskItemCompletedAt;
   created_at: string;
   created_by: TaskItemCreatedBy;
+  /** The task this one waits for (shown, not enforced). */
+  depends_on_id?: TaskItemDependsOnId;
   description: TaskItemDescription;
+  /** What done means, in the plan's words. */
+  done_when?: TaskItemDoneWhen;
   due_at: TaskItemDueAt;
   id: string;
   /** Added by a person, a sequence step, or suggested by the CRM. */
@@ -39,6 +55,8 @@ export interface TaskItem {
   /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskItemRecommendedAction;
   record: TaskItemRecord;
+  /** weekly or monthly; null for a one-off. */
+  recurrence?: TaskItemRecurrence;
   /** open, completed or dismissed */
   status: string;
   step: TaskItemStep;

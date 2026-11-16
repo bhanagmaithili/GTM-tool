@@ -31,6 +31,8 @@ tasks = table(
     column("source", String), column("recommended_action", String), column("due_at"), column("assigned_to_id", UUID),
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
     column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String), column("action_payload", JSONB),
+    column("program", String), column("channel", String), column("approver_id", UUID), column("done_when", Text), column("recurrence", String),
+    column("depends_on_id", UUID), column("approved_at"), column("approved_by_id", UUID),
 )  # fmt: skip
 _events = table("access_events", column("action", String), column("target_id", String), column("detail", JSONB))
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
@@ -100,11 +102,12 @@ def kind_of(row: Any) -> str:
 
 
 def base_query() -> Select:
-    assignee, creator = aliased(UserRecord), aliased(UserRecord)
+    assignee, creator, approver = aliased(UserRecord), aliased(UserRecord), aliased(UserRecord)
     return (
-        select(tasks, assignee.name.label("assignee_name"), creator.name.label("creator_name"))
+        select(tasks, assignee.name.label("assignee_name"), creator.name.label("creator_name"), approver.name.label("approver_name"))
         .outerjoin(assignee, assignee.id == tasks.c.assigned_to_id)
         .outerjoin(creator, creator.id == tasks.c.created_by_id)
+        .outerjoin(approver, approver.id == tasks.c.approver_id)
     )
 
 
@@ -190,7 +193,13 @@ async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list
             assignee=PersonRef(id=row.assigned_to_id, name=row.assignee_name) if row.assignee_name else None,
             created_by=PersonRef(id=row.created_by_id, name=row.creator_name) if row.creator_name else None,
             record=records.get((row.entity_type, row.entity_id)),
-            program=(row.action_payload or {}).get("program") if isinstance(row.action_payload, dict) else None,
+            program=row.program or ((row.action_payload or {}).get("program") if isinstance(row.action_payload, dict) else None),
+            channel=row.channel,
+            approver=PersonRef(id=row.approver_id, name=row.approver_name) if row.approver_id and row.approver_name else None,
+            done_when=row.done_when,
+            recurrence=row.recurrence,
+            depends_on_id=row.depends_on_id,
+            approved_at=row.approved_at,
             prospect=prospects.get(row.entity_id) if row.entity_type == "contact" else None,
             step=steps.get(row.step_id) if row.step_id else None,
             comment_count=counted.get(row.id, 0),
