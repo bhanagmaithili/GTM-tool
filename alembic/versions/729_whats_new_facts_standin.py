@@ -1,7 +1,7 @@
 """What's new: an anonymised fact can say what stands in for its customer.
 
-Revision ID: 747
-Revises: 746
+Revision ID: 729
+Revises: 728
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "747"
-down_revision = "746"
+revision = "729"
+down_revision = "728"
 branch_labels = None
 depends_on = None
 
