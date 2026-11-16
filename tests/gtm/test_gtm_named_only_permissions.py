@@ -36,5 +36,5 @@ async def test_an_admin_cannot_give_themselves_a_named_only_permission_but_the_c
     own = await api.put(f"{BASE}/people/{admin_user}", json={"capability": "tier1_approve", "allowed": None}, headers=bearer(admin))
     assert own.status_code == 403  # a holder never changes their own grant: only the CEO does
     third_user, _ = await _who(db_session, "superadmin")
-    assert (await api.put(f"{BASE}/people/{third_user}", json={"capability": "tier1_approve", "allowed": True}, headers=bearer(admin))).status_code in (403, 200)  # only marketing_admin holders (or the CEO) give tier1_approve
+    assert (await api.put(f"{BASE}/people/{third_user}", json={"capability": "tier1_approve", "allowed": True}, headers=bearer(admin))).status_code == 403  # holding tier1_approve is not the right to give it: only the CEO or a marketing_admin holder gives it
     assert ceo_user
