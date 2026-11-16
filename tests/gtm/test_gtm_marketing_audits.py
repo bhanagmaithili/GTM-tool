@@ -62,9 +62,11 @@ async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
     listed = (await api.post(f"{BASE}/audits/load", headers=ceo)).json()
-    assert len(listed["audits"]) == 15 and listed["enabled"] is False
+    assert len(listed["audits"]) == 21 and listed["enabled"] is False
     new = {a["key"]: a for a in listed["audits"]}
     assert all(new[k]["enabled"] is False and new[k]["slot"] for k in ("ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers"))  # the new slots are registered OFF
+    assert new["claims"]["agent_id"] == "6ae9ae0e89eff3b0256cbd9b" and new["tier1_list"]["mode"] == "TIER_PLAN" and new["search_gaps"]["schedule_day"] == 1 and new["live_page"]["schedule"] == "after_posted"
+    assert new["event_readiness"]["kind"] == "crm_report" and new["event_readiness"]["can_run"] is False
     assert new["site"]["slot"] == "marketing.audit.site" and new["site"]["schedule"] == "weekly" and new["site"]["schedule_day"] == 0
     assert (await api.post(f"{BASE}/audits/load", headers=ceo)).json()["audits"] == listed["audits"]  # again: nothing added or changed
     site = next(a for a in listed["audits"] if a["key"] == "site")

@@ -53,12 +53,19 @@ def blocked(audit: AuditRecord, on: bool) -> str | None:
 
 async def load_known(session: AsyncSession) -> int:
     """Add the audits that are missing, by key. Returns how many were added."""
-    have = set(await session.scalars(select(AuditRecord.key)))
+    existing = {a.key: a for a in await session.scalars(select(AuditRecord))}
+    have = set(existing)
+    for row in audits_known.KNOWN:  # only blanks are filled: the agent id and mode the Marketing agent gave, never an admin's edit
+        found = existing.get(row["key"])
+        if found is not None:
+            found.agent_id = found.agent_id or row.get("agent_id")
+            found.mode = found.mode or row.get("mode")
+            found.slot = found.slot or row.get("slot")
     motions = {m.key: m.id for m in await session.scalars(select(MotionRecord))}
     added = 0
     for order, row in enumerate(audits_known.KNOWN):
         if row["key"] in have:
-            continue  # an existing audit is never touched, so an edit stays
+            continue  # an existing audit is never touched, so an edit stays (an empty agent id or mode is filled below)
         session.add(AuditRecord(key=row["key"], name=row["name"], kind=row["kind"], agent_id=row.get("agent_id"), mode=row.get("mode"), motion_id=motions.get(row["motion"]),
                                 blocked_reason=row.get("blocked_reason"), sort_order=order,
                                 slot=row.get("slot"), schedule=row.get("schedule", "manual"), schedule_day=row.get("day"), enabled=not row.get("off", False)))  # fmt: skip

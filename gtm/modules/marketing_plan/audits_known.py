@@ -1,4 +1,4 @@
-"""The audits the CRM knows how to run: Studio agents (ids from the Marketing agent; none yet for the 17 Nov slots below, so they cannot run until an admin pastes one) and two CRM reports. "Load audits" adds the missing ones by key; it never overwrites an edit.
+"""The audits the CRM knows how to run: Studio agents (ids from the Marketing agent; ids from the Marketing agent on 17 Nov for most of the new slots; a slot with none cannot run until an admin pastes one) and two CRM reports. "Load audits" adds the missing ones by key; it never overwrites an edit.
 
 The motion each belongs to is a starting point an admin can change. Studio agent ids are not secrets (the key and secret are Settings → Integrations).
 """
@@ -13,12 +13,19 @@ KNOWN = (
     {"key": "social", "name": "Social audit", "agent_id": "6ae9ae4455d39c87fad61575", "mode": "AUDIT", "motion": "be-there", "kind": "studio"},
     {"key": "links", "name": "Link tag audit", "agent_id": "6ae9ae0e89eff3b0256cbd9b", "mode": "LINK TAG", "motion": "be-there", "kind": "studio"},
     # Added 17 Nov (X-7). Off until an admin switches each on; no Studio agent id yet.
-    {"key": "ai_answers", "name": "AI answers (AEO) monitor", "motion": "be-found", "kind": "studio", "slot": "marketing.audit.ai_answers", "schedule": "weekly", "day": 0, "off": True},
-    {"key": "tier1_list", "name": "Tier 1 list audit", "motion": "abm", "kind": "studio", "slot": "marketing.audit.tier1_list", "schedule": "weekly", "day": 0, "off": True},
-    {"key": "community_scout", "name": "Community scout", "motion": "be-there", "kind": "studio", "slot": "marketing.community_scout", "schedule": "daily", "off": True},
-    {"key": "claims", "name": "Claims audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.claims", "schedule": "monthly", "off": True},
-    {"key": "reference_pool", "name": "Reference pool audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.reference_pool", "schedule": "monthly", "off": True},
-    {"key": "expansion_triggers", "name": "Expansion triggers audit", "motion": "advocacy", "kind": "studio", "slot": "marketing.audit.expansion_triggers", "schedule": "weekly", "day": 0, "off": True},
+    {"key": "ai_answers", "name": "AI answers (AEO) monitor", "motion": "be-found", "kind": "studio", "agent_id": "6ae9adcf5f4101052466dbf6", "slot": "marketing.audit.ai_answers", "schedule": "weekly", "day": 0, "off": True},
+    {"key": "tier1_list", "name": "Tier 1 list audit", "motion": "abm", "kind": "studio", "agent_id": "6ae9ae9ae30e432f7147c080", "mode": "TIER_PLAN", "slot": "marketing.audit.tier1_list", "schedule": "weekly", "day": 0, "off": True},
+    {"key": "community_scout", "name": "Community scout", "motion": "be-there", "kind": "studio", "agent_id": "6ae9ae9ee30e432f7147c10b", "slot": "marketing.community_scout", "schedule": "daily", "off": True},
+    {"key": "claims", "name": "Claims audit", "motion": "advocacy", "kind": "studio", "agent_id": "6ae9ae0e89eff3b0256cbd9b", "slot": "marketing.audit.claims", "schedule": "monthly", "off": True},
+    {"key": "reference_pool", "name": "Reference pool audit", "motion": "advocacy", "kind": "studio", "agent_id": "6ae9aea50033b3112572d370", "mode": "REFERENCE_POOL", "slot": "marketing.audit.reference_pool", "schedule": "monthly", "off": True},
+    {"key": "expansion_triggers", "name": "Expansion triggers audit", "motion": "advocacy", "kind": "studio", "agent_id": "6ae9aec0e30e432f7147c5ee", "slot": "marketing.audit.expansion_triggers", "schedule": "weekly", "day": 0, "off": True},
+    # Added 17 Nov from the Marketing agent's list of 22 (Studio agent ids not given yet for these; the Marketing agent names the agent and mode).
+    {"key": "search_gaps", "name": "Search gap check", "motion": "be-found", "kind": "studio", "mode": "REFRESH", "slot": "marketing.audit.search_gaps", "schedule": "weekly", "day": 1, "off": True},  # Intent and Keyword Agent; Tuesday, after the CF-3 sync
+    {"key": "live_page", "name": "Live page check", "motion": "be-found", "kind": "studio", "mode": "LIVE_CHECK", "slot": "marketing.audit.live_page", "schedule": "after_posted", "off": True},  # Publisher Agent; on every Posted piece (the publish flow calls trigger), owner the piece's channel owner
+    {"key": "ads", "name": "Ads audit", "motion": "abm", "kind": "studio", "mode": "WEEKLY_REVIEW", "slot": "marketing.audit.ads", "schedule": "weekly", "day": 0, "off": True},  # Ads Agent
+    {"key": "event_fit_score", "name": "Event account fit check", "motion": "events", "kind": "studio", "slot": "events.fit_score", "schedule": "after_import", "off": True},  # the Events agent calls trigger after each import and each new Proposed event
+    {"key": "event_review", "name": "Post-event review", "motion": "events", "kind": "studio", "slot": "events.review", "schedule": "after_event", "off": True},  # the Events agent calls trigger when an event is Done plus 5 days
+    {"key": "event_readiness", "name": "Event readiness report", "motion": "events", "kind": "crm_report", "slot": "events.readiness", "blocked_reason": "Report not built yet (E46-4, Events agent)"},
     {"key": "abm_coverage", "name": "ABM coverage report", "motion": "abm", "kind": "crm_report"},
     {"key": "advocacy_ask_outcome", "name": "Advocacy ask outcome report", "motion": "advocacy", "kind": "crm_report", "blocked_reason": "Needs the ask log, which does not exist yet"},
 )
