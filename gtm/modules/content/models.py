@@ -40,6 +40,20 @@ class ContentPieceRecord(Base):
     fact_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # approved facts (client_facts ids) it uses
     chain: Mapped[list | None] = mapped_column(JSONB)  # the approval steps copied from the setting when it was sent for review: [{label, approver_id}]
     chain_step: Mapped[int] = mapped_column(server_default="0")  # which step it is on now
+    publish_state: Mapped[str] = mapped_column(String(16), server_default="none")  # the publish step: none, publishing, preview_ready, promoting, live, failed (gtm.modules.content.publish)
+    publish_slug: Mapped[str | None] = mapped_column(String(120))
+    publish_meta_title: Mapped[str | None] = mapped_column(String(120))
+    publish_meta_description: Mapped[str | None] = mapped_column(String(320))
+    publish_target: Mapped[str | None] = mapped_column(String(80))  # the website section, from the admin's short list
+    publish_key: Mapped[str | None] = mapped_column(String(36))  # idempotency key of the current publish attempt
+    preview_url: Mapped[str | None] = mapped_column(Text)
+    deployment_id: Mapped[str | None] = mapped_column(String(120))  # Framer: the deployment the preview made; Promote deploys exactly this one
+    preview_hostnames: Mapped[list] = mapped_column(JSONB, server_default="[]")  # Framer: the hostnames of that preview deployment
+    live_url: Mapped[str | None] = mapped_column(Text)
+    publish_note: Mapped[str | None] = mapped_column(Text)  # why it failed, in plain words
+    publish_requested_by_id: Mapped[uuid.UUID | None] = _user()
+    promoted_by_id: Mapped[uuid.UUID | None] = _user()
+    promoted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

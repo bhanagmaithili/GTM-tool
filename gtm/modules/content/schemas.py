@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.content.publish_schemas import PublishBlock
 from gtm.platform.schemas import PersonRef
 
 Kind = Literal[
@@ -60,7 +61,7 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details"]
     by: PersonRef | None
     body: str | None
     created_at: datetime
@@ -119,6 +120,7 @@ class ContentPiece(BaseModel):
 
 class ContentPieceDetail(ContentPiece):
     events: list[ContentPieceEvent]
+    publish: PublishBlock | None = Field(None, description="The publish step, for a page, article or comparison page only; empty for every other kind.")
 
 
 class ContentPieceCounts(BaseModel):
