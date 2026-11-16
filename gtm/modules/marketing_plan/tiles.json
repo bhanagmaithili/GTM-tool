@@ -1,0 +1,190 @@
+{
+ "tiles": [
+  {
+   "motion": "be-found",
+   "label": "AI answers naming Beacon, 30 days",
+   "kind": "metric",
+   "ref": "beacontrack_prompts_mentioned",
+   "target": 600,
+   "window_days": 30,
+   "context": "BeaconTrack: tracked prompts where an answer names Beacon"
+  },
+  {
+   "motion": "be-found",
+   "label": "Tracked AI prompts",
+   "kind": "metric",
+   "ref": "beacontrack_prompts_tracked",
+   "target": null,
+   "window_days": null,
+   "context": "BeaconTrack, 3 engines"
+  },
+  {
+   "motion": "be-found",
+   "label": "Non-brand search clicks, 28 days",
+   "kind": "metric",
+   "ref": "search_console_nonbrand_clicks",
+   "target": 400,
+   "window_days": 28,
+   "context": "Search Console site total (per pillar page: add asset_metric tiles from the Search Console upload keys)"
+  },
+  {
+   "motion": "be-found",
+   "label": "Demo requests from organic",
+   "kind": "crm_record",
+   "ref": "leads_by_source:visits-from-search",
+   "target": 8,
+   "window_days": 30,
+   "context": "Lead count through the Visits from search and AI answers attribution rule"
+  },
+  {
+   "motion": "be-there",
+   "label": "LinkedIn followers",
+   "kind": "metric",
+   "ref": "linkedin_company_followers",
+   "target": 250,
+   "window_days": 30,
+   "context": "Target is growth of +250 in 30 days; the tile shows the latest follower count"
+  },
+  {
+   "motion": "be-there",
+   "label": "Ad cost per lead, 30 days",
+   "kind": "crm_record",
+   "ref": "ads_cost_per_lead",
+   "target": 6000,
+   "window_days": 30,
+   "context": "INR; ads exports spend divided by ad leads"
+  },
+  {
+   "motion": "be-there",
+   "label": "Ad leads, 30 days",
+   "kind": "crm_record",
+   "ref": "leads_by_source:ads",
+   "target": 60,
+   "window_days": 30,
+   "context": "Leads through the LinkedIn lead forms on ads rule"
+  },
+  {
+   "motion": "be-there",
+   "label": "Newsletter sends, last 60 days",
+   "kind": "manual",
+   "ref": null,
+   "target": 8,
+   "window_days": 60,
+   "context": "Typed with its source and date until Brevo is connected"
+  },
+  {
+   "motion": "abm",
+   "label": "Tier 1 accounts approved",
+   "kind": "crm_record",
+   "ref": "tier1_approved",
+   "target": 40,
+   "window_days": null,
+   "context": "Accounts with the Tier 1 field set"
+  },
+  {
+   "motion": "abm",
+   "label": "Tier 1 accounts engaged",
+   "kind": "crm_record",
+   "ref": "tier1_engaged",
+   "target": 20,
+   "window_days": null,
+   "context": "Signals and replies on Tier 1 accounts"
+  },
+  {
+   "motion": "abm",
+   "label": "Meetings from Tier 1",
+   "kind": "crm_record",
+   "ref": "tier1_meetings",
+   "target": 12,
+   "window_days": null,
+   "context": "CRM meetings on Tier 1 accounts"
+  },
+  {
+   "motion": "abm",
+   "label": "Pipeline from Tier 1, USD thousand",
+   "kind": "crm_record",
+   "ref": "tier1_pipeline",
+   "target": 900,
+   "window_days": null,
+   "context": "CRM deals on Tier 1 accounts"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Stories with approved numbers",
+   "kind": "crm_record",
+   "ref": "approved_facts_stories",
+   "target": 4,
+   "window_days": null,
+   "context": "CRM approved facts"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Customers we may name",
+   "kind": "crm_record",
+   "ref": "client_permissions_may_name",
+   "target": 8,
+   "window_days": null,
+   "context": "CRM client permissions"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Reference customers",
+   "kind": "crm_record",
+   "ref": "reference_pool",
+   "target": 3,
+   "window_days": null,
+   "context": "CRM reference pool"
+  },
+  {
+   "motion": "advocacy",
+   "label": "Upsell conversations opened",
+   "kind": "crm_record",
+   "ref": "expansion_opened",
+   "target": 6,
+   "window_days": null,
+   "context": "CRM expansion"
+  },
+  {
+   "motion": "events",
+   "label": "London checklist done",
+   "kind": "crm_record",
+   "ref": "event_checklist_london",
+   "target": null,
+   "window_days": null,
+   "context": "Events checklist, done of total"
+  },
+  {
+   "motion": "events",
+   "label": "Accounts on the event list",
+   "kind": "crm_record",
+   "ref": "event_accounts",
+   "target": null,
+   "window_days": null,
+   "context": "CRM event accounts"
+  },
+  {
+   "motion": "events",
+   "label": "Meetings booked",
+   "kind": "crm_record",
+   "ref": "event_meetings",
+   "target": 25,
+   "window_days": null,
+   "context": "CRM event meetings"
+  },
+  {
+   "motion": "events",
+   "label": "Spend against budget, USD",
+   "kind": "crm_record",
+   "ref": "event_spend",
+   "target": 40000,
+   "window_days": null,
+   "context": "CRM event spend; budget 40,000"
+  }
+ ],
+ "overview_not_loaded": [
+  "Website forms connected to CRM (target 5)",
+  "Inbound sequences live (target 3)",
+  "Leads with a known source (target 95%)",
+  "Median time to first touch (target 1 working hour)"
+ ]
+}
