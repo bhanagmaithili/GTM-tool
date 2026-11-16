@@ -6,8 +6,10 @@
  */
 import type { BoothItemChangeAmount } from './boothItemChangeAmount';
 import type { BoothItemChangeCurrency } from './boothItemChangeCurrency';
+import type { BoothItemChangeDueDate } from './boothItemChangeDueDate';
 import type { BoothItemChangeName } from './boothItemChangeName';
 import type { BoothItemChangeNote } from './boothItemChangeNote';
+import type { BoothItemChangeOwnerId } from './boothItemChangeOwnerId';
 import type { BoothItemChangeQty } from './boothItemChangeQty';
 import type { BoothItemChangeStatus } from './boothItemChangeStatus';
 import type { BoothItemChangeSupplier } from './boothItemChangeSupplier';
@@ -19,8 +21,10 @@ import type { BoothItemChangeVatIncluded } from './boothItemChangeVatIncluded';
 export interface BoothItemChange {
   amount?: BoothItemChangeAmount;
   currency?: BoothItemChangeCurrency;
+  due_date?: BoothItemChangeDueDate;
   name?: BoothItemChangeName;
   note?: BoothItemChangeNote;
+  owner_id?: BoothItemChangeOwnerId;
   qty?: BoothItemChangeQty;
   status?: BoothItemChangeStatus;
   supplier?: BoothItemChangeSupplier;

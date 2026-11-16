@@ -6,10 +6,12 @@ import {
   eventLogisticsAllocateGoodies, eventLogisticsChangeAllocation, eventLogisticsChangeShipment, eventLogisticsRemoveAllocation, eventLogisticsRemoveShipment,
   useEventGoodsListGoodiesInventory,
 } from "@/shared/api/generated/event-logistics/event-logistics";
-import { Badge, Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { Badge, Button, EmptyState, Field, Input, Select, Skeleton, Tag } from "@/shared/ui";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { OwnerDue } from "./OwnerDue";
 import { Panel, StatusOptions } from "./Section";
 import { CostFields } from "./CostFields";
-import { costBody, emptyCost, humanise, money, useLogistics } from "./shared";
+import { costBody, emptyCost, humanise, money, optionsWith, useLogistics } from "./shared";
 
 const LOCATION = { sf_office: "SF office", india_office: "India office" } as const;
 const SHIPMENT = { planned: "Planned", booked: "Booked", in_transit: "In transit", delivered: "Delivered", returned: "Returned" } as const;
@@ -99,6 +101,9 @@ export function Shipments({ eventId }: { eventId: string }) {
   const [carrier, setCarrier] = useState("");
   const [back, setBack] = useState(false);
   const [cost, setCost] = useState(emptyCost());
+  const [owner, setOwner] = useState("");
+  const [due, setDue] = useState("");
+  const team = useListTeamMembers({ query: { enabled: Boolean(data?.can_edit), staleTime: 5 * 60_000 } }).data ?? [];
   if (!data) return null;
   return (
     <Panel title="Shipments" tour="event-shipments">
@@ -116,17 +121,26 @@ export function Shipments({ eventId }: { eventId: string }) {
                     <Button size="xs" variant="ghost" disabled={busy} onClick={() => void change(async () => { await eventLogisticsRemoveShipment(eventId, s.id); })}>Remove</Button>
                   </>
                 ) : <Tag>{SHIPMENT[s.status as keyof typeof SHIPMENT] ?? humanise(s.status)}</Tag>}
+                <OwnerDue label={`Shipment ${s.from_place ?? ""}`.trim()} owner={s.owner} due={s.due_date} open={s.status !== "delivered" && s.status !== "returned"} editable={data.can_edit} busy={busy} team={team} onChange={(fields) => void change(() => eventLogisticsChangeShipment(eventId, s.id, fields))} />
               </li>
             ))}
           </ul>
         ) : <EmptyState title="No shipments yet" />}
         {data.can_edit ? (
-          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void change(() => eventLogisticsAddShipment(eventId, { from_place: from || null, to_place: to || null, carrier: carrier || null, return_label: back, ...costBody(cost) })).then(() => { setFrom(""); setTo(""); setCarrier(""); setCost(emptyCost()); }); }}>
+          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void change(() => eventLogisticsAddShipment(eventId, { from_place: from || null, to_place: to || null, carrier: carrier || null, return_label: back, ...(owner ? { owner_id: owner } : {}), ...(due ? { due_date: due } : {}), ...costBody(cost) })).then(() => { setFrom(""); setTo(""); setCarrier(""); setCost(emptyCost()); setOwner(""); setDue(""); }); }}>
             <Input aria-label="Ship from" placeholder="From" className="w-36" value={from} onChange={(e) => setFrom(e.target.value)} />
             <Input aria-label="Ship to" placeholder="To" className="w-36" value={to} onChange={(e) => setTo(e.target.value)} />
             <Input aria-label="Carrier" placeholder="Carrier" className="w-32" value={carrier} onChange={(e) => setCarrier(e.target.value)} />
             <CostFields label="Shipping" value={cost} onChange={setCost} />
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={back} onChange={(e) => setBack(e.target.checked)} /> Return label</label>
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:[&>*]:flex-1">
+              <Field label="Owner">
+                <Select aria-label="Shipment owner" value={owner} onChange={(e) => setOwner(e.target.value)}>
+                  {optionsWith(owner, { "": "No owner", ...Object.fromEntries(team.map((m) => [m.id, m.name])) }).map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+                </Select>
+              </Field>
+              <Field label="Due date"><Input type="date" aria-label="Shipment due date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+            </div>
             <Button type="submit" size="sm" disabled={busy || !(from || to)}>Add shipment</Button>
           </form>
         ) : null}

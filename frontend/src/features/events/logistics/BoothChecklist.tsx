@@ -1,15 +1,17 @@
 import { useState } from "react";
 
 import { eventLogisticsChangeBoothItem, eventLogisticsGenerateBooth } from "@/shared/api/generated/event-logistics/event-logistics";
-import type { BoothItem } from "@/shared/api/generated/model";
+import type { BoothItem, TeamMember } from "@/shared/api/generated/model";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { Button, EmptyState, Select, Skeleton, Tag } from "@/shared/ui";
 import { CostFields } from "./CostFields";
+import { OwnerDue } from "./OwnerDue";
 import { Panel, StatusOptions } from "./Section";
 import { BOOTH_STATUS, costBody, emptyCost, humanise, money, useLogistics } from "./shared";
 
 const GROUPS = ["Structure", "Furniture", "Power and screens", "Engagement", "Small items", "Organiser services"];
 
-function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: boolean; busy: boolean; onChange: (fields: object) => void }) {
+function Row({ item, editable, busy, team, onChange }: { item: BoothItem; editable: boolean; busy: boolean; team: TeamMember[]; onChange: (fields: object) => void }) {
   const [cost, setCost] = useState(item.amount ? { amount: item.amount, currency: item.currency ?? "USD", vat: item.vat_included == null ? ("" as const) : item.vat_included ? ("yes" as const) : ("no" as const) } : emptyCost());
   return (
     <li className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
@@ -30,6 +32,7 @@ function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: bo
           <span className="text-xs text-fg-muted">{money(item.amount, item.currency, item.vat_included)}</span>
         </>
       )}
+      <OwnerDue label={item.name} owner={item.owner} due={item.due_date} open={item.status !== "have" && item.status !== "covered_by_package"} editable={editable} busy={busy} team={team} onChange={onChange} />
     </li>
   );
 }
@@ -37,6 +40,7 @@ function Row({ item, editable, busy, onChange }: { item: BoothItem; editable: bo
 /** Every item a booth needs. What the organiser's package covers is ticked, never hidden. */
 export function BoothChecklist({ eventId }: { eventId: string }) {
   const { data, query, busy, change } = useLogistics(eventId);
+  const team = useListTeamMembers({ query: { enabled: Boolean(data?.can_edit), staleTime: 5 * 60_000 } }).data ?? [];
   if (query.isLoading) return <Skeleton className="h-40" />;
   if (!data) return null;
   const { booth_decided: decided, booth_total: total, booth_covered: covered } = data.summary;
@@ -51,7 +55,7 @@ export function BoothChecklist({ eventId }: { eventId: string }) {
               <section key={group}>
                 <h3 className="mb-1 text-xs font-medium text-fg-muted">{group}</h3>
                 <ul className="divide-y divide-line-subtle">
-                  {items.map((i) => <Row key={`${i.id}:${i.status}:${i.amount}`} item={i} editable={data.can_edit} busy={busy} onChange={(fields) => void change(() => eventLogisticsChangeBoothItem(eventId, i.id, fields))} />)}
+                  {items.map((i) => <Row key={`${i.id}:${i.status}:${i.amount}:${i.owner?.id}:${i.due_date}`} item={i} editable={data.can_edit} busy={busy} team={team} onChange={(fields) => void change(() => eventLogisticsChangeBoothItem(eventId, i.id, fields))} />)}
                 </ul>
               </section>
             ) : null;

@@ -776,7 +776,7 @@
       "summary": {
         "travel_items_total": 4,
         "travel_items_done": 2,
-        "booth_total": 4,
+        "booth_total": 5,
         "booth_decided": 3,
         "booth_covered": 1,
         "goodies_short": 0,
@@ -878,6 +878,24 @@
           "vat_included": null,
           "supplier": null,
           "note": null
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000511",
+          "group": "Small items",
+          "key": null,
+          "name": "Banner stands",
+          "status": "to_buy",
+          "qty": 2,
+          "amount": null,
+          "currency": null,
+          "vat_included": null,
+          "supplier": null,
+          "note": null,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "due_date": "2026-11-25"
         }
       ],
       "goodies": [
@@ -908,6 +926,26 @@
           "amount": "90.00",
           "currency": "GBP",
           "vat_included": false
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000811",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "from_place": "India office",
+          "to_place": "Venue",
+          "carrier": "UPS",
+          "tracking": null,
+          "eta": "2026-12-02",
+          "status": "planned",
+          "items": "Printed brochures",
+          "return_label": false,
+          "amount": null,
+          "currency": null,
+          "vat_included": null,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "due_date": "2026-11-24"
         }
       ],
       "promotions": [

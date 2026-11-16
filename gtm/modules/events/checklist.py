@@ -112,7 +112,9 @@ async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -
             recommended_action=None, action_payload={"event_id": str(event.id), "item_id": str(item.id)}, system_key=key, due_at=due, assigned_to_id=item.owner_id, created_at=now, updated_at=now, workspace=await task_workspace(session, item.owner_id, event.workspace),
         ))  # fmt: skip
         made += 1
-    return made
+    from gtm.modules.events import logistics_tasks  # the booth, travel and shipment items are synced with the checklist
+
+    return made + await logistics_tasks.sync(session, event, now)
 
 
 async def recompute_dues(session: AsyncSession, event: EventRecord, old_start: date | None, now: datetime) -> int:
