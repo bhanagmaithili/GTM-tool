@@ -602,7 +602,6 @@ async def test_two_campaigns_that_share_their_first_fifty_characters_keep_their_
     assert sorted(key_events.values()) == [1.0, 2.0] and len(key_events) == 2  # neither overwrote the other
 
 
-
 # ---- the Google card lives on Settings > Integrations: no Marketing workspace header there (train 337 lesson) --------------------------------------------
 
 
@@ -621,4 +620,6 @@ async def test_the_google_card_routes_work_from_settings_without_the_marketing_h
     saved = await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=plain)
     assert saved.status_code == 200 and saved.json()["has_key"] is True and "SECRETSECRET" not in saved.text
     assert (await api.put(f"{BASE}/switch", json={"enabled": True}, headers=plain)).json()["enabled"] is True
-    assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers={**plain, "X-Workspace": "sales"})).json()["enabled"] is False
+    assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers={**plain, "X-Workspace": "sales"})).json()[
+        "enabled"
+    ] is False

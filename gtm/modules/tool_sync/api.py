@@ -21,7 +21,6 @@ from gtm.platform.db import DbSession
 router = APIRouter(prefix="/marketing/tools", tags=["marketing tool connections"])
 
 
-
 @router.get("", response_model=ToolConnectionList)
 async def list_tool_connections(session: DbSession, actor: ToolAdmin) -> ToolConnectionList:
     """Every tool the CRM can read: its fields (secrets show only whether they are saved), the switch and when it last synced."""
@@ -57,9 +56,7 @@ async def switch_recotap_tier(body: ToolSwitchBody, session: DbSession, actor: T
 
 
 @router.put("/{tool}/values", response_model=ToolConnectionView)
-async def save_tool_values(
-    tool: str, body: ToolValuesBody, session: DbSession, actor: ToolAdmin
-) -> ToolConnectionView:
+async def save_tool_values(tool: str, body: ToolValuesBody, session: DbSession, actor: ToolAdmin) -> ToolConnectionView:
     """Save the fields that were sent (blank leaves a field as it is). Secrets are sealed; refused when the CRM has no encryption key."""
     out = await service.save_values(session, tool, body.values)
     await session.commit()

@@ -70,9 +70,7 @@ async def google_sync_backfill(
 
 
 @router.put("/settings", response_model=GoogleSyncStatus)
-async def google_sync_settings(
-    body: GoogleSyncSettingsBody, session: DbSession, actor: ToolAdmin
-) -> GoogleSyncStatus:
+async def google_sync_settings(body: GoogleSyncSettingsBody, session: DbSession, actor: ToolAdmin) -> GoogleSyncStatus:
     """The GA4 event name that counts a finished ROI calculator. Empty clears it."""
     await service.set_calculator_event(session, body.calculator_event)
     await session.commit()

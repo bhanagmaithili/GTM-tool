@@ -395,7 +395,9 @@ async def test_a_row_written_under_the_old_shared_source_text_is_still_this_jobs
 # ---- Settings has no Marketing workspace header; empty tables must still list (the Brevo card went missing on train 337) ---------------------------------
 
 
-async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_without_any_saved_rows(api, db_session, sealed):
+async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_without_any_saved_rows(
+    api, db_session, sealed
+):
     ceo = token_for(await make_user(db_session, role="ceo"), "ceo")
     rep = token_for(await make_user(db_session, role="ae"), "ae")
     plain = bearer(ceo)  # exactly what the Settings page sends: no X-Workspace
@@ -403,10 +405,21 @@ async def test_the_settings_page_gets_the_list_without_the_marketing_header_and_
     first = await api.get(BASE, headers=plain)
     assert first.status_code == 200
     brevo = first.json()["items"][0]
-    assert brevo["tool"] == "brevo" and brevo["enabled"] is False and brevo["ready"] is False and brevo["fields"][0]["saved"] is False
+    assert (
+        brevo["tool"] == "brevo"
+        and brevo["enabled"] is False
+        and brevo["ready"] is False
+        and brevo["fields"][0]["saved"] is False
+    )
     assert {t["tool"] for t in first.json()["items"]} >= {"brevo", "g2", "linkedin_page", "youtube"}
-    assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0  # reading a list saves nothing
-    assert (await api.get(f"{BASE}/recotap-tier", headers=plain)).status_code == 200 and (await api.get(f"{BASE}/recotap-feed", headers=plain)).status_code == 200
+    assert (
+        await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0
+    )  # reading a list saves nothing
+    assert (await api.get(f"{BASE}/recotap-tier", headers=plain)).status_code == 200 and (
+        await api.get(f"{BASE}/recotap-feed", headers=plain)
+    ).status_code == 200
     assert await db_session.scalar(select(func.count()).select_from(ToolConnection)) == 0
-    saved = await api.put(f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=plain)  # writing from Settings works too
+    saved = await api.put(
+        f"{BASE}/brevo/values", json={"values": {"api_key": "k"}}, headers=plain
+    )  # writing from Settings works too
     assert saved.status_code == 200 and saved.json()["ready"] is True
