@@ -20,7 +20,7 @@ down_revision = "735"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.56-mktpermstep"
+VERSION = "v5.56-mktpermst"
 _NOTES = {"marketing": "A change that widens what we may use of a customer (a new permission, a wider scope, a later end date) can now go through approval steps: the account owner, then the keeper, then the final approver. Set the steps in Approval settings (Change to a client permission) or fill them in with Suggested chains. Until it is approved the permission stays exactly as it was; withdrawing or declining one still takes effect at once. Nothing is sent."}
 _SIMULATIONS = {"marketing-permission-steps": ["marketing"]}
 

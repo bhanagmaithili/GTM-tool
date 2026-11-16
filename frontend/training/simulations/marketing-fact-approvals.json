@@ -8,8 +8,8 @@
   "spec_sections": [
     "W2"
   ],
-  "release": "v5.55-mktfactchain",
-  "version": "v5.55-mktfactchain",
+  "release": "v5.55-mktfactch",
+  "version": "v5.55-mktfactch",
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [

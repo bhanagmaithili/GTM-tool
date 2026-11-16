@@ -20,7 +20,7 @@ down_revision = "734"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.55-mktfactchain"
+VERSION = "v5.55-mktfactch"
 _NOTES = {"marketing": "A new approved fact can now go through three approval steps and a change to an approved fact through two. Set the steps in Approval settings (New approved fact, Change to an approved fact) or fill them in with Suggested chains. A fact shows its step beside who approves it. With no steps a fact has one approver, as before. Nothing is sent."}
 _SIMULATIONS = {"marketing-fact-approvals": ["marketing"]}
 
