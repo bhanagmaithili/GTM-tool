@@ -8,6 +8,7 @@ from fastapi import APIRouter, status
 from gtm.modules.events import logistics_goodies as goodies
 from gtm.modules.events import logistics_service as service
 from gtm.modules.events import logistics_tasks as tasks
+from gtm.modules.events import promotion_piece
 from gtm.modules.events.logistics_models import (
     EventBoothItemRecord, EventGoodiesAllocRecord, EventOnsiteCheckRecord, EventPromotionRecord, EventShipmentRecord, EventTravellerRecord,
 )
@@ -171,6 +172,15 @@ async def event_logistics_add_promotion(event_id: uuid.UUID, body: PromotionCrea
 async def event_logistics_change_promotion(event_id: uuid.UUID, promotion_id: uuid.UUID, body: PromotionChange, session: DbSession, actor: CurrentActor) -> Logistics:
     _may_edit(actor)
     await service.change_promotion(session, event_id, promotion_id, body, utc_now_naive())
+    await session.commit()
+    return await overview(session, event_id, True, utc_now_naive())
+
+
+@router.post("/promotions/{promotion_id}/piece", response_model=Logistics)
+async def event_logistics_open_promotion_piece(event_id: uuid.UUID, promotion_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Logistics:
+    """Open the Review and send piece for a promotion item (once; asking again returns the same piece). Marketing people only. Nothing is published or sent."""
+    _may_edit(actor)
+    await promotion_piece.open_piece(session, event_id, promotion_id, actor, utc_now_naive())
     await session.commit()
     return await overview(session, event_id, True, utc_now_naive())
 

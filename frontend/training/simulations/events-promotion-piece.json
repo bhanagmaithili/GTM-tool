@@ -1,0 +1,33 @@
+{
+  "id": "events-promotion-piece",
+  "title": "Opening a promotion item in Review and send",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-promotion-piece"
+  ],
+  "release": "v5.71-evpromo",
+  "version": "v5.71-evpromo",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "A promotion item on an event's Logistics tab opens a linked Review and send piece and shows where it stands. Nothing is published or sent.",
+  "learned": [
+    "Opening a piece from a promotion item",
+    "Reading its status back on the item"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-promotion",
+      "text": "On an event's Logistics tab, each promotion item has Open in Review and send. It makes a draft piece with the event's name and links it to the item; the piece then goes through the usual review and Mark as posted, and the item shows its status. Nothing is published or sent.",
+      "action": "next"
+    }
+  ]
+}

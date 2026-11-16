@@ -7,6 +7,7 @@
 import type { PromotionDueAt } from './promotionDueAt';
 import type { PromotionLink } from './promotionLink';
 import type { PromotionOwner } from './promotionOwner';
+import type { PromotionPieceProperty } from './promotionPieceProperty';
 import type { PromotionTitle } from './promotionTitle';
 
 export interface Promotion {
@@ -15,6 +16,7 @@ export interface Promotion {
   id: string;
   link?: PromotionLink;
   owner?: PromotionOwner;
+  piece?: PromotionPieceProperty;
   status: string;
   title?: PromotionTitle;
   type: string;

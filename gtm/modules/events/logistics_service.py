@@ -15,7 +15,7 @@ from gtm.modules.events.logistics_models import (
     EventBoothItemRecord, EventOnsiteCheckRecord, EventPromotionRecord, EventShipmentRecord, EventTravellerRecord,
 )
 from gtm.modules.events.logistics_schemas import (
-    BoothItem, BoothItemChange, BoothItemCreate, OnsiteCheck, OnsiteCheckChange, OnsiteCheckCreate, Promotion, PromotionChange, PromotionCreate,
+    BoothItem, BoothItemChange, BoothItemCreate, OnsiteCheck, OnsiteCheckChange, OnsiteCheckCreate, Promotion, PromotionChange, PromotionCreate, PromotionPiece,
     Shipment, ShipmentChange, ShipmentCreate, TravelItem, Traveller, TravellerChange, TravellerCreate,
 )
 from gtm.modules.events.models import EventRecord
@@ -182,8 +182,8 @@ async def change_shipment(session: AsyncSession, event_id: uuid.UUID, shipment_i
 
 # ---- Promotion ----
 
-def promotion_view(row: EventPromotionRecord, found: dict[uuid.UUID, str]) -> Promotion:
-    return Promotion(id=row.id, event_id=row.event_id, type=row.type, title=row.title, link=row.link, status=row.status, owner=person(found, row.owner_id), due_at=row.due_at)
+def promotion_view(row: EventPromotionRecord, found: dict[uuid.UUID, str], pieces: dict[uuid.UUID, PromotionPiece] | None = None) -> Promotion:
+    return Promotion(id=row.id, event_id=row.event_id, type=row.type, title=row.title, link=row.link, status=row.status, owner=person(found, row.owner_id), due_at=row.due_at, piece=(pieces or {}).get(row.piece_id) if row.piece_id else None)
 
 
 async def _check_owner(session: AsyncSession, owner_id: uuid.UUID | None) -> None:

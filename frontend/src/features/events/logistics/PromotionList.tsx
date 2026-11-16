@@ -1,12 +1,16 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
-import { eventLogisticsAddPromotion, eventLogisticsChangePromotion, eventLogisticsRemovePromotion } from "@/shared/api/generated/event-logistics/event-logistics";
+import { useCan } from "@/shared/session/me";
+
+import { eventLogisticsAddPromotion, eventLogisticsOpenPromotionPiece, eventLogisticsChangePromotion, eventLogisticsRemovePromotion } from "@/shared/api/generated/event-logistics/event-logistics";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { Button, EmptyState, Input, Select, Skeleton, Tag } from "@/shared/ui";
 import { Panel, StatusOptions } from "./Section";
 import { humanise, useLogistics } from "./shared";
 
 const TYPES = { post: "Post", ad: "LinkedIn ad", email: "Email", landing: "Landing page", tag: "Website tag", signature: "Email signature" } as const;
+const PIECE_STATUS: Record<string, string> = { draft: "Draft", in_review: "In review", sent_back: "Sent back", approved: "Approved", posted: "Posted" };
 const STATUS = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
 
 /** The posts, ads, emails, landing page, tag and signatures that tell people about the booth. */
@@ -16,6 +20,7 @@ export function PromotionList({ eventId }: { eventId: string }) {
   const [type, setType] = useState<keyof typeof TYPES>("post");
   const [title, setTitle] = useState("");
   const [owner, setOwner] = useState("");
+  const mayOpen = useCan("marketing_workspace");
   if (query.isLoading) return <Skeleton className="h-32" />;
   if (!data) return null;
   return (
@@ -28,6 +33,12 @@ export function PromotionList({ eventId }: { eventId: string }) {
                 <span className="min-w-40 flex-1">{p.title || "Untitled"}</span>
                 <span className="text-xs text-fg-muted">{[p.owner?.name, p.due_at ? `due ${p.due_at.slice(0, 10)}` : null].filter(Boolean).join(" · ")}</span>
                 {p.link && /^https?:\/\//i.test(p.link) ? <a href={p.link} target="_blank" rel="noreferrer noopener" className="text-xs text-accent hover:underline">Link</a> : null}
+                {p.piece ? (
+                  <Link to="/marketing/review-send" className="text-xs text-accent hover:underline" data-testid="promotion-piece">Review and send: {PIECE_STATUS[p.piece.status] ?? humanise(p.piece.status)}</Link>
+                ) : data.can_edit && mayOpen ? (
+                  <Button size="xs" variant="secondary" disabled={busy} onClick={() => void change(async () => { await eventLogisticsOpenPromotionPiece(eventId, p.id); })}>Open in Review and send</Button>
+                ) : null}
+                {p.piece?.posted_url && /^https?:\/\//i.test(p.piece.posted_url) ? <a href={p.piece.posted_url} target="_blank" rel="noreferrer noopener" className="text-xs text-accent hover:underline">Posted</a> : null}
                 {data.can_edit ? (
                   <>
                     <Select aria-label={`${p.title ?? p.type} status`} className="w-auto min-w-36" value={p.status} disabled={busy} onChange={(e) => void change(() => eventLogisticsChangePromotion(eventId, p.id, { status: e.target.value as never }))}>

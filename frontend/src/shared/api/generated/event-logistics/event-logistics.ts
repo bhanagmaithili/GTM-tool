@@ -1653,6 +1653,79 @@ export const useEventLogisticsChangePromotion = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Open the Review and send piece for a promotion item (once; asking again returns the same piece). Marketing people only. Nothing is published or sent.
+ * @summary Event Logistics Open Promotion Piece
+ */
+export const getEventLogisticsOpenPromotionPieceUrl = (eventId: string,
+    promotionId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/logistics/promotions/${promotionId}/piece`
+}
+
+export const eventLogisticsOpenPromotionPiece = async (eventId: string,
+    promotionId: string, options?: RequestInit): Promise<Logistics> => {
+  
+  return apiFetch<Logistics>(getEventLogisticsOpenPromotionPieceUrl(eventId,promotionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getEventLogisticsOpenPromotionPieceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>, TError,{eventId: string;promotionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>, TError,{eventId: string;promotionId: string}, TContext> => {
+
+const mutationKey = ['eventLogisticsOpenPromotionPiece'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>, {eventId: string;promotionId: string}> = (props) => {
+          const {eventId,promotionId} = props ?? {};
+
+          return  eventLogisticsOpenPromotionPiece(eventId,promotionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EventLogisticsOpenPromotionPieceMutationResult = NonNullable<Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>>
+    
+    export type EventLogisticsOpenPromotionPieceMutationError = HTTPValidationError
+
+    /**
+ * @summary Event Logistics Open Promotion Piece
+ */
+export const useEventLogisticsOpenPromotionPiece = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>, TError,{eventId: string;promotionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eventLogisticsOpenPromotionPiece>>,
+        TError,
+        {eventId: string;promotionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getEventLogisticsOpenPromotionPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Event Logistics Add Shipment
  */
 export const getEventLogisticsAddShipmentUrl = (eventId: string,) => {
