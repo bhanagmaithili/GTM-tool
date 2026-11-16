@@ -15,6 +15,7 @@ import { Beacon, Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skel
 import { AbmHuntList } from "./abm/AbmHuntList";
 import { ProposalsCard } from "./abm/ProposalsCard";
 import { AssetsPanel } from "./assets/AssetsPanel";
+import { ReviewNumbersCard } from "./ReviewNumbersCard";
 import { AdsUpload } from "./ads/AdsUpload";
 import { AttributionTable } from "./AttributionTable";
 import { ChannelTable } from "./ChannelTable";
@@ -111,6 +112,7 @@ export function MarketingPage() {
             <AbmHuntList />
             <ProposalsCard />
             <AssetsPanel />
+            <ReviewNumbersCard />
           </>
         )}
       </div>

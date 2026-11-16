@@ -1,0 +1,31 @@
+{
+  "id": "admin-review-numbers",
+  "title": "Enter the review-site numbers",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A6-3"
+  ],
+  "release": "v5.50-mktrevnums",
+  "version": "v5.50-mktrevnums",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing-dashboard"
+  ],
+  "summary": "Type each month's Capterra, Gartner and G2 review numbers in one card.",
+  "learned": [
+    "Where to enter the monthly review count, rating and new reviews",
+    "That a synced number is never replaced by a typed one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-dashboard",
+      "text": "On the Marketing page the new card Enter this month's numbers lets Marketing type each review site's count, average rating and new reviews per month. Typed numbers are marked manual, never overwrite a synced value, and every change is logged with who made it. On the 1st the owner of the Review sites channel gets a task; with no owner it waits in Needs a person. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
