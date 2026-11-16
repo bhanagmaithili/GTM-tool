@@ -21,7 +21,8 @@ from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
-from gtm.modules.marketing_plan.models import TileRecord
+from gtm.modules.marketing_plan import crm_event_readers
+from gtm.modules.marketing_plan.models import SourceRecord, TileRecord
 from gtm.platform.types import utc_now_naive
 
 Result = tuple[Decimal, str, datetime] | None
@@ -126,9 +127,26 @@ READERS: dict[str, tuple[str, Callable[[AsyncSession, TileRecord], Awaitable[Res
     "reference_pool": ("Reference customers (granted reference permission)", reference_pool),
     "expansion_opened": ("Expansion plays opened", expansion_opened),
 }
-LABELS = {k: v[0] for k, v in READERS.items()}
+from gtm.modules.marketing_plan import crm_lead_readers, crm_more_readers  # noqa: E402  (it reads this module's helpers, so it is imported after them)
+
+READERS.update(crm_more_readers.READERS)
+crm_event_readers.EVENT_READERS.update(crm_more_readers.EVENT_READERS)
+LABELS = {**{k: v[0] for k, v in READERS.items()}, **{k: v[0] for k, v in crm_event_readers.EVENT_READERS.items()}, **{k: v[0] for k, v in crm_lead_readers.SOURCE_READERS.items()}}
+
+
+def valid(ref: str | None) -> bool:
+    """A known reader; an event reader also needs its event id (reader:<id>)."""
+    name, arg = crm_event_readers.split(ref)
+    return (name in READERS and ":" not in (ref or "")) or ((name in crm_event_readers.EVENT_READERS or name in crm_lead_readers.SOURCE_READERS) and arg is not None)
 
 
 async def read(session: AsyncSession, tile: TileRecord) -> Result:
+    name, event_id = crm_event_readers.split(tile.source_ref)
+    if name in crm_event_readers.EVENT_READERS:
+        event = await crm_event_readers.event_of(session, event_id) if event_id else None
+        return await crm_event_readers.EVENT_READERS[name][1](session, tile, event) if event else None
+    if name in crm_lead_readers.SOURCE_READERS:
+        source = await session.get(SourceRecord, event_id) if event_id else None
+        return await crm_lead_readers.SOURCE_READERS[name][1](session, tile, source) if source else None
     reader = READERS.get(tile.source_ref or "")
     return await reader[1](session, tile) if reader else None

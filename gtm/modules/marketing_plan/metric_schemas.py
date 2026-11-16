@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -42,10 +42,26 @@ class PlanTileConfig(BaseModel):
     help: str
 
 
+class PlanEventChoice(BaseModel):
+    id: uuid.UUID
+    name: str
+    starts: date | None
+
+
+class PlanSourceChoice(BaseModel):
+    id: uuid.UUID
+    name: str
+    rule: str | None
+
+
 class PlanTileConfigList(BaseModel):
     items: list[PlanTileConfig]
     kinds: dict[str, str] = Field(description="Every source kind and what it reads.")
     crm_readers: dict[str, str] = Field(default_factory=dict, description="The readers a CRM record tile can use: key and what it counts.")
+    event_readers: list[str] = Field(default_factory=list, description="The readers that are about one event: the tile's source detail is reader:<event id>.")
+    events: list[PlanEventChoice] = Field(default_factory=list, description="The events a tile can point at.")
+    source_readers: list[str] = Field(default_factory=list, description="The readers that are about one lead source: the tile's source detail is reader:<lead source id>.")
+    lead_sources: list[PlanSourceChoice] = Field(default_factory=list, description="The lead sources a tile can point at, with their Counted by rule.")
 
 
 class PlanTileBody(BaseModel):

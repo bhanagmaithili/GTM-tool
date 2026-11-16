@@ -32,7 +32,8 @@ def _tile(t: TileRecord) -> PlanTileRow:
     value = float(t.value) if t.value is not None else None
     target = float(t.target) if t.target is not None else None
     progress = min(1.0, value / target) if value is not None and target else None
-    return PlanTileRow(id=t.id, label=t.label, value=value, target=target, context=t.context, source=t.value_source, as_of=t.value_as_of, progress=progress)
+    unbound = (t.source_kind == "manual" and t.value is None) or (t.source_kind in ("metric", "asset_metric", "crm_record") and not t.source_ref) or t.source_kind in ("tasks", "leads", "content", "events")
+    return PlanTileRow(id=t.id, label=t.label, value=value, target=target, context=t.context, source=t.value_source, as_of=t.value_as_of, progress=progress, bound=not unbound)
 
 
 def _headline(tiles: list[TileRecord]) -> str | None:

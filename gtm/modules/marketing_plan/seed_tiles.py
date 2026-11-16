@@ -3,8 +3,8 @@
 Tiles come from tiles.json, rules from attribution_rules.json (both inside the package, so they ship in the image). What it does:
 - A tile whose kind the CRM can read today (metric, manual, asset_metric, ads_spend) is created if it is not there. A tile that is already there is never changed: an admin may
   have edited it ("differs, left alone" says so). A metric tile whose key is not a known outside-tool key is REFUSED, and a refusal stops an apply before anything is written.
-- A "CRM record" tile is created when its reader exists (crm_readers.READERS); one with no reader yet (event checklist, accounts, meetings, spend, lead counts by source) is listed
-  as waiting and not created, and no typed figure stands in for it.
+- A "CRM record" tile is created bound to its reader (crm_readers). One that needs an event picked, or has no reader yet, is created as a tile with no source: it shows
+  "No source yet" (never zero) until an admin binds it in the tile editor, and no typed figure stands in for it. "reader:@Lead source" is resolved to that source's id.
 - A "Counted by" rule is checked as field=value against the real lead fields and set only on a source that has no mapping yet; an admin's own mapping is never changed.
 - Everything it writes is journaled: a trail row per tile and a System line in the motion's Review log.
 """
@@ -32,7 +32,6 @@ METRIC_KEYS = frozenset({
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
-WAITING = "waiting: no CRM reader for this yet, so it is not created"
 
 
 def _check(t: dict) -> str | None:
@@ -57,8 +56,15 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
     motions = {m.key: m for m in (await session.scalars(select(MotionRecord))).all()}
     next_order: dict[str, int] = {}
     for t in plan:
+        t = dict(t)
         line = {"motion": t["motion"], "label": t["label"], "kind": t["kind"], "source_ref": t.get("ref"), "target": t["target"], "window_days": t.get("window_days")}
         motion = motions.get(t["motion"])
+        missing = False
+        if t["kind"] == "crm_record" and ":@" in (t.get("ref") or ""):  # "reader:@Lead source name" is resolved to that source's id
+            reader, _, name = t["ref"].partition(":@")
+            found = await session.scalar(select(SourceRecord.id).where(SourceRecord.source == name))
+            t["ref"], missing = (f"{reader}:{found}" if found else None), found is None
+            line["source_ref"] = t["ref"]
         refused = _check(t)
         if refused:
             line["action"] = refused
@@ -66,20 +72,24 @@ async def _tiles(session: AsyncSession, plan: list[dict], dry_run: bool) -> tupl
         elif motion is None:
             line["action"] = "skipped: the motion is not loaded"
             counts["skipped"] += 1
-        elif t["kind"] == "crm_record" and t.get("ref") not in crm_readers.READERS:
-            line["action"] = WAITING
-            counts["waiting for the CRM record tile kind"] += 1
+        elif missing:
+            line["action"] = "skipped: the lead source is not loaded"
+            counts["skipped"] += 1
         else:
+            unbound = t["kind"] == "crm_record" and not crm_readers.valid(t.get("ref"))
+            if unbound:  # no reader for it yet, or it needs an event picked: made as a tile with no source, which shows 'No source yet' until an admin binds it
+                t["kind"], t["ref"] = "manual", None
+                t["context"] = f"{t.get('context') or ''} (No source yet: bind it in Edit tiles and numbers.)".strip()
             row = await session.scalar(select(TileRecord).where(TileRecord.motion_id == motion.id, TileRecord.label == t["label"]))
             if row is None:
-                line["action"] = "create"
-                counts["to create"] += 1
+                line["action"] = "create, no source yet" if unbound else "create"
+                counts["to create, no source yet" if unbound else "to create"] += 1
                 if t["motion"] not in next_order:
                     next_order[t["motion"]] = (await session.scalar(select(func.max(TileRecord.sort_order)).where(TileRecord.motion_id == motion.id)) or 0)
                 next_order[t["motion"]] += 1
                 line["_new"] = TileRecord(motion_id=motion.id, label=t["label"], source_kind=t["kind"], source_ref=t.get("ref"), target=None if t["target"] is None else Decimal(str(t["target"])),
                                           context=t.get("context"), window_days=t.get("window_days"), sort_order=next_order[t["motion"]])
-            elif _same(row, t):
+            elif _same(row, t) or unbound:
                 line["action"] = "already there"
                 counts["already there"] += 1
             else:
