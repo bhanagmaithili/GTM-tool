@@ -1,7 +1,7 @@
 """What's new: the deal record shows the first-touch marketing asset (16 Nov).
 
-Revision ID: 680
-Revises: 679
+Revision ID: 687
+Revises: 686
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Provisional number; Build renumbers it.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "680"
-down_revision = "679"
+revision = "687"
+down_revision = "686"
 branch_labels = None
 depends_on = None
 
