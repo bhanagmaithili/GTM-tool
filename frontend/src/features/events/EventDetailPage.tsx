@@ -19,7 +19,6 @@ import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
 import { BriefPackSection } from "./BriefPackSection";
 import { FitSection } from "./FitSection";
-import { fitFigureCount } from "./FitSummary";
 import { ProgressPanel, progressDone } from "./ProgressPanel";
 import { plural, SectionStack, type StackSection } from "./SectionStack";
 import { DocumentsPanel } from "./DocumentsPanel";
@@ -65,7 +64,7 @@ export default function EventDetailPage() {
   const itemsDone = items.filter((i) => i.status === "done" || i.status === "not_needed").length;
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
   const sections: StackSection[] = [
-    { id: "fit", title: "Fit summary", tour: "event-fit", count: fitFigureCount(fit.data?.summary) ? plural(fitFigureCount(fit.data?.summary), "figure") : "Not built yet", render: () => <FitSection eventId={id} /> },
+    { id: "fit", title: "Fit summary", tour: "event-fit", count: fit.data?.running ? `Scoring ${Math.min((fit.data.parts_done ?? 0) + 1, fit.data.parts_total ?? 1)} of ${fit.data.parts_total ?? 1}` : fit.data?.scored ? plural((fit.data.accounts ?? []).length, "account") + " rated" : "Not built yet", render: () => <FitSection eventId={id} /> },
     ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} stageLabels={detail.stage_labels} /> }] : []),
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },

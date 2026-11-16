@@ -72,7 +72,7 @@ describe("the fit section", () => {
     wrap(<FitSection eventId="e1" />);
     expect(screen.getByText(/Scoring part 2 of 3, 50 participants at a time/)).toBeVisible();
     expect(screen.getByText("Accounts:")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Run fit score" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Re-run fit score" })).toBeDisabled();
   });
 
   it("hides the button from someone who cannot run Studio jobs", () => {

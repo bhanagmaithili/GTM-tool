@@ -172,3 +172,20 @@ async def test_a_new_scoring_starts_a_new_summary_and_a_failed_part_queues_nothi
 def test_merge_summary_adds_counts_averages_decimals_and_keeps_text():
     merged = fit.merge_summary({"n": 2, "rate": 1.0, "label": "first", "flag": True, "inner": {"a": 1}, "list": [1]}, {"n": 3, "rate": 0.0, "label": "later", "flag": False, "inner": {"a": 2, "b": 1}, "list": [1, 2], "new": 5}, 50, 50)
     assert merged == {"n": 5, "rate": 0.5, "label": "first", "flag": True, "inner": {"a": 3, "b": 1}, "list": [1, 2], "new": 5}
+
+
+async def test_the_fit_read_names_each_scored_account_without_changing_the_stored_answer(api, db_session):
+    admin = await make_user(db_session, role="admin")
+    head = bearer(token_for(admin, role="admin"))
+    event = await new_event(db_session, admin)
+    ids = await participants(db_session, event, 2)
+    await switch_on(db_session, fit.FIT_SLOT)
+    run = await fit.queue_fit(db_session, event, NOW)
+    out = answer(ids, {"icp_accounts": 2, "right_persona": 1, "in_crm": 0, "by_motion": {"M1": 2}}, "Go")
+    out["accounts"].append({"company_id": "not-an-id", "motion": "M2", "fit": "C"})  # an odd answer from the agent is kept as it is
+    await fit.finish_fit(db_session, run, status="succeeded", output=out, error=None, now=NOW)
+    await db_session.commit()
+    shown = (await api.get(f"{V2}/{event.id}/fit", headers=head)).json()
+    assert [a.get("name") for a in shown["accounts"]] == ["Company 0", "Company 1", None]
+    saved = (await db_session.scalars(select(EventFitRecord).where(EventFitRecord.event_id == event.id))).one()
+    assert all("name" not in a for a in saved.accounts)

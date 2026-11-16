@@ -22,6 +22,7 @@ from gtm.modules.events.accounts_schemas import (
 )
 from sqlalchemy import select
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events.accounts_models import EventFitRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
@@ -187,6 +188,25 @@ async def confirm_event_booth_meeting(event_id: uuid.UUID, slot_id: uuid.UUID, s
     await booth.confirm(session, event_id, slot_id)
 
 
+async def _named(session: DbSession, accounts: list[dict]) -> list[dict]:
+    """Each scored account with its name beside the id the agent used, so the panel can list the best ones by name. Read only: the stored answer is not changed."""
+    ids = []
+    for item in accounts:
+        try:
+            ids.append(uuid.UUID(str(item.get("company_id"))))
+        except ValueError:
+            continue
+    names = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(ids)))).tuples().all()) if ids else {}
+    out = []
+    for item in accounts:
+        try:
+            name = names.get(uuid.UUID(str(item.get("company_id"))))
+        except ValueError:
+            name = None
+        out.append({**item, "name": item.get("name") or name})
+    return out
+
+
 @router.get("/{event_id}/fit", response_model=FitSummary)
 async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> FitSummary:
     await service.event_of(session, event_id)
@@ -198,7 +218,7 @@ async def get_event_fit(event_id: uuid.UUID, session: DbSession, _actor: Current
     progress = {"running": running, "parts_done": int((last.request or {}).get("chunk") or 0) if running else 0, "parts_total": int((last.request or {}).get("chunks") or 1) if running else 0, "run_status": last.status if last else None, "run_error": last.error if last else None}
     if row is None:
         return FitSummary(event_id=event_id, scored=False, slot_ready=ready, **progress)
-    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=row.accounts, recommendation=row.recommendation, slot_ready=ready, **progress)
+    return FitSummary(event_id=event_id, scored=True, scored_at=row.scored_at, summary=row.summary, accounts=await _named(session, row.accounts or []), recommendation=row.recommendation, slot_ready=ready, **progress)
 
 
 @router.post("/{event_id}/fit/run", response_model=SlotRunStarted, status_code=status.HTTP_202_ACCEPTED)
