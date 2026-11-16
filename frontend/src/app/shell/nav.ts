@@ -162,6 +162,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "My day", icon: Sun, to: "/marketing/my-day", also: ["/marketing/tasks"] },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
+      // Content pieces (posts, newsletters, pages) waiting for a look; a separate page from the email-draft Review & send (R1).
+      { label: "Review & send", icon: ClipboardCheck, to: "/marketing/review-send" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },

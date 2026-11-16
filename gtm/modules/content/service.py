@@ -1,0 +1,130 @@
+"""Content pieces: who may do what, and the draft -> in review -> approved (or sent back) path. Nothing here sends or posts anything; people post."""
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.content.models import ContentPieceEventRecord as Event
+from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content.schemas import ContentPiece, ContentPieceDetail, ContentPieceEvent
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+EDITABLE = ("draft", "sent_back")
+
+
+def require_marketing(actor: Actor) -> None:
+    """Every content endpoint starts here: the Marketing workspace's people (and admins), never Sales or Partnerships."""
+    if not actor.can("marketing_workspace"):
+        raise Forbidden("Review and send is for the Marketing team.")
+
+
+def _ref(row: UserRecord | None) -> PersonRef | None:
+    return PersonRef(id=row.id, name=row.name) if row else None
+
+
+async def _people(session: AsyncSession, *ids: uuid.UUID | None) -> dict[uuid.UUID, UserRecord]:
+    wanted = {i for i in ids if i}
+    return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))).all()} if wanted else {}
+
+
+def may_edit(actor: Actor, piece: Piece) -> bool:
+    """The author or an admin: the draft's own people."""
+    return actor.is_admin or actor.user_id == piece.author_id
+
+
+def may_review(actor: Actor, piece: Piece) -> bool:
+    """The approver or an admin."""
+    return actor.is_admin or actor.user_id == piece.approver_id
+
+
+def _may(actor: Actor, piece: Piece) -> tuple[bool, bool, bool]:
+    """(can_edit, can_submit, can_review) for this person on this piece, as the buttons need it."""
+    editable = may_edit(actor, piece) and piece.status in EDITABLE
+    return editable, editable and piece.approver_id is not None, may_review(actor, piece) and piece.status == "in_review"
+
+
+async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> list[ContentPiece]:
+    people = await _people(session, *[i for p in pieces for i in (p.author_id, p.owner_id, p.approver_id)])
+    out = []
+    for p in pieces:
+        edit, submit, review = _may(actor, p)
+        out.append(ContentPiece(
+            id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
+            owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at,
+            created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review))  # fmt: skip
+    return out
+
+
+async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPieceDetail:
+    rows = (await session.scalars(select(Event).where(Event.piece_id == piece.id).order_by(Event.created_at, Event.id))).all()
+    people = await _people(session, *[e.by_id for e in rows])
+    events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
+    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events)
+
+
+async def get(session: AsyncSession, piece_id: uuid.UUID) -> Piece:
+    piece = await session.get(Piece, piece_id)
+    if piece is None:
+        raise NotFound("That piece doesn't exist.")
+    return piece
+
+
+def log(session: AsyncSession, piece: Piece, actor: Actor, kind: str, body: str | None = None) -> None:
+    session.add(Event(piece_id=piece.id, kind=kind, by_id=actor.user_id, body=body, created_at=utc_now_naive()))
+    piece.updated_at = utc_now_naive()
+
+
+async def check_approver(session: AsyncSession, approver_id: uuid.UUID | None) -> None:
+    if approver_id is not None and await session.get(UserRecord, approver_id) is None:
+        raise NotFound("That approver doesn't exist.")
+
+
+async def listing(session: AsyncSession, actor: Actor, scope: str, status: str | None) -> list[Piece]:
+    query = select(Piece).order_by(Piece.updated_at.desc(), Piece.id)
+    if scope == "mine":
+        query = query.where(Piece.owner_id == actor.user_id, Piece.status.in_(("draft", "in_review", "sent_back", "approved")))
+    elif scope == "approving":
+        query = query.where(Piece.approver_id == actor.user_id, Piece.status == "in_review")
+    elif scope == "authored":
+        query = query.where(Piece.author_id == actor.user_id)
+    if status:
+        query = query.where(Piece.status == status)
+    return list((await session.scalars(query.limit(500))).all())
+
+
+async def counts(session: AsyncSession, actor: Actor) -> tuple[int, int]:
+    waiting = await session.scalar(select(func.count()).select_from(Piece).where(Piece.owner_id == actor.user_id, Piece.status.in_(("in_review", "sent_back")))) or 0
+    approving = await session.scalar(select(func.count()).select_from(Piece).where(Piece.approver_id == actor.user_id, Piece.status == "in_review")) or 0
+    return waiting, approving
+
+
+def need(allowed: bool, message: str) -> None:
+    if not allowed:
+        raise Forbidden(message)
+
+
+def need_status(piece: Piece, *statuses: str) -> None:
+    if piece.status not in statuses:
+        raise Conflict(f"That can't be done while the piece is {piece.status.replace('_', ' ')}.")
+
+
+def tidy(value: str | None) -> str | None:
+    return (value or "").strip() or None
+
+
+def need_title(title: str) -> str:
+    title = title.strip()
+    if not title:
+        raise Unprocessable("A piece needs a title.")
+    return title
+
+
+def need_approver(piece: Piece) -> None:
+    if piece.approver_id is None:
+        raise Unprocessable("Pick who approves it before sending it for review.")

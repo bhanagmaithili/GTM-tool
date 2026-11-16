@@ -1,0 +1,125 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import {
+  getGetContentPieceQueryKey,
+  getListContentPiecesQueryKey,
+  getGetContentPieceCountsQueryKey,
+  useApproveContentPiece,
+  useChangeContentPiece,
+  useCommentOnContentPiece,
+  useGetContentPiece,
+  useSendBackContentPiece,
+  useSubmitContentPiece,
+} from "@/shared/api/generated/content/content";
+import type { ContentPieceDetail } from "@/shared/api/generated/model";
+import { formatDateTime } from "@/shared/lib/format";
+import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
+import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
+
+/** One piece: its draft (editable while it is a draft or sent back), the buttons its status allows you, and its comments and history. */
+export function PieceDetail({ id, onClose }: { id: string; onClose: () => void }) {
+  const piece = useGetContentPiece(id);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={piece.data?.title ?? "Piece"} description={piece.data ? `${kindLabel(piece.data.kind)}${piece.data.channel ? ` · ${piece.data.channel}` : ""}` : undefined}>
+      {piece.isLoading ? <Skeleton className="h-64" /> : piece.error || !piece.data ? <ErrorState title="Couldn't open this piece" /> : <Body piece={piece.data} />}
+    </Dialog>
+  );
+}
+
+function Body({ piece }: { piece: ContentPieceDetail }) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState(piece.body);
+  const [note, setNote] = useState("");
+  const change = useChangeContentPiece();
+  const submit = useSubmitContentPiece();
+  const approve = useApproveContentPiece();
+  const back = useSendBackContentPiece();
+  const comment = useCommentOnContentPiece();
+  const busy = [change, submit, approve, back, comment].some((m) => m.isPending);
+  const status = STATUS[piece.status] ?? { label: piece.status, color: "gray" as const };
+
+  const refresh = () => {
+    for (const key of [getGetContentPieceQueryKey(piece.id), getListContentPiecesQueryKey(), getGetContentPieceCountsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+  };
+  const run = async (action: () => Promise<unknown>, done: string, clear = false) => {
+    try {
+      await action();
+      toast.success(done);
+      if (clear) setNote("");
+      refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That didn't go through");
+    }
+  };
+  const save = () => change.mutateAsync({ pieceId: piece.id, data: { body: text } });
+  const needsNote = !note.trim();
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+        <Tag color={status.color}>{status.label}</Tag>
+        <span>Drafted by {piece.author?.name ?? "someone"}</span>
+        {piece.owner ? <span>· waiting on {piece.owner.name}</span> : null}
+        {piece.approver ? <span>· approver {piece.approver.name}</span> : null}
+      </div>
+      {piece.link ? (
+        <a className="text-sm text-brand underline" href={piece.link} target="_blank" rel="noreferrer">
+          Open the draft link
+        </a>
+      ) : null}
+      <Field label="Draft">
+        <Textarea rows={10} value={text} readOnly={!piece.can_edit} onChange={(event) => setText(event.target.value)} />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        {piece.can_edit ? (
+          <Button disabled={busy || text === piece.body} onClick={() => void run(save, "Draft saved")}>
+            Save draft
+          </Button>
+        ) : null}
+        {piece.can_submit ? (
+          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { if (text !== piece.body) await save(); await submit.mutateAsync({ pieceId: piece.id }); }, "Sent for review")}>
+            Send for review
+          </Button>
+        ) : null}
+        {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
+      </div>
+      {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" || piece.status === "approved" ? (
+        <Field label={piece.can_review ? "Your note (needed to send it back)" : "Add a comment"}>
+          <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {piece.can_review ? (
+          <>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => approve.mutateAsync({ pieceId: piece.id }), "Approved")}>
+              Approve
+            </Button>
+            <Button disabled={busy || needsNote} onClick={() => void run(() => back.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Sent back", true)}>
+              Send back
+            </Button>
+          </>
+        ) : null}
+        <Button disabled={busy || needsNote} onClick={() => void run(() => comment.mutateAsync({ pieceId: piece.id, data: { body: note.trim() } }), "Comment added", true)}>
+          Comment
+        </Button>
+      </div>
+      {piece.status === "approved" ? <p className="text-sm text-fg-muted">Approved. Post it by hand; the CRM posts nothing.</p> : null}
+      <section aria-label="History">
+        <h3 className="mb-2 text-sm font-medium">History</h3>
+        <ol className="flex flex-col gap-2">
+          {piece.events
+            .slice()
+            .reverse()
+            .map((event) => (
+              <li key={event.id} className="text-sm">
+                <span className="font-medium">{event.by?.name ?? "Someone"}</span> {EVENT_TEXT[event.kind] ?? event.kind}
+                <span className="text-fg-muted"> · {formatDateTime(event.created_at)}</span>
+                {event.body ? <p className="mt-0.5 whitespace-pre-wrap text-fg-muted">{event.body}</p> : null}
+              </li>
+            ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
