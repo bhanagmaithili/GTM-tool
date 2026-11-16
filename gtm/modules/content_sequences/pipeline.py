@@ -21,14 +21,18 @@ PARTS = ("brief", "draft", "check", "package")
 WRAPPERS = ("data", "output", "result", "text", "answer")
 
 
+SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")  # M1 Enterprise, M2 Mid-market/SMB, M3 SI Partner Suite, M4 Outcome-priced support, M5 Agent Studio via SIs
+PERSONA = "VP or Head of Professional Services / Implementation (default)"
+PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio's default for the partner motions M3 and M5
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
 
 
-async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None) -> dict[str, Any]:
+async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None) -> dict[str, Any]:
     """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in.
 
-    The brief agent's eight required inputs are always present, inside ``request`` and at the top level: an empty string where the CRM has no value (never left out). ``motion`` is the Marketing
-    program, ``persona`` has no source in the CRM yet, and ``tier`` is the account's ABM tier when the account has one."""
+    The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else
+    "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
+    partner default for M3 and M5). ``tier`` is the account's ABM tier, else "unknown". ``source_library`` is always empty today: the CRM has no source library to send yet."""
     accounts: list[dict[str, Any]] = []
     facts: list[dict[str, Any]] = []
     permissions: list[dict[str, Any]] = []
@@ -41,7 +45,11 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         facts = [f.model_dump(mode="json") for f in await fact_rules.for_studio(session, piece.account_id, True)]
         found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
         permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
-    brief = {"request_id": request_id, "channel": channel or "", "motion": program or "", "persona": "", "tier": tier, "due_hint": due_hint, "requested_by": requested_by, "notes": notes or ""}
+    motion = (sales_motion or "").strip().upper()
+    motion = motion if motion in SALES_MOTIONS else "unknown"
+    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", (notes or "").strip()) if part)
+    brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
+             "due_hint": due_hint, "requested_by": requested_by, "notes": said}
     return {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,

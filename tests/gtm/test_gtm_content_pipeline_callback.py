@@ -53,7 +53,8 @@ async def test_every_call_carries_crm_run_id_and_the_brief_agents_eight_inputs(a
     for key in pipeline.BRIEF_KEYS:
         assert key in sent and key in sent["request"], key
         assert isinstance(sent[key], str), f"{key} is sent as text, empty when the CRM has no value"
-    assert (sent["channel"], sent["due_hint"], sent["notes"]) == ("LinkedIn company page", "2026-11-17", "use the Encore story") and sent["requested_by"] and sent["persona"] == ""
+    assert (sent["channel"], sent["due_hint"]) == ("LinkedIn company page", "2026-11-17") and sent["requested_by"] and sent["notes"].endswith("use the Encore story")
+    assert (sent["motion"], sent["persona"], sent["tier"]) == ("unknown", pipeline.PERSONA, "unknown")
     for key in ("request", "format", "cluster", "accounts", "event", "source_library", "approved_facts", "client_permissions", "registry_overlap", "brief_rework"):
         assert key in sent, key
     studio.request = {**studio.request, "stage": "package"}  # the second call is built the same way
@@ -93,3 +94,36 @@ async def test_a_callback_without_a_known_run_is_refused_in_words_and_the_endpoi
     headers = {"Authorization": f"Bearer {made.token}"}
     assert (await v1_api.post("/api/v1/studio/results", json={"workflow": "marketing.content.pipeline", "output": "{}"}, headers=headers)).status_code == 422
     assert (await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(uuid.uuid4()), "output": "{}"}, headers=headers)).status_code == 404
+
+
+async def test_motion_persona_and_tier_say_unknown_or_the_default_never_empty_and_the_program_goes_in_notes(db_session):
+    base = {"asset_type": "article", "channel": "web", "theme": None, "request_id": "r-1", "due_hint": "2026-11-17", "requested_by": "Harika"}
+    plain = await pipeline.payload(db_session, None, program="B Be there", notes="use the Encore story", **base)
+    assert (plain["motion"], plain["persona"], plain["tier"]) == ("unknown", pipeline.PERSONA, "unknown")
+    assert plain["notes"] == "Marketing program: B Be there. use the Encore story" and "B Be there" not in plain["motion"]
+    for motion, persona in (("M1", pipeline.PERSONA), ("m2", pipeline.PERSONA), ("M3", pipeline.PARTNER_PERSONA), ("M5", pipeline.PARTNER_PERSONA), ("M4", pipeline.PERSONA)):
+        got = await pipeline.payload(db_session, None, program=None, notes=None, sales_motion=motion, **base)
+        assert (got["motion"], got["persona"]) == (motion.upper(), persona) and got["notes"] == ""
+    assert (await pipeline.payload(db_session, None, program=None, notes=None, sales_motion="marketing-b", **base))["motion"] == "unknown"  # not a sales motion
+    assert (await pipeline.payload(db_session, None, program=None, notes=None, persona="COO", **base))["persona"] == "COO"
+    for key in pipeline.BRIEF_KEYS:
+        assert isinstance(plain[key], str) and plain["request"][key] == plain[key], key
+    for key in ("motion", "persona", "tier", "notes"):
+        assert plain[key], f"{key} is never empty when the CRM has a program"
+
+
+async def test_an_account_linked_piece_sends_its_approved_facts_and_the_source_library_is_empty_today(api, db_session):
+    from tests.gtm.test_gtm_client_facts import _customer, _fact, _marketer
+
+    sid, mine, theirs, run, studio = await _queued(api, db_session)
+    author, headers = await _marketer(db_session)
+    _, approver = await _marketer(db_session)
+    company = await _customer(db_session)
+    fact = (await api.post("/api/v2/client-facts", headers=headers, json=_fact(company))).json()
+    assert (await api.post(f"/api/v2/client-facts/{fact['id']}/approve", headers=approver)).status_code == 200
+    await api.post("/api/v2/client-facts", headers=headers, json=_fact(company, claim="Draft only", value="$1M"))  # a draft is never sent
+    piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
+    await api.patch(f"/api/v2/content-pieces/{piece['id']}", headers=mine, json={"account_id": str(company)})
+    sent = await agent.build(db_session, studio, datetime(2026, 11, 18))
+    assert [f["claim"] for f in sent["approved_facts"]] == ["Cut onboarding from 14 to 6 weeks"] and sent["approved_facts"][0]["confirmed"] is True
+    assert sent["accounts"][0]["id"] == str(company) and sent["source_library"] == []  # no source library exists in the CRM yet: always empty
