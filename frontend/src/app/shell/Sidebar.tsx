@@ -178,7 +178,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </div>
 
       <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
-        {navFor((capability) => meCan(me, capability), workspace, me?.role).map((group, index) => (
+        {navFor((capability) => meCan(me, capability), workspace).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">

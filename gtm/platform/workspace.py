@@ -114,10 +114,6 @@ SALES_DATA_PREFIXES = (
     "/calls", "/calling", "/inbox", "/outreach", "/linkedin-send", "/linkedin-history", "/sourcing", "/sourcing-sources",
     "/prospecting", "/enrichment", "/email-check", "/meetings", "/campaign-timeline",
 )
-# What a marketing role may not change from ANY workspace: Sales data, except sequences, which Events has the marketing team start for an event's accounts (manage_event_accounts).
-MARKETING_ROLE_NO_WRITE = tuple(prefix for prefix in SALES_DATA_PREFIXES if prefix != "/sequences")
-# Sales-only tools a marketing person has no reason to read either (Rakesh's decision 2: they read accounts, prospects and pipelines).
-MARKETING_NO_READ = ("/sales-review", "/watchtower", "/ownership-health", "/sourcing", "/sourcing-sources", "/reports", "/mailboxes", "/plan")
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -277,19 +273,6 @@ def _new_rows_join_this_workspace(session: Session, _context: Any, _instances: A
             row.workspace = current(session)  # type: ignore[attr-defined]
 
 
-def _claims(request: Request) -> dict[str, Any]:
-    from gtm.platform.config import get_settings
-
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() != "bearer" or not token.strip():
-        return {}
-    settings = get_settings()
-    try:
-        return dict(jwt.decode(token.strip(), settings.jwt_secret, algorithms=[settings.jwt_algorithm]))
-    except (jwt.PyJWTError, ValueError, TypeError):
-        return {}
-
-
 def _subject(request: Request) -> uuid.UUID | None:
     from gtm.platform.config import get_settings
 
@@ -328,15 +311,10 @@ def install(app: FastAPI) -> None:
             user_id = _subject(request)
             if user_id is None or not await may_work_in(request.app, user_id, wanted):
                 return problem_response(403, "Not allowed", f"{LABELS[wanted]} is only open to its team.")
-        # The marketing team only looks at Sales' data, in whichever workspace the page is in: the role decides, not the header.
-        marketer = wanted == MARKETING or _claims(request).get("role") in MARKETING_ROLES
-        if marketer:
+        if wanted == MARKETING and request.method not in _READS:
             path = request.url.path.removeprefix(request.scope.get("root_path", ""))
-            under = lambda prefixes: any(path.startswith(f"/api/v{n}{prefix}") for n in (1, 2) for prefix in prefixes)  # noqa: E731
-            if request.method not in _READS and under(SALES_DATA_PREFIXES if wanted == MARKETING else MARKETING_ROLE_NO_WRITE):
+            if any(path.startswith(f"/api/v{n}{prefix}") for n in (1, 2) for prefix in SALES_DATA_PREFIXES):
                 return problem_response(403, "Not allowed", "Marketing can look at Sales and Partnerships but not change them.")
-            if _claims(request).get("role") in MARKETING_ROLES and under(MARKETING_NO_READ):
-                return problem_response(403, "Not allowed", "That page is for the sales team.")
         token = _current.set(wanted)
         try:
             return await call_next(request)

@@ -1,8 +1,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Menu as MenuIcon, MessageSquarePlus, Search } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { isMarketingRole, marketingRedirect } from "./marketingFence";
-import { Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 
 import { PageLoading } from "@/app/BootScreen";
 import { useFeatureUse } from "@/shared/lib/featureUse";
@@ -62,8 +61,6 @@ export default function AppShell() {
   // Per-workspace accent tokens in theme.css key off this; Sales sets none.
   const workspace = useWorkingIn(asWorkspace(me?.home_workspace));
   useFeatureUse(pathname);
-  // A marketing person is sent from a Sales page that isn't theirs to its Marketing version, or to Marketing.
-  const fence = me && isMarketingRole(me.role) ? marketingRedirect(pathname) : null;
   usePresenceHeartbeat();
 
   useEffect(() => {
@@ -124,7 +121,7 @@ export default function AppShell() {
             <TrainingBanner />
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
               <Suspense fallback={<PageLoading />}>
-                {fence ? <Navigate to={fence} replace /> : <Outlet />}
+                <Outlet />
               </Suspense>
             </div>
           </main>
