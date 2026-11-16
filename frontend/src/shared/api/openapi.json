@@ -17063,6 +17063,17 @@
       },
       "ContentPiece": {
         "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The customer it is about."
+          },
           "approved_at": {
             "anyOf": [
               {
@@ -17148,458 +17159,12 @@
             "title": "Created At",
             "type": "string"
           },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "post",
-              "newsletter",
-              "page",
-              "article",
-              "case_study",
-              "ad_copy",
-              "budget_move",
-              "video",
-              "webinar",
-              "share_kit",
-              "pitch",
-              "message",
-              "listing",
-              "site_fix",
-              "account_page",
-              "email_template",
-              "review_ask",
-              "advocacy_ask",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "link": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Link"
-          },
-          "owner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who it is waiting on now."
-          },
-          "posted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posted At"
-          },
-          "posted_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Posted Url"
-          },
-          "program": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Program"
-          },
-          "status": {
-            "enum": [
-              "draft",
-              "in_review",
-              "sent_back",
-              "approved",
-              "posted"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "title",
-          "channel",
-          "program",
-          "body",
-          "link",
-          "status",
-          "author",
-          "owner",
-          "approver",
-          "approved_at",
-          "posted_url",
-          "posted_at",
-          "asset_id",
-          "created_at",
-          "updated_at",
-          "can_edit",
-          "can_submit",
-          "can_review",
-          "can_post"
-        ],
-        "title": "ContentPiece",
-        "type": "object"
-      },
-      "ContentPieceChange": {
-        "description": "Only the fields sent change. Sending null (or an empty text) clears channel, program, link and approver.",
-        "properties": {
-          "approver_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approver Id"
-          },
-          "body": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Body"
-          },
-          "channel": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channel"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "post",
-                  "newsletter",
-                  "page",
-                  "article",
-                  "case_study",
-                  "ad_copy",
-                  "budget_move",
-                  "video",
-                  "webinar",
-                  "share_kit",
-                  "pitch",
-                  "message",
-                  "listing",
-                  "site_fix",
-                  "account_page",
-                  "email_template",
-                  "review_ask",
-                  "advocacy_ask",
-                  "other"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "link": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Link"
-          },
-          "program": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Program"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 300,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "title": "ContentPieceChange",
-        "type": "object"
-      },
-      "ContentPieceCounts": {
-        "properties": {
-          "approving": {
-            "title": "Approving",
-            "type": "integer"
-          },
-          "waiting_on_me": {
-            "title": "Waiting On Me",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "waiting_on_me",
-          "approving"
-        ],
-        "title": "ContentPieceCounts",
-        "type": "object"
-      },
-      "ContentPieceCreate": {
-        "properties": {
-          "approver_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Who approves it; needed before it can be sent for review.",
-            "title": "Approver Id"
-          },
-          "body": {
-            "default": "",
-            "description": "The draft text.",
-            "maxLength": 20000,
-            "title": "Body",
-            "type": "string"
-          },
-          "channel": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channel"
-          },
-          "kind": {
-            "default": "post",
-            "enum": [
-              "post",
-              "newsletter",
-              "page",
-              "article",
-              "case_study",
-              "ad_copy",
-              "budget_move",
-              "video",
-              "webinar",
-              "share_kit",
-              "pitch",
-              "message",
-              "listing",
-              "site_fix",
-              "account_page",
-              "email_template",
-              "review_ask",
-              "advocacy_ask",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "link": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the draft lives, if it is not pasted here.",
-            "title": "Link"
-          },
-          "program": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Program"
-          },
-          "title": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "title": "ContentPieceCreate",
-        "type": "object"
-      },
-      "ContentPieceDetail": {
-        "properties": {
-          "approved_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approved At"
-          },
-          "approver": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "asset_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The marketing asset the posted URL was written to.",
-            "title": "Asset Id"
-          },
-          "author": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "can_edit": {
-            "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "can_post": {
-            "description": "You may mark it as posted (its author or an admin, once it is approved).",
-            "title": "Can Post",
-            "type": "boolean"
-          },
-          "can_review": {
-            "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
-            "title": "Can Review",
-            "type": "boolean"
-          },
-          "can_submit": {
-            "description": "You may send it for review.",
-            "title": "Can Submit",
-            "type": "boolean"
-          },
-          "channel": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channel"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "events": {
+          "facts": {
+            "description": "The facts it uses, with what each is today.",
             "items": {
-              "$ref": "#/components/schemas/ContentPieceEvent"
+              "$ref": "#/components/schemas/LinkedFact"
             },
-            "title": "Events",
+            "title": "Facts",
             "type": "array"
           },
           "id": {
@@ -17725,6 +17290,534 @@
           "posted_url",
           "posted_at",
           "asset_id",
+          "account",
+          "facts",
+          "created_at",
+          "updated_at",
+          "can_edit",
+          "can_submit",
+          "can_review",
+          "can_post"
+        ],
+        "title": "ContentPiece",
+        "type": "object"
+      },
+      "ContentPieceChange": {
+        "description": "Only the fields sent change. Sending null (or an empty text) clears channel, program, link and approver.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "fact_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Ids"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "post",
+                  "newsletter",
+                  "page",
+                  "article",
+                  "case_study",
+                  "ad_copy",
+                  "budget_move",
+                  "video",
+                  "webinar",
+                  "share_kit",
+                  "pitch",
+                  "message",
+                  "listing",
+                  "site_fix",
+                  "account_page",
+                  "email_template",
+                  "review_ask",
+                  "advocacy_ask",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ContentPieceChange",
+        "type": "object"
+      },
+      "ContentPieceCounts": {
+        "properties": {
+          "approving": {
+            "title": "Approving",
+            "type": "integer"
+          },
+          "waiting_on_me": {
+            "title": "Waiting On Me",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting_on_me",
+          "approving"
+        ],
+        "title": "ContentPieceCounts",
+        "type": "object"
+      },
+      "ContentPieceCreate": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off.",
+            "title": "Account Id"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who approves it; needed before it can be sent for review.",
+            "title": "Approver Id"
+          },
+          "body": {
+            "default": "",
+            "description": "The draft text.",
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "fact_ids": {
+            "description": "Approved facts about that customer it uses; each must be approved and unexpired when it is approved.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "kind": {
+            "default": "post",
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the draft lives, if it is not pasted here.",
+            "title": "Link"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ContentPieceCreate",
+        "type": "object"
+      },
+      "ContentPieceDetail": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The customer it is about."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing asset the posted URL was written to.",
+            "title": "Asset Id"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_edit": {
+            "description": "You may change the draft (its author or an admin, while it is a draft or sent back).",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_post": {
+            "description": "You may mark it as posted (its author or an admin, once it is approved).",
+            "title": "Can Post",
+            "type": "boolean"
+          },
+          "can_review": {
+            "description": "You may approve it or send it back (its approver or an admin, while it is in review).",
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "description": "You may send it for review.",
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ContentPieceEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "facts": {
+            "description": "The facts it uses, with what each is today.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post",
+              "newsletter",
+              "page",
+              "article",
+              "case_study",
+              "ad_copy",
+              "budget_move",
+              "video",
+              "webinar",
+              "share_kit",
+              "pitch",
+              "message",
+              "listing",
+              "site_fix",
+              "account_page",
+              "email_template",
+              "review_ask",
+              "advocacy_ask",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it is waiting on now."
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "posted_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Url"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "sent_back",
+              "approved",
+              "posted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "channel",
+          "program",
+          "body",
+          "link",
+          "status",
+          "author",
+          "owner",
+          "approver",
+          "approved_at",
+          "posted_url",
+          "posted_at",
+          "asset_id",
+          "account",
+          "facts",
           "created_at",
           "updated_at",
           "can_edit",
@@ -42759,6 +42852,68 @@
           "category"
         ],
         "title": "LinkInfo",
+        "type": "object"
+      },
+      "LinkedAccount": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "LinkedAccount",
+        "type": "object"
+      },
+      "LinkedFact": {
+        "properties": {
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "What the fact is today; only an approved one can go into approved content.",
+            "enum": [
+              "draft",
+              "approved",
+              "retired",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "claim",
+          "value",
+          "status"
+        ],
+        "title": "LinkedFact",
         "type": "object"
       },
       "LinkedInAddress": {

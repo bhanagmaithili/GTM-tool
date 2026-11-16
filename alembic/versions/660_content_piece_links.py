@@ -1,7 +1,7 @@
 """Content pieces: the customer a piece is about and the approved facts it uses.
 
 Revision ID: 660
-Revises: 625
+Revises: 659
 Create Date: 2026-11-16
 
 content_pieces gets account_id (a read-only link to a customer account) and fact_ids (a JSON list of client_facts ids). Nothing is backfilled; existing pieces have neither.
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "660"
-down_revision = "625"
+down_revision = "659"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: the weekly Tier 1 coverage report (G-20, 16 Nov 2026).
 
-Revision ID: 618
-Revises: 617
+Revision ID: 659
+Revises: 658
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "618"
-down_revision = "617"
+revision = "659"
+down_revision = "658"
 branch_labels = None
 depends_on = None
 
