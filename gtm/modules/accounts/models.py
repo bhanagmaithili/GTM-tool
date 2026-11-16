@@ -101,6 +101,11 @@ class AccountRecord(Base):
     motion: Mapped[str | None] = mapped_column(String(8))
     motion_set_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     motion_set_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The ABM tier (G-04): tier_1, tier_2 or tier_3; None means not on the hunt list. Set by marketing (marketing_abm), read-only elsewhere.
+    abm_tier: Mapped[str | None] = mapped_column(String(8))
+    abm_approved_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    abm_approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    abm_excluded_reason: Mapped[str | None] = mapped_column(Text)
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)

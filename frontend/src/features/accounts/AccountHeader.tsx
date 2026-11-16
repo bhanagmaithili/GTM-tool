@@ -100,6 +100,13 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
               </Tag>
             ) : null}
             <MotionTag account={account} options={options} canChange={canChangeMotion(me, account)} />
+            {account.abm_tier === "tier_1" ? (
+              <Tooltip content="On the ABM hunt list. Marketing sets this; it is read only here.">
+                <span>
+                  <Tag color="purple">Tier 1 hunt list</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
             {account.is_customer && account.account_status !== "customer" ? (
               <Tooltip content="A deal here is at Closed Won. Nothing starts prospecting or a campaign here on its own.">
                 <span>

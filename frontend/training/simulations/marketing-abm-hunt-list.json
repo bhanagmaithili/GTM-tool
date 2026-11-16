@@ -1,0 +1,43 @@
+{
+  "id": "marketing-abm-hunt-list",
+  "title": "The Tier 1 hunt list",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Add accounts to Tier 1 with a reason, see who is approved and who is left out, and export the list for LinkedIn.",
+  "learned": [
+    "Add an account to Tier 1",
+    "Greyed accounts and approval",
+    "Export for LinkedIn"
+  ],
+  "routes": [
+    "/marketing"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.39-abmtier",
+  "version": "v5.39-abmtier",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The ABM hunt list card on the Marketing home holds the Tier 1 accounts. Choose Add to Tier 1, pick the account and say why. It appears in the list, the change is logged, and four setup tasks land on your Tasks.",
+      "action": "next",
+      "route": "/marketing"
+    },
+    {
+      "id": "s2",
+      "text": "Accounts that are customers, have an open deal or are marked Not a fit show greyed with the reason; you can leave one out yourself. Admins and the marketing head approve each entry, and the stamp shows who and when. Change log shows every change.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Export for LinkedIn downloads the Tier 1 accounts that are not left out as a company list. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
