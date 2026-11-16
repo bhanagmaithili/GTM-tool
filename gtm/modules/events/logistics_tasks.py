@@ -52,14 +52,14 @@ async def _one(session: AsyncSession, event: EventRecord, now: datetime, kind: s
     if owner_id is None or due is None:
         return 0  # nobody to give it to, or no date to put it under: no task
     key = task_key(kind, row_id)
-    due_at = datetime.combine(due, datetime.min.time())
+    due_at = await checklist.due_at_for(session, owner_id, due)
     existing = (await session.execute(select(task_table.c.id, task_table.c.due_at, task_table.c.assigned_to_id, task_table.c.title).where(task_table.c.system_key == key, task_table.c.status == "open").limit(1))).first()
     title = f"{event.name}: {name}"[:500]
     if existing:
         if (existing.due_at, existing.assigned_to_id, existing.title) != (due_at, owner_id, title):
             await session.execute(update(task_table).where(task_table.c.id == existing.id).values(due_at=due_at, assigned_to_id=owner_id, title=title, updated_at=now))
         return 0
-    if await checklist.ticked_and_unchanged(session, key, due_at, owner_id):
+    if await checklist.ticked_and_unchanged(session, key, due_at, owner_id, due):
         return 0  # a person ticked it and nothing about the item changed
     await session.execute(task_table.insert().values(
         id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=title, description=None, status="open", priority="medium", source=checklist.TASK_SOURCE,

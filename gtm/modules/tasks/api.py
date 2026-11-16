@@ -36,7 +36,7 @@ async def list_record_tasks(
     closed: int = Query(20, ge=0, le=100, description="How many closed tasks to include, newest first."),
 ) -> list[TaskItem]:
     """A record's open tasks by due date, then its latest closed ones."""
-    base = repo.base_query().where(repo.listed(), tasks.c.entity_type == entity_type, tasks.c.entity_id == entity_id)
+    base = repo.base_query().where(repo.listed(any_workspace=entity_type == "event"), tasks.c.entity_type == entity_type, tasks.c.entity_id == entity_id)
     open_rows = (await session.execute(base.where(tasks.c.status == OPEN).order_by(*repo.open_order()))).all()
     closed_rows = (
         await session.execute(base.where(tasks.c.status.in_(DONE)).order_by(tasks.c.completed_at.desc().nullslast(), tasks.c.updated_at.desc()).limit(closed))

@@ -68,7 +68,7 @@ async def make(session: AsyncSession, event: EventRecord, invites: list[Invite],
             id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=title_of(event, i.account_name), source=checklist.TASK_SOURCE, status="open", priority="medium",
             description=f"{i.account_name} has an open deal, so they are not put in the event sequence. Invite them to {event.name} yourself.",
             recommended_action=None, action_payload={"event_id": str(event.id), "account_id": str(i.account_id), "invite": True}, system_key=task_key(event.id, i.account_id),
-            due_at=datetime.combine(event.date_start, datetime.min.time()) if event.date_start else now, assigned_to_id=i.owner_id, created_at=now, updated_at=now,
+            due_at=await checklist.due_at_for(session, i.owner_id, event.date_start) if event.date_start else now, assigned_to_id=i.owner_id, created_at=now, updated_at=now,
             workspace=await checklist.task_workspace(session, i.owner_id, event.workspace),
         ))  # fmt: skip
         made.append(i)

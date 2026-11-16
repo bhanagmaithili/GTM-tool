@@ -36,7 +36,7 @@ async def test_add_makes_a_task_only_when_on_and_dated(db_session):
     await switch(db_session, owner, True)
     dated = await add(db_session, event, owner, due=date(2026, 11, 20))
     undated = await add(db_session, event, owner)
-    assert [(t.status, t.due_at, t.assigned_to_id) for t in await tasks_for(db_session, dated)] == [("open", datetime(2026, 11, 20), owner)]
+    assert [(t.status, t.due_at, t.assigned_to_id) for t in await tasks_for(db_session, dated)] == [("open", datetime(2026, 11, 20, 18, 29, 59), owner)]  # the END of the day in India (23:59:59 IST), as UTC
     assert await tasks_for(db_session, undated) == []  # no due date, no task
     assert len(await tasks_for(db_session, off)) == 1  # the first sync after the switch also picks up the older dated item
     assert await checklist.sync_tasks(db_session, event, NOW) == 0  # idempotent: one open task each
