@@ -50,10 +50,11 @@ async def test_the_source_library_has_the_facts_and_only_the_permissions_in_forc
     await db_session.commit()
     piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Pillar 1", notes=None)
-    kinds = [(e["kind"], e["id"]) for e in got["source_library"]]
-    assert kinds == [("approved_fact", fact), ("client_permission", ok)]
-    assert got["source_library"][0]["text"] == "Encore went live in 4 weeks (4 weeks)" and "Quote them on onboarding" in got["source_library"][1]["text"]
-    assert {(p["client"], p["status"]) for p in got["client_permissions"]} == {("Encore Co", "granted"), ("Encore Co", "requested"), ("Encore Co", "expired")}  # all stay under client_permissions, with their status
+    kinds = [(e["type"], e["source_id"]) for e in got["source_library"]]
+    assert kinds == [("approved_fact", f"fact:{fact}"), ("client_permission", f"permission:{ok}")]
+    assert got["source_library"][0]["summary"] == "Encore went live in 4 weeks (4 weeks)" and "Quote them on onboarding" in got["source_library"][1]["summary"]
+    # one entry per client, only what is in force: the quote is allowed; the requested logo and the expired reference are not
+    assert got["client_permissions"] == [{"client": "Encore Co", "name_ok": False, "quote_ok": True, "numbers_ok": False, "logo_ok": False, "notes": "Quote them on onboarding"}]
 
 
 async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_the_permissions(api, db_session):
@@ -66,8 +67,9 @@ async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_th
     piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Keka story", notes=None)
     assert "keka" not in json.dumps(got).lower()
-    assert [e["kind"] for e in got["source_library"]] == ["approved_fact", "client_permission"]
-    assert STANDS in got["source_library"][1]["text"] and got["client_permissions"][0]["client"] == STANDS and got["accounts"][0]["name"] == STANDS
+    assert [e["type"] for e in got["source_library"]] == ["approved_fact", "client_permission"]
+    assert STANDS in got["source_library"][1]["summary"] and got["client_permissions"][0]["client"] == STANDS and got["accounts"][0]["name"] == STANDS
+    assert got["client_permissions"][0]["name_ok"] is False  # an anonymised client's name is never allowed
 
 
 async def test_the_tier_is_the_accounts_else_the_one_customer_the_facts_name_else_unknown(api, db_session):

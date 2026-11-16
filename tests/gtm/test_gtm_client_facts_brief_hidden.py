@@ -49,7 +49,7 @@ async def test_a_theme_naming_an_anonymised_customer_never_reaches_studio_in_the
     await api.post(f"{BASE}/runs/{run['id']}/draft", headers=owner)
     draft = (await db_session.scalars(select(StudioRunRecord))).one()
     sent = await agent.build(db_session, draft, datetime(2026, 11, 19))
-    assert "keka" not in json.dumps(sent).lower() and [f["named"] for f in sent["approved_facts"]] == [False]
+    assert "keka" not in json.dumps(sent).lower() and len(sent["approved_facts"]) == 1
     assert sent["request"]["theme"] == "Why a customer switched" and sent["theme"] == "Why a customer switched"
     slot = await db_session.get(StudioJobSlotRecord, agent.SLOTS["pipeline"])
     package = agent._queue(db_session, await db_session.get(ContentRunRecord, uuid.UUID(run["id"])), agent="pipeline", stage="package", now=datetime(2026, 11, 19), extra={"piece_id": draft.request["piece_id"]}, slot=slot)  # type: ignore[arg-type]

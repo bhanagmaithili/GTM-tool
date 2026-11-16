@@ -77,7 +77,7 @@ async def test_a_run_with_no_account_sends_facts_in_the_payload_and_writes_the_n
     await api.post(f"{BASE}/runs/{run['id']}/draft", headers=owner)
     studio = (await db_session.scalars(select(StudioRunRecord))).one()
     sent = await agent.build(db_session, studio, datetime(2026, 11, 18))
-    assert [f["claim"] for f in sent["approved_facts"]] == ["Abrigo went live in 6 weeks"] and sent["approved_facts_truncated"] is False
+    assert [f["text"].split(" (")[0] for f in sent["approved_facts"]] == ["Abrigo went live in 6 weeks"] and sent["approved_facts_truncated"] is False
     assert sent["approved_facts_note"] == brief.NO_MATCH
     row = await db_session.get(ContentRunRecord, uuid.UUID(run["id"]))
     assert "No customer matched: all approved facts sent." in row.agent_message

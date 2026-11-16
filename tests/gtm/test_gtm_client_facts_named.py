@@ -73,7 +73,7 @@ async def test_the_brief_agent_payload_carries_an_anonymised_fact_without_the_cu
     assert made.status_code == 201, made.text
     piece = await db_session.get(Piece, made.json()["id"])
     got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Pillar 1", notes=None)
-    assert [f["claim"] for f in got["approved_facts"]] == ["A mid-size HRTech cut setup from 10 to 4 weeks"]
+    assert [f["text"].split(" (")[0] for f in got["approved_facts"]] == ["A mid-size HRTech cut setup from 10 to 4 weeks"]
     assert "keka" not in json.dumps(got["approved_facts"]).lower()
 
 

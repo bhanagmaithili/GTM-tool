@@ -112,7 +112,7 @@ async def test_motion_persona_and_tier_say_unknown_or_the_default_never_empty_an
         assert plain[key], f"{key} is never empty when the CRM has a program"
 
 
-async def test_an_account_linked_piece_sends_its_approved_facts_and_the_source_library_is_empty_today(api, db_session):
+async def test_an_account_linked_piece_sends_its_approved_facts_and_the_source_library_lists_them(api, db_session):
     from tests.gtm.test_gtm_client_facts import _customer, _fact, _marketer
 
     sid, mine, theirs, run, studio = await _queued(api, db_session)
@@ -125,5 +125,5 @@ async def test_an_account_linked_piece_sends_its_approved_facts_and_the_source_l
     piece = (await api.get(f"/api/v2/content-pieces/{run['piece_id']}", headers=theirs)).json()
     await api.patch(f"/api/v2/content-pieces/{piece['id']}", headers=mine, json={"account_id": str(company)})
     sent = await agent.build(db_session, studio, datetime(2026, 11, 18))
-    assert [f["claim"] for f in sent["approved_facts"]] == ["Cut onboarding from 14 to 6 weeks"] and sent["approved_facts"][0]["confirmed"] is True
-    assert sent["accounts"][0]["id"] == str(company) and sent["source_library"] == []  # no source library exists in the CRM yet: always empty
+    assert [f["text"].split(" (")[0] for f in sent["approved_facts"]] == ["Cut onboarding from 14 to 6 weeks"] and set(sent["approved_facts"][0]) == {"fact_id", "text", "source_id"}
+    assert sent["accounts"][0]["id"] == str(company) and [e["source_id"] for e in sent["source_library"]] == [sent["approved_facts"][0]["source_id"]]  # the approved fact is the only entry (no permission in force)

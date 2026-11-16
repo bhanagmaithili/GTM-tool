@@ -11,12 +11,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.advocacy import permissions as permission_rules
 from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts import brief as brief_facts
 from gtm.modules.client_facts import service as fact_rules
 from gtm.modules.content.models import ContentPieceRecord as Piece
+from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
 
 PARTS = ("brief", "draft", "check", "package")
@@ -26,7 +26,6 @@ WRAPPERS = ("data", "output", "result", "text", "answer")
 SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")  # M1 Enterprise, M2 Mid-market/SMB, M3 SI Partner Suite, M4 Outcome-priced support, M5 Agent Studio via SIs
 PERSONA = "VP or Head of Professional Services / Implementation (default)"
 PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio's default for the partner motions M3 and M5
-CAP = 40  # at most this many permissions go into the source library
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
 
 
@@ -55,7 +54,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
     partner default for M3 and M5). ``tier`` is the ABM tier of the piece's account, else of the one customer the facts are about, else "unknown". ``source_library`` carries the approved facts sent
-    and the client permissions in force (granted, not expired) for the customers they are about, each as {id, kind, title, url, text}; the same facts and permissions also stay under ``approved_facts`` and ``client_permissions``."""
+    and the client permissions in force (granted, not expired) for the customers they are about. The three lists have exactly Studio's shapes (see ``studio_shapes``): approved_facts [{fact_id, text, source_id}], client_permissions [{client, name_ok, quote_ok, numbers_ok, logo_ok, notes}], source_library [{source_id, title, type, summary, url}]."""
     accounts: list[dict[str, Any]] = []
     own = piece.account_id if piece is not None else None
     chosen = await brief_facts.for_brief(session, own, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
@@ -69,12 +68,9 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     tier = str(await session.scalar(select(tier_column).where(companies.c.id == on_tier)) or "") if on_tier is not None and tier_column is not None else ""
     found = (await session.scalars(select(Permission).where(Permission.account_id.in_(list(named))).order_by(Permission.updated_at.desc()))).all() if named else []
     label = lambda account_id: next((names[v.lower()] for v in anonymise.names_for(named[account_id]) if v.lower() in names), named[account_id])  # noqa: E731  (what the customer is called in anything sent)
-    permissions = [{"client": label(p.account_id), "kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
-    facts = [f.model_dump(mode="json") for f in chosen.facts]
-    library = [{"id": f["id"], "kind": "approved_fact", "title": f"{f['customer']}: {f['kind']}", "url": f["source_url"], "text": f["claim"] + (f" ({f['value']})" if f["value"] else "")} for f in facts]
-    library += [{"id": str(p.id), "kind": "client_permission", "title": f"{label(p.account_id)}: {p.kind}", "url": None,
-                 "text": f"{label(p.account_id)} has agreed to the use of a {p.kind.replace('_', ' ')}" + (f": {p.scope}" if p.scope else "") + (f" (until {p.expires_on.isoformat()})" if p.expires_on else " (no end date)")}
-                for p in found if permission_rules.effective(p) == "granted"][:CAP]  # only a permission in force: granted and not expired
+    permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id])  # exactly Studio's shape; a client with nothing in force is not listed
+    facts = shapes.approved_facts(chosen.facts)
+    library = shapes.source_library(chosen.facts, found, label)
     motion = (sales_motion or "").strip().upper()
     typed = (motion_text or "").strip()
     motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
