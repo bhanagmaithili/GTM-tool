@@ -1,4 +1,4 @@
-"""Load the marketing plan (docs/marketing_plan/plan.json: 5 motions, 52 channels) into the plan tables.
+"""Load the marketing plan (gtm/modules/marketing_plan/plan.json: 5 motions, 52 channels) into the plan tables.
 
 The plan is data an admin loads, never code: this reads the file, maps named people to users and everything else to notes, and shows what it
 would do unless told to apply. It is idempotent (a motion is found by its key, a channel by its import key) and never touches a verdict, a
@@ -19,7 +19,7 @@ from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.modules.marketing_plan.vocabulary import STATE_LABELS, WORKS_IN
 from gtm.platform.identity import UserRecord
 
-PLAN_FILE = Path(__file__).resolve().parents[3] / "docs" / "marketing_plan" / "plan.json"
+PLAN_FILE = Path(__file__).resolve().parent / "plan.json"  # inside the package, so it ships in the image
 _WORKS = [("content sequence", "content_sequence"), ("review and send", "review_send"), ("my day", "my_day"), ("crm email sequences", "email_sequences"), ("events checklist", "events_checklist"),
           ("marketing inbound", "inbound"), ("outside the crm", "outside"), ("marketing signals", "signals")]
 _STATE = {label.lower(): key for key, label in STATE_LABELS.items()} | {"built, switched off": "built_off", "see events tab": "on_track"}
