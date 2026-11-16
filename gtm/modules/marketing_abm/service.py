@@ -82,6 +82,13 @@ async def set_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID, t
     reason = reason.strip()
     if not reason:
         raise Unprocessable("Say why: the tier log keeps the reason.")
+    return await apply_tier(session, actor, account_id, tier, reason)
+
+
+async def apply_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID, tier: str | None, reason: str) -> SetupResult:
+    """The tier change itself, for a caller that has already checked who may do it (an approved suggestion)."""
+    _not_partner(session)
+    reason = reason.strip()
     account = await _account(session, account_id)
     before, made = account.abm_tier, 0
     if before != tier:

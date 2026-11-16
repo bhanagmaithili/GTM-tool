@@ -32,7 +32,7 @@ async def _run(db_session, answer):
 
 
 async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays_quiet(api, db_session):
-    admin = await _who(db_session, "admin")
+    admin = await _who(db_session, "ceo")  # the CEO approves by role
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com")
     await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
@@ -59,27 +59,44 @@ async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays
 
 
 async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and_only_the_right_people_decide(api, db_session, monkeypatch):
-    admin, head, mkt = await _who(db_session, "admin"), await _who(db_session, "marketing_head"), await _who(db_session, "marketing")
+    ceo, admin, mkt = await _who(db_session, "ceo"), await _who(db_session, "admin"), await _who(db_session, "marketing")
+    john = await make_user(db_session, role="sales_head")  # no particular role: approval is the permission, granted by name
+    head = token_for(john, "sales_head")
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com")
-    await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(admin))
+    await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(mkt))
     await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
     run = await _run(db_session, None)
     await proposals.take_in(db_session, run, {"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "replace", "replaces": "Old Co", "reason": "Two meetings"}]})
     await db_session.commit()
     row = (await api.get(f"{URL}/proposals", headers=bearer(mkt))).json()["rows"][0]
     listed = (await api.get(f"{URL}/proposals", headers=bearer(head))).json()
-    assert listed["can_decide"] is False and listed["tier1_count"] == 1  # fewer than forty are Tier 1: the head may not approve yet
-    for who in (mkt, head):
+    assert listed["can_decide"] is False and listed["tier1_count"] == 1  # nobody is named, and fewer than forty are Tier 1
+    for who in (mkt, head, admin):  # a marketing person, John without a grant, an admin without a grant
         assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(who))).status_code == 403
-    monkeypatch.setattr(proposals, "FIRST_LIST", 1)  # the first list is complete: the marketing head decides
-    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(mkt))).status_code == 403  # marketing never approves
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'tier1_approve', true)"), {"u": john})
+    await db_session.commit()
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))).status_code == 403  # named, but the first forty are an admin's
+    monkeypatch.setattr(proposals, "FIRST_LIST", 1)  # the first list is complete: the named person decides, whatever their role
     done = await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))
     assert done.status_code == 200 and done.json()["status"] == "approved"
     assert await _tier_of(db_session, new) == "tier_1" and await _tier_of(db_session, old) is None
     log = (await db_session.execute(text("SELECT reason FROM abm_tier_log WHERE kind = 'tier' AND company_id = :a ORDER BY at"), {"a": new})).scalars().all()
     assert log and "Two meetings" in log[-1]
-    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": False}, headers=bearer(admin))).status_code == 409  # decided once
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": False}, headers=bearer(ceo))).status_code == 409  # decided once
+
+
+async def test_the_ceo_approves_by_role_while_the_list_is_short(api, db_session):
+    ceo, mkt = await _who(db_session, "ceo"), await _who(db_session, "marketing")
+    account = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
+    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    run = await _run(db_session, None)
+    await proposals.take_in(db_session, run, {"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "add", "reason": "Two meetings"}]})
+    await db_session.commit()
+    row = (await api.get(f"{URL}/proposals", headers=bearer(ceo))).json()["rows"][0]
+    assert (await api.get(f"{URL}/proposals", headers=bearer(ceo))).json()["can_decide"] is True
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(ceo))).status_code == 200
+    assert await _tier_of(db_session, account) == "tier_1"
 
 
 async def test_the_studio_answer_reaches_the_suggestions_through_the_audit_callback(api, db_session, monkeypatch):

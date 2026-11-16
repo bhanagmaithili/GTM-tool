@@ -31,7 +31,7 @@
     },
     {
       "id": "s2",
-      "text": "Nothing changes until it is approved. The first forty are approved by an admin; later swaps by the marketing head or an admin. An approval sets the tier and is kept in the tier log. Nothing is sent.",
+      "text": "Nothing changes until it is approved. The CEO and anyone named under Settings, Permissions, Tier 1 approvers decide; the first forty need an admin. An approval sets the tier and is kept in the tier log. Nothing is sent.",
       "action": "next"
     }
   ]

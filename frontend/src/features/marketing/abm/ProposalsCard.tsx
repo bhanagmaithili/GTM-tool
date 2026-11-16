@@ -42,7 +42,7 @@ export function ProposalsCard() {
                   <Button disabled={decide.isPending} onClick={() => decide.mutate({ rowId: row.id, data: { approve: false } })}>Decline</Button>
                   <Button variant="primary" disabled={decide.isPending || !row.company_id} onClick={() => decide.mutate({ rowId: row.id, data: { approve: true } })}>Approve</Button>
                 </div>
-              ) : <p className="text-xs text-fg-muted">{data.tier1_count < data.first_list ? `The first ${data.first_list} are approved by an admin.` : "Only the marketing head or an admin decides."}</p>}
+              ) : <p className="text-xs text-fg-muted">{data.tier1_count < data.first_list ? `The first ${data.first_list} are approved by an admin.` : "Only people named as Tier 1 approvers decide."}</p>}
             </li>
           ))}
         </ul>

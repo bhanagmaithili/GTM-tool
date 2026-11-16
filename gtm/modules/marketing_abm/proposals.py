@@ -1,7 +1,7 @@
 """Propose Tier 1 changes (C25-1). A Studio run (audit key ``tier1_propose``) answers {proposals:[{account, domain?, action: keep|replace|add, reason, evidence_url?, replaces?}]}.
 
 Rows are kept as suggestions only. An admin or the marketing head approves or declines each one; only an approval changes a tier, through the ordinary ``set_tier`` (so the
-tier log keeps who and why). While fewer than FIRST_LIST accounts are Tier 1, only an admin approves (Rakesh reviews the first forty). A declined suggestion stays quiet
+tier log keeps who and why). While fewer than FIRST_LIST accounts are Tier 1, only an admin who holds the approver permission approves (Rakesh reviews the first forty). Who may approve is the ``tier1_approve`` permission: the CEO by role, anyone else only by a grant by name. A declined suggestion stays quiet
 unless its reason changes. Nothing is sent and no outside tool is called.
 """
 from __future__ import annotations
@@ -86,14 +86,22 @@ async def _row(session: AsyncSession, row_id: uuid.UUID) -> ProposalRowRecord:
     return row
 
 
+CAPABILITY = "tier1_approve"
+
+
+def holds(actor: Actor) -> bool:
+    """The CEO by role; everyone else, admins included, only by a personal grant made by name in Settings."""
+    return actor.role == "ceo" or CAPABILITY in actor.capabilities
+
+
 async def need_approver(session: AsyncSession, actor: Actor) -> None:
-    service.require_approver(actor)
+    if not holds(actor):
+        raise Forbidden("Only people named as Tier 1 approvers in Settings (and the CEO) approve or decline these.")
     if not actor.is_admin and await tier1_count(session) < FIRST_LIST:
         raise Forbidden(f"The first {FIRST_LIST} Tier 1 accounts are approved by an admin.")
 
 
 async def decide(session: AsyncSession, actor: Actor, row_id: uuid.UUID, approve: bool) -> ProposalRowRecord:
-    service.require_marketing(actor)
     await need_approver(session, actor)
     row = await _row(session, row_id)
     now = utc_now_naive()
@@ -104,9 +112,9 @@ async def decide(session: AsyncSession, actor: Actor, row_id: uuid.UUID, approve
         if row.action == "replace":
             if row.replaces_id is None:
                 raise Unprocessable("This replacement does not name which Tier 1 account makes way.")
-            await service.set_tier(session, actor, row.replaces_id, None, f"Replaced by {row.account_name}: {row.reason}"[:2000])
+            await service.apply_tier(session, actor, row.replaces_id, None, f"Replaced by {row.account_name}: {row.reason}"[:2000])
         if row.action in ("add", "replace"):
-            await service.set_tier(session, actor, row.company_id, "tier_1", why)
+            await service.apply_tier(session, actor, row.company_id, "tier_1", why)
         row = await _row_again(session, row_id)
         row.status = "approved"
     else:
