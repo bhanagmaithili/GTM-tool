@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 
 import { formatDay } from "@/shared/lib/format";
 import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
+import { StandardStrip } from "./StandardStrip";
 
 type Group = "all" | "running" | "planned" | "parked";
 
@@ -38,9 +39,17 @@ export function useGroup() {
   return useState<Group>("all");
 }
 
+// Whole class names, so Tailwind sees them: one more column when the Standard is shown.
+const GRIDS = {
+  motion: "md:grid-cols-[repeat(11,minmax(0,1fr))]", motionWith: "md:grid-cols-[repeat(12,minmax(0,1fr))]",
+  edit: "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))_minmax(0,1.6fr)]", editWith: "md:grid-cols-[minmax(0,1.3fr)_repeat(10,minmax(0,1fr))_minmax(0,1.6fr)]",
+  plain: "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))]", plainWith: "md:grid-cols-[minmax(0,1.3fr)_repeat(10,minmax(0,1fr))]",
+};
+
 /** Every channel of a motion, one row each, including the ones not started or parked. */
 export function ChannelsTable({ rows, group, period, showMotion, actions }: { rows: PlanChannelRow[]; group: Group; period: string; showMotion?: boolean; actions?: (r: PlanChannelRow) => ReactNode }) {
   const shown = group === "all" ? rows : rows.filter((r) => r.group === group);
+  const withStandard = shown.some((r) => r.standard);  // the column appears only when the server sent the Standard
   const cols: Col<PlanChannelRow>[] = [
     ...(showMotion ? [{ head: "Motion", cell: (r: PlanChannelRow) => <Link to={`/marketing/control/${r.motion_key}`} className="hover:underline">{r.motion_name}</Link> }] : []),
     { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} /></span> },
@@ -52,10 +61,12 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
     { head: "Measured by", cell: (r) => r.measured_by ?? "—" },
     { head: "Result so far", cell: (r) => <Result r={r} /> },
     { head: period, cell: (r) => <CountsText counts={r.counts} /> },
+    ...(withStandard ? [{ head: "Standard", cell: (r: PlanChannelRow) => (r.standard ? <StandardStrip standard={r.standard} /> : <span className="text-fg-subtle">—</span>) }] : []),
     { head: "State", cell: (r) => <StatePill channel={r} /> },
     ...(actions ? [{ head: "Edit plan", cell: actions }] : []),
   ];
-  return <Rows cols={cols} rows={shown} keyOf={(r) => r.id} empty="No channels here." grid={showMotion ? "md:grid-cols-[repeat(11,minmax(0,1fr))]" : (actions ? "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))_minmax(0,1.6fr)]" : "md:grid-cols-[minmax(0,1.3fr)_repeat(9,minmax(0,1fr))]")} />;
+  const grid = showMotion ? (withStandard ? GRIDS.motionWith : GRIDS.motion) : actions ? (withStandard ? GRIDS.editWith : GRIDS.edit) : (withStandard ? GRIDS.plainWith : GRIDS.plain);
+  return <Rows cols={cols} rows={shown} keyOf={(r) => r.id} empty="No channels here." grid={grid} />;
 }
 
 export { Owner as OwnerCell, Result as ResultCell };
