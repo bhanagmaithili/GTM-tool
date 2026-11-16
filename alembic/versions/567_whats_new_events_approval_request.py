@@ -1,7 +1,7 @@
 """What's new: an approval request has its own page with documents and one history; emails to approvers stay off until switched on (Rakesh, 16 Nov).
 
-Revision ID: 566
-Revises: 565
+Revision ID: 567
+Revises: 566
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "566"
-down_revision = "565"
+revision = "567"
+down_revision = "566"
 branch_labels = None
 depends_on = None
 
