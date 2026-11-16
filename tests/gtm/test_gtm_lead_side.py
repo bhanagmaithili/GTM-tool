@@ -24,7 +24,7 @@ def test_the_answer_is_read_tolerantly_and_anything_odd_is_unclear():
     assert side.parse({"side": "partnership", "motion": "M3", "also_partner": True})["also_partner"] is False  # only a sales lead can also be a partner
     assert side.parse({"side": "sales", "motion": "M2", "partner_fit": "strong"})["partner_fit"] is None
     assert side.parse({"side": "partnership", "motion": "M3", "partner_fit": "great"})["partner_fit"] is None  # invalid = null
-    for odd in ({"side": "sales", "motion": "M3"}, {"side": "partnership", "motion": "M1"}, {"side": "sales"}, {"side": "banana", "motion": "M1"}, {"motion": "M1"}, {"side": "partnership", "motion": "M9"}, {"side": 5, "motion": []}):
+    for odd in ({"side": "sales", "motion": "M3"}, {"side": "partnership", "motion": "M1"}, {"side": "partnership"}, {"side": "banana", "motion": "M1"}, {"motion": "M1"}, {"side": "partnership", "motion": "M9"}, {"side": 5, "motion": []}):
         got = side.parse(odd)
         assert got is not None and (got["side"], got["motion"]) == ("unclear", None), odd
     assert side.parse({}) is None and side.parse(None) is None and side.parse({"verdict": "Target"}) is None  # no answer: nothing stored
@@ -249,3 +249,11 @@ async def test_the_new_switches_and_space_fields_are_admin_settings(api, db_sess
     assert on.status_code == 200 and (on.json()["partner_route_on"], on.json()["partner_alert_on"]) == (True, True)
     ae = token_for(await make_user(db_session, role="ae"), "ae")
     assert (await api.put("/api/v2/intake/automation", json={"partner_route_on": False}, headers=bearer(ae))).status_code == 403
+
+
+def test_parse_motion_outside_m1_m5_is_read_as_none():
+    """Studio's Draft test saw motion "Out" on a sales answer: the side stays, the motion is empty; a partnership with no motion is unclear."""
+    sales = side.parse({"side": "sales", "motion": "Out"})
+    assert sales["side"] == "sales" and sales["motion"] is None
+    assert side.parse({"side": "partnership", "motion": "Out"})["side"] == "unclear"
+    assert side.parse({"side": "sales", "motion": "M3"})["side"] == "unclear"

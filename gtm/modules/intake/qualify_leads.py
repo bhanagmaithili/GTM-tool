@@ -99,7 +99,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
     """Read the answers. Without the auto-accept switch they are only written to each lead's history."""
     cfg = await automation.load(session)
     found: dict[str, dict[str, Any]] = {}
-    for key in ("accounts", "others", "results"):
+    for key in ("accounts", "others", "cross_routed", "results"):
         raw = (output or {}).get(key) or []
         for item in raw if isinstance(raw, list) else []:
             domain = normalize_domain(qualify._text(item.get("domain")) or "") if isinstance(item, dict) else None
