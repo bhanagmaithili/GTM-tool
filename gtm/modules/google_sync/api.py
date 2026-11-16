@@ -10,6 +10,7 @@ from gtm.modules.google_sync.schemas import (
     GoogleSyncBackfillResult,
     GoogleSyncDryRunBody,
     GoogleSyncKeyBody,
+    GoogleSyncSettingsBody,
     GoogleSyncStatus,
     GoogleSyncSwitchBody,
     GoogleSyncTestResult,
@@ -66,3 +67,13 @@ async def google_sync_backfill(
     if body.dry_run:
         await session.rollback()
     return result
+
+
+@router.put("/settings", response_model=GoogleSyncStatus)
+async def google_sync_settings(
+    body: GoogleSyncSettingsBody, session: DbSession, actor: MarketingAdmin
+) -> GoogleSyncStatus:
+    """The GA4 event name that counts a finished ROI calculator. Empty clears it."""
+    await service.set_calculator_event(session, body.calculator_event)
+    await session.commit()
+    return await service.status(session)

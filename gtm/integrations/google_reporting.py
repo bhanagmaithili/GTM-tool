@@ -19,6 +19,7 @@ SCOPES = ("https://www.googleapis.com/auth/webmasters.readonly", "https://www.go
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SEARCH_CONSOLE = "https://www.googleapis.com/webmasters/v3/sites/{site}/searchAnalytics/query"
 GA4 = "https://analyticsdata.googleapis.com/v1beta/properties/{property}:runReport"
+URL_INSPECTION = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect"
 PAGE_ROWS = 25000
 _TIMEOUT = 60
 
@@ -38,9 +39,19 @@ class ReportingClient(Protocol):
         """Rows as Search Console returns them: ``keys`` (one per dimension), clicks, impressions, ctr (0 to 1), position. No dimensions gives one total row."""
 
     async def ga4_report(
-        self, property_id: str, start: date, end: date, *, dimensions: list[str], metrics: list[str]
+        self,
+        property_id: str,
+        start: date,
+        end: date,
+        *,
+        dimensions: list[str],
+        metrics: list[str],
+        dimension_filter: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        """One dict per row: each dimension and metric by name, metrics as numbers."""
+        """One dict per row: each dimension and metric by name, metrics as numbers. ``dimension_filter`` is GA4's own filter JSON."""
+
+    async def inspect_url(self, site: str, url: str) -> dict[str, Any]:
+        """Search Console URL Inspection for one URL: ``verdict`` (PASS means indexed) and ``coverageState``. Read only."""
 
 
 def parse_key(text: str) -> dict[str, Any]:
@@ -142,8 +153,19 @@ class GoogleReporting:
             if len(page) < PAGE_ROWS or not dimensions:
                 return rows
 
+    async def inspect_url(self, site: str, url: str) -> dict[str, Any]:
+        data = await self._call(URL_INSPECTION, {"inspectionUrl": url, "siteUrl": site})
+        return (data.get("inspectionResult") or {}).get("indexStatusResult") or {}
+
     async def ga4_report(
-        self, property_id: str, start: date, end: date, *, dimensions: list[str], metrics: list[str]
+        self,
+        property_id: str,
+        start: date,
+        end: date,
+        *,
+        dimensions: list[str],
+        metrics: list[str],
+        dimension_filter: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         url = GA4.format(property=property_id)
         out: list[dict[str, Any]] = []
@@ -155,6 +177,8 @@ class GoogleReporting:
                 "limit": 100000,
                 "offset": len(out),
             }
+            if dimension_filter:
+                body["dimensionFilter"] = dimension_filter
             data = await self._call(url, body)
             for row in data.get("rows") or []:
                 values = {d: v.get("value") for d, v in zip(dimensions, row.get("dimensionValues") or [], strict=False)}
