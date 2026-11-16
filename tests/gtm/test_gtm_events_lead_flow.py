@@ -45,6 +45,13 @@ async def history(db_session, lead_id) -> list[str]:
 
 # ---- end statuses ----------------------------------------------------------------------------------------------------------------------------------
 
+
+async def configure_mql(db_session) -> None:
+    """Production configures the Marketing Lead (MQL) stage (new_stage_18); the test database starts with the defaults."""
+    stages = '[{"id": "new_stage_18", "label": "Marketing Lead (MQL)", "group": "active", "color": "#7c8cf0"}, {"id": "demo_done", "label": "DEMO DONE", "group": "active", "color": "#4f7ae0"}]'
+    await db_session.execute(text("INSERT INTO workspace_settings (id, deal_stage_settings) VALUES (1, CAST(:s AS jsonb)) ON CONFLICT (id) DO UPDATE SET deal_stage_settings = CAST(:s AS jsonb)"), {"s": stages})
+    await db_session.commit()
+
 async def test_the_end_status_list_is_admin_editable_and_always_starts_with_converted(api, db_session):
     rep = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
     admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
@@ -98,6 +105,7 @@ async def test_only_people_who_work_event_leads_may_end_or_convert(api, db_sessi
 # ---- convert to deal ------------------------------------------------------------------------------------------------------------------------------
 
 async def test_convert_makes_one_deal_for_the_account_ends_the_lead_and_twice_gives_the_same_deal(api, db_session):
+    await configure_mql(db_session)
     owner = await make_user(db_session, role="ae", name="Olive")
     rep = bearer(token_for(await make_user(db_session, role="sdr"), "sdr"))
     account = await make_account(db_session, name="Northwind", domain="northwind.example", assigned_to_id=owner)
@@ -112,7 +120,8 @@ async def test_convert_makes_one_deal_for_the_account_ends_the_lead_and_twice_gi
     out = first.json()
     assert out["created"] is True and out["end_status"] == "converted to deal" and out["deal_name"] == "Northwind - Beacon"
     deal = await db_session.get(DealRecord, uuid.UUID(out["deal_id"]))
-    assert (deal.company_id, deal.assigned_to_id, deal.workspace, deal.source, deal.stage) == (account, owner, "sales", "event", "qualified_lead")
+    assert (deal.company_id, deal.assigned_to_id, deal.workspace, deal.source, deal.stage) == (account, owner, "sales", "event", "new_stage_18")
+    assert deal.is_marketing_lead is True  # analytics count it as Marketing-origin
     details = await db_session.get(EventLeadDetailRecord, lead)
     assert details.deal_id == deal.id and details.end_status == "converted to deal" and details.end_status_by_id is not None and details.end_status_at is not None
     second = await api.post(f"{V1}/{event.id}/leads/{lead}/convert", headers=rep)
@@ -162,6 +171,7 @@ async def test_convert_refuses_with_a_plain_reason_when_it_would_have_to_guess(a
 
 
 async def test_convert_adds_the_person_as_a_stakeholder_when_the_lead_has_one(api, db_session):
+    await configure_mql(db_session)
     owner = await make_user(db_session, role="ae")
     rep = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
     account = await make_account(db_session, name="Northwind", domain="northwind.example", assigned_to_id=owner)
@@ -254,3 +264,17 @@ async def test_first_sheet_test_capture_a_hot_lead_see_the_alert_after_two_days_
     assert closed.status_code == 200 and closed.json()["end_status"] == "closed"
     assert await alerts(db_session, T0 + timedelta(days=2)) == []  # ended: nothing more
     assert "closed" in (await history(db_session, lead))[0]
+
+
+async def test_convert_says_so_when_the_mql_stage_is_not_configured_and_makes_no_deal(api, db_session):
+    owner = await make_user(db_session, role="ae")
+    rep = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
+    await make_account(db_session, name="Northwind", domain="northwind.example", assigned_to_id=owner)
+    event = await an_event(db_session)
+    lead = await captured(api, db_session, event, rep)
+    stages = '[{"id": "discovery_scheduled", "label": "DISCOVERY SCHEDULED", "group": "active", "color": "#7c8cf0"}]'
+    await db_session.execute(text("INSERT INTO workspace_settings (id, deal_stage_settings) VALUES (1, CAST(:s AS jsonb)) ON CONFLICT (id) DO UPDATE SET deal_stage_settings = CAST(:s AS jsonb)"), {"s": stages})
+    await db_session.commit()
+    out = await api.post(f"{V1}/{event.id}/leads/{lead}/convert", headers=rep)
+    assert out.status_code == 422 and "Marketing Lead (MQL)" in out.text
+    assert await db_session.scalar(select(func.count()).select_from(DealRecord)) == 0

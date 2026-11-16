@@ -47,7 +47,7 @@
     {
       "id": "s4",
       "target": "event-lead-ending",
-      "text": "Convert to deal makes a deal for the lead's company, or uses the company's open deal, links it and ends the lead as converted. Pressing it twice gives the same deal. If the company isn't in the CRM or has no owner, it says so instead of guessing. Nothing is sent.",
+      "text": "Convert to deal makes a deal for the lead's company at the Marketing Lead (MQL) stage, or uses the company's open deal as it is, links it and ends the lead as converted. Pressing it twice gives the same deal. If the company isn't in the CRM or has no owner, it says so instead of guessing. Nothing is sent.",
       "action": "next"
     },
     {

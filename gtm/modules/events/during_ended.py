@@ -14,7 +14,6 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle.vocabulary import QUALIFIED_STAGE
 from gtm.modules.events import config
 from gtm.modules.events import during_capture as capture
 from gtm.modules.events import vocabulary as v
@@ -22,7 +21,9 @@ from gtm.modules.events.during_models import EventLeadDetailRecord
 from gtm.modules.events.during_schemas import ConvertOut
 from gtm.modules.events.models import EventRecord
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
+from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.origin import source_of
+from gtm.modules.intent.vocabulary import MQL_STAGE
 from gtm.modules.intake import activity
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.prospects.models import ProspectRecord
@@ -31,6 +32,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
 
 NO_ACCOUNT = "This lead isn't matched to a company in the CRM yet, so there is no account to put a deal on. Ask Sourcing or an AE to add the company, then convert it."
+NO_MQL_STAGE = 'A converted event lead starts at the "Marketing Lead (MQL)" stage, and the deal stages in Settings have no such stage. Add it there, then convert the lead.'
 NO_OWNER = "Nobody owns this company or the lead, so the deal would have no owner. Give the company an AE or SDR first."
 
 
@@ -92,6 +94,17 @@ async def set_end_status(
     await session.commit()
 
 
+async def _start_stage(session: AsyncSession) -> str:
+    """The configured Marketing Lead (MQL) stage of the Sales pipeline: the known id when it is configured, else the stage whose label names it. Never an unconfigured id."""
+    configured = (await deal_stages.load_for(session, workspace.SALES)).stages
+    if any(stage.id == MQL_STAGE for stage in configured):
+        return MQL_STAGE
+    for stage in configured:
+        if "(mql)" in stage.label.lower() or stage.label.strip().lower() in {"marketing lead", "marketing qualified lead"}:
+            return stage.id
+    raise Unprocessable(NO_MQL_STAGE)
+
+
 async def _owner(session: AsyncSession, account: AccountRecord, lead: Lead) -> uuid.UUID | None:
     for user_id in (account.assigned_to_id, account.sdr_id, lead.assigned_to_id):
         if person := await capture._active(session, user_id):
@@ -122,9 +135,10 @@ async def convert_to_deal(session: AsyncSession, actor: Actor, event: EventRecor
         owner_id = await _owner(session, account, lead)
         if owner_id is None:
             raise Unprocessable(NO_OWNER)
+        start_stage = await _start_stage(session)
         naive = now.replace(tzinfo=None)
         deal_id = uuid.uuid4()
-        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", workspace=det.workspace or "sales", stage=QUALIFIED_STAGE, assigned_to_id=owner_id,
+        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", workspace=det.workspace or "sales", stage=start_stage, is_marketing_lead=True, assigned_to_id=owner_id,
                           sdr_id=account.sdr_id, stage_entered_at=naive, days_in_stage=0, source=source_of(marketing=True, channel=lead.channel), email_cc_alias=f"deal-{deal_id.hex[:12]}",
                           tags=[], use_case=[], created_at=naive, updated_at=naive)  # fmt: skip
         session.add(deal)
