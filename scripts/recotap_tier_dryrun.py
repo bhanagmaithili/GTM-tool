@@ -1,6 +1,6 @@
 """Dry run of sending the ABM tier to Recotap: the exact payloads the daily push would send, for the accounts that have a tier. Sends nothing, creates nothing in Recotap, changes nothing.
 
-python -m gtm.tools.recotap_tier_dryrun --csv recotap-tier.csv
+python -m scripts.recotap_tier_dryrun --csv recotap-tier.csv
 """
 
 from __future__ import annotations

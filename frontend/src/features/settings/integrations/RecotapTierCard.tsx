@@ -44,7 +44,7 @@ export function RecotapTierCard() {
             {s.enabled ? "Turn off" : "Turn on"}
           </Button>
         </span>
-        <p className="text-xs text-fg-muted">Check what would be sent first with the dry run (python -m gtm.tools.recotap_tier_dryrun). Turning it on is Rakesh's decision: first a dry run, then one account, then all.</p>
+        <p className="text-xs text-fg-muted">Check what would be sent first with the dry run (python -m scripts.recotap_tier_dryrun). Turning it on is Rakesh's decision: first a dry run, then one account, then all.</p>
       </div>
     </SettingsCard>
   );

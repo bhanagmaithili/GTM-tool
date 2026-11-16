@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from gtm.modules.tool_sync.access import ToolAdmin
+from gtm.modules.tool_sync import recotap_switches as switches
 from gtm.modules.tool_sync import service
 from gtm.modules.tool_sync.schemas import (
     RecotapFeedStatus,
@@ -30,13 +31,13 @@ async def list_tool_connections(session: DbSession, actor: ToolAdmin) -> ToolCon
 @router.get("/recotap-feed", response_model=RecotapFeedStatus)
 async def recotap_feed_status(session: DbSession, actor: ToolAdmin) -> RecotapFeedStatus:
     """Whether Recotap's daily numbers and signals are written, and how many Recotap accounts the pull holds."""
-    return await service.recotap_feed_status(session)
+    return await switches.recotap_feed_status(session)
 
 
 @router.put("/recotap-feed/switch", response_model=RecotapFeedStatus)
 async def switch_recotap_feed(body: ToolSwitchBody, session: DbSession, actor: ToolAdmin) -> RecotapFeedStatus:
     """Turn writing Recotap's numbers and signals on or off. Off by default; nothing is sent to Recotap either way."""
-    out = await service.set_recotap_feed(session, body.enabled)
+    out = await switches.set_recotap_feed(session, body.enabled)
     await session.commit()
     return out
 
@@ -44,13 +45,13 @@ async def switch_recotap_feed(body: ToolSwitchBody, session: DbSession, actor: T
 @router.get("/recotap-tier", response_model=RecotapTierStatus)
 async def recotap_tier_status(session: DbSession, actor: ToolAdmin) -> RecotapTierStatus:
     """Whether the ABM tier goes to Recotap with the daily account push, and how many accounts have a tier."""
-    return await service.recotap_tier_status(session)
+    return await switches.recotap_tier_status(session)
 
 
 @router.put("/recotap-tier/switch", response_model=RecotapTierStatus)
 async def switch_recotap_tier(body: ToolSwitchBody, session: DbSession, actor: ToolAdmin) -> RecotapTierStatus:
     """Turn sending the ABM tier on or off. Off by default; the first live use is Rakesh's call (dry run, one account, then all)."""
-    out = await service.set_recotap_tier(session, body.enabled)
+    out = await switches.set_recotap_tier(session, body.enabled)
     await session.commit()
     return out
 
