@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.competitor_claims.models import CompetitorClaimEventRecord as Event
 from gtm.modules.competitor_claims.models import CompetitorClaimRecord as Claim
-from gtm.modules.competitor_claims.schemas import ClaimEvent, CompetitorClaim, CompetitorClaimDetail
+from gtm.modules.competitor_claims.schemas import ClaimEvent, CompetitorClaim, CompetitorClaimDetail, UseCheck
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -133,3 +133,17 @@ async def competitors(session: AsyncSession) -> list[str]:
     """Every competitor named so far, for the picker (typed once, picked after)."""
     rows = (await session.scalars(select(Claim.competitor).distinct().order_by(Claim.competitor))).all()
     return sorted({r.strip() for r in rows}, key=str.lower)
+
+
+async def use_check(session: AsyncSession, claim_ids: list[uuid.UUID]) -> UseCheck:
+    """May content use all of these? Only approved, unexpired claims pass; each one that fails says why."""
+    rows = {c.id: c for c in (await session.scalars(select(Claim).where(Claim.id.in_(set(claim_ids))))).all()}
+    why = {"draft": "isn't approved yet", "expired": "has expired", "retired": "was retired"}
+    reasons = []
+    for claim_id in claim_ids:
+        claim = rows.get(claim_id)
+        if claim is None:
+            reasons.append(f"{claim_id}: that competitor claim doesn't exist")
+        elif not usable(claim):
+            reasons.append(f"“{claim.claim[:60]}”: {why[effective(claim)]}")
+    return UseCheck(ok=not reasons, reasons=reasons)

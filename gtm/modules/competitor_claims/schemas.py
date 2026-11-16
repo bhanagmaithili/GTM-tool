@@ -67,3 +67,8 @@ class CompetitorClaimChange(BaseModel):
 
 class Retire(BaseModel):
     reason: str | None = Field(None, max_length=500)
+
+
+class UseCheck(BaseModel):
+    ok: bool
+    reasons: list[str] = Field(default_factory=list, description="One line per claim that may not be used, with why.")

@@ -2,6 +2,7 @@
 and the run says when no competitor matched and all were sent. Studio is never called."""
 from __future__ import annotations
 
+import uuid
 from datetime import date, timedelta
 
 from sqlalchemy import text
@@ -56,3 +57,16 @@ async def test_a_run_that_names_a_competitor_gets_its_claims_else_all_approved_c
 async def test_with_no_approved_claim_the_keys_are_present_and_empty_and_nothing_is_said(db_session):
     got = await pipeline.payload(db_session, None, theme="Pillar 1", notes=None, **BASE)
     assert (got["competitor_claims"], got["competitor_claims_expired"], got["competitor_claims_truncated"], got["competitor_claims_note"]) == ([], [], False, None)
+
+
+async def test_the_claims_a_piece_links_win_over_the_competitor_the_words_name(api, db_session):
+    from gtm.modules.content.models import ContentPieceRecord as Piece
+
+    _, mine = await _marketer(db_session)
+    _, admin = await _admin(db_session)
+    rival = await _approved(api, mine, admin)
+    other = await _approved(api, mine, admin, competitor="Other Ltd", claim="Other Ltd is slow")
+    made = await api.post("/api/v2/content-pieces", headers=mine, json={"title": "Beacon vs Rival Co", "kind": "comparison_page", "claim_ids": [other]})
+    piece = await db_session.get(Piece, uuid.UUID(made.json()["id"]))
+    got = await pipeline.payload(db_session, piece, theme="Beacon vs Rival Co", notes=None, **BASE)
+    assert [c["id"] for c in got["competitor_claims"]] == [other] and rival not in [c["id"] for c in got["competitor_claims"]] and got["competitor_claims_note"] is None

@@ -29,6 +29,13 @@ class LinkedFact(BaseModel):
     status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the fact is today; only an approved one can go into approved content.")
 
 
+class LinkedClaim(BaseModel):
+    id: uuid.UUID
+    competitor: str
+    claim: str
+    status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the claim is today; only an approved one can go into approved content.")
+
+
 class ContentPieceCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     kind: Kind = "post"
@@ -40,6 +47,7 @@ class ContentPieceCreate(BaseModel):
     account_id: uuid.UUID | None = Field(None, description="The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off.")
     byline_id: uuid.UUID | None = Field(None, description="Who a founder or leader post is written for: the byline step of its approval chain goes to them.")
     fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
+    claim_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved competitor claims it uses (a comparison page); each must be approved and unexpired when the piece is approved.")
 
 
 class ContentPieceChange(BaseModel):
@@ -55,6 +63,7 @@ class ContentPieceChange(BaseModel):
     account_id: uuid.UUID | None = None
     byline_id: uuid.UUID | None = None
     fact_ids: list[uuid.UUID] | None = Field(None, max_length=30)
+    claim_ids: list[uuid.UUID] | None = Field(None, max_length=30)
 
 
 class Say(BaseModel):
@@ -121,6 +130,7 @@ class ContentPiece(BaseModel):
     account: LinkedAccount | None = Field(description="The customer it is about.")
     facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
     stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")
+    claims: list[LinkedClaim] = Field(default_factory=list, description="The competitor claims it uses, with what each is today.")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime

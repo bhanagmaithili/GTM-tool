@@ -40,12 +40,13 @@ async def create_content_piece(body: ContentPieceCreate, session: DbSession, act
     """A manual draft: you are its author and it is waiting on you until you send it for review."""
     service.require_marketing(actor)
     await links.check_links(session, body.account_id, body.fact_ids)
+    await links.check_claims(session, body.claim_ids)
     approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
     await service.check_approver(session, approver_id)
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
                    program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
-                   account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+                   account_id=body.account_id, byline_id=await service.check_byline(session, body.byline_id), fact_ids=[str(i) for i in body.fact_ids], claim_ids=[str(i) for i in body.claim_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
     service.log(session, piece, actor, "created")
@@ -77,6 +78,9 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
         piece.account_id, piece.fact_ids = account_id, [str(i) for i in fact_ids]
     if "byline_id" in sent:
         piece.byline_id = await service.check_byline(session, sent["byline_id"])
+    if sent.get("claim_ids") is not None:
+        await links.check_claims(session, sent["claim_ids"])
+        piece.claim_ids = [str(i) for i in sent["claim_ids"]]
     if "title" in sent:
         piece.title = service.need_title(sent["title"] or "")
     for name in ("kind", "body"):

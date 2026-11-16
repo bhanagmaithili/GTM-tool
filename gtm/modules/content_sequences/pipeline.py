@@ -61,7 +61,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     own = piece.account_id if piece is not None else None
     words = " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part)
     chosen = await brief_facts.for_brief(session, own, words)
-    claims = await claim_brief.for_brief(session, words)
+    claims = await claim_brief.for_brief(session, words, piece.claim_ids if piece is not None else ())
     names = {**chosen.hidden, **await anonymous_names(session, piece)}  # every customer name that must not leave, each with what replaces it
     named = dict(chosen.accounts)
     if own is not None:
