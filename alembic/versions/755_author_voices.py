@@ -1,7 +1,7 @@
 """Author voices: samples and topics per person, read by the drafting agents.
 
-Revision ID: 753
-Revises: 746
+Revision ID: 755
+Revises: 754
 Create Date: 2026-11-17
 
 New table only. The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "753"
-down_revision = "746"
+revision = "755"
+down_revision = "754"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: the Campaigns screen (audience, program, ad platform, Ad copy approved, the draft and budget steps).
 
-Revision ID: 760
-Revises: 748
+Revision ID: 752
+Revises: 751
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "760"
-down_revision = "748"
+revision = "752"
+down_revision = "751"
 branch_labels = None
 depends_on = None
 
