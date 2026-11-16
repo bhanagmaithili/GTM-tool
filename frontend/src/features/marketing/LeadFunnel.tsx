@@ -65,6 +65,7 @@ export function LeadFunnel({ summary, phrase, onOpen }: { summary: MarketingSumm
             <dd className="text-xl font-semibold tracking-tight text-fg">
               <CountUp value={added} />
             </dd>
+            <dd className="text-xs text-fg-muted tabular-nums">{formatNumber(summary.mql_people)} people</dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Prospects added</dt>

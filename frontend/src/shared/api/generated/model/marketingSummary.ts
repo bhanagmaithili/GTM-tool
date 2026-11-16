@@ -16,6 +16,8 @@ export interface MarketingSummary {
   funnel: FunnelStep[];
   /** Median hours from being added to the first call, email, LinkedIn touch or meeting. */
   hours_to_first_touch: MarketingSummaryHoursToFirstTouch;
+  /** Marketing-channel contacts (prospects) added in the range, beside the MQL accounts count. */
+  mql_people: number;
   pickup: PickupCounts;
   pickup_window_hours: number;
   /** Marketing deals reaching each stage for the first time in the range. */

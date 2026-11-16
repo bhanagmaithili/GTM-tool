@@ -20,7 +20,7 @@ function show() {
   );
 }
 
-const row = (value: string, label: string, leads: number) => ({ value, label, leads, assigned: 1, first_touch: 1, demos: 1, converted: 1 });
+const row = (value: string, label: string, leads: number) => ({ value, label, leads, assigned: 1, first_touch: 1, demos: 1, meetings: 2, converted: 1, ttft_median_hours: 3, ttft_p90_hours: 50 });
 
 describe("AttributionTable", () => {
   beforeEach(() => {
@@ -43,6 +43,16 @@ describe("AttributionTable", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Campaign" }));
     expect(state.calls[state.calls.length - 1]).toEqual({ days: 30, by: "campaign" });
     expect(screen.getByText("Campaign", { selector: "th" })).toBeInTheDocument();
+  });
+
+  it("groups by asset and shows meetings and time to first touch", () => {
+    state.query = { isLoading: false, isError: false, data: { rows: [row("a1", "The Big Book", 4), { ...row("", "Not tracked", 1), ttft_median_hours: null, ttft_p90_hours: null }] } };
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Asset" }));
+    expect(state.calls[state.calls.length - 1]).toEqual({ days: 30, by: "asset" });
+    expect(screen.getByText("Asset", { selector: "th" })).toBeInTheDocument();
+    expect(screen.getByText("Meetings", { selector: "th" })).toBeInTheDocument();
+    expect(screen.getByText("3 h · p90 2.1 days")).toBeInTheDocument();
   });
 
   it("says nothing is tracked yet when every lead is in the Not tracked row", () => {

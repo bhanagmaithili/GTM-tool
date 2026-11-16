@@ -1,6 +1,7 @@
 """Marketing Inbound's numbers: the cohort funnel, hand-off, channels, and the pipeline marketing sourced."""
 from __future__ import annotations
 
+import math
 import statistics
 import uuid
 from collections import defaultdict
@@ -13,7 +14,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.marketing import cohort
 from gtm.modules.marketing.cohort import Lead
 from gtm.modules.marketing.schemas import AttributionRow, ChannelRow, MarketingAttribution, DealAccount, FunnelStep, LiveDeal, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
-from gtm.modules.marketing.tables import companies, deals, milestones
+from gtm.modules.marketing.tables import assets, companies, deals, milestones
 from gtm.modules.marketing.vocabulary import PICKUP_WINDOW, PIPELINE_STAGES, STEPS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -48,11 +49,19 @@ def _channel_row(value: str, label: str, group: list[Lead]) -> ChannelRow:
 NOT_TRACKED = "Not tracked"
 
 
+def _p90(values: list[float]) -> float:
+    """Nearest-rank 90th percentile."""
+    ordered = sorted(values)
+    return ordered[max(math.ceil(0.9 * len(ordered)) - 1, 0)]
+
+
 def _attribution_row(value: str, label: str, group: list[Lead]) -> AttributionRow:
     counts = _counts(group)
+    waits = [lead.hours_to_first_touch for lead in group if lead.hours_to_first_touch is not None]
     return AttributionRow(
         value=value, label=label, leads=counts["added"], assigned=counts["assigned"], first_touch=counts["touched"],
-        demos=counts["demo_scheduled"], converted=counts["closed_won"],
+        demos=counts["demo_scheduled"], meetings=sum(1 for lead in group if lead.meeting), converted=counts["closed_won"],
+        ttft_median_hours=round(statistics.median(waits), 1) if waits else None, ttft_p90_hours=round(_p90(waits), 1) if waits else None,
     )  # fmt: skip
 
 
@@ -61,12 +70,35 @@ def _utm(lead: Lead, key: str) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+async def _asset_titles(session: AsyncSession) -> tuple[dict[str, str], dict[str, str]]:
+    """Asset titles by id, and ids by key (a lead may carry either; both resolve to one group)."""
+    rows = (await session.execute(select(assets.c.id, assets.c.asset_key, assets.c.title))).all()
+    return {str(row.id): row.title for row in rows}, {row.asset_key.lower(): str(row.id) for row in rows}
+
+
+def _asset_group(lead: Lead, by_id: dict[str, str], by_key: dict[str, str]) -> tuple[str, str]:
+    """(group value, label): the asset's id when it resolves, else its key as sent; ("", "") when the lead has none."""
+    attribution = lead.attribution if isinstance(lead.attribution, dict) else {}
+    asset_id = str(attribution.get("asset_id") or "").strip()
+    key = str(attribution.get("asset") or "").strip()
+    asset_id = asset_id if asset_id in by_id else by_key.get(key.lower(), "")
+    if asset_id:
+        return asset_id, by_id[asset_id]
+    return (key.lower(), key) if key else ("", "")
+
+
 async def attribution(session: AsyncSession, days: int, by: str) -> MarketingAttribution:
-    """The cohort grouped by one UTM field of the lead's first touch; leads without it are the "Not tracked" row, so totals equal the funnel."""
+    """The cohort grouped by one UTM field of the lead's first touch, or by the asset it came through; leads without it are the "Not tracked" row, so totals equal the funnel."""
     key = f"utm_{by}"
     groups: dict[str, list[Lead]] = defaultdict(list)
     names: dict[str, str] = {}
+    by_id, by_key = await _asset_titles(session) if by == "asset" else ({}, {})
     for lead in await cohort.leads(session, days):
+        if by == "asset":
+            value, label = _asset_group(lead, by_id, by_key)
+            groups[value].append(lead)
+            names.setdefault(value, label)
+            continue
         raw = _utm(lead, key)
         groups[raw.lower()].append(lead)
         names.setdefault(raw.lower(), raw)
@@ -84,7 +116,7 @@ def _pipeline_stmt(days: int, keys: list[str]):
     stmt = (
         select(m.c.milestone_key, m.c.first_reached_at, d.c.id, d.c.name, d.c.value, d.c.currency_code, d.c.close_date_est,
                d.c.meeting_booked_with, d.c.assigned_to_id, c.c.id.label("account_id"), c.c.name.label("account_name"),
-               c.c.events, c.c.sdr_id)
+               c.c.events, c.c.sdr_id, d.c.marketing_attribution)
         .select_from(m.join(d, m.c.deal_id == d.c.id).outerjoin(c, d.c.company_id == c.c.id))
         .where(m.c.milestone_key.in_(keys), d.c.pipeline_type == "deal", d.c.deleted_at.is_(None), cohort.marketing_deal(d))
     )  # fmt: skip
@@ -118,10 +150,12 @@ async def summary(session: AsyncSession, days: int) -> MarketingSummary:
     stage_rows = (await session.execute(_pipeline_counts(days))).all()
     counts = {key: int(count) for key, count, _ in stage_rows}
     won_value = sum(float(value or 0) for key, _, value in stage_rows if key == "closed_won")
+    prospects = await cohort.prospects_added(session, days)
     return MarketingSummary(
         days=days,
         funnel=funnel,
-        prospects_added=await cohort.prospects_added(session, days),
+        prospects_added=prospects,
+        mql_people=prospects,
         hours_to_first_touch=round(statistics.median(waits), 1) if waits else None,
         pickup=PickupCounts(unassigned=states.count("unassigned"), waiting=states.count("waiting"), overdue=states.count("overdue")),
         pickup_window_hours=int(PICKUP_WINDOW.total_seconds() // 3600),
@@ -195,13 +229,22 @@ async def accounts(session: AsyncSession, days: int, *, reached: str | None, mis
     ]
 
 
+def _deal_asset(attribution: object, by_id: dict[str, str], by_key: dict[str, str]) -> dict[str, str | None]:
+    data = attribution if isinstance(attribution, dict) else {}
+    key = str(data.get("asset") or "").strip()
+    asset_id = str(data.get("asset_id") or "").strip()
+    title = by_id.get(asset_id) or by_id.get(by_key.get(key.lower(), ""))
+    return {"asset": key or None, "asset_title": title}
+
+
 async def pipeline_deals(session: AsyncSession, days: int, milestone: str) -> list[MarketingDeal]:
     """The marketing deals behind one pipeline tile, latest first."""
     rows = (await session.execute(_pipeline_stmt(days, [milestone]).order_by(milestones.c.first_reached_at.desc()).limit(MAX_ROWS))).all()
     people = await _people(session, {row.assigned_to_id for row in rows} | {row.sdr_id for row in rows})
+    by_id, by_key = await _asset_titles(session)
     return [
         MarketingDeal(
-            id=row.id, name=row.name or "Untitled deal",
+            id=row.id, name=row.name or "Untitled deal", **_deal_asset(row.marketing_attribution, by_id, by_key),
             account=DealAccount(id=row.account_id, name=row.account_name) if row.account_id else None,
             owner=people.get(row.assigned_to_id) if row.assigned_to_id else None, sdr=people.get(row.sdr_id) if row.sdr_id else None,
             reached_at=row.first_reached_at, meeting_date=row.close_date_est, meeting_with=row.meeting_booked_with,

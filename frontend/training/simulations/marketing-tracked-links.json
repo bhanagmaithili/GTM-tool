@@ -1,0 +1,31 @@
+{
+  "id": "marketing-tracked-links",
+  "title": "Tracked links on every asset",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 11"
+  ],
+  "release": "v5.38-tracklink",
+  "version": "v5.38-tracklink",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Copy a tracked link for a post, newsletter or community card and see the lead it brings.",
+  "learned": [
+    "Where to copy a tracked link",
+    "What a lead through it shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "text": "The Marketing dashboard has a new Assets and tracked links card at the bottom. Choose Add asset, give it a title, a kind and its address once it is live, then press Copy tracked link on its row. Paste that link in the post, newsletter, community card or share kit: leads that come through it show their campaign and the asset in the lead inbox. Nothing is sent by this.",
+      "action": "next"
+    }
+  ]
+}

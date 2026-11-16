@@ -64,6 +64,7 @@ MARKETING_SOURCES = register(ENTITY, "marketing_source", [
     O(value="quora_ads", label="Quora Ads", items=[]),
     O(value="g2_ads", label="G2 Ads", items=[]),
     O(value="linkedin_ads", label="LinkedIn Ads", items=[]),
+    O(value="community", label="Community", items=[]),
     O(value="other", label="Other", flags={"needs_detail": True}),
     O(value="events", label="Events", flags={"needs_event": True}),
 ], FieldMeta(

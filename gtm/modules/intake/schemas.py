@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import uuid
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_serializer
 
 from gtm.modules.intake.attribution import ATTRIBUTION_KEYS, LIMIT, URL_LIMIT, normalise
 from gtm.platform.schemas import PersonRef
@@ -25,12 +25,21 @@ class Attribution(BaseModel):
     utm_content: str | None = Field(None, max_length=LIMIT)
     utm_term: str | None = Field(None, max_length=LIMIT)
     landing_page_url: str | None = Field(None, max_length=URL_LIMIT, description="The page the person landed on; missing utm_* fields are read from its query string.")
+    asset_id: str | None = Field(None, description="The marketing asset it came through, set by the CRM when the asset or campaign matches; anything a sender sends here is dropped.")
 
     @field_validator(*ATTRIBUTION_KEYS, mode="before")
     @classmethod
     def _never_rejects(cls, value: object, info: ValidationInfo) -> str | None:
         """Too long, odd or not text: kept tidied and cut, never a rejected lead."""
         return normalise({info.field_name: value}).get(info.field_name)
+
+    @model_serializer(mode="wrap")
+    def _asset_id_only_when_matched(self, handler: Any) -> dict[str, Any]:
+        """asset_id is shown only on a lead an asset matched, so every other lead reads as it always did."""
+        out = handler(self)
+        if out.get("asset_id") is None:
+            out.pop("asset_id", None)
+        return out
 
 
 class LeadIn(BaseModel):
