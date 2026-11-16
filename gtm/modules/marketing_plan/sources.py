@@ -15,16 +15,35 @@ from gtm.platform.errors import NotFound, Unprocessable
 LOWER = frozenset({"utm_source", "utm_medium", "utm_campaign"})
 
 
-def parse_key(key: str | None) -> tuple[str, str] | None:
-    """'utm_source=linkedin' is (utm_source, linkedin). Blank is no mapping. UTM source, medium and campaign are matched in lower case, as they are stored."""
+Rule = list[tuple[str, tuple[str, ...]]]
+FIXED_VALUES = {"lead_type": ("demo_request", "contact_sales", "content_download", "event", "partnership", "other")}  # fields whose values are a fixed list: a wrong value cannot save
+HELP = ("Map a source as field=value, with the field one of: " + ", ".join(KEY_FIELDS) + ". Use | for any of several values (utm_medium=paid|social) and ; to need several conditions "
+        "(utm_source=linkedin|reddit;utm_medium=paid|social). A value ending in * matches by its start (channel=events:*).")
+
+
+def parse_key(key: str | None) -> Rule | None:
+    """'utm_source=linkedin|reddit;utm_medium=paid' is [(utm_source, (linkedin, reddit)), (utm_medium, (paid,))]: | is any of, ; is all of. Blank is no mapping.
+    UTM source, medium and campaign are matched in lower case, as they are stored; a field with a fixed list of values (lead_type) takes only those."""
     key = (key or "").strip()
     if not key:
         return None
-    field, sep, value = key.partition("=")
-    field, value = field.strip().lower(), value.strip()
-    if not sep or not value or field not in KEY_FIELDS:
-        raise Unprocessable(f"Map a source as field=value, with the field one of: {', '.join(KEY_FIELDS)}. For example utm_source=linkedin.")
-    return field, value.lower() if field in LOWER else value
+    rule: Rule = []
+    for part in key.split(";"):
+        field, sep, value = part.partition("=")
+        field = field.strip().lower()
+        values = tuple(dict.fromkeys(v.strip().lower() if field in LOWER else v.strip() for v in value.split("|") if v.strip()))
+        if not sep or not values or field not in KEY_FIELDS:
+            raise Unprocessable(HELP)
+        if any(field == f for f, _ in rule):
+            raise Unprocessable(f"{field} appears twice: put its values together with |.")
+        if field in FIXED_VALUES and (bad := [v for v in values if v not in FIXED_VALUES[field]]):
+            raise Unprocessable(f"{bad[0]} is not a {field}. Pick one of: {', '.join(FIXED_VALUES[field])}.")
+        rule.append((field, values))
+    return rule
+
+
+def format_rule(rule: Rule) -> str:
+    return ";".join(f"{field}={'|'.join(values)}" for field, values in rule)
 
 
 def _clean(fields: dict[str, Any]) -> dict[str, Any]:
@@ -35,7 +54,7 @@ def _clean(fields: dict[str, Any]) -> dict[str, Any]:
         raise Unprocessable("Reaches the CRM is Yes, Partly or No.")
     if "attribution_key" in out:
         parsed = parse_key(out["attribution_key"])
-        out["attribution_key"] = f"{parsed[0]}={parsed[1]}" if parsed else None
+        out["attribution_key"] = format_rule(parsed) if parsed else None
     return out
 
 

@@ -115,7 +115,7 @@ async def _rules(session: AsyncSession, rules: dict[str, str | None], records: d
                 todo = [r for r in rows if not r.attribution_key]
                 line["action"] = "set" if todo else "already mapped, left alone"
                 counts["rules to set" if todo else "rules already mapped"] += 1
-                line["_rows"], line["_value"] = todo, f"{parsed[0]}={parsed[1]}"
+                line["_rows"], line["_value"] = todo, sources_mod.format_rule(parsed)
         out.append(line)
     return out, counts
 

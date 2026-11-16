@@ -1,12 +1,12 @@
 {
- "_note": "Counted-by rules per lead source (the Marketing agent's 17 Nov repost). rules: 'field=value' with the field a real lead field (utm_source, utm_medium, utm_campaign, utm_content, utm_term, campaign, asset, channel, form, lead_type; a value ending in * matches by its start) or null. records: the source is counted from a record, not a lead field. notes: what is left open. A source an admin has already mapped is never changed.",
+ "_note": "Counted-by rules per lead source (the Marketing agent's 17 Nov repost). rules: 'field=value' with the field a real lead field (utm_source, utm_medium, utm_campaign, utm_content, utm_term, campaign, asset, channel, form, lead_type; a value ending in * matches by its start; | is any of several values and ; needs all the conditions) or null. records: the source is counted from a record, not a lead field. notes: what is left open. A source an admin has already mapped is never changed.",
  "rules": {
-  "Demo and contact forms on the site": null,
+  "Demo and contact forms on the site": "lead_type=demo_request|contact_sales",
   "Content downloads (Big Book, Go-Lives and Oh-Nos)": "lead_type=content_download",
   "Visits from search and AI answers": "utm_medium=organic",
   "ROI calculator": null,
   "LinkedIn lead forms on ads": "channel=linkedin_ads:*",
-  "Ad and post clicks to the site": null,
+  "Ad and post clicks to the site": "utm_source=linkedin|reddit;utm_medium=paid|social",
   "Newsletter replies and clicks": "utm_source=newsletter",
   "Community answers": "utm_medium=community",
   "Replies to one-to-one outreach": null,
@@ -33,11 +33,10 @@
   "Post-event follow-up": "record: replies on post-event sequences"
  },
  "notes": {
-  "Demo and contact forms on the site": "Two lead types (demo_request OR contact_sales): one field=value cannot say that. Needs an 'any of' rule or two sources.",
-  "Visits from search and AI answers": "Mapped on the first part only (first-touch utm_medium organic). The 'or referrer is a search or AI engine' part is not a lead field the intake stores.",
+  "Visits from search and AI answers": "Mapped on the first part only (first-touch utm_medium organic). The 'or referrer is a search or AI engine' part is not a stored field, so it is not counted.",
   "ROI calculator": "The form field holds the form's label as the website form sent it; the exact label for the ROI calculator is not known. Give me the label.",
   "LinkedIn lead forms on ads": "Prefix match: the CSV upload and the relay both store the channel as linkedin_ads:<form>.",
-  "Ad and post clicks to the site": "Two sources (linkedin or reddit) and two media (paid or social): one field=value cannot say that. Needs an 'any of' rule.",
+  "Ad and post clicks to the site": "Any of linkedin or reddit as utm_source, and any of paid or social as utm_medium.",
   "Newsletter replies and clicks": "Mapped on utm_source newsletter only; a newsletter reply record is a record, not a lead field.",
   "Case study readers who ask for a demo": "The asset field exists, but the case-study asset names are not known and there are several. Give me the asset value(s) or a landing page rule.",
   "Booth conversations": "Prefix match: Booth capture stores the channel as events:<event name>. Event lead imports share that channel, so this counts every event lead.",

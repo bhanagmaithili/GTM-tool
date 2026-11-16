@@ -28,7 +28,7 @@ async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_re
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
     assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"].startswith("waiting")
     assert len(report["overview tiles not loaded (no Overview motion to hold them)"]) == 4
-    assert report["rule counts"] == {"rules to set": 6, "rules not mappable": 4, "rules that are records, not lead fields": 9}  # nothing guessed: the 19 rules from the Marketing agent
+    assert report["rule counts"] == {"rules to set": 8, "rules not mappable": 2, "rules that are records, not lead fields": 9}  # nothing guessed: the 19 rules from the Marketing agent
     assert (await db_session.scalar(select(func.count()).select_from(TileRecord))) == 0
     assert "_new" not in json.dumps(report)
 

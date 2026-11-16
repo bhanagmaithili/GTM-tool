@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intake.models import InboundLeadRecord as Lead
@@ -32,12 +32,17 @@ WAITING = {
 }
 
 
-def _match(field: str, value: str):
+def _one(field: str, value: str):
     """channel, form and lead_type are columns of the lead; the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:* for every LinkedIn ads form)."""
     if field in ("channel", "form", "lead_type"):
         column = getattr(Lead, field)
         return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
     return Lead.attribution[field].astext == value
+
+
+def _match(rule: list[tuple[str, tuple[str, ...]]]):
+    """A lead counts when it meets every condition of the rule (;), and for each condition any of its values (|)."""
+    return and_(*[or_(*[_one(field, v) for v in values]) for field, values in rule])
 
 
 def _utc(moment: datetime) -> datetime:
@@ -54,7 +59,7 @@ async def counts(session: AsyncSession, sources: list[SourceRecord], start: date
     for s in sources:
         key = parse_key(s.attribution_key)
         found[s.id] = None if key is None else int(await session.scalar(
-            select(func.count()).select_from(Lead).where(Lead.received_at >= _utc(start), Lead.received_at < _utc(end), _sales_side(), _match(*key))) or 0)
+            select(func.count()).select_from(Lead).where(Lead.received_at >= _utc(start), Lead.received_at < _utc(end), _sales_side(), _match(key))) or 0)
     return found
 
 
@@ -67,7 +72,7 @@ async def funnel(session: AsyncSession, motion: MotionRecord, sources: list[Sour
         return [{"label": n, "count": None, "note": "Map the lead sources to the lead fields to count them."} for n in names]
     rows = (await session.execute(
         select(Lead.id, Lead.attribution, Lead.channel, Lead.account_id).where(
-            Lead.received_at >= _utc(start), Lead.received_at < _utc(end), _sales_side(), or_(*[_match(f, v) for f, v in set(keys)])))).all()
+            Lead.received_at >= _utc(start), Lead.received_at < _utc(end), _sales_side(), or_(*[_match(k) for k in keys])))).all()
     accounts = {r.account_id for r in rows if r.account_id}
     reached = {lead.id: lead for lead in await cohort.leads(session, 0) if lead.id in accounts}
     touched = sum(1 for a in accounts if a in reached and (h := reached[a].hours_to_first_touch) is not None and h <= 1)
