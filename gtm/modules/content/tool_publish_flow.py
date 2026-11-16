@@ -79,7 +79,9 @@ async def apply(session: AsyncSession, piece: Piece, row: Row, outcome: Outcome 
             row.live_at = outcome.at or now
             await _mark_posted(session, piece, row, by_id, now)
     if changed:
-        row.updated_at = piece.updated_at = now
+        row.updated_at = now
+        if moving:  # a details-only change (a reply count, a check time) does not make the piece look freshly edited
+            piece.updated_at = now
     return changed
 
 
@@ -90,18 +92,23 @@ async def _mark_posted(session: AsyncSession, piece: Piece, row: Row, by_id: uui
     if row.url:
         from gtm.modules.content import tool_publish_posted
 
-        await tool_publish_posted.with_address(session, piece, row.url, by_id, now)
-    else:
+        try:
+            async with session.begin_nested():
+                await tool_publish_posted.with_address(session, piece, row.url, by_id, now)
+            return
+        except Problem as error:  # e.g. another asset already has that address: the piece is still posted, the address stays on the row
+            logger.warning("Piece %s went live but its address was not kept on an asset: %s", piece.id, error)
+    if piece.status == "approved":
         piece.status, piece.posted_at, piece.owner_id = "posted", row.live_at or now, None
         session.add(Event(piece_id=piece.id, kind="posted", by_id=by_id, body=row.note or ADAPTERS[row.slot].words.get("live", "Sent"), created_at=now))
 
 
-async def _run(session: AsyncSession, piece: Piece, row: Row, step, call: Call, by_id: uuid.UUID | None = None) -> bool:
+async def _run(session: AsyncSession, piece: Piece, row: Row, step, call: Call, by_id: uuid.UUID | None = None, *, fails_row: bool = True) -> bool:
     """One tool call. A refusal by the tool is kept on the row as failed with its plain words; nothing raises except 'not connected'."""
     try:
         return await apply(session, piece, row, await step(call, piece, row), call.now, by_id)
     except ToolSaysNo as error:
-        outcome = Outcome(state="failed", note=str(error)[:500])
+        outcome = Outcome(state="failed" if fails_row else None, note=str(error)[:500])
     except (NotConnected, Conflict, Forbidden):
         raise
     except Exception:  # noqa: BLE001 - kept on the piece in plain words and handed to a person
@@ -159,12 +166,12 @@ async def act(session: AsyncSession, actor: Actor, piece: Piece, name: str, clie
     if not rules.may_act(actor, piece, row, action):
         raise Forbidden("Only its author can do that, and only while it is waiting." if action.who == "author_only" else "Only its author or an admin can do that, and only while it is waiting.")
     row.acted_by_id, row.acted_at = actor.user_id, now
-    await _run(session, piece, row, action.run, await _call(session, adapter, slot, piece, now, client, actor), actor.user_id)
+    await _run(session, piece, row, action.run, await _call(session, adapter, slot, piece, now, client, actor), actor.user_id, fails_row=action.fails_row)
     return row
 
 
 async def check_one(session: AsyncSession, piece: Piece, row: Row, client: Any = None, now: datetime | None = None) -> bool:
-    """Ask the tool about one piece (read-only) and apply the answer. A check never turns a piece to failed: a problem is a note."""
+    """Ask the tool about one piece (read-only toward the tool) and apply the answer. A tool that cannot be reached is a note, never a failure; only an adapter finding its draft gone sets failed."""
     found = await adapter_on(session, piece.kind)
     if found is None:
         raise NotConnected("This publish slot is switched off.")

@@ -82,6 +82,7 @@ class Action:
     run: Step
     who: str = "author"
     confirm: str = ""
+    fails_row: bool = True  # False for a side button (Send test): the tool refusing it is a note, the piece stays where it is
 
 
 @dataclass(frozen=True)
@@ -95,8 +96,8 @@ class Adapter:
     start: Step | None = None  # on approval, for a 'staged' tool: make the draft
     actions: tuple[Action, ...] = ()
     why_not: Callable[[AsyncSession, dict[str, Any]], Awaitable[str | None]] | None = None  # for the settings card: what is missing before the slot can work (None = connected)
-    setting_names: tuple[str, ...] = ()
-    detail_names: tuple[str, ...] = ()  # what the author fills in on the piece for this tool before it goes out (who the mail is to, a subject line)  # the non-secret settings an admin may save on the slot
+    setting_names: tuple[str, ...] = ()  # the non-secret settings an admin may save on the slot
+    detail_names: tuple[str, ...] = ()  # what the author fills in on the piece for this tool before it goes out (who the mail is to, a subject line)
     words: dict[str, str] = field(default_factory=dict)  # state -> what the piece shows ("Ready to post", "Sent")
 
     def action(self, name: str) -> Action | None:

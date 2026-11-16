@@ -98,7 +98,8 @@ async def test_only_an_admin_switches_a_slot_and_only_known_settings_are_kept(ap
     head = await _on(api, db_session)
     assert (await api.put(f"/api/v2/content-pieces/publish-slots/{SLOT}", headers=head, json={"settings": {"api_key": "x"}})).status_code == 422
     listed = (await api.get("/api/v2/content-pieces/publish-slots", headers=mine)).json()
-    assert [(s["key"], s["enabled"], s["settings"]) for s in listed] == [(SLOT, True, {"page": "1"})]
+    assert [(s["key"], s["enabled"], s["settings"]) for s in listed if s["key"] == SLOT] == [(SLOT, True, {"page": "1"})]
+    assert all(not s["enabled"] for s in listed if s["key"] != SLOT)
 
 
 async def test_ready_then_the_authors_click_posts_once_and_marks_it_posted(api, db_session):
