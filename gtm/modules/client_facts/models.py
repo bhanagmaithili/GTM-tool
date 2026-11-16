@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func, true
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func, text, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +22,7 @@ class ClientFactRecord(Base):
     __tablename__ = "client_facts"
     __table_args__ = (
         Index("ix_client_facts_account", "account_id", "status"),
+        Index("uq_client_facts_external_id", "external_id", unique=True, postgresql_where=text("external_id IS NOT NULL")),
         CheckConstraint("account_id IS NOT NULL OR customer_name IS NOT NULL", name="ck_client_facts_customer"),
     )
 
@@ -29,6 +30,7 @@ class ClientFactRecord(Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))  # read-only link: any account; empty when the customer is only a typed name
     customer_name: Mapped[str | None] = mapped_column(String(200))  # the customer as typed, when it is not an account in the CRM (a fact has an account or a name, never neither)
     named: Mapped[bool] = mapped_column(Boolean, server_default=true(), default=True)  # False = anonymised: the customer's name is never printed in a draft or sent to Studio
+    external_id: Mapped[str | None] = mapped_column(String(60))  # the ID the statement has in the approved list it was imported from; an import never overwrites a fact that has it
     kind: Mapped[str] = mapped_column(String(16), server_default="number")
     claim: Mapped[str] = mapped_column(String(500))  # what the fact says, in words
     value: Mapped[str | None] = mapped_column(String(200))  # the number or figure itself, as written (no unit maths)

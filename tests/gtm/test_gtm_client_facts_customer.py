@@ -3,9 +3,7 @@ from __future__ import annotations
 
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_account, make_user, token_for
-from tests.gtm.test_gtm_client_facts import MARKETING, SOURCE, URL, _marketer
-
-__all__ = ["MARKETING"]
+from tests.gtm.test_gtm_client_facts import SOURCE, URL, _marketer
 
 
 async def test_a_customer_can_be_any_account_in_the_crm_without_a_closed_won_deal(api, db_session):

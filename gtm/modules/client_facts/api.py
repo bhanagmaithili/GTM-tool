@@ -4,10 +4,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, File, Form, Query, UploadFile
 from sqlalchemy import select
 
-from gtm.modules.client_facts import service
+from gtm.modules.client_facts import importer, service
 from gtm.modules.client_facts.models import ClientFactRecord as Record
 from gtm.modules.client_facts.schemas import (
     ClientFact, ClientFactChange, ClientFactCreate, ClientFactDetail, CustomerRef, Retire, Status, StudioFacts, UseCheck, UseCheckRequest,
@@ -64,6 +64,20 @@ async def check_facts_for_use(body: UseCheckRequest, session: DbSession, actor: 
     """May content use these facts? Only approved, unexpired ones pass; each failure says why. (Content approval asks this.)"""
     service.require_marketing(actor)
     return await service.use_check(session, body.fact_ids)
+
+
+@router.post("/import/dry-run", response_model=importer.ImportResult)
+async def check_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
+    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
+    service.require_marketing(actor)
+    return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
+
+
+@router.post("/import/apply", response_model=importer.ImportResult, status_code=201)
+async def apply_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), confirm_sha: Annotated[str, Form(description="The file_sha the check of this same file returned.")] = "") -> importer.ImportResult:
+    """Create the new facts from a CSV that was checked, as drafts for someone else to approve. A fact that already exists is never changed; refused rows are listed, not dropped."""
+    service.require_marketing(actor)
+    return await importer.apply(session, actor, await file.read(importer.MAX_BYTES + 1), confirm_sha)
 
 
 @router.post("", response_model=ClientFactDetail, status_code=201)

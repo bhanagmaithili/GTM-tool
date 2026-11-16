@@ -24,6 +24,7 @@ class ClientFact(BaseModel):
     account: CustomerRef | None = Field(description="The CRM account it is about; empty when the customer was only typed as a name.")
     customer: str = Field(description="The customer's name for display: the account's, else the name that was typed.")
     named: bool = Field(description="False = anonymised: the customer's name is never printed in a draft or sent to Studio.")
+    external_id: str | None = Field(None, description="The ID the statement has in the list it was imported from.")
     kind: Kind
     claim: str
     value: str | None

@@ -1,0 +1,30 @@
+{
+  "id": "marketing-facts-import",
+  "title": "Import approved facts",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.51-mktfacts3",
+  "version": "v5.51-mktfacts3",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/approved-facts"
+  ],
+  "summary": "Add facts about any customer, mark one anonymised, or import a list from a CSV.",
+  "learned": [
+    "That a fact can be anonymised, and where to import a CSV"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/approved-facts",
+      "text": "On Approved facts, Add a fact now takes any account, or a customer typed by name when it isn't in the CRM. Choose Anonymised and the customer's name is never printed in a draft or sent to Studio. Import a CSV adds a whole list: it checks the file first, shows what it would create or leave alone, then creates drafts for someone else to approve. A fact that already exists is never changed. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

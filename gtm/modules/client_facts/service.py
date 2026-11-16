@@ -97,7 +97,7 @@ async def _lookups(session: AsyncSession, facts: list[Fact]) -> tuple[dict, dict
 async def items(session: AsyncSession, facts: list[Fact]) -> list[ClientFact]:
     accounts, people = await _lookups(session, facts)
     return [ClientFact(
-        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", named=f.named, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
+        id=f.id, account=CustomerRef(id=f.account_id, name=accounts.get(f.account_id, "An account")) if f.account_id else None, customer=accounts.get(f.account_id) or f.customer_name or "A customer", named=f.named, external_id=f.external_id, kind=f.kind, claim=f.claim, value=f.value, source_url=f.source_url,
         status=effective(f), recorded_status=f.status, usable=usable(f), approver=_ref(people.get(f.approver_id)), approved_by=_ref(people.get(f.approved_by_id)), approved_at=f.approved_at,
         expires_on=f.expires_on, notes=f.notes, created_by=_ref(people.get(f.created_by_id)), created_at=f.created_at, updated_at=f.updated_at) for f in facts]  # fmt: skip
 
