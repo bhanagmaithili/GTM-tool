@@ -15100,6 +15100,18 @@
             ],
             "description": "The CRM account it is about; empty when the customer was only typed as a name."
           },
+          "anonymised_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty.",
+            "title": "Anonymised Name"
+          },
           "approved_at": {
             "anyOf": [
               {
@@ -15292,6 +15304,18 @@
       "ClientFactChange": {
         "description": "Only the fields sent change; an empty text clears one. Changing what an approved fact says sends it back to draft for a new approval.",
         "properties": {
+          "anonymised_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymised Name"
+          },
           "approver_id": {
             "anyOf": [
               {
@@ -15413,6 +15437,19 @@
             "description": "Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM.",
             "title": "Account Id"
           },
+          "anonymised_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Anonymised facts only: what stands in for the customer's name everywhere it is sent. It must not name the customer.",
+            "title": "Anonymised Name"
+          },
           "approver_id": {
             "anyOf": [
               {
@@ -15530,6 +15567,18 @@
               }
             ],
             "description": "The CRM account it is about; empty when the customer was only typed as a name."
+          },
+          "anonymised_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty.",
+            "title": "Anonymised Name"
           },
           "approved_at": {
             "anyOf": [
@@ -101938,7 +101987,7 @@
     },
     "/api/v2/client-facts/import/dry-run": {
       "post": {
-        "description": "Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.",
+        "description": "Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind, anonymised name): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written.",
         "operationId": "check_facts_import",
         "requestBody": {
           "content": {

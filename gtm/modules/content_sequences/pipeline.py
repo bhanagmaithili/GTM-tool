@@ -28,14 +28,17 @@ PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
 
 
-async def anonymous_names(session: AsyncSession, piece: Piece | None) -> list[str]:
-    """The ways the piece's account is written, when everything Studio would be told about it is anonymised (it has facts in play and none is named). Empty otherwise: a named fact names the customer on purpose."""
+async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[str, str]:
+    """The ways the piece's account is written (lower case), each with what replaces it, when everything Studio would be told about the account is anonymised (it has facts in play and none is named).
+    What replaces it is the facts' own anonymised name when they all share one, else "a customer". Empty otherwise: a named fact names the customer on purpose."""
     if piece is None or piece.account_id is None:
-        return []
+        return {}
     facts = await fact_rules.for_studio(session, piece.account_id, True)
     if not facts or any(f.named for f in facts):
-        return []
-    return anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))
+        return {}
+    stands_in = {f.customer for f in facts}
+    said = stands_in.pop() if len(stands_in) == 1 else anonymise.GENERIC
+    return {name.lower(): said for name in anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))}
 
 
 async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None) -> dict[str, Any]:
@@ -63,7 +66,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
     names = await anonymous_names(session, piece)
     if names:
-        accounts = [{"id": a["id"], "name": anonymise.GENERIC} for a in accounts]  # the id stays; the name never goes to Studio
+        accounts = [{"id": a["id"], "name": next(iter(names.values()))} for a in accounts]  # the id stays; the name never goes to Studio
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,

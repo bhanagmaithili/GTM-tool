@@ -27,10 +27,10 @@ def _pattern(names: list[str]) -> re.Pattern[str] | None:
     return re.compile(r"(?<!\w)(" + "|".join(re.escape(n) for n in names) + r")(?!\w)", re.IGNORECASE) if names else None
 
 
-def scrub(text: str | None, names: list[str]) -> str | None:
-    """The text with each way of writing the customer's name replaced by a neutral phrase."""
+def scrub(text: str | None, names: list[str], replacement: str = GENERIC) -> str | None:
+    """The text with each way of writing the customer's name replaced by a neutral phrase (the fact's own anonymised name when it has one)."""
     pattern = _pattern(names)
-    return pattern.sub(GENERIC, text) if text and pattern else text
+    return pattern.sub(lambda _: replacement, text) if text and pattern else text
 
 
 def mentions(text: str | None, names: list[str]) -> bool:
@@ -38,12 +38,20 @@ def mentions(text: str | None, names: list[str]) -> bool:
     return bool(text and pattern and pattern.search(text))
 
 
-def scrub_deep(value: Any, names: list[str]) -> Any:
-    """Every text inside a payload (dicts, lists, strings), scrubbed. The last line of defence before anything leaves for Studio."""
-    if isinstance(value, str):
-        return scrub(value, names)
-    if isinstance(value, dict):
-        return {key: scrub_deep(item, names) for key, item in value.items()}
-    if isinstance(value, list):
-        return [scrub_deep(item, names) for item in value]
-    return value
+def scrub_deep(value: Any, hidden: list[str] | dict[str, str]) -> Any:
+    """Every text inside a payload (dicts, lists, strings), scrubbed. ``hidden`` is the names to hide, or a map from each name (lower case) to what replaces it. The last line of defence before anything leaves for Studio."""
+    mapping = {n.lower(): GENERIC for n in hidden} if isinstance(hidden, list) else {n.lower(): said for n, said in hidden.items()}
+    pattern = _pattern(sorted(mapping, key=len, reverse=True))
+    if pattern is None:
+        return value
+
+    def walk(item: Any) -> Any:
+        if isinstance(item, str):
+            return pattern.sub(lambda m: mapping.get(m.group(0).lower(), GENERIC), item)
+        if isinstance(item, dict):
+            return {key: walk(inner) for key, inner in item.items()}
+        if isinstance(item, list):
+            return [walk(inner) for inner in item]
+        return item
+
+    return walk(value)

@@ -32,6 +32,7 @@ HEADINGS = {
     "source": {"sourceurl", "source", "sourcelink", "url"},
     "value": {"value", "figure", "number"},
     "kind": {"kind", "type"},
+    "display": {"anonymisedname", "anonymizedname", "anonymiseddescription", "standsin", "displayname"},  # optional: what stands in for the customer when the row is anonymised
 }
 Action = Literal["create", "skip_exists", "skip_duplicate", "invalid"]
 
@@ -121,6 +122,7 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
             "No customer." if not customer else "No final wording." if not claim else f"The wording is {len(claim)} characters: the limit is 500." if len(claim) > 500
             else "Say named or anonymised." if base["named"] is None else f"More than one account is called “{customer}”: use the exact account name or ask for a typed name." if len(hits) > 1
             else "The source must be a link (https://…)." if row.get("source") and not re.match(r"https?://", row["source"]) else "The figure is longer than 200 characters." if len(row.get("value", "")) > 200
+            else "The anonymised name still names the customer: describe them without the name." if base["named"] is False and anonymise.mentions(row.get("display", ""), anonymise.names_for(customer, *([hits[0].name] if hits else []))) else "The anonymised name is longer than 200 characters." if len(row.get("display", "")) > 200
             else f"“{row['kind']}” is not a kind (number, claim, quote, date, other)." if row.get("kind") and row["kind"].lower() not in KINDS else None
         )  # fmt: skip
         if problem or (ext and len(ext) > 60):
@@ -141,7 +143,7 @@ async def plan(session: AsyncSession, data: bytes) -> tuple[list[ImportRow], lis
         file_words.add(words)
         if ext:
             file_ids.add(ext)
-        to_create.append({"_words": words, "external_id": ext, "account_id": account, "customer_name": None if account else customer, "named": base["named"], "claim": claim, "value": row.get("value") or None, "source_url": row.get("source") or None, "kind": (row.get("kind") or "claim").lower()})
+        to_create.append({"_words": words, "external_id": ext, "account_id": account, "customer_name": None if account else customer, "named": base["named"], "anonymised_name": (row.get("display") or None) if base["named"] is False else None, "claim": claim, "value": row.get("value") or None, "source_url": row.get("source") or None, "kind": (row.get("kind") or "claim").lower()})
     return out, to_create
 
 

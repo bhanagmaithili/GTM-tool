@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ClientFactCreateAccountId } from './clientFactCreateAccountId';
+import type { ClientFactCreateAnonymisedName } from './clientFactCreateAnonymisedName';
 import type { ClientFactCreateApproverId } from './clientFactCreateApproverId';
 import type { ClientFactCreateCustomerName } from './clientFactCreateCustomerName';
 import type { ClientFactCreateExpiresOn } from './clientFactCreateExpiresOn';
@@ -16,6 +17,8 @@ import type { ClientFactCreateValue } from './clientFactCreateValue';
 export interface ClientFactCreate {
   /** Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM. */
   account_id?: ClientFactCreateAccountId;
+  /** Anonymised facts only: what stands in for the customer's name everywhere it is sent. It must not name the customer. */
+  anonymised_name?: ClientFactCreateAnonymisedName;
   /** Who must approve it; anyone but its author when left out. */
   approver_id?: ClientFactCreateApproverId;
   /**

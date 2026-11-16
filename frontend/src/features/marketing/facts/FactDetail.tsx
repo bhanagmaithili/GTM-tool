@@ -31,6 +31,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
   const approve = useApproveClientFact();
   const retire = useRetireClientFact();
   const [named, setNamed] = useState(fact.named);
+  const [standsIn, setStandsIn] = useState(fact.anonymised_name ?? "");
   const [claim, setClaim] = useState(fact.claim);
   const [value, setValue] = useState(fact.value ?? "");
   const [source, setSource] = useState(fact.source_url ?? "");
@@ -78,6 +79,11 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             <option value="anonymised">Anonymised: never named or sent</option>
           </Select>
         </Field>
+        {named ? null : (
+          <Field label="What stands in for the customer" hint="Sent instead of the name. Empty: &quot;a customer&quot;. It must not name them.">
+            <Input maxLength={200} value={standsIn} disabled={closed} onChange={(event) => setStandsIn(event.target.value)} placeholder="a UK payroll and HR software provider" />
+          </Field>
+        )}
         <Field label="The fact, in words">
           <Input value={claim} disabled={closed} onChange={(event) => setClaim(event.target.value)} />
         </Field>
@@ -110,7 +116,7 @@ function Body({ fact }: { fact: ClientFactDetail }) {
             variant="primary"
             loading={change.isPending}
             onClick={() =>
-              void run(() => change.mutateAsync({ factId: fact.id, data: { named, claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
+              void run(() => change.mutateAsync({ factId: fact.id, data: { named, anonymised_name: named ? "" : standsIn.trim(), claim: claim.trim(), value: value.trim() || null, source_url: source.trim() || null, expires_on: expires || null, notes: notes.trim() || null } }), "Saved")
             }
           >
             Save changes

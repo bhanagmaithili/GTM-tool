@@ -68,7 +68,7 @@ async def check_facts_for_use(body: UseCheckRequest, session: DbSession, actor: 
 
 @router.post("/import/dry-run", response_model=importer.ImportResult)
 async def check_facts_import(session: DbSession, actor: CurrentActor, file: UploadFile = File(...)) -> importer.ImportResult:
-    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
+    """Check a CSV (ID, customer, final wording, named/anonymised, source URL; optional figure, kind, anonymised name): each row is shown as create, left alone (it exists) or refused, with why. Nothing is written."""
     service.require_marketing(actor)
     return await importer.check(session, actor, await file.read(importer.MAX_BYTES + 1))
 
@@ -89,9 +89,10 @@ async def create_client_fact(body: ClientFactCreate, session: DbSession, actor: 
     await service.need_user(session, body.approver_id)
     now = utc_now_naive()
     fact = Record(
-        id=uuid.uuid4(), account_id=body.account_id, named=body.named, customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
+        id=uuid.uuid4(), account_id=body.account_id, named=body.named, anonymised_name=service.tidy(body.anonymised_name), customer_name=None if body.account_id else service.tidy(body.customer_name), kind=body.kind, claim=body.claim.strip(), value=service.tidy(body.value), source_url=service.tidy(body.source_url),
         approver_id=body.approver_id, expires_on=body.expires_on, notes=service.tidy(body.notes), status="draft", created_by_id=actor.user_id, created_at=now, updated_at=now,
     )  # fmt: skip
+    await service.need_display_clean(session, fact)
     session.add(fact)
     await session.flush()
     service.log(session, fact, actor, "created", f"{body.kind}: {fact.claim[:100]}")
@@ -117,6 +118,8 @@ async def change_client_fact(fact_id: uuid.UUID, body: ClientFactChange, session
     if new["kind"] is None or new["claim"] is None or new["named"] is None:
         new["kind"], new["claim"], new["named"] = new["kind"] or old["kind"], new["claim"] or old["claim"], old["named"] if new["named"] is None else new["named"]
     await service.need_user(session, new["approver_id"])
+    if new["anonymised_name"] != old["anonymised_name"]:
+        await service.need_display_clean(session, Record(account_id=fact.account_id, customer_name=fact.customer_name, anonymised_name=new["anonymised_name"]))
     changed = service.describe(old, new)
     if changed:
         reopen = fact.status == "approved" and any(old[f] != new[f] for f in service.CONTENT)

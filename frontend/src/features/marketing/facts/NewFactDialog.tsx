@@ -16,6 +16,7 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
   const [typedName, setTypedName] = useState("");
   const [kind, setKind] = useState<Kind>("number");
   const [named, setNamed] = useState(true);
+  const [standsIn, setStandsIn] = useState("");
   const [claim, setClaim] = useState("");
   const [value, setValue] = useState("");
   const [source, setSource] = useState("");
@@ -33,7 +34,7 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
         data: {
           ...(typed ? { customer_name: typedName.trim() } : { account_id: account }),
           kind,
-          ...(named ? {} : { named: false }),
+          ...(named ? {} : { named: false, ...(standsIn.trim() ? { anonymised_name: standsIn.trim() } : {}) }),
           claim: claim.trim(),
           ...(value.trim() ? { value: value.trim() } : {}),
           ...(source.trim() ? { source_url: source.trim() } : {}),
@@ -96,7 +97,14 @@ export function NewFactDialog({ onClose, onMade }: { onClose: () => void; onMade
             <option value="anonymised">Anonymised: never named or sent</option>
           </Select>
         </Field>
-        {named ? null : <p className="text-sm text-fg-muted">Write the fact without the customer's name. It can't be approved while the words still name them.</p>}
+        {named ? null : (
+          <>
+            <Field label="What stands in for the customer (optional)" hint="Sent instead of the name. Empty: &quot;a customer&quot;.">
+              <Input maxLength={200} value={standsIn} onChange={(event) => setStandsIn(event.target.value)} placeholder="a UK payroll and HR software provider" />
+            </Field>
+            <p className="text-sm text-fg-muted">Write the fact without the customer's name. It can't be approved while the words still name them.</p>
+          </>
+        )}
         <Field label="The fact, in words">
           <Input value={claim} onChange={(event) => setClaim(event.target.value)} placeholder="Cut onboarding from 14 to 6 weeks" />
         </Field>

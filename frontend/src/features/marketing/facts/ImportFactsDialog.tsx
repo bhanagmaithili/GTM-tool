@@ -48,7 +48,7 @@ export function ImportFactsDialog({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={(open) => !open && !busy && onClose()}
       title="Import facts from a CSV"
-      description="Columns: ID, customer, final wording, named/anonymised, source URL (a figure column is optional). The file is checked first. Facts are added as drafts for someone else to approve; ones that already exist are never changed."
+      description="Columns: ID, customer, final wording, named/anonymised, source URL (a figure column and an anonymised name column are optional). The file is checked first. Facts are added as drafts for someone else to approve; ones that already exist are never changed."
       footer={
         <>
           {problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}

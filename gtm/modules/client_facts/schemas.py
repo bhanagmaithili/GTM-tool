@@ -24,6 +24,7 @@ class ClientFact(BaseModel):
     account: CustomerRef | None = Field(description="The CRM account it is about; empty when the customer was only typed as a name.")
     customer: str = Field(description="The customer's name for display: the account's, else the name that was typed.")
     named: bool = Field(description="False = anonymised: the customer's name is never printed in a draft or sent to Studio.")
+    anonymised_name: str | None = Field(None, description="What stands in for the customer when the fact is anonymised, e.g. 'a UK payroll and HR software provider'. 'a customer' when empty.")
     external_id: str | None = Field(None, description="The ID the statement has in the list it was imported from.")
     kind: Kind
     claim: str
@@ -58,6 +59,7 @@ class ClientFactCreate(BaseModel):
     account_id: uuid.UUID | None = Field(None, description="Any account in the CRM. Leave out and give customer_name when the customer is not in the CRM.")
     customer_name: str | None = Field(None, max_length=200, description="A typed customer name, only used when there is no account_id.")
     named: bool = Field(True, description="False = anonymised: the customer's name is never printed in a draft or sent to Studio.")
+    anonymised_name: str | None = Field(None, max_length=200, description="Anonymised facts only: what stands in for the customer's name everywhere it is sent. It must not name the customer.")
     kind: Kind = "number"
     claim: str = Field(min_length=1, max_length=500)
     value: str | None = Field(None, max_length=200)
@@ -78,6 +80,7 @@ class ClientFactChange(BaseModel):
 
     kind: Kind | None = None
     named: bool | None = None
+    anonymised_name: str | None = Field(None, max_length=200)
     claim: str | None = Field(None, min_length=1, max_length=500)
     value: str | None = Field(None, max_length=200)
     source_url: str | None = Field(None, max_length=2000)
