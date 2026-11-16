@@ -51726,6 +51726,140 @@
         "title": "NamedCount",
         "type": "object"
       },
+      "NeedsAttention": {
+        "properties": {
+          "control_panel": {
+            "description": "Whether the viewer can open the Control panel; when false the items link to the task only.",
+            "title": "Control Panel",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NeedsAttentionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "items",
+          "control_panel"
+        ],
+        "title": "NeedsAttention",
+        "type": "object"
+      },
+      "NeedsAttentionItem": {
+        "properties": {
+          "approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "description": "Days overdue, or days waiting for approval.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "motion_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Control panel motion the item is filed under, when it has one.",
+            "title": "Motion Key"
+          },
+          "motion_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion Name"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "description": "overdue (an action item past its due date) or approval (waiting more than two days for its approver).",
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_label": {
+            "title": "Reason Label",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When an approval began waiting; null for an overdue item.",
+            "title": "Waiting Since"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "reason",
+          "reason_label",
+          "owner",
+          "approver",
+          "due_at",
+          "days"
+        ],
+        "title": "NeedsAttentionItem",
+        "type": "object"
+      },
       "NeverLogCreate": {
         "properties": {
           "everyone": {
@@ -117303,6 +117437,28 @@
         "summary": "Make Tracked Link",
         "tags": [
           "marketing-assets"
+        ]
+      }
+    },
+    "/api/v2/marketing/attention": {
+      "get": {
+        "description": "What needs the marketing head's attention: action items past their due date and approvals waiting more than two days.",
+        "operationId": "marketing_attention",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsAttention"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Marketing Attention",
+        "tags": [
+          "marketing control panel"
         ]
       }
     },

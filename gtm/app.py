@@ -41,6 +41,7 @@ from gtm.modules.marketing_abm.api import router as marketing_abm_router
 from gtm.modules.marketing_ads.api import router as marketing_ads_router
 from gtm.modules.marketing_assets.api import router as marketing_assets_router
 from gtm.modules.marketing_plan.api import router as marketing_plan_router
+from gtm.modules.marketing_plan.attention import router as marketing_attention_router
 from gtm.modules.marketing_briefs.api import router as marketing_briefs_router
 from gtm.modules.marketing_briefs.campaign_api import router as marketing_campaigns_router
 from gtm.modules.me.api import router as me_router
@@ -160,6 +161,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_ads_router,
     marketing_assets_router,
     marketing_plan_router,
+    marketing_attention_router,
     client_facts_router,
     marketing_briefs_router,
     marketing_campaigns_router,
