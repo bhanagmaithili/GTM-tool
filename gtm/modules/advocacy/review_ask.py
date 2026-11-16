@@ -43,6 +43,9 @@ from gtm.platform.schemas import PersonRef
 SLOT = "marketing.advocacy.review_ask"
 MONTHLY_KEY, SEND_KEY, LINKS_KEY = "review_ask_monthly_on", "review_ask_send_on", "review_ask_links"  # in the Marketing settings map: no migration
 SITES: tuple[str, ...] = ("g2", "capterra", "gartner")
+AGENT_KEY = "review_ask_agent_on"  # own switch for the Studio slot (default off), beside the others in the Marketing settings map
+# A review ask needs the customer's agreement to be named publicly: a 'reference' permission (a 'review' kind may be added later). A logo, quote or case-study permission is not that.
+REVIEW_KINDS: tuple[str, ...] = ("reference", "review")
 MAX_PER_RUN = 10
 OPEN_PIECE = ("draft", "in_review", "sent_back", "approved")
 STALE_DAYS = 30
@@ -64,7 +67,7 @@ async def slot_ready(session: AsyncSession) -> bool:
 
 async def settings_view(session: AsyncSession) -> ReviewAskSettings:
     stored = await _stored(session)
-    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session))
+    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session), agent_on=bool(stored.get(AGENT_KEY)))
 
 
 async def save_settings(session: AsyncSession, change: ReviewAskSettingsChange) -> ReviewAskSettings:
@@ -74,6 +77,8 @@ async def save_settings(session: AsyncSession, change: ReviewAskSettingsChange) 
         stored[MONTHLY_KEY] = change.monthly_on
     if change.send_on is not None:
         stored[SEND_KEY] = change.send_on
+    if change.agent_on is not None:
+        stored[AGENT_KEY] = change.agent_on
     if change.links is not None:
         links = dict(stored.get(LINKS_KEY) or {})
         for site, url in change.links.items():
@@ -98,6 +103,39 @@ def tracked_link(base: str, site: str, account_id: uuid.UUID) -> str:
     return urlunparse(parts._replace(query=urlencode(query)))
 
 
+def permission_reason(rows: list[Permission], today: date | None = None) -> str | None:
+    """Why these permission rows (one customer) don't allow a review ask; None when they do. Only the review kinds count, the NEWEST row of a kind decides, and a withdrawn or declined one blocks."""
+    latest: dict[str, Permission] = {}
+    for row in sorted((r for r in rows if r.kind in REVIEW_KINDS), key=lambda r: (r.updated_at or datetime.min, r.created_at or datetime.min), reverse=True):
+        latest.setdefault(row.kind, row)
+    if not latest:
+        return "No reference permission is on record for this customer."
+    states = {kind: permissions.effective(row, today) for kind, row in latest.items()}
+    blocked = next((state for state in states.values() if state in ("withdrawn", "declined")), None)
+    if blocked:
+        return f"Their permission was {blocked}."
+    if "granted" not in states.values():
+        return f"Their permission isn't granted ({next(iter(states.values()))})."
+    return None
+
+
+async def may_ask(session: AsyncSession, account_id: uuid.UUID, today: date | None = None) -> str | None:
+    """THE check for a review ask, used by the monthly list, by the draft and again at send: the account exists and has an active owner, the review permission is granted, unexpired and not withdrawn,
+    and the customer is outside the cool-down. Returns the reason in plain words, or None."""
+    today = today or permissions.today()
+    row = (await session.execute(select(companies.c.assigned_to_id).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
+    if row is None:
+        return "That customer doesn't exist."
+    owner = await session.get(UserRecord, row.assigned_to_id) if row.assigned_to_id else None
+    if owner is None or not owner.is_active:
+        return "This customer has no active account owner, so nobody can approve the ask. Give it an owner first."
+    rows = list((await session.scalars(select(Permission).where(Permission.account_id == account_id))).all())
+    if (why := permission_reason(rows, today)) is not None:
+        return why
+    check = await asks.eligibility(session, account_id, today)
+    return None if check.ok else (check.reason or "This customer was asked too recently.")
+
+
 async def _owners(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, UserRecord]:
     return {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
 
@@ -108,7 +146,7 @@ async def eligible(session: AsyncSession, today: date | None = None, limit: int 
     by_account: dict[uuid.UUID, list[Permission]] = {}
     for p in (await session.scalars(select(Permission))).all():
         by_account.setdefault(p.account_id, []).append(p)
-    willing = [a for a, rows in by_account.items() if any(permissions.effective(p) == "granted" for p in rows) and not any(permissions.effective(p) == "withdrawn" for p in rows)]
+    willing = [a for a, rows in by_account.items() if permission_reason(rows, today) is None]
     if not willing:
         return []
     rows = (await session.execute(select(companies.c.id, companies.c.name, companies.c.assigned_to_id).where(companies.c.id.in_(willing), companies.c.deleted_at.is_(None)).order_by(companies.c.name))).all()
@@ -134,7 +172,8 @@ async def draft(session: AsyncSession, account_id: uuid.UUID, site: Site, now: d
         raise Unprocessable("This customer has no account owner, so nobody can approve the ask. Give it an owner first.")
     if await session.scalar(select(Piece.id).where(Piece.kind == "review_ask", Piece.account_id == account_id, Piece.status.in_(OPEN_PIECE))):
         raise Conflict("A review ask for this customer is already waiting.")
-    await asks.need_allowed(session, account_id)
+    if (why := await may_ask(session, account_id)) is not None:
+        raise Conflict(why)
     base = (await _stored(session)).get(LINKS_KEY, {}).get(site)
     if not base:
         raise Unprocessable(f"Add the {site.upper() if site == 'g2' else site.title()} review link first (Review asks settings).")
@@ -148,7 +187,8 @@ async def draft(session: AsyncSession, account_id: uuid.UUID, site: Site, now: d
     session.add(PieceEvent(piece_id=piece.id, kind="created", by_id=by, body="Drafted by the monthly review-ask check" if by is None else "Drafted from the review asks list", created_at=now))
     queued = False
     slot = await session.get(StudioJobSlotRecord, SLOT)
-    if slot is not None and slot.ready:
+    # The slot has its own builder and finisher (review_ask_slot, tags only) and its own switch, off by default: a ready slot alone never queues a run.
+    if slot is not None and slot.ready and (await _stored(session)).get(AGENT_KEY):
         session.add(StudioRunRecord(
             id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={}, skipped=[],
             request={"run_type": "review_ask", "piece_id": str(piece.id), "account_id": str(account_id), "site": site, "link": link},
@@ -167,7 +207,11 @@ async def monthly(session: AsyncSession, now: datetime) -> int:
         return 0
     made = 0
     for candidate in await eligible(session, now.date(), MAX_PER_RUN):
-        await draft(session, candidate.account.id, site, now)  # type: ignore[arg-type]
+        try:
+            async with session.begin_nested():
+                await draft(session, candidate.account.id, site, now)  # type: ignore[arg-type]
+        except (Conflict, Unprocessable):
+            continue  # one customer's problem (a race, a removed link) doesn't stop the rest
         made += 1
     await session.commit()
     return made
@@ -179,7 +223,7 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, piece_id: uuid
         raise Conflict(SENDING_OFF)
     if actor.impersonated_by:
         raise Conflict("Not while viewing as someone else.")
-    piece = await session.get(Piece, piece_id)
+    piece = await session.get(Piece, piece_id, with_for_update=True)  # two sends of one piece wait here; the second sees it posted
     if piece is None or piece.kind != "review_ask" or piece.account_id is None:
         raise Unprocessable("That isn't a review ask.")
     if piece.status != "approved":
@@ -187,7 +231,8 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, piece_id: uuid
     owner_id = (await session.execute(select(companies.c.assigned_to_id).where(companies.c.id == piece.account_id))).scalar()
     if owner_id != actor.user_id:
         raise Forbidden("Only the customer's account owner sends their review ask.")
-    await asks.need_allowed(session, piece.account_id)
+    if (why := await may_ask(session, piece.account_id)) is not None:  # the permission may have been withdrawn or expired since the draft was approved
+        raise Conflict(f"Not sent: {why}")
     to = body.to_email.strip()
     if "@" not in to or not may_reach(to):
         raise Unprocessable(f"Not sent: {BLOCKED_NOTE}" if "@" in to else "Not sent: that isn't an email address.")

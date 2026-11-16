@@ -18,9 +18,11 @@ class ReviewAskSettings(BaseModel):
     send_on: bool = Field(description="Whether an approved Review ask may be sent from the account owner's Gmail. OFF until Rakesh approves: nothing leaves the CRM while it is off.")
     links: dict[str, str] = Field(description="The page on each review site where a customer leaves a review ('g2', 'capterra', 'gartner'). The tracked link adds the source to it.")
     slot_ready: bool = Field(description="Whether the Studio slot marketing.advocacy.review_ask is on and has its ID, so Studio can write the wording.")
+    agent_on: bool = Field(default=False, description="Whether a draft also queues a Studio run to write the wording (tags only, never a customer name). OFF by default, and the slot must be on too.")
 
 
 class ReviewAskSettingsChange(BaseModel):
+    agent_on: bool | None = None
     monthly_on: bool | None = None
     send_on: bool | None = None
     links: dict[Site, str] | None = Field(None, description="Only the sites you send; an empty value clears one.")

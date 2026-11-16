@@ -23,6 +23,7 @@ from gtm.modules.advocacy.reference_models import ReferenceUseRecord as Use
 from gtm.modules.advocacy.reference_schemas import Candidate, PoolEntry, ReferenceRequest, ReferenceRequestDetail, Tally, UseLine
 from gtm.modules.advocacy.schemas import CustomerRef
 from gtm.modules.marketing.tables import companies
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -30,7 +31,7 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
 OPEN = ("asking_agent", "proposed", "waiting_owner", "approved")
-_meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("scheduled_at"), column("status", String), column("is_internal"), column("attendees", JSONB))
+_meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("workspace", String), column("scheduled_at"), column("status", String), column("is_internal"), column("attendees", JSONB))
 TOP = 5
 
 
@@ -57,15 +58,13 @@ async def log(session: AsyncSession, request: Request, kind: str, by: uuid.UUID 
 # ── the pool ─────────────────────────────────────────────────────────────────────────────
 
 async def reference_permissions(session: AsyncSession, account_ids: set[uuid.UUID]) -> dict[uuid.UUID, Permission]:
-    """Each account's best 'reference' permission: a granted one that hasn't expired, else the newest of any status."""
+    """Each account's 'reference' permission as it stands now: the NEWEST row decides. A later withdrawal, decline or request blocks an older grant; an older row never replaces a newer one."""
     if not account_ids:
         return {}
-    rows = (await session.scalars(select(Permission).where(Permission.account_id.in_(account_ids), Permission.kind == "reference").order_by(Permission.updated_at.desc()))).all()
+    rows = (await session.scalars(select(Permission).where(Permission.account_id.in_(account_ids), Permission.kind == "reference").order_by(Permission.updated_at.desc(), Permission.created_at.desc()))).all()
     best: dict[uuid.UUID, Permission] = {}
     for row in rows:
-        have = best.get(row.account_id)
-        if have is None or (permissions.effective(row) == "granted" and permissions.effective(have) != "granted"):
-            best[row.account_id] = row
+        best.setdefault(row.account_id, row)
     return best
 
 
@@ -268,7 +267,7 @@ async def choose(session: AsyncSession, actor: Actor, request: Request, pool_id:
     from gtm.modules.dealcycle import tell  # noqa: PLC0415
 
     name = (await names_of(session, {entry.account_id})).get(entry.account_id, "a customer")
-    await tell.bell(session, owner, "reference_request", f"Reference request: {name}", f"{actor.name} would like to use {name} as a reference ({request.need[:200]}). Nothing is sent to them until you approve.", None, now, dedupe=f"reference:{request.id}")
+    await tell.bell(session, owner, "reference_request", f"Reference request: {name}", f"{actor.name} would like to use {name} as a reference ({request.need[:200]}). Nothing is sent to them until you approve.", None, now, dedupe=f"reference:{request.id}", side=workspace.SALES)
     return request
 
 
@@ -351,7 +350,7 @@ async def mark_calls_given(session: AsyncSession, now: datetime | None = None) -
     since = min(r.decided_at or r.created_at for r in waiting)
     rows = (await session.execute(
         select(_meetings.c.id, _meetings.c.company_id, _meetings.c.scheduled_at, _meetings.c.attendees)
-        .where(_meetings.c.status == "completed", _meetings.c.is_internal.is_not(True), _meetings.c.scheduled_at >= since, _meetings.c.scheduled_at <= now).order_by(_meetings.c.scheduled_at).limit(5000)
+        .where(_meetings.c.workspace == workspace.SALES, _meetings.c.status == "completed", _meetings.c.is_internal.is_not(True), _meetings.c.scheduled_at >= since, _meetings.c.scheduled_at <= now).order_by(_meetings.c.scheduled_at).limit(5000)
     )).all()  # fmt: skip
     marked = 0
     for request in waiting:
@@ -363,6 +362,9 @@ async def mark_calls_given(session: AsyncSession, now: datetime | None = None) -
             if meeting.scheduled_at < start or email not in _emails(meeting.attendees):
                 continue
             if request.for_account_id and meeting.company_id not in (request.for_account_id, None):
+                continue
+            # The AE's own meeting at the reference customer (a review, a QBR) is not the reference call.
+            if meeting.company_id is not None and meeting.company_id == pool[request.pool_id].account_id:
                 continue
             await mark_call(session, request, on=meeting.scheduled_at.date(), meeting_id=meeting.id, by=None, now=now, why="Found in a synced meeting")
             marked += 1
