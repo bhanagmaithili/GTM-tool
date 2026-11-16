@@ -51,7 +51,7 @@ class ReplyUploadResult(BaseModel):
     disabled: bool = False
     dry_run: bool = False
     notes: list[RowNote] = Field(default_factory=list, description="The first rows that were refused, and why.")
-    owner_notes: list[str] = Field(default_factory=list, description="Why some tasks went to the uploader: the account, the channel and the Content reply owner setting had no Marketing owner to give them to.")
+    owner_notes: list[str] = Field(default_factory=list, description="Why some tasks went to the uploader: the account, channel and Harika had no Marketing owner to give them to.")
 
 
 def _pick(row: dict[str, str], names: tuple[str, ...]) -> str:

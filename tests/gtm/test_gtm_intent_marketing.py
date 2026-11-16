@@ -162,7 +162,7 @@ async def test_a_sales_owners_reply_task_goes_to_marketing_and_a_sales_rep_canno
     assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"] == []
 
 
-async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_setting_then_uploader(api, db_session):
+async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_harika_then_uploader(api, db_session):
     from sqlalchemy import text
 
     from gtm.modules.tasks.repo import tasks
@@ -176,8 +176,8 @@ async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_
     uploader = await marketer("Uma Uploader")
     rep = await make_user(db_session, role="rep")
     boss = await marketer("Mia Owner")
-    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
-    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=admin)
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
     mine = bearer(token_for(uploader, "marketing"))
     n = 0
 
@@ -194,23 +194,18 @@ async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_
 
     # 1. The account's owner, when they work in Marketing.
     assert (await reply(boss))[0] == boss
-    # 4. A Sales owner, no channel, setting empty (the default): the uploader, and the result says why.
+    # 4. A Sales owner, no channel, no Harika: the uploader, and the result says why.
     who, sent = await reply(rep)
-    assert who == uploader and sent["owner_notes"] and "content reply owner" in sent["owner_notes"][0]
-    # 3. The setting. Only an active Marketing user can be chosen, and an empty value clears it.
-    chosen = await marketer("Chosen One")
-    outsider = await make_user(db_session, role="rep")
-    await db_session.commit()
-    assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": str(outsider)}, headers=admin)).status_code == 422
-    saved = await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": str(chosen)}, headers=admin)
-    assert saved.json()["settings"]["content_reply_owner_id"] == str(chosen)
-    assert (await reply(rep))[0] == chosen
-    # 2. The newsletter channel's owner beats the setting.
+    assert who == uploader and sent["owner_notes"] and "Harika" in sent["owner_notes"][0]
+    # 3. Harika (one active Marketing user by that name).
+    harika = await marketer("Harika Rao")
+    assert (await reply(rep))[0] == harika
+    # Two Harikas: ambiguous, so the uploader again.
+    await marketer("Harika Two")
+    who, sent = await reply(rep)
+    assert who == uploader and "2 found" in sent["owner_notes"][0]
+    # 2. The newsletter channel's owner beats Harika.
     channel_owner = await marketer("Chan Owner")
     await db_session.execute(text("CREATE TABLE IF NOT EXISTS mp_channel (name text, owner_user_id uuid)"))
     await db_session.execute(text("INSERT INTO mp_channel (name, owner_user_id) VALUES ('Newsletter', :o)"), {"o": channel_owner})
     assert (await reply(rep))[0] == channel_owner
-    # Cleared again: back to the uploader once the channel has no owner.
-    await db_session.execute(text("DELETE FROM mp_channel"))
-    assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": ""}, headers=admin)).json()["settings"]["content_reply_owner_id"] is None
-    assert (await reply(rep))[0] == uploader

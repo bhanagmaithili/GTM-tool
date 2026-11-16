@@ -1,6 +1,6 @@
 """A task per marketing signal on My day, "acted on" with a time, and the two counts (build 5 of the 33).
 
-The task is a normal Marketing task (workspace marketing, about the account), owned by the account's owner if in Marketing, else the newsletter channel's owner, else the Marketing setting Content reply owner, else whoever uploaded the replies. One open task
+The task is a normal Marketing task (workspace marketing, about the account), owned by the account's owner if in Marketing, else the newsletter channel's owner, else Harika, else whoever uploaded the replies. One open task
 per signal, however often it is asked for. Marking the signal acted on closes its task. Nothing is sent.
 """
 from __future__ import annotations
@@ -34,9 +34,10 @@ class SignalStats(BaseModel):
 
 
 CHANNEL_WORD = "newsletter"  # a newsletter reply belongs to the plan channel with this word in its name
+CONTENT_OWNER = "harika"  # content replies go to the Marketing user with this first name when neither the account nor the channel has an owner
 
 
-async def in_marketing(session: AsyncSession, user_id: uuid.UUID | None):
+async def _in_marketing(session: AsyncSession, user_id: uuid.UUID | None):
     """The user, when active and working in Marketing. A Marketing task given to anyone else would not show in their My day."""
     from gtm.platform.identity import UserRecord, capabilities_for
 
@@ -54,26 +55,24 @@ async def _channel_owner(session: AsyncSession) -> uuid.UUID | None:
 
 
 async def _content_owner(session: AsyncSession) -> tuple[uuid.UUID | None, str | None]:
-    """The Marketing setting "Content reply owner"; (None, why) when it is empty or that user no longer works in Marketing."""
-    from gtm.modules.intent.schedule import settings_of
-    from gtm.modules.sourcing.settings import load as load_settings
+    """The one active Marketing user named Harika; (None, why) when there is none or more than one."""
+    from gtm.platform.identity import UserRecord
 
-    chosen = settings_of(await load_settings(session)).get("content_reply_owner_id")
-    if not chosen:
-        return None, "No content reply owner is set in the Marketing settings"
-    user = await in_marketing(session, uuid.UUID(str(chosen)))
-    return (user.id, None) if user else (None, "The content reply owner no longer works in Marketing")
+    named = [u for u in await session.scalars(select(UserRecord).where(func.lower(func.coalesce(UserRecord.name, "")).like(f"{CONTENT_OWNER}%"))) if await _in_marketing(session, u.id)]
+    if len(named) == 1:
+        return named[0].id, None
+    return None, f"No single active Marketing user named {CONTENT_OWNER.title()} ({len(named)} found)"
 
 
 async def owner_of(session: AsyncSession, company_id: uuid.UUID, uploader_id: uuid.UUID | None) -> tuple[uuid.UUID | None, str | None]:
-    """Who gets the task: the account's owner if in Marketing, else the newsletter channel's owner, else the Content reply owner setting, else the uploader. The second value says why the uploader was used."""
+    """Who gets the task: the account's owner if in Marketing, else the newsletter channel's owner, else Harika, else the uploader. The second value says why the uploader was used."""
     owner_id = await session.scalar(select(_companies.c.assigned_to_id).where(_companies.c.id == company_id))
-    if (user := await in_marketing(session, owner_id)) is not None:
+    if (user := await _in_marketing(session, owner_id)) is not None:
         return user.id, None
-    if (user := await in_marketing(session, await _channel_owner(session))) is not None:
+    if (user := await _in_marketing(session, await _channel_owner(session))) is not None:
         return user.id, None
-    chosen, why = await _content_owner(session)
-    return (chosen, None) if chosen else (uploader_id, why)
+    harika, why = await _content_owner(session)
+    return (harika, None) if harika else (uploader_id, why)
 
 
 async def add_task(session: AsyncSession, signal: IntentSignalRecord, uploader_id: uuid.UUID | None, now: datetime, why: list[str] | None = None) -> uuid.UUID | None:
