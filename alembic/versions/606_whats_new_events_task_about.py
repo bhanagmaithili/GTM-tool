@@ -1,7 +1,7 @@
 """What's new: a task can be about an event (Rakesh, 16 Nov).
 
-Revision ID: 585
-Revises: 579
+Revision ID: 606
+Revises: 605
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "585"
-down_revision = "579"
+revision = "606"
+down_revision = "605"
 branch_labels = None
 depends_on = None
 
