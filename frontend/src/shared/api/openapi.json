@@ -43244,6 +43244,17 @@
             ],
             "title": "Asked At"
           },
+          "crm_actuals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedActuals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM's own count for the reviewed edition; only once a review is stored."
+          },
           "error": {
             "anyOf": [
               {
@@ -71538,6 +71549,53 @@
           "skipped"
         ],
         "title": "Reviewed",
+        "type": "object"
+      },
+      "ReviewedActuals": {
+        "description": "What the CRM itself counts for the reviewed edition, shown beside the agent's own numbers so a disagreement is visible.",
+        "properties": {
+          "cost": {
+            "description": "Spend lines plus approved requests not on a line, per currency.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Cost",
+            "type": "array"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "demos": {
+            "title": "Demos",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "pipeline": {
+            "description": "Deal amounts, one total per currency.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Pipeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meetings",
+          "demos",
+          "leads",
+          "deals",
+          "pipeline",
+          "cost"
+        ],
+        "title": "ReviewedActuals",
         "type": "object"
       },
       "RevisitAgencyAccount": {

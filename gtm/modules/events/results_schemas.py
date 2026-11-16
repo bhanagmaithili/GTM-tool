@@ -129,6 +129,17 @@ class PreviousEdition(BaseModel):
     date_start: date | None = None
 
 
+class ReviewedActuals(BaseModel):
+    """What the CRM itself counts for the reviewed edition, shown beside the agent's own numbers so a disagreement is visible."""
+
+    meetings: int
+    demos: int
+    leads: int
+    deals: int
+    pipeline: list[SpendAmount] = Field(description="Deal amounts, one total per currency.")
+    cost: list[SpendAmount] = Field(description="Spend lines plus approved requests not on a line, per currency.")
+
+
 class Lessons(BaseModel):
     previous: PreviousEdition | None = None
     status: str = Field("none", description="The last Show-lessons run: none, queued, running, succeeded or failed.")
@@ -137,6 +148,7 @@ class Lessons(BaseModel):
     summary: str | None = None
     recommendation: str | None = None
     vs_goal: dict[str, Any] = {}
+    crm_actuals: ReviewedActuals | None = Field(default=None, description="The CRM's own count for the reviewed edition; only once a review is stored.")
     what_worked: list[str] = []
     what_didnt: list[str] = []
     reasons: list[str] = []
