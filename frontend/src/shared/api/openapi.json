@@ -9675,6 +9675,20 @@
         "title": "Body_upload_newsletter_replies",
         "type": "object"
       },
+      "Body_upload_recotap_accounts": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_recotap_accounts",
+        "type": "object"
+      },
       "BookedProspect": {
         "properties": {
           "account": {
@@ -67400,6 +67414,66 @@
         "title": "RecotapIntent",
         "type": "object"
       },
+      "RecotapUploadResult": {
+        "properties": {
+          "bad": {
+            "default": 0,
+            "title": "Bad",
+            "type": "integer"
+          },
+          "disabled": {
+            "default": false,
+            "description": "The marketing-signals switch is off: nothing was kept.",
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "duplicates": {
+            "default": 0,
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "The first rows that were refused, and why.",
+            "items": {
+              "$ref": "#/components/schemas/RowNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "on_account": {
+            "default": 0,
+            "description": "Of those, tied to a company the CRM knows (they show on its timeline).",
+            "title": "On Account",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "stored": {
+            "default": 0,
+            "description": "Signals kept.",
+            "title": "Stored",
+            "type": "integer"
+          },
+          "unmatched": {
+            "default": 0,
+            "description": "Kept in triage: no company or watch for this domain.",
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "RecotapUploadResult",
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "id": {
@@ -113817,6 +113891,74 @@
           }
         },
         "summary": "Receive Marketing Signals",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/recotap-upload": {
+      "post": {
+        "description": "A Recotap export of engaged (ad) or visiting (website) accounts: a domain column and, optionally, name, type, date, campaign, page, score, journey stage.\n\nEach row becomes one signal on that account, once. `kind` is what a row means when it has no type column. Dry run first: it reports what would be kept and writes nothing.\nWhile the marketing-signals switch is off nothing is kept.",
+        "operationId": "upload_recotap_accounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "ad_engagement",
+              "enum": [
+                "ad_engagement",
+                "high_intent_page_visit"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_recotap_accounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecotapUploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Recotap Accounts",
         "tags": [
           "intent"
         ]

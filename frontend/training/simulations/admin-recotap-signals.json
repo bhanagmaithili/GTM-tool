@@ -1,0 +1,31 @@
+{
+  "id": "admin-recotap-signals",
+  "title": "Recotap accounts as signals",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "item 7"
+  ],
+  "release": "v5.66-recotap",
+  "version": "v5.66-recotap",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/replies"
+  ],
+  "summary": "Upload a Recotap export and see it as signals on accounts.",
+  "learned": [
+    "Where the Recotap upload is",
+    "Why Check comes first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/replies",
+      "text": "Marketing > Newsletter replies has a Recotap accounts card. Upload a Recotap export of engaged or visiting accounts (a domain column; optional name, activity type, date, campaign, page, score, stage), press Check the file, then Add. Each row becomes one signal on that account, once. It follows the marketing-signals switch in Intent settings, which ships off; nothing is sent and no alert is raised.",
+      "action": "next"
+    }
+  ]
+}

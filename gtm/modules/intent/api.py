@@ -11,7 +11,7 @@ from sqlalchemy import func, or_, select
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intake import keys
-from gtm.modules.intent import alerts, marketing, reply_tasks, reply_upload, schedule, watchlist
+from gtm.modules.intent import alerts, marketing, recotap_upload, reply_tasks, reply_upload, schedule, watchlist
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
 from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
@@ -130,6 +130,30 @@ async def upload_newsletter_replies(session: DbSession, actor: CurrentActor, fil
         raise Unprocessable("That file is too large (2 MB at most).")
     try:
         result = await reply_upload.upload(session, content, utc_now_naive(), uploader_id=actor.user_id, dry_run=dry_run)
+    except ValueError as exc:
+        raise Unprocessable(str(exc)) from exc
+    if dry_run:
+        await session.rollback()
+    else:
+        await session.commit()
+    return result
+
+
+@router.post("/marketing-signals/recotap-upload", response_model=recotap_upload.RecotapUploadResult)
+async def upload_recotap_accounts(
+    session: DbSession, actor: CurrentActor, file: UploadFile = File(...), dry_run: bool = False, kind: Literal["ad_engagement", "high_intent_page_visit"] = "ad_engagement",
+) -> recotap_upload.RecotapUploadResult:
+    """A Recotap export of engaged (ad) or visiting (website) accounts: a domain column and, optionally, name, type, date, campaign, page, score, journey stage.
+
+    Each row becomes one signal on that account, once. `kind` is what a row means when it has no type column. Dry run first: it reports what would be kept and writes nothing.
+    While the marketing-signals switch is off nothing is kept.
+    """
+    _require_marketing(actor)
+    content = await file.read(recotap_upload.MAX_BYTES + 1)
+    if len(content) > recotap_upload.MAX_BYTES:
+        raise Unprocessable("That file is too large (2 MB at most).")
+    try:
+        result = await recotap_upload.upload(session, content, utc_now_naive(), default_kind=kind, dry_run=dry_run)
     except ValueError as exc:
         raise Unprocessable(str(exc)) from exc
     if dry_run:

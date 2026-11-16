@@ -13,6 +13,7 @@ import {
 } from "@/shared/api/generated/intent/intent";
 import type { ReplyUploadResult } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
+import { RecotapUploadCard } from "./RecotapUploadCard";
 import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tag, toast } from "@/shared/ui";
 
 const asUpload = (file: File) => file as unknown as string;
@@ -155,6 +156,8 @@ export function MarketingRepliesPage() {
             {result ? <Summary result={result} /> : null}
           </CardBody>
         </Card>
+
+        <RecotapUploadCard />
 
         <Card>
           <CardHeader title="Replies" />
