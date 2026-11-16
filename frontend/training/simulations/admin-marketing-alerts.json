@@ -1,0 +1,31 @@
+{
+  "id": "admin-marketing-alerts",
+  "title": "Marketing alerts",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "17 Nov"
+  ],
+  "release": "v5.70-mktalerts",
+  "version": "v5.70-mktalerts",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Notifications lists three Marketing alerts, all off until you switch one on and pick a chat space.",
+  "learned": [
+    "Where the Marketing alerts are",
+    "That none sends until an admin switches it on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Settings > Notifications now lists two Marketing alerts: findings from a scheduled audit, and the content backlog running low. Both are off. Switch one on and pick the chat space it posts to; nothing is sent until you do.",
+      "action": "next"
+    }
+  ]
+}
