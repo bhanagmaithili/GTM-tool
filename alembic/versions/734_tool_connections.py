@@ -1,7 +1,7 @@
 """Tool connections (X-1): one row per connected tool and a run log. Everything off by default.
 
-Revision ID: 724
-Revises: 723
+Revision ID: 734
+Revises: 733
 Create Date: 2026-11-17
 
 The number is a placeholder until Build renumbers it onto its train. Nothing is switched on and nothing calls a tool.
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "724"
-down_revision = "723"
+revision = "734"
+down_revision = "733"
 branch_labels = None
 depends_on = None
 
