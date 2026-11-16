@@ -70,7 +70,7 @@ async def build(session: AsyncSession, tab: str, which: str, *, now: datetime | 
             tiles=by_motion.get(channel.motion_id, []),
             findings=[FindingLine(id=f.id, title=f.title, severity=f.severity, first_seen_at=f.first_seen_at, flagged=bool(f.flagged)) for f in open_findings if (f.channel or "").strip().lower() == key][:MOST_FINDINGS],
             posted=[PostedPiece(id=p.id, title=p.title, kind=p.kind, posted_at=p.posted_at, url=p.posted_url or p.live_url) for p in posted if (p.channel or "").strip().lower() == key][:MOST_POSTED],
-            overdue_tasks=int(overdue.get(channel.name, 0)), backlog=await intel.backlog(session, channel.name, start, end), suggestions=await intel.suggestions(session, channel.name, start, end),
+            overdue_tasks=int(overdue.get(channel.name, 0)), backlog=await intel.backlog(session, channel.id, start, end), suggestions=await intel.suggestions(session, channel.id, start, end),
         ))
     owners = [OwnerReview(owner=people.get(owner) if owner else None, channels=rows) for owner, rows in grouped.items()]
     owners.sort(key=lambda o: (o.owner is None, (o.owner.name if o.owner else "").lower()))

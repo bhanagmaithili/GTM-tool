@@ -2,14 +2,19 @@ import { CalendarCheck } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { Card, CardBody, ErrorState, Segmented, Skeleton } from "@/shared/ui";
+import { Button, Card, CardBody, ErrorState, Segmented, Skeleton, toast } from "@/shared/ui";
 import { formatDay } from "@/shared/lib/format";
 import { ChannelCard } from "./ChannelCard";
 import { PastChannelReviews } from "./PastChannelReviews";
 import { ReviewNotes } from "./ReviewNotes";
-import { useChannelReview, type Tab, type Which } from "./api";
+import { useChannelReview, useStartReviews, type Started, type Tab, type Which } from "./api";
 
 const TABS: Tab[] = ["weekly", "monthly"];
+
+function startedText(r: Started): string {
+  if (!r.made) return r.already_running ? "Every owner already has the weekly and monthly review open." : "No channel owner to start reviews for yet.";
+  return `Started ${r.made} review task${r.made === 1 ? "" : "s"} for ${r.owners} owner${r.owners === 1 ? "" : "s"}${r.skipped_no_owner ? `; ${r.skipped_no_owner} channel${r.skipped_no_owner === 1 ? " has" : "s have"} no owner yet` : ""}.`;
+}
 
 /** The Friday weekly review and the monthly cadence review, from one page: each channel owner's channels. Read-only; looking changes nothing. */
 export default function ChannelReviewPage() {
@@ -20,6 +25,7 @@ export default function ChannelReviewPage() {
   const review = useChannelReview(tab, which);
   const data = review.data;
   const noun = tab === "weekly" ? "week" : "month";
+  const start = useStartReviews();
 
   return (
     <section aria-label="Channel review" className="flex flex-col gap-4 p-4 sm:p-6">
@@ -28,6 +34,9 @@ export default function ChannelReviewPage() {
           <CalendarCheck aria-hidden className="size-5 text-fg-muted" /> Channel review
         </h1>
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={start.isPending} onClick={() => start.mutate(undefined, { onSuccess: (r) => toast.success(startedText(r)) })}>
+            Start weekly reviews
+          </Button>
           <Segmented
             aria-label="Review"
             value={tab}

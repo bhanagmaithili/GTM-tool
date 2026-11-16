@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from gtm.modules.marketing_plan.access import MarketingAdmin
-from gtm.modules.marketing_review import service, sessions
+from gtm.modules.marketing_review import recurring, service, sessions
 from gtm.modules.marketing_review.schemas import ItemView, PastReview, Review
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -34,6 +34,12 @@ class NewItem(BaseModel):
 async def past_reviews(session: DbSession, actor: MarketingAdmin) -> list[PastReview]:
     """The reviews that have notes or action items, newest first."""
     return await sessions.past(session)
+
+
+@router.post("/start", response_model=recurring.Started)
+async def start_reviews(session: DbSession, actor: MarketingAdmin) -> recurring.Started:
+    """Start the Friday weekly review and the monthly cadence review as repeating tasks for each channel owner. Only when pressed, one open task per owner and rhythm."""
+    return await recurring.start(session, actor)
 
 
 @router.get("/{tab}", response_model=Review)

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,5 +50,19 @@ describe("ChannelReviewPage", () => {
     expect(within(blog).getByRole("link", { name: /Shipped post/ })).toHaveAttribute("href", "https://x.example/p");
     expect(within(blog).getAllByText("Not available yet")).toHaveLength(2);
     expect(screen.getByRole("region", { name: "Review notes" })).toBeInTheDocument();
+  });
+
+  it("starts the repeating review tasks only when the button is pressed", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      const body = String(url).endsWith("/start") ? { made: 2, already_running: 0, owners: 1, skipped_no_owner: 1 } : String(url).includes("/past") ? [] : review;
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+    show();
+    await screen.findByRole("article", { name: "Blog articles" });
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false); // looking starts nothing
+    fireEvent.click(screen.getByRole("button", { name: "Start weekly reviews" }));
+    await waitFor(() => expect(calls).toContain("POST /api/v2/marketing/review/start"));
   });
 });

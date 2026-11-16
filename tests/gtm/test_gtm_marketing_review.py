@@ -1,6 +1,7 @@
 """G9 Learn: the weekly and monthly channel review: grouped by channel owner, read-only, guarded sections say so, notes and action items by hand."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import text
@@ -27,6 +28,25 @@ async def _world(db):
     return admin, headers, owner, owner_headers, motion, owned
 
 
+async def _backlog_table(db) -> bool:
+    return bool(await db.scalar(text("select to_regclass('public.marketing_backlog_items') is not null")))
+
+
+async def _make_backlog_table(db) -> None:
+    """X-8's table when this base lacks it: only the columns the review reads (on a base that has it, this does nothing)."""
+    await db.execute(text(
+        "create table if not exists marketing_backlog_items (id uuid primary key, channel_id uuid not null, title varchar(300) not null default 'x', dedupe_key varchar(300) not null default 'x', "
+        "status varchar(12) not null default 'suggested', source varchar(10) not null default 'person', accepted_at timestamp, created_at timestamp not null default now(), updated_at timestamp not null default now())"
+    ))
+
+
+async def _item(db, channel_id, *, status="suggested", source="agent", accepted_at=None, created_at=None, updated_at=None) -> None:
+    now = utc_now_naive()
+    await db.execute(text(
+        "insert into marketing_backlog_items (id, channel_id, title, dedupe_key, status, source, accepted_at, created_at, updated_at) values (gen_random_uuid(), :c, :t, :t, :s, :src, :a, :cr, :up)"
+    ), {"c": channel_id, "t": f"idea {uuid.uuid4()}", "s": status, "src": source, "a": accepted_at, "cr": created_at or now, "up": updated_at or now})
+
+
 async def test_the_review_groups_channels_by_owner_and_shows_results_against_target(api, db_session):
     _, headers, owner, _, _, _ = await _world(db_session)
     now = utc_now_naive()
@@ -38,7 +58,8 @@ async def test_the_review_groups_channels_by_owner_and_shows_results_against_tar
     blog = body["owners"][0]["channels"][0]
     assert blog["name"] == "Blog articles" and blog["posted"][0]["url"] == "https://x.example/p"
     assert blog["tiles"][0]["target"] == 400 and blog["tiles"][0]["percent"] == 25.0
-    assert blog["backlog"]["available"] is False and blog["suggestions"]["available"] is False  # X-8 sections are guarded, not errors
+    if not await _backlog_table(db_session):
+        assert blog["backlog"]["available"] is False and blog["suggestions"]["available"] is False  # without X-8 the sections are guarded, not errors
     assert body["session_id"] is None and body["items"] == []  # looking wrote nothing
 
 
@@ -83,3 +104,34 @@ async def test_the_page_is_for_marketing_admins_in_the_marketing_workspace(api, 
     await db_session.commit()
     assert (await api.get(f"{URL}/weekly", headers=owner_headers)).status_code == 403  # marketing, not a marketing admin
     assert (await api.get(f"{URL}/monthly", headers=owner_headers)).status_code == 403
+
+
+async def test_backlog_counts_and_suggestions_come_from_the_backlog_table_when_it_is_there(api, db_session):
+    _, headers, _, _, _, owned = await _world(db_session)
+    await _make_backlog_table(db_session)
+    now = utc_now_naive()
+    await _item(db_session, owned.id, status="accepted", accepted_at=now, created_at=now)  # an agent suggestion, accepted this week
+    await _item(db_session, owned.id, status="rejected", updated_at=now, created_at=now)  # an agent suggestion, rejected this week
+    await _item(db_session, owned.id, status="suggested", created_at=now)  # an agent suggestion still waiting
+    await _item(db_session, owned.id, status="accepted", source="person", accepted_at=now, created_at=now - timedelta(days=60))  # a person's own, accepted this week
+    await _item(db_session, owned.id, status="rejected", updated_at=now - timedelta(days=60), created_at=now - timedelta(days=60))  # rejected long ago
+    await db_session.commit()
+    blog = (await api.get(f"{URL}/weekly", headers=headers)).json()["owners"][0]["channels"][0]
+    assert blog["backlog"]["accepted"] == 2 and blog["backlog"]["rejected"] == 1 and blog["backlog"]["running_low"] is False  # two Accepted items wait: not low
+    assert blog["suggestions"] == {"suggested": 3, "accepted": 1}  # the agent's three this week, one accepted
+
+
+async def test_the_recurring_reviews_start_only_when_pressed_once_per_owner_and_rhythm(api, db_session):
+    _, headers, owner, owner_headers, *_ = await _world(db_session)
+    await db_session.commit()
+    assert (await db_session.scalar(text("select count(*) from tasks where source = 'marketing_review_recurring'"))) == 0  # nothing at deploy or on looking
+    await api.get(f"{URL}/weekly", headers=headers)
+    assert (await db_session.scalar(text("select count(*) from tasks where source = 'marketing_review_recurring'"))) == 0
+    first = (await api.post(f"{URL}/start", headers=headers)).json()
+    assert first["made"] == 2 and first["owners"] == 1 and first["skipped_no_owner"] == 1  # Harika's weekly and monthly; Podcast has no owner
+    again = (await api.post(f"{URL}/start", headers=headers)).json()
+    assert again["made"] == 0 and again["already_running"] == 2
+    rows = (await db_session.execute(text("select recurrence, assigned_to_id, action_payload->>'link' as link, extract(dow from due_at) as dow from tasks where source = 'marketing_review_recurring' order by recurrence"))).all()
+    assert [(r.recurrence, r.assigned_to_id, r.link) for r in rows] == [("monthly", owner, "/marketing/review/monthly"), ("weekly", owner, "/marketing/review/weekly")]
+    assert all(int(r.dow) == 5 for r in rows)  # both fall on a Friday
+    assert (await api.post(f"{URL}/start", headers=owner_headers)).status_code == 403  # an admin presses it, not a channel owner

@@ -21,7 +21,7 @@ depends_on = None
 
 VERSION = "v5.82-mktreview"
 _NOTES = {
-    "marketing": "Marketing, Channel review is one page for the Friday review: for each channel owner, the results against target with when they were read, the open audit findings, what was posted this week with its links and what is overdue. There is a Weekly and a Monthly view, a Review notes box that is kept for the period, and action items you give to an owner, which become a task on their list and one bell. Looking at the page changes nothing and sends nothing. The backlog and intelligence-agent sections say Not available yet until they exist.",
+    "marketing": "Marketing, Channel review is one page for the Friday review: for each channel owner, the results against target with when they were read, the open audit findings, what was posted this week with its links and what is overdue. There is a Weekly and a Monthly view, a Review notes box that is kept for the period, and action items you give to an owner, which become a task on their list and one bell. The backlog section counts what was accepted and rejected and says when a channel is running low, and shows what the intelligence agent suggested against what was accepted. An admin can press Start weekly reviews to give each channel owner a repeating Friday weekly review and monthly review task; it only happens when pressed, and once per owner. Looking at the page changes nothing and sends nothing.",
 }
 _SIMULATIONS = {"marketing-channel-review": ["marketing"]}
 
