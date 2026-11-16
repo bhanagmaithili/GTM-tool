@@ -48,6 +48,13 @@ export function ReviewSendPage() {
     );
     setParams((current) => { const next = new URLSearchParams(current); next.delete("approve"); return next; }, { replace: true });
   }, [params, setParams, byLink]);
+  // A My day row (?piece=ID) opens that piece.
+  useEffect(() => {
+    const id = params.get("piece");
+    if (!id) return;
+    setOpen(id);
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("piece"); return next; }, { replace: true });
+  }, [params, setParams]);
   const pieces = useListContentPieces({ scope }, { query: { staleTime: MINUTE } });
   const counts = useGetContentPieceCounts({ query: { staleTime: MINUTE } });
   const team = useListTeamMembers({ query: { staleTime: 5 * MINUTE } });

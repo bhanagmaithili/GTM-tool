@@ -1,0 +1,32 @@
+{
+  "id": "marketing-my-day-list",
+  "title": "My day, one list",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.91-mkt-myday",
+  "version": "v5.91-mkt-myday",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "summary": "My day is one list grouped by time, with a tag on every row.",
+  "learned": [
+    "Where your events, reviews and tasks are now",
+    "How to filter the list by kind"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "text": "My day is now one list: Overdue, Today, This week and Later. Each row has a tag (London event with its event name, Review, Lead, Audit finding, Measure or Task), an owner and a due date. Click a row to open the task, piece, event or finding. Use the chips above to show one kind only. Event deliverables and the second Overdue list now live in this one list.",
+      "action": "next"
+    }
+  ]
+}

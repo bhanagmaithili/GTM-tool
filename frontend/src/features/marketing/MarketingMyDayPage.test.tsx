@@ -1,39 +1,110 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MarketingMyDayPage } from "./MarketingMyDayPage";
+import { chipText, openTarget } from "./myday/MyDayRow";
+import type { MyDayAnswer, MyDayItem } from "./myday/types";
 
 let role = "marketing";
-const open = Array.from({ length: 7 }, (_, i) => ({ id: `t${i}`, title: `Task ${i}`, due_at: null, program: null }));
+const requested: unknown[][] = [];
+const base = { owner_id: "u1", owner_name: "Harika", status: "open", event_name: null, task_id: null, source_kind: "task", source_id: "x", tag: "task", tag_label: "Task", open_as: "task" } as const;
+const item = (over: Partial<MyDayItem>): MyDayItem => ({ ...base, key: `task:${over.title}`, title: "t", due_on: "2026-11-17", group: "today", open_id: "x", ...over }) as MyDayItem;
+const answer: MyDayAnswer = {
+  tab: "my_day",
+  today: "2026-11-17",
+  counts: { overdue: 1, today: 2, this_week: 1, later: 0, open: 4 },
+  tags: [
+    { tag: "london_event", label: "London event", n: 1 },
+    { tag: "review", label: "Review", n: 1 },
+    { tag: "task", label: "Task", n: 2 },
+  ],
+  items: [
+    item({ title: "Old task", group: "overdue", due_on: "2026-11-10", open_id: "t0" }),
+    item({ title: "Book the booth", tag: "london_event", tag_label: "London event", event_name: "SaaStr London", open_as: "event", open_id: "ev1", source_kind: "event_item" }),
+    item({ title: "Review the blog", tag: "review", tag_label: "Review", open_as: "piece", open_id: "p1", source_kind: "piece" }),
+    item({ title: "Fri task", group: "this_week", due_on: "2026-11-20", open_id: "t3" }),
+  ],
+  team: null,
+};
+vi.mock("@/shared/api/http", () => ({
+  apiFetch: vi.fn(async (url: string) => {
+    requested.push([url]);
+    const tag = new URL(url, "http://x").searchParams.get("tag");
+    return tag ? { ...answer, items: answer.items.filter((i) => i.tag === tag) } : answer;
+  }),
+}));
 vi.mock("@/shared/api/generated/my-day/my-day", () => ({ useGetPickup: () => ({ data: { waiting: 4, overdue: 1 }, isLoading: false }) }));
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({
-  useGetTaskQueue: (params: { scope: string; status: string }) => ({ data: params.scope === "approving" ? { items: [], counts: { needs_approval: 3 } } : { items: open, counts: {} }, isLoading: false }),
+  useGetTaskQueue: () => ({ data: { items: [], counts: { needs_approval: 3 } }, isLoading: false }),
   useGetApprovalSettings: () => ({ data: { default_approver: { id: "r", name: "Raghav" }, chosen: false }, refetch: vi.fn() }),
   usePutApprovalSettings: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", () => ({ useMarketingAttention: () => ({ data: { count: 0, items: [], control_panel: true }, isLoading: false }) }));
 vi.mock("./ReviewLoadCard", () => ({ ReviewLoadCard: () => <div>Review load card</div> }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
-// The Events deliverables list has its own tests; here it is left out so this page needs no query client.
-// The review load card has its own test; here it is left out so this page needs no query client.
-vi.mock("./ReviewLoadCard", () => ({ ReviewLoadCard: () => null }));
-vi.mock("@/features/events/MyDeliverablesDue", () => ({ MyDeliverablesDue: () => null }));
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <MarketingMyDayPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 describe("MarketingMyDayPage", () => {
-  it("counts what waits for your approval and lists only your next five tasks", () => {
+  beforeEach(() => {
     role = "marketing";
-    render(<MemoryRouter><MarketingMyDayPage /></MemoryRouter>);
+    requested.length = 0;
+  });
+
+  it("shows one list grouped by time, the open tile from the same response and the review load card", async () => {
+    renderPage();
+    expect(await screen.findByText("Old task")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Overdue/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Today/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^This week/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Later/ })).not.toBeInTheDocument(); // empty groups do not show
+    expect(screen.getByText("Your open tasks").nextSibling).toHaveTextContent("4");
     expect(screen.getByText("Waiting for your approval").nextSibling).toHaveTextContent("3");
-    expect(screen.getAllByText(/^Task \d$/)).toHaveLength(5);
     expect(screen.getByText("Review load card")).toBeInTheDocument();
+    expect(screen.queryByText("Event deliverables due")).not.toBeInTheDocument();
+    expect(screen.queryByText("Needs your attention")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Default approver")).not.toBeInTheDocument(); // admins only
   });
 
-  it("offers an admin the default approver", () => {
+  it("puts the event name on the London event chip and opens each row where it belongs", async () => {
+    renderPage();
+    expect(await screen.findByText("London event · SaaStr London")).toBeInTheDocument();
+    expect(screen.getByText("Book the booth").closest("a")).toHaveAttribute("href", "/events/ev1");
+    expect(screen.getByText("Review the blog").closest("a")).toHaveAttribute("href", "/marketing/review-send?piece=p1");
+    expect(screen.getByText("Old task").closest("a")).toHaveAttribute("href", "/marketing/tasks?task=t0");
+  });
+
+  it("narrows the list with a tag chip and asks the server for that tag", async () => {
+    renderPage();
+    await screen.findByText("Old task");
+    fireEvent.click(screen.getByRole("button", { name: /^Review 1$/ }));
+    expect(await screen.findByText("Review the blog")).toBeInTheDocument();
+    expect(screen.queryByText("Old task")).not.toBeInTheDocument();
+    expect(requested.some(([url]) => String(url).includes("tag=review"))).toBe(true);
+  });
+
+  it("offers an admin the default approver", async () => {
     role = "admin";
-    render(<MemoryRouter><MarketingMyDayPage /></MemoryRouter>);
-    expect(screen.getByLabelText("Default approver")).toBeInTheDocument();
+    renderPage();
+    expect(await screen.findByLabelText("Default approver")).toBeInTheDocument();
+  });
+});
+
+describe("row helpers", () => {
+  it("routes findings to their task when there is one", () => {
+    expect(openTarget(item({ open_as: "finding", open_id: "f1", task_id: "t9" }))).toBe("/marketing/tasks?task=t9");
+    expect(openTarget(item({ open_as: "finding", open_id: "f1" }))).toBe("/marketing/control/overview");
+    expect(chipText(item({ tag: "measure", tag_label: "Measure" }))).toBe("Measure");
   });
 });
