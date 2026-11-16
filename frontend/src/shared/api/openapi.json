@@ -30555,6 +30555,30 @@
             "title": "Id",
             "type": "string"
           },
+          "importance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How important the lead looks, from the qualifier: A, B or C (any other word it sends is kept as text). None = not said.",
+            "title": "Importance"
+          },
+          "importance_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in the qualifier's words.",
+            "title": "Importance Reason"
+          },
           "last_name": {
             "anyOf": [
               {
@@ -95792,7 +95816,7 @@
     },
     "/api/v2/intake/leads": {
       "get": {
-        "description": "The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it.",
+        "description": "The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it.",
         "operationId": "get_lead_inbox",
         "parameters": [
           {
@@ -95930,6 +95954,47 @@
               ],
               "description": "sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?",
               "title": "Side"
+            }
+          },
+          {
+            "description": "Only leads with this importance (A, B or C), or none for leads without one.",
+            "in": "query",
+            "name": "importance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only leads with this importance (A, B or C), or none for leads without one.",
+              "title": "Importance"
+            }
+          },
+          {
+            "description": "importance puts A first, then B, C and the rest, newest first within each.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "newest",
+                    "importance"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "importance puts A first, then B, C and the rest, newest first within each.",
+              "title": "Sort"
             }
           },
           {

@@ -2000,6 +2000,8 @@ export * from './inboundLeadDomain';
 export * from './inboundLeadEmail';
 export * from './inboundLeadFirstName';
 export * from './inboundLeadForm';
+export * from './inboundLeadImportance';
+export * from './inboundLeadImportanceReason';
 export * from './inboundLeadLastName';
 export * from './inboundLeadLinkedinUrl';
 export * from './inboundLeadMessage';

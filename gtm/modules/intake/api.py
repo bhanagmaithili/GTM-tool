@@ -67,11 +67,13 @@ async def get_lead_inbox(
     date_from: Annotated[date | None, Query(description="Arrived on or after this day.")] = None,
     date_to: Annotated[date | None, Query(description="Arrived on or before this day.")] = None,
     side: Annotated[Literal["sales", "partnership", "unclear"] | None, Query(description="sales also includes leads never asked about a side; partnership is the Partnerships inbox; unclear waits for Which side?")] = None,
+    importance: Annotated[str | None, Query(max_length=16, description="Only leads with this importance (A, B or C), or none for leads without one.")] = None,
+    sort: Annotated[Literal["newest", "importance"] | None, Query(description="importance puts A first, then B, C and the rest, newest first within each.")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Inbox:
-    """The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it."""
-    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side)
+    """The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it."""
+    page = await service.inbox(session, status, q, limit, offset, company=company, designation=designation, date_from=date_from, date_to=date_to, side=side, importance=importance, sort=sort)
     page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
     return page
 

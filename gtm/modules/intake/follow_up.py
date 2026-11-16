@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import google_chat
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.intake import activity
+from gtm.modules.intake import activity, side
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.intake.models import LeadAutomationRecord
 from gtm.modules.notifications import audience
@@ -72,7 +72,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     name = " ".join(filter(None, [lead.first_name, lead.last_name])) or lead.email or "A lead"
     company = lead.company_name or lead.domain
     try:
-        await google_chat.post(url, f"Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.")
+        await google_chat.post(url, f"Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}")
     except Exception as error:  # a chat problem never undoes the assignment
         log.warning("marketing lead chat post failed: %s", error)
         activity.add(session, lead.id, "chat_posted", f"The chat post failed: {str(error)[:200]}", agent="Lead automation", detail={"ok": False}, at=now.replace(tzinfo=UTC))

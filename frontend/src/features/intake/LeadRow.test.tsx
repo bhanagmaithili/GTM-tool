@@ -34,3 +34,21 @@ describe("LeadRow side", () => {
     expect(screen.getByRole("button", { name: "Which side?" })).toBeTruthy();
   });
 });
+
+describe("LeadRow importance", () => {
+  it("shows the importance with its word and the reason, and nothing when it is not said", () => {
+    show({ importance: "a", importance_reason: "Fortune 500 CFO asking for pricing" });
+    expect(screen.getByText("Importance A")).toBeTruthy();
+    expect(screen.getAllByText("Fortune 500 CFO asking for pricing").length).toBeGreaterThan(0);
+  });
+
+  it("shows an unknown importance word as text and no badge when missing", () => {
+    show({ importance: "Urgent" });
+    expect(screen.getByText("Importance Urgent")).toBeTruthy();
+  });
+
+  it("has no importance badge on a lead without one", () => {
+    show({ importance: null });
+    expect(screen.queryByText(/^Importance/)).toBeNull();
+  });
+});

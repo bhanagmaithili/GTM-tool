@@ -1,0 +1,36 @@
+{
+  "id": "admin-lead-importance",
+  "title": "How important each lead looks",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "my_day_v1",
+  "summary": "Marketing leads show an importance badge, A, B or C, with the reason, and can be sorted and filtered by it.",
+  "learned": [
+    "The importance badge",
+    "Sort and filter by importance"
+  ],
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.38-importance",
+  "version": "v5.38-importance",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Each lead in Marketing inbound now shows how important it looks: a badge with the word, A (red), B (amber) or C (grey), and the qualifier's reason beside it. A lead with no importance shows nothing.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Sort by Importance puts the A leads first, then B and C, newest first within each. The Importance filter shows only A, B, C or leads without one. The arrival chat post carries the importance and the reason too.",
+      "action": "next"
+    }
+  ]
+}

@@ -65,6 +65,9 @@ class InboundLeadRecord(Base):
     also_partner: Mapped[bool] = mapped_column(Boolean, default=False)  # a sales lead that could also be a partner
     partner_fit: Mapped[str | None] = mapped_column(String(16))  # strong, possible or weak, for a partnership lead
     side_set_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))  # a person set it
+    # How important the lead looks (migration 574): the Marketing Lead Qualifier's A, B or C (from its tier) and why. An unknown value is kept as text; NULL = not said.
+    importance: Mapped[str | None] = mapped_column(String(16))
+    importance_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class LeadActivityRecord(Base):
