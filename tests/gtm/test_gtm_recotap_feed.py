@@ -219,3 +219,61 @@ async def test_the_feed_sends_nothing_to_recotap_and_with_the_switch_off_keeps_o
     out = await feed(db_session, NOW)
     assert calls == [] and out["signals_off"] is True and out["signals_stored"] == 0 and out["numbers_written"] == 7
     assert await db_session.scalar(select(func.count()).select_from(IntentSignalRecord)) == 0
+
+
+# ---- C25-2: the ABM tier on the existing daily push, behind a switch that is OFF ---------------------------------------------------------------------------
+
+
+def test_apply_tier_adds_a_field_or_a_tag_and_nothing_without_a_tier():
+    from app.services.recotap_tier import apply_tier
+
+    with_field, with_tag, plain = (
+        {"domain": "a.com", "customFields": {"stage": "POC"}},
+        {"domain": "b.com", "tags": ["CRM: POC"]},
+        {"domain": "c.com"},
+    )
+    apply_tier(with_field, "Tier 1", "tierkey")
+    apply_tier(with_tag, "Tier 1", None)
+    apply_tier(plain, None, "tierkey")
+    assert (
+        with_field["customFields"] == {"stage": "POC", "tierkey": "Tier 1"}
+        and with_tag["tags"] == ["CRM: POC", "ABM Tier 1"]
+        and plain == {"domain": "c.com"}
+    )
+
+
+async def test_the_daily_push_is_unchanged_with_the_switch_off_and_carries_the_tier_when_asked(api, db_session):
+    from app.services.recotap import push_crm_status
+
+    await make_account(db_session, name="Acme", domain="acme.com", abm_tier="tier_1")
+    await make_account(db_session, name="Plain", domain="plain.io")
+    await db_session.commit()
+    off = await push_crm_status(db_session, dry_run=True)  # the switch is off: exactly the old payloads
+    assert off["abm_tier"]["accounts_with_tier"] == 0 and all("ABM" not in str(r["payload"]) for r in off["results"])
+    shown = await push_crm_status(db_session, dry_run=True, with_tier=True)  # a dry run that asks to see the tier
+    payloads = {r["domain"]: r["payload"] for r in shown["results"]}
+    assert (
+        payloads["acme.com"]["tags"] == ["ABM Tier 1"]
+        and "tags" not in payloads["plain.io"]
+        and shown["abm_tier"]["accounts_with_tier"] == 1
+    )
+    assert shown["dry_run"] is True
+
+
+async def test_the_switch_is_for_marketing_admins_off_by_default_and_turns_the_tier_on(api, db_session):
+    from app.services.recotap import push_crm_status
+    from tests.gtm.test_gtm_marketing_control import _person, _plan
+
+    ceo, h = await _person(db_session, "ceo")
+    await _plan(db_session, ceo)
+    _, rep = await _person(db_session, "ae")
+    url = "/api/v2/marketing/tools/recotap-tier"
+    assert (await api.get(url, headers=rep)).status_code == 403
+    await make_account(db_session, name="Acme", domain="acme.com", abm_tier="tier_1")
+    await db_session.commit()
+    assert (await api.get(url, headers=h)).json() == {"enabled": False, "accounts_with_tier": 1}
+    assert (await api.put(f"{url}/switch", json={"enabled": True}, headers=h)).json()["enabled"] is True
+    on = await push_crm_status(db_session, dry_run=True)  # no with_tier: it reads the switch
+    assert {r["domain"]: r["payload"] for r in on["results"]}["acme.com"]["tags"] == ["ABM Tier 1"]
+    await api.put(f"{url}/switch", json={"enabled": False}, headers=h)
+    assert "ABM" not in str((await push_crm_status(db_session, dry_run=True))["results"])

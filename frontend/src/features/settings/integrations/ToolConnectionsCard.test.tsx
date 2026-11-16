@@ -15,6 +15,9 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
   useSaveToolValues: () => ({ isPending: false, mutate: (v: { data: { values: Record<string, string> } }, o: { onSuccess: () => void }) => { state.calls.push(`save:${JSON.stringify(v.data.values)}`); o.onSuccess(); } }),
   useTestToolConnection: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ ok: true, message: "working: Beacon" }) }),
   useDryRunTool: () => ({ isPending: false, mutate: (_v: unknown, o: { onSuccess: (r: unknown) => void }) => o.onSuccess({ period: "2026-11-16", numbers: {}, written: 8, skipped_manual: 1 }) }),
+  useRecotapTierStatus: () => ({ isPending: false, isError: false, data: { enabled: false, accounts_with_tier: 3 } }),
+  useSwitchRecotapTier: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`tier:${v.data.enabled}`); o.onSuccess(); } }),
+  getRecotapTierStatusQueryKey: () => ["tier"],
   useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
 }));
 
@@ -52,5 +55,15 @@ describe("ToolConnectionsCard", () => {
     expect(screen.getByText(/no encryption key set/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "k" } });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows the Recotap tier switch Off with the count, and turns it on", () => {
+    state.calls = [];
+    show();
+    expect(screen.getByText("Recotap: send the ABM tier")).toBeInTheDocument();
+    expect(screen.getByText("3 accounts have a tier now.")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Turn on" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(state.calls).toEqual(["tier:true"]);
   });
 });

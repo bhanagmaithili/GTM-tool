@@ -27,6 +27,7 @@ from app.models.deal import Deal
 from app.models.recotap import RECOTAP_JOURNEY_STAGES, RecotapAccount, RecotapAccountRead
 from app.models.settings import WorkspaceSettings
 from app.services.deal_stages import get_configured_deal_stages
+from app.services import recotap_tier
 from app.services.sync_settings import merge_sync_settings_keys
 
 logger = logging.getLogger(__name__)
@@ -713,6 +714,8 @@ async def _push_one(
     stage_value: Optional[str],
     field_key: Optional[str] = None,
     dry_run: bool = False,
+    tier_value: Optional[str] = None,
+    tier_field_key: Optional[str] = None,
 ) -> dict:
     """Upsert one account into Recotap. POST is create-or-update on Recotap's side
     (confirmed 2026-06), so we send once and read the per-item status — no
@@ -733,6 +736,7 @@ async def _push_one(
         # which is what the old unconditional else did once accounts without a
         # deal became pushable — would wipe tags Recotap holds from its own side.
         acct["tags"] = []
+    recotap_tier.apply_tier(acct, tier_value, tier_field_key)  # no-op unless the ABM tier switch is on and this account has a tier
 
     if dry_run:
         return {"domain": domain, "name": company.name, "status": "dry_run", "payload": acct}
@@ -766,6 +770,7 @@ async def push_crm_status(
     limit: Optional[int] = None,
     company_ids: Optional[list] = None,
     dry_run: bool = False,
+    with_tier: Optional[bool] = None,
 ) -> dict:
     """Push every live Beacon account to Recotap, carrying its CRM deal stage.
 
@@ -794,6 +799,16 @@ async def push_crm_status(
     field_key = None
     if not dry_run:
         field_key = await resolve_crm_stage_field_key(session, client)
+    # The ABM tier rides along only when its switch is on (OFF by default), or when a dry run asks to see it (with_tier=True). Any failure here leaves the push exactly as it was.
+    tiers: dict = {}
+    tier_field_key = None
+    try:
+        if with_tier if with_tier is not None else await recotap_tier.enabled(session):
+            tiers = await recotap_tier.tier_by_company(session)
+            tier_field_key = await recotap_tier.resolve_tier_field_key(session, client, create=not dry_run)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("recotap: ABM tier left out of this push: %s", str(exc)[:200])
+        tiers, tier_field_key = {}, None
     deal_rows = (
         await session.execute(select(Deal.company_id, Deal.stage).where(Deal.company_id.is_not(None)))
     ).all()
@@ -838,6 +853,7 @@ async def push_crm_status(
                 outcome = await _push_one(
                     client, session, company, domain,
                     tag=tag, stage_value=stage_value, field_key=field_key, dry_run=dry_run,
+                    tier_value=tiers.get(company.id), tier_field_key=tier_field_key,
                 )
             except Exception as exc:  # one account's network/API failure shouldn't abort the batch
                 outcome = {"domain": domain, "name": company.name, "status": "error", "error": str(exc)[:160]}
@@ -867,6 +883,7 @@ async def push_crm_status(
         # True when the stage went as a structured custom field rather than the
         # legacy free-text tag — the whole point of resolving the field.
         "structured": bool(field_key),
+        "abm_tier": {"accounts_with_tier": len(tiers), "field_key": tier_field_key},
         "results": results,
     }
 

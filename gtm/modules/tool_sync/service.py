@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.brevo import ToolError
@@ -25,6 +25,7 @@ from gtm.modules.tasks.repo import tasks
 from gtm.modules.tool_sync.models import ToolConnection, ToolSyncRun
 from gtm.modules.tool_sync.registry import SPECS
 from gtm.modules.tool_sync.schemas import (
+    RecotapTierStatus,
     ToolConnectionList,
     ToolConnectionView,
     ToolDryRunResult,
@@ -299,3 +300,23 @@ async def scheduled(session: AsyncSession, today: date) -> dict[str, str]:
         out[spec.tool] = await run_tool(session, spec, today)
         await session.commit()
     return out
+
+
+# ---- C25-2: send the ABM tier with the daily Recotap push (a switch only; the push itself is the classic app's) -----------------------------------------
+
+
+RECOTAP_TIER = "recotap_abm_tier"
+
+
+async def recotap_tier_status(session: AsyncSession) -> RecotapTierStatus:
+    row = await row_of(session, RECOTAP_TIER)
+    count = await session.scalar(
+        text("SELECT count(*) FROM companies WHERE abm_tier IS NOT NULL AND deleted_at IS NULL")
+    )
+    return RecotapTierStatus(enabled=row.enabled, accounts_with_tier=int(count or 0))
+
+
+async def set_recotap_tier(session: AsyncSession, enabled: bool) -> RecotapTierStatus:
+    (await row_of(session, RECOTAP_TIER)).enabled = enabled
+    await session.flush()
+    return await recotap_tier_status(session)

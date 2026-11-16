@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.tool_sync import service
 from gtm.modules.tool_sync.schemas import (
+    RecotapTierStatus,
     ToolConnectionList,
     ToolConnectionView,
     ToolDryRunResult,
@@ -23,6 +24,20 @@ router = APIRouter(prefix="/marketing/tools", tags=["marketing tool connections"
 async def list_tool_connections(session: DbSession, actor: MarketingAdmin) -> ToolConnectionList:
     """Every tool the CRM can read: its fields (secrets show only whether they are saved), the switch and when it last synced."""
     return await service.listing(session)
+
+
+@router.get("/recotap-tier", response_model=RecotapTierStatus)
+async def recotap_tier_status(session: DbSession, actor: MarketingAdmin) -> RecotapTierStatus:
+    """Whether the ABM tier goes to Recotap with the daily account push, and how many accounts have a tier."""
+    return await service.recotap_tier_status(session)
+
+
+@router.put("/recotap-tier/switch", response_model=RecotapTierStatus)
+async def switch_recotap_tier(body: ToolSwitchBody, session: DbSession, actor: MarketingAdmin) -> RecotapTierStatus:
+    """Turn sending the ABM tier on or off. Off by default; the first live use is Rakesh's call (dry run, one account, then all)."""
+    out = await service.set_recotap_tier(session, body.enabled)
+    await session.commit()
+    return out
 
 
 @router.put("/{tool}/values", response_model=ToolConnectionView)

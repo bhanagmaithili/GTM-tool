@@ -66,3 +66,10 @@ class ToolDryRunResult(BaseModel):
     numbers: dict[str, float]
     written: int
     skipped_manual: int
+
+
+class RecotapTierStatus(BaseModel):
+    enabled: bool = Field(
+        description="Send the ABM tier to Recotap with the daily account push. Off by default; off means the push is exactly what it was."
+    )
+    accounts_with_tier: int = Field(description="Accounts that have an ABM tier now (the ones that would carry it).")
