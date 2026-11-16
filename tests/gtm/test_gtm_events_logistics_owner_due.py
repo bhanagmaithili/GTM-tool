@@ -16,7 +16,7 @@ async def switch(session, who, on=True):
 
 
 async def tasks_of(session, kind, row_id):
-    return (await session.execute(select(task_table.c.status, task_table.c.title, task_table.c.due_at, task_table.c.assigned_to_id, task_table.c.workspace, task_table.c.entity_type).where(task_table.c.system_key == lt.task_key(kind, row_id)))).all()
+    return (await session.execute(select(task_table.c.status, task_table.c.title, task_table.c.due_at, task_table.c.assigned_to_id, task_table.c.workspace, task_table.c.entity_type).where(task_table.c.system_key.in_((lt.task_key(kind, row_id), lt.task_key(kind, row_id) + checklist.CLOSED_BY_ITEM))))).all()
 
 
 async def test_booth_items_and_shipments_accept_and_read_an_owner_and_a_due_date(api, db_session):
@@ -94,7 +94,9 @@ async def test_completing_the_task_leaves_the_item_as_it_was(api, db_session):
     await db_session.commit()
     after = (await api.patch(url(event, f"/booth/{item['id']}"), json={"note": "still to buy"}, headers=head["marketing"])).json()["booth"][0]
     assert after["status"] == "to_buy"  # the item is the source of truth
-    # The item is still open, so the next sync raises it again, as the checklist's own tasks do: one open task, never two.
+    # A ticked task stays closed while the item's owner and due date are unchanged; a new due date raises one open task (never two).
+    assert [r.status for r in await tasks_of(db_session, "booth", item["id"])] == ["completed"]
+    await api.patch(url(event, f"/booth/{item['id']}"), json={"due_date": "2026-11-27"}, headers=head["marketing"])
     assert sorted(r.status for r in await tasks_of(db_session, "booth", item["id"])) == ["completed", "open"]
 
 
