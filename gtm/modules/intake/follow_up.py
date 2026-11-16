@@ -34,6 +34,9 @@ TEST_LABEL = "[TEST] "  # a test lead's posts say so
 
 async def add_to_research(session: AsyncSession, lead: Lead, now: datetime) -> str:
     """One Sales sourcing row for the lead's company, tagged marketing, unless it is already an account or already there."""
+    if lead.is_test:  # a test lead never adds a company to Sales sourcing: Annie and the owners' lists stay clean
+        activity.add(session, lead.id, "research_started", "[TEST] A test lead: no company was added to Sales sourcing.", agent="Lead automation", detail={"test": True})
+        return "test"
     if lead.side == "partnership":
         return "partner"  # a partnership lead never enters Sales sourcing (intake/side.py makes its Partnerships row)
     domain = (lead.domain or "").strip().lower()
@@ -76,12 +79,13 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
     name = " ".join(filter(None, [lead.first_name, lead.last_name])) or lead.email or "A lead"
     company = lead.company_name or lead.domain
     try:
-        await google_chat.post(url, f"{TEST_LABEL if lead.is_test else ''}Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}")
+        text = f"{TEST_LABEL if lead.is_test else ''}Marketing lead received: {name}{f' ({company})' if company else ''}, assigned to {who}.{side.importance_line(lead)}"
+        await google_chat.post(url, text)
     except Exception as error:  # a chat problem never undoes the assignment
         log.warning("marketing lead chat post failed: %s", error)
         activity.add(session, lead.id, "chat_posted", f"The chat post failed: {str(error)[:200]}", agent="Lead automation", detail={"ok": False}, at=now.replace(tzinfo=UTC))
         return "failed"
-    activity.add(session, lead.id, "chat_posted", f"Posted to the Marketing leads chat, tagging {person.name}.", agent="Lead automation", detail={"ok": True}, at=now.replace(tzinfo=UTC))
+    activity.add(session, lead.id, "chat_posted", f"{TEST_LABEL if lead.is_test else ''}Posted to the Marketing leads chat, tagging {person.name}. It said: {text}", agent="Lead automation", detail={"ok": True, "text": text}, at=now.replace(tzinfo=UTC))
     return "posted"
 
 

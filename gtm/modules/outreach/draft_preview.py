@@ -23,7 +23,6 @@ from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
-from gtm.platform.identity import UserRecord
 
 _p = DraftPreviewRecord
 WRITES_PER_HOUR = 30
@@ -137,8 +136,10 @@ async def take_in(session: AsyncSession, run: StudioRunRecord, output: dict[str,
             row.status, row.note = FAILED, error or (f"Not written: {said}" if said else DIDNT_WRITE)
             continue
         contact = await session.get(ProspectRecord, row.contact_id)
-        rep = await session.get(UserRecord, row.user_id)
-        words = draft_check.check_words(body, channel, contact.first_name if contact else None, rep.name if rep else None, signed=True).text if body else ""
+        from gtm.modules.sequences import engine
+
+        signer = await engine.assigned_sender(session, contact)  # the prospect's SDR or AE, never the viewer who asked
+        words = draft_check.check_words(body, channel, contact.first_name if contact else None, signer, signed=True).text if body else ""
         thread = (run.request or {}).get("thread")
         row.status, row.note, row.body = WRITTEN, None, words
         row.subject = _text(item.get("subject")) if item and channel == "email" and thread != "reply" else None

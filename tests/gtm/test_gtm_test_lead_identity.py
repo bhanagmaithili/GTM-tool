@@ -171,3 +171,18 @@ def test_a_reason_is_tidied_for_the_history_line():
     assert tidy("marked not_a_fit by the agent..") == "marked not a fit by the agent"
     assert tidy("  ") is None and tidy(None) is None
     assert tidy("keeps http://x.example/a_b") == "keeps http://x.example/a_b"
+async def test_the_ceo_is_never_the_named_sender_in_a_preview_a_draft_or_a_writer_check(db_session):
+    from gtm.modules.prospects.models import ProspectRecord
+    from gtm.modules.sequences import engine, merge
+
+    ceo = await make_user(db_session, role="ceo", name="Rakesh Kumar")
+    sdr = await make_user(db_session, role="sdr", name="Priya Nair")
+    await db_session.commit()
+    ceo_row, sdr_row = [await db_session.get(engine.UserRecord, u) for u in (ceo, sdr)]
+    mine = ProspectRecord(first_name="Ada", last_name="X", sdr_id=ceo, assigned_to_id=ceo)
+    both = ProspectRecord(first_name="Bo", last_name="Y", sdr_id=ceo, assigned_to_id=sdr)
+    assert await engine.assigned_sender(db_session, mine) is None  # the CEO owns it: "The Beacon team"
+    assert await engine.assigned_sender(db_session, both) == "Priya Nair"  # the next owner who is not the CEO
+    values = engine.merge_values(mine, None, ceo_row)
+    assert values["sender_first_name"] == "The Beacon team" and merge.render("{{sender_first_name}}", values)[0] == "The Beacon team"
+    assert engine.merge_values(both, None, sdr_row)["sender_first_name"] == "Priya"

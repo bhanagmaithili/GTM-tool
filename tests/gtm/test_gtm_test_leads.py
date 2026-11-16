@@ -122,14 +122,14 @@ async def test_a_sales_test_lead_posts_marked_and_a_partnership_test_lead_posts_
     assert await follow_up.chat_post(db_session, lead, sdr, cfg, NOW) == "test" and len(posted) == 2  # never to Partnerships  # never to Partnerships
 
 
-async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_the_sourcing_row_is_a_test(api, db_session):
+async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_never_enters_sales_sourcing(api, db_session):
     lead, sdr, cfg, account, seq = await _world(api, db_session, with_account=False)
     lead.is_test = True
     await db_session.commit()
     from gtm.modules.sourcing.models import SourcingAccountRecord
 
-    await follow_up.add_to_research(db_session, lead, NOW)
-    assert (await db_session.scalar(select(SourcingAccountRecord.is_test).where(SourcingAccountRecord.source_id == f"lead:{lead.id}"))) is True
+    assert await follow_up.add_to_research(db_session, lead, NOW) == "test"
+    assert (await db_session.scalar(select(SourcingAccountRecord.id).where(SourcingAccountRecord.source_id == f"lead:{lead.id}"))) is None  # nothing for Annie
 
 
 async def test_add_lead_takes_a_type_and_an_email_only_lead(api, db_session):

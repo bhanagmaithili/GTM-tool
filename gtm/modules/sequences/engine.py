@@ -100,14 +100,14 @@ async def assigned_sender(session: AsyncSession, contact: ProspectRecord | None)
         return None
     for user_id in (contact.sdr_id, contact.assigned_to_id):
         user = await session.get(UserRecord, user_id) if user_id else None
-        if user is not None and user.name:
+        if user is not None and user.name and user.role != "ceo":  # the CEO is never the named sender of anything a prospect sees
             return user.name
     return None
 
 
 def merge_values(contact: ProspectRecord, account: AccountRecord | None, sender: UserRecord | None) -> dict[str, str]:
     return values_for(first_name=contact.first_name, last_name=contact.last_name, title=contact.title,
-                      company=account.name if account else None, sender_name=sender.name if sender else None)  # fmt: skip
+                      company=account.name if account else None, sender_name=sender.name if sender and sender.role != "ceo" else None)  # fmt: skip  # never the CEO's name: "The Beacon team"
 
 
 async def _task(session: AsyncSession, enrollment: EnrollmentRecord, step: StepRecord | None, run: RunRecord, title: str,
