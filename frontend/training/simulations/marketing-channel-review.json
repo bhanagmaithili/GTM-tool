@@ -1,0 +1,37 @@
+{
+  "id": "marketing-channel-review",
+  "title": "Run the Friday channel review",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "G9"
+  ],
+  "release": "v5.82-mktreview",
+  "version": "v5.82-mktreview",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review/weekly"
+  ],
+  "summary": "One page for the weekly and monthly channel review: results, findings, what was posted, notes and actions.",
+  "learned": [
+    "That the channel review is read-only and groups channels by owner",
+    "That an action item with an owner becomes their task and one bell"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review/weekly",
+      "text": "Channel review lists each channel owner with their channels: results against target and when they were read, the open audit findings, the pieces posted this week with links, and what is overdue. Switch between this week and last, or to the Monthly view. Backlog and intelligence-agent sections say Not available yet until they exist. Looking changes nothing.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/review/weekly",
+      "text": "Write the Review notes for the period; they are kept. Add an action item for a channel owner: with an owner it becomes a task on their list and one bell. Nothing is sent outside the CRM.",
+      "action": "next"
+    }
+  ]
+}

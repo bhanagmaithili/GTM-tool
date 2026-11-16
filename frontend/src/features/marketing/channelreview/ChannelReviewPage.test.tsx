@@ -1,0 +1,54 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import ChannelReviewPage from "./ChannelReviewPage";
+import type { Review } from "./api";
+
+const review: Review = {
+  period: "weekly", window_start: "2026-11-16", window_end: "2026-11-22", label: "16 Nov to 22 Nov 2026", session_id: null, notes: "", items: [],
+  owners: [
+    {
+      owner: { id: "u1", name: "Harika" },
+      channels: [{
+        channel_id: "c1", name: "Blog articles", motion: "Be found", state: "on_track", result_so_far: null, result_as_of: null, overdue_tasks: 1,
+        tiles: [{ label: "Non-brand clicks", value: 100, target: 400, as_of: "2026-11-15T00:00:00", source: "Search Console", percent: 25 }],
+        findings: [{ id: "f1", title: "Broken link", severity: "high", first_seen_at: "2026-11-10T00:00:00", flagged: false }],
+        posted: [{ id: "p1", title: "Shipped post", kind: "post", posted_at: "2026-11-17T10:00:00", url: "https://x.example/p" }],
+        backlog: { available: false, why: "x" }, suggestions: { available: false, why: "x" },
+      }],
+    },
+    { owner: null, channels: [{ channel_id: "c2", name: "Podcast", motion: "Be found", state: "planned", result_so_far: null, result_as_of: null, overdue_tasks: 0, tiles: [], findings: [], posted: [], backlog: { available: false, why: "x" }, suggestions: { available: false, why: "x" } }] },
+  ],
+};
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/marketing/review/weekly"]}>
+        <Routes><Route path="/marketing/review/:tab" element={<ChannelReviewPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("ChannelReviewPage", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/past") ? [] : review), { status: 200, headers: { "content-type": "application/json" } })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("groups channels by owner with results against target, findings, posted pieces and a guarded intelligence section", async () => {
+    show();
+    const blog = await screen.findByRole("article", { name: "Blog articles" });
+    expect(screen.getByText("Harika")).toBeInTheDocument();
+    expect(screen.getByText("No owner yet", { selector: "h2" })).toBeInTheDocument();
+    expect(within(blog).getByText(/25%/)).toBeInTheDocument();
+    expect(within(blog).getByText("Broken link", { exact: false })).toBeInTheDocument();
+    expect(within(blog).getByRole("link", { name: /Shipped post/ })).toHaveAttribute("href", "https://x.example/p");
+    expect(within(blog).getAllByText("Not available yet")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Review notes" })).toBeInTheDocument();
+  });
+});

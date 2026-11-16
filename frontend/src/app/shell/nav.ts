@@ -166,6 +166,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // The marketing plan: only for marketing admins (the CEO, and whoever is given the permission by name).
       { label: "Control panel", icon: SlidersHorizontal, to: "/marketing/control", capability: "marketing_admin" },
+      { label: "Channel review", icon: CalendarCheck, to: "/marketing/review", capability: "marketing_admin" },
       // Content pieces (posts, newsletters, pages) waiting for a look; a separate page from the email-draft Review & send (R1).
       { label: "Review & send", icon: ClipboardCheck, to: "/marketing/review-send" },
       // Paid campaigns: audience, program, ad platform, Ad copy approved, and the draft and budget steps behind switches.
