@@ -71,7 +71,7 @@ export function NotificationsSection({ canEdit }: SectionProps) {
         </SettingRow>
         <details className="px-4 py-3 text-sm">
           <summary className="cursor-pointer font-medium text-fg">Google Chat IDs</summary>
-          <p className="mt-1 text-fg-muted">People are tagged by their Google account email. If that doesn't tag someone, add their Google Chat ID here.</p>
+          <p className="mt-1 text-fg-muted">A person is tagged only when their numeric Google Chat ID is filled in here; otherwise their name is written in plain words and nobody is notified. The ID is the number after users/ in the person's Google Chat member link (for example users/1234567890 or just 1234567890).</p>
           <div className="mt-2 flex flex-col gap-2">
             {(team ?? []).map((person) => (
               <label key={person.id} className="flex flex-wrap items-center justify-between gap-2">
