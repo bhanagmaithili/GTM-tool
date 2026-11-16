@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from gtm.integrations.studio import AgentAccess
-from gtm.modules.marketing_abm import proposals
+from gtm.modules.marketing_abm import proposals, service
 from gtm.modules.marketing_plan import audits_callback, audits_run
 from tests.gtm.factories import bearer, make_account, make_user, token_for
 
@@ -34,7 +34,7 @@ async def _run(db_session, answer):
 async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays_quiet(api, db_session):
     admin = await _who(db_session, "ceo")  # the CEO approves by role
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
-    old = await make_account(db_session, name="Old Co", domain="oldco.com")
+    old = await make_account(db_session, name="Old Co", domain="oldco.com", abm_tier="tier_1")
     await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
     run = await _run(db_session, None)
     rows = {"proposals": [
@@ -46,7 +46,7 @@ async def test_suggestions_are_kept_once_change_no_tier_and_a_declined_one_stays
     assert await proposals.take_in(db_session, run, rows) == (2, 2)  # a repeat and an unknown action are skipped
     await db_session.commit()
     listed = (await api.get(f"{URL}/proposals", headers=bearer(admin))).json()
-    assert [r["account_name"] for r in listed["rows"]] == ["Nobody Inc", "Nova Corp"] or {r["account_name"] for r in listed["rows"]} == {"Nova Corp", "Nobody Inc"}
+    assert {r["account_name"] for r in listed["rows"]} == {"Nova Corp", "Nobody Inc"}
     assert await _tier_of(db_session, new) is None  # nothing has changed a tier
     nova = next(r for r in listed["rows"] if r["account_name"] == "Nova Corp")
     nobody = next(r for r in listed["rows"] if r["account_name"] == "Nobody Inc")
@@ -64,7 +64,7 @@ async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and
     head = token_for(john, "sales_head")
     new = await make_account(db_session, name="Nova Corp", domain="novacorp.com")
     old = await make_account(db_session, name="Old Co", domain="oldco.com")
-    await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(mkt))
+    await api.put(f"{URL}/{old}/tier", json={"tier": "tier_1", "reason": "On the forty"}, headers=bearer(ceo))
     await api.post("/api/v2/marketing/control/audits/load", headers=bearer(admin))
     run = await _run(db_session, None)
     await proposals.take_in(db_session, run, {"proposals": [{"account": "Nova Corp", "domain": "novacorp.com", "action": "replace", "replaces": "Old Co", "reason": "Two meetings"}]})
@@ -77,7 +77,7 @@ async def test_approving_a_replacement_moves_the_tier_with_the_reason_logged_and
     await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'tier1_approve', true)"), {"u": john})
     await db_session.commit()
     assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))).status_code == 403  # named, but the first forty are an admin's
-    monkeypatch.setattr(proposals, "FIRST_LIST", 1)  # the first list is complete: the named person decides, whatever their role
+    monkeypatch.setattr(service, "FIRST_LIST", 1)  # the first list is complete: the named person decides, whatever their role
     done = await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(head))
     assert done.status_code == 200 and done.json()["status"] == "approved"
     assert await _tier_of(db_session, new) == "tier_1" and await _tier_of(db_session, old) is None
@@ -130,3 +130,39 @@ async def test_the_studio_answer_reaches_the_suggestions_through_the_audit_callb
     assert (await api.post(f"{base}/callback", json=answer, headers=TOKEN)).status_code == 200
     rows = (await api.get(f"{URL}/proposals", headers=bearer(admin))).json()["rows"]
     assert [r["account_name"] for r in rows] == ["Nova Corp"] and (await db_session.execute(text("SELECT count(*) FROM mp_finding"))).scalar() == 0  # suggestions, not findings
+
+
+async def test_suggestions_for_excluded_customers_or_unsafe_links_are_dropped_and_a_replacement_lands_in_one_step(api, db_session, monkeypatch):
+    ceo = await _who(db_session, "ceo")
+    left = await make_account(db_session, name="Left Out Co", domain="leftout.com", abm_excluded_reason="Competitor of a client")
+    fine = await make_account(db_session, name="Fine Co", domain="fine.com")
+    old = await make_account(db_session, name="Old Co", domain="oldco.com", abm_tier="tier_1")
+    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    run = await _run(db_session, None)
+    new, skipped = await proposals.take_in(db_session, run, {"proposals": [
+        {"account": "Left Out Co", "domain": "leftout.com", "action": "add", "reason": "Fits"},
+        {"account": "Old Co", "domain": "oldco.com", "action": "add", "reason": "Already on it"},
+        {"account": "Fine Co", "domain": "fine.com", "action": "replace", "replaces": "Old Co", "reason": "Meetings", "evidence_url": "javascript:alert(1)"},
+    ]})
+    await db_session.commit()
+    assert (new, skipped) == (1, 2)  # the excluded account and the one already Tier 1 are not suggested
+    row = (await api.get(f"{URL}/proposals", headers=bearer(ceo))).json()["rows"][0]
+    assert row["account_name"] == "Fine Co" and row["evidence_url"] is None  # a javascript: link is dropped
+    # the excluded state can change after the suggestion: approving then refuses
+    await db_session.execute(text("UPDATE companies SET abm_excluded_reason = 'Now excluded' WHERE id = :a"), {"a": fine})
+    await db_session.commit()
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(ceo))).status_code == 422
+    assert await _tier_of(db_session, old) == "tier_1" and await _tier_of(db_session, fine) is None  # nothing half-applied
+    await db_session.execute(text("UPDATE companies SET abm_excluded_reason = NULL WHERE id = :a"), {"a": fine})
+    await db_session.commit()
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(ceo))).status_code == 200
+    assert await _tier_of(db_session, old) is None and await _tier_of(db_session, fine) == "tier_1"
+    assert (await api.post(f"{URL}/proposals/{row['id']}/decision", json={"approve": True}, headers=bearer(ceo))).status_code == 409
+    assert left
+
+
+async def test_only_approvers_or_marketing_admins_start_a_tier_1_run(api, db_session):
+    mkt, ceo = await _who(db_session, "marketing"), await _who(db_session, "ceo")
+    await api.post("/api/v2/marketing/control/audits/load", headers=bearer(ceo))
+    assert (await api.post(f"{URL}/proposals/run", headers=bearer(mkt))).status_code == 403
+    assert (await api.post(f"{URL}/proposals/run", headers=bearer(ceo))).status_code != 403

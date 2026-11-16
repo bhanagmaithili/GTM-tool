@@ -143,6 +143,10 @@ def resolve_role(role: str, configured: Any) -> frozenset[str]:
     """A role's permissions: the defaults, with whatever Settings changed (the stored role permissions)."""
     if role in ADMIN_ROLES:
         return frozenset(CAPABILITIES)
+    return frozenset(c for c in _resolve_role(role, configured) if c not in NAMED_ONLY)  # a named-only permission is never a role's: only a personal grant gives it
+
+
+def _resolve_role(role: str, configured: Any) -> frozenset[str]:
     defaults = CAPABILITY_DEFAULTS.get(role)
     if defaults is None:
         # Unknown or blank roles get nothing, as in the legacy app.

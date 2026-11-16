@@ -13,7 +13,7 @@ from gtm.platform.access_log import ACTIONS, AccessEventRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import (
-    ADMIN_ROLES, BY_KEY, EDITABLE_ROLES, PERMISSIONS, UserPermissionRecord, UserRecord, WorkspaceSettingsRecord, resolve_person, resolve_role,
+    ADMIN_ROLES, BY_KEY, EDITABLE_ROLES, NAMED_ONLY, PERMISSIONS, UserPermissionRecord, UserRecord, WorkspaceSettingsRecord, resolve_person, resolve_role,
     role_permissions,
 )  # fmt: skip
 from gtm.platform.schemas import PersonRef
@@ -32,6 +32,14 @@ def _require_edit(actor: Actor) -> None:
         raise Forbidden("Only admins change permissions.")
 
 
+def _effective(role: str, configured: dict, grants: dict[str, bool]) -> frozenset[str]:
+    """What the person can do, the same as ``capabilities_for``: an admin other than the CEO holds a named-only permission only if granted by name."""
+    held = resolve_person(role, configured, grants)
+    if role in ADMIN_ROLES and role != "ceo":
+        held = frozenset(c for c in held if c not in NAMED_ONLY or grants.get(c) is True)
+    return held
+
+
 async def view(session: AsyncSession, actor: Actor) -> AccessView:
     configured = await role_permissions(session)
     users = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
@@ -41,7 +49,7 @@ async def view(session: AsyncSession, actor: Actor) -> AccessView:
         if row.capability in BY_KEY:
             personal.setdefault(row.user_id, {})[row.capability] = row.allowed
     people = [PersonAccess(user=PersonRef(id=u.id, name=u.name or u.email), role=u.role, personal=personal.get(u.id, {}),
-                           effective=sorted(resolve_person(u.role, configured, personal.get(u.id, {})))) for u in users]  # fmt: skip
+                           effective=sorted(_effective(u.role, configured, personal.get(u.id, {})))) for u in users]  # fmt: skip
     return AccessView(
         permissions=[PermissionInfo(key=p.key, label=p.label, does=p.does, group=p.group) for p in PERMISSIONS],
         roles={role: sorted(resolve_role(role, configured)) for role in EDITABLE_ROLES}, people=people, can_edit=can_edit(actor),
@@ -54,6 +62,8 @@ async def save_roles(session: AsyncSession, actor: Actor, body: RolesUpdate) -> 
         raise Unprocessable(f"{unknown[0]} isn't a role whose permissions can change (admins may do everything).")
     if unknown := [c for flags in body.roles.values() for c in flags if c not in BY_KEY]:
         raise Unprocessable(f"No such permission: {unknown[0]}.")
+    if named := [c for flags in body.roles.values() for c in flags if c in NAMED_ONLY]:
+        raise Unprocessable(f"{BY_KEY[named[0]].label} is given to a person by name, never to a whole role.")
     row = await session.get(WorkspaceSettingsRecord, 1)
     if row is None:
         row = WorkspaceSettingsRecord(id=1, role_permissions={})
@@ -77,6 +87,8 @@ async def save_personal(session: AsyncSession, actor: Actor, user_id: uuid.UUID,
     _require_edit(actor)
     if body.capability not in BY_KEY:
         raise Unprocessable(f"No such permission: {body.capability}.")
+    if body.capability in NAMED_ONLY and not (actor.role == "ceo" or "marketing_admin" in actor.capabilities):
+        raise Forbidden("Only the CEO, or someone who runs the marketing plan, gives or takes these permissions.")  # an admin cannot grant it to themselves
     user = await session.get(UserRecord, user_id)
     if user is None or not user.is_active:
         raise NotFound("No active teammate with that id.")

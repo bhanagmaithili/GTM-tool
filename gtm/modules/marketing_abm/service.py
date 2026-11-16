@@ -38,9 +38,25 @@ def require_marketing(actor: Actor) -> None:
         raise Forbidden("The ABM hunt list is for the marketing team and admins.")
 
 
-def require_approver(actor: Actor) -> None:
-    if not (actor.is_admin or actor.role == "marketing_head"):
-        raise Forbidden("Only an admin or the marketing head approves the hunt list.")
+CAPABILITY = "tier1_approve"
+FIRST_LIST = 40  # until this many accounts are Tier 1 only an admin who holds the permission approves (the owner reviews the first forty himself)
+
+
+def holds(actor: Actor) -> bool:
+    """The CEO by role; everyone else, admins included, only by a personal grant made by name in Settings."""
+    return actor.role == "ceo" or CAPABILITY in actor.capabilities
+
+
+async def tier1_count(session: AsyncSession) -> int:
+    return int(await session.scalar(select(func.count()).select_from(AccountRecord).where(AccountRecord.abm_tier == "tier_1", AccountRecord.deleted_at.is_(None))) or 0)
+
+
+async def need_approver(session: AsyncSession, actor: Actor) -> None:
+    """The ONE rule for Tier 1: setting or clearing it, approving the hunt list, and deciding a suggestion all ask this."""
+    if not holds(actor):
+        raise Forbidden("Only people named as Tier 1 approvers in Settings (and the CEO) set, clear or approve Tier 1.")
+    if not actor.is_admin and await tier1_count(session) < FIRST_LIST:
+        raise Forbidden(f"The first {FIRST_LIST} Tier 1 accounts are approved by an admin.")
 
 
 def _not_partner(session: AsyncSession) -> None:
@@ -60,7 +76,7 @@ def _log(session: AsyncSession, actor: Actor, company_id: uuid.UUID | None, kind
     session.add(AbmLogRecord(company_id=company_id, kind=kind, from_value=before, to_value=after, reason=(reason or "").strip() or None, by_id=actor.user_id, at=utc_now_naive()))
 
 
-async def _setup_tasks(session: AsyncSession, actor: Actor, account: AccountRecord) -> int:
+async def _setup_tasks(session: AsyncSession, actor: Actor, account: AccountRecord, assignee: uuid.UUID | None = None) -> int:
     """Four Marketing tasks on the account, once: a re-tier never duplicates them."""
     made_before = await session.scalar(select(func.count()).select_from(AbmLogRecord).where(AbmLogRecord.company_id == account.id, AbmLogRecord.kind == "setup"))
     if made_before:
@@ -70,23 +86,26 @@ async def _setup_tasks(session: AsyncSession, actor: Actor, account: AccountReco
         task_id = uuid.uuid4()
         await session.execute(tasks.insert().values(
             id=task_id, entity_type="company", entity_id=account.id, task_type="manual", title=f"{title}: {account.name}", status="open", priority="medium", source="manual",
-            assigned_to_id=actor.user_id, created_by_id=actor.user_id, created_at=now, updated_at=now, workspace=workspace.MARKETING,
+            assigned_to_id=assignee or actor.user_id, created_by_id=actor.user_id, created_at=now, updated_at=now, workspace=workspace.MARKETING,
         ))  # fmt: skip
     _log(session, actor, account.id, "setup", None, str(len(SETUP_TASKS)), "Setup tasks created for Tier 1")
     return len(SETUP_TASKS)
 
 
 async def set_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID, tier: str | None, reason: str) -> SetupResult:
-    require_marketing(actor)
     _not_partner(session)
     reason = reason.strip()
+    if tier == "tier_1" or (await _account(session, account_id)).abm_tier == "tier_1":  # to or from Tier 1 is the approver's call (whatever their role); Tier 2 and 3 stay open to Marketing
+        await need_approver(session, actor)
+    else:
+        require_marketing(actor)
     if not reason:
         raise Unprocessable("Say why: the tier log keeps the reason.")
     return await apply_tier(session, actor, account_id, tier, reason)
 
 
-async def apply_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID, tier: str | None, reason: str) -> SetupResult:
-    """The tier change itself, for a caller that has already checked who may do it (an approved suggestion)."""
+async def apply_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID, tier: str | None, reason: str, *, commit: bool = True, assignee: uuid.UUID | None = None) -> SetupResult:
+    """The tier change itself, for a caller that has already checked who may do it (an approved suggestion). ``commit=False`` leaves the commit to the caller, so two changes land together."""
     _not_partner(session)
     reason = reason.strip()
     account = await _account(session, account_id)
@@ -97,14 +116,17 @@ async def apply_tier(session: AsyncSession, actor: Actor, account_id: uuid.UUID,
             account.abm_approved_by_id, account.abm_approved_at = None, None
         _log(session, actor, account.id, "tier", before, tier, reason)
         if tier == "tier_1":
-            made = await _setup_tasks(session, actor, account)
+            made = await _setup_tasks(session, actor, account, assignee)
         account.updated_at = utc_now_naive()
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()
     return SetupResult(tier=tier, tasks_created=made)
 
 
 async def approve(session: AsyncSession, actor: Actor, account_id: uuid.UUID) -> None:
-    require_approver(actor)
+    await need_approver(session, actor)
     _not_partner(session)
     account = await _account(session, account_id)
     if account.abm_tier != "tier_1":

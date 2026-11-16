@@ -34,11 +34,14 @@ async def listing(session: AsyncSession, actor: Actor) -> ProposalList:
         may = True
     except Forbidden:
         may = False
-    return ProposalList(rows=await _view(session, await proposals.pending(session)), can_run=why is None, why_not=why, can_decide=may, tier1_count=await proposals.tier1_count(session), first_list=proposals.FIRST_LIST)
+    return ProposalList(rows=await _view(session, await proposals.pending(session)), can_run=why is None, why_not=why, can_decide=may, tier1_count=await proposals.tier1_count(session), first_list=service.FIRST_LIST)
 
 
 async def run(session: AsyncSession, actor: Actor) -> ProposalList:
-    service.require_marketing(actor)
+    from gtm.modules.marketing_plan.access import is_marketing_admin
+
+    if not (proposals.holds(actor) or is_marketing_admin(actor)):  # a run spends Studio: the same people who run any audit
+        raise Forbidden("Only Tier 1 approvers and marketing admins ask Studio for suggestions.")
     audit = await _audit(session)
     if audit is None:
         raise Unprocessable("Load audits first: Propose Tier 1 changes is not set up yet.")
