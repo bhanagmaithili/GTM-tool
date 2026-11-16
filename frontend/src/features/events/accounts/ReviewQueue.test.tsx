@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewQueue } from "./ReviewQueue";
 
-const api = vi.hoisted(() => ({ queue: vi.fn(), detail: vi.fn(), approve: vi.fn(), ignore: vi.fn(), reopen: vi.fn() }));
+const api = vi.hoisted(() => ({ queue: vi.fn(), detail: vi.fn(), approve: vi.fn(), bulk: vi.fn(), ignore: vi.fn(), reopen: vi.fn() }));
 vi.mock("@/shared/api/generated/event-accounts/event-accounts", () => ({
   getListEventAccountsQueryKey: (id: string) => ["accounts", id],
   getGetEventAccountReviewQueryKey: (id: string) => ["review", id],
@@ -13,6 +13,7 @@ vi.mock("@/shared/api/generated/event-accounts/event-accounts", () => ({
   useGetEventAccountReview: () => ({ data: api.queue(), isLoading: false, isError: false }),
   useGetEventAccountReviewDetail: () => ({ data: api.detail(), isLoading: false, isError: false }),
   useApproveEventAccount: () => ({ mutateAsync: api.approve, isPending: false }),
+  useApproveEventAccountGroup: () => ({ mutateAsync: api.bulk, isPending: false }),
   useIgnoreEventAccount: () => ({ mutateAsync: api.ignore, isPending: false }),
   useReopenEventAccount: () => ({ mutateAsync: api.reopen, isPending: false }),
 }));
@@ -110,5 +111,42 @@ describe("the event accounts review queue", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Rep asked" } });
     fireEvent.click(reopen);
     await waitFor(() => expect(api.reopen).toHaveBeenCalledWith({ eventId: "e1", rowId: "r1", data: { comment: "Rep asked" } }));
+  });
+
+  const counted = (can: boolean) => ({
+    ...queue("pending", [item({}), item({ id: "r2", name: "Globex" }), item({ id: "r3", name: "Held Co" })], can),
+    groups: [{ group: "new_to_beacon", pending: 3, eligible: 2, flagged: 1 }],
+  });
+
+  it("shows the counts per group and, for an approver, a confirm that names the count and approves only the unflagged ones", async () => {
+    api.queue.mockReturnValue(counted(true));
+    api.bulk.mockResolvedValue({ approved: 2, skipped: [] });
+    show();
+    expect(screen.getByText("3 waiting · 2 can be approved together · 1 need a look")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve 2 with no flags" }));
+    expect(await screen.findByText("Approve 2 in New to Beacon?")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Checked the list" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve 2" }));
+    await waitFor(() => expect(api.bulk).toHaveBeenCalledWith({ eventId: "e1", data: { group: "new_to_beacon", expected_count: 2, comment: "Checked the list" } }));
+    expect(screen.getByRole("button", { name: "Review Held Co" })).toBeInTheDocument(); // the flagged one keeps its own flow
+  });
+
+  it("re-shows the fresh count when the number changed and approves nothing", async () => {
+    api.queue.mockReturnValue(counted(true));
+    const { ApiError } = await import("@/shared/api/http");
+    api.bulk.mockRejectedValue(new ApiError(409, "Conflict", "The number changed", [], { eligible: 1 }));
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Approve 2 with no flags" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve 2" }));
+    expect(await screen.findByText(/The count changed to 1/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve 1" })).toBeInTheDocument();
+  });
+
+  it("shows a non-approver the counts but no bulk button", () => {
+    api.queue.mockReturnValue(counted(false));
+    show();
+    expect(screen.getByText("3 waiting · 2 can be approved together · 1 need a look")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /with no flags/ })).toBeNull();
+    expect(screen.getAllByText(/Waiting for review by an approver/).length).toBeGreaterThan(0);
   });
 });

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { EventReviewQueueByGroup } from './eventReviewQueueByGroup';
+import type { EventReviewGroup } from './eventReviewGroup';
 import type { EventAccount } from './eventAccount';
 import type { EventReviewQueueState } from './eventReviewQueueState';
 
@@ -14,6 +15,8 @@ export interface EventReviewQueue {
   /** True for holders of the approve capability and admins. Others read the queue only. */
   can_approve: boolean;
   event_id: string;
+  /** For the waiting rows, per group: how many wait, can be approved together and need a look. */
+  groups?: EventReviewGroup[];
   ignored: number;
   items: EventAccount[];
   pending: number;

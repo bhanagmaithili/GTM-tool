@@ -5,6 +5,8 @@ import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
 
 import { GROUPS, GROUP_LABEL, GROUP_TONE } from "./labels";
+import { BulkApprove } from "./BulkApprove";
+import { groupCounts } from "./format";
 import { ReviewDrawer } from "./ReviewDrawer";
 
 /**
@@ -27,11 +29,18 @@ export function ReviewQueue({ eventId, state }: { eventId: string; state: "pendi
       {data.items.length === 0 ? (
         <EmptyState title={state === "pending" ? "Nothing waiting for review" : "Nothing ignored yet"} description={state === "pending" ? "Companies you import wait here until an approver adds them to the event." : "Accounts you ignore, with your comment, appear here."} />
       ) : (
-        groups.map((key) => (
+        groups.map((key) => {
+          const counts = state === "pending" ? data.groups?.find((g) => g.group === key) : undefined;
+          return (
           <section key={key} className="flex flex-col gap-1" data-tour={`event-review-group-${key}`}>
-            <h3 className="flex items-center gap-2 text-sm font-medium text-fg">
+            <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-fg">
               <Badge tone={GROUP_TONE[key]}>{GROUP_LABEL[key]}</Badge>
-              <span className="text-fg-muted">{data.by_group[key]}</span>
+              <span className="text-fg-muted" data-tour={`event-review-counts-${key}`}>
+                {counts ? groupCounts(counts) : data.by_group[key]}
+              </span>
+              {counts && state === "pending" ? (
+                data.can_approve ? <BulkApprove eventId={eventId} group={counts} /> : <span className="text-xs font-normal text-fg-muted">Waiting for review by an approver</span>
+              ) : null}
             </h3>
             <ul className="divide-y divide-line rounded-md border border-line">
               {data.items
@@ -55,7 +64,8 @@ export function ReviewQueue({ eventId, state }: { eventId: string; state: "pendi
                 ))}
             </ul>
           </section>
-        ))
+          );
+        })
       )}
       {open ? <ReviewDrawer eventId={eventId} rowId={open} canApprove={data.can_approve} onClose={() => setOpen(null)} /> : null}
     </div>

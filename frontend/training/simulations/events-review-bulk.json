@@ -1,0 +1,54 @@
+{
+  "id": "events-review-bulk",
+  "title": "Approve a whole group of event accounts at once",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-review-bulk"
+  ],
+  "release": "v5.54-evreviewbc",
+  "version": "v5.54-evreviewbc",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Each group in the To review tab shows how many are waiting, how many can be approved together and how many need a look. An approver approves the unflagged ones in one go after a confirm. The import shows what is in the list before you send it to review, and approvers can get an in-app alert. Nothing is sent.",
+  "learned": [
+    "Reading the counts for each waiting group",
+    "Approving a group's unflagged companies at once",
+    "What the import shows before you send it to review"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-review-counts-new_to_beacon",
+      "text": "Each waiting group shows how many are waiting, how many can be approved together and how many need a look.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-review-group-already_prospected",
+      "text": "Companies that are set aside, on hold, Partnerships-only or not yet linked need a look. They are never part of a group approval; an approver decides them one by one.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-review-group-new_to_beacon",
+      "text": "Only an approver sees the button that approves a group's unflagged companies; it asks you to confirm the count first and every approval is kept with your name. Everyone else sees Waiting for review by an approver. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

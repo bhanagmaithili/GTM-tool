@@ -49,6 +49,22 @@ class ImportLine(BaseModel):
     sdr: PersonRef | None = None
 
 
+class ImportSplitCount(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
+class ImportSplit(BaseModel):
+    """What is in the list, before anything is sent to review. Counted over the rows that would be added."""
+
+    considered: int = Field(description="Rows that would be added: the number every count below is out of.")
+    matched: int = Field(description="Added rows tied to an account in the CRM.")
+    not_in_crm: int = Field(description="Added rows with no account in the CRM yet (loose-name suggestions included).")
+    groups: list[ImportSplitCount] = Field(description="Exclusive: every added row is in exactly one, so they add up to considered.")
+    flags: list[ImportSplitCount] = Field(description="Not exclusive: a row can be in several, or none.")
+
+
 class ImportPreview(BaseModel):
     rows: int
     matched: int
@@ -65,6 +81,7 @@ class ImportPreview(BaseModel):
     lines: list[ImportLine]
     accounts_created: int = Field(0, description="Always 0: an import never creates an account.")
     will_go_to_review: int = Field(0, description="How many of the rows that would be added wait for an approver; an import adds nothing to the list directly.")
+    split: ImportSplit | None = Field(None, description="What is in the list (groups and flags), counted with the same rules as the review queue.")
 
 
 class ImportDone(BaseModel):

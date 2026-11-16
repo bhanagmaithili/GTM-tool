@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, status
 from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
+from gtm.modules.events import accounts_import_split as import_split
 from gtm.modules.events import accounts_review_api as review_api
 from gtm.modules.events import accounts_sequence_preview as sequence_preview
 from gtm.modules.events import accounts_sequences as sequences
@@ -69,7 +70,10 @@ async def list_event_accounts(event_id: uuid.UUID, session: DbSession, actor: Cu
 async def preview_event_account_import(event_id: uuid.UUID, body: ImportIn, session: DbSession, actor: CurrentActor) -> ImportPreview:
     """The dry run: what the import would add and every row it would hold back. It writes nothing, and never creates an account."""
     _may_edit(actor)
-    return imports.preview_of(await imports.plan(session, event_id, body))
+    planned = await imports.plan(session, event_id, body)
+    preview = imports.preview_of(planned)
+    preview.split = await import_split.split_of(session, planned)
+    return preview
 
 
 @router.post("/{event_id}/accounts/import", response_model=ImportDone, status_code=status.HTTP_201_CREATED)

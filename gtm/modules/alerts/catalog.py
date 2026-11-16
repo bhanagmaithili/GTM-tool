@@ -121,5 +121,10 @@ RULES: list[RuleDef] = [
             " until every company has someone. It only tells; it never assigns anyone.",
             "The people going to the event, and the people below.",
             [_people("notify", "Also tell")]),
+    RuleDef("event_accounts_review", "Event accounts are waiting for review",
+            "An event has imported accounts waiting for an approver. One alert per event per day while any wait, with how many, linking to the event's Accounts tab; it clears when none are waiting."
+            " In the bell only: nothing is emailed or posted to chat, and nothing is approved for anyone. Off until an admin switches it on.",
+            "Everyone who may approve an event's accounts (a personal grant in Settings → Permissions, or an admin-level role), and the people below.",
+            [_people("notify", "Also tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

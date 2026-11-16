@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import accounts_review_state as state
+from gtm.modules.events import accounts_review_bulk as bulk
 from gtm.modules.events import accounts_service as service
 from gtm.modules.events import accounts_vocab as v
 from gtm.modules.events.accounts_models import EventAccountRecord
@@ -27,7 +28,7 @@ async def queue(session: AsyncSession, event_id: uuid.UUID, which: str, actor: A
     for item in items:
         by_group[item.group] += 1
     counts = await service.review_counts(session, event_id)
-    return EventReviewQueue(event_id=event_id, state=which, can_approve=state.may_approve(actor), pending=counts["pending"], ignored=counts["ignored"], approved=counts["approved"], by_group=by_group, items=items)  # type: ignore[arg-type]
+    return EventReviewQueue(event_id=event_id, state=which, can_approve=state.may_approve(actor), pending=counts["pending"], ignored=counts["ignored"], approved=counts["approved"], by_group=by_group, groups=await bulk.group_counts(session, event_id), items=items)  # type: ignore[arg-type]
 
 
 async def approve(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID, actor_id: uuid.UUID, comment: str | None) -> EventReviewDone:

@@ -7,9 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from gtm.modules.events import accounts_review as review
+from gtm.modules.events import accounts_review_bulk as bulk
 from gtm.modules.events import accounts_review_detail as detail
 from gtm.modules.events import accounts_review_state as state
-from gtm.modules.events.accounts_review_schemas import EventReopenAllDone, EventReviewDetail, EventReviewDone, EventReviewIn, EventReviewQueue, ReviewState
+from gtm.modules.events.accounts_review_schemas import EventBulkDone, EventBulkIn, EventReopenAllDone, EventReviewDetail, EventReviewDone, EventReviewIn, EventReviewQueue, ReviewState
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -35,6 +36,13 @@ async def reopen_all_event_accounts(event_id: uuid.UUID, body: EventReviewIn, se
     if not actor.can("manage_sourcing"):
         raise Forbidden("Sending an event's imported accounts back to review is for admins.")
     return await review.reopen_all(session, event_id, actor.user_id, body.comment)
+
+
+@router.post("/{event_id}/accounts/review/approve-group", response_model=EventBulkDone)
+async def approve_event_account_group(event_id: uuid.UUID, body: EventBulkIn, session: DbSession, actor: CurrentActor) -> EventBulkDone:
+    """Approve the waiting rows of one group that carry no blocking flag. 409 with the fresh count when it changed since the person looked; flagged rows are never included."""
+    state.require_approver(actor)
+    return await bulk.approve_group(session, event_id, body.group, body.expected_count, actor.user_id, body.comment)
 
 
 @router.get("/{event_id}/accounts/{row_id}/review/detail", response_model=EventReviewDetail)

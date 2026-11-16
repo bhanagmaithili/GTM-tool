@@ -797,6 +797,13 @@
         "existing_customer": 0,
         "not_attending_but_should": 0
       },
+      "groups": [
+        { "group": "new_to_beacon", "pending": 1, "eligible": 1, "flagged": 0 },
+        { "group": "already_prospected", "pending": 1, "eligible": 0, "flagged": 1 },
+        { "group": "active_deal", "pending": 0, "eligible": 0, "flagged": 0 },
+        { "group": "existing_customer", "pending": 0, "eligible": 0, "flagged": 0 },
+        { "group": "not_attending_but_should", "pending": 0, "eligible": 0, "flagged": 0 }
+      ],
       "items": [
         {
           "id": "12000000-0000-4000-8000-000000000711",

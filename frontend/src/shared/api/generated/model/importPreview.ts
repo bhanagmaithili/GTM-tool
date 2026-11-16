@@ -6,6 +6,7 @@
  */
 import type { ImportPreviewByGroup } from './importPreviewByGroup';
 import type { ImportLine } from './importLine';
+import type { ImportPreviewSplit } from './importPreviewSplit';
 
 export interface ImportPreview {
   /** Always 0: an import never creates an account. */
@@ -21,6 +22,8 @@ export interface ImportPreview {
   matched: number;
   repeats: number;
   rows: number;
+  /** What is in the list (groups and flags), counted with the same rules as the review queue. */
+  split?: ImportPreviewSplit;
   /** Near matches left for a person to decide. */
   suggested: number;
   unmatched: number;
