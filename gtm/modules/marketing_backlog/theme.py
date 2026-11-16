@@ -69,14 +69,33 @@ async def release(session: AsyncSession, run_id: uuid.UUID, now: datetime) -> in
     return freed
 
 
+def _ids(raw: object) -> list[uuid.UUID]:
+    """The piece ids a run lists, leaving out any value that is not an id (one bad value must not stop the daily sweep)."""
+    out: list[uuid.UUID] = []
+    for value in raw if isinstance(raw, list) else []:
+        try:
+            out.append(uuid.UUID(str(value)))
+        except ValueError:
+            continue
+    return out
+
+
 async def sync(session: AsyncSession, now: datetime) -> int:
-    """For the daily runner: note the piece each Scheduled idea became, and mark it Done once that piece is posted. Returns how many became Done; the caller commits."""
+    """For the daily runner: note the piece each Scheduled idea became, and mark it Done once that piece is posted. Returns how many became Done; the caller commits.
+
+    An idea is Done only if the run's theme is still the idea (the page lets a person change the theme): when it was changed, the idea goes back to Accepted instead, so it is not lost from the queue.
+    Every Scheduled idea is looked at (they are few: one per run), the oldest first.
+    """
     done = 0
-    for item in (await session.scalars(select(Item).where(Item.status == "scheduled", Item.run_id.is_not(None)).limit(200))).all():
+    for item in (await session.scalars(select(Item).where(Item.status == "scheduled", Item.run_id.is_not(None)).order_by(Item.updated_at, Item.id))).all():
         run = await session.get(Run, item.run_id)
         if run is None:
             continue
-        ids = [i for i in [run.piece_id, *[uuid.UUID(str(p)) for p in run.agent_piece_ids or []]] if i]
+        if service.normalise(run.theme or "") != item.dedupe_key:
+            item.status, item.sequence_id, item.run_id, item.piece_id, item.updated_at = "accepted", None, None, None, now
+            service.log(session, item, None, "released", "The theme of its run was changed, so the idea goes back to Accepted.", now)
+            continue
+        ids = [i for i in [run.piece_id, *_ids(run.agent_piece_ids)] if i]
         if ids and item.piece_id is None:
             item.piece_id = ids[0]
         posted = await session.scalar(select(Piece.id).where(Piece.id.in_(ids), Piece.status == "posted").limit(1)) if ids else None

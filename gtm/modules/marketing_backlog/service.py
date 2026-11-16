@@ -101,8 +101,9 @@ def _clean(fields: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-async def get(session: AsyncSession, item_id: uuid.UUID) -> Item:
-    item = await session.get(Item, item_id)
+async def get(session: AsyncSession, item_id: uuid.UUID, *, for_update: bool = False) -> Item:
+    """The idea; ``for_update`` locks its row, so a change and a run taking it as its theme cannot cross."""
+    item = await session.get(Item, item_id, with_for_update=for_update)
     if item is None:
         raise NotFound("That backlog item doesn't exist.")
     return item
@@ -113,6 +114,8 @@ async def change(session: AsyncSession, actor: Actor, item: Item, fields: dict[s
     await require_manage(session, actor, await channel_of(session, item.channel_id))
     if item.status not in EDITABLE:
         raise Conflict("Only a Suggested or Accepted idea can be edited.")
+    if item.awaiting_approval:
+        raise Conflict("This idea is waiting for the approval step; it can't be edited until it has been decided.")
     channel = await channel_of(session, item.channel_id)
     new, changed = _clean(fields), []  # the caller passes only the fields the person actually sent
     if "title" in new:
@@ -145,8 +148,13 @@ async def reject(session: AsyncSession, actor: Actor, item: Item, reason: str, n
     await require_manage(session, actor, await channel_of(session, item.channel_id))
     if item.status not in EDITABLE:
         raise Conflict("Only a Suggested or Accepted idea can be rejected.")
+    was_waiting = bool(item.awaiting_approval)
     item.status, item.reject_reason, item.awaiting_approval, item.updated_at = "rejected", reason.strip(), False, now
     log(session, item, actor.user_id, "rejected", reason.strip(), now)
+    if was_waiting:
+        from gtm.modules.marketing_backlog import approval  # the approver's open task for it is closed with it (imported here: approval imports this module)
+
+        await approval._close_task(session, item, now)
     return item
 
 

@@ -115,7 +115,7 @@ async def test_the_answer_makes_suggested_items_once_and_skips_what_the_channel_
     items = (await db_session.scalars(select(Item).where(Item.source == "agent", Item.status == "suggested").order_by(Item.title))).all()
     assert [i.title for i in items] == ["A second fresh idea", "Pillar page: what is implementation automation?"]
     made = next(i for i in items if i.fingerprint == "fp-1")
-    assert (made.status, made.priority, made.fact_ids, made.idempotency_key, made.studio_run_id) == ("suggested", 5, [str(real_fact)], "k-1", run.id) and made.accepted_at is None  # never Accepted; priority clamped; unknown facts dropped
+    assert (made.status, made.priority, made.fact_ids, made.idempotency_key, made.studio_run_id) == ("suggested", 5, [str(real_fact)], run.request["idempotency_key"], run.id) and made.accepted_at is None  # never Accepted; priority clamped; unknown facts dropped
     run = await db_session.get(StudioRunRecord, run.id)
     await db_session.refresh(run)
     assert run.status == "succeeded" and run.counts["created"] == 2 and run.counts["dropped_fact_ids"] == 2 and "left out as already covered or empty" in run.counts["note"]

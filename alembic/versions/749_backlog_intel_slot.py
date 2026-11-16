@@ -26,5 +26,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.get_bind().execute(sa.text("DELETE FROM studio_job_slots WHERE key = :k"), {"k": SLOT})
-    op.drop_index("ix_marketing_backlog_idempotency", table_name="marketing_backlog_items")
-    op.create_index("uq_marketing_backlog_idempotency", "marketing_backlog_items", ["channel_id", "idempotency_key"], unique=True, postgresql_where=sa.text("idempotency_key IS NOT NULL"))
+    # The key's index stays a plain one: one answer made many items that share it, so recreating the unique index would fail on any database that has agent items (the table itself goes with 747).

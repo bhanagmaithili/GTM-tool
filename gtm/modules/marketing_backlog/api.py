@@ -86,7 +86,7 @@ async def get_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Curren
 @router.patch("/items/{item_id}", response_model=BacklogItemDetail)
 async def change_backlog_item(item_id: uuid.UUID, body: ItemChange, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     await service.change(session, actor, item, body.model_dump(exclude_unset=True), utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
@@ -95,7 +95,7 @@ async def change_backlog_item(item_id: uuid.UUID, body: ItemChange, session: DbS
 @router.post("/items/{item_id}/accept", response_model=BacklogItemDetail)
 async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     now = utc_now_naive()
     await (approval.request if await approval.needs_approval(session, item) else service.accept)(session, actor, item, now)  # the approval step (off by default) only applies to the agent's suggestions
     await session.commit()
@@ -106,7 +106,7 @@ async def accept_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cur
 async def reject_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     """Reject with a reason. The idea stays on file so the same one is not suggested again."""
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     await service.reject(session, actor, item, body.reason, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
@@ -115,7 +115,7 @@ async def reject_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSessi
 @router.post("/items/{item_id}/reopen", response_model=BacklogItemDetail)
 async def reopen_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     await service.reopen(session, actor, item, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
@@ -143,7 +143,7 @@ async def put_accept_step(body: AcceptStepChange, session: DbSession, actor: Cur
 async def approve_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     """The approver (or an admin) approves an agent suggestion the owner accepted: it becomes Accepted."""
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     await approval.approve(session, actor, item, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
@@ -153,7 +153,7 @@ async def approve_backlog_item(item_id: uuid.UUID, session: DbSession, actor: Cu
 async def decline_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     """The approver (or an admin) declines it, with a reason that is kept so the idea is not suggested again."""
     service.require_marketing(actor)
-    item = await service.get(session, item_id)
+    item = await service.get(session, item_id, for_update=True)
     await approval.decline(session, actor, item, body.reason, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)

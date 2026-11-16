@@ -66,7 +66,7 @@ async def weekly(session: AsyncSession, now: datetime) -> int:
         cid = (run.request or {}).get("channel_id")
         if cid and run.queued_at > last.get(cid, datetime.min):
             last[cid] = run.queued_at
-    due = [c for c in (await session.scalars(select(ChannelRecord).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all() if last.get(str(c.id), datetime.min) <= now - WEEKLY_GAP]
+    due = [c for c in (await session.scalars(select(ChannelRecord).where(ChannelRecord.points_to_motion.is_(None)).order_by(ChannelRecord.sort_order, ChannelRecord.name))).all() if last.get(str(c.id), datetime.min) <= now - WEEKLY_GAP]  # a channel that only points at another motion has nothing of its own to ask about
     due.sort(key=lambda c: last.get(str(c.id), datetime.min))
     made = 0
     for channel in due[:MAX_CHANNELS]:
@@ -125,21 +125,29 @@ async def _known_facts(session: AsyncSession, raw: Any) -> tuple[list[str], int]
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, partial: bool = False) -> None:
     """Take in the agent's answer, once: each suggestion becomes a Suggested item unless the channel already has it (same fingerprint, same title, rejected, or posted). Never Accepted."""
-    run.status, run.ended_at, run.error = status, now, error
     if run.ingested_at is not None:
-        return
+        return  # already taken in: a direct call (a replay, a retry) must not flip an ingested run
+    run.status, run.ended_at, run.error = status, now, error
     body = run.output if isinstance(run.output, dict) else {}
     answer = next((c for c in (body, output, body.get("output"), body.get("result")) if isinstance(c, dict) and "suggestions" in c), {})  # the contract's top-level shape first; the older output / result wrappers still read
     if str(body.get("status") or "").lower() in _FAILED or ("suggestions" not in answer and status == "failed" and error):
         run.status, run.ingested_at = "failed", now
         run.counts = {**(run.counts or {}), "created": 0, "note": error or "Studio marked the run failed."}
         return
-    channel_id = answer.get("channel_id") or (run.request or {}).get("channel_id")
-    channel = await session.get(ChannelRecord, uuid.UUID(str(channel_id))) if channel_id else None
+    # The channel and the key are the ones the CRM put in the request, never the answer's: an answer cannot move its ideas to another channel, and a key the agent reuses cannot make a later run's answer be skipped.
+    request = run.request or {}
+    try:
+        channel = await session.get(ChannelRecord, uuid.UUID(str(request.get("channel_id")))) if request.get("channel_id") else None
+    except ValueError:
+        channel = None
     if not isinstance(answer.get("suggestions"), list) or channel is None:
         run.status, run.error, run.ingested_at = "failed", "Studio's answer had no suggestions list for a channel in the plan.", now
         return
-    key = str(answer.get("idempotency_key") or (run.request or {}).get("idempotency_key") or run.id.hex)[:120]
+    if answer.get("channel_id") not in (None, "") and str(answer["channel_id"]) != str(channel.id):
+        run.status, run.error, run.ingested_at = "failed", "Studio's answer was for a different channel than the one asked about, so nothing was taken in.", now
+        run.counts = {**(run.counts or {}), "created": 0}
+        return
+    key = str(request.get("idempotency_key") or run.id.hex)[:120]
     if await session.scalar(select(Item.id).where(Item.channel_id == channel.id, Item.idempotency_key == key).limit(1)) is not None:
         run.status, run.error, run.ingested_at = "succeeded", None, now
         run.counts = {**(run.counts or {}), "created": 0, "note": "This answer was already taken in."}
