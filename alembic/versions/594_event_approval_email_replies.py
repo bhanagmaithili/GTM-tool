@@ -1,7 +1,7 @@
 """Event approval emails carry a reference, and an emailed reply is kept once (event finance approvals, phase 3c).
 
-Revision ID: 585
-Revises: 584
+Revision ID: 594
+Revises: 593
 Create Date: 2026-11-16
 
 The number is a placeholder until Build renumbers it onto its train. Idempotent and reversible.
@@ -13,8 +13,8 @@ The number is a placeholder until Build renumbers it onto its train. Idempotent 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "585"
-down_revision = "584"
+revision = "594"
+down_revision = "593"
 branch_labels = None
 depends_on = None
 
