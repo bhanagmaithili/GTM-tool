@@ -51,7 +51,7 @@ async def test_a_sequence_is_approved_by_someone_else_and_changing_it_asks_again
     sid = seq["id"]
     assert (seq["status"], seq["owner"]["id"], seq["can_submit"]) == ("draft", str(owner), False)  # no steps yet
     assert (await api.post(f"{BASE}/{sid}/submit", headers=mine)).status_code == 422
-    assert (await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{"kind": "measure"}])).status_code == 422  # measuring is later
+    assert (await api.put(f"{BASE}/{sid}/steps", headers=mine, json=[{"kind": "measure"}, {"kind": "measure"}])).status_code == 422  # one Measure step at most (S3)
     put = await api.put(f"{BASE}/{sid}/steps", headers=mine, json=STEPS)
     assert [s["kind"] for s in put.json()["step_list"]] == ["theme_request", "agent", "review", "publish"] and put.json()["steps"] == 4
 
