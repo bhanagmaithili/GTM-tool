@@ -285,6 +285,7 @@ class AutomationView(BaseModel):
     partner_alert_on: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).")
     website_webhook_on: bool = Field(False, description="The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret set.")
     linkedin_relay_on: bool = Field(False, description="A LinkedIn lead form row posted by the lead sheet also becomes a lead in the inbox, with its campaign. The sheet's own handling is unchanged.")
+    linkedin_pull_on: bool = Field(False, description="Lead form leads are pulled from LinkedIn (needs the LinkedIn connection) and added to the inbox with their campaign and form name. Nothing is sent.")
     arrival_alert_on: bool = Field(False, description="A chat post the moment a website lead arrives, before anyone is assigned (the Marketing leads space, or Partner Leads for a partnership form).")
     exa_daily_cap: int
     exa_alert_at: int
@@ -304,6 +305,7 @@ class AutomationChange(BaseModel):
     partner_alert_on: bool | None = None
     website_webhook_on: bool | None = None
     linkedin_relay_on: bool | None = None
+    linkedin_pull_on: bool | None = None
     arrival_alert_on: bool | None = None
     exa_daily_cap: int | None = Field(None, ge=1, le=10000)
     exa_alert_at: int | None = Field(None, ge=1, le=10000)

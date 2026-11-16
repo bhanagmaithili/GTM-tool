@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import re
+import uuid
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
@@ -85,6 +86,12 @@ async def upload(session: AsyncSession, actor: Actor, content: bytes, form: str,
     headers, rows = read_rows(content)
     if not headers or not rows:
         raise ValueError("That file has no rows under its header.")
+    return await ingest(session, actor.user_id, headers, rows, form, dry_run=dry_run)
+
+
+async def ingest(session: AsyncSession, user_id: uuid.UUID | None, headers: list[str], rows: list[dict[str, str]], form: str, *, campaign: str | None = None, dry_run: bool = False) -> LinkedinCsvResult:
+    """Rows already read (from a file or a pull) become leads. ``campaign`` is the campaign's name when it is not the form's."""
+    form = " ".join(form.split())
     if len(rows) > MAX_ROWS:
         raise ValueError(f"At most {MAX_ROWS} rows in one upload.")
     columns: dict[str, str] = {}
@@ -116,7 +123,7 @@ async def upload(session: AsyncSession, actor: Actor, content: bytes, form: str,
         lead = LeadIn(
             email=email or None, first_name=fields.get("first_name") or None, last_name=fields.get("last_name") or None, name=fields.get("name") or None,
             company=fields.get("company") or None, title=fields.get("title") or None, phone=fields.get("phone") or None, country=fields.get("country") or None,
-            linkedin_url=fields.get("linkedin_url") or None, form=form, channel=channel, lead_type="content_download", campaign=form,
+            linkedin_url=fields.get("linkedin_url") or None, form=form, channel=channel, lead_type="content_download", campaign=campaign or form,
             utm_source="linkedin", utm_medium="paid", sheet_row_id=rid,
             form_answers={h: row[h][:500] for h in answers if row.get(h)} or None, submitted_at=fields.get("date") or None,
         )  # fmt: skip
@@ -132,7 +139,7 @@ async def upload(session: AsyncSession, actor: Actor, content: bytes, form: str,
         result.added = len(todo)
         return result
     if todo:
-        done = await service.receive(session, todo, channel=channel, form=form, imported_by=actor.user_id)
+        done = await service.receive(session, todo, channel=channel, form=form, imported_by=user_id)
         result.added = done.pending + done.tests
         result.duplicates += done.duplicates
         for error in done.errors:
