@@ -30,6 +30,7 @@ celery_app = Celery(
         "app.tasks.deal_reminders",
         "app.tasks.prospect_reminders",
         "app.tasks.marketing_assignment_reminders",
+        "app.tasks.marketing_audits",
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
         "app.tasks.notifications",
@@ -241,6 +242,11 @@ celery_app.conf.update(
         },
         # Marketing Inbound: one reminder when an assigned account is still
         # untouched 24h later. Every 5 minutes so it lands close to the mark.
+        # Marketing audits that are due (daily/weekly/monthly). Hourly; does nothing while the audit switch is OFF.
+        "start-due-marketing-audits": {
+            "task": "app.tasks.marketing_audits.start_due_marketing_audits",
+            "schedule": 3600,
+        },
         "send-due-marketing-assignment-reminders": {
             "task": "app.tasks.marketing_assignment_reminders.send_due_marketing_assignment_reminders",
             "schedule": 300,

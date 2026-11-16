@@ -58,9 +58,10 @@ async def load_known(session: AsyncSession) -> int:
     added = 0
     for order, row in enumerate(audits_known.KNOWN):
         if row["key"] in have:
-            continue
+            continue  # an existing audit is never touched, so an edit stays
         session.add(AuditRecord(key=row["key"], name=row["name"], kind=row["kind"], agent_id=row.get("agent_id"), mode=row.get("mode"), motion_id=motions.get(row["motion"]),
-                                blocked_reason=row.get("blocked_reason"), sort_order=order))  # fmt: skip
+                                blocked_reason=row.get("blocked_reason"), sort_order=order,
+                                slot=row.get("slot"), schedule=row.get("schedule", "manual"), schedule_day=row.get("day"), enabled=not row.get("off", False)))  # fmt: skip
         added += 1
     return added
 
@@ -82,7 +83,7 @@ async def _running(session: AsyncSession, audit: AuditRecord) -> bool:
     return bool(await session.scalar(select(func.count()).select_from(AuditRunRecord).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.status == "running")))
 
 
-async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID) -> AuditRunRecord:
+async def start(session: AsyncSession, audit: AuditRecord, by: uuid.UUID | None) -> AuditRunRecord:
     """Start one run. Raises with the reason when it cannot. The run row is saved before Studio is called, so the answer always finds it."""
     await expire(session)
     reason = blocked(audit, await enabled(session))
