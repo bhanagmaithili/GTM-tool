@@ -7,4 +7,6 @@ export const ENTITIES: { key: string; label: string }[] = [
   { key: "touch", label: "Email and WhatsApp touches" },
   { key: "knowledge", label: "Team knowledge" },
   { key: "partner", label: "Partnerships" },
+  // The Marketing programs list (and each program's channels) the stand-alone Marketing task form offers; empty until an admin adds the team's programs.
+  { key: "task", label: "Marketing tasks" },
 ];
