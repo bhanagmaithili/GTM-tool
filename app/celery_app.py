@@ -44,6 +44,7 @@ celery_app = Celery(
         "app.tasks.review_asks",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
+        "app.tasks.event_readiness",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.linkedin_posts",
@@ -371,6 +372,11 @@ celery_app.conf.update(
         "sweep-event-tasks": {
             "task": "app.tasks.event_task_sweep.sweep_event_tasks",
             "schedule": crontab(minute=7),  # a fixed minute each hour: an interval counts from beat start, so every deploy would restart the clock
+        },
+        # Event readiness: once a day (08:07 IST), one report per booked event in its last three weeks.
+        "check-event-readiness": {
+            "task": "app.tasks.event_readiness.check_event_readiness",
+            "schedule": crontab(hour=2, minute=37),
         },
     },
 )

@@ -34506,6 +34506,16 @@
               }
             ]
           },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stage_labels": {
             "additionalProperties": {
               "type": "string"
@@ -80600,6 +80610,62 @@
           "can_approve"
         ],
         "title": "Readiness",
+        "type": "object"
+      },
+      "ReadinessGap": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "detail"
+        ],
+        "title": "ReadinessGap",
+        "type": "object"
+      },
+      "ReadinessView": {
+        "description": "The latest daily readiness report of an event in its last three weeks: what is still missing.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "days_to_go": {
+            "title": "Days To Go",
+            "type": "integer"
+          },
+          "gaps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReadinessGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "days_to_go",
+          "ready"
+        ],
+        "title": "ReadinessView",
         "type": "object"
       },
       "ReassignIn": {
