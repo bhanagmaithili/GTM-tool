@@ -221,10 +221,9 @@ celery_app.conf.update(
             "task": "app.tasks.team_activity_report.send_team_activity_report",
             "schedule": crontab(minute="*/15"),
         },
-        "sync-instantly-campaigns": {
-            "task": "app.tasks.instantly_sync.sync_active_instantly_campaigns",
-            "schedule": 900,  # every 15 minutes — fallback for webhook delivery gaps
-        },
+        # Instantly is no longer used (Rakesh, 16 Nov 2026), so its campaign sync is not scheduled: every run was failing. The task
+        # (app.tasks.instantly_sync) and everything it wrote stay as they are; System health lists scheduled jobs only, so its row
+        # goes from the screen while its job_health history stays in the table.
         # Nudge reps when a deal's next step comes due. Runs every 15 min; the
         # notification dedup_key keeps each due date to a single reminder.
         "send-due-next-step-reminders": {
