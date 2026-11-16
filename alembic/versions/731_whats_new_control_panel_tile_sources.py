@@ -1,7 +1,7 @@
 """What's new: Control panel tiles show their source or No source yet (Rakesh, 17 Nov).
 
-Revision ID: 721
-Revises: 720
+Revision ID: 731
+Revises: 730
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "721"
-down_revision = "720"
+revision = "731"
+down_revision = "730"
 branch_labels = None
 depends_on = None
 

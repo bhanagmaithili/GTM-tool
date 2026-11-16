@@ -1,7 +1,7 @@
 """What's new: Control panel tiles can count one event (Rakesh, 17 Nov).
 
-Revision ID: 720
-Revises: 719
+Revision ID: 730
+Revises: 729
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "720"
-down_revision = "719"
+revision = "730"
+down_revision = "729"
 branch_labels = None
 depends_on = None
 
