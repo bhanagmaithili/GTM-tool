@@ -126,6 +126,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
         if verdict is None:
             continue  # no answer: it is sent again by the next tick, up to 3 tries
         reason = qualify._text(item.get("reason")) if item else None
+        if verdict == "Needs review" and lead.is_test and test_identity.is_marked_test(lead.email, _domain(lead)):
+            verdict, reason = "Target", "A marked test lead: counted as verified so accept, SDR, chat and sequence can be exercised. It never sends." + (f" The agent said: {reason}" if reason else "")  # the .example site can't be checked
         tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
         answer = side.parse(item)
         await side.store_importance(session, lead, item)

@@ -105,4 +105,61 @@ async def test_a_test_lead_makes_no_partner_account_and_posts_nothing(db_session
     db_session.add(lead)
     await db_session.flush()
     assert await side.accept_partner(db_session, lead, None, None, NOW) == "test" and lead.account_id is None
-    assert await follow_up.chat_post(db_session, lead, None, type("C", (), {"chat_post_on": True})(), NOW) == "test"
+    assert await follow_up.chat_post(db_session, lead, None, type("C", (), {"chat_post_on": True})(), NOW) == "test"  # a partnership test lead
+
+
+def test_only_the_exact_marked_pattern_counts_as_a_test_verdict():
+    ok = test_identity.is_marked_test
+    assert ok("marketing+zztest-content@beacon.li", "zztestcontentco.example")
+    assert not ok("marketing+zztest-content@beacon.li", "acme.com")  # not a .example domain
+    assert not ok("buyer@acme.example", "acme.example")  # .example without the mark
+    assert not ok("marketing+zztest-content@gmail.com", "x.example") and not ok("rakesh+zztest1@beacon.li", "x.example") and not ok(None, "x.example")
+
+
+async def test_a_marked_test_lead_is_counted_verified_but_an_ordinary_one_still_needs_review(db_session):
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    await service.receive(db_session, [LeadIn(email="marketing+zztest-one@beacon.li", company="ZZ Marked Co", name="M One"), LeadIn(email="buyer@real.example", company="Real Example", name="R Two", website="https://real.example"),
+                                       LeadIn(email="rakesh+zztest3@beacon.li", company="ZZ Other Co", name="O Three")], imported_by=admin)
+    leads = {name: await db_session.scalar(select(Lead).where(Lead.company_name == name)) for name in ("ZZ Marked Co", "Real Example", "ZZ Other Co")}
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="marketing.qualify", workflow_id="w", status="running", section="sales", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"run_type": "qualify", "lead_ids": [str(x.id) for x in leads.values()]})
+    db_session.add(run)
+    await db_session.flush()
+    await qualify_leads.end(db_session, run, status="succeeded", now=NOW, error=None, output={"accounts": [{"domain": d, "verdict": "Needs review", "reason": "cannot be verified"} for d in ("zzmarkedco.example", "real.example", "zzotherco.example")]})
+    said = {name: (await db_session.scalars(select(Event).where(Event.lead_id == x.id, Event.kind == "qualification_run"))).all() for name, x in leads.items()}
+    assert "Target" in said["ZZ Marked Co"][0].summary and "never sends" in said["ZZ Marked Co"][0].summary
+    assert "Needs review" in said["Real Example"][0].summary and "Needs review" in said["ZZ Other Co"][0].summary
+
+
+def test_a_long_history_line_is_cut_at_a_word_not_in_the_middle_of_one():
+    from gtm.modules.intake import activity
+
+    text = "word " * 2000
+    clipped = activity._clip(text)
+    assert clipped.endswith("word…") and len(clipped) <= 4000 and activity._clip("short") == "short"
+
+
+def test_a_missing_sender_signs_the_beacon_team_never_a_named_person():
+    from gtm.modules.sequences import merge
+
+    done, missing = merge.render("Hi {{first_name}},\n\n{{sender_first_name}}", merge.values_for(first_name="Dana", last_name=None, title=None, company=None, sender_name=None))
+    assert done.endswith("The Beacon team") and missing == []
+    assert merge.render("{{sender_first_name}}", merge.values_for(first_name=None, last_name=None, title=None, company=None, sender_name="Priya Nair"))[0] == "Priya"
+
+
+async def test_a_hand_added_lead_card_names_the_type_chosen_not_other(api, db_session):
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    head = bearer(token_for(admin, "admin"))
+    await api.post("/api/v2/intake/leads/add", json={"email": "r@northwind.example", "company": "Northwind", "lead_type": "content_download", "asset": "Big Book"}, headers=head)
+    listed = await api.get("/api/v2/intake/leads", headers=head)
+    assert listed.status_code == 200 and listed.json()["items"][0]["channel_label"] == "Added by hand · Content download"
+
+
+def test_the_signature_tool_changes_only_a_sign_off_line_naming_rakesh():
+    from gtm.tools import fix_sequence_signatures as tool
+
+    assert tool.plan("Hi Dana,\n\nWhen works?\n\nRakesh") == ("Hi Dana,\n\nWhen works?\n\n{{sender_first_name}}", False)
+    assert tool.plan("Thanks,\nRakesh Kumar\n")[0] == "Thanks,\n{{sender_first_name}}\n"
+    assert tool.plan("Rakesh asked me to write.") == ("Rakesh asked me to write.", True)
+    assert tool.plan(None) == (None, False)

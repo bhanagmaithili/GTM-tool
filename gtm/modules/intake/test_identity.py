@@ -21,3 +21,12 @@ def stand_in(company: str | None) -> str | None:
     """A web address for a test lead that typed no website: the company's name, so each company is its own. None when no company was typed."""
     slug = re.sub(r"[^a-z0-9]+", "", (company or "").lower())[:60]
     return f"{slug}{STAND_IN_SUFFIX}" if slug else None
+
+
+_MARKED = re.compile(r"^marketing\+zztest-[a-z0-9._-]+@beacon\.li$")
+
+
+def is_marked_test(email: str | None, domain: str | None) -> bool:
+    """The one narrow test-verdict path: exactly marketing+zztest-*@beacon.li with a company domain ending .example. Nothing else counts (not +zztest on another
+    domain, not a .example address without the mark), so a real lead is never taken for a test. It only settles the verdict: a test lead still never sends."""
+    return bool(email and domain and _MARKED.match(email.strip().lower()) and domain.strip().lower().endswith(".example"))
