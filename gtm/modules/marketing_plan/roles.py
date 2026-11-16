@@ -1,21 +1,18 @@
 """Owners and approvers that are roles, not users (Ask 2): resolved per item to a real person, or left unassigned for the admin queue.
 
-``resolve`` is the one seam to the Marketing workspace's shared role-resolution function (chains-roles). Until that lands it knows only the Account owner of a
-linked account; every other role resolves to nobody, so it shows as Unassigned and waits for an admin to choose a person. Do not grow a second resolver here:
-swap the body of ``resolve`` for a call to the shared one.
+``resolve`` is the one seam to the Marketing workspace's shared role function (gtm.modules.content.roles, live since train 326): Account owner follows the linked account,
+and Product, Client step and Named answerer are the people an admin named in Settings, Approval settings. The other roles (Demo team, To assign, Host to name, Marketing
+agent) have no one behind them, so they stay Unassigned on the admin queue until a person is chosen. There is no second resolver here.
 """
 from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import column, select, table
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import chains, roles as shared
 from gtm.modules.marketing_plan.vocabulary import ROLES
 from gtm.platform.errors import Unprocessable
-
-_companies = table("companies", column("id", UUID), column("assigned_to_id", UUID))
 
 
 def check(role: str | None) -> str | None:
@@ -30,8 +27,13 @@ def label(role: str | None) -> str | None:
     return ROLES.get(role or "")
 
 
+# My role keys to the shared function's (Client step is its "client"); a role with no entry has nobody behind it.
+_SHARED = {"account_owner": "account_owner", "product": "product", "client_step": "client", "named_answerer": "named_answerer"}
+
+
 async def resolve(session: AsyncSession, role: str | None, *, account_id: uuid.UUID | None = None) -> uuid.UUID | None:
     """The person a role means for this item, or None while nobody can be named."""
-    if role == "account_owner" and account_id is not None:
-        return await session.scalar(select(_companies.c.assigned_to_id).where(_companies.c.id == account_id))
-    return None
+    key = _SHARED.get(role or "")
+    if key is None:
+        return None
+    return await shared.resolve(session, key, account_id=account_id, holders=await chains.holders(session))
