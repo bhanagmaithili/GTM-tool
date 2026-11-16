@@ -26,6 +26,7 @@ WRAPPERS = ("data", "output", "result", "text", "answer")
 SALES_MOTIONS = ("M1", "M2", "M3", "M4", "M5")  # M1 Enterprise, M2 Mid-market/SMB, M3 SI Partner Suite, M4 Outcome-priced support, M5 Agent Studio via SIs
 PERSONA = "VP or Head of Professional Services / Implementation (default)"
 PARTNER_PERSONA = "SI practice, delivery or alliance leader (default)"  # Studio's default for the partner motions M3 and M5
+CAP = 40  # at most this many permissions go into the source library
 BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
 
 
@@ -42,10 +43,10 @@ async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[st
     return {name.lower(): said for name in anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))}
 
 
-async def hidden_names(session: AsyncSession, piece: Piece | None, words: str) -> list[str]:
-    """Every customer name that must not leave: the piece account's when all its facts are anonymised, and the name of any customer whose facts the run picked (by the words it says) when all of them are anonymised."""
+async def hidden_names(session: AsyncSession, piece: Piece | None, words: str) -> dict[str, str]:
+    """Every customer name that must not leave, each with what replaces it: the piece account's when all its facts are anonymised, and the name of any customer whose facts the run picked (by the words it says) when all of them are anonymised."""
     chosen = await brief_facts.for_brief(session, piece.account_id if piece is not None else None, words)
-    return sorted(set(await anonymous_names(session, piece)) | set(chosen.hidden), key=len, reverse=True)
+    return {**chosen.hidden, **await anonymous_names(session, piece)}
 
 
 async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
@@ -53,31 +54,38 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
 
     The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
-    partner default for M3 and M5). ``tier`` is the account's ABM tier, else "unknown". ``source_library`` is always empty today: the CRM has no source library to send yet."""
+    partner default for M3 and M5). ``tier`` is the ABM tier of the piece's account, else of the one customer the facts are about, else "unknown". ``source_library`` carries the approved facts sent
+    and the client permissions in force (granted, not expired) for the customers they are about, each as {id, kind, title, url, text}; the same facts and permissions also stay under ``approved_facts`` and ``client_permissions``."""
     accounts: list[dict[str, Any]] = []
-    permissions: list[dict[str, Any]] = []
-    tier = ""
-    if piece is not None and piece.account_id is not None:
-        name = await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id))
-        accounts = [{"id": str(piece.account_id), "name": name}]
-        tier_column = companies.c.get("abm_tier")
-        tier = str(await session.scalar(select(tier_column).where(companies.c.id == piece.account_id)) or "") if tier_column is not None else ""
-        found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
-        permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
-    chosen = await brief_facts.for_brief(session, piece.account_id if piece is not None else None, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
+    own = piece.account_id if piece is not None else None
+    chosen = await brief_facts.for_brief(session, own, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
+    names = {**chosen.hidden, **await anonymous_names(session, piece)}  # every customer name that must not leave, each with what replaces it
+    named = dict(chosen.accounts)
+    if own is not None:
+        named[own] = await session.scalar(select(companies.c.name).where(companies.c.id == own)) or ""
+        accounts = [{"id": str(own), "name": named[own]}]
+    on_tier = own or (next(iter(chosen.accounts)) if len(chosen.accounts) == 1 else None)  # the piece's account, else the one customer the facts are about
+    tier_column = companies.c.get("abm_tier")
+    tier = str(await session.scalar(select(tier_column).where(companies.c.id == on_tier)) or "") if on_tier is not None and tier_column is not None else ""
+    found = (await session.scalars(select(Permission).where(Permission.account_id.in_(list(named))).order_by(Permission.updated_at.desc()))).all() if named else []
+    label = lambda account_id: next((names[v.lower()] for v in anonymise.names_for(named[account_id]) if v.lower() in names), named[account_id])  # noqa: E731  (what the customer is called in anything sent)
+    permissions = [{"client": label(p.account_id), "kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
     facts = [f.model_dump(mode="json") for f in chosen.facts]
+    library = [{"id": f["id"], "kind": "approved_fact", "title": f"{f['customer']}: {f['kind']}", "url": f["source_url"], "text": f["claim"] + (f" ({f['value']})" if f["value"] else "")} for f in facts]
+    library += [{"id": str(p.id), "kind": "client_permission", "title": f"{label(p.account_id)}: {p.kind}", "url": None,
+                 "text": f"{label(p.account_id)} has agreed to the use of a {p.kind.replace('_', ' ')}" + (f": {p.scope}" if p.scope else "") + (f" (until {p.expires_on.isoformat()})" if p.expires_on else " (no end date)")}
+                for p in found if permission_rules.effective(p) == "granted"][:CAP]  # only a permission in force: granted and not expired
     motion = (sales_motion or "").strip().upper()
     typed = (motion_text or "").strip()
     motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
     said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
     brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
-    names = sorted(set(await anonymous_names(session, piece)) | set(chosen.hidden), key=len, reverse=True)
     if names:
-        accounts = [{"id": a["id"], "name": next(iter(names.values()))} for a in accounts]  # the id stays; the name never goes to Studio
+        accounts = [{"id": a["id"], "name": next((names[v.lower()] for v in anonymise.names_for(a["name"]) if v.lower() in names), a["name"])} for a in accounts]  # the id stays; an anonymised customer's name never goes to Studio
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
-        "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
+        "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

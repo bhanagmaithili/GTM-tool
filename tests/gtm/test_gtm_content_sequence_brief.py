@@ -43,10 +43,10 @@ async def test_with_nothing_written_the_brief_agent_gets_its_defaults(api, db_se
     assert (cleared["persona"], cleared["motion"]) == (None, None)
 
 
-async def test_the_known_sales_motion_wins_over_the_typed_one_and_the_partner_default_stays():
-    got = await pipeline.payload(None, None, asset_type="page", channel=None, program=None, theme=None, sales_motion="m3", motion_text="B - SI partner leads")  # type: ignore[arg-type]
+async def test_the_known_sales_motion_wins_over_the_typed_one_and_the_partner_default_stays(db_session):
+    got = await pipeline.payload(db_session, None, asset_type="page", channel=None, program=None, theme=None, sales_motion="m3", motion_text="B - SI partner leads")
     assert (got["motion"], got["persona"]) == ("M3", pipeline.PARTNER_PERSONA) and "Marketing motion" not in got["notes"]
-    only_text = await pipeline.payload(None, None, asset_type="page", channel=None, program=None, theme=None, motion_text="B - SI partner leads")  # type: ignore[arg-type]
+    only_text = await pipeline.payload(db_session, None, asset_type="page", channel=None, program=None, theme=None, motion_text="B - SI partner leads")
     assert only_text["motion"] == "B - SI partner leads" and json.dumps(only_text["notes"]).count("Marketing motion: B - SI partner leads.") == 1
 
 

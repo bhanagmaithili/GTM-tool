@@ -22,7 +22,8 @@ class BriefFacts:
     facts: list[StudioFact] = field(default_factory=list)
     truncated: bool = False
     note: str | None = None  # said in the run's note when every fact was sent because no customer matched
-    hidden: list[str] = field(default_factory=list)  # the names of customers whose facts here are all anonymised: their name is scrubbed from every text sent
+    hidden: dict[str, str] = field(default_factory=dict)  # each way of writing (lower case) a customer whose facts here are all anonymised, and what replaces it in every text sent
+    accounts: dict[uuid.UUID, str] = field(default_factory=dict)  # the CRM accounts the facts are about (id to name): their client permissions in force go with them
 
 
 async def for_brief(session: AsyncSession, account_id: uuid.UUID | None, words: str, cap: int = CAP) -> BriefFacts:
@@ -46,5 +47,12 @@ async def for_brief(session: AsyncSession, account_id: uuid.UUID | None, words: 
     customers: dict[str, list[Fact]] = {}
     for f in chosen:
         customers.setdefault(str(f.account_id) if f.account_id else (f.customer_name or "").strip().lower(), []).append(f)
-    hidden = sorted({n for group in customers.values() if not any(f.named for f in group) for n in names(group[0])})
-    return BriefFacts(facts=await service.studio_facts(session, chosen, True), truncated=truncated, note=note, hidden=hidden)
+    shown = await service.studio_facts(session, chosen, True)
+    stands_in = {s.id: s.customer for s in shown}
+    hidden: dict[str, str] = {}
+    for group in customers.values():
+        if not any(f.named for f in group):
+            said = {stands_in[f.id] for f in group}
+            replacement = said.pop() if len(said) == 1 else anonymise.GENERIC
+            hidden.update({n.lower(): replacement for n in names(group[0])})
+    return BriefFacts(facts=shown, truncated=truncated, note=note, hidden=hidden, accounts={f.account_id: accounts[f.account_id] for f in chosen if f.account_id})

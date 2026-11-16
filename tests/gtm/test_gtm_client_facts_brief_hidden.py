@@ -29,10 +29,10 @@ async def test_hidden_names_are_those_of_customers_whose_chosen_facts_are_all_an
     keka, darwin = await make_account(db_session, name="Keka HR Technologies"), await make_account(db_session, name="Darwinbox")
     await _approved(api, mine, theirs, keka, "A mid-size HRTech cut setup to 4 weeks", named=False)
     await _approved(api, mine, theirs, darwin, "Darwinbox went live in 6 weeks", named=True)
-    assert "Keka" in (await brief.for_brief(db_session, None, "Why Keka switched")).hidden
-    assert (await brief.for_brief(db_session, None, "Why Darwinbox switched")).hidden == []  # a named customer keeps its name
+    assert "keka" in (await brief.for_brief(db_session, None, "Why Keka switched")).hidden
+    assert (await brief.for_brief(db_session, None, "Why Darwinbox switched")).hidden == {}  # a named customer keeps its name
     everything = await brief.for_brief(db_session, None, "no customer here")
-    assert "Keka" in everything.hidden and "Darwinbox" not in everything.hidden
+    assert "keka" in everything.hidden and "darwinbox" not in everything.hidden
 
 
 async def test_a_theme_naming_an_anonymised_customer_never_reaches_studio_in_the_draft_or_the_package_call(api, db_session):
