@@ -53,6 +53,11 @@ def source_text(spec: ToolSpec) -> str:
     return f"{spec.label.split(' (')[0]} sync"
 
 
+async def peek(session: AsyncSession, tool: str) -> ToolConnection:
+    """The tool's row for READING: the saved one, or an empty one that is never added. A list must work on a database with no tool rows, and must not insert."""
+    return await session.get(ToolConnection, tool) or ToolConnection(tool=tool, enabled=False, settings={})
+
+
 async def row_of(session: AsyncSession, tool: str) -> ToolConnection:
     row = await session.get(ToolConnection, tool)
     if row is None:
@@ -85,7 +90,7 @@ def can_save_secrets() -> bool:
 
 
 async def view(session: AsyncSession, spec: ToolSpec) -> ToolConnectionView:
-    row = await row_of(session, spec.tool)
+    row = await peek(session, spec.tool)
     values = _values(spec, row)
     runs = (
         await session.scalars(
