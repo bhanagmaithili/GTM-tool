@@ -1,7 +1,7 @@
 """What's new: debrief and lead fields always show their real value, and screens say when they could not load (Rakesh, 16 Nov).
 
-Revision ID: 571
-Revises: 570
+Revision ID: 572
+Revises: 571
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "571"
-down_revision = "570"
+revision = "572"
+down_revision = "571"
 branch_labels = None
 depends_on = None
 
