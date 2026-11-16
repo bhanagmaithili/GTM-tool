@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-conversion",
+  "title": "See where a motion's leads come from",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.70-ctrlconv",
+  "version": "v5.70-ctrlconv",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Read the Conversion section of a motion, map a lead source to a lead field and read the funnel.",
+  "learned": [
+    "Where leads come from and how to count them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "Open a motion in the Control panel and go to Conversion. It lists where the motion's leads come from, whether each source reaches the CRM, how many leads arrived in the period and a funnel to meetings. Under Edit plan, Add lead source or Edit or map a source to a lead field such as utm_source=linkedin so it is counted. Steps with no data yet say so. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}

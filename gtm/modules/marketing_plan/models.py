@@ -107,3 +107,20 @@ class TrailRecord(Base):
     field: Mapped[str | None] = mapped_column(String(60))
     old_value: Mapped[str | None] = mapped_column(Text)
     new_value: Mapped[str | None] = mapped_column(Text)
+
+
+class SourceRecord(Base):
+    """A place leads come from, for one motion (CP1c): how it is captured and whether it reaches the CRM. ``attribution_key`` (field=value) maps leads to it so they can be counted."""
+
+    __tablename__ = "mp_source"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    motion_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mp_motion.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(200))
+    capture_method: Mapped[str | None] = mapped_column(Text)
+    reaches_crm: Mapped[str] = mapped_column(String(8), default="no", server_default="no")
+    attribution_key: Mapped[str | None] = mapped_column(String(200))
+    note: Mapped[str | None] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    import_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -37,3 +37,7 @@ WORKS_IN_STATUS_LABELS = {"exists": "Exists", "partly": "Partly built", "needs_b
 
 PERIODS = ("week", "month", "quarter")
 CAPABILITY = "marketing_admin"
+
+REACHES = {"yes": "Yes", "partly": "Partly", "no": "No"}
+# The lead fields a source can be mapped by: the tidied attribution fields, and the channel or form the lead came in on. "field=value".
+KEY_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "campaign", "asset", "channel", "form")

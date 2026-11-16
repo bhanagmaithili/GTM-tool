@@ -1,0 +1,135 @@
+[
+ {
+  "motion": "be-found",
+  "source": "Demo and contact forms on the site",
+  "capture_method": "Framer form sends an email, a sheet row and a call to a form handler",
+  "reaches_crm": "no",
+  "note": "Not in the CRM (actual)"
+ },
+ {
+  "motion": "be-found",
+  "source": "Content downloads (Big Book, Go-Lives and Oh-Nos)",
+  "capture_method": "Same form route",
+  "reaches_crm": "no",
+  "note": "Not in the CRM (actual)"
+ },
+ {
+  "motion": "be-found",
+  "source": "Visits from search and AI answers",
+  "capture_method": "Google Analytics events",
+  "reaches_crm": "partly",
+  "note": "Not counted as conversions since October (actual)"
+ },
+ {
+  "motion": "be-found",
+  "source": "ROI calculator",
+  "capture_method": "Planned: result emailed after a form",
+  "reaches_crm": "no",
+  "note": "Not built"
+ },
+ {
+  "motion": "be-there",
+  "source": "LinkedIn lead forms on ads",
+  "capture_method": "Leads stay in LinkedIn and are imported by list",
+  "reaches_crm": "partly",
+  "note": "92 in 90 days (actual)"
+ },
+ {
+  "motion": "be-there",
+  "source": "Ad and post clicks to the site",
+  "capture_method": "Website forms, with campaign tags",
+  "reaches_crm": "no",
+  "note": "Tags are lost when a visitor changes page (actual)"
+ },
+ {
+  "motion": "be-there",
+  "source": "Newsletter replies and clicks",
+  "capture_method": "Read in Brevo, entered by hand",
+  "reaches_crm": "no",
+  "note": "No send since 9 Sep (actual)"
+ },
+ {
+  "motion": "be-there",
+  "source": "Community answers",
+  "capture_method": "Link with campaign tag to the site",
+  "reaches_crm": "no",
+  "note": "Not started"
+ },
+ {
+  "motion": "abm",
+  "source": "Replies to one-to-one outreach",
+  "capture_method": "CRM sequences, on the account",
+  "reaches_crm": "yes",
+  "note": "Works today"
+ },
+ {
+  "motion": "abm",
+  "source": "Accounts engaging with ads",
+  "capture_method": "Recotap only",
+  "reaches_crm": "no",
+  "note": "4 engaged in 90 days (actual)"
+ },
+ {
+  "motion": "abm",
+  "source": "Tier 1 accounts visiting the site",
+  "capture_method": "Recotap site tag",
+  "reaches_crm": "no",
+  "note": "Identified in 30 days, not in the CRM (actual)"
+ },
+ {
+  "motion": "abm",
+  "source": "Meetings at events",
+  "capture_method": "Events module",
+  "reaches_crm": "partly",
+  "note": "Booked by hand"
+ },
+ {
+  "motion": "advocacy",
+  "source": "Review and reference asks",
+  "capture_method": "Sent by the account owner, outcome noted by hand",
+  "reaches_crm": "no",
+  "note": "No log today"
+ },
+ {
+  "motion": "advocacy",
+  "source": "Expansion conversations",
+  "capture_method": "Deal on the customer account",
+  "reaches_crm": "yes",
+  "note": "Works today"
+ },
+ {
+  "motion": "advocacy",
+  "source": "Case study readers who ask for a demo",
+  "capture_method": "Website forms",
+  "reaches_crm": "no",
+  "note": "Not in the CRM (actual)"
+ },
+ {
+  "motion": "events",
+  "source": "Booth conversations",
+  "capture_method": "Capture page on a phone",
+  "reaches_crm": "partly",
+  "note": "Built, not yet in the Marketing menu"
+ },
+ {
+  "motion": "events",
+  "source": "Replies to pre-event outreach",
+  "capture_method": "CRM sequences",
+  "reaches_crm": "yes",
+  "note": "6 sequences in draft (actual)"
+ },
+ {
+  "motion": "events",
+  "source": "Scanned badges",
+  "capture_method": "Organiser file, imported next day",
+  "reaches_crm": "partly",
+  "note": "Scanner not ordered yet"
+ },
+ {
+  "motion": "events",
+  "source": "Post-event follow-up",
+  "capture_method": "CRM sequences",
+  "reaches_crm": "yes",
+  "note": "Starts after 3 Dec"
+ }
+]

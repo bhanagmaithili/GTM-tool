@@ -29,6 +29,7 @@ import type {
   ChannelState,
   ChannelStateResult,
   ControlAuditTrailParams,
+  ControlConversionParams,
   ControlMotionParams,
   ControlOverviewParams,
   ControlReviewLogParams,
@@ -37,12 +38,16 @@ import type {
   ItemBody,
   ItemChange,
   PlanChannelRow,
+  PlanConversion,
   PlanItemResult,
   PlanLogEntry,
   PlanMotionHeader,
   PlanMotionPage,
   PlanOverview,
+  PlanSourceRow,
   PlanTrailEntry,
+  SourceBody,
+  SourceChange,
   VerdictBody
 } from '.././model';
 
@@ -461,6 +466,122 @@ export const useControlAddChannel = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Where this motion's leads come from, how many arrived in the period, and the funnel behind them.
+ * @summary Control Conversion
+ */
+export const getControlConversionUrl = (key: string,
+    params?: ControlConversionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/motions/${key}/conversion?${stringifiedParams}` : `/api/v2/marketing/control/motions/${key}/conversion`
+}
+
+export const controlConversion = async (key: string,
+    params?: ControlConversionParams, options?: RequestInit): Promise<PlanConversion> => {
+  
+  return apiFetch<PlanConversion>(getControlConversionUrl(key,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlConversionQueryKey = (key?: string,
+    params?: ControlConversionParams,) => {
+    return [
+    `/api/v2/marketing/control/motions/${key}/conversion`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlConversionQueryOptions = <TData = Awaited<ReturnType<typeof controlConversion>>, TError = HTTPValidationError>(key: string,
+    params?: ControlConversionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlConversionQueryKey(key,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlConversion>>> = ({ signal }) => controlConversion(key,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlConversionQueryResult = NonNullable<Awaited<ReturnType<typeof controlConversion>>>
+export type ControlConversionQueryError = HTTPValidationError
+
+
+export function useControlConversion<TData = Awaited<ReturnType<typeof controlConversion>>, TError = HTTPValidationError>(
+ key: string,
+    params: undefined |  ControlConversionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlConversion>>,
+          TError,
+          Awaited<ReturnType<typeof controlConversion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlConversion<TData = Awaited<ReturnType<typeof controlConversion>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlConversionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlConversion>>,
+          TError,
+          Awaited<ReturnType<typeof controlConversion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlConversion<TData = Awaited<ReturnType<typeof controlConversion>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlConversionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Conversion
+ */
+
+export function useControlConversion<TData = Awaited<ReturnType<typeof controlConversion>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlConversionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlConversion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlConversionQueryOptions(key,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * File a new action item under the motion. It is a Marketing task, so it lands in its owner's My day and Tasks.
  * @summary Control Add Item
  */
@@ -725,6 +846,78 @@ export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlRev
 
 
 /**
+ * @summary Control Add Source
+ */
+export const getControlAddSourceUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/sources`
+}
+
+export const controlAddSource = async (key: string,
+    sourceBody: SourceBody, options?: RequestInit): Promise<PlanSourceRow> => {
+  
+  return apiFetch<PlanSourceRow>(getControlAddSourceUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourceBody,)
+  }
+);}
+
+
+
+
+export const getControlAddSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddSource>>, TError,{key: string;data: SourceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlAddSource>>, TError,{key: string;data: SourceBody}, TContext> => {
+
+const mutationKey = ['controlAddSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlAddSource>>, {key: string;data: SourceBody}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlAddSource(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlAddSourceMutationResult = NonNullable<Awaited<ReturnType<typeof controlAddSource>>>
+    export type ControlAddSourceMutationBody = SourceBody
+    export type ControlAddSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Add Source
+ */
+export const useControlAddSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlAddSource>>, TError,{key: string;data: SourceBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlAddSource>>,
+        TError,
+        {key: string;data: SourceBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlAddSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Set or change the verdict. The reason is required; who and when are recorded, and the Review log gets a line.
  * @summary Control Set Verdict
  */
@@ -906,6 +1099,149 @@ export function useControlOverview<TData = Awaited<ReturnType<typeof controlOver
 
 
 /**
+ * @summary Control Remove Source
+ */
+export const getControlRemoveSourceUrl = (sourceId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/sources/${sourceId}`
+}
+
+export const controlRemoveSource = async (sourceId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getControlRemoveSourceUrl(sourceId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getControlRemoveSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlRemoveSource>>, TError,{sourceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlRemoveSource>>, TError,{sourceId: string}, TContext> => {
+
+const mutationKey = ['controlRemoveSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlRemoveSource>>, {sourceId: string}> = (props) => {
+          const {sourceId} = props ?? {};
+
+          return  controlRemoveSource(sourceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlRemoveSourceMutationResult = NonNullable<Awaited<ReturnType<typeof controlRemoveSource>>>
+    
+    export type ControlRemoveSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Remove Source
+ */
+export const useControlRemoveSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlRemoveSource>>, TError,{sourceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlRemoveSource>>,
+        TError,
+        {sourceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getControlRemoveSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Change a lead source or map it to the lead fields. Only the fields sent change.
+ * @summary Control Change Source
+ */
+export const getControlChangeSourceUrl = (sourceId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/sources/${sourceId}`
+}
+
+export const controlChangeSource = async (sourceId: string,
+    sourceChange: SourceChange, options?: RequestInit): Promise<PlanSourceRow> => {
+  
+  return apiFetch<PlanSourceRow>(getControlChangeSourceUrl(sourceId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourceChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeSource>>, TError,{sourceId: string;data: SourceChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeSource>>, TError,{sourceId: string;data: SourceChange}, TContext> => {
+
+const mutationKey = ['controlChangeSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeSource>>, {sourceId: string;data: SourceChange}> = (props) => {
+          const {sourceId,data} = props ?? {};
+
+          return  controlChangeSource(sourceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeSourceMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeSource>>>
+    export type ControlChangeSourceMutationBody = SourceChange
+    export type ControlChangeSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Source
+ */
+export const useControlChangeSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeSource>>, TError,{sourceId: string;data: SourceChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeSource>>,
+        TError,
+        {sourceId: string;data: SourceChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The full trail of one record: who changed which field, from what to what, newest first.
  * @summary Control Audit Trail
  */

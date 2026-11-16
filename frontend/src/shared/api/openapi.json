@@ -51090,6 +51090,41 @@
         "title": "PlanChoice",
         "type": "object"
       },
+      "PlanConversion": {
+        "properties": {
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/PlanFunnelStage"
+            },
+            "title": "Funnel",
+            "type": "array"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSourceRow"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "unmapped": {
+            "description": "Sources with no attribution key, so no count.",
+            "title": "Unmapped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period_label",
+          "sources",
+          "funnel",
+          "unmapped"
+        ],
+        "title": "PlanConversion",
+        "type": "object"
+      },
       "PlanCounts": {
         "properties": {
           "done": {
@@ -51109,6 +51144,43 @@
           }
         },
         "title": "PlanCounts",
+        "type": "object"
+      },
+      "PlanFunnelStage": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is counted for this step yet; the note says why.",
+            "title": "Count"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "PlanFunnelStage",
         "type": "object"
       },
       "PlanItemResult": {
@@ -52135,6 +52207,84 @@
           }
         },
         "title": "PlanSettings",
+        "type": "object"
+      },
+      "PlanSourceRow": {
+        "properties": {
+          "attribution_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Key"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leads from this source in the period; null while no attribution key is mapped.",
+            "title": "Leads"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reaches_crm": {
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ],
+            "title": "Reaches Crm",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "capture_method",
+          "reaches_crm",
+          "attribution_key",
+          "note",
+          "leads"
+        ],
+        "title": "PlanSourceRow",
         "type": "object"
       },
       "PlanTileRow": {
@@ -67329,6 +67479,141 @@
           "until"
         ],
         "title": "SnoozeBody",
+        "type": "object"
+      },
+      "SourceBody": {
+        "properties": {
+          "attribution_key": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Maps leads to this source: field=value, e.g. utm_source=linkedin. Blank means not counted yet.",
+            "title": "Attribution Key"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it is captured today.",
+            "title": "Capture Method"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reaches_crm": {
+            "default": "no",
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ],
+            "title": "Reaches Crm",
+            "type": "string"
+          },
+          "source": {
+            "description": "Where the lead comes from.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "SourceBody",
+        "type": "object"
+      },
+      "SourceChange": {
+        "properties": {
+          "attribution_key": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Key"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reaches_crm": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "partly",
+                  "no"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaches Crm"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "title": "SourceChange",
         "type": "object"
       },
       "SourceCreate": {
@@ -103267,6 +103552,65 @@
         ]
       }
     },
+    "/api/v2/marketing/control/motions/{key}/conversion": {
+      "get": {
+        "description": "Where this motion's leads come from, how many arrived in the period, and the funnel behind them.",
+        "operationId": "control_conversion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "enum": [
+                "week",
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanConversion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Conversion",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/motions/{key}/items": {
       "post": {
         "description": "File a new action item under the motion. It is a Marketing task, so it lands in its owner's My day and Tasks.",
@@ -103445,6 +103789,59 @@
         ]
       }
     },
+    "/api/v2/marketing/control/motions/{key}/sources": {
+      "post": {
+        "operationId": "control_add_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanSourceRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Add Source",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      }
+    },
     "/api/v2/marketing/control/motions/{key}/verdict": {
       "put": {
         "description": "Set or change the verdict. The reason is required; who and when are recorded, and the Review log gets a line.",
@@ -103546,6 +103943,96 @@
         },
         "summary": "Control Overview",
         "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/sources/{source_id}": {
+      "delete": {
+        "operationId": "control_remove_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Remove Source",
+        "tags": [
+          "marketing control panel",
+          "marketing control panel"
+        ]
+      },
+      "patch": {
+        "description": "Change a lead source or map it to the lead fields. Only the fields sent change.",
+        "operationId": "control_change_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanSourceRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Change Source",
+        "tags": [
+          "marketing control panel",
           "marketing control panel"
         ]
       }
