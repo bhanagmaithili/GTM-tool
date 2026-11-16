@@ -9,7 +9,7 @@ from gtm.modules.events import approvals, checklist, config, detail, documents, 
 from gtm.modules.events import stages as stage_rules
 from gtm.modules.events.models import EventApprovalRecord, EventRecord
 from gtm.modules.events.schemas import (
-    ApprovalAnswer, ApprovalAsk, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ItemComment, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
+    ApprovalAnswer, ApprovalAsk, ApprovalComment, ApprovalDecide, ApprovalView, ChecklistItemChange, ChecklistItemNew, ItemComment, ChecklistItemView, DocumentLink, DocumentView, EventConfig, EventConfigChange, EventDetail,
     EventStatusSummary, MemberFunction, PayableView, StatusMove,
 )  # fmt: skip
 from gtm.platform.auth import Actor, CurrentActor
@@ -41,7 +41,7 @@ async def _detail(session: DbSession, event_id: uuid.UUID, actor: Actor) -> Even
 
 
 def _config_view(stored: dict) -> EventConfig:
-    return EventConfig(approval_chain=stored["approval_chain"], tasks_enabled=stored["tasks_enabled"])
+    return EventConfig(approval_chain=stored["approval_chain"], approval_mode=stored["approval_mode"], tasks_enabled=stored["tasks_enabled"])
 
 
 @router.get("/config", response_model=EventConfig)
@@ -55,7 +55,7 @@ async def save_event_config(body: EventConfigChange, session: DbSession, actor: 
     if not actor.can("manage_sourcing"):
         raise Forbidden("Setting up events isn't part of your role.")
     chain = {kind: [step.model_dump(exclude_none=True) for step in steps] for kind, steps in body.approval_chain.items()} if body.approval_chain is not None else None
-    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, tasks_enabled=body.tasks_enabled, now=utc_now_naive()))
+    return _config_view(await config.save(session, actor.user_id, approval_chain=chain, approval_mode=body.approval_mode, tasks_enabled=body.tasks_enabled, now=utc_now_naive()))
 
 
 @router.put("/members/{user_id}/function", status_code=status.HTTP_204_NO_CONTENT)
@@ -115,6 +115,16 @@ async def _approval_event(session: DbSession, approval_id: uuid.UUID) -> uuid.UU
 async def decide_event_approval(approval_id: uuid.UUID, body: ApprovalDecide, session: DbSession, actor: CurrentActor) -> EventDetail:
     event_id = await _approval_event(session, approval_id)
     await approvals.decide(session, approval_id, actor, decision=body.decision, reason=body.reason, now=utc_now_naive())
+    await session.commit()
+    return await _detail(session, event_id, actor)
+
+
+@router.post("/approvals/{approval_id}/comment", response_model=EventDetail)
+async def comment_on_event_approval(approval_id: uuid.UUID, body: ApprovalComment, session: DbSession, actor: CurrentActor) -> EventDetail:
+    """A note on the request by anyone who may ask for one. It is not a yes or a no and changes nothing about the status."""
+    _may_edit(actor)
+    event_id = await _approval_event(session, approval_id)
+    await approvals.comment(session, approval_id, actor, text=body.text, now=utc_now_naive())
     await session.commit()
     return await _detail(session, event_id, actor)
 

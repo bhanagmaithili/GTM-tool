@@ -76,6 +76,7 @@ class EventApprovalRecord(Base):
     status: Mapped[str] = mapped_column(String(16), default="waiting")  # waiting | more_info | approved | rejected | withdrawn
     step: Mapped[int] = mapped_column(Integer, default=0)
     chain: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    mode: Mapped[str] = mapped_column(String(16), server_default="sequence", default="sequence")  # sequence: one after another; all: every step answers, any order
     amount_cents: Mapped[int | None] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3), default="USD")
     description: Mapped[str | None] = mapped_column(Text)

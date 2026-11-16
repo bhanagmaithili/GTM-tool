@@ -23,7 +23,12 @@ def chain_of(config: dict[str, Any], kind: str) -> list[dict[str, str]]:
     return [step for step in chain if isinstance(step, dict) and (step.get("user_id") or step.get("role"))]
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now) -> dict[str, Any]:
+def mode_of(config: dict[str, Any], kind: str) -> str:
+    mode = (config.get("approval_mode") or {}).get(kind)
+    return mode if mode in v.APPROVAL_MODES else "sequence"
+
+
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, approval_mode: dict[str, str] | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -43,6 +48,13 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
                 else:
                     raise Unprocessable("Each approval step is a teammate or a role.")
         stored["approval_chain"] = clean
+    if approval_mode is not None:
+        for kind, mode in approval_mode.items():
+            if kind not in v.APPROVAL_KINDS:
+                raise Unprocessable(f"There's no approval called {kind}.")
+            if mode not in v.APPROVAL_MODES:
+                raise Unprocessable("An approval is answered in order (sequence) or by all of them (all).")
+        stored["approval_mode"] = dict(approval_mode)
     if tasks_enabled is not None:
         stored["tasks_enabled"] = tasks_enabled
     row.event_sweeps = stored

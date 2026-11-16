@@ -94,11 +94,63 @@
           "description": "Booth setup and AV",
           "note": "All in",
           "outcome": null,
-          "requested_by": null,
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000901",
+            "name": "Priya Rao"
+          },
           "created_at": "2026-11-10T10:00:00Z",
           "decided_at": null,
           "can_decide": false,
           "decisions": []
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000402",
+          "event_id": "12000000-0000-4000-8000-000000000301",
+          "kind": "finance",
+          "status": "waiting",
+          "step": 1,
+          "steps": 2,
+          "mode": "all",
+          "waiting_on": [
+            {
+              "id": "12000000-0000-4000-8000-000000000903",
+              "name": "Dana Cole"
+            }
+          ],
+          "amount_cents": 3350000,
+          "currency": "USD",
+          "description": "Sponsorship package",
+          "note": null,
+          "outcome": null,
+          "requested_by": {
+            "id": "12000000-0000-4000-8000-000000000901",
+            "name": "Priya Rao"
+          },
+          "created_at": "2026-11-10T10:00:00Z",
+          "decided_at": null,
+          "can_decide": false,
+          "decisions": [
+            {
+              "step": 0,
+              "decision": "approve",
+              "reason": "Within budget",
+              "decided_by": {
+                "id": "12000000-0000-4000-8000-000000000902",
+                "name": "Sam Lee"
+              },
+              "decided_at": "2026-11-11T09:30:00Z"
+            },
+            {
+              "step": 1,
+              "decision": "comment",
+              "reason": "Quote attached in Documents",
+              "decided_by": {
+                "id": "12000000-0000-4000-8000-000000000901",
+                "name": "Priya Rao"
+              },
+              "decided_at": "2026-11-11T10:00:00Z"
+            }
+          ]
         }
       ],
       "documents": [
