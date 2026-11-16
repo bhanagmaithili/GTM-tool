@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel",
+  "title": "The Marketing Control panel",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.50-ctrlpanel",
+  "version": "v5.50-ctrlpanel",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/overview"
+  ],
+  "summary": "See where each marketing motion stands, what needs approval and what is overdue.",
+  "learned": [
+    "Where to find the Control panel and its motion pages"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "Control panel is in the Marketing menu, for marketing admins only. Open it for the overview: where each motion stands, what needs approval, what is overdue and the load by owner. Choose a motion tab for its channels and action items.",
+      "action": "next"
+    }
+  ]
+}
