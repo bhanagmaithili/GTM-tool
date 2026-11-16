@@ -203,7 +203,7 @@ async def test_items_route_to_the_member_with_the_function_and_tasks_are_off_unt
     assert made == len([i for i in items if i.due_date]) and await checklist.sync_tasks(db_session, event, NOW) == 0  # one task per dated item, however often (undated items get none)
     first = next(i for i in items if i.template_key == "travellers")
     await checklist.change(db_session, event, first.id, {"status": "done"}, NOW)
-    status = await db_session.scalar(select(task_table.c.status).where(task_table.c.system_key.in_((checklist.task_key(first.id), checklist.task_key(first.id) + checklist.CLOSED_BY_ITEM))))  # the item closed it, so it gave up its key
+    status = await db_session.scalar(select(task_table.c.status).where(task_table.c.system_key == checklist.task_key(first.id)))
     assert status == "completed"
 
 
