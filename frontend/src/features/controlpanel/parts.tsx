@@ -70,7 +70,8 @@ export function ItemStatus({ item }: { item: PlanItemRow }) {
   const color: TagColor = ({ done: "green", ready_to_post: "green", needs_approval: "amber", in_review: "blue", blocked: "red" } as Record<string, TagColor>)[item.status] ?? "gray";
   return (
     <span className="flex flex-wrap items-center gap-1">
-      {item.overdue ? <Tag color="red">Overdue</Tag> : <Tag color={color}>{item.status_label}</Tag>}
+      {item.overdue ? <Tag color="red">Overdue</Tag> : null}
+      {item.overdue && item.status === "todo" ? null : <Tag color={color}>{item.status_label}</Tag>}
       {item.conversion ? <Tag color="blue">Conversion</Tag> : null}
       {item.item_type === "campaign" ? <Tag color="gray">Campaign</Tag> : item.item_type === "content" ? <Tag color="gray">Content</Tag> : item.item_type === "event_checklist" ? <Tag color="gray">Event checklist item</Tag> : null}
       {item.channel_parked ? <Tag color="amber">Channel parked: cancel or keep</Tag> : null}
