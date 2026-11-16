@@ -1,0 +1,31 @@
+{
+  "id": "marketing-head-panel-overdue",
+  "title": "Control panel overdue matches My day",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "17 Nov"
+  ],
+  "release": "v5.97-panel-overdue",
+  "version": "v5.97-panel-overdue",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/overview"
+  ],
+  "summary": "Overdue on the Control panel counts every open past-due task, like My day, whatever the period.",
+  "learned": [
+    "What Overdue counts now",
+    "That the period no longer changes it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/control/overview",
+      "text": "Overdue on the Control panel now counts every open task past its due date, the same as My day: event, measure and audit tasks under no motion are included, and nothing from before this week is missed. Switching between week and month no longer changes Overdue; it only changes the done and due figures.",
+      "action": "next"
+    }
+  ]
+}

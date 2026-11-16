@@ -124,7 +124,8 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     start, end = period_mod.bounds(period, now.date())
     motions, channels, tiles = await _load(session)
     people = await _people(session)
-    grouped = _by_program(await items_mod.read(session, now=now), motions)
+    every = await items_mod.read(session, now=now, unfiled=True)  # includes tasks filed under no motion: the overdue list and load must see them
+    grouped = _by_program(every, motions)
     by_id = {m.id: m for m in motions}
     tiles_of = defaultdict(list)
     for t in tiles:
@@ -139,10 +140,11 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     shared.reset(session)  # the memo must not outlive the page read: it would keep the loaded rows alive and stale
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
-    late = [_item(i, m, people) for i, m in everything if i.overdue]
+    by_value = {m.program_value or m.key: m for m in motions}
+    late = [_item(i, by_value.get(i.program or ""), people) for i in every if i.overdue]  # ALL open past due (same rule as My day), motion or not
     late.sort(key=lambda r: r.due_at or now)
     open_by_owner: dict[uuid.UUID, list[items_mod.Item]] = defaultdict(list)
-    for i, _ in everything:
+    for i in every:
         if not i.completed and i.owner_id in people:
             open_by_owner[i.owner_id].append(i)
     load = sorted((PlanOwnerLoad(owner=people[o], open=len(v), overdue=sum(1 for i in v if i.overdue)) for o, v in open_by_owner.items()), key=lambda x: (-x.overdue, -x.open, x.owner.name))

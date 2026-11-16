@@ -1,4 +1,4 @@
-"""The "Needs your attention" card on the marketing head's My day: Control panel action items past their due date, and approvals waiting more than two days.
+"""The "Needs your attention" card on the marketing head's My day: Marketing action items past their due date (every open one, filed under a motion or not), and approvals waiting more than two days.
 
 Read-only. Marketing head and admins only (Finance is refused twice: by its allow-list, which this route is not on, and by the role check here).
 An approval has no "waiting since" column of its own: a task is parked at Needs approval by an update, so its ``updated_at`` is when the wait began.
@@ -10,10 +10,11 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from gtm.modules.marketing_plan.access import is_marketing_admin
 from gtm.modules.marketing_plan.models import MotionRecord
+from gtm.modules.marketing_plan.overdue import overdue_open_filter
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
@@ -53,11 +54,10 @@ def _days(since: datetime, now: datetime) -> int:
 
 async def build(session: DbSession, actor: CurrentActor, now: datetime | None = None) -> NeedsAttention:
     now = now or utc_now_naive()
-    program = tasks.c.program
     rows = (await session.execute(select(tasks).where(
         tasks.c.workspace == workspace.MARKETING,
         or_(
-            (tasks.c.status == "open") & program.is_not(None) & tasks.c.due_at.is_not(None) & (tasks.c.due_at < now),
+            and_(*overdue_open_filter(now)),  # the one overdue rule (overdue.py): all open past due, any program or source
             (tasks.c.status == "needs_approval") & (tasks.c.updated_at < now - WAIT),
         )))).all()
     people = {u.id: PersonRef(id=u.id, name=u.name) for u in (await session.scalars(select(UserRecord))).all()}
