@@ -66,6 +66,9 @@ export function LeadAutomationCard() {
       <SettingRow label="Post new website leads to chat" description="A chat post the moment a website lead arrives, before anyone is assigned: the Marketing leads space, or Partner Leads for a partnership form.">
         <Switch label="Post new website leads to chat" checked={Boolean(view.arrival_alert_on)} disabled={busy} onChange={(on) => void change({ arrival_alert_on: on })} />
       </SettingRow>
+      <SettingRow label="Also bring LinkedIn lead form leads into the inbox" description="A row the LinkedIn lead sheet posts also becomes a lead here, with its campaign, so it is qualified and followed up like any other. One lead per sheet row. The sheet's own handling (the prospect and the email) is unchanged.">
+        <Switch label="Relay LinkedIn lead form leads" checked={Boolean(view.linkedin_relay_on)} disabled={busy} onChange={(on) => void change({ linkedin_relay_on: on })} />
+      </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">
           <Input type="number" min={1} aria-label="Exa daily cap" defaultValue={view.exa_daily_cap} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_daily_cap && void change({ exa_daily_cap: Number(event.target.value) })} />

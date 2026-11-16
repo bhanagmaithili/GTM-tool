@@ -37,6 +37,9 @@ async def receive_lead(request: Request, session: DBSession, background_tasks: B
     if not isinstance(body, dict):
         raise HTTPException(status_code=422, detail="Body must be a JSON object")
     result = await process_lead(session, body)
+    from gtm.modules.intake import linkedin_relay
+
+    await linkedin_relay.relay(session, body, settings.LINKEDIN_LEADS_CHANNEL)  # off by default; never changes this answer
     if result["status"] == "created":
         background_tasks.add_task(send_lead_email, result)
         return {"status": "created", "contact_id": result["contact_id"]}

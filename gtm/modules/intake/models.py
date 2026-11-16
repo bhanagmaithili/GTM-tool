@@ -103,6 +103,7 @@ class LeadAutomationRecord(Base):
     partner_route_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit partnership lead goes to the partner SDR (migration 533)
     partner_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the 24-hour "no one has acted" alert for partnership leads (migration 533)
     website_webhook_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the Framer webhook route takes deliveries (migration 572); off, it answers 404
+    linkedin_relay_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # a LinkedIn lead sheet row is also relayed into the lead inbox (migration 592)
     arrival_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a chat post the moment a website lead arrives, before anyone is assigned (migration 572)
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
     exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
