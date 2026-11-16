@@ -13,6 +13,7 @@ vi.mock("@/shared/api/generated/tasks/tasks", () => ({
   usePutApprovalSettings: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", () => ({ useMarketingAttention: () => ({ data: { count: 0, items: [], control_panel: true }, isLoading: false }) }));
+vi.mock("./ReviewLoadCard", () => ({ ReviewLoadCard: () => <div>Review load card</div> }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { role } }) }));
 // The Events deliverables list has its own tests; here it is left out so this page needs no query client.
@@ -26,6 +27,7 @@ describe("MarketingMyDayPage", () => {
     render(<MemoryRouter><MarketingMyDayPage /></MemoryRouter>);
     expect(screen.getByText("Waiting for your approval").nextSibling).toHaveTextContent("3");
     expect(screen.getAllByText(/^Task \d$/)).toHaveLength(5);
+    expect(screen.getByText("Review load card")).toBeInTheDocument();
     expect(screen.queryByLabelText("Default approver")).not.toBeInTheDocument(); // admins only
   });
 

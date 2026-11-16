@@ -1,6 +1,6 @@
 {
   "id": "marketing-review-load",
-  "title": "See this week's review load",
+  "title": "Your weekly review load",
   "personas": [
     "admin",
     "marketing"
@@ -16,15 +16,16 @@
   "routes": [
     "/marketing/my-day"
   ],
-  "summary": "See what is expected and what waits for review this week.",
+  "summary": "My day shows the pieces due for review this week, by channel.",
   "learned": [
-    "Where the week's review load shows"
+    "Where to see this week's review load",
+    "How to read due, in review and waiting for you"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/marketing/my-day",
-      "text": "On My day, the Review load card lists, for this week, how many pieces your content sequences will start by channel, and how many are waiting for review now (and how many are for you). It shows only when there is something. Nothing is posted or sent.",
+      "text": "On My day, the Review load card lists each channel with the pieces due this week (from its Target output), the pieces already in review and the ones waiting for you. Use the arrows to look at the week before or after, and open a channel to see its sequences. It only counts; nothing is sent or posted.",
       "action": "next"
     }
   ]
