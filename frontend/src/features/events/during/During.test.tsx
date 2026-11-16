@@ -24,7 +24,9 @@ vi.mock("./api", () => ({
   useDecideSuggestion: () => ({ mutate: vi.fn() }),
   useLogTouch: () => ({ mutate: vi.fn() }),
   useCapture: () => ({ mutate: vi.fn(), isPending: false }),
+  useRunDebrief: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: [], isError: false }) }));
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<typeof import("@/shared/ui")>()), toast: { error: api.toastError, success: vi.fn() } }));
 
 const lead = (fields: object) => ({ lead_id: "l1", name: "Cy Foe", status: "pending", rating: "hot", outcome: null, next_step: null, next_step_due: null, ...fields });

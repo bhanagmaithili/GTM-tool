@@ -128,5 +128,10 @@ RULES: list[RuleDef] = [
             " In the bell only: nothing is emailed or posted to chat, and nothing is approved for anyone. Off until an admin switches it on.",
             "Everyone who may approve an event's accounts (a personal grant in Settings → Permissions, or an admin-level role), and the people below.",
             [_people("notify", "Also tell")], push=False),
+    RuleDef("event_hot_lead", "A hot event lead has had no follow-up",
+            "A lead rated hot at an event booth that, this long after it was captured, has no demo or meeting and hasn't been ended (converted to a deal, not interested, no response or closed)."
+            " One alert per lead, ever. In the bell only: nothing is emailed or posted to chat, and no lead is changed. Off until an admin switches it on.",
+            "The person who captured the lead (the lead's owner when they have left).",
+            [SettingField("after_days", "Tell them after", "number", 2, unit="days", min=1, max=14)], push=False),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

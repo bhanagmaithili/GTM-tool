@@ -113,12 +113,11 @@ describe("event stepper and tab slots", () => {
     expect(screen.getByText("Proposed")).not.toHaveAttribute("aria-current");
   });
 
-  it("keeps the unbuilt tabs as slots that say what is coming; accounts, logistics and leads are mounted", () => {
+  it("has a mounted panel for every tab: accounts, logistics, leads and results", () => {
     expect(Object.keys(TAB_SLOTS)).toEqual(["accounts", "logistics", "leads", "results"]);
     expect(TAB_SLOTS.accounts.label).toBe("Accounts");
     expect(TAB_SLOTS.logistics.label).toBe("Logistics");
     expect(TAB_SLOTS.leads.label).toBe("Leads");
-    render(<>{TAB_SLOTS.results.render("e1")}</>);
-    expect(screen.getByText("Not built yet")).toBeInTheDocument();
+    expect(TAB_SLOTS.results.label).toBe("Results");
   });
 });

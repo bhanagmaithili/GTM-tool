@@ -13,8 +13,9 @@ DECISIONS = ("approve", "reject", "more_info", "go", "go_with_changes", "no_go")
 POSITIVE = frozenset({"approve", "go", "go_with_changes"})
 NEGATIVE = frozenset({"reject", "no_go"})
 NEEDS_REASON = frozenset({"reject", "no_go", "more_info", "go_with_changes"})
-ITEM_STATUSES = ("pending", "done", "covered_by_package", "to_buy", "to_ship")
-CLOSED_ITEM = frozenset({"done", "covered_by_package"})
+# not_needed: the way to take a row off a checklist (there is no delete). It is closed like done: it counts as done, needs nothing from anyone, and closes its task.
+ITEM_STATUSES = ("pending", "done", "covered_by_package", "to_buy", "to_ship", "not_needed")
+CLOSED_ITEM = frozenset({"done", "covered_by_package", "not_needed"})
 # A marketing member's function, which routes a checklist item's task (owner_function).
 FUNCTIONS = ("events", "content", "seo_aeo", "demand_gen", "abm")
 PAYABLE_STATUSES = ("pending", "sent", "paid", "failed")
@@ -24,7 +25,10 @@ COMMENT = "comment"  # a note on an approval: never a yes or a no, never changes
 ACTIVITY_KINDS = ("note", "comment", "document", "change", "decision", "ask", "email", "reset", "email_reply")
 # approval_email_reply_capture_enabled: capture emailed replies to those emails as notes (off; works only while approval_email_enabled is on too).
 # approval_email_enabled: the one switch for emailing approvers about a request (off). approval_email_cc: user ids copied on those emails (empty).
-SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False}
+# How an event lead can end (Events E3). The list is admin-editable (``lead_end_statuses`` in the events settings); this is its default. CONVERTED is always in the list: only "Convert to deal" sets it.
+CONVERTED = "converted to deal"
+LEAD_END_STATUSES = (CONVERTED, "not interested", "no response", "closed")
+SETTINGS_DEFAULTS: dict[str, Any] = {"lead_end_statuses": list(LEAD_END_STATUSES), "approval_chain": {}, "approval_mode": {}, "tasks_enabled": False, "approval_email_enabled": False, "approval_email_cc": [], "approval_email_reply_capture_enabled": False}
 
 
 def rank(status: str) -> int:

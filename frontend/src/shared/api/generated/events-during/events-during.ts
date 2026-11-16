@@ -28,11 +28,14 @@ import type {
   BriefRun,
   CaptureIn,
   CaptureOut,
+  CapturedLeadsParams,
+  ConvertOut,
   DebriefRun,
   DebriefView,
   DecideDebriefSuggestionParams,
   DuringSettings,
   EditDebriefLeadParams,
+  EndStatuses,
   EventLead,
   EventLeadsParams,
   ExpectedGuestsParams,
@@ -42,6 +45,7 @@ import type {
   GuestIn,
   HTTPValidationError,
   LeadEdit,
+  LeadEnd,
   Started,
   TodayEvent,
   TouchIn
@@ -51,6 +55,107 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * The words an event lead can end with (admins edit the list in the events settings).
+ * @summary Lead End Statuses
+ */
+export const getLeadEndStatusesUrl = () => {
+
+
+  
+
+  return `/api/v2/events/during/end-statuses`
+}
+
+export const leadEndStatuses = async ( options?: RequestInit): Promise<EndStatuses> => {
+  
+  return apiFetch<EndStatuses>(getLeadEndStatusesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getLeadEndStatusesQueryKey = () => {
+    return [
+    `/api/v2/events/during/end-statuses`
+    ] as const;
+    }
+
+    
+export const getLeadEndStatusesQueryOptions = <TData = Awaited<ReturnType<typeof leadEndStatuses>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLeadEndStatusesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof leadEndStatuses>>> = ({ signal }) => leadEndStatuses({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LeadEndStatusesQueryResult = NonNullable<Awaited<ReturnType<typeof leadEndStatuses>>>
+export type LeadEndStatusesQueryError = unknown
+
+
+export function useLeadEndStatuses<TData = Awaited<ReturnType<typeof leadEndStatuses>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leadEndStatuses>>,
+          TError,
+          Awaited<ReturnType<typeof leadEndStatuses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLeadEndStatuses<TData = Awaited<ReturnType<typeof leadEndStatuses>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leadEndStatuses>>,
+          TError,
+          Awaited<ReturnType<typeof leadEndStatuses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLeadEndStatuses<TData = Awaited<ReturnType<typeof leadEndStatuses>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Lead End Statuses
+ */
+
+export function useLeadEndStatuses<TData = Awaited<ReturnType<typeof leadEndStatuses>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadEndStatuses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLeadEndStatusesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 
@@ -504,17 +609,26 @@ export const useRunBriefPack = <TError = HTTPValidationError,
  * The event page's Leads tab: every lead captured at this event, read-only. Open to signed-in people like the other event reads; never to the Partnerships workspace.
  * @summary Captured Leads
  */
-export const getCapturedLeadsUrl = (eventId: string,) => {
+export const getCapturedLeadsUrl = (eventId: string,
+    params?: CapturedLeadsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/events/${eventId}/captured-leads`
+  return stringifiedParams.length > 0 ? `/api/v2/events/${eventId}/captured-leads?${stringifiedParams}` : `/api/v2/events/${eventId}/captured-leads`
 }
 
-export const capturedLeads = async (eventId: string, options?: RequestInit): Promise<EventLead[]> => {
+export const capturedLeads = async (eventId: string,
+    params?: CapturedLeadsParams, options?: RequestInit): Promise<EventLead[]> => {
   
-  return apiFetch<EventLead[]>(getCapturedLeadsUrl(eventId),
+  return apiFetch<EventLead[]>(getCapturedLeadsUrl(eventId,params),
   {      
     ...options,
     method: 'GET'
@@ -527,23 +641,25 @@ export const capturedLeads = async (eventId: string, options?: RequestInit): Pro
 
 
 
-export const getCapturedLeadsQueryKey = (eventId?: string,) => {
+export const getCapturedLeadsQueryKey = (eventId?: string,
+    params?: CapturedLeadsParams,) => {
     return [
-    `/api/v2/events/${eventId}/captured-leads`
+    `/api/v2/events/${eventId}/captured-leads`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getCapturedLeadsQueryOptions = <TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getCapturedLeadsQueryOptions = <TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(eventId: string,
+    params?: CapturedLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getCapturedLeadsQueryKey(eventId);
+  const queryKey =  queryOptions?.queryKey ?? getCapturedLeadsQueryKey(eventId,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof capturedLeads>>> = ({ signal }) => capturedLeads(eventId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof capturedLeads>>> = ({ signal }) => capturedLeads(eventId,params, { signal, ...requestOptions });
 
       
 
@@ -557,7 +673,8 @@ export type CapturedLeadsQueryError = HTTPValidationError
 
 
 export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
- eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
+ eventId: string,
+    params: undefined |  CapturedLeadsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof capturedLeads>>,
           TError,
@@ -567,7 +684,8 @@ export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
- eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
+ eventId: string,
+    params?: CapturedLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof capturedLeads>>,
           TError,
@@ -577,7 +695,8 @@ export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
- eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ eventId: string,
+    params?: CapturedLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -585,11 +704,12 @@ export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads
  */
 
 export function useCapturedLeads<TData = Awaited<ReturnType<typeof capturedLeads>>, TError = HTTPValidationError>(
- eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ eventId: string,
+    params?: CapturedLeadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof capturedLeads>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getCapturedLeadsQueryOptions(eventId,options)
+  const queryOptions = getCapturedLeadsQueryOptions(eventId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1405,6 +1525,154 @@ export const useCaptureEventLead = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getCaptureEventLeadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Make the lead's account a deal (or use its open one), link it and end the lead as "converted to deal". Twice returns the same deal. 422 with the reason when it can't. Nothing is sent.
+ * @summary Convert Lead To Deal
+ */
+export const getConvertLeadToDealUrl = (eventId: string,
+    leadId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/leads/${leadId}/convert`
+}
+
+export const convertLeadToDeal = async (eventId: string,
+    leadId: string, options?: RequestInit): Promise<ConvertOut> => {
+  
+  return apiFetch<ConvertOut>(getConvertLeadToDealUrl(eventId,leadId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getConvertLeadToDealMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertLeadToDeal>>, TError,{eventId: string;leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof convertLeadToDeal>>, TError,{eventId: string;leadId: string}, TContext> => {
+
+const mutationKey = ['convertLeadToDeal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof convertLeadToDeal>>, {eventId: string;leadId: string}> = (props) => {
+          const {eventId,leadId} = props ?? {};
+
+          return  convertLeadToDeal(eventId,leadId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConvertLeadToDealMutationResult = NonNullable<Awaited<ReturnType<typeof convertLeadToDeal>>>
+    
+    export type ConvertLeadToDealMutationError = HTTPValidationError
+
+    /**
+ * @summary Convert Lead To Deal
+ */
+export const useConvertLeadToDeal = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertLeadToDeal>>, TError,{eventId: string;leadId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof convertLeadToDeal>>,
+        TError,
+        {eventId: string;leadId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getConvertLeadToDealMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * End a lead (not interested, no response, closed) or reopen it (empty). Written to the lead's history. Nothing is sent.
+ * @summary Set Lead End Status
+ */
+export const getSetLeadEndStatusUrl = (eventId: string,
+    leadId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/leads/${leadId}/end-status`
+}
+
+export const setLeadEndStatus = async (eventId: string,
+    leadId: string,
+    leadEnd: LeadEnd, options?: RequestInit): Promise<EventLead> => {
+  
+  return apiFetch<EventLead>(getSetLeadEndStatusUrl(eventId,leadId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      leadEnd,)
+  }
+);}
+
+
+
+
+export const getSetLeadEndStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeadEndStatus>>, TError,{eventId: string;leadId: string;data: LeadEnd}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLeadEndStatus>>, TError,{eventId: string;leadId: string;data: LeadEnd}, TContext> => {
+
+const mutationKey = ['setLeadEndStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLeadEndStatus>>, {eventId: string;leadId: string;data: LeadEnd}> = (props) => {
+          const {eventId,leadId,data} = props ?? {};
+
+          return  setLeadEndStatus(eventId,leadId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLeadEndStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setLeadEndStatus>>>
+    export type SetLeadEndStatusMutationBody = LeadEnd
+    export type SetLeadEndStatusMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Lead End Status
+ */
+export const useSetLeadEndStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeadEndStatus>>, TError,{eventId: string;leadId: string;data: LeadEnd}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setLeadEndStatus>>,
+        TError,
+        {eventId: string;leadId: string;data: LeadEnd},
+        TContext
+      > => {
+
+      const mutationOptions = getSetLeadEndStatusMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

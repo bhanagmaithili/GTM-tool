@@ -539,7 +539,11 @@
         "outcome": "demo_scheduled",
         "source": "phone",
         "captured_at": "2026-12-01T15:00:00Z",
-        "captured_by": "Ada"
+        "captured_by": "Ada",
+        "end_status": null,
+        "end_status_at": null,
+        "deal_id": null,
+        "convert_blocked": null
       },
       {
         "lead_id": "12000000-0000-4000-8000-000000000402",
@@ -553,7 +557,11 @@
         "outcome": null,
         "source": "phone",
         "captured_at": "2026-12-01T16:30:00Z",
-        "captured_by": "Ada"
+        "captured_by": "Ada",
+        "end_status": null,
+        "end_status_at": null,
+        "deal_id": null,
+        "convert_blocked": null
       },
       {
         "lead_id": "12000000-0000-4000-8000-000000000403",
@@ -567,7 +575,11 @@
         "outcome": null,
         "source": "phone",
         "captured_at": "2026-12-02T09:10:00Z",
-        "captured_by": "Sam"
+        "captured_by": "Sam",
+        "end_status": null,
+        "end_status_at": null,
+        "deal_id": null,
+        "convert_blocked": "This lead isn't matched to a company in the CRM yet, so there is no account to put a deal on. Ask Sourcing or an AE to add the company, then convert it."
       },
       {
         "lead_id": "12000000-0000-4000-8000-000000000404",
@@ -581,7 +593,11 @@
         "outcome": "demo_scheduled",
         "source": "phone",
         "captured_at": "2026-12-02T11:45:00Z",
-        "captured_by": "Sam"
+        "captured_by": "Sam",
+        "end_status": null,
+        "end_status_at": null,
+        "deal_id": null,
+        "convert_blocked": null
       },
       {
         "lead_id": "12000000-0000-4000-8000-000000000405",
@@ -595,7 +611,11 @@
         "outcome": "no_show",
         "source": "phone",
         "captured_at": "2026-12-02T13:00:00Z",
-        "captured_by": null
+        "captured_by": null,
+        "end_status": "not interested",
+        "end_status_at": "2026-12-03T10:00:00Z",
+        "deal_id": null,
+        "convert_blocked": null
       }
     ],
     "/api/v2/team/members": [
@@ -1338,6 +1358,16 @@
               "currency": "USD",
               "amount_cents": 3350000
             }
+          ],
+          "spend_lines": [
+            {
+              "currency": "GBP",
+              "amount_cents": 80000
+            },
+            {
+              "currency": "USD",
+              "amount_cents": 120050
+            }
           ]
         },
         {
@@ -1381,7 +1411,8 @@
             }
           ],
           "approved": [],
-          "pending": []
+          "pending": [],
+          "spend_lines": []
         }
       ],
       "totals": {
@@ -1446,6 +1477,16 @@
           {
             "currency": "USD",
             "amount_cents": 3350000
+          }
+        ],
+        "spend_lines": [
+          {
+            "currency": "GBP",
+            "amount_cents": 80000
+          },
+          {
+            "currency": "USD",
+            "amount_cents": 120050
           }
         ]
       },
@@ -1530,7 +1571,274 @@
         "can_manage": true,
         "can_delete": false
       }
-    ]
+    ],
+    "/api/v2/events/{event_id}/spend-lines": {
+      "can_edit": true,
+      "lines": [
+        {
+          "id": "12000000-0000-4000-8000-000000000901",
+          "description": "Booth frame and graphics",
+          "category": "Booth",
+          "amount": "1200.50",
+          "currency": "USD",
+          "vendor": "Exhibit Co",
+          "spent_on": "2026-11-20",
+          "approval_id": null,
+          "approval_label": null,
+          "added_by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          }
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000902",
+          "description": "Hotel, 3 nights",
+          "category": "Hotel",
+          "amount": "800.00",
+          "currency": "GBP",
+          "vendor": "Premier Inn",
+          "spent_on": "2026-12-01",
+          "approval_id": null,
+          "approval_label": null,
+          "added_by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          }
+        }
+      ],
+      "totals": [
+        {
+          "currency": "GBP",
+          "amount_cents": 80000
+        },
+        {
+          "currency": "USD",
+          "amount_cents": 120050
+        }
+      ],
+      "categories": [
+        "Booth",
+        "Travel",
+        "Hotel",
+        "Meals",
+        "Shipping",
+        "Goodies",
+        "Sponsorship",
+        "Passes",
+        "Other"
+      ],
+      "approvals": [],
+      "history": [
+        {
+          "id": "12000000-0000-4000-8000-000000000911",
+          "kind": "added",
+          "text": "Added Hotel, 3 nights: GBP 800.00",
+          "by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "at": "2026-11-16T09:00:00Z"
+        }
+      ]
+    },
+    "/api/v2/events/during/end-statuses": {
+      "statuses": [
+        "converted to deal",
+        "not interested",
+        "no response",
+        "closed"
+      ]
+    },
+    "/api/v2/events/{event_id}/results": {
+      "event_id": "12000000-0000-4000-8000-000000000301",
+      "can_edit_goals": true,
+      "goals": {
+        "meetings": 8,
+        "demos": 3,
+        "pipeline_amount": "50000.00",
+        "pipeline_currency": "GBP",
+        "cost_target": "3000.00",
+        "cost_currency": "GBP"
+      },
+      "history": [
+        {
+          "id": "12000000-0000-4000-8000-000000000a01",
+          "text": "Goals changed: meetings 8.00 (was not set)",
+          "by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "at": "2026-11-16T09:00:00Z"
+        }
+      ],
+      "meetings": {
+        "goal": 8,
+        "actual": 1,
+        "delta": -7
+      },
+      "demos": {
+        "goal": 3,
+        "actual": 1,
+        "delta": -2
+      },
+      "pipeline": {
+        "goal_cents": 5000000,
+        "currency": "GBP",
+        "actual_cents": 0,
+        "delta_cents": -5000000,
+        "actual": [
+          {
+            "currency": "USD",
+            "amount_cents": 100000
+          }
+        ]
+      },
+      "cost": {
+        "goal_cents": 300000,
+        "currency": "GBP",
+        "actual_cents": 80000,
+        "delta_cents": -220000,
+        "actual": [
+          {
+            "currency": "GBP",
+            "amount_cents": 80000
+          },
+          {
+            "currency": "USD",
+            "amount_cents": 120050
+          }
+        ]
+      },
+      "actuals": {
+        "meetings": 1,
+        "meetings_held": 0,
+        "demos": 1,
+        "leads": {
+          "total": 3,
+          "by_rating": [
+            {
+              "key": "hot",
+              "label": "Hot",
+              "count": 2
+            },
+            {
+              "key": "warm",
+              "label": "Warm",
+              "count": 1
+            },
+            {
+              "key": "cold",
+              "label": "Cold",
+              "count": 0
+            }
+          ],
+          "by_end_status": [
+            {
+              "key": "",
+              "label": "Open",
+              "count": 2
+            },
+            {
+              "key": "converted to deal",
+              "label": "Converted to deal",
+              "count": 1
+            }
+          ]
+        },
+        "deals": {
+          "count": 1,
+          "without_amount": 0,
+          "amounts": [
+            {
+              "currency": "USD",
+              "amount_cents": 100000
+            }
+          ]
+        },
+        "spend": {
+          "spend_lines": [
+            {
+              "currency": "GBP",
+              "amount_cents": 80000
+            },
+            {
+              "currency": "USD",
+              "amount_cents": 120050
+            }
+          ],
+          "approved_not_on_a_line": [],
+          "cost": [
+            {
+              "currency": "GBP",
+              "amount_cents": 80000
+            },
+            {
+              "currency": "USD",
+              "amount_cents": 120050
+            }
+          ],
+          "pending": [],
+          "cost_per_meeting": null
+        }
+      },
+      "groups": [
+        {
+          "group": "new_to_beacon",
+          "label": "New to Beacon",
+          "accounts": 2,
+          "replies": 0,
+          "meetings": 0,
+          "demos": 0,
+          "tier1": null
+        },
+        {
+          "group": "already_prospected",
+          "label": "Already prospected",
+          "accounts": 3,
+          "replies": 1,
+          "meetings": 1,
+          "demos": 1,
+          "tier1": null
+        },
+        {
+          "group": "active_deal",
+          "label": "Active deal",
+          "accounts": 1,
+          "replies": 0,
+          "meetings": 0,
+          "demos": 0,
+          "tier1": null
+        }
+      ],
+      "tier1_available": false,
+      "unmatched": {
+        "count": 1,
+        "items": [
+          {
+            "lead_id": "12000000-0000-4000-8000-000000000b01",
+            "name": "Ghost Co",
+            "domain": "ghost.example",
+            "person": "Gia Host",
+            "rating": "warm",
+            "captured_at": "2026-12-01T15:00:00Z"
+          }
+        ],
+        "note": "Not in the CRM: ask Sourcing or an AE to add it."
+      },
+      "lessons": {
+        "previous": {
+          "id": "12000000-0000-4000-8000-000000000302",
+          "name": "Gainsight Pulse London",
+          "date_start": "2025-11-03"
+        },
+        "status": "none",
+        "what_worked": [],
+        "what_didnt": [],
+        "reasons": [],
+        "vs_goal": {}
+      },
+      "counting_note": "How this is counted: each meeting tagged to the event counts once (cancelled ones are left out). A demo is one per account, so a lead marked demo scheduled and a demo meeting for the same account are one demo; a meeting that is also a demo counts once as a meeting and once as a demo. A deal counts once however many leads point at it. Cost is the spend lines plus approved requests no line points at, so a line linked to a request is not counted twice. Money stays in its own currency and is never added across currencies."
+    }
   },
   "writes": {
     "POST /api/v2/events/{event_id}/sequences/preview": {
@@ -1588,6 +1896,14 @@
           "flags": []
         }
       ]
+    },
+    "PUT /api/v2/events/{event_id}/leads/{lead_id}/end-status": {},
+    "POST /api/v2/events/{event_id}/leads/{lead_id}/convert": {
+      "lead_id": "12000000-0000-4000-8000-000000000401",
+      "deal_id": "12000000-0000-4000-8000-000000000a01",
+      "deal_name": "Northwind - Beacon",
+      "created": true,
+      "end_status": "converted to deal"
     }
   }
 }

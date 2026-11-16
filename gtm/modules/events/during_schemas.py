@@ -65,6 +65,10 @@ class EventLead(BaseModel):
     account: AccountMatch | None = None
     suggestion: dict | None = Field(None, description="What the debrief agent proposes; a person applies it.")
     suggestion_id: uuid.UUID | None = None
+    end_status: str | None = Field(None, description="How the lead ended (a word from the admin's list); empty while it is open.")
+    end_status_at: datetime | None = None
+    deal_id: uuid.UUID | None = Field(None, description="The deal this lead was converted to, or the open deal on its account.")
+    convert_blocked: str | None = Field(None, description="Why Convert to deal can't be used now, in plain words; empty when it can.")
 
 
 class LeadEdit(BaseModel):
@@ -155,3 +159,19 @@ class BriefDraft(BaseModel):
 
 class Started(BaseModel):
     run_id: uuid.UUID
+
+
+class LeadEnd(BaseModel):
+    end_status: str | None = Field(None, max_length=60, description="A word from the end-status list, or empty to reopen the lead.")
+
+
+class ConvertOut(BaseModel):
+    lead_id: uuid.UUID
+    deal_id: uuid.UUID
+    deal_name: str
+    created: bool = Field(description="False when the lead already had its deal, or the account's open deal was used.")
+    end_status: str
+
+
+class EndStatuses(BaseModel):
+    statuses: list[str]

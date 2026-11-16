@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Boolean, DateTime, String, Text, column, select, table, update
+from sqlalchemy import Boolean, DateTime, String, Text, column, func, select, table, update
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -142,7 +142,7 @@ async def schedule(session: AsyncSession, event_id: uuid.UUID, *, can_edit: bool
     items = [BoothSlot(id=s.id, event_id=s.event_id, starts_at=s.starts_at, ends_at=s.ends_at, host=PersonRef(id=s.host_user_id, name=hosts.get(s.host_user_id, "Someone")) if s.host_user_id else None, meeting_id=s.meeting_id,  # type: ignore[arg-type]
                       meeting_title=titles.get(s.meeting_id), account_id=s.account_id, account_name=accounts.get(s.account_id), confirmed=s.confirmed_at is not None, open=s.meeting_id is None, note=s.note) for s in slots]  # fmt: skip
     pending = [i for i in items if not i.open and not i.confirmed]
-    return BoothSchedule(event_id=event_id, can_edit=can_edit, unconfirmed_days=days, unconfirmed=len(pending) if _soon(event.date_start, at.date(), days) else 0, open_slots=sum(1 for i in items if i.open), items=items)
+    return BoothSchedule(event_id=event_id, can_edit=can_edit, unconfirmed_days=days, unconfirmed=len(pending) if _soon(event.date_start, at.date(), days) else 0, open_slots=sum(1 for i in items if i.open), meetings=await session.scalar(select(func.count()).select_from(_meetings).where(_meetings.c.event_id == event_id)) or 0, items=items)
 
 
 async def unconfirmed(session: AsyncSession, event_id: uuid.UUID, now: datetime | None = None) -> list[BoothSlot]:

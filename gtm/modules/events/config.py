@@ -28,7 +28,19 @@ def mode_of(config: dict[str, Any], kind: str) -> str:
     return mode if mode in v.APPROVAL_MODES else "sequence"
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None) -> dict[str, Any]:
+def lead_end_statuses_of(words: list[str]) -> list[str]:
+    return lead_end_statuses({"lead_end_statuses": words})
+
+
+def lead_end_statuses(config: dict[str, Any]) -> list[str]:
+    """The words an event lead can end with: the admin's list, tidied, with "converted to deal" always there (only Convert to deal sets it)."""
+    raw = config.get("lead_end_statuses")
+    words = [" ".join(str(w).split()) for w in (raw if isinstance(raw, list) else v.LEAD_END_STATUSES)]
+    out = list(dict.fromkeys(w for w in words if w and w.lower() != v.CONVERTED))
+    return [v.CONVERTED, *out]
+
+
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, lead_end_statuses: list[str] | None = None, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None, approval_email_reply_capture_enabled: bool | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -57,6 +69,11 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
         stored["approval_mode"] = dict(approval_mode)
     if tasks_enabled is not None:
         stored["tasks_enabled"] = tasks_enabled
+    if lead_end_statuses is not None:
+        words = lead_end_statuses_of(lead_end_statuses)
+        if len(words) > 12 or any(len(w) > 60 for w in words):
+            raise Unprocessable("Keep the end statuses to 12 short words or phrases.")
+        stored["lead_end_statuses"] = words
     if approval_email_enabled is not None:
         stored["approval_email_enabled"] = approval_email_enabled
     if approval_email_reply_capture_enabled is not None:

@@ -1,15 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, setEventPassesIncluded, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
+import { approveEventPass, arrangeEventPass, confirmEventPass, declineEventPass, getListEventPassesQueryKey, nominateEventPass, setEventPassesIncluded, suggestEventPasses, useListEventPasses } from "@/shared/api/generated/event-passes/event-passes";
 import { isApiError } from "@/shared/api/http";
+import { useCan } from "@/shared/session/me";
 import { Badge, Button, EmptyState, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
+import { SlotButton } from "../SlotRun";
+import { suggestionText } from "../suggestionText";
 import { historyLine, passStateLabel } from "./passStates";
 
 /** Passes for an event: Sales nominates up to the package, the approvers say yes in turn, then Marketing arranges. Nothing is sent from here. */
 export function PassesPanel({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useListEventPasses(eventId);
+  const maySuggest = useCan("manage_sourcing");
   const [person, setPerson] = useState("");
   const [included, setIncluded] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -49,6 +53,11 @@ export function PassesPanel({ eventId }: { eventId: string }) {
           </div>
         ) : null}
       </div>
+      {maySuggest ? (
+        <div data-tour="event-passes-suggest">
+          <SlotButton slot="events.pass_suggestions" run={() => suggestEventPasses(eventId)} refresh={() => queryClient.invalidateQueries({ queryKey: getListEventPassesQueryKey(eventId) })} note="Asked. Suggestions show below when ready.">Suggest who gets a pass</SlotButton>
+        </div>
+      ) : null}
       {data.can_set_included ? (
         <form
           data-tour="event-passes-included"
@@ -109,7 +118,18 @@ export function PassesPanel({ eventId }: { eventId: string }) {
           })}
         </ul>
       )}
-      {(data.suggestions ?? []).length ? <p className="text-xs text-fg-muted">{(data.suggestions ?? []).length} suggestions are shown for reference; nobody is nominated from them.</p> : null}
+      {(data.suggestions ?? []).length ? (
+        <div className="min-w-0 rounded-md border border-line bg-surface-overlay p-3" data-tour="event-pass-suggestions">
+          <h3 className="text-sm font-medium text-fg">Suggested by the agent ({(data.suggestions ?? []).length})</h3>
+          <p className="text-xs text-fg-muted">For reference only: nobody is nominated from these. Name a person above to nominate.</p>
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+            {(data.suggestions ?? []).map((one, index) => {
+              const line = suggestionText(one as Record<string, unknown>);
+              return <li key={index} className="min-w-0 break-words"><span className="font-medium text-fg">{line.name}</span>{line.detail ? <span className="block text-xs text-fg-muted">{line.detail}</span> : null}</li>;
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -3,17 +3,19 @@
 runs.py asks `BUILD` for a slot's payload builder and `FINISH` for its result handler.
 """
 
-from gtm.modules.events import accounts_slots, checklist_run, during_agents, logistics_goodies
+from gtm.modules.events import accounts_slots, checklist_run, during_agents, logistics_goodies, results_review
 
 BUILD = {
     checklist_run.SLOT: checklist_run.build,
     logistics_goodies.SLOT: logistics_goodies.build_payload,
     **dict.fromkeys(during_agents.SLOTS, during_agents.build),
+    results_review.SLOT: results_review.build,
     **accounts_slots.BUILD,
 }
 FINISH = {
     checklist_run.SLOT: checklist_run.finish,
     logistics_goodies.SLOT: logistics_goodies.finish,
     **dict.fromkeys(during_agents.SLOTS, during_agents.finish),
+    results_review.SLOT: results_review.finish,
     **accounts_slots.FINISH,
 }

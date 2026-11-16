@@ -24,5 +24,7 @@ export interface SpendEvent {
   name: string;
   /** Requests still waiting for an answer (pending approval). Rejected and withdrawn requests are in neither column. */
   pending?: SpendAmount[];
+  /** Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns. */
+  spend_lines?: SpendAmount[];
   status: string;
 }

@@ -153,6 +153,8 @@ class EventConfig(BaseModel):
     approval_email_enabled: bool = False
     approval_email_cc: list[uuid.UUID] = []
     approval_email_reply_capture_enabled: bool = False
+    # How an event lead can end (Events E3). "converted to deal" is always first and is set only by Convert to deal.
+    lead_end_statuses: list[str] = ["converted to deal", "not interested", "no response", "closed"]
 
 
 class EventConfigChange(BaseModel):
@@ -162,6 +164,7 @@ class EventConfigChange(BaseModel):
     approval_email_enabled: bool | None = None
     approval_email_cc: list[uuid.UUID] | None = None
     approval_email_reply_capture_enabled: bool | None = None
+    lead_end_statuses: list[str] | None = None
 
 
 class StatusMove(BaseModel):
@@ -281,7 +284,7 @@ class ChecklistItemView(BaseModel):
 
 class ChecklistItemChange(BaseModel):
     comment: str | None = Field(default=None, max_length=5000)
-    status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship"] | None = None
+    status: Literal["pending", "done", "covered_by_package", "to_buy", "to_ship", "not_needed"] | None = None
     owner_id: uuid.UUID | None = None
     due_date: date | None = None
     organiser_deadline: date | None = None

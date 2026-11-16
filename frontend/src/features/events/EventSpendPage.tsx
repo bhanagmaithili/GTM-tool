@@ -52,6 +52,7 @@ function Cells({ row }: { row: SpendColumns }) {
       <td className={CELL}><Logistics categories={row.logistics} /></td>
       <td className={CELL}><Amounts amounts={row.approved} label="Approved" /></td>
       <td className={CELL}><Amounts amounts={row.pending} label="Pending approval" /></td>
+      <td className={CELL}><Amounts amounts={row.spend_lines} label="Spend lines" /></td>
     </>
   );
 }
@@ -76,7 +77,7 @@ export default function EventSpendPage() {
     if (data.events.length === 0) return <EmptyState title="No events to show" description={year || status ? "No event matches these filters." : "Events appear here once they are added."} />;
     return (
       <div className="overflow-x-auto rounded-lg border border-line bg-surface" data-tour="event-spend-table">
-        <table className="w-full min-w-[860px] border-collapse">
+        <table className="w-full min-w-[980px] border-collapse">
           <thead>
             <tr className="border-b border-line bg-surface-raised text-xs font-medium text-fg-muted">
               <th scope="col" className="px-3 py-2 text-left">Event</th>
@@ -84,6 +85,7 @@ export default function EventSpendPage() {
               <th scope="col" className="px-3 py-2 text-left">Logistics entered</th>
               <th scope="col" className="px-3 py-2 text-left">Approved requests</th>
               <th scope="col" className="px-3 py-2 text-left">Pending approval</th>
+              <th scope="col" className="px-3 py-2 text-left">Spend lines entered</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -116,10 +118,10 @@ export default function EventSpendPage() {
       <PageHeader
         icon={<IconMark><Coins /></IconMark>}
         title="Event spend"
-        description="Each event's expected cost, the logistics costs entered and the approval requests, with totals per currency. Amounts are never converted, and only approved requests count as approved spend. This page only reads: nothing is paid or sent from here."
+        description="Each event's expected cost, the logistics costs entered, the approval requests and the spend lines entered on the event, with totals per currency. Amounts are never converted, only approved requests count as approved spend, and spend lines are entered amounts shown apart from it. This page only reads: nothing is paid or sent from here."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Select aria-label="Year" value={year} onChange={(change) => setYear(change.target.value)} className="w-28">
+            <Select aria-label="Year" value={year} onChange={(change) => setYear(change.target.value)} className="w-32">
               <option value="">All years</option>
               {years.map((value) => (
                 <option key={value} value={String(value)}>{value}</option>

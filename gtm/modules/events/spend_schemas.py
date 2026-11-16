@@ -28,6 +28,7 @@ class SpendColumns(BaseModel):
     logistics: list[CategorySpend] = Field(default=[], description="Entered logistics costs by category (travel, booth, goodies, shipping, other).")
     approved: list[SpendAmount] = Field(default=[], description="Approval requests that were APPROVED. Only these count as approved spend.")
     pending: list[SpendAmount] = Field(default=[], description="Requests still waiting for an answer (pending approval). Rejected and withdrawn requests are in neither column.")
+    spend_lines: list[SpendAmount] = Field(default=[], description="Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns.")
 
 
 class SpendEvent(SpendColumns):

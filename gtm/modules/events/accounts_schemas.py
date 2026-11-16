@@ -165,6 +165,15 @@ class SequenceLeftOut(BaseModel):
     reason: str
 
 
+class SequenceInvite(BaseModel):
+    """An account with an active deal: no enrolment, a personal-invite task for the deal owner instead."""
+
+    account_id: uuid.UUID
+    account_name: str
+    owner: PersonRef
+    task_made: bool = Field(True, description="False when this account already had its invite task for the event (nothing new is made).")
+
+
 class SequenceStarted(BaseModel):
     group: Group
     sequence_id: uuid.UUID
@@ -173,6 +182,7 @@ class SequenceStarted(BaseModel):
     enrolled: int
     queued: int
     left_out: list[SequenceLeftOut]
+    invites: list[SequenceInvite] = Field(default_factory=list, description="Active-deal accounts that got a personal-invite task for the deal owner instead of enrolment.")
 
 
 class SequencePreviewPerson(BaseModel):
@@ -191,6 +201,7 @@ class SequencePreviewCounts(BaseModel):
     will_start: int
     left_out: int
     accounts: int
+    invites: int = Field(0, description="Active-deal accounts that would get a personal-invite task instead of enrolment.")
 
 
 class SequencePreview(BaseModel):
@@ -200,6 +211,7 @@ class SequencePreview(BaseModel):
     sequence_id: uuid.UUID
     counts: SequencePreviewCounts
     people: list[SequencePreviewPerson]
+    invites: list[SequenceInvite] = Field(default_factory=list, description="Personal-invite tasks that a start would make (task_made false: already made).")
 
 
 class EventSequence(BaseModel):
@@ -253,6 +265,7 @@ class BoothSchedule(BaseModel):
     unconfirmed_days: int
     unconfirmed: int
     open_slots: int
+    meetings: int = Field(0, description="Meetings tagged to this event (the booth's own, by event), however they were booked. Read only.")
     items: list[BoothSlot]
 
 
@@ -264,6 +277,11 @@ class FitSummary(BaseModel):
     accounts: list[dict] = Field(default_factory=list)
     recommendation: str | None = None
     slot_ready: bool = False
+    running: bool = Field(default=False, description="A scoring run is in line or going. Big events are scored 50 participants at a time.")
+    parts_done: int = Field(default=0, description="While running: how many parts of the scoring are finished.")
+    parts_total: int = Field(default=0, description="While running: how many parts the scoring has.")
+    run_status: str | None = Field(default=None, description="The last scoring run's status.")
+    run_error: str | None = None
 
 
 class SlotRunStarted(BaseModel):

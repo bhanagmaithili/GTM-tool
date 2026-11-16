@@ -3523,6 +3523,44 @@
         "title": "ActivityTotals",
         "type": "object"
       },
+      "Actuals": {
+        "properties": {
+          "deals": {
+            "$ref": "#/components/schemas/DealsActual"
+          },
+          "demos": {
+            "description": "Accounts (or, with none, leads) with a demo at the event: a lead whose outcome is demo scheduled or a demo meeting tagged to it. One per account.",
+            "title": "Demos",
+            "type": "integer"
+          },
+          "leads": {
+            "$ref": "#/components/schemas/LeadsActual"
+          },
+          "meetings": {
+            "description": "Meetings tagged to the event, cancelled ones left out. Each meeting counts once.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "meetings_held": {
+            "description": "Of those, the ones marked completed.",
+            "title": "Meetings Held",
+            "type": "integer"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/SpendActual"
+          }
+        },
+        "required": [
+          "meetings",
+          "meetings_held",
+          "demos",
+          "leads",
+          "deals",
+          "spend"
+        ],
+        "title": "Actuals",
+        "type": "object"
+      },
       "AdExport": {
         "properties": {
           "created_at": {
@@ -6483,6 +6521,25 @@
           "kind"
         ],
         "title": "ApprovalAsk",
+        "type": "object"
+      },
+      "ApprovalChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ApprovalChoice",
         "type": "object"
       },
       "ApprovalComment": {
@@ -9607,6 +9664,12 @@
             "title": "Items",
             "type": "array"
           },
+          "meetings": {
+            "default": 0,
+            "description": "Meetings tagged to this event (the booth's own, by event), however they were booked. Read only.",
+            "title": "Meetings",
+            "type": "integer"
+          },
           "open_slots": {
             "title": "Open Slots",
             "type": "integer"
@@ -9859,6 +9922,29 @@
           "ends_at"
         ],
         "title": "BoothSlotIn",
+        "type": "object"
+      },
+      "Breakdown": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "Breakdown",
         "type": "object"
       },
       "Breakup": {
@@ -12903,7 +12989,8 @@
                   "done",
                   "covered_by_package",
                   "to_buy",
-                  "to_ship"
+                  "to_ship",
+                  "not_needed"
                 ],
                 "type": "string"
               },
@@ -13149,6 +13236,104 @@
           "required"
         ],
         "title": "ChecklistItemView",
+        "type": "object"
+      },
+      "ChecklistSuggestion": {
+        "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "owner_function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Function"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "stage",
+          "title"
+        ],
+        "title": "ChecklistSuggestion",
+        "type": "object"
+      },
+      "ChecklistSuggestions": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChecklistSuggestion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "status": {
+            "description": "The last tailoring run: none, queued, running, succeeded or failed.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ChecklistSuggestions",
+        "type": "object"
+      },
+      "ChecklistTailorStarted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "ChecklistTailorStarted",
         "type": "object"
       },
       "CitedApproach": {
@@ -14477,6 +14662,42 @@
           }
         },
         "title": "ContactReview",
+        "type": "object"
+      },
+      "ConvertOut": {
+        "properties": {
+          "created": {
+            "description": "False when the lead already had its deal, or the account's open deal was used.",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "end_status": {
+            "title": "End Status",
+            "type": "string"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "deal_id",
+          "deal_name",
+          "created",
+          "end_status"
+        ],
+        "title": "ConvertOut",
         "type": "object"
       },
       "CostLine": {
@@ -17548,6 +17769,34 @@
         "title": "DealRep",
         "type": "object"
       },
+      "DealsActual": {
+        "properties": {
+          "amounts": {
+            "description": "Deal amounts, one total per currency.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
+          "count": {
+            "description": "Deals the event's leads were converted to or linked to (one deal counted once, however many leads point at it).",
+            "title": "Count",
+            "type": "integer"
+          },
+          "without_amount": {
+            "title": "Without Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "without_amount",
+          "amounts"
+        ],
+        "title": "DealsActual",
+        "type": "object"
+      },
       "DealsAnswer": {
         "properties": {
           "by_ae": {
@@ -20410,6 +20659,22 @@
         "title": "EmailThread",
         "type": "object"
       },
+      "EndStatuses": {
+        "properties": {
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "title": "EndStatuses",
+        "type": "object"
+      },
       "EngageList": {
         "properties": {
           "engage": {
@@ -22886,6 +23151,19 @@
             "title": "Approval Mode",
             "type": "object"
           },
+          "lead_end_statuses": {
+            "default": [
+              "converted to deal",
+              "not interested",
+              "no response",
+              "closed"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Lead End Statuses",
+            "type": "array"
+          },
           "tasks_enabled": {
             "default": false,
             "title": "Tasks Enabled",
@@ -22968,6 +23246,20 @@
               }
             ],
             "title": "Approval Mode"
+          },
+          "lead_end_statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead End Statuses"
           },
           "tasks_enabled": {
             "anyOf": [
@@ -23367,6 +23659,31 @@
             ],
             "title": "Company"
           },
+          "convert_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why Convert to deal can't be used now, in plain words; empty when it can.",
+            "title": "Convert Blocked"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal this lead was converted to, or the open deal on its account.",
+            "title": "Deal Id"
+          },
           "email": {
             "anyOf": [
               {
@@ -23377,6 +23694,30 @@
               }
             ],
             "title": "Email"
+          },
+          "end_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the lead ended (a word from the admin's list); empty while it is open.",
+            "title": "End Status"
+          },
+          "end_status_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Status At"
           },
           "lead_id": {
             "format": "uuid",
@@ -23662,6 +24003,84 @@
           "reopened"
         ],
         "title": "EventReopenAllDone",
+        "type": "object"
+      },
+      "EventResults": {
+        "properties": {
+          "actuals": {
+            "$ref": "#/components/schemas/Actuals"
+          },
+          "can_edit_goals": {
+            "title": "Can Edit Goals",
+            "type": "boolean"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/MoneyGoal"
+          },
+          "counting_note": {
+            "title": "Counting Note",
+            "type": "string"
+          },
+          "demos": {
+            "$ref": "#/components/schemas/GoalProgress"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/Goals"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupRow"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/GoalHistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "lessons": {
+            "$ref": "#/components/schemas/Lessons"
+          },
+          "meetings": {
+            "$ref": "#/components/schemas/GoalProgress"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/MoneyGoal"
+          },
+          "tier1_available": {
+            "description": "True once accounts carry an ABM tier; until then the Tier 1 column is not shown.",
+            "title": "Tier1 Available",
+            "type": "boolean"
+          },
+          "unmatched": {
+            "$ref": "#/components/schemas/Unmatched"
+          }
+        },
+        "required": [
+          "event_id",
+          "can_edit_goals",
+          "goals",
+          "history",
+          "meetings",
+          "demos",
+          "pipeline",
+          "cost",
+          "actuals",
+          "groups",
+          "tier1_available",
+          "unmatched",
+          "lessons",
+          "counting_note"
+        ],
+        "title": "EventResults",
         "type": "object"
       },
       "EventReviewDeal": {
@@ -27614,6 +28033,18 @@
             "title": "Event Id",
             "type": "string"
           },
+          "parts_done": {
+            "default": 0,
+            "description": "While running: how many parts of the scoring are finished.",
+            "title": "Parts Done",
+            "type": "integer"
+          },
+          "parts_total": {
+            "default": 0,
+            "description": "While running: how many parts the scoring has.",
+            "title": "Parts Total",
+            "type": "integer"
+          },
           "recommendation": {
             "anyOf": [
               {
@@ -27624,6 +28055,35 @@
               }
             ],
             "title": "Recommendation"
+          },
+          "run_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Error"
+          },
+          "run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last scoring run's status.",
+            "title": "Run Status"
+          },
+          "running": {
+            "default": false,
+            "description": "A scoring run is in line or going. Big events are scored 50 participants at a time.",
+            "title": "Running",
+            "type": "boolean"
           },
           "scored": {
             "title": "Scored",
@@ -28705,6 +29165,243 @@
         "title": "GateDelivery",
         "type": "object"
       },
+      "GoalHistoryItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "at"
+        ],
+        "title": "GoalHistoryItem",
+        "type": "object"
+      },
+      "GoalProgress": {
+        "description": "One count against its goal. ``delta`` is actual minus goal, empty when there is no goal.",
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "integer"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          }
+        },
+        "required": [
+          "actual"
+        ],
+        "title": "GoalProgress",
+        "type": "object"
+      },
+      "Goals": {
+        "properties": {
+          "cost_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any three letters.",
+            "title": "Cost Currency"
+          },
+          "cost_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Target"
+          },
+          "demos": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demos"
+          },
+          "meetings": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meetings"
+          },
+          "pipeline_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Amount"
+          },
+          "pipeline_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any three letters.",
+            "title": "Pipeline Currency"
+          }
+        },
+        "title": "Goals",
+        "type": "object"
+      },
+      "GoalsChange": {
+        "additionalProperties": false,
+        "description": "The whole set of goals as it should now be: a field left empty clears that goal.",
+        "properties": {
+          "cost_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any three letters.",
+            "title": "Cost Currency"
+          },
+          "cost_target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Target"
+          },
+          "demos": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demos"
+          },
+          "meetings": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meetings"
+          },
+          "pipeline_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Amount"
+          },
+          "pipeline_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any three letters.",
+            "title": "Pipeline Currency"
+          }
+        },
+        "title": "GoalsChange",
+        "type": "object"
+      },
       "GoodiesAsk": {
         "properties": {
           "run_id": {
@@ -28759,6 +29456,54 @@
           "status"
         ],
         "title": "GoodiesSuggestion",
+        "type": "object"
+      },
+      "GroupRow": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "demos": {
+            "title": "Demos",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "tier1": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TierFigures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "group",
+          "label",
+          "accounts",
+          "replies",
+          "meetings",
+          "demos"
+        ],
+        "title": "GroupRow",
         "type": "object"
       },
       "Guest": {
@@ -35217,6 +35962,25 @@
         "title": "LeadEdit",
         "type": "object"
       },
+      "LeadEnd": {
+        "properties": {
+          "end_status": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A word from the end-status list, or empty to reopen the lead.",
+            "title": "End Status"
+          }
+        },
+        "title": "LeadEnd",
+        "type": "object"
+      },
       "LeadEvent": {
         "properties": {
           "agent": {
@@ -35619,6 +36383,35 @@
         "title": "LeadMatch",
         "type": "object"
       },
+      "LeadsActual": {
+        "properties": {
+          "by_end_status": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By End Status",
+            "type": "array"
+          },
+          "by_rating": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Rating",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "by_rating",
+          "by_end_status"
+        ],
+        "title": "LeadsActual",
+        "type": "object"
+      },
       "LearnedRule": {
         "properties": {
           "evidence": {
@@ -35725,6 +36518,114 @@
           "body"
         ],
         "title": "LegacyDraft",
+        "type": "object"
+      },
+      "Lessons": {
+        "properties": {
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "next_year_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Year Notes"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousEdition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "status": {
+            "default": "none",
+            "description": "The last Show-lessons run: none, queued, running, succeeded or failed.",
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "vs_goal": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Vs Goal",
+            "type": "object"
+          },
+          "what_didnt": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "What Didnt",
+            "type": "array"
+          },
+          "what_worked": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "What Worked",
+            "type": "array"
+          }
+        },
+        "title": "Lessons",
         "type": "object"
       },
       "LevelSuggestion": {
@@ -42365,6 +43266,69 @@
           "can_re_enrich"
         ],
         "title": "MissingData",
+        "type": "object"
+      },
+      "MoneyGoal": {
+        "description": "A money goal in one currency, the actual in that same currency, and everything else that was seen kept apart.",
+        "properties": {
+          "actual": {
+            "description": "The actual in every currency it occurs in. Never summed across currencies.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Actual",
+            "type": "array"
+          },
+          "actual_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The actual in the goal's currency only; empty with no goal.",
+            "title": "Actual Cents"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "delta_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Cents"
+          },
+          "goal_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Cents"
+          }
+        },
+        "required": [
+          "actual"
+        ],
+        "title": "MoneyGoal",
         "type": "object"
       },
       "MoneyGroup": {
@@ -52244,6 +53208,37 @@
           "asked_at"
         ],
         "title": "PreviewWritten",
+        "type": "object"
+      },
+      "PreviousEdition": {
+        "properties": {
+          "date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PreviousEdition",
         "type": "object"
       },
       "ProgramOption": {
@@ -64131,6 +65126,36 @@
         "title": "SequenceDetail",
         "type": "object"
       },
+      "SequenceInvite": {
+        "description": "An account with an active deal: no enrolment, a personal-invite task for the deal owner instead.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "task_made": {
+            "default": true,
+            "description": "False when this account already had its invite task for the event (nothing new is made).",
+            "title": "Task Made",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "owner"
+        ],
+        "title": "SequenceInvite",
+        "type": "object"
+      },
       "SequenceLeftOut": {
         "properties": {
           "name": {
@@ -64218,6 +65243,14 @@
             "title": "Group",
             "type": "string"
           },
+          "invites": {
+            "description": "Personal-invite tasks that a start would make (task_made false: already made).",
+            "items": {
+              "$ref": "#/components/schemas/SequenceInvite"
+            },
+            "title": "Invites",
+            "type": "array"
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/SequencePreviewPerson"
@@ -64244,6 +65277,12 @@
         "properties": {
           "accounts": {
             "title": "Accounts",
+            "type": "integer"
+          },
+          "invites": {
+            "default": 0,
+            "description": "Active-deal accounts that would get a personal-invite task instead of enrolment.",
+            "title": "Invites",
             "type": "integer"
           },
           "left_out": {
@@ -64692,6 +65731,14 @@
             ],
             "title": "Group",
             "type": "string"
+          },
+          "invites": {
+            "description": "Active-deal accounts that got a personal-invite task for the deal owner instead of enrolment.",
+            "items": {
+              "$ref": "#/components/schemas/SequenceInvite"
+            },
+            "title": "Invites",
+            "type": "array"
           },
           "left_out": {
             "items": {
@@ -65951,6 +66998,37 @@
           "run_id"
         ],
         "title": "SlotRunStarted",
+        "type": "object"
+      },
+      "SlotStatus": {
+        "properties": {
+          "ready": {
+            "description": "The slot is on and has an agent ID, so its button can run.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the button is disabled, when it is.",
+            "title": "Reason"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "ready"
+        ],
+        "title": "SlotStatus",
         "type": "object"
       },
       "SnapshotConfirm": {
@@ -67733,6 +68811,60 @@
         "title": "SpeedRow",
         "type": "object"
       },
+      "SpendActual": {
+        "properties": {
+          "approved_not_on_a_line": {
+            "description": "Approved requests no spend line points at: the same money is never counted twice.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Approved Not On A Line",
+            "type": "array"
+          },
+          "cost": {
+            "description": "Spend lines plus approved requests not on a line, per currency.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Cost",
+            "type": "array"
+          },
+          "cost_per_meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendAmount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when all cost is in one currency and there is at least one meeting. Cents, rounded."
+          },
+          "pending": {
+            "description": "Requests still waiting; not counted in cost.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "spend_lines": {
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Spend Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spend_lines",
+          "approved_not_on_a_line",
+          "cost",
+          "pending"
+        ],
+        "title": "SpendActual",
+        "type": "object"
+      },
       "SpendAmount": {
         "description": "One line of money: a currency and its amount in cents. A column holds one line per currency that occurs in it.",
         "properties": {
@@ -67788,6 +68920,15 @@
               "$ref": "#/components/schemas/SpendAmount"
             },
             "title": "Pending",
+            "type": "array"
+          },
+          "spend_lines": {
+            "default": [],
+            "description": "Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Spend Lines",
             "type": "array"
           }
         },
@@ -67876,6 +69017,15 @@
             "title": "Pending",
             "type": "array"
           },
+          "spend_lines": {
+            "default": [],
+            "description": "Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Spend Lines",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -67887,6 +69037,383 @@
           "status"
         ],
         "title": "SpendEvent",
+        "type": "object"
+      },
+      "SpendHistoryItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "at"
+        ],
+        "title": "SpendHistoryItem",
+        "type": "object"
+      },
+      "SpendLine": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "approval_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The linked request, in words (kind, amount and state).",
+            "title": "Approval Label"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "amount",
+          "currency"
+        ],
+        "title": "SpendLine",
+        "type": "object"
+      },
+      "SpendLineChange": {
+        "description": "Leave a field out to keep it; description, amount and currency cannot be emptied.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "SpendLineChange",
+        "type": "object"
+      },
+      "SpendLineCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of this event's approval requests, when the line is about one.",
+            "title": "Approval Id"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free text; the screen suggests a few.",
+            "title": "Category"
+          },
+          "currency": {
+            "description": "Any three letters (GBP, USD, INR, AED...). Never converted.",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "description",
+          "amount",
+          "currency"
+        ],
+        "title": "SpendLineCreate",
+        "type": "object"
+      },
+      "SpendLines": {
+        "description": "The event's spend lines, one total per currency, and what can be linked to.",
+        "properties": {
+          "approvals": {
+            "description": "This event's approval requests a line can point at.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalChoice"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "categories": {
+            "description": "Suggested categories; a line may use any text.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SpendHistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SpendLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "totals": {
+            "description": "Entered lines only, one per currency, in cents. Not the approved or pending figures of the approval requests.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "lines",
+          "totals",
+          "categories",
+          "approvals",
+          "history"
+        ],
+        "title": "SpendLines",
         "type": "object"
       },
       "SpendRow": {
@@ -72451,6 +73978,29 @@
         "title": "ThreadUpdate",
         "type": "object"
       },
+      "TierFigures": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts",
+          "replies",
+          "meetings"
+        ],
+        "title": "TierFigures",
+        "type": "object"
+      },
       "TimelineEvent": {
         "properties": {
           "account": {
@@ -73878,6 +75428,32 @@
         "title": "UnignoreAccounts",
         "type": "object"
       },
+      "Unmatched": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedScan"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "default": "Not in the CRM: ask Sourcing or an AE to add it.",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "Unmatched",
+        "type": "object"
+      },
       "UnmatchedRow": {
         "properties": {
           "kind": {
@@ -73911,6 +75487,70 @@
           "reason"
         ],
         "title": "UnmatchedRow",
+        "type": "object"
+      },
+      "UnmatchedScan": {
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "lead_id",
+          "name"
+        ],
+        "title": "UnmatchedScan",
         "type": "object"
       },
       "UnmatchedView": {
@@ -89665,6 +91305,28 @@
         ]
       }
     },
+    "/api/v2/events/during/end-statuses": {
+      "get": {
+        "description": "The words an event lead can end with (admins edit the list in the events settings).",
+        "operationId": "lead_end_statuses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndStatuses"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Lead End Statuses",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
     "/api/v2/events/during/settings": {
       "get": {
         "operationId": "get_during_settings",
@@ -90077,6 +91739,32 @@
         "summary": "Put Event Account Settings",
         "tags": [
           "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/slot-status": {
+      "get": {
+        "description": "Which of the eight event agents are set up (on, with an agent ID). Read-only: the buttons use it to say why they are disabled.",
+        "operationId": "get_event_slot_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SlotStatus"
+                  },
+                  "title": "Response Get Event Slot Status",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Event Slot Status",
+        "tags": [
+          "events"
         ]
       }
     },
@@ -91578,6 +93266,21 @@
               "title": "Event Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "open",
+                "ended",
+                "all"
+              ],
+              "title": "Show",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -91757,6 +93460,94 @@
           }
         },
         "summary": "Generate Event Checklist",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/checklist/suggestions": {
+      "get": {
+        "description": "What the checklist agent last suggested that the checklist does not hold yet. Reading adds nothing.",
+        "operationId": "event_checklist_suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Checklist Suggestions",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/checklist/tailor": {
+      "post": {
+        "description": "Ask the checklist agent for extra items. 409 while its slot is off. It only suggests: nothing is added, changed or closed until a person adds an item.",
+        "operationId": "tailor_event_checklist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistTailorStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tailor Event Checklist",
         "tags": [
           "events"
         ]
@@ -92504,6 +94295,60 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/goals": {
+      "put": {
+        "description": "Set the event's goals to exactly what is sent (an empty field clears that goal). The edit is written to the goals' history.",
+        "operationId": "set_event_goals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Event Goals",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/guests": {
       "get": {
         "description": "Today's expected guests for the booth captain: who, host, time and gift.",
@@ -92794,6 +94639,124 @@
           }
         },
         "summary": "Capture Event Lead",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/leads/{lead_id}/convert": {
+      "post": {
+        "description": "Make the lead's account a deal (or use its open one), link it and end the lead as \"converted to deal\". Twice returns the same deal. 422 with the reason when it can't. Nothing is sent.",
+        "operationId": "convert_lead_to_deal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Lead To Deal",
+        "tags": [
+          "events during"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/leads/{lead_id}/end-status": {
+      "put": {
+        "description": "End a lead (not interested, no response, closed) or reopen it (empty). Written to the lead's history. Nothing is sent.",
+        "operationId": "set_lead_end_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventLead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Lead End Status",
         "tags": [
           "events during"
         ]
@@ -94653,6 +96616,94 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/results": {
+      "get": {
+        "description": "Goals beside what actually happened, worked out now from meetings, leads, deals and spend. Read only; money per currency, never converted.",
+        "operationId": "event_results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Results",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/review/run": {
+      "post": {
+        "description": "Ask Studio what the earlier edition of this event teaches. Off (409) until the events.review slot is set up. The answer is only stored as a draft.",
+        "operationId": "show_last_editions_lessons",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Last Editions Lessons",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/sequences": {
       "get": {
         "operationId": "list_event_sequences",
@@ -94911,6 +96962,215 @@
         "summary": "Preview Event Sequence",
         "tags": [
           "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/spend-lines": {
+      "get": {
+        "description": "The event's lines, a total per currency (never converted or added across currencies), and its approval requests a line can point at.",
+        "operationId": "list_event_spend_lines",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Spend Lines",
+        "tags": [
+          "events"
+        ]
+      },
+      "post": {
+        "operationId": "add_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendLineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Event Spend Line",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/spend-lines/{line_id}": {
+      "delete": {
+        "operationId": "remove_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Event Spend Line",
+        "tags": [
+          "events"
+        ]
+      },
+      "patch": {
+        "operationId": "change_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendLineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Event Spend Line",
+        "tags": [
+          "events"
         ]
       }
     },

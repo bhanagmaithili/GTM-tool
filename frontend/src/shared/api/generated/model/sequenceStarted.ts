@@ -5,12 +5,15 @@
  * OpenAPI spec version: 2
  */
 import type { SequenceStartedGroup } from './sequenceStartedGroup';
+import type { SequenceInvite } from './sequenceInvite';
 import type { SequenceLeftOut } from './sequenceLeftOut';
 
 export interface SequenceStarted {
   accounts: number;
   enrolled: number;
   group: SequenceStartedGroup;
+  /** Active-deal accounts that got a personal-invite task for the deal owner instead of enrolment. */
+  invites?: SequenceInvite[];
   left_out: SequenceLeftOut[];
   people: number;
   queued: number;
