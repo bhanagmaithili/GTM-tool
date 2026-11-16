@@ -214,7 +214,7 @@ async def _finish_preview(session: AsyncSession, run: StudioRunRecord, output: d
             # The preview shows what a held draft would: the words with the gap, and why.
             row.status, row.body, row.note = "failed", text, _not_written(error or reason)
             continue
-        row.status, row.note, row.body = "written", None, draft_check.check_words(text, channel, contact.first_name, rep.name if rep else None, signed=True).text
+        row.status, row.note, row.body = "written", None, draft_check.check_words(text, channel, contact.first_name, await engine.assigned_sender(session, contact), signed=True).text
 
 
 async def note_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:

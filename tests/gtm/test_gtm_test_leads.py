@@ -12,6 +12,7 @@ from gtm.modules.intake import automation, follow_up, sequence_start
 from gtm.modules.intake.models import InboundLeadRecord as Lead
 from gtm.modules.notifications.models import ChatSpaceRecord
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.platform import outbound
 from gtm.platform.secrets import seal
 from tests.gtm.factories import bearer, make_prospect, make_user, token_for
@@ -56,33 +57,24 @@ async def test_a_test_lead_is_picked_up_by_the_qualifier_like_any_pending_lead(a
     assert qualify_leads.SLOT == "marketing.qualify"
 
 
-async def test_a_test_lead_gets_its_own_test_prospect_and_a_labelled_enrolment_and_is_never_sendable(api, db_session, monkeypatch):
-    from tests.gtm.test_gtm_lead_sequence_start import _kinds
-
-    lead, sdr, cfg, account, seq = await _world(api, db_session)
-    lead.is_test, lead.email = True, TEST_EMAIL
-    await db_session.commit()
-    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) in ("enrolled", "queued"), await _kinds(db_session, lead)
-    prospect = await db_session.get(ProspectRecord, lead.prospect_id)
-    assert prospect.lead_origin == outbound.TEST_LEAD_ORIGIN  # outside every marketing cohort
-    for production in (True, False):  # whatever the environment and whatever is switched on
-        monkeypatch.setattr(outbound, "get_settings", lambda production=production: type("S", (), {"is_production": production, "outreach_nonprod_recipients": "@beacon.li"})())
-        assert outbound.is_test_lead(prospect) is True
-    monkeypatch.setattr(outbound, "get_settings", lambda: type("S", (), {"is_production": True, "outreach_nonprod_recipients": ""})())
-    assert outbound.may_reach("real@northwind.example") is True and outbound.is_test_lead(ProspectRecord(lead_origin="marketing")) is False
-    assert "test lead" in " ".join(text for _, text in await _kinds(db_session, lead))
-
-
-async def test_a_test_lead_never_borrows_a_real_prospect_with_the_same_address(api, db_session):
+async def test_a_test_lead_is_only_simulated_no_account_prospect_enrolment_or_draft_and_is_never_sendable(api, db_session, monkeypatch):
     from tests.gtm.test_gtm_lead_sequence_start import _kinds
 
     lead, sdr, cfg, account, seq = await _world(api, db_session)
     lead.is_test, lead.email = True, TEST_EMAIL
     real = await make_prospect(db_session, account, first_name="Real", last_name="Person", email=TEST_EMAIL, lead_origin="marketing")
     await db_session.commit()
-    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) == "held"
-    assert (await db_session.get(ProspectRecord, real)).lead_origin == "marketing" and lead.prospect_id is None
-    assert "real prospect" in " ".join(text for _, text in await _kinds(db_session, lead))
+    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) == "skipped"
+    assert lead.prospect_id is None and (await db_session.get(ProspectRecord, real)).lead_origin == "marketing"  # nothing made, a real person's record untouched
+    assert (await db_session.scalar(select(EnrollmentRecord.id).limit(1))) is None
+    said = " ".join(text for _, text in await _kinds(db_session, lead))
+    assert "[TEST] SIMULATION ONLY" in said and "no enrolment" in said and "Signed as" in said
+    test_person = ProspectRecord(lead_origin=outbound.TEST_LEAD_ORIGIN)
+    for production in (True, False):  # whatever the environment and whatever is switched on
+        monkeypatch.setattr(outbound, "get_settings", lambda production=production: type("S", (), {"is_production": production, "outreach_nonprod_recipients": "@beacon.li"})())
+        assert outbound.is_test_lead(test_person) is True
+    monkeypatch.setattr(outbound, "get_settings", lambda: type("S", (), {"is_production": True, "outreach_nonprod_recipients": ""})())
+    assert outbound.may_reach("real@northwind.example") is True and outbound.is_test_lead(ProspectRecord(lead_origin="marketing")) is False
 
 
 def test_every_send_path_that_has_the_prospect_also_checks_it_is_not_a_test_lead():
@@ -122,14 +114,14 @@ async def test_a_sales_test_lead_posts_marked_and_a_partnership_test_lead_posts_
     assert await follow_up.chat_post(db_session, lead, sdr, cfg, NOW) == "test" and len(posted) == 2  # never to Partnerships  # never to Partnerships
 
 
-async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_the_sourcing_row_is_a_test(api, db_session):
+async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_never_enters_sales_sourcing(api, db_session):
     lead, sdr, cfg, account, seq = await _world(api, db_session, with_account=False)
     lead.is_test = True
     await db_session.commit()
     from gtm.modules.sourcing.models import SourcingAccountRecord
 
-    await follow_up.add_to_research(db_session, lead, NOW)
-    assert (await db_session.scalar(select(SourcingAccountRecord.is_test).where(SourcingAccountRecord.source_id == f"lead:{lead.id}"))) is True
+    assert await follow_up.add_to_research(db_session, lead, NOW) == "test"
+    assert (await db_session.scalar(select(SourcingAccountRecord.id).where(SourcingAccountRecord.source_id == f"lead:{lead.id}"))) is None  # nothing for Annie
 
 
 async def test_add_lead_takes_a_type_and_an_email_only_lead(api, db_session):

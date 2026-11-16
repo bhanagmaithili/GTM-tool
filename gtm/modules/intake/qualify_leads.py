@@ -52,7 +52,11 @@ async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) 
     )).all()  # fmt: skip
     events = await automation.events_of(session, [lead.id for lead in leads])
     send: list[Lead] = []
+    canned_done = 0
     for lead in leads:
+        if lead.is_test and test_identity.is_marked_test(lead.email, _domain(lead)):
+            canned_done += await _settle(session, lead, canned(lead), "canned", cfg, now)  # the agent is not asked
+            continue
         if _domain(lead) is None:
             activity.add(session, lead.id, "qualification_run", "No company web address on the lead, so it can't be qualified: it waits for a person.", agent=AGENT, detail={"verdict": None, "why": "no_domain"})
             continue
@@ -74,7 +78,7 @@ async def plan(session: AsyncSession, now: datetime, cfg: LeadAutomationRecord) 
         for lead in send:
             activity.add(session, lead.id, "qualification_sent", f"Sent to the qualification agent ({_domain(lead)}).", agent=AGENT, detail={"domain": _domain(lead)}, at=now.replace(tzinfo=UTC))
     await session.commit()
-    return len(send)
+    return len(send) + canned_done
 
 
 async def _leads(session: AsyncSession, run: StudioRunRecord) -> list[Lead]:
@@ -111,9 +115,56 @@ def _tidy(reason: str | None) -> str | None:
     return re.sub(r"\s+", " ", words).strip().rstrip(".。 ") or None
 
 
+def canned(lead: Lead) -> dict[str, Any]:
+    """The test verdict of a marked test lead: Target, side by the type it was given (a partnership type goes to the partner side). The agent is never called for it: no spend and no lookup of a real company by name."""
+    partner = (lead.raw or {}).get("lead_type") == "partnership"
+    return {"verdict": "Target", "reason": "A marked test lead: the qualification agent was not called (no spend, no real-company lookup), so it counts as verified. It never sends.",
+            "side": "partnership" if partner else "sales", "motion": "M3" if partner else "M1", **({"partner_fit": "strong"} if partner else {})}
+
+
+def _whole(text: str | None) -> str | None:
+    """A long reason with no ending was cut off upstream (Studio's reply limit): drop the broken last word rather than show half of it."""
+    if text and len(text) >= 150 and text[-1].isalpha() and " " in text:  # a finished reason ends in a stop, a quote, a digit, a bracket or a symbol, so only a bare letter looks cut
+        return text.rsplit(" ", 1)[0].rstrip(",;: ") + "…"
+    return text
+
+
 def _could_be_partner(lead: Lead) -> bool:
     """A Non-target lead is set aside unless it might be a partner: only a partnership side, a flag, or a strong or possible partner fit keeps it for a person (an Unclear side alone does not)."""
     return lead.side == "partnership" or bool(lead.also_partner) or lead.partner_fit in ("strong", "possible")
+
+
+async def _settle(session: AsyncSession, lead: Lead, item: dict[str, Any] | None, run_id: str, cfg: LeadAutomationRecord, now: datetime) -> int:
+    """One lead's answer (the agent's, or the canned test verdict): written to its history, its side stored, and a fit or a Non-target dealt with. 1 when it was answered."""
+    verdict = qualify._verdict(item.get("verdict")) if item else None
+    if verdict is None:
+        return 0  # no answer: it is sent again by the next tick, up to 3 tries
+    reason = _tidy(_whole(qualify._text(item.get("reason")) if item else None))  # whole first (it needs the raw ending), then tidy
+    overridden = verdict == "Needs review" and lead.is_test and test_identity.is_marked_test(lead.email, _domain(lead))
+    if overridden:
+        verdict, reason = "Target", "A marked test lead: counted as verified so accept, SDR, chat and sequence can be exercised. It never sends" + (f"; the agent said: {reason}" if reason else "")  # the .example site can't be checked
+    tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
+    answer = side.parse(item)
+    await side.store_importance(session, lead, None if overridden else item)  # the card must not show the agent's own words once the verdict is overridden
+    partner = answer is not None and answer["side"] == "partnership" and lead.side_set_by_id is None
+    said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}." if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
+    if run_id == "canned":
+        said = "[TEST] " + said.replace("The qualification agent says", "Test verdict (the agent was not called):", 1)
+    if partner:
+        said = side.headline(verdict, answer, reason) + " The customer verdict doesn't apply: it waits for a person."  # a customer Non-target is never the headline for a partner
+    activity.add(session, lead.id, "qualification_run", said, agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": run_id, "domain": _domain(lead)})
+    if answer is not None:
+        await side.apply_answer(session, lead, answer, verdict, reason, run_id)
+    if lead.side == "partnership":
+        # Never auto Not a fit, and never headlined by the customer verdict: a partner is no customer. A strong or possible partner is a fit for the partner route.
+        if answer is not None and side.is_partner_fit(lead, verdict, answer):
+            activity.add(session, lead.id, "fit", f"Fit: a {answer['partner_fit']} partner fit.", agent=AGENT)
+    elif verdict == "Target":
+        activity.add(session, lead.id, "fit", "Fit: a Target account.", agent=AGENT)
+    elif verdict == "Non-target" and cfg.auto_accept_on and not (_could_be_partner(lead) or (lead.side == "unclear" and answer is not None)):  # a contradictory side answer is a person's call; no side signal at all is not
+        lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
+        activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
+    return 1
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[str, Any] | None, now: datetime) -> int:
@@ -130,33 +181,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
     for lead in await _leads(session, run):
         if lead.status != "pending":
             continue  # a person decided it meanwhile
-        item = found.get(_domain(lead) or "")
-        verdict = qualify._verdict(item.get("verdict")) if item else None
-        if verdict is None:
-            continue  # no answer: it is sent again by the next tick, up to 3 tries
-        reason = _tidy(qualify._text(item.get("reason")) if item else None)
-        if verdict == "Needs review" and lead.is_test and test_identity.is_marked_test(lead.email, _domain(lead)):
-            verdict, reason = "Target", "A marked test lead: counted as verified so accept, SDR, chat and sequence can be exercised. It never sends" + (f"; the agent said: {reason}" if reason else "")  # the .example site can't be checked
-        tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
-        answer = side.parse(item)
-        await side.store_importance(session, lead, item)
-        partner = answer is not None and answer["side"] == "partnership" and lead.side_set_by_id is None
-        said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}." if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
-        if partner:
-            said = side.headline(verdict, answer, reason) + " The customer verdict doesn't apply: it waits for a person."  # a customer Non-target is never the headline for a partner
-        activity.add(session, lead.id, "qualification_run", said, agent=AGENT, detail={"verdict": verdict, "tier": tier, "reason": reason, "run_id": str(run.id), "domain": _domain(lead)})
-        answered += 1
-        if answer is not None:
-            await side.apply_answer(session, lead, answer, verdict, reason, str(run.id))
-        if lead.side == "partnership":
-            # Never auto Not a fit, and never headlined by the customer verdict: a partner is no customer. A strong or possible partner is a fit for the partner route.
-            if answer is not None and side.is_partner_fit(lead, verdict, answer):
-                activity.add(session, lead.id, "fit", f"Fit: a {answer['partner_fit']} partner fit.", agent=AGENT)
-        elif verdict == "Target":
-            activity.add(session, lead.id, "fit", "Fit: a Target account.", agent=AGENT)
-        elif verdict == "Non-target" and cfg.auto_accept_on and not (_could_be_partner(lead) or (lead.side == "unclear" and answer is not None)):  # a contradictory side answer is a person's call; no side signal at all is not
-            lead.status, lead.reason, lead.decided_at = "not_a_fit", reason or "Not a target account", now
-            activity.add(session, lead.id, "not_a_fit", f"Not a fit: {lead.reason}. No account research and no SDR unless an approver overturns it.", agent=AGENT, detail={"reason": lead.reason})
+        answered += await _settle(session, lead, found.get(_domain(lead) or ""), str(run.id), cfg, now)
     return answered
 
 

@@ -113,7 +113,7 @@ async def settle(session: AsyncSession, lead: Lead, events: list[Event], cfg: Le
     person = turn[member.user_id]
     lead.status, lead.assigned_to_id, lead.routing_reason, lead.decided_by_id, lead.decided_at = "marketing_lead", person.id, "rotation", by, now
     await routing.record_pick(session, person.id, where)
-    activity.add(session, lead.id, "assigned", f"Accepted as a marketing lead and given to {person.name}: {how}, so the {label} rotation.", agent=AGENT, actor_id=by, detail={"territory": where, "how": how, "assigned_to": str(person.id)})
+    activity.add(session, lead.id, "assigned", f"Accepted as a marketing lead and given to {person.name}: {how}, so the rotation for people {label}.", agent=AGENT, actor_id=by, detail={"territory": where, "how": how, "assigned_to": str(person.id)})
     await _follow_up(session, lead, person, cfg, now)
     return "assigned"
 
