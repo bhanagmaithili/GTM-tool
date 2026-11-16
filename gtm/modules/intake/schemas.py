@@ -264,8 +264,6 @@ class AutomationView(BaseModel):
     unassigned_notice_on: bool = Field(description="Approvers get a daily notice of marketing accounts that still have no SDR.")
     partner_route_on: bool = Field(False, description="A fit partnership lead goes to the partner SDR in Sourcing settings (no rotation) and the Partner Leads chat post tags them.")
     partner_alert_on: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours is announced once in the Partnership leads chat space (once it is set).")
-    website_webhook_on: bool = Field(False, description="The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret set.")
-    arrival_alert_on: bool = Field(False, description="A chat post the moment a website lead arrives, before anyone is assigned (the Marketing leads space, or Partner Leads for a partnership form).")
     exa_daily_cap: int
     exa_alert_at: int
     exa_today: int = Field(0, description="Exa lookups made today for lead locations.")
@@ -282,8 +280,6 @@ class AutomationChange(BaseModel):
     unassigned_notice_on: bool | None = None
     partner_route_on: bool | None = None
     partner_alert_on: bool | None = None
-    website_webhook_on: bool | None = None
-    arrival_alert_on: bool | None = None
     exa_daily_cap: int | None = Field(None, ge=1, le=10000)
     exa_alert_at: int | None = Field(None, ge=1, le=10000)
 
@@ -296,7 +292,7 @@ class SequenceRule(BaseModel):
     active: bool = True
     workspace: Literal["sales", "partner"] | None = None
     motion: Literal["M1", "M2", "M3", "M4", "M5"] | None = None
-    lead_type: Literal["demo_request", "contact_sales", "event", "ad_content"] | None = None
+    lead_type: Literal["demo_request", "event", "ad_content"] | None = None
     key_id: uuid.UUID | None = Field(None, description="An integration key: only leads that came in through it.")
     channel_prefix: str | None = Field(None, max_length=160, description="The lead's channel starts with this (any case).")
     form_contains: str | None = Field(None, max_length=200, description="The lead's form name contains this (any case).")
@@ -305,29 +301,3 @@ class SequenceRule(BaseModel):
 
 class SequenceRules(BaseModel):
     rules: list[SequenceRule] = Field(max_length=100)
-
-
-class WebsiteFormIn(BaseModel):
-    form_key: str = Field(max_length=80, description="Lower-case letters, digits, - and _: the last part of the webhook address.")
-    label: str = Field(min_length=1, max_length=200, description="The form's name as people see it on the lead.")
-    lead_type: Literal["demo_request", "contact_sales", "content_download", "event", "partnership", "other"]
-    channel: str | None = Field(None, max_length=160, description="A marketing source, as the integration keys store it.")
-    side: Literal["sales", "partnership"] = "sales"
-    active: bool = True
-
-
-class WebsiteForms(BaseModel):
-    forms: list[WebsiteFormIn] = Field(max_length=50)
-
-
-class WebsiteSetup(BaseModel):
-    secret_set: bool
-    secret_hint: str | None = Field(None, description="The last four characters of the signing secret, never the secret.")
-    last_delivery_at: UtcDatetime | None = None
-    webhook_path: str = Field(description="Add the form key at the end: /api/v2/intake/webhooks/framer/<form key>.")
-    forms: list[WebsiteFormIn]
-    captures_unmade: int = Field(0, description="Deliveries kept whose lead could not be made: a person looks at them.")
-
-
-class WebsiteSecret(BaseModel):
-    secret: str = Field(min_length=16, max_length=200, description="The signing secret Framer shows for the webhook. Write-only.")

@@ -1,7 +1,7 @@
 """Marketing tasks: program, channel, approver, done-when, recurrence, depends-on, approval and import key.
 
 Revision ID: 591
-Revises: 590
+Revises: 588
 Create Date: 2026-11-16
 
 All nullable and additive: no row changes, nothing to backfill, no other module reads them. ``program`` moves out of ``action_payload`` into its own
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "591"
-down_revision = "590"
+down_revision = "588"
 branch_labels = None
 depends_on = None
 

@@ -38,11 +38,8 @@ _EVENT = frozenset({"event", "events", "webinar", "conference", "summit", "booth
 _AD = frozenset({"ad", "ads", "paid", "ppc", "adwords", "content", "ebook", "whitepaper", "guide", "report", "download", "gated", "newsletter", "linkedin", "google", "campaign"})
 
 
-def lead_type(channel: str | None, form: str | None, raw: dict[str, Any] | None = None) -> str | None:
-    """The type a website form was mapped to (raw["lead_type"], set by the webhook), else demo_request, event or ad_content from the lead's channel and form words; None when neither says (such a lead is not enrolled)."""
-    mapped = (raw or {}).get("lead_type")
-    if isinstance(mapped, str) and mapped in ("demo_request", "contact_sales", "content_download", "event"):
-        return {"content_download": "ad_content"}.get(mapped, mapped)
+def lead_type(channel: str | None, form: str | None) -> str | None:
+    """demo_request, event or ad_content from the lead's channel and form words; None when neither says (such a lead is not enrolled)."""
     words = set(re.split(r"[^a-z0-9]+", f"{channel or ''} {form or ''}".lower()))
     for name, vocabulary in (("demo_request", _DEMO), ("event", _EVENT), ("ad_content", _AD)):
         if words & vocabulary:
@@ -133,7 +130,7 @@ async def start(session: AsyncSession, lead: Lead, person: UserRecord, cfg: Lead
             await _say(session, lead, "sequence_held", "Partner lead: not enrolled until decided.", reason="partner")
             return "skipped"
         stage = "sequence rule"
-        kind = lead_type(lead.channel, lead.form, lead.raw)
+        kind = lead_type(lead.channel, lead.form)
         rules = list((await session.scalars(select(LeadSequenceRuleRecord).where(LeadSequenceRuleRecord.active.is_(True)))).all())
         rule = pick_rule(rules, workspace_name=workspace.current(session), motion=motion, kind=kind, key_id=lead.key_id, channel=lead.channel, form=lead.form)
         if rule is None:

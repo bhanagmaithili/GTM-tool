@@ -97,8 +97,6 @@ class LeadAutomationRecord(Base):
     unassigned_notice_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the daily "marketing accounts without an SDR" notice to approvers
     partner_route_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a fit partnership lead goes to the partner SDR (migration 533)
     partner_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the 24-hour "no one has acted" alert for partnership leads (migration 533)
-    website_webhook_on: Mapped[bool] = mapped_column(Boolean, default=False)  # the Framer webhook route takes deliveries (migration 572); off, it answers 404
-    arrival_alert_on: Mapped[bool] = mapped_column(Boolean, default=False)  # a chat post the moment a website lead arrives, before anyone is assigned (migration 572)
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only leads that arrived after the qualify switch went on are touched
     exa_daily_cap: Mapped[int] = mapped_column(Integer, default=100)
     exa_alert_at: Mapped[int] = mapped_column(Integer, default=80)
@@ -124,51 +122,3 @@ class LeadSequenceRuleRecord(Base):
     sequence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sequences.id", ondelete="CASCADE"))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class WebsiteWebhookRecord(Base):
-    """One row (migration 572): the Framer signing secret, sealed. Never returned, never logged; the hint is its last four characters."""
-
-    __tablename__ = "website_webhook"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
-    secret: Mapped[str | None] = mapped_column(Text)
-    secret_hint: Mapped[str | None] = mapped_column(String(8))
-    previous_secret: Mapped[str | None] = mapped_column(Text)  # still accepted until previous_until, so Framer can be changed after the CRM
-    previous_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    last_delivery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class WebsiteFormRecord(Base):
-    """Which website form is which kind of lead (migration 572): the form key is in the webhook's address."""
-
-    __tablename__ = "website_forms"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    workspace: Mapped[str] = mapped_column(Text, default="sales")
-    form_key: Mapped[str] = mapped_column(String(80), unique=True)
-    label: Mapped[str] = mapped_column(String(200))
-    lead_type: Mapped[str] = mapped_column(String(24))  # demo_request, contact_sales, content_download, event, partnership, other
-    channel: Mapped[str | None] = mapped_column(String(160))
-    side: Mapped[str] = mapped_column(String(16), default="sales")  # sales | partnership
-    active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class WebsiteCaptureRecord(Base):
-    """Every signed delivery as it came (migration 572), written and committed before the lead is made, so no lead is lost whatever happens next."""
-
-    __tablename__ = "website_captures"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    workspace: Mapped[str] = mapped_column(Text, default="sales")
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    form_key: Mapped[str] = mapped_column(String(80))
-    submission_id: Mapped[str | None] = mapped_column(String(200))
-    body: Mapped[str] = mapped_column(Text)
-    ip: Mapped[str | None] = mapped_column(String(64))
-    lead_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("inbound_leads.id", ondelete="SET NULL"))
-    outcome: Mapped[str] = mapped_column(String(24), default="received")  # received, lead, duplicate, spam, error
-    error: Mapped[str | None] = mapped_column(Text)
