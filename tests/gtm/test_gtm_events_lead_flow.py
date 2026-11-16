@@ -278,3 +278,19 @@ async def test_convert_says_so_when_the_mql_stage_is_not_configured_and_makes_no
     out = await api.post(f"{V1}/{event.id}/leads/{lead}/convert", headers=rep)
     assert out.status_code == 422 and "Marketing Lead (MQL)" in out.text
     assert await db_session.scalar(select(func.count()).select_from(DealRecord)) == 0
+
+
+async def test_marketing_roles_may_capture_and_the_alert_goes_to_the_capturer_not_the_leads_owner(api, db_session):
+    from gtm.platform.identity import capabilities_for
+
+    for role in ("marketing", "marketing_head"):
+        assert "work_event_leads" in await capabilities_for(db_session, role)
+    cap = await make_user(db_session, role="marketing")
+    owner = await make_user(db_session, role="ae")
+    event = await an_event(db_session)
+    lead = await captured(api, db_session, event, bearer(token_for(cap, "marketing")))
+    await db_session.execute(update(Lead).where(Lead.id == lead).values(assigned_to_id=owner))  # the lead is owned by an AE: still told to the capturer
+    await db_session.commit()
+    await switch(api, db_session)
+    got = await alerts(db_session, T0 + timedelta(days=2))
+    assert [(a.user_id, a.kind) for a in got] == [(cap, "event_hot_lead")]
