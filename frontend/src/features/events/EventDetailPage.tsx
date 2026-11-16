@@ -1,33 +1,45 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { getEventDetailQueryKey, moveEventStatus, useEventDetail } from "@/shared/api/generated/events/events";
 import type { EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDay } from "@/shared/lib/format";
-import { Badge, Button, Card, CardBody, CardHeader, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { useCan } from "@/shared/session/me";
+import { Badge, Button, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
-import { ProgressPanel } from "./ProgressPanel";
+import { FitSummary, fitFigureCount } from "./FitSummary";
+import { ProgressPanel, progressDone } from "./ProgressPanel";
+import { plural, SectionStack, type StackSection } from "./SectionStack";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { money, TYPE_LABELS } from "./labels";
+import { humanise } from "./logistics/shared";
 import { Stepper } from "./Stepper";
 import { TAB_SLOTS } from "./tabSlots";
+
+/** The panels draw their own card; inside a section the section is the card, so flatten it and keep only a header's buttons (the title is the section's). */
+const FLATTEN = "min-w-0 [&>section]:rounded-none [&>section]:border-0 [&>section>div:first-child>h2]:sr-only [&>section>div:first-child:not(:has(button))]:hidden [&>section>div:first-child]:h-auto [&>section>div:first-child]:border-0 [&>section>div:first-child]:px-0 [&>section>div:first-child]:pb-2 [&>section>div:last-child]:px-0 [&>section>div:last-child]:py-0";
 
 /** One event: its stage, what blocks the next one, approvals, documents and checklist, with tabs for the phases still to come. */
 export default function EventDetailPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
   const query = useEventDetail(id);
-  const [tab, setTab] = useState("overview");
+  const [params, setParams] = useSearchParams();
+  const mayCapture = useCan("work_event_leads");
   const [editing, setEditing] = useState(false);
   if (query.isLoading) return <Page><Skeleton className="h-96" /></Page>;
   if (query.error || !query.data) return <Page><ErrorState title="This event didn't load" /></Page>;
   const detail = query.data;
   const { event } = detail;
+  const tabs = [{ key: "overview", label: "Overview", ready: true }, ...(detail.tabs ?? [])];
+  const asked = params.get("tab") ?? "overview";
+  const tab = tabs.some((item) => item.key === asked) ? asked : "overview";
+  const pickTab = (key: string) => setParams((prev) => { const next = new URLSearchParams(prev); if (key === "overview") next.delete("tab"); else next.set("tab", key); return next; }, { replace: true });
   const put = (next: EventDetail) => queryClient.setQueryData(getEventDetailQueryKey(id), next);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getEventDetailQueryKey(id) });
   const advance = async () => {
@@ -38,46 +50,46 @@ export default function EventDetailPage() {
       toast.error(isApiError(error) ? error.message : "The event didn't move.");
     }
   };
+  const decided = (detail.approvals ?? []).filter((a) => !["waiting", "more_info"].includes(a.status)).length;
+  const items = detail.checklist ?? [];
+  const itemsDone = items.filter((i) => i.status === "done" || i.status === "not_needed").length;
+  // Add a section here and it gets its jump link, header, count and fold control with no other change.
+  const sections: StackSection[] = [
+    { id: "fit", title: "Fit summary", tour: "event-fit", count: fitFigureCount(detail.fit_summary) ? plural(fitFigureCount(detail.fit_summary), "figure") : "Not built yet", render: () => <FitSummary summary={detail.fit_summary} /> },
+    ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} /> }] : []),
+    { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
+    { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
+    { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} /></div> },
+  ];
   return (
     <Page>
       <PageHeader
         icon={<IconMark><CalendarDays /></IconMark>}
         eyebrow={<Link to="/events" className="hover:underline">Events</Link>}
-        title={event.name}
-        description={[TYPE_LABELS[event.type ?? "tradeshow"], event.city ?? event.location, event.organiser, event.date_start ? formatDay(event.date_start) : null, event.expected_cost_cents != null ? money(event.expected_cost_cents, event.currency ?? "USD") : null].filter(Boolean).join(" · ")}
+        title={<span className="whitespace-normal break-words">{event.name}</span>}
+        description={[TYPE_LABELS[event.type ?? "tradeshow"] ?? humanise(event.type ?? ""), event.city ?? event.location, event.organiser, event.date_start ? formatDay(event.date_start) : null, event.expected_cost_cents != null ? money(event.expected_cost_cents, event.currency ?? "USD") : null].filter(Boolean).join(" · ")}
         actions={
-          <div className="flex gap-2">
-            <Link to="/events/during"><Button size="sm" variant="secondary">Booth capture</Button></Link>
+          <div className="flex flex-wrap gap-2">
+            {mayCapture ? <Button asChild size="sm" variant="secondary"><Link to="/events/during">Booth capture</Link></Button> : null}
             {detail.can_edit ? <Button size="sm" variant="secondary" data-tour="event-edit-details" onClick={() => setEditing(true)}>Edit details</Button> : null}
             {detail.can_edit && detail.next_status ? <Button size="sm" variant="primary" onClick={advance}>Move to {detail.next_status}</Button> : null}
           </div>
         }
       />
-      <div className="mb-4 space-y-2">
-        <Stepper stages={detail.stages} current={event.status ?? "Proposed"} />
-        {detail.next_status === "Confirmed" && detail.confirm_blockers?.length ? <p className="text-sm text-fg-muted">Confirmed needs {detail.confirm_blockers.join(" and ")}.</p> : null}
-      </div>
-      <div role="tablist" className="mb-4 flex gap-1 border-b border-line-subtle">
-        {[{ key: "overview", label: "Overview", ready: true }, ...(detail.tabs ?? [])].map((item) => (
-          <button key={item.key} role="tab" data-tour={`event-tab-${item.key}`} aria-selected={tab === item.key} type="button" onClick={() => setTab(item.key)} className={`px-3 py-1.5 text-sm ${tab === item.key ? "border-b-2 border-brand font-medium text-fg" : "text-fg-muted"}`}>
-            {item.label} {item.ready ? null : <Badge>Soon</Badge>}
-          </button>
-        ))}
-      </div>
-      {tab === "overview" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card data-tour="event-fit">
-            <CardHeader title="Fit summary" />
-            <CardBody className="text-sm text-fg-muted">{detail.fit_summary ? JSON.stringify(detail.fit_summary) : "The fit summary (how many of our accounts and the right people attend) will show here once it is built."}</CardBody>
-          </Card>
-          {detail.progress ? <ProgressPanel progress={detail.progress} /> : null}
-          <ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} />
-          <DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} />
-          <ChecklistPanel eventId={id} canEdit={detail.can_edit} items={detail.checklist ?? []} onChange={refresh} />
+      <div className="flex min-w-0 flex-col gap-4 px-4 py-4 md:px-6">
+        <div className="space-y-2">
+          <Stepper stages={detail.stages} current={event.status ?? "Proposed"} />
+          {detail.next_status === "Confirmed" && detail.confirm_blockers?.length ? <p role="status" className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-fg">Confirmed needs {detail.confirm_blockers.join(" and ")}.</p> : null}
         </div>
-      ) : (
-        TAB_SLOTS[tab]?.render(id)
-      )}
+        <div role="tablist" className="flex flex-wrap gap-x-1 border-b border-line-subtle">
+          {tabs.map((item) => (
+            <button key={item.key} role="tab" data-tour={`event-tab-${item.key}`} aria-selected={tab === item.key} type="button" onClick={() => pickTab(item.key)} className={`whitespace-nowrap px-3 py-1.5 text-sm ${tab === item.key ? "border-b-2 border-brand font-medium text-fg" : "text-fg-muted"}`}>
+              {item.label} {item.ready ? null : <Badge className="whitespace-nowrap">Soon</Badge>}
+            </button>
+          ))}
+        </div>
+        {tab === "overview" ? <SectionStack label="Overview sections" prefix="overview" store="events.overview.collapsed" tour="event-overview-jump" sections={sections} /> : <div className="min-w-0">{TAB_SLOTS[tab]?.render(id)}</div>}
+      </div>
       {editing ? <EditDetailsDialog eventId={id} event={event} onClose={() => setEditing(false)} onSaved={refresh} /> : null}
     </Page>
   );
