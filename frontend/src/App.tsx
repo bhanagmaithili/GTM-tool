@@ -33,6 +33,7 @@ const EventDetailPage = lazy(() => import("@/features/events/EventDetailPage"));
 const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const ApprovalsPage = lazy(() => import("@/features/events/ApprovalsPage"));
+const EventSpendPage = lazy(() => import("@/features/events/EventSpendPage"));
 const ApprovalRequestPage = lazy(() => import("@/features/events/ApprovalRequestPage"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
 const AccountRecordPage = lazy(
@@ -137,6 +138,7 @@ export default function App() {
                     <Route path="approvals" element={<ApprovalsPage />} />
                     <Route path="approvals/:id" element={<ApprovalRequestPage />} />
                     <Route path="events" element={<EventsPage />} />
+                    <Route path="events/spend" element={<EventSpendPage />} />
                     <Route path="events/:id" element={<EventDetailPage />} />
                     <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />
                     <Route path="pipeline" element={<PipelineRedirect />} />

@@ -11935,6 +11935,34 @@
         "title": "CatchUp",
         "type": "object"
       },
+      "CategorySpend": {
+        "properties": {
+          "amounts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
+          "category": {
+            "enum": [
+              "travel",
+              "booth",
+              "goodies",
+              "shipping",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "CategorySpend",
+        "type": "object"
+      },
       "ChannelLine": {
         "description": "A row opened by channel, or a channel opened by rep. Same columns as the row above, and the lines add up to it.",
         "properties": {
@@ -23595,6 +23623,43 @@
           "weekly_enabled"
         ],
         "title": "EventSettingsChange",
+        "type": "object"
+      },
+      "EventSpend": {
+        "description": "Per event, plus one totals row per currency. There is no 'paid' figure: payments are not read here.",
+        "properties": {
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/SpendEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SpendColumns"
+          },
+          "years": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "totals",
+          "currencies"
+        ],
+        "title": "EventSpend",
         "type": "object"
       },
       "EventStageCount": {
@@ -65123,6 +65188,162 @@
         "title": "SpeedRow",
         "type": "object"
       },
+      "SpendAmount": {
+        "description": "One line of money: a currency and its amount in cents. A column holds one line per currency that occurs in it.",
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount_cents"
+        ],
+        "title": "SpendAmount",
+        "type": "object"
+      },
+      "SpendColumns": {
+        "properties": {
+          "approved": {
+            "default": [],
+            "description": "Approval requests that were APPROVED. Only these count as approved spend.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "expected_cost": {
+            "default": [],
+            "description": "What the event is expected to cost (the event's own figure).",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Expected Cost",
+            "type": "array"
+          },
+          "logistics": {
+            "default": [],
+            "description": "Entered logistics costs by category (travel, booth, goodies, shipping, other).",
+            "items": {
+              "$ref": "#/components/schemas/CategorySpend"
+            },
+            "title": "Logistics",
+            "type": "array"
+          },
+          "pending": {
+            "default": [],
+            "description": "Requests still waiting for an answer (pending approval). Rejected and withdrawn requests are in neither column.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Pending",
+            "type": "array"
+          }
+        },
+        "title": "SpendColumns",
+        "type": "object"
+      },
+      "SpendEvent": {
+        "properties": {
+          "approved": {
+            "default": [],
+            "description": "Approval requests that were APPROVED. Only these count as approved spend.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "date_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date End"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "expected_cost": {
+            "default": [],
+            "description": "What the event is expected to cost (the event's own figure).",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Expected Cost",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "logistics": {
+            "default": [],
+            "description": "Entered logistics costs by category (travel, booth, goodies, shipping, other).",
+            "items": {
+              "$ref": "#/components/schemas/CategorySpend"
+            },
+            "title": "Logistics",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pending": {
+            "default": [],
+            "description": "Requests still waiting for an answer (pending approval). Rejected and withdrawn requests are in neither column.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "SpendEvent",
+        "type": "object"
+      },
       "SpendRow": {
         "properties": {
           "calls": {
@@ -86850,6 +87071,84 @@
         "summary": "Put Event Account Settings",
         "tags": [
           "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/spend": {
+      "get": {
+        "description": "Per event and per category, with one total per currency. No conversion; only approved requests count as approved spend; no payments.",
+        "operationId": "event_spend",
+        "parameters": [
+          {
+            "description": "Only events of this edition year.",
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only events of this edition year.",
+              "title": "Year"
+            }
+          },
+          {
+            "description": "Only events at this stage.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Proposed",
+                    "Qualified",
+                    "Quoted",
+                    "Approved",
+                    "Confirmed",
+                    "Done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only events at this stage.",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSpend"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Spend",
+        "tags": [
+          "events"
         ]
       }
     },

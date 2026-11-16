@@ -1,4 +1,4 @@
-import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck, Coins } from "lucide-react";
 
 import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
@@ -45,8 +45,8 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** What a Finance account sees: the Approvals page and nothing else. The server refuses every other route to it, so this is only the menu. */
-export const FINANCE_NAV: NavGroup[] = [{ items: [{ label: "Approvals", icon: BadgeCheck, to: "/approvals" }] }];
+/** What a Finance account sees: the Approvals and Event spend pages and nothing else. The server refuses every other route to it, so this is only the menu. */
+export const FINANCE_NAV: NavGroup[] = [{ items: [{ label: "Approvals", icon: BadgeCheck, to: "/approvals" }, { label: "Event spend", icon: Coins, to: "/events/spend" }] }];
 
 export const NAV: NavGroup[] = [
   {
@@ -80,6 +80,7 @@ export const NAV: NavGroup[] = [
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
+      { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
   {
@@ -163,6 +164,7 @@ export const MARKETING_NAV: NavGroup[] = [
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
       { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
+      { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
@@ -192,6 +194,8 @@ export function isActive(item: NavItem, pathname: string): boolean {
   const paths = [item.to, ...(item.also ?? [])];
   // Prospect records live under /account-sourcing/contacts, which mustn't light up Accounts.
   if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;
+  // Event spend is its own menu item; it mustn't also light up Events.
+  if (item.to === "/events" && (pathname === "/events/spend" || pathname.startsWith("/events/spend/"))) return false;
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 

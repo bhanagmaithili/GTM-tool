@@ -26,7 +26,7 @@ describe("shell navigation", () => {
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
     expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
-    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events", "Approvals"]);
+    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events", "Approvals", "Event spend"]);
   });
 
   it("gives partner reps the Tools group between Engage and Insights, while Sales keeps its own paths", () => {
@@ -106,7 +106,7 @@ describe("shell navigation", () => {
 describe("the Marketing menu", () => {
   it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
     const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing", "/marketing/inbound", "/events", "/approvals", "/training"]);
+    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing", "/marketing/inbound", "/events", "/approvals", "/events/spend", "/training"]);
     expect(isActive(items[0], "/marketing/tasks")).toBe(true);
     expect(isActive(items[1], "/marketing")).toBe(true);
     expect(isActive(items[1], "/marketing/inbound")).toBe(false);
@@ -152,8 +152,26 @@ describe("the Approvals menu item", () => {
     expect(items([])).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Review & send", "Sequences", "Marketing inbound", "Events", "Data room", "Pricing", "Analytics", "Sales plan", "Activity history", "Marketing dashboard"]);
   });
 
-  it("is the only item a Finance account's menu holds", () => {
-    expect(FINANCE_NAV.flatMap((group) => group.items.map((item) => item.to))).toEqual(["/approvals"]);
+  it("is, with Event spend, the only item a Finance account's menu holds", () => {
+    expect(FINANCE_NAV.flatMap((group) => group.items.map((item) => item.to))).toEqual(["/approvals", "/events/spend"]);
+  });
+
+  it("lights Event spend on its own page and not Events", () => {
+    const all = navFor(() => true).flatMap((group) => group.items);
+    const events = all.find((item) => item.label === "Events")!;
+    const spend = all.find((item) => item.label === "Event spend")!;
+    expect(isActive(spend, "/events/spend")).toBe(true);
+    expect(isActive(events, "/events/spend")).toBe(false);
+    expect(isActive(events, "/events/abc")).toBe(true);
+  });
+
+  it("offers Event spend to the same people as Approvals, right after it", () => {
+    for (const capability of ["view_event_finance", "manage_events", "manage_sourcing"]) {
+      const labels = items([capability]);
+      expect(labels.indexOf("Event spend")).toBe(labels.indexOf("Approvals") + 1);
+    }
+    expect(items([])).not.toContain("Event spend");
+    expect(items(["manage_events"], "partner")).not.toContain("Event spend");
   });
 });
 

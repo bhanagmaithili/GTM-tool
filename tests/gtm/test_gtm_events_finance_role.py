@@ -119,8 +119,9 @@ def test_the_allow_list_is_exactly_this_and_every_entry_is_a_real_route_served_b
         ("POST", "/api/v2/events/finance/approvals/{approval_id}/comment", "gtm.modules.events.finance_api.comment_from_the_approvals_page"),
         ("GET", "/api/v2/events/approvals/{approval_id}", "gtm.modules.events.approval_api.approval_request_detail"),
         ("POST", "/api/v2/events/approvals/{approval_id}/notes", "gtm.modules.events.approval_api.add_approval_note"),
+        ("GET", "/api/v2/events/spend", "gtm.modules.events.spend_api.event_spend"),
     ]
-    assert len(finance_access.ALLOW_FINANCE) == 7
+    assert len(finance_access.ALLOW_FINANCE) == 8
     real = {(m, r.path, f"{r.endpoint.__module__}.{r.endpoint.__qualname__}") for r in iter_route_contexts(app.routes) for m in r.methods or () if getattr(r, "endpoint", None)}
     assert {tuple(a) for a in finance_access.ALLOW_FINANCE} <= real
     # No other route is served by an allowed handler (the handler is the key, so a second URL for it would be allowed too).

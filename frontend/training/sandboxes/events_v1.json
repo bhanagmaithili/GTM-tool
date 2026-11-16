@@ -854,7 +854,189 @@
         "reusable": false,
         "allocated_to_upcoming": 20
       }
-    ]
+    ],
+    "/api/v2/events/spend": {
+      "events": [
+        {
+          "id": "12000000-0000-4000-8000-000000000301",
+          "name": "Example Summit",
+          "status": "Approved",
+          "edition_year": 2026,
+          "date_start": "2026-12-01",
+          "date_end": "2026-12-03",
+          "expected_cost": [
+            {
+              "currency": "USD",
+              "amount_cents": 3350000
+            }
+          ],
+          "logistics": [
+            {
+              "category": "travel",
+              "amounts": [
+                {
+                  "currency": "USD",
+                  "amount_cents": 41250
+                }
+              ]
+            },
+            {
+              "category": "booth",
+              "amounts": [
+                {
+                  "currency": "USD",
+                  "amount_cents": 112800
+                }
+              ]
+            },
+            {
+              "category": "goodies",
+              "amounts": []
+            },
+            {
+              "category": "shipping",
+              "amounts": [
+                {
+                  "currency": "USD",
+                  "amount_cents": 6000
+                }
+              ]
+            },
+            {
+              "category": "other",
+              "amounts": []
+            }
+          ],
+          "approved": [
+            {
+              "currency": "USD",
+              "amount_cents": 1000000
+            }
+          ],
+          "pending": [
+            {
+              "currency": "USD",
+              "amount_cents": 3350000
+            }
+          ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000302",
+          "name": "London Roundtable",
+          "status": "Proposed",
+          "edition_year": 2026,
+          "date_start": "2026-12-10",
+          "date_end": null,
+          "expected_cost": [
+            {
+              "currency": "GBP",
+              "amount_cents": 500000
+            }
+          ],
+          "logistics": [
+            {
+              "category": "travel",
+              "amounts": [
+                {
+                  "currency": "GBP",
+                  "amount_cents": 30000
+                }
+              ]
+            },
+            {
+              "category": "booth",
+              "amounts": []
+            },
+            {
+              "category": "goodies",
+              "amounts": []
+            },
+            {
+              "category": "shipping",
+              "amounts": []
+            },
+            {
+              "category": "other",
+              "amounts": []
+            }
+          ],
+          "approved": [],
+          "pending": []
+        }
+      ],
+      "totals": {
+        "expected_cost": [
+          {
+            "currency": "GBP",
+            "amount_cents": 500000
+          },
+          {
+            "currency": "USD",
+            "amount_cents": 3350000
+          }
+        ],
+        "logistics": [
+          {
+            "category": "travel",
+            "amounts": [
+              {
+                "currency": "GBP",
+                "amount_cents": 30000
+              },
+              {
+                "currency": "USD",
+                "amount_cents": 41250
+              }
+            ]
+          },
+          {
+            "category": "booth",
+            "amounts": [
+              {
+                "currency": "USD",
+                "amount_cents": 112800
+              }
+            ]
+          },
+          {
+            "category": "goodies",
+            "amounts": []
+          },
+          {
+            "category": "shipping",
+            "amounts": [
+              {
+                "currency": "USD",
+                "amount_cents": 6000
+              }
+            ]
+          },
+          {
+            "category": "other",
+            "amounts": []
+          }
+        ],
+        "approved": [
+          {
+            "currency": "USD",
+            "amount_cents": 1000000
+          }
+        ],
+        "pending": [
+          {
+            "currency": "USD",
+            "amount_cents": 3350000
+          }
+        ]
+      },
+      "currencies": [
+        "GBP",
+        "USD"
+      ],
+      "years": [
+        2026
+      ]
+    }
   },
   "writes": {
     "POST /api/v2/events/{event_id}/sequences/preview": {

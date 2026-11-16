@@ -1,4 +1,3 @@
-import { BadgeCheck } from "lucide-react";
 import { Suspense } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 
@@ -11,14 +10,14 @@ import { FINANCE_NAV } from "./nav";
 import { ViewAsChip } from "./ViewAs";
 
 /**
- * The frame a Finance account gets: its one menu item, Approvals, and the account menu. Every other address lands on /approvals; a single request (/approvals/:id, where an email's link opens) stays inside the frame.
+ * The frame a Finance account gets: its two menu items, Approvals and Event spend, and the account menu. Every other address lands on /approvals; a single request (/approvals/:id, where an email's link opens) stays inside the frame.
  * Hiding the rest is only tidiness: the server refuses Finance everything but the approval pages (gtm/platform/finance_access.py),
  * which is also why this frame makes none of the requests the full app's frame does (search, alerts, Zippy, counts).
  */
 export default function FinanceShell() {
   const { pathname } = useLocation();
   useTheme();
-  if (pathname !== "/approvals" && !/^\/approvals\/[^/]+\/?$/.test(pathname)) return <Navigate to="/approvals" replace />;
+  if (pathname !== "/approvals" && pathname !== "/events/spend" && !/^\/approvals\/[^/]+\/?$/.test(pathname)) return <Navigate to="/approvals" replace />;
   const items = FINANCE_NAV.flatMap((group) => group.items);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden md:flex-row" data-workspace="sales">
@@ -27,17 +26,21 @@ export default function FinanceShell() {
           <BeaconWordmark className="flex-1 px-1" />
         </div>
         <nav aria-label="Main" className="flex gap-px px-3 pb-3 md:flex-1 md:flex-col">
-          {items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              aria-current="page"
-              className={cn("flex h-7 w-full items-center gap-2 rounded-md bg-surface px-2 text-sm font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)]")}
-            >
-              <BadgeCheck className="size-4 shrink-0 text-accent" />
-              <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-            </NavLink>
-          ))}
+          {items.map((item) => {
+            // A single request (/approvals/:id) belongs to Approvals.
+            const here = item.to === "/approvals" ? pathname === "/approvals" || pathname.startsWith("/approvals/") : pathname === item.to;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                aria-current={here ? "page" : undefined}
+                className={cn("flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-surface hover:text-fg", here && "bg-surface font-semibold text-accent shadow-[0_1px_2px_rgb(0_40_25/0.12),inset_3px_0_0_var(--ui-accent)] hover:text-accent")}
+              >
+                <item.icon className={cn("size-4 shrink-0", here && "text-accent")} />
+                <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
         <div className="border-t border-line p-3">
           <AccountMenu />
