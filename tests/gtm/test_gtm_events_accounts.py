@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.alerts.engine import due_alerts
@@ -30,6 +30,12 @@ async def make_event(session, *, days: int = 10, name: str = "CCO Summit London"
 async def who(session, role: str = "admin", name: str = "Pat"):
     user = await make_user(session, role=role, name=name)
     return user, bearer(token_for(user, role))
+
+
+async def approve_all(session) -> None:
+    """An import now waits for review; these older tests are about the list itself, so they approve what they imported (the review rules have their own tests)."""
+    await session.execute(update(EventAccountRecord).values(review_state="approved"))
+    await session.commit()
 
 
 async def accounts_count(session) -> int:
@@ -78,6 +84,7 @@ async def test_commit_adds_the_rows_once_and_owners_default_from_the_account(api
     event = await make_event(db_session)
     before = await accounts_count(db_session)
     done = await api.post(f"/api/v2/events/{event}/accounts/import", json={"csv": SHEET, "filename": "past.csv"}, headers=token)
+    await approve_all(db_session)
     assert done.status_code == 201 and done.json()["added"] == 4 and done.json()["accounts_created"] == 0
     assert await accounts_count(db_session) == before  # no duplicates, no new accounts
     rows = (await db_session.scalars(select(EventAccountRecord).where(EventAccountRecord.event_id == event))).all()
@@ -126,6 +133,7 @@ async def test_groups_come_from_the_crm_and_an_open_deal_never_gets_a_second_dea
     deals_before = await deals_count(db_session)
     rows = [{"company": n, "domain": d} for n, d in (("Fresh Co", "fresh.co"), ("Worked Co", "worked.co"), ("Active Co", "active.co"), ("Client Co", "client.co"), ("Unknown", "unknown.dev"))]
     assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": rows}, headers=token)).status_code == 201
+    await approve_all(db_session)
     listed = (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()
     group = {i["name"]: i for i in listed["items"]}
     assert [group[n]["group"] for n in ("Fresh Co", "Worked Co", "Active Co", "Client Co", "Unknown")] == ["new_to_beacon", "already_prospected", "active_deal", "existing_customer", "new_to_beacon"]
@@ -143,6 +151,7 @@ async def test_a_list_of_companies_that_should_be_there_goes_in_its_own_group_an
     ae, sdr, acme, *_ = await scene(db_session)
     event = await make_event(db_session)
     await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "Acme Corp", "domain": "acme.com"}], "not_attending": True}, headers=token)
+    await approve_all(db_session)
     item = (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()["items"][0]
     assert item["group"] == "not_attending_but_should" and item["crm_group"] == "new_to_beacon" and item["attending"] is False
     other = await make_user(db_session, role="ae", name="Olga")
@@ -159,6 +168,7 @@ async def test_the_unowned_alert_fires_within_the_weeks_setting_and_stops_when_o
     await db_session.execute(text("UPDATE events SET beacon_people = ARRAY[CAST(:u AS uuid)]"), {"u": str(going)})
     for event in (soon, later):
         await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "Nobody Inc", "domain": "nobody.dev"}]}, headers=token)
+    await approve_all(db_session)
     assert (await api.put("/api/v2/alerts/rules/event_accounts_unowned", json={"enabled": True, "settings": {"notify": []}}, headers=token)).status_code == 200
 
     def mine(alerts):
@@ -181,6 +191,7 @@ async def test_a_sequence_from_the_event_page_needs_a_reviewed_one_and_tags_the_
     person = await make_prospect(db_session, acme, first_name="Pia", email="pia@acme.com", phone="+14155550101")
     event = await make_event(db_session)
     await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": [{"company": "Acme Corp", "domain": "acme.com"}]}, headers=token)
+    await approve_all(db_session)
     sequence = await live(api, token, [CALL])
     body = {"sequence_id": sequence, "group": "already_prospected"}
     refused = await api.post(f"/api/v2/events/{event}/sequences", json={**body, "group": "existing_customer"}, headers=token)
@@ -285,6 +296,7 @@ async def test_the_do_not_contact_list_is_applied_first_and_reported_in_the_prev
     assert outcomes[3] == "match" and outcomes[5] == "none"  # an email names a person, so it leaves no company out
     assert preview["excluded_do_not_contact"] == 3 and preview["do_not_contact_emails_not_applied"] == 1 and preview["will_add"] == 2
     done = await api.post(f"/api/v2/events/{event}/accounts/import", json=body, headers=token)
+    await approve_all(db_session)
     assert done.json()["added"] == 2
     names = {i["name"] for i in (await api.get(f"/api/v2/events/{event}/accounts", headers=token)).json()["items"]}
     assert names == {"Globex", "New Co"}
@@ -301,6 +313,7 @@ async def test_reps_view_nominate_and_enrol_their_own_accounts_but_marketing_run
     event = await make_event(db_session)
     rows = [{"company": "Acme Corp", "domain": "acme.com"}, {"company": "Globex", "domain": "globex.io"}]
     assert (await api.post(f"/api/v2/events/{event}/accounts/import", json={"rows": rows}, headers=mkt)).status_code == 201
+    await approve_all(db_session)
     base = f"/api/v2/events/{event}"
     listed = (await api.get(f"{base}/accounts", headers=ada_token)).json()
     assert listed["can_edit"] is False and listed["total"] == 2

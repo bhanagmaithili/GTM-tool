@@ -1,0 +1,78 @@
+{
+  "id": "events-accounts-review",
+  "title": "Imported event accounts wait for review",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-accounts-review"
+  ],
+  "release": "v5.38-evreview",
+  "version": "v5.38-evreview",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "Accounts you import onto an event now wait in a To review tab. They are not in the event's list, the booth schedule or a sequence start until an approver adds them or ignores them with a reason. Nothing is sent.",
+  "learned": [
+    "Where imported accounts wait for review",
+    "Reading the reasons for a company before it joins the event",
+    "Who can approve or ignore, and that every decision is kept"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-accounts",
+      "text": "Open the Accounts tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-review-tab",
+      "text": "Imported companies wait in To review. The number is how many wait for an approver. They are not in the event's list, its counts, the booth schedule or a sequence start yet.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "event-review-group-already_prospected",
+      "text": "The waiting companies are grouped by what the CRM already knows about them, with a count per group.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "event-review-row-12000000-0000-4000-8000-000000000712",
+      "text": "Open a company to see why it is in its group, and what flags it.",
+      "action": "click"
+    },
+    {
+      "id": "s5",
+      "target": "event-review-rule",
+      "text": "This is the real rule behind its group, from the same checks that group the list: for a customer the Closed Won deal, for an open deal its stage, owner and last update.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "event-review-flags",
+      "text": "Flags show what the usual checks would stop: a do-not-disturb or set-aside account, an account on hold, a Partnerships-only account, no owner, and people who must not be contacted.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "event-review-activity",
+      "text": "Recent calls, emails, meetings and notes on the account are here, with a link to open it.",
+      "action": "next"
+    },
+    {
+      "id": "s8",
+      "target": "event-review-actions",
+      "text": "Only an approver adds the company to the event, or ignores it with a comment that says why. Marketing, Sales reps and the marketing head read the queue but see Waiting for review by an approver. Every decision is kept with who and when. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

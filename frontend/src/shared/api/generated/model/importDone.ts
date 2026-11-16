@@ -10,5 +10,7 @@ export interface ImportDone {
   added: number;
   already_there: number;
   import_id: string;
+  /** How many of the added accounts wait for an approver before they join the event's list. */
+  sent_to_review?: number;
   unmatched: number;
 }

@@ -5,11 +5,12 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events import accounts_match as match
+from gtm.modules.events import accounts_review_state as review
 from gtm.modules.events import accounts_vocab as v
 from gtm.modules.events.accounts_models import EventAccountRecord
 from gtm.modules.events.accounts_schemas import AccountList, AccountsSettings, EventAccount, OwnerChange
@@ -47,21 +48,42 @@ async def event_of(session: AsyncSession, event_id: uuid.UUID) -> EventRecord:
     return event
 
 
-async def rows_of(session: AsyncSession, event_id: uuid.UUID) -> list[_a]:
-    return list((await session.scalars(select(_a).where(_a.event_id == event_id, workspace.mine(_a.workspace, session)).order_by(_a.created_at, _a.id))).all())
+APPROVED = ("approved",)
+EVERY_STATE = ("pending", "approved", "ignored")
+
+
+async def rows_of(session: AsyncSession, event_id: uuid.UUID, states: tuple[str, ...] = APPROVED) -> list[_a]:
+    """An event's rows. By default only the APPROVED ones: pending and ignored rows are not the event's list (they wait in the review queue)."""
+    return list((await session.scalars(select(_a).where(_a.event_id == event_id, _a.review_state.in_(states), workspace.mine(_a.workspace, session)).order_by(_a.created_at, _a.id))).all())
 
 
 def _person(names: dict[uuid.UUID, str], user_id: uuid.UUID | None) -> PersonRef | None:
     return PersonRef(id=user_id, name=names.get(user_id, "Someone")) if user_id else None
 
 
+async def review_counts(session: AsyncSession, event_id: uuid.UUID) -> dict[str, int]:
+    """How many rows wait for review, are ignored and are approved (the list)."""
+    found = dict((await session.execute(select(_a.review_state, func.count()).where(_a.event_id == event_id, workspace.mine(_a.workspace, session)).group_by(_a.review_state))).tuples().all())
+    return {s: int(found.get(s, 0)) for s in EVERY_STATE}
+
+
 async def list_accounts(session: AsyncSession, event_id: uuid.UUID, *, can_edit: bool, group: str | None = None, viewer_id: uuid.UUID | None = None) -> AccountList:
     await event_of(session, event_id)
-    rows = await rows_of(session, event_id)
+    items = await items_of(session, await rows_of(session, event_id), viewer_id)
+    by_group: dict[str, int] = {g: 0 for g in v.GROUPS}
+    for item in items:
+        by_group[item.group] += 1
+    shown = [i for i in items if group is None or i.group == group]
+    counts = await review_counts(session, event_id)
+    return AccountList(event_id=event_id, can_edit=can_edit, total=len(items), unowned=sum(1 for i in items if i.unowned), by_group=by_group, items=shown, pending_review=counts["pending"], ignored=counts["ignored"])
+
+
+async def items_of(session: AsyncSession, rows: list[_a], viewer_id: uuid.UUID | None = None) -> list[EventAccount]:
+    """The rows as the list shows them, each with its group worked out from the CRM now."""
     ids = [r.account_id for r in rows] + [r.suggested_account_id for r in rows]
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_({i for i in ids if i})))).all()} if any(ids) else {}
     states = await match.states_of(session, [r.account_id for r in rows])
-    names = await match.user_names(session, {u for r in rows for u in (r.owner_ae_id, r.owner_sdr_id)} | {a.assigned_to_id for a in accounts.values()} | {a.sdr_id for a in accounts.values()} | {s.deal_owner_id for s in states.values()})
+    names = await match.user_names(session, {u for r in rows for u in (r.owner_ae_id, r.owner_sdr_id)} | {a.assigned_to_id for a in accounts.values()} | {a.sdr_id for a in accounts.values()} | {s.deal_owner_id for s in states.values()} | {r.reviewed_by_id for r in rows})
     items: list[EventAccount] = []
     for r in rows:
         account = accounts.get(r.account_id) if r.account_id else None
@@ -75,16 +97,13 @@ async def list_accounts(session: AsyncSession, event_id: uuid.UUID, *, can_edit:
             suggested_id=suggested.id if suggested else None, suggested_name=suggested.name if suggested else None, group=v.NOT_ATTENDING if not r.attending else crm_group, crm_group=crm_group, attending=r.attending, role=r.role,  # type: ignore[arg-type]
             source=r.source, ae=_person(names, ae_id), sdr=_person(names, sdr_id), owner_set_here=bool(account) and (r.owner_ae_id, r.owner_sdr_id) != (account.assigned_to_id, account.sdr_id) and bool(r.owner_ae_id or r.owner_sdr_id),
             unowned=ae_id is None and sdr_id is None, mine=viewer_id is not None and viewer_id in (ae_id, sdr_id), status=state.status if state else None, rank_score=r.rank_score, rank_reason=r.rank_reason, offer_ticket=r.offer_ticket, deal_id=state.deal_id if state else None, deal_stage=state.deal_stage if state else None, deal_owner=_person(names, state.deal_owner_id) if state else None,
+            review_state=r.review_state, review_comment=r.review_comment, reviewed_by=_person(names, r.reviewed_by_id), reviewed_at=r.reviewed_at,  # type: ignore[arg-type]
         )  # fmt: skip
         items.append(item)
-    by_group: dict[str, int] = {g: 0 for g in v.GROUPS}
-    for item in items:
-        by_group[item.group] += 1
-    shown = [i for i in items if group is None or i.group == group]
-    return AccountList(event_id=event_id, can_edit=can_edit, total=len(items), unowned=sum(1 for i in items if i.unowned), by_group=by_group, items=shown)
+    return items
 
 
-async def _row(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID) -> _a:
+async def row_of(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID) -> _a:
     row = await session.get(_a, row_id)
     if row is None or row.event_id != event_id:
         raise NotFound("That company isn't on this event's list.")
@@ -98,7 +117,7 @@ async def _check_user(session: AsyncSession, user_id: uuid.UUID | None) -> None:
 
 async def set_owners(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID, body: OwnerChange) -> None:
     """Choose who owns a company for this event. It changes the event's list only, never the account's own AE or SDR."""
-    row = await _row(session, event_id, row_id)
+    row = await row_of(session, event_id, row_id)
     if body.set_ae:
         await _check_user(session, body.ae_id)
         row.owner_ae_id = body.ae_id
@@ -111,7 +130,7 @@ async def set_owners(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UU
 
 async def link_account(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.UUID, account_id: uuid.UUID) -> None:
     """A person decides a raw row is this account. Its owners default from the account unless someone already chose them."""
-    row = await _row(session, event_id, row_id)
+    row = await row_of(session, event_id, row_id)
     account = await session.get(AccountRecord, account_id)
     if account is None or account.deleted_at is not None:
         raise NotFound("That account doesn't exist.")
@@ -125,14 +144,16 @@ async def link_account(session: AsyncSession, event_id: uuid.UUID, row_id: uuid.
     await session.commit()
 
 
-async def add_from_sweep(session: AsyncSession, event_id: uuid.UUID, actor_id: uuid.UUID, now: datetime | None = None) -> int:
-    """Put the companies the participation sweep found (confirmed, not rejected) on the list. They are already tied to accounts, so each is matched."""
+async def add_from_sweep(session: AsyncSession, event_id: uuid.UUID, actor_id: uuid.UUID, now: datetime | None = None, *, approved: bool = False) -> int:
+    """Put the companies the participation sweep found (confirmed, not rejected) on the list. They are already tied to accounts, so each is matched.
+
+    Added by someone who may approve event accounts (``approved``) they join the list at once; added by anyone else they wait for review."""
     at = now or utc_now_naive()
     event = await event_of(session, event_id)
     found = (await session.execute(
         select(EventParticipationRecord.company_id, EventParticipationRecord.role).where(EventParticipationRecord.event_id == event.id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False)).order_by(EventParticipationRecord.captured_at)
     )).all()  # fmt: skip
-    have = {r.account_id for r in await rows_of(session, event_id) if r.account_id}
+    have = {r.account_id for r in await rows_of(session, event_id, EVERY_STATE) if r.account_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_({c for c, _ in found})))).all()} if found else {}
     added = 0
     for company_id, role in found:
@@ -140,8 +161,10 @@ async def add_from_sweep(session: AsyncSession, event_id: uuid.UUID, actor_id: u
         if account is None or company_id in have:
             continue
         have.add(company_id)
-        session.add(_a(id=uuid.uuid4(), event_id=event_id, workspace=workspace.current(session), account_id=company_id, raw_name=account.name, raw_domain=account.domain, match_kind="domain", source="sweep", attending=True, role=role,
-                       owner_ae_id=account.assigned_to_id, owner_sdr_id=account.sdr_id, created_by_id=actor_id, created_at=at, updated_at=at))  # fmt: skip
+        row = _a(id=uuid.uuid4(), event_id=event_id, workspace=workspace.current(session), account_id=company_id, raw_name=account.name, raw_domain=account.domain, match_kind="domain", source="sweep", attending=True, role=role,
+                 owner_ae_id=account.assigned_to_id, owner_sdr_id=account.sdr_id, created_by_id=actor_id, created_at=at, updated_at=at)  # fmt: skip
+        session.add(row)
+        review.start(session, row, approved=approved, by=actor_id, at=at, comment="Added from the participation sweep")
         added += 1
     await session.commit()
     return added

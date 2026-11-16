@@ -64,6 +64,7 @@ class ImportPreview(BaseModel):
     by_group: dict[str, int]
     lines: list[ImportLine]
     accounts_created: int = Field(0, description="Always 0: an import never creates an account.")
+    will_go_to_review: int = Field(0, description="How many of the rows that would be added wait for an approver; an import adds nothing to the list directly.")
 
 
 class ImportDone(BaseModel):
@@ -72,6 +73,7 @@ class ImportDone(BaseModel):
     already_there: int
     unmatched: int
     accounts_created: int = 0
+    sent_to_review: int = Field(0, description="How many of the added accounts wait for an approver before they join the event's list.")
 
 
 class EventAccount(BaseModel):
@@ -100,6 +102,10 @@ class EventAccount(BaseModel):
     rank_score: int | None = None
     rank_reason: str | None = None
     offer_ticket: bool = False
+    review_state: Literal["pending", "approved", "ignored"] = "approved"
+    review_comment: str | None = None
+    reviewed_by: PersonRef | None = None
+    reviewed_at: UtcDatetime | None = None
 
 
 class AccountList(BaseModel):
@@ -109,6 +115,8 @@ class AccountList(BaseModel):
     unowned: int
     by_group: dict[str, int]
     items: list[EventAccount]
+    pending_review: int = Field(0, description="Rows waiting for an approver. They are not in the list or its counts.")
+    ignored: int = Field(0, description="Rows an approver ignored, with a reason. They are not in the list or its counts.")
 
 
 class OwnerChange(BaseModel):

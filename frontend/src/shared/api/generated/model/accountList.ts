@@ -11,7 +11,11 @@ export interface AccountList {
   by_group: AccountListByGroup;
   can_edit: boolean;
   event_id: string;
+  /** Rows an approver ignored, with a reason. They are not in the list or its counts. */
+  ignored?: number;
   items: EventAccount[];
+  /** Rows waiting for an approver. They are not in the list or its counts. */
+  pending_review?: number;
   total: number;
   unowned: number;
 }

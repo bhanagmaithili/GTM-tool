@@ -50,7 +50,7 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
       open={open}
       onOpenChange={(next) => !next && reset()}
       title="Import accounts"
-      description="A company and a domain per line, from a spreadsheet or past attendees and sponsors. Nothing is saved until you add them."
+      description="A company and a domain per line, from a spreadsheet or past attendees and sponsors. Nothing is saved until you send them, and they join the event's list only when an approver adds them."
       footer={
         <>
           <Button variant="ghost" onClick={reset}>
@@ -68,12 +68,12 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
                 run(async () => {
                   const done = await commitEventAccountImport(eventId, body());
                   await queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
-                  toast.success(`${done.added} added, ${done.already_there} already on the list`);
+                  toast.success(`${done.sent_to_review ?? done.added} accounts sent to review, ${done.already_there} already on the list`);
                   reset();
                 })
               }
             >
-              Add {preview.will_add}
+              Send {preview.will_go_to_review ?? preview.will_add} to review
             </Button>
           ) : null}
         </>
@@ -95,7 +95,7 @@ export function ImportAccountsDialog({ eventId, open, onClose }: { eventId: stri
         {preview ? (
           <div className="flex flex-col gap-2" data-tour="event-import-result">
             <p className="text-sm text-fg">
-              {preview.matched} matched to an existing account, {preview.unmatched} not in the CRM yet ({preview.suggested} with a suggestion), {preview.already_on_event} already on this list, {preview.repeats} repeated, {preview.empty} empty, {preview.excluded_do_not_contact} left out by the do-not-contact list. {preview.unowned} would have no owner. No account is created.
+              {preview.matched} matched to an existing account, {preview.unmatched} not in the CRM yet ({preview.suggested} with a suggestion), {preview.already_on_event} already on this list, {preview.repeats} repeated, {preview.empty} empty, {preview.excluded_do_not_contact} left out by the do-not-contact list. {preview.unowned} would have no owner. No account is created. {preview.will_go_to_review ?? preview.will_add} would be sent to review: none joins the event's list until an approver adds it.
             </p>
             <div className="flex flex-wrap gap-1">
               {GROUPS.filter((group) => preview.by_group[group]).map((group) => (

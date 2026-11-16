@@ -47,6 +47,7 @@ class EventAccountRecord(Base):
     __table_args__ = (
         Index("uq_event_accounts_account", "event_id", "account_id", "workspace", unique=True, postgresql_where=text("account_id IS NOT NULL")),
         Index("ix_event_accounts_event", "event_id"),
+        Index("ix_event_accounts_review", "event_id", "review_state"),
     )  # fmt: skip
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -72,6 +73,27 @@ class EventAccountRecord(Base):
     created_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Review: imported rows wait as 'pending' until an approver adds ('approved') or ignores them. Every reader of the list reads approved rows only.
+    review_state: Mapped[str] = mapped_column(String(12), server_default="approved")
+    review_comment: Mapped[str | None] = mapped_column(Text)
+    reviewed_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class EventAccountReviewRecord(Base):
+    """Every review decision on a row (pending, approved, ignored, re-opened). Appended, never edited."""
+
+    __tablename__ = "event_account_reviews"
+    __table_args__ = (Index("ix_event_account_reviews_row", "row_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    row_id: Mapped[uuid.UUID] = _fk("event_accounts", ondelete="CASCADE", null=False)
+    event_id: Mapped[uuid.UUID] = _fk("events", ondelete="CASCADE", null=False)
+    workspace: Mapped[str] = mapped_column(String(16), server_default="sales")
+    state: Mapped[str] = mapped_column(String(12))
+    comment: Mapped[str | None] = mapped_column(Text)
+    by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class EventSequenceRecord(Base):
