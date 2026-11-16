@@ -1,0 +1,48 @@
+{
+  "id": "events-leads-layout",
+  "title": "The Leads tab on a phone",
+  "personas": [
+    "ae",
+    "sdr",
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-leads-layout"
+  ],
+  "release": "v5.45-evleads2",
+  "version": "v5.45-evleads2",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The Leads tab on an event now fits a phone. Each lead is a card, ratings are badges with words, and dates read plainly. It is still read-only.",
+  "learned": [
+    "Reading a lead's card on a phone",
+    "Telling hot, warm and cold apart by the badge word"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-tab-leads",
+      "text": "Open the Leads tab on an event.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "event-leads-ratings",
+      "text": "The counts at the top show how many leads are hot, warm and cold. Each rating is a coloured badge that also says the word.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-leads-list",
+      "text": "On a phone each lead is a card with the person, company, rating, status, next step and when it was captured. On a wide screen it is a table. It is read-only; change a rating or next step in the debrief.",
+      "action": "next"
+    }
+  ]
+}
