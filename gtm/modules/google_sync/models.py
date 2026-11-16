@@ -24,6 +24,9 @@ class GoogleSyncSettings(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     gsc_site: Mapped[str] = mapped_column(String(200), default=DEFAULT_SITE, server_default=DEFAULT_SITE)
     ga4_property: Mapped[str] = mapped_column(String(40), default=DEFAULT_PROPERTY, server_default=DEFAULT_PROPERTY)
+    calculator_event: Mapped[str | None] = mapped_column(
+        String(100)
+    )  # the GA4 event name for a finished ROI calculator (A9-3)
     service_account_key: Mapped[str | None] = mapped_column(Text)  # sealed; never returned by any endpoint
     service_account_email: Mapped[str | None] = mapped_column(String(300))
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

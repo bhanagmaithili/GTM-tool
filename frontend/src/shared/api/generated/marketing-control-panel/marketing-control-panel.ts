@@ -51,6 +51,7 @@ import type {
   GoogleSyncBackfillResult,
   GoogleSyncDryRunBody,
   GoogleSyncKeyBody,
+  GoogleSyncSettingsBody,
   GoogleSyncStatus,
   GoogleSyncSwitchBody,
   GoogleSyncTestResult,
@@ -1572,6 +1573,78 @@ export const useGoogleSyncSaveKey = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getGoogleSyncSaveKeyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The GA4 event name that counts a finished ROI calculator. Empty clears it.
+ * @summary Google Sync Settings
+ */
+export const getGoogleSyncSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/google-sync/settings`
+}
+
+export const googleSyncSettings = async (googleSyncSettingsBody: GoogleSyncSettingsBody, options?: RequestInit): Promise<GoogleSyncStatus> => {
+  
+  return apiFetch<GoogleSyncStatus>(getGoogleSyncSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      googleSyncSettingsBody,)
+  }
+);}
+
+
+
+
+export const getGoogleSyncSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncSettings>>, TError,{data: GoogleSyncSettingsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof googleSyncSettings>>, TError,{data: GoogleSyncSettingsBody}, TContext> => {
+
+const mutationKey = ['googleSyncSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleSyncSettings>>, {data: GoogleSyncSettingsBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  googleSyncSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GoogleSyncSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof googleSyncSettings>>>
+    export type GoogleSyncSettingsMutationBody = GoogleSyncSettingsBody
+    export type GoogleSyncSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Google Sync Settings
+ */
+export const useGoogleSyncSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof googleSyncSettings>>, TError,{data: GoogleSyncSettingsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof googleSyncSettings>>,
+        TError,
+        {data: GoogleSyncSettingsBody},
+        TContext
+      > => {
+
+      const mutationOptions = getGoogleSyncSettingsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

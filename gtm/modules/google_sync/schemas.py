@@ -47,6 +47,9 @@ class GoogleSyncStatus(BaseModel):
     service_account_email: str | None = Field(
         None, description="Add this address as a user of the Search Console property and the GA4 property."
     )
+    calculator_event: str | None = Field(
+        None, description="The GA4 event name that counts a finished ROI calculator. Empty: not counted."
+    )
     can_save_key: bool = Field(description="False when the CRM has no encryption key, so a key cannot be saved safely.")
     last_synced_at: datetime | None = None
     last_week_start: date | None = None
@@ -90,3 +93,9 @@ class GoogleSyncBackfillResult(BaseModel):
     previews: list[GoogleSyncWeek] = Field(description="Dry run only: what each of the next weeks would write.")
     done: list[date] = Field(description="Real run only: the weeks that were synced.")
     failed: str | None = Field(None, description="Real run only: why it stopped. A task was left for a person.")
+
+
+class GoogleSyncSettingsBody(BaseModel):
+    calculator_event: str | None = Field(
+        None, max_length=100, description="The GA4 event name for a finished ROI calculator. Empty clears it."
+    )
