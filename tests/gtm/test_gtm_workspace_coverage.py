@@ -38,6 +38,7 @@ CORE_READS = {
 # Core reads of a scoped table across both workspaces, on purpose, and why.
 BOTH_READS = {
     "gtm/modules/ownershiphealth/query.py": "the daily ownership check reads every open deal, Sales and Partnerships, each against its own side's account owners",
+    "gtm/modules/sequences/deal_people.py": "outreach suppression is global (46.4): a deal on hold in either workspace pauses outreach to its account's people in both",
     "gtm/modules/sequences/rules.py": "outreach suppression is global (46.4): a deal in either workspace stops or holds a campaign to its people",
 }
 
