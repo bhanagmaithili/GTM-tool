@@ -2,6 +2,7 @@
 anyone is contacted, approval logs an ask for the cool-down and counts the use, and 'call given' is marked from a synced meeting. Nothing is sent."""
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 
 from sqlalchemy import text
@@ -178,3 +179,60 @@ async def test_the_agent_answer_is_checked_against_the_pool_and_a_failure_falls_
     kept = await reference.keep_valid(db_session, found)
     assert [(k["pool_id"], k["why"]) for k in kept] == [(entry["id"], "Best fit")]  # an id that isn't a usable pool entry is dropped
     assert reference_slot.candidates_in("not json") == []
+
+
+async def test_a_newer_withdrawal_beats_an_older_grant_and_the_customer_is_no_longer_usable(api, db_session):
+    _, marketing = await _marketer(db_session)
+    owner = await make_user(db_session, role="ae")
+    customer = await _customer(db_session, "Withdrawn Co", owner)
+    await _grant(api, marketing, customer)
+    await _in_pool(api, marketing, customer)
+    assert (await api.get(f"{BASE}/tally", headers=marketing)).json()["usable"] == 1
+    later = utc_now_naive() + timedelta(minutes=5)
+    await db_session.execute(text(
+        "INSERT INTO client_permissions (id, account_id, kind, status, created_at, updated_at) VALUES (gen_random_uuid(), :a, 'reference', 'withdrawn', :t, :t)"), {"a": customer, "t": later})
+    await db_session.commit()
+    assert (await api.get(f"{BASE}/tally", headers=marketing)).json()["usable"] == 0
+    perms = await reference.reference_permissions(db_session, {customer})
+    assert perms[customer].status == "withdrawn" and reference.why_not(await reference.get_entry(db_session, (await api.get(f"{BASE}/pool", headers=marketing)).json()[0]["id"]), perms[customer])
+
+
+async def test_a_partner_meeting_and_the_ae_s_own_meeting_at_the_reference_customer_are_not_the_reference_call(api, db_session):
+    _, marketing = await _marketer(db_session)
+    owner = await make_user(db_session, role="ae")
+    owner_headers = bearer(token_for(owner, "ae"))
+    customer = await _customer(db_session, "Encore Co", owner)
+    await _grant(api, marketing, customer)
+    entry = await _in_pool(api, marketing, customer)
+    request = (await api.post(f"{BASE}/requests", headers=marketing, json={"need": "Any reference"})).json()  # no prospect account given
+    await api.post(f"{BASE}/requests/{request['id']}/choose", headers=marketing, json={"pool_id": entry["id"]})
+    await api.post(f"{BASE}/requests/{request['id']}/approve", headers=owner_headers)
+    await db_session.execute(text("UPDATE advocacy_reference_requests SET decided_at = :d WHERE id = :i"), {"d": utc_now_naive() - timedelta(hours=1), "i": request["id"]})
+    attendees = text("UPDATE meetings SET attendees = CAST(:a AS jsonb) WHERE id = :m")
+    qbr = await _meeting(db_session, customer, None, at=utc_now_naive() - timedelta(minutes=30), title="QBR at the reference customer")
+    partner = await _meeting(db_session, await make_account(db_session, name="Partner Co"), None, at=utc_now_naive() - timedelta(minutes=20), title="Partner call")
+    for meeting in (qbr, partner):
+        await db_session.execute(attendees, {"a": '[{"email": "jo@encore.example"}]', "m": meeting})
+    await db_session.execute(text("UPDATE meetings SET workspace = 'partner' WHERE id = :m"), {"m": partner})
+    await db_session.commit()
+    assert await reference.mark_calls_given(db_session, utc_now_naive() + timedelta(minutes=5)) == 0
+
+
+async def test_a_run_that_never_starts_gives_the_request_the_plain_ranking_at_once(api, db_session):
+    from gtm.modules.advocacy import reference_slot
+    from gtm.modules.advocacy.reference_models import ReferenceRequestRecord as Request
+    from gtm.modules.sourcing import run_failures
+    from gtm.modules.sourcing.models import StudioRunRecord
+
+    _, marketing = await _marketer(db_session)
+    owner = await make_user(db_session, role="ae")
+    customer = await _customer(db_session, "Encore Co", owner)
+    await _grant(api, marketing, customer)
+    await _in_pool(api, marketing, customer)
+    request = (await api.post(f"{BASE}/requests", headers=marketing, json={"need": "Any"})).json()
+    row = await db_session.get(Request, request["id"])
+    row.status = "asking_agent"
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=reference_slot.SLOT, workflow_id="wf", status="failed", section="sales", is_test=False, queued_at=utc_now_naive(), counts={}, skipped=[],
+                          request={"run_type": "reference_pool", "reference_request_id": str(row.id)}, error="Studio is down")
+    await run_failures.after_failure(db_session, run, utc_now_naive())
+    assert row.status == "proposed" and row.candidates and "couldn't be reached" in row.agent_message

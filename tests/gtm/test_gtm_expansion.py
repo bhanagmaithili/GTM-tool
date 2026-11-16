@@ -257,3 +257,32 @@ async def test_the_roster_load_says_what_it_would_do_and_writes_nothing_until_ap
     assert [(k, s) for k, s in got] == [("go_live", "roster"), ("renewal", "roster")]
     assert (await db_session.execute(text("SELECT count(*) FROM expansion_plays"))).scalar() == 0  # a roster load raises no card by itself
     assert [r.result for r in await roster.load(db_session, rows[:1], apply=True)] == ["exists"]  # and loading twice adds nothing
+
+
+async def test_a_second_accept_while_an_expansion_deal_is_open_is_refused_and_a_won_expansion_deal_raises_no_new_card(api, db_session):
+    import pytest
+    from sqlalchemy import select
+
+    from gtm.modules.deals.models import DealRecord
+    from gtm.modules.expansion import handoff, service
+    from gtm.modules.expansion.models import ExpansionMilestoneRecord as Milestone
+    from gtm.modules.expansion.models import ExpansionPlayRecord as Play
+    from gtm.platform.errors import Conflict
+
+    ae = await make_user(db_session, role="ae")
+    account = await _customer(db_session, "Twice Co", ae)
+    expansion = DealRecord(id=uuid.uuid4(), company_id=account, name="Twice Co - Expansion", pipeline_type="deal", workspace="sales", stage="discovery", assigned_to_id=ae, tags=["expansion"])
+    db_session.add(expansion)
+    await db_session.flush()
+    milestone = Milestone(id=uuid.uuid4(), account_id=account, kind="go_live", title="Twice Co went live", happened_on=date.today(), source="manual")
+    db_session.add(milestone)
+    await db_session.flush()
+    play = Play(id=uuid.uuid4(), account_id=account, milestone_id=milestone.id, title="second", status="accepted")
+    db_session.add(play)
+    await db_session.flush()
+    with pytest.raises(Conflict, match="open expansion deal"):
+        await handoff.open_expansion(db_session, play, type("A", (), {"user_id": ae, "name": "Ann"})())
+    expansion.stage = "closed_won"  # the rep wins it
+    await db_session.flush()
+    await service.sync(db_session, None)
+    assert expansion.id not in {m.deal_id for m in (await db_session.scalars(select(Milestone))).all()}  # a won expansion deal is not a new go-live

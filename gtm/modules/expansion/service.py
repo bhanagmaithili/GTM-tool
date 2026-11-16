@@ -28,7 +28,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-_deals = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"), column("stage_entered_at"))
+_deals = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"), column("stage_entered_at"), column("tags"))
 FIELDS = ("title", "happened_on", "due_on", "notes")
 LABELS = {"title": "title", "happened_on": "happened on", "due_on": "due on", "notes": "notes"}
 
@@ -180,8 +180,9 @@ async def sync(session: AsyncSession, actor: Actor | None) -> tuple[int, int, in
     Idempotent (one milestone per deal), and it writes only Marketing's own tables and tasks: the deal and the account are never changed.
     """
     async def deals():
-        rows = (await session.execute(select(_deals.c.id, _deals.c.company_id, _deals.c.stage_entered_at).where(_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None), _deals.c.company_id.is_not(None)).limit(2000))).all()
-        return rows
+        rows = (await session.execute(select(_deals.c.id, _deals.c.company_id, _deals.c.stage_entered_at, _deals.c.tags).where(_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None), _deals.c.company_id.is_not(None)).limit(2000))).all()
+        # A won EXPANSION deal is the play's own outcome, not a new go-live: leaving it out stops accept -> won -> new card -> accept.
+        return [r for r in rows if "expansion" not in (r.tags if isinstance(r.tags, list) else [])]
 
     won = await _as_sales(session, deals)
     have = set(await session.scalars(select(Milestone.deal_id).where(Milestone.deal_id.in_({r.id for r in won})))) if won else set()
