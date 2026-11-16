@@ -160,3 +160,63 @@ async def test_a_sales_owners_reply_task_goes_to_marketing_and_a_sales_rep_canno
     done = await api.post(f"{URL}/{queue[0]['reply_signal_id']}/acted", headers=mine)
     assert done.status_code == 200 and done.json()["changed"] is True
     assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"] == []
+
+
+async def test_reply_task_owner_chain_account_owner_then_channel_owner_then_the_setting_then_uploader(api, db_session):
+    from sqlalchemy import text
+
+    from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
+    from gtm.modules.tasks.repo import tasks
+    from tests.gtm.factories import make_account, make_prospect
+
+    async def marketer(name):
+        uid = await make_user(db_session, role="marketing", name=name)
+        await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": uid})
+        return uid
+
+    uploader = await marketer("Uma Uploader")
+    rep = await make_user(db_session, role="rep")
+    boss = await marketer("Mia Owner")
+    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=admin)
+    mine = bearer(token_for(uploader, "marketing"))
+    n = 0
+
+    async def reply(owner):
+        nonlocal n
+        n += 1
+        account = await make_account(db_session, name=f"Co{n}", domain=f"co{n}.com", assigned_to_id=owner)
+        await make_prospect(db_session, account, email=f"pat@co{n}.com")
+        await db_session.commit()
+        sent = (await api.post(f"{URL}/upload", files={"file": ("r.csv", f"email,reply,date\npat@co{n}.com,Hi,2026-11-14\n", "text/csv")}, headers=mine)).json()
+        db_session.expire_all()
+        who = (await db_session.execute(select(tasks.c.assigned_to_id).where(tasks.c.entity_id == account))).scalar_one()
+        return who, sent
+
+    # 1. The account's owner, when they work in Marketing.
+    assert (await reply(boss))[0] == boss
+    # 4. A Sales owner, no channel, setting empty (the default): the uploader, and the result says why.
+    who, sent = await reply(rep)
+    assert who == uploader and sent["owner_notes"] and "content reply owner" in sent["owner_notes"][0]
+    # 3. The setting. Only an active Marketing user can be chosen, and an empty value clears it.
+    chosen = await marketer("Chosen One")
+    outsider = await make_user(db_session, role="rep")
+    await db_session.commit()
+    assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": str(outsider)}, headers=admin)).status_code == 422
+    saved = await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": str(chosen)}, headers=admin)
+    assert saved.json()["settings"]["content_reply_owner_id"] == str(chosen)
+    assert (await reply(rep))[0] == chosen
+    # 2. The newsletter channel's owner beats the setting.
+    channel_owner = await marketer("Chan Owner")
+    motion = MotionRecord(key="be-there", letter="B", name="Be there", lead_user_ids=[str(channel_owner)], program_value="be-there")
+    db_session.add(motion)
+    await db_session.flush()
+    channel = ChannelRecord(motion_id=motion.id, name="Newsletter", owner_user_id=channel_owner, state="on_track")
+    db_session.add(channel)
+    await db_session.commit()
+    assert (await reply(rep))[0] == channel_owner
+    # Cleared again: back to the uploader once the channel has no owner.
+    channel.owner_user_id = None
+    await db_session.commit()
+    assert (await api.put("/api/v2/intent/settings", json={"content_reply_owner_id": ""}, headers=admin)).json()["settings"]["content_reply_owner_id"] is None
+    assert (await reply(rep))[0] == uploader
