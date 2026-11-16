@@ -33,7 +33,7 @@ describe("ToolConnectionsCard", () => {
     state.calls = [];
     show();
     expect(screen.getByText(/Brevo \(email\)/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Turn on" })[0]).toBeDisabled(); // Brevo is first; the Recotap switches below it are separate cards
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Brevo API key (v3)"), { target: { value: "xkeysib-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -49,7 +49,7 @@ describe("ToolConnectionsCard", () => {
     expect(screen.getByText("working: Beacon")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dry run" }));
     expect(screen.getByText(/nothing was kept. It would write 8 numbers \(1 left alone because someone entered them\)/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Turn on" })[0]);
     expect(state.calls).toEqual(["switch:true"]);
   });
 
@@ -65,17 +65,17 @@ describe("ToolConnectionsCard", () => {
   it("shows the Recotap tier switch Off with the count, and turns it on", () => {
     state.calls = [];
     show();
-    expect(screen.getByText("Recotap: send the ABM tier")).toBeInTheDocument();
+    expect(screen.getByText(/Recotap: send the ABM tier/)).toBeInTheDocument();
     expect(screen.getByText("3 accounts have a tier now.")).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Turn on" });
-    fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(buttons[buttons.length - 2]); // Brevo, then the tier card, then the daily-numbers card
     expect(state.calls).toEqual(["tier:true"]);
   });
 
   it("shows the Recotap daily numbers switch Off with the count, and turns it on", () => {
     state.calls = [];
     show();
-    expect(screen.getByText("Recotap: daily numbers and signals")).toBeInTheDocument();
+    expect(screen.getByText(/Recotap: daily numbers and signals/)).toBeInTheDocument();
     expect(screen.getByText("120 Recotap accounts are in the CRM now.")).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Turn on" });
     fireEvent.click(buttons[buttons.length - 1]);
