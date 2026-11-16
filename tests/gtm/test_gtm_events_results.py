@@ -183,7 +183,7 @@ async def test_groups_carry_meetings_demos_and_replies_and_tier_1_stays_hidden_u
     assert rows["already_prospected"]["accounts"] == 1 and rows["already_prospected"]["meetings"] == 1  # a meeting makes a new company worked: the group is worked out now
     assert rows["active_deal"]["accounts"] == 1 and rows["active_deal"]["meetings"] == 1 and rows["active_deal"]["demos"] == 1 and rows["active_deal"]["replies"] == 1
     assert rows["not_on_the_list"]["meetings"] == 1
-    assert out["tier1_available"] is False and all(g["tier1"] is None for g in out["groups"])  # abm_tier does not exist: the column is not rendered
+    assert out["tier1_available"] is True and all(g["tier1"]["accounts"] == 0 for g in out["groups"])  # abm_tier exists (M4): the column shows, and nobody here is Tier 1
 
 
 async def test_scans_with_no_account_are_listed_with_the_plain_note_and_there_is_no_create_route(api, db_session):
