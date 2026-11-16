@@ -86,6 +86,7 @@ from gtm.modules.content_sequences.api import router as content_sequences_router
 from gtm.modules.advocacy.api import router as advocacy_router
 from gtm.modules.advocacy.api import settings_router as advocacy_settings_router
 from gtm.modules.advocacy.asks_api import router as advocacy_asks_router
+from gtm.modules.community_cards.api import router as community_cards_router
 from gtm.modules.tasks.marketing import router as marketing_tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.training.api import router as training_router
@@ -138,6 +139,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     advocacy_router,
     advocacy_settings_router,
     advocacy_asks_router,
+    community_cards_router,
     marketing_tasks_router,  # before tasks_router: /tasks/programs must not be read as a task id
     tasks_router,
     myday_router,
