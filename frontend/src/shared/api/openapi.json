@@ -6485,6 +6485,25 @@
         "title": "ApprovalAsk",
         "type": "object"
       },
+      "ApprovalChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ApprovalChoice",
+        "type": "object"
+      },
       "ApprovalComment": {
         "properties": {
           "text": {
@@ -67763,6 +67782,15 @@
             },
             "title": "Pending",
             "type": "array"
+          },
+          "spend_lines": {
+            "default": [],
+            "description": "Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Spend Lines",
+            "type": "array"
           }
         },
         "title": "SpendColumns",
@@ -67850,6 +67878,15 @@
             "title": "Pending",
             "type": "array"
           },
+          "spend_lines": {
+            "default": [],
+            "description": "Spend lines entered on the event, one per currency. Entered amounts: not approved spend, and not added to the other columns.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Spend Lines",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -67861,6 +67898,383 @@
           "status"
         ],
         "title": "SpendEvent",
+        "type": "object"
+      },
+      "SpendHistoryItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "at"
+        ],
+        "title": "SpendHistoryItem",
+        "type": "object"
+      },
+      "SpendLine": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "approval_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The linked request, in words (kind, amount and state).",
+            "title": "Approval Label"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "amount",
+          "currency"
+        ],
+        "title": "SpendLine",
+        "type": "object"
+      },
+      "SpendLineChange": {
+        "description": "Leave a field out to keep it; description, amount and currency cannot be emptied.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "SpendLineChange",
+        "type": "object"
+      },
+      "SpendLineCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of this event's approval requests, when the line is about one.",
+            "title": "Approval Id"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free text; the screen suggests a few.",
+            "title": "Category"
+          },
+          "currency": {
+            "description": "Any three letters (GBP, USD, INR, AED...). Never converted.",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "spent_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent On"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "description",
+          "amount",
+          "currency"
+        ],
+        "title": "SpendLineCreate",
+        "type": "object"
+      },
+      "SpendLines": {
+        "description": "The event's spend lines, one total per currency, and what can be linked to.",
+        "properties": {
+          "approvals": {
+            "description": "This event's approval requests a line can point at.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalChoice"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "categories": {
+            "description": "Suggested categories; a line may use any text.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SpendHistoryItem"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SpendLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "totals": {
+            "description": "Entered lines only, one per currency, in cents. Not the approved or pending figures of the approval requests.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "lines",
+          "totals",
+          "categories",
+          "approvals",
+          "history"
+        ],
+        "title": "SpendLines",
         "type": "object"
       },
       "SpendRow": {
@@ -94885,6 +95299,215 @@
         "summary": "Preview Event Sequence",
         "tags": [
           "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/spend-lines": {
+      "get": {
+        "description": "The event's lines, a total per currency (never converted or added across currencies), and its approval requests a line can point at.",
+        "operationId": "list_event_spend_lines",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Spend Lines",
+        "tags": [
+          "events"
+        ]
+      },
+      "post": {
+        "operationId": "add_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendLineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Event Spend Line",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/spend-lines/{line_id}": {
+      "delete": {
+        "operationId": "remove_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Event Spend Line",
+        "tags": [
+          "events"
+        ]
+      },
+      "patch": {
+        "operationId": "change_event_spend_line",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendLineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Event Spend Line",
+        "tags": [
+          "events"
         ]
       }
     },

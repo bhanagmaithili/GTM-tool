@@ -1338,6 +1338,16 @@
               "currency": "USD",
               "amount_cents": 3350000
             }
+          ],
+          "spend_lines": [
+            {
+              "currency": "GBP",
+              "amount_cents": 80000
+            },
+            {
+              "currency": "USD",
+              "amount_cents": 120050
+            }
           ]
         },
         {
@@ -1381,7 +1391,8 @@
             }
           ],
           "approved": [],
-          "pending": []
+          "pending": [],
+          "spend_lines": []
         }
       ],
       "totals": {
@@ -1446,6 +1457,16 @@
           {
             "currency": "USD",
             "amount_cents": 3350000
+          }
+        ],
+        "spend_lines": [
+          {
+            "currency": "GBP",
+            "amount_cents": 80000
+          },
+          {
+            "currency": "USD",
+            "amount_cents": 120050
           }
         ]
       },
@@ -1530,7 +1551,76 @@
         "can_manage": true,
         "can_delete": false
       }
-    ]
+    ],
+    "/api/v2/events/{event_id}/spend-lines": {
+      "can_edit": true,
+      "lines": [
+        {
+          "id": "12000000-0000-4000-8000-000000000901",
+          "description": "Booth frame and graphics",
+          "category": "Booth",
+          "amount": "1200.50",
+          "currency": "USD",
+          "vendor": "Exhibit Co",
+          "spent_on": "2026-11-20",
+          "approval_id": null,
+          "approval_label": null,
+          "added_by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          }
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000902",
+          "description": "Hotel, 3 nights",
+          "category": "Hotel",
+          "amount": "800.00",
+          "currency": "GBP",
+          "vendor": "Premier Inn",
+          "spent_on": "2026-12-01",
+          "approval_id": null,
+          "approval_label": null,
+          "added_by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          }
+        }
+      ],
+      "totals": [
+        {
+          "currency": "GBP",
+          "amount_cents": 80000
+        },
+        {
+          "currency": "USD",
+          "amount_cents": 120050
+        }
+      ],
+      "categories": [
+        "Booth",
+        "Travel",
+        "Hotel",
+        "Meals",
+        "Shipping",
+        "Goodies",
+        "Sponsorship",
+        "Passes",
+        "Other"
+      ],
+      "approvals": [],
+      "history": [
+        {
+          "id": "12000000-0000-4000-8000-000000000911",
+          "kind": "added",
+          "text": "Added Hotel, 3 nights: GBP 800.00",
+          "by": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "at": "2026-11-16T09:00:00Z"
+        }
+      ]
+    }
   },
   "writes": {
     "POST /api/v2/events/{event_id}/sequences/preview": {

@@ -9,8 +9,8 @@ import { FitSummary } from "./FitSummary";
 import { ProgressPanel } from "./ProgressPanel";
 import { Stepper } from "./Stepper";
 
-const api = vi.hoisted(() => ({ detail: null as unknown, can: [] as string[] }));
-vi.mock("@/shared/api/generated/events/events", async (load) => ({ ...(await load<object>()), useEventDetail: () => ({ data: api.detail, isLoading: false, error: null }) }));
+const api = vi.hoisted(() => ({ detail: null as unknown, can: [] as string[], spend: { can_edit: true, lines: [], totals: [], categories: [], approvals: [], history: [] } as unknown }));
+vi.mock("@/shared/api/generated/events/events", async (load) => ({ ...(await load<object>()), useEventDetail: () => ({ data: api.detail, isLoading: false, error: null }), useListEventSpendLines: () => ({ data: api.spend }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/shared/session/me", () => ({ useCan: (capability: string) => api.can.includes(capability), useMe: () => ({ data: null, isLoading: false }) }));
 vi.mock("./EventTasks", () => ({ EventTasks: (props: { eventId: string; canEdit: boolean }) => <div data-testid="event-tasks">{props.eventId} {String(props.canEdit)}</div> }));
@@ -68,7 +68,7 @@ describe("Event overview layout", () => {
   it("lists every section in a jump bar, with counts in the headers", () => {
     page();
     const jump = screen.getByRole("navigation", { name: "Overview sections" });
-    expect(within(jump).getAllByRole("button").map((b) => b.textContent)).toEqual(["Fit summary", "Progress", "Approvals", "Documents", "Checklist", "Tasks"]);
+    expect(within(jump).getAllByRole("button").map((b) => b.textContent)).toEqual(["Fit summary", "Progress", "Approvals", "Documents", "Checklist", "Spend", "Tasks"]);
     expect(screen.getByRole("button", { name: /Approvals/, expanded: true })).toHaveTextContent("1 request");
     expect(screen.getByRole("button", { name: /Approvals/, expanded: true })).toHaveTextContent("1 of 1 decided");
     expect(screen.getByRole("button", { name: /Documents/, expanded: true })).toHaveTextContent("1 document");

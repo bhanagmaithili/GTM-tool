@@ -3,13 +3,15 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import { getEventDetailQueryKey, moveEventStatus, useEventDetail } from "@/shared/api/generated/events/events";
+import { getEventDetailQueryKey, moveEventStatus, useEventDetail, useListEventSpendLines } from "@/shared/api/generated/events/events";
 import type { EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDay } from "@/shared/lib/format";
 import { useCan } from "@/shared/session/me";
 import { Badge, Button, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
 import { EventTasks } from "./EventTasks";
+import { SpendLinesPanel } from "./SpendLinesPanel";
+import { totalsText } from "./spendLines";
 import { EditDetailsDialog } from "./EditDetailsDialog";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { ChecklistPanel } from "./ChecklistPanel";
@@ -30,6 +32,7 @@ export default function EventDetailPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
   const query = useEventDetail(id);
+  const spend = useListEventSpendLines(id).data;
   const [params, setParams] = useSearchParams();
   const mayCapture = useCan("work_event_leads");
   const [editing, setEditing] = useState(false);
@@ -61,6 +64,7 @@ export default function EventDetailPage() {
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
     { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} /></div> },
+    { id: "spend", title: "Spend", tour: "event-spend", count: plural((spend?.lines ?? []).length, "line"), done: totalsText(spend?.totals) || undefined, render: () => (spend ? <SpendLinesPanel eventId={id} data={spend} /> : <Skeleton className="h-16" />) },
     { id: "tasks", title: "Tasks", tour: "event-tasks", render: () => <EventTasks eventId={id} name={event.name} canEdit={detail.can_edit} /> },
   ];
   return (
