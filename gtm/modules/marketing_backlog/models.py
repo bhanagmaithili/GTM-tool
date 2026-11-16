@@ -27,7 +27,7 @@ class BacklogItemRecord(Base):
         Index("ix_marketing_backlog_channel_status", "channel_id", "status"),
         Index("uq_marketing_backlog_fingerprint", "channel_id", "fingerprint", unique=True, postgresql_where=text("fingerprint IS NOT NULL")),
         Index("uq_marketing_backlog_open_title", "channel_id", "dedupe_key", unique=True, postgresql_where=text("status IN ('suggested','accepted','scheduled')")),
-        Index("uq_marketing_backlog_idempotency", "channel_id", "idempotency_key", unique=True, postgresql_where=text("idempotency_key IS NOT NULL")),
+        Index("ix_marketing_backlog_idempotency", "channel_id", "idempotency_key"),  # one answer makes many items: the key is looked up, not unique
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

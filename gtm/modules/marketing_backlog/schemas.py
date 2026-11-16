@@ -111,3 +111,13 @@ class BacklogChannel(BaseModel):
     owner_note: str | None
     can_manage: bool
     counters: Counters
+
+
+class SuggestStatus(BaseModel):
+    ready: bool = Field(description="True when the Marketing agent's idea slot is on and can be asked.")
+    message: str | None = Field(None, description="Why not, in plain words.")
+
+
+class SuggestStarted(BaseModel):
+    queued: bool
+    message: str

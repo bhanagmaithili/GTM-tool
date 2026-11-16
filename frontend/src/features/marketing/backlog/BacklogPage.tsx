@@ -1,9 +1,9 @@
 import { Lightbulb, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, Tooltip } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tag, toast, Tooltip } from "@/shared/ui";
 import { acceptedLine, FILTERS, STATUS } from "./backlog";
-import { type BacklogStatus, useBacklogChannels, useBacklogItems } from "./backlogApi";
+import { type BacklogStatus, useAskForSuggestions, useBacklogChannels, useBacklogItems, useSuggestStatus } from "./backlogApi";
 import { ItemDialog } from "./ItemDialog";
 import { NewItemDialog } from "./NewItemDialog";
 
@@ -16,6 +16,17 @@ export function BacklogPage() {
   const [adding, setAdding] = useState(false);
   const channel = channels.data?.find((c) => c.id === picked) ?? channels.data?.[0];
   const items = useBacklogItems(channel?.id ?? null, status);
+  const suggest = useSuggestStatus();
+  const ask = useAskForSuggestions();
+  const canAsk = Boolean(channel?.can_manage && suggest.data?.ready);
+  const askNow = async () => {
+    if (!channel) return;
+    try {
+      toast.success((await ask.mutateAsync(channel.id)).message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The agent wasn't asked");
+    }
+  };
 
   return (
     <Page>
@@ -30,9 +41,9 @@ export function BacklogPage() {
         actions={
           channel ? (
             <>
-              <Tooltip content="Suggestions from the Marketing agent aren't switched on yet.">
+              <Tooltip content={suggest.data?.ready ? (channel.can_manage ? "Ask the Marketing agent for ideas for this channel." : "Only this channel's owner asks for ideas.") : (suggest.data?.message ?? "Suggestions from the Marketing agent aren't switched on yet.")}>
                 <span>
-                  <Button size="sm" disabled>
+                  <Button size="sm" disabled={!canAsk} loading={ask.isPending} onClick={() => void askNow()}>
                     <Sparkles /> Suggest more
                   </Button>
                 </span>

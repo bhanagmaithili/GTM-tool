@@ -34,7 +34,7 @@ async def make_channel(session, *, owner=None, name="Pillar pages (5)", motion_k
 
 async def agent_item(session, channel, title="Implementation automation vs. services", **over):
     now = utc_now_naive()
-    item = Item(id=uuid.uuid4(), channel_id=channel.id, title=title, dedupe_key=service.normalise(title), source="agent", status="suggested", created_at=now, updated_at=now, **over)
+    item = Item(id=uuid.uuid4(), channel_id=channel.id, title=title, dedupe_key=service.normalise(title), source="agent", created_at=now, updated_at=now, **{"status": "suggested", **over})
     session.add(item)
     await session.flush()
     return item

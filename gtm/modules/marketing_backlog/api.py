@@ -6,11 +6,12 @@ import uuid
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from gtm.modules.marketing_backlog import service
+from gtm.modules.marketing_backlog import intel, service
 from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
-from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status
+from gtm.modules.marketing_backlog.schemas import BacklogChannel, BacklogItem, BacklogItemDetail, ItemChange, ItemCreate, Reject, Status, SuggestStarted, SuggestStatus
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/marketing-backlog", tags=["marketing-backlog"])
@@ -21,6 +22,28 @@ async def list_backlog_channels(session: DbSession, actor: CurrentActor) -> list
     """Every channel of the Marketing plan with who decides on it and what its backlog holds."""
     service.require_marketing(actor)
     return await service.channel_list(session, actor)
+
+
+@router.get("/suggest-status", response_model=SuggestStatus)
+async def get_suggest_status(session: DbSession, actor: CurrentActor) -> SuggestStatus:
+    """Whether 'Suggest more' can be used: the Marketing agent's idea slot must be switched on in Settings."""
+    service.require_marketing(actor)
+    why = await intel.unavailable(session)
+    return SuggestStatus(ready=why is None, message=why)
+
+
+@router.post("/channels/{channel_id}/suggest", response_model=SuggestStarted, status_code=202)
+async def ask_for_suggestions(channel_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SuggestStarted:
+    """'Suggest more': ask the Marketing agent for ideas for this channel (its owner, a Marketing head or an admin). The ideas arrive as Suggested items later; nothing is accepted for you."""
+    service.require_marketing(actor)
+    channel = await service.channel_of(session, channel_id)
+    await service.require_manage(session, actor, channel)
+    if (why := await intel.unavailable(session)) is not None:
+        raise Conflict(why)
+    if await intel.queue_for(session, channel, actor.user_id, utc_now_naive()) is None:
+        raise Conflict("The Marketing agent is already working on ideas for this channel.")
+    await session.commit()
+    return SuggestStarted(queued=True, message="Asked the Marketing agent. Its ideas appear here as Suggested when it is done.")
 
 
 @router.get("/items", response_model=list[BacklogItem])

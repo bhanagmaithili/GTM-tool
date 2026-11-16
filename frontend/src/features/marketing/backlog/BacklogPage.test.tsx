@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { acceptedLine } from "./backlog";
 import { BacklogPage } from "./BacklogPage";
 
-const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn() }));
+const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn(), ready: vi.fn(), ask: vi.fn() }));
 vi.mock("./backlogApi", () => ({
   useBacklogChannels: () => ({ data: api.channels(), isLoading: false, error: null }),
   useBacklogItems: (channelId: string | null, status: string | null) => ({ data: api.items(channelId, status), isLoading: false, error: null }),
@@ -17,6 +17,8 @@ vi.mock("./backlogApi", () => ({
   useReopenBacklogItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useChangeBacklogItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddBacklogItem: () => ({ mutateAsync: api.add, isPending: false }),
+  useSuggestStatus: () => ({ data: api.ready() }),
+  useAskForSuggestions: () => ({ mutateAsync: api.ask, isPending: false }),
 }));
 
 const counters = { suggested: 1, accepted: 2, scheduled: 0, done: 0, rejected: 1, ever_accepted: 2, ever_rejected: 1, accept_rate: 0.667 };
@@ -44,6 +46,8 @@ describe("Backlog", () => {
     api.one.mockReset().mockReturnValue({ ...item(), events: [{ kind: "created", by: null, body: "Suggested by the agent", created_at: "2026-11-17T00:00:00" }] });
     api.accept.mockReset().mockResolvedValue({});
     api.reject.mockReset().mockResolvedValue({});
+    api.ready.mockReset().mockReturnValue({ ready: false, message: "Suggestions from the Marketing agent aren't switched on yet." });
+    api.ask.mockReset().mockResolvedValue({ queued: true, message: "Asked the Marketing agent." });
   });
 
   it("says in words how the suggestions were decided, and nothing before any were", () => {
@@ -81,6 +85,17 @@ describe("Backlog", () => {
     await userEvent.click(screen.getByText("Implementation automation vs services"));
     expect(await screen.findByText(/channel's owner decides on this idea/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("lets the owner ask the agent for ideas once the slot is on, and not before", async () => {
+    show();
+    expect(screen.getByRole("button", { name: /Suggest more/ })).toBeDisabled();
+    api.ready.mockReturnValue({ ready: true, message: null });
+    show();
+    const button = screen.getAllByRole("button", { name: /Suggest more/ }).find((b) => !(b as HTMLButtonElement).disabled);
+    expect(button).toBeDefined();
+    await userEvent.click(button!);
+    expect(api.ask).toHaveBeenCalledWith("c1");
   });
 
   it("can switch channel", async () => {

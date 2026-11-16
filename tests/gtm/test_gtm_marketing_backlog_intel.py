@@ -1,0 +1,157 @@
+"""Marketing backlog (X-8 P4): the Studio idea slot (OFF by default), the request it gets, and the answer that creates Suggested items; idempotent, deduped on fingerprint, never Accepted, no real customer name for an anonymised fact."""
+from __future__ import annotations
+
+import json
+import uuid
+
+from sqlalchemy import select
+
+from gtm.modules.client_facts.models import ClientFactRecord
+from gtm.modules.marketing_backlog import inputs, intel
+from gtm.modules.marketing_backlog.models import BacklogItemRecord as Item
+from gtm.modules.sourcing import results
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import bearer, make_account, make_user, token_for
+from tests.gtm.test_gtm_marketing_backlog import MARKETING, URL, agent_item, make_channel, marketer
+from tests.gtm.test_gtm_content_pipeline_callback import v1_api  # noqa: F401  (the fixture that calls the /api/v1 Studio endpoint)
+
+NOW = utc_now_naive()
+
+
+async def _slot(session, ready=True):
+    slot = await session.get(StudioJobSlotRecord, intel.SLOT) or StudioJobSlotRecord(key=intel.SLOT, kind="agent", schedule="")
+    slot.enabled, slot.studio_id = ready, "agent-id" if ready else None
+    session.add(slot)
+    await session.flush()
+
+
+def _answer(run, channel, key="k-1", suggestions=None):
+    return {"crm_run_id": str(run.id), "idempotency_key": key, "stage": "suggest", "channel_id": str(channel.id),
+            "suggestions": suggestions if suggestions is not None else [{"title": "Pillar page: what is implementation automation?", "why_now": "Searches are rising", "evidence": [{"source": "Search Console", "ref": "https://x.example", "excerpt": "12 clicks"}],
+            "target_phrase": "implementation automation", "audience": "VP of PS", "angle": "Why services teams burn out", "fact_ids": [], "suggested_format": "page", "priority": 2, "fingerprint": "fp-1"}]}  # fmt: skip
+
+
+async def test_the_slot_is_off_by_default_so_the_weekly_pass_and_suggest_more_do_nothing(api, db_session):
+    owner, mine = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    await db_session.commit()
+    assert await intel.weekly(db_session, NOW) == 0 and (await db_session.scalars(select(StudioRunRecord))).all() == []  # no slot row at all
+    await _slot(db_session, ready=False)
+    assert await intel.weekly(db_session, NOW) == 0
+    assert (await api.get(f"{URL}/suggest-status", headers=mine)).json() == {"ready": False, "message": intel.OFF_MESSAGE}
+    asked = await api.post(f"{URL}/channels/{channel.id}/suggest", headers=mine)
+    assert asked.status_code == 409 and "aren't switched on" in asked.text
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []  # nothing queued, no Studio spend
+
+
+async def test_suggest_more_queues_one_run_for_the_owner_only_and_the_weekly_pass_skips_a_channel_just_asked(api, db_session):
+    owner, mine = await marketer(db_session)
+    _, theirs = await marketer(db_session)
+    channel, other = await make_channel(db_session, owner=owner), await make_channel(db_session, owner=owner, name="Blog articles")
+    await _slot(db_session)
+    await db_session.commit()
+    assert (await api.get(f"{URL}/suggest-status", headers=mine)).json()["ready"] is True
+    assert (await api.post(f"{URL}/channels/{channel.id}/suggest", headers=theirs)).status_code == 403  # only the channel's owner, a head or an admin
+    assert (await api.post(f"{URL}/channels/{channel.id}/suggest", headers=mine)).status_code == 202
+    again = await api.post(f"{URL}/channels/{channel.id}/suggest", headers=mine)
+    assert again.status_code == 409 and "already working" in again.text
+    runs = (await db_session.scalars(select(StudioRunRecord))).all()
+    assert [(r.job_slot, r.status, r.request["channel_id"], r.request["stage"]) for r in runs] == [(intel.SLOT, "queued", str(channel.id), "suggest")]
+    assert await intel.weekly(db_session, NOW) == 1  # only the other channel: this one is already being asked
+    assert {r.request["channel_id"] for r in (await db_session.scalars(select(StudioRunRecord))).all()} == {str(channel.id), str(other.id)}
+
+
+async def test_the_request_has_the_contract_keys_empty_inputs_as_lists_and_never_an_anonymised_customers_name(api, db_session):
+    owner, mine = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    await agent_item(db_session, channel, title="Already accepted", status="accepted")
+    rejected = await agent_item(db_session, channel, title="Not this", status="rejected", reject_reason="Off brand")
+    account = await make_account(db_session, name="Keka HR Technologies")
+    now = utc_now_naive()
+    db_session.add_all([
+        ClientFactRecord(id=uuid.uuid4(), account_id=account, named=False, kind="number", claim="Keka HR Technologies cut setup to 4 weeks", value="4 weeks", status="approved", created_at=now, updated_at=now),
+        ClientFactRecord(id=uuid.uuid4(), customer_name="Encore Co", named=True, kind="number", claim="Saved 200 hours", status="approved", created_at=now, updated_at=now),
+        ClientFactRecord(id=uuid.uuid4(), customer_name="Draft Co", named=True, kind="number", claim="Not approved", status="draft", created_at=now, updated_at=now),
+    ])  # fmt: skip
+    await _slot(db_session)
+    run = await intel.queue_for(db_session, channel, owner, NOW)
+    await db_session.commit()
+    payload = await intel.build(db_session, run, NOW)
+    assert {"crm_run_id", "idempotency_key", "channel_id", "channel_name", "motion", "channel_type", "target_output", "accepted_backlog", "recent_rejections", "inputs"} <= set(payload)
+    assert (payload["channel_name"], payload["channel_type"], payload["target_output"], payload["stage"]) == ("Pillar pages (5)", None, None, "suggest")
+    assert [i["title"] for i in payload["accepted_backlog"]] == ["Already accepted"] and payload["recent_rejections"] == [{"title": "Not this", "reason": "Off brand"}]
+    assert rejected.reject_reason == "Off brand"
+    given = payload["inputs"]
+    assert all(given[name] == [] for name in ("search_rows", "ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims", "call_mentions"))  # no CRM source yet: empty lists
+    assert {f["display_name"] for f in given["approved_facts"]} == {"a customer", "Encore Co"} and all(set(f) == {"id", "display_name", "wording"} for f in given["approved_facts"])
+    assert "keka" not in json.dumps(payload).lower() and not any("Not approved" in f["wording"] for f in given["approved_facts"])  # an anonymised customer is never named; a draft fact is never sent
+
+
+def test_a_call_mention_never_carries_a_quote_and_says_whether_the_call_was_sales_or_partner():
+    from datetime import date
+
+    sales = inputs.mention(day=date(2026, 11, 10), account="Encore Co", kind="sales", topic="onboarding time", competitor="Rival", question="How long does setup take?")
+    assert sales["quote_excerpt"] == "" and sales["kind"] == "sales" and set(sales) == {"date", "account", "kind", "topic", "competitor", "question", "quote_excerpt"}
+    assert inputs.mention(day=date(2026, 11, 10), account=None, kind="partner", topic=None, competitor=None, question=None)["kind"] == "partner"
+
+
+async def test_the_answer_makes_suggested_items_once_and_skips_what_the_channel_already_has(api, db_session, v1_api):  # noqa: F811
+    owner, mine = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    rejected = await agent_item(db_session, channel, title="Previously rejected idea", status="rejected", reject_reason="Off brand")
+    real_fact = uuid.uuid4()
+    db_session.add(ClientFactRecord(id=real_fact, customer_name="Encore Co", kind="number", claim="Saved 200 hours", status="approved", created_at=NOW, updated_at=NOW))
+    await _slot(db_session)
+    run = await intel.queue_for(db_session, channel, owner, NOW)
+    await db_session.commit()
+    assert (await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(run.id)})).status_code == 401  # the endpoint needs Studio's token
+    first = _answer(run, channel, suggestions=[
+        {"title": "Pillar page: what is implementation automation?", "why_now": "Searches are rising", "evidence": [{"source": "Search Console", "ref": "https://x.example", "excerpt": "12 clicks"}], "target_phrase": "implementation automation", "audience": "VP of PS",
+         "fact_ids": [str(real_fact), str(uuid.uuid4()), "not-a-uuid"], "suggested_format": "page", "priority": 9, "fingerprint": "fp-1"},
+        {"title": "Previously rejected idea", "fingerprint": "fp-2"}, {"title": "x"}, {"title": "A second fresh idea"}, {"title": "pillar page - what is implementation automation", "fingerprint": "fp-3"},
+    ])  # fmt: skip
+    assert (await results.receive(db_session, first, NOW)) == {"ok": True}
+    items = (await db_session.scalars(select(Item).where(Item.source == "agent", Item.status == "suggested").order_by(Item.title))).all()
+    assert [i.title for i in items] == ["A second fresh idea", "Pillar page: what is implementation automation?"]
+    made = next(i for i in items if i.fingerprint == "fp-1")
+    assert (made.status, made.priority, made.fact_ids, made.idempotency_key, made.studio_run_id) == ("suggested", 5, [str(real_fact)], "k-1", run.id) and made.accepted_at is None  # never Accepted; priority clamped; unknown facts dropped
+    run = await db_session.get(StudioRunRecord, run.id)
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and run.counts["created"] == 2 and run.counts["dropped_fact_ids"] == 2 and "left out as already covered or empty" in run.counts["note"]
+    assert {s["reason"].split(" (")[0] for s in run.skipped} >= {"already in the backlog as \"Previously rejected idea\"", "no title"}
+    assert (await results.receive(db_session, first, NOW)).get("duplicate") is True  # the same answer twice changes nothing
+    assert len((await db_session.scalars(select(Item).where(Item.source == "agent"))).all()) == 3  # the two made plus the rejected one
+    assert rejected.status == "rejected"
+
+
+async def test_a_second_answer_with_a_repeated_fingerprint_is_skipped_and_a_failed_run_makes_nothing(api, db_session):
+    owner, _ = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    await _slot(db_session)
+    one = await intel.queue_for(db_session, channel, owner, NOW)
+    await db_session.commit()
+    await results.receive(db_session, _answer(one, channel), NOW)
+    two = await intel.queue_for(db_session, channel, owner, NOW)  # the first run ended, so a new one may start
+    await db_session.commit()
+    await results.receive(db_session, _answer(two, channel, key="k-2", suggestions=[{"title": "Totally different wording", "fingerprint": "fp-1"}]), NOW)
+    assert len((await db_session.scalars(select(Item).where(Item.source == "agent"))).all()) == 1  # same fingerprint: skipped, whatever the title
+    three = await intel.queue_for(db_session, channel, owner, NOW)
+    await db_session.commit()
+    await results.receive(db_session, {"crm_run_id": str(three.id), "status": "failed", "error": "agent crashed"}, NOW)
+    failed = await db_session.get(StudioRunRecord, three.id)
+    await db_session.refresh(failed)
+    assert failed.status == "failed" and len((await db_session.scalars(select(Item).where(Item.source == "agent"))).all()) == 1
+
+
+async def test_the_idea_slot_endpoints_are_for_marketing_only(api, db_session):
+    owner, _ = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    await _slot(db_session)
+    await db_session.commit()
+    for role in ("ae", "sdr", "partnerships", "viewer"):
+        user = await make_user(db_session, role=role)
+        for headers in (bearer(token_for(user, role)), {**bearer(token_for(user, role)), **MARKETING}, {**bearer(token_for(user, role)), "X-Workspace": "partner"}):
+            calls = [await api.get(f"{URL}/suggest-status", headers=headers), await api.post(f"{URL}/channels/{channel.id}/suggest", headers=headers)]
+            assert [c.status_code for c in calls] == [403, 403], (role, [c.status_code for c in calls])
+    assert (await db_session.scalars(select(StudioRunRecord))).all() == []

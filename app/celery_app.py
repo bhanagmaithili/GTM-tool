@@ -37,6 +37,7 @@ celery_app = Celery(
         "app.tasks.event_approval_replies",
         "app.tasks.content_sequences",
         "app.tasks.content_publish_status",
+        "app.tasks.marketing_backlog",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
@@ -326,6 +327,11 @@ celery_app.conf.update(
         "check-content-publish-status": {
             "task": "app.tasks.content_publish_status.check_content_publish_status",
             "schedule": crontab(minute=17),
+        },
+        # Marketing backlog (X-8): one Studio run per plan channel for new ideas, weekly (Monday 04:20 UTC). OFF: it does nothing while the slot marketing.intel_suggest is off (its default).
+        "ask-backlog-ideas": {
+            "task": "app.tasks.marketing_backlog.ask_for_ideas",
+            "schedule": crontab(hour=4, minute=20, day_of_week=1),
         },
         # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
         "sync-expansion": {

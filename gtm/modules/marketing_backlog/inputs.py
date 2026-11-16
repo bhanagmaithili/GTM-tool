@@ -1,0 +1,47 @@
+"""What the CRM gives the Marketing agent's idea slot (X-8), read-only: the approved facts it may use, and the call mentions. An input the CRM has no source for yet is an empty list, never invented.
+
+Privacy (Rakesh, 17 Nov): call mentions carry themes, the account, the competitor and the question that was asked; ``quote_excerpt`` is present and always empty until he asks for quotes, so
+what prospects said stays in the CRM. Partner calls are read too: each mention says whether it was a ``sales`` or a ``partner`` call. An anonymised fact is only ever a stand-in name.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Literal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.client_facts import anonymise
+from gtm.modules.client_facts import service as fact_rules
+from gtm.modules.client_facts.models import ClientFactRecord as Fact
+from gtm.modules.marketing.tables import companies
+
+MAX_FACTS = 40
+EMPTY_INPUTS = ("search_rows", "ai_answer_gaps", "deal_notes", "ad_performance", "social_trends", "community_threads", "competitor_claims")  # no CRM source yet: sent as empty lists
+
+
+def mention(*, day: date, account: str | None, kind: Literal["sales", "partner"], topic: str | None, competitor: str | None, question: str | None) -> dict[str, Any]:
+    """One call mention in the shape the slot reads. The quote is never sent: ``quote_excerpt`` stays an empty string."""
+    return {"date": day.isoformat(), "account": account, "kind": kind, "topic": topic, "competitor": competitor, "question": question, "quote_excerpt": ""}
+
+
+async def call_mentions(session: AsyncSession) -> list[dict[str, Any]]:
+    """Themes from sales AND partner calls, read-only. The CRM keeps a call's summary and notes as text, with no structured topic, competitor or question to read, so until one exists this is
+    empty rather than guessed. When it exists it is built here with ``mention`` (kind from the call's workspace) and nowhere else."""
+    return []
+
+
+async def approved_facts(session: AsyncSession, limit: int = MAX_FACTS) -> list[dict[str, Any]]:
+    """Approved, unexpired facts, newest first, as ``{id, display_name, wording}``. An anonymised fact shows the stand-in name and its wording is scrubbed of the customer's name."""
+    rows = [f for f in (await session.scalars(select(Fact).where(Fact.status == "approved").order_by(Fact.updated_at.desc(), Fact.id).limit(limit * 2))).all() if fact_rules.usable(f)][:limit]
+    ids = {f.account_id for f in rows if f.account_id}
+    accounts = {r.id: r.name for r in (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_(ids)))).all()} if ids else {}
+    out = []
+    for f in rows:
+        shown = accounts.get(f.account_id) or f.customer_name or anonymise.GENERIC
+        text = f.claim + (f" ({f.value})" if f.value else "")
+        if f.named:
+            out.append({"id": str(f.id), "display_name": shown, "wording": text})
+        else:
+            out.append({"id": str(f.id), "display_name": anonymise.GENERIC, "wording": anonymise.scrub(text, anonymise.names_for(accounts.get(f.account_id), f.customer_name)) or ""})
+    return out

@@ -95,3 +95,11 @@ export const useChangeBacklogItem = () => useChanging(({ id, data }: { id: strin
 export const useAcceptBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/accept`, json("POST")));
 export const useRejectBacklogItem = () => useChanging(({ id, reason }: { id: string; reason: string }) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/reject`, json("POST", { reason })));
 export const useReopenBacklogItem = () => useChanging((id: string) => apiFetch<BacklogItemDetail>(`${BASE}/items/${id}/reopen`, json("POST")));
+
+export interface SuggestStatus {
+  ready: boolean;
+  message: string | null;
+}
+export const useSuggestStatus = () => useQuery({ queryKey: [...KEY, "suggest-status"], queryFn: () => apiFetch<SuggestStatus>(`${BASE}/suggest-status`), staleTime: 60_000 });
+export const useAskForSuggestions = () =>
+  useMutation({ mutationFn: (channelId: string) => apiFetch<{ queued: boolean; message: string }>(`${BASE}/channels/${channelId}/suggest`, json("POST")) });
