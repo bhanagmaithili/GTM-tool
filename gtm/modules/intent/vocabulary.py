@@ -39,7 +39,7 @@ KEY_PEOPLE = 5
 KEY_PEOPLE_AT_LEAST = 3
 
 DEFAULT_INTENT: dict[str, object] = {
-    "enabled": False, "marketing_signals_enabled": False, "partner_intent_enabled": False, "partner_nightly_cap": 40, "run_time": "04:00", "timezone": "America/Los_Angeles", "nightly_cap": 60, "min_gap_active": 3, "min_gap_other": 7,
+    "enabled": False, "marketing_signals_enabled": False, "content_reply_owner_id": None, "partner_intent_enabled": False, "partner_nightly_cap": 40, "run_time": "04:00", "timezone": "America/Los_Angeles", "nightly_cap": 60, "min_gap_active": 3, "min_gap_other": 7,
     "hot_every_days": 7, "warm_every_days": 30, "longtail_every_days": 90, "client_every_days": 90, "active_weekdays": [0, 3], "batch_items": 25, "batch_size": 2,
 }  # fmt: skip
 
