@@ -131,3 +131,26 @@ async def test_an_owner_or_approver_can_be_a_role_and_unresolved_ones_wait_on_th
     assert changed["owner"] is None and changed["owner_role_label"] == "Demo team"
     assert ("Blog articles", "owner", "Demo team") in {(q["title"], q["side"], q["role_label"]) for q in (await api.get(f"{BASE}/unassigned", headers=ceo)).json()}
     assert (await api.get(f"{BASE}/unassigned", headers=plain)).status_code == 403
+
+
+async def test_roles_resolve_through_the_shared_marketing_function_and_the_rest_stay_unassigned(api, db_session):
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from gtm.modules.content import chains
+    from gtm.modules.sourcing.settings import load
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing", name="Harika")
+    product, _ = await _person(db_session, "marketing", name="Priya Product")
+    client_step, _ = await _person(db_session, "marketing", name="Clara Client")
+    await _plan(db_session, harika)
+    settings = await load(db_session)
+    settings.event_sweeps = {**(settings.event_sweeps or {}), chains.HOLDERS_KEY: {"product": str(product), "client": str(client_step)}}
+    flag_modified(settings, "event_sweeps")
+    await db_session.commit()
+    url = f"{BASE}/motions/be-found/items"
+    made = {role: (await api.post(url, json={"title": f"For {role}", "owner_role": role}, headers=ceo)).json()["item"] for role in ("product", "client_step", "named_answerer", "demo_team", "to_assign", "host_to_name", "marketing_agent")}
+    assert made["product"]["owner"]["name"] == "Priya Product" and made["product"]["unassigned"] is False
+    assert made["client_step"]["owner"]["name"] == "Clara Client"
+    for role in ("named_answerer", "demo_team", "to_assign", "host_to_name", "marketing_agent"):
+        assert made[role]["owner"] is None and made[role]["unassigned"] is True, role
