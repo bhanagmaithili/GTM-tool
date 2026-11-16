@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, File, Query, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
@@ -161,6 +162,17 @@ async def upload_recotap_accounts(
     else:
         await session.commit()
     return result
+
+
+class MarketingSignalsStatus(BaseModel):
+    enabled: bool = Field(description="Whether the marketing-signals switch (Intent settings) is on. While off, uploads and incoming events keep nothing.")
+
+
+@router.get("/marketing-signals/status", response_model=MarketingSignalsStatus)
+async def marketing_signals_status(session: DbSession, actor: CurrentActor) -> MarketingSignalsStatus:
+    """Whether marketing signals are on, for the labels on the upload cards."""
+    _require_marketing(actor)
+    return MarketingSignalsStatus(enabled=await marketing.enabled(session))
 
 
 @router.get("/marketing-signals/stats", response_model=reply_tasks.SignalStats)
