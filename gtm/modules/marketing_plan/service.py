@@ -142,6 +142,7 @@ async def motion_page(session: AsyncSession, key: str, period: str) -> PlanMotio
     rows = [_channel(c, motion, people, _counts([i for i in mine if i.channel == c.name], start, end)) for c in channels if c.motion_id == motion.id]
     await _point(session, rows)
     await standard.attach(session, rows)
+    await gates.attach(session, rows)
     parked = frozenset(c.name for c in channels if c.motion_id == motion.id and group_of(c.state) == "parked")
     item_rows = sorted((_item(i, motion, people, parked) for i in mine), key=lambda r: (r.due_at is None, r.due_at))
     linked = await campaigns.names(session, {r.campaign_ref for r in item_rows if r.campaign_ref})
