@@ -1,7 +1,7 @@
 """What's new: Marketing tasks carry the plan (Rakesh, 16 Nov).
 
-Revision ID: 574
-Revises: 573
+Revision ID: 592
+Revises: 591
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "574"
-down_revision = "573"
+revision = "592"
+down_revision = "591"
 branch_labels = None
 depends_on = None
 
