@@ -11,6 +11,7 @@ import type { ExportAccountsIntentItem } from './exportAccountsIntentItem';
 import type { ExportAccountsHqItem } from './exportAccountsHqItem';
 import type { ExportAccountsVerdictItem } from './exportAccountsVerdictItem';
 import type { ExportAccountsMotionItem } from './exportAccountsMotionItem';
+import type { ExportAccountsAbmTierItem } from './exportAccountsAbmTierItem';
 
 export type ExportAccountsParams = {
 sort?: ExportAccountsSort;
@@ -92,6 +93,10 @@ outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | '
  * The account's Sales motion; __empty__ = not set.
  */
 motion?: ExportAccountsMotionItem[];
+/**
+ * The account's ABM tier; __empty__ = not on the hunt list.
+ */
+abm_tier?: ExportAccountsAbmTierItem[];
 /**
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */

@@ -8,6 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Query, status
 
+from gtm.modules.accounts import segment
 from gtm.modules.events import accounts_booth as booth
 from gtm.modules.events import accounts_fit as fit
 from gtm.modules.events import accounts_import as imports
@@ -62,8 +63,12 @@ async def put_event_account_settings(body: AccountsSettings, session: DbSession,
 
 
 @router.get("/{event_id}/accounts", response_model=AccountList)
-async def list_event_accounts(event_id: uuid.UUID, session: DbSession, actor: CurrentActor, group: str | None = Query(None, description="Only this group.")) -> AccountList:
-    return await service.list_accounts(session, event_id, can_edit=actor.can(CAPABILITY), group=group, viewer_id=actor.user_id)
+async def list_event_accounts(
+    event_id: uuid.UUID, session: DbSession, actor: CurrentActor, group: str | None = Query(None, description="Only this group."),
+    abm_tier: list[segment.TierValue] = Query([], description="Only accounts on this ABM tier; __empty__ = not on the hunt list."),
+    segment_motion: list[segment.SegmentValue] = Query([], alias="segment", description="Only accounts in this segment (the account's Sales motion); __empty__ = not set."),
+) -> AccountList:
+    return await service.list_accounts(session, event_id, can_edit=actor.can(CAPABILITY), group=group, viewer_id=actor.user_id, abm_tiers=tuple(abm_tier), segments=tuple(segment_motion))
 
 
 @router.post("/{event_id}/accounts/import/preview", response_model=ImportPreview)

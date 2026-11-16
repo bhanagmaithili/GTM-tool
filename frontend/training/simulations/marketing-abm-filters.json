@@ -1,0 +1,37 @@
+{
+  "id": "marketing-abm-filters",
+  "title": "Tier 1 and segment filters",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "Narrow the accounts list, sequence results, meetings and an event's accounts to Tier 1 or a segment.",
+  "learned": [
+    "The ABM tier filter",
+    "Segment filter on the reports"
+  ],
+  "routes": [
+    "/accounts"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.40-abmfilters",
+  "version": "v5.40-abmfilters",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The Accounts list has a new ABM tier filter. Pick Tier 1 to see only the hunt list, or Not on the hunt list for the rest.",
+      "action": "next",
+      "route": "/accounts"
+    },
+    {
+      "id": "s2",
+      "text": "A sequence's Results tab, the Meetings list and an event's Accounts tab have ABM tier and Segment filters too, so you can see replies, meetings and event accounts for Tier 1 alone. They only change what you see.",
+      "action": "next"
+    }
+  ]
+}

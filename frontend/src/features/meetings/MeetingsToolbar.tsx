@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { MeetingOptions, TeamMember } from "@/shared/api/generated/model";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
+import { TierSegmentFilter } from "@/features/accounts/TierSegmentFilter";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
 import type { HiddenFilter, InternalFilter, MeetingListState, PrepFilter } from "./useMeetingListState";
 
@@ -64,6 +65,7 @@ export function MeetingsToolbar({ state, update, reset, hasFilters, options, tea
       {state.scope === "team" ? <SelectChip label="Rep" options={people} value={state.rep} onChange={(rep) => update({ rep })} /> : null}
       <MultiSelect label="Type" options={filterOptions(options?.types)} value={state.type} onChange={(type) => update({ type })} />
       <MultiSelect label="Call level" options={levels} value={state.level} onChange={(level) => update({ level })} />
+      <TierSegmentFilter value={{ abm_tier: state.abm_tier, segment: state.segment }} onChange={update} />
       <SelectChip label="Prep" options={PREP} value={state.prep} onChange={(prep) => update({ prep: prep as PrepFilter })} />
       <SelectChip label="Showing" options={HIDDEN} value={state.hidden} onChange={(hidden) => update({ hidden: hidden as HiddenFilter })} />
       {more ? (

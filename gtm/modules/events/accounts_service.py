@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import segment
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.events import accounts_match as match
 from gtm.modules.events import accounts_review_state as review
@@ -67,13 +68,13 @@ async def review_counts(session: AsyncSession, event_id: uuid.UUID) -> dict[str,
     return {s: int(found.get(s, 0)) for s in EVERY_STATE}
 
 
-async def list_accounts(session: AsyncSession, event_id: uuid.UUID, *, can_edit: bool, group: str | None = None, viewer_id: uuid.UUID | None = None) -> AccountList:
+async def list_accounts(session: AsyncSession, event_id: uuid.UUID, *, can_edit: bool, group: str | None = None, viewer_id: uuid.UUID | None = None, abm_tiers: tuple[str, ...] = (), segments: tuple[str, ...] = ()) -> AccountList:
     await event_of(session, event_id)
     items = await items_of(session, await rows_of(session, event_id), viewer_id)
     by_group: dict[str, int] = {g: 0 for g in v.GROUPS}
     for item in items:
         by_group[item.group] += 1
-    shown = [i for i in items if group is None or i.group == group]
+    shown = [i for i in items if (group is None or i.group == group) and segment.matches(i.abm_tier, i.segment, abm_tiers, segments)]
     counts = await review_counts(session, event_id)
     return AccountList(event_id=event_id, can_edit=can_edit, total=len(items), unowned=sum(1 for i in items if i.unowned), by_group=by_group, items=shown, pending_review=counts["pending"], ignored=counts["ignored"])
 
@@ -93,7 +94,7 @@ async def items_of(session: AsyncSession, rows: list[_a], viewer_id: uuid.UUID |
         sdr_id = r.owner_sdr_id or (account.sdr_id if account else None)
         suggested = accounts.get(r.suggested_account_id) if r.suggested_account_id else None
         item = EventAccount(
-            id=r.id, account_id=r.account_id, name=(account.name if account else r.raw_name) or r.raw_domain or "Unnamed company", domain=(account.domain if account else r.raw_domain), matched=account is not None, match_kind=r.match_kind,  # type: ignore[arg-type]
+            id=r.id, account_id=r.account_id, name=(account.name if account else r.raw_name) or r.raw_domain or "Unnamed company", abm_tier=account.abm_tier if account else None, segment=account.motion if account else None, domain=(account.domain if account else r.raw_domain), matched=account is not None, match_kind=r.match_kind,  # type: ignore[arg-type]
             suggested_id=suggested.id if suggested else None, suggested_name=suggested.name if suggested else None, group=v.NOT_ATTENDING if not r.attending else crm_group, crm_group=crm_group, attending=r.attending, role=r.role,  # type: ignore[arg-type]
             source=r.source, ae=_person(names, ae_id), sdr=_person(names, sdr_id), owner_set_here=bool(account) and (r.owner_ae_id, r.owner_sdr_id) != (account.assigned_to_id, account.sdr_id) and bool(r.owner_ae_id or r.owner_sdr_id),
             unowned=ae_id is None and sdr_id is None, mine=viewer_id is not None and viewer_id in (ae_id, sdr_id), status=state.status if state else None, rank_score=r.rank_score, rank_reason=r.rank_reason, offer_ticket=r.offer_ticket, deal_id=state.deal_id if state else None, deal_stage=state.deal_stage if state else None, deal_owner=_person(names, state.deal_owner_id) if state else None,

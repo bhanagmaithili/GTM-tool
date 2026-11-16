@@ -6,6 +6,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, toast } from "@/shared/ui";
 
+import { TierSegmentFilter, type TierSegment } from "@/features/accounts/TierSegmentFilter";
 import { crmState, matchLabel } from "./format";
 import { ImportAccountsDialog } from "./ImportAccountsDialog";
 import { OwnerPicker } from "./OwnerPicker";
@@ -19,6 +20,10 @@ const ROW_GRID = "lg:grid lg:grid-cols-[minmax(0,2fr)_12rem_minmax(8rem,1.1fr)_m
 const CELL_LABEL = "text-xs font-medium text-fg-muted lg:sr-only";
 
 /** The event's account list: a chip per group, each company's CRM state, and AE and SDR pickers. Exported for the event page's Accounts tab. */
+/** The account sits on one of the tiers and in one of the segments asked for; nothing asked shows everything. */
+const hit = (value: string | null | undefined, asked: string[]) => !asked.length || (value ? asked.includes(value) : asked.includes("__empty__"));
+const fits = (item: { abm_tier?: string | null; segment?: string | null }, narrow: TierSegment) => hit(item.abm_tier, narrow.abm_tier) && hit(item.segment, narrow.segment);
+
 export function EventAccountsTable({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const [group, setGroup] = useState<GroupKey | null>(null);
@@ -27,6 +32,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   const [starting, setStarting] = useState(false);
   const [ownRow, setOwnRow] = useState<{ id: string; group: GroupKey } | null>(null);
   const { data, isLoading, isError } = useListEventAccounts(eventId);
+  const [narrow, setNarrow] = useState<TierSegment>({ abm_tier: [], segment: [] });
   const { data: team } = useListTeamMembers();
   useEffect(() => setLimit(PAGE_SIZE), [group]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEventAccountsQueryKey(eventId) });
@@ -40,7 +46,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
   };
   if (isLoading) return <Skeleton className="h-40" />;
   if (isError || !data) return <ErrorState title="Couldn't load this event's accounts" />;
-  const items = data.items.filter((item) => !group || item.group === group);
+  const items = data.items.filter((item) => (!group || item.group === group) && fits(item, narrow));
   const shown = items.slice(0, limit);
   const members = team ?? [];
   return (
@@ -57,6 +63,7 @@ export function EventAccountsTable({ eventId }: { eventId: string }) {
           </button>
         ))}
         {data.unowned ? <Badge tone="danger">{data.unowned} with no owner</Badge> : null}
+        <TierSegmentFilter value={narrow} onChange={setNarrow} />
       </div>
       {data.can_edit ? (
         <div className="flex flex-wrap items-center gap-2">

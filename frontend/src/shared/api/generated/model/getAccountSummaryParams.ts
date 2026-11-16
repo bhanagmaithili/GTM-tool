@@ -10,6 +10,7 @@ import type { GetAccountSummaryIntentItem } from './getAccountSummaryIntentItem'
 import type { GetAccountSummaryHqItem } from './getAccountSummaryHqItem';
 import type { GetAccountSummaryVerdictItem } from './getAccountSummaryVerdictItem';
 import type { GetAccountSummaryMotionItem } from './getAccountSummaryMotionItem';
+import type { GetAccountSummaryAbmTierItem } from './getAccountSummaryAbmTierItem';
 
 export type GetAccountSummaryParams = {
 q?: string | null;
@@ -90,6 +91,10 @@ outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | '
  * The account's Sales motion; __empty__ = not set.
  */
 motion?: GetAccountSummaryMotionItem[];
+/**
+ * The account's ABM tier; __empty__ = not on the hunt list.
+ */
+abm_tier?: GetAccountSummaryAbmTierItem[];
 /**
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */

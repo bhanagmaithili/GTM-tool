@@ -32,6 +32,7 @@ import type {
   EnrollIn,
   EnrollResult,
   EnrollmentView,
+  GetSequenceResultsParams,
   HTTPValidationError,
   LeftOut,
   LeftOutIn,
@@ -2903,19 +2904,37 @@ export const usePublishSequence = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What the sequence did, optionally for the Tier 1 (or another tier) and segment accounts only. Read only.
  * @summary Get Sequence Results
  */
-export const getGetSequenceResultsUrl = (sequenceId: string,) => {
+export const getGetSequenceResultsUrl = (sequenceId: string,
+    params?: GetSequenceResultsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["abm_tier","segment"];
 
-  
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  return `/api/v2/sequences/${sequenceId}/results`
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sequences/${sequenceId}/results?${stringifiedParams}` : `/api/v2/sequences/${sequenceId}/results`
 }
 
-export const getSequenceResults = async (sequenceId: string, options?: RequestInit): Promise<Results> => {
+export const getSequenceResults = async (sequenceId: string,
+    params?: GetSequenceResultsParams, options?: RequestInit): Promise<Results> => {
   
-  return apiFetch<Results>(getGetSequenceResultsUrl(sequenceId),
+  return apiFetch<Results>(getGetSequenceResultsUrl(sequenceId,params),
   {      
     ...options,
     method: 'GET'
@@ -2928,23 +2947,25 @@ export const getSequenceResults = async (sequenceId: string, options?: RequestIn
 
 
 
-export const getGetSequenceResultsQueryKey = (sequenceId?: string,) => {
+export const getGetSequenceResultsQueryKey = (sequenceId?: string,
+    params?: GetSequenceResultsParams,) => {
     return [
-    `/api/v2/sequences/${sequenceId}/results`
+    `/api/v2/sequences/${sequenceId}/results`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getGetSequenceResultsQueryOptions = <TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetSequenceResultsQueryOptions = <TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(sequenceId: string,
+    params?: GetSequenceResultsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetSequenceResultsQueryKey(sequenceId);
+  const queryKey =  queryOptions?.queryKey ?? getGetSequenceResultsQueryKey(sequenceId,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSequenceResults>>> = ({ signal }) => getSequenceResults(sequenceId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSequenceResults>>> = ({ signal }) => getSequenceResults(sequenceId,params, { signal, ...requestOptions });
 
       
 
@@ -2958,7 +2979,8 @@ export type GetSequenceResultsQueryError = HTTPValidationError
 
 
 export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(
- sequenceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>> & Pick<
+ sequenceId: string,
+    params: undefined |  GetSequenceResultsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSequenceResults>>,
           TError,
@@ -2968,7 +2990,8 @@ export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSeque
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(
- sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>> & Pick<
+ sequenceId: string,
+    params?: GetSequenceResultsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSequenceResults>>,
           TError,
@@ -2978,7 +3001,8 @@ export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSeque
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(
- sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ sequenceId: string,
+    params?: GetSequenceResultsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -2986,11 +3010,12 @@ export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSeque
  */
 
 export function useGetSequenceResults<TData = Awaited<ReturnType<typeof getSequenceResults>>, TError = HTTPValidationError>(
- sequenceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ sequenceId: string,
+    params?: GetSequenceResultsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSequenceResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetSequenceResultsQueryOptions(sequenceId,options)
+  const queryOptions = getGetSequenceResultsQueryOptions(sequenceId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

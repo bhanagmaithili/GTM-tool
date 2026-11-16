@@ -88,6 +88,8 @@ class AccountFilters:
     set_aside: str | None = None
     # The account's Sales motion (M1, M2, M4, or EMPTY for none set).
     motions: tuple[str, ...] = ()
+    # The account's ABM tier (tier_1, tier_2, tier_3, or EMPTY for not on the hunt list).
+    abm_tiers: tuple[str, ...] = ()
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -216,6 +218,7 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         _values_or_empty(a.disposition, filters.dispositions),
         _values_or_empty(a.recommended_outreach_lane, filters.lanes),
         _values_or_empty(a.motion, filters.motions),
+        _values_or_empty(a.abm_tier, filters.abm_tiers),
     ):
         if clause is not None:
             stmt = stmt.where(clause)

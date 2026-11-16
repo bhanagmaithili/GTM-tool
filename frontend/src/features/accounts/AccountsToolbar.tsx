@@ -30,6 +30,7 @@ const FITS = [
   { value: "__empty__", label: "No tier yet" },
 ];
 const NO_MOTION = { value: "__empty__", label: "Not set" };
+const ABM_TIERS = [{ value: "tier_1", label: "Tier 1" }, { value: "tier_2", label: "Tier 2" }, { value: "tier_3", label: "Tier 3" }, { value: "__empty__", label: "Not on the hunt list" }];
 const AGENT_INTENTS = [
   { value: "high", label: "High (6 or more)", color: "red" as const },
   { value: "low", label: "Low (5 or less)", color: "blue" as const },
@@ -90,6 +91,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       <MultiSelect label="Motion" options={[...(options?.motions ?? []), NO_MOTION]} value={state.motion} onChange={(motion) => update({ motion })} />
+      <MultiSelect label="ABM tier" options={ABM_TIERS} value={state.abm_tier} onChange={(abm_tier) => update({ abm_tier })} />
       {showFit ? fit : null}
       {marketing ? (
         <>

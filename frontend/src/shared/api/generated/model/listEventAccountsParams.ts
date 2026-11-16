@@ -4,10 +4,20 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ListEventAccountsAbmTierItem } from './listEventAccountsAbmTierItem';
+import type { ListEventAccountsSegmentItem } from './listEventAccountsSegmentItem';
 
 export type ListEventAccountsParams = {
 /**
  * Only this group.
  */
 group?: string | null;
+/**
+ * Only accounts on this ABM tier; __empty__ = not on the hunt list.
+ */
+abm_tier?: ListEventAccountsAbmTierItem[];
+/**
+ * Only accounts in this segment (the account's Sales motion); __empty__ = not set.
+ */
+segment?: ListEventAccountsSegmentItem[];
 };

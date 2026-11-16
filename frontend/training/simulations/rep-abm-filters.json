@@ -1,0 +1,32 @@
+{
+  "id": "rep-abm-filters",
+  "title": "Tier 1 and segment filters",
+  "personas": [
+    "sdr",
+    "ae"
+  ],
+  "feature": "marketing",
+  "sandbox": "my_day_v1",
+  "summary": "Narrow your meetings, sequence results and accounts to Tier 1 or a segment.",
+  "learned": [
+    "The ABM tier filter",
+    "Segment filter"
+  ],
+  "routes": [
+    "/meetings"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.40-abmfilters",
+  "version": "v5.40-abmfilters",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The Meetings list, a sequence's Results tab and the Accounts list can now be narrowed to Tier 1 accounts and to a segment (the account's motion). The filters only change what you see.",
+      "action": "next",
+      "route": "/meetings"
+    }
+  ]
+}

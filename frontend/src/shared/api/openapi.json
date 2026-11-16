@@ -22305,6 +22305,18 @@
       },
       "EventAccount": {
         "properties": {
+          "abm_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's ABM tier (tier_1, tier_2, tier_3); None when not on the hunt list or not matched yet.",
+            "title": "Abm Tier"
+          },
           "account_id": {
             "anyOf": [
               {
@@ -22522,6 +22534,18 @@
                 "type": "null"
               }
             ]
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's segment: its Sales motion (M1, M2, M4); None when not set or not matched yet.",
+            "title": "Segment"
           },
           "source": {
             "title": "Source",
@@ -77799,6 +77823,27 @@
             }
           },
           {
+            "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
             "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
             "in": "query",
             "name": "set_aside",
@@ -78582,6 +78627,27 @@
                 "type": "string"
               },
               "title": "Motion",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
               "type": "array"
             }
           },
@@ -79577,6 +79643,27 @@
             }
           },
           {
+            "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
             "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
             "in": "query",
             "name": "set_aside",
@@ -80273,6 +80360,27 @@
                 "type": "string"
               },
               "title": "Motion",
+              "type": "array"
+            }
+          },
+          {
+            "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "The account's ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
               "type": "array"
             }
           },
@@ -90524,6 +90632,48 @@
               ],
               "description": "Only this group.",
               "title": "Group"
+            }
+          },
+          {
+            "description": "Only accounts on this ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only accounts on this ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only accounts in this segment (the account's Sales motion); __empty__ = not set.",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only accounts in this segment (the account's Sales motion); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Segment",
+              "type": "array"
             }
           }
         ],
@@ -102512,6 +102662,48 @@
                 "type": "string"
               },
               "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only meetings with an account on this ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only meetings with an account on this ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only meetings with an account in this segment (its Sales motion); __empty__ = not set.",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only meetings with an account in this segment (its Sales motion); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Segment",
               "type": "array"
             }
           },
@@ -117965,6 +118157,7 @@
     },
     "/api/v2/sequences/{sequence_id}/results": {
       "get": {
+        "description": "What the sequence did, optionally for the Tier 1 (or another tier) and segment accounts only. Read only.",
         "operationId": "get_sequence_results",
         "parameters": [
           {
@@ -117975,6 +118168,48 @@
               "format": "uuid",
               "title": "Sequence Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only people at accounts on this ABM tier; __empty__ = not on the hunt list.",
+            "in": "query",
+            "name": "abm_tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only people at accounts on this ABM tier; __empty__ = not on the hunt list.",
+              "items": {
+                "enum": [
+                  "tier_1",
+                  "tier_2",
+                  "tier_3",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Abm Tier",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only people at accounts in this segment (the account's Sales motion); __empty__ = not set.",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only people at accounts in this segment (the account's Sales motion); __empty__ = not set.",
+              "items": {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M4",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Segment",
+              "type": "array"
             }
           }
         ],

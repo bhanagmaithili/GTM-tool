@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EventAccountAbmTier } from './eventAccountAbmTier';
 import type { EventAccountAccountId } from './eventAccountAccountId';
 import type { EventAccountAe } from './eventAccountAe';
 import type { EventAccountCrmGroup } from './eventAccountCrmGroup';
@@ -21,11 +22,14 @@ import type { EventAccountReviewedAt } from './eventAccountReviewedAt';
 import type { EventAccountReviewedBy } from './eventAccountReviewedBy';
 import type { EventAccountRole } from './eventAccountRole';
 import type { EventAccountSdr } from './eventAccountSdr';
+import type { EventAccountSegment } from './eventAccountSegment';
 import type { EventAccountStatus } from './eventAccountStatus';
 import type { EventAccountSuggestedId } from './eventAccountSuggestedId';
 import type { EventAccountSuggestedName } from './eventAccountSuggestedName';
 
 export interface EventAccount {
+  /** The account's ABM tier (tier_1, tier_2, tier_3); None when not on the hunt list or not matched yet. */
+  abm_tier?: EventAccountAbmTier;
   account_id?: EventAccountAccountId;
   ae?: EventAccountAe;
   attending: boolean;
@@ -52,6 +56,8 @@ export interface EventAccount {
   reviewed_by?: EventAccountReviewedBy;
   role?: EventAccountRole;
   sdr?: EventAccountSdr;
+  /** The account's segment: its Sales motion (M1, M2, M4); None when not set or not matched yet. */
+  segment?: EventAccountSegment;
   source: string;
   status?: EventAccountStatus;
   suggested_id?: EventAccountSuggestedId;

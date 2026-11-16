@@ -79,7 +79,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion","abm_tier"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -267,7 +267,7 @@ export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion","abm_tier"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -950,7 +950,7 @@ export const getGetAccountSearchTermsUrl = (params?: GetAccountSearchTermsParams
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion","abm_tier"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1065,7 +1065,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict","industry","tag","designation","motion","abm_tier"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
