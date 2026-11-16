@@ -196,9 +196,9 @@ async def test_a_person_adds_one_lead_by_hand_and_the_same_person_is_opened_not_
     assert (await api.get("/api/v2/intake/leads", headers=head)).json()["counts"] == {"pending": 1}
 
 
-async def test_adding_a_lead_by_hand_needs_an_email_and_a_name_and_a_real_profile_link(api, db_session):
+async def test_adding_a_lead_by_hand_needs_an_email_and_a_real_profile_link(api, db_session):
     head = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
-    for body in ({"first_name": "Ada"}, {"email": "ada@northwind.example"}, {"email": "ada@northwind.example", "first_name": "Ada", "linkedin_url": "https://example.com/ada"}, {"email": "nope", "first_name": "Ada"}):
+    for body in ({"first_name": "Ada"}, {"email": "ada@northwind.example", "first_name": "Ada", "linkedin_url": "https://example.com/ada"}, {"email": "nope", "first_name": "Ada"}):
         assert (await api.post("/api/v2/intake/leads/add", json=body, headers=head)).status_code == 422
     assert (await api.get("/api/v2/intake/leads", headers=head)).json()["counts"] == {}
     rep = bearer(token_for(await make_user(db_session, role="rep"), "rep"))

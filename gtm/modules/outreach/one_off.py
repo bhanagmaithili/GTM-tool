@@ -25,7 +25,7 @@ from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
-from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+from gtm.platform.outbound import BLOCKED_NOTE, is_test_lead, may_reach
 
 _i = OutreachInboxRecord
 EVENT = "email_sent_one_off"
@@ -98,7 +98,7 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, body: OneOffSe
     contact = await session.get(ProspectRecord, body.contact_id)
     if contact is None or not (contact.email or "").strip():
         raise Unprocessable("Not sent: they have no email address.")
-    if not may_reach(contact.email, contact):
+    if not may_reach(contact.email) or is_test_lead(contact):
         raise Unprocessable(f"Not sent: {BLOCKED_NOTE}")
     if why := await _stays_own(session, contact):
         raise Unprocessable(f"Not sent: {why}")

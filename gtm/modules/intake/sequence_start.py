@@ -95,11 +95,13 @@ async def find_or_add_prospect(session: AsyncSession, lead: Lead, account: Accou
     except Unprocessable:
         address = None
     found = await session.get(ProspectRecord, lead.prospect_id) if lead.prospect_id else None
-    only = (ProspectRecord.lead_origin == TEST_LEAD_ORIGIN,) if lead.is_test else ()  # a test lead only ever matches its own kind of prospect, never a real person
     if found is not None and lead.is_test != (found.lead_origin == TEST_LEAD_ORIGIN):
         found = None
     if found is None and email:
-        found = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == email, *only).order_by(ProspectRecord.company_id == account.id, ProspectRecord.created_at.desc()).limit(1))
+        found = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == email).order_by(ProspectRecord.company_id == account.id, ProspectRecord.created_at.desc()).limit(1))
+    if lead.is_test and found is not None and found.lead_origin != TEST_LEAD_ORIGIN:
+        # one email is one prospect, so a test lead can't have its own row beside a real person's; it never touches that record
+        raise Unprocessable(f"{email} already belongs to a real prospect, and a test lead never uses a real person's record. Use another test address (for example name+zztest-2@beacon.li).")
     if found is None and address and not lead.is_test:
         for one in (await session.scalars(select(ProspectRecord).where(ProspectRecord.linkedin_url.is_not(None), ProspectRecord.company_id == account.id))).all():
             if same_linkedin(one.linkedin_url, address):
@@ -196,7 +198,7 @@ async def _enrol(session: AsyncSession, lead: Lead, person: UserRecord, prospect
         return "held"
     queued = enrollment.status == "queued"
     drafting = "" if queued else await _draft_day_one(session, enrollment, sequence, person, now)
-    await _say(session, lead, "sequence_started", f"{'Queued for' if queued else 'Enrolled in'} {sequence.name} ({kind.replace('_', ' ')}), sender {person.name}: " + ("waits for room in their day." if queued else "every step lands in their Review as a draft; nothing sends by itself." + (" It is a test lead: every draft is labelled TEST and nothing is ever sent." if lead.is_test else "") + drafting), sequence_id=str(sequence.id), enrollment_id=str(enrollment.id), lead_type=kind)
+    await _say(session, lead, "sequence_started", f"{'Queued for' if queued else 'Enrolled in'} {sequence.name} ({kind.replace('_', ' ')}), sender {person.name}: " + ("waits for room in their day." if queued else "every step lands in their Review as a draft; nothing sends by itself." + drafting) + (" It is a test lead: every draft is labelled TEST and nothing is ever sent." if lead.is_test else ""), sequence_id=str(sequence.id), enrollment_id=str(enrollment.id), lead_type=kind)
     return "queued" if queued else "enrolled"
 
 

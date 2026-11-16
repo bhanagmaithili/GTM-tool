@@ -117,7 +117,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         status = contact.email_status if contact is not None else None
         _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else GRADE_HOLD, now)
         return None
-    if not may_reach(contact.email, contact):
+    if not may_reach(contact.email) or is_test_lead(contact):
         _hold(draft, TEST_LEAD_NOTE if is_test_lead(contact) else BLOCKED_NOTE, now)
         return None
     if not own and await own_mailbox.on_live_deals(session, [contact.id]):

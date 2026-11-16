@@ -14,7 +14,7 @@ from gtm.modules.notifications.models import ChatSpaceRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import outbound
 from gtm.platform.secrets import seal
-from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
+from tests.gtm.factories import bearer, make_prospect, make_user, token_for
 from tests.gtm.test_gtm_lead_sequence_start import NOW, _world
 
 TEST_EMAIL = "marketing+zztest-1@beacon.li"
@@ -57,32 +57,44 @@ async def test_a_test_lead_is_picked_up_by_the_qualifier_like_any_pending_lead(a
 
 
 async def test_a_test_lead_gets_its_own_test_prospect_and_a_labelled_enrolment_and_is_never_sendable(api, db_session, monkeypatch):
+    from tests.gtm.test_gtm_lead_sequence_start import _kinds
+
+    lead, sdr, cfg, account, seq = await _world(api, db_session)
+    lead.is_test, lead.email = True, TEST_EMAIL
+    await db_session.commit()
+    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) in ("enrolled", "queued"), await _kinds(db_session, lead)
+    prospect = await db_session.get(ProspectRecord, lead.prospect_id)
+    assert prospect.lead_origin == outbound.TEST_LEAD_ORIGIN  # outside every marketing cohort
+    for production in (True, False):  # whatever the environment and whatever is switched on
+        monkeypatch.setattr(outbound, "get_settings", lambda production=production: type("S", (), {"is_production": production, "outreach_nonprod_recipients": "@beacon.li"})())
+        assert outbound.is_test_lead(prospect) is True
+    monkeypatch.setattr(outbound, "get_settings", lambda: type("S", (), {"is_production": True, "outreach_nonprod_recipients": ""})())
+    assert outbound.may_reach("real@northwind.example") is True and outbound.is_test_lead(ProspectRecord(lead_origin="marketing")) is False
+    assert "test lead" in " ".join(text for _, text in await _kinds(db_session, lead))
+
+
+async def test_a_test_lead_never_borrows_a_real_prospect_with_the_same_address(api, db_session):
+    from tests.gtm.test_gtm_lead_sequence_start import _kinds
+
     lead, sdr, cfg, account, seq = await _world(api, db_session)
     lead.is_test, lead.email = True, TEST_EMAIL
     real = await make_prospect(db_session, account, first_name="Real", last_name="Person", email=TEST_EMAIL, lead_origin="marketing")
     await db_session.commit()
-    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) in ("enrolled", "queued")
-    prospect = await db_session.get(ProspectRecord, lead.prospect_id)
-    assert prospect.id != real and prospect.lead_origin == outbound.TEST_LEAD_ORIGIN  # never the real person with the same address, and outside every marketing cohort
-    assert (await db_session.get(ProspectRecord, real)).lead_origin == "marketing"
-    for production in (True, False):  # whatever the environment and whatever is switched on
-        monkeypatch.setattr(outbound, "get_settings", lambda production=production: type("S", (), {"is_production": production, "outreach_nonprod_recipients": "@beacon.li"})())
-        assert outbound.may_reach(prospect.email, prospect) is False
-        assert outbound.may_reach(TEST_EMAIL) is production or outbound.may_reach(TEST_EMAIL) is True
-    monkeypatch.setattr(outbound, "get_settings", lambda: type("S", (), {"is_production": True, "outreach_nonprod_recipients": ""})())
-    assert outbound.may_reach("real@northwind.example", await db_session.get(ProspectRecord, real)) is True
+    assert await sequence_start.start(db_session, lead, sdr, cfg, NOW) == "held"
+    assert (await db_session.get(ProspectRecord, real)).lead_origin == "marketing" and lead.prospect_id is None
+    assert "real prospect" in " ".join(text for _, text in await _kinds(db_session, lead))
 
 
-def test_every_send_path_that_looks_at_a_prospect_passes_it_to_may_reach():
-    """The hard guard lives in may_reach(address, contact). Calls that only have an address are listed, each one reviewed."""
+def test_every_send_path_that_has_the_prospect_also_checks_it_is_not_a_test_lead():
+    """The hard guard: each place that looks at a prospect before sending checks is_test_lead(contact) next to may_reach. Address-only callers are reviewed and listed."""
     address_only = {"gtm/modules/outreach/preview_test.py", "gtm/modules/outreach/inboxes.py", "gtm/modules/prospects/reach.py", "gtm/modules/dealcycle/drafts.py"}
     root = Path(__file__).resolve().parents[2]
     bad = []
     for path in (root / "gtm").rglob("*.py"):
         rel = str(path.relative_to(root))
-        for call in re.findall(r"may_reach\(([^)]*)\)", path.read_text()):
-            if rel != "gtm/platform/outbound.py" and "contact" not in call and rel not in address_only:
-                bad.append((rel, call))
+        text = path.read_text()
+        if rel != "gtm/platform/outbound.py" and re.search(r"\bmay_reach\(", text) and rel not in address_only and "is_test_lead(" not in text:
+            bad.append(rel)
     assert bad == []
 
 
@@ -109,7 +121,7 @@ async def test_chat_posts_for_a_test_lead_say_test(api, db_session, monkeypatch)
 
 
 async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_the_sourcing_row_is_a_test(api, db_session):
-    lead, sdr, cfg, account, seq = await _world(api, db_session)
+    lead, sdr, cfg, account, seq = await _world(api, db_session, with_account=False)
     lead.is_test = True
     await db_session.commit()
     from gtm.modules.sourcing.models import SourcingAccountRecord

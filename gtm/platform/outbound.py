@@ -12,11 +12,9 @@ def is_test_lead(contact: object) -> bool:
     return getattr(contact, "lead_origin", None) == TEST_LEAD_ORIGIN
 
 
-def may_reach(address: str | None, contact: object = None) -> bool:
+def may_reach(address: str | None) -> bool:
     """In production, anyone. Elsewhere, an address in ``OUTREACH_NONPROD_RECIPIENTS``, or one at a domain listed there as ``@domain``.
-    Whatever the environment or switches, never a test lead's person (pass the prospect to have it checked)."""
-    if is_test_lead(contact):
-        return False
+    A test lead's person is never reachable whatever this says: every send path that has the prospect also checks ``is_test_lead(contact)``."""
     settings = get_settings()
     if settings.is_production:
         return True

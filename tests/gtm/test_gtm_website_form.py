@@ -79,7 +79,7 @@ def test_field_labels_are_mapped_by_alias_and_the_rest_rides_along():
     lead = website.to_lead({"Work Email": "a@acme.example", "First name": "Ada", "Last Name": "L", "Company Name": "Acme", "Job title": "Ops manager", "UTM Source": "li",
                             "How can we help?": "Demo please", "Event": "Summit", "hp": ""}, None, "demo", "s1")  # fmt: skip
     assert (lead.email, lead.first_name, lead.last_name, lead.company, lead.title, lead.utm_source, lead.message) == ("a@acme.example", "Ada", "L", "Acme", "Ops manager", "li", "Demo please")
-    assert lead.model_extra["Event"] == "Summit" and lead.model_extra["lead_type"] == "other" and lead.external_id == "s1"
+    assert lead.model_extra["Event"] == "Summit" and lead.lead_type == "other" and lead.external_id == "s1"
 
 
 def test_the_rate_limit_answers_after_thirty_a_minute_from_one_address():

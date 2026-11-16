@@ -51,6 +51,7 @@ function outcome(lead: InboundLead, now: Date): string | null {
   if (lead.status === "rejected") return `Rejected${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   if (lead.status === "duplicate") return `Duplicate${by}${when}${lead.reason ? `: ${lead.reason}` : ""}`;
   if (lead.status === "test") return "A test entry from the workspace's own domain";
+  if (lead.is_test) return `Test lead: it runs the whole flow and nothing is sent outside. Now: ${lead.status.replace("_", " ")}`;
   if (lead.status === "marketing_lead") return `Accepted as a marketing lead${when}`;
   if (lead.status === "converted") return `Converted to a sales account${when}`;
   if (lead.status === "not_a_fit") return `Not a fit${when}${lead.reason ? `: ${lead.reason}` : ""}`;
@@ -69,6 +70,7 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium text-fg">{leadName(lead)}</span>
           {lead.title ? <span className="text-fg-muted">{lead.title}</span> : null}
+          {lead.is_test ? <Tag color="gray">TEST</Tag> : null}
           <Match lead={lead} />
           <SideTags lead={lead} />
         </div>

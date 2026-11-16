@@ -3,11 +3,20 @@ import { useState } from "react";
 import type { LeadIn } from "@/shared/api/generated/model";
 import { addLead } from "@/shared/api/generated/intake/intake";
 import { isApiError } from "@/shared/api/http";
-import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { ATTRIBUTION_LABELS } from "./attribution";
 import { ATTRIBUTION_FIELDS } from "./mapping";
 
+const LEAD_TYPES: [string, string][] = [
+  ["", "Not sure"],
+  ["demo_request", "Demo request"],
+  ["contact_sales", "Contact sales"],
+  ["partnership", "Partnership"],
+  ["content_download", "Content download"],
+];
+
 const EMPTY: Record<string, string> = {
+  lead_type: "",
   email: "",
   first_name: "",
   last_name: "",
@@ -27,7 +36,7 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (key: string) => (event: { target: { value: string } }) => setDraft((current) => ({ ...current, [key]: event.target.value }));
-  const ready = draft.email.trim() && (draft.first_name.trim() || draft.last_name.trim());
+  const ready = draft.email.trim(); // an email is enough: a content download often brings nothing else
 
   const submit = async () => {
     setBusy(true);
@@ -74,7 +83,19 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
           <Field label="LinkedIn URL">
             <Input value={draft.linkedin_url} onChange={set("linkedin_url")} placeholder="linkedin.com/in/…" />
           </Field>
-          <Field label="First name" hint="A first or a last name is needed.">
+          <Field label="Type of lead" hint="Picks the marketing sequence. A partnership lead goes to the Partnerships side.">
+            <Select value={draft.lead_type} onChange={set("lead_type")}>
+              {LEAD_TYPES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Asset" hint="The ebook, report or form it came from.">
+            <Input value={draft.asset} onChange={set("asset")} />
+          </Field>
+          <Field label="First name" hint="Optional.">
             <Input value={draft.first_name} onChange={set("first_name")} />
           </Field>
           <Field label="Last name">
@@ -102,7 +123,7 @@ export function AddLeadDialog({ onClose, onDone, onExisting }: { onClose: () => 
         <details open className="rounded-md border border-line-subtle px-3 py-2">
           <summary className="cursor-pointer text-sm font-medium text-fg">Attribution (optional)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {ATTRIBUTION_FIELDS.map((key) => (
+            {ATTRIBUTION_FIELDS.filter((key) => key !== "asset").map((key) => (
               <Field key={key} label={ATTRIBUTION_LABELS[key]} className={key === "landing_page_url" ? "sm:col-span-2" : undefined}>
                 <Input value={draft[key]} onChange={set(key)} />
               </Field>

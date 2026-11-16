@@ -2251,6 +2251,7 @@ export * from './leadInFirstName';
 export * from './leadInForm';
 export * from './leadInLandingPageUrl';
 export * from './leadInLastName';
+export * from './leadInLeadType';
 export * from './leadInLinkedinUrl';
 export * from './leadInMessage';
 export * from './leadInName';
