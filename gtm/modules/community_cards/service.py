@@ -84,12 +84,12 @@ def _title(card: Card) -> str:
     return f"Answer on {card.platform.capitalize()}: {text[:90]}{'…' if len(text) > 90 else ''}"
 
 
-async def open_task(session: AsyncSession, card: Card, actor: Actor) -> None:
+async def open_task(session: AsyncSession, card: Card, actor: Actor | None) -> None:
     """The owner's Marketing task for the card, so it shows in My day and Tasks like any other. Marketing workspace only."""
     task_id, now = uuid.uuid4(), utc_now_naive()
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=_title(card), description=f"{card.thread_url}\n\n{card.question}"[:5000], status="open", priority="medium",
-        source="community", assigned_to_id=card.owner_id, created_by_id=actor.user_id, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
+        source="community", assigned_to_id=card.owner_id, created_by_id=actor.user_id if actor else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
     card.task_id = task_id
 
 

@@ -62,7 +62,10 @@ async def test_load_list_switch_and_why_a_run_is_blocked(api, db_session):
     owner, ceo = await _person(db_session, "ceo")
     await _plan(db_session, owner)
     listed = (await api.post(f"{BASE}/audits/load", headers=ceo)).json()
-    assert len(listed["audits"]) == 9 and listed["enabled"] is False
+    assert len(listed["audits"]) == 15 and listed["enabled"] is False
+    new = {a["key"]: a for a in listed["audits"]}
+    assert all(new[k]["enabled"] is False and new[k]["slot"] for k in ("ai_answers", "tier1_list", "community_scout", "claims", "reference_pool", "expansion_triggers"))  # the new slots are registered OFF
+    assert new["site"]["slot"] == "marketing.audit.site" and new["site"]["schedule"] == "weekly" and new["site"]["schedule_day"] == 0
     assert (await api.post(f"{BASE}/audits/load", headers=ceo)).json()["audits"] == listed["audits"]  # again: nothing added or changed
     site = next(a for a in listed["audits"] if a["key"] == "site")
     assert site["can_run"] is False and "switched off" in site["blocked_reason"] and site["motion_key"] == "be-found"
@@ -201,3 +204,68 @@ async def test_an_admin_edits_an_audits_agent_id_mode_channel_and_turns_one_audi
     assert cleared["channel"] is None and cleared["can_run"] is True
     _, ae = await _person(db_session, "ae")
     assert (await api.patch(f"{BASE}/audits/links", json={"agent_id": "x"}, headers=ae)).status_code == 403
+
+
+async def test_a_named_owner_gets_the_task_it_is_closed_when_the_check_passes_and_a_repeat_makes_no_second_task(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    vinay, _ = await _person(db_session, "marketing")
+    done = (await api.patch(f"{BASE}/audits/links", json={"owner_id": str(vinay), "schedule": "weekly", "schedule_day": 2}, headers=ceo)).json()
+    assert done["owner_id"] == str(vinay) and done["schedule"] == "weekly" and done["schedule_day"] == 2
+    _, ae = await _person(db_session, "ae")
+    assert (await api.patch(f"{BASE}/audits/links", json={"owner_id": str(owner)}, headers=ae)).status_code == 403
+    rows = [{"title": "Page is missing a title"}]
+    for _ in range(2):  # the same finding twice
+        run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], rows), headers=TOKEN)
+        await db_session.commit()
+    tasks = (await db_session.execute(text("SELECT assigned_to_id, status FROM tasks WHERE source = 'audit_finding'"))).all()
+    assert len(tasks) == 1 and tasks[0][0] == vinay and tasks[0][1] == "open"
+    run = (await api.post(f"{BASE}/audits/links/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)  # the live check no longer shows it
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE source = 'audit_finding'"))).scalar() == "done"
+
+
+async def test_due_audits_start_once_a_period_only_while_both_switches_are_on(api, db_session, studio):
+    from gtm.modules.marketing_plan import audits_schedule
+
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.patch(f"{BASE}/audits/links", json={"agent_id": "abc", "schedule": "daily"}, headers=ceo)
+    assert await audits_schedule.run_due(db_session) == []  # the audit switch is off
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    started = await audits_schedule.run_due(db_session)
+    assert "links" in started and set(started) == {"site", "recotap_signals", "list_reconcile", "links"}  # the loaded audits with a schedule and an agent id
+    assert await audits_schedule.run_due(db_session) == []  # already ran this period, whatever the outcome
+    assert len(studio.calls) == len(started)
+    monday = utc_now_naive().replace(hour=9) - timedelta(days=utc_now_naive().weekday())
+    assert audits_schedule.period_start("weekly", 0, monday).weekday() == 0 and audits_schedule.period_start("monthly", None, monday).day == 1
+    assert await audits_schedule.trigger(db_session, "before_event") == ["capture"]  # the capture audit is set to run before each event
+    assert await audits_schedule.trigger(db_session, "before_publish") == []  # none is set to run before publishing
+    assert await audits_schedule.trigger(db_session, "daily") == []  # only the two event moments are triggers
+
+
+async def test_the_community_scout_makes_one_card_and_task_per_thread_and_leaves_them_when_a_thread_drops_out(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    answerer, _ = await _person(db_session, "marketing")
+    patched = (await api.patch(f"{BASE}/audits/community_scout", json={"agent_id": "scout1", "enabled": True, "owner_id": str(answerer), "watch": " r/ERP \n\n forum.example.com "}, headers=ceo)).json()
+    assert patched["watch"] == "r/ERP\nforum.example.com"
+    thread = {"title": "How do you cut implementation time?", "thread_url": "https://reddit.com/r/ERP/comments/abc", "platform": "reddit", "question": "How do you cut implementation time?", "suggested_reply": "Start with a template."}
+    for _ in range(2):
+        run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+        await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], [thread]), headers=TOKEN)
+        await db_session.commit()
+    assert studio.calls[0]["query"]["watch"] == ["r/ERP", "forum.example.com"]
+    cards = (await db_session.execute(text("SELECT owner_id, status, task_id FROM community_cards"))).all()
+    assert len(cards) == 1 and cards[0][0] == answerer and cards[0][1] == "new" and cards[0][2] is not None
+    run = (await api.post(f"{BASE}/audits/community_scout/run", headers=ceo)).json()
+    await api.post(f"{BASE}/audits/callback", json=_answer(run["id"], []), headers=TOKEN)
+    await db_session.commit()
+    assert (await db_session.execute(text("SELECT status FROM tasks WHERE id = :t"), {"t": cards[0][2]})).scalar() == "open"

@@ -8,6 +8,10 @@ import type { AuditEditAgentId } from './auditEditAgentId';
 import type { AuditEditChannel } from './auditEditChannel';
 import type { AuditEditEnabled } from './auditEditEnabled';
 import type { AuditEditMode } from './auditEditMode';
+import type { AuditEditOwnerId } from './auditEditOwnerId';
+import type { AuditEditSchedule } from './auditEditSchedule';
+import type { AuditEditScheduleDay } from './auditEditScheduleDay';
+import type { AuditEditWatch } from './auditEditWatch';
 
 export interface AuditEdit {
   /** The Studio agent that runs this audit; empty clears it. */
@@ -17,4 +21,10 @@ export interface AuditEdit {
   /** Switch this one audit on or off. */
   enabled?: AuditEditEnabled;
   mode?: AuditEditMode;
+  /** The person its findings go to first; empty clears it. Must be an active Marketing user. */
+  owner_id?: AuditEditOwnerId;
+  schedule?: AuditEditSchedule;
+  schedule_day?: AuditEditScheduleDay;
+  /** Community scout: what to watch, one subreddit, forum, channel or keyword per line; empty clears it. */
+  watch?: AuditEditWatch;
 }

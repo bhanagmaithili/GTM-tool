@@ -12,6 +12,12 @@ import type { AuditRowLastRun } from './auditRowLastRun';
 import type { AuditRowMode } from './auditRowMode';
 import type { AuditRowMotionKey } from './auditRowMotionKey';
 import type { AuditRowMotionName } from './auditRowMotionName';
+import type { AuditRowOwnerId } from './auditRowOwnerId';
+import type { AuditRowOwnerName } from './auditRowOwnerName';
+import type { AuditRowSchedule } from './auditRowSchedule';
+import type { AuditRowScheduleDay } from './auditRowScheduleDay';
+import type { AuditRowSlot } from './auditRowSlot';
+import type { AuditRowWatch } from './auditRowWatch';
 
 export interface AuditRow {
   agent_id: AuditRowAgentId;
@@ -30,4 +36,14 @@ export interface AuditRow {
   motion_name: AuditRowMotionName;
   name: string;
   open_findings: number;
+  /** Who its findings go to first. */
+  owner_id?: AuditRowOwnerId;
+  owner_name?: AuditRowOwnerName;
+  schedule?: AuditRowSchedule;
+  /** Weekly only: 0 Monday to 6 Sunday. */
+  schedule_day?: AuditRowScheduleDay;
+  /** The name the rest of the CRM calls it by, e.g. marketing.audit.site. */
+  slot?: AuditRowSlot;
+  /** The community scout's watch list, one per line. */
+  watch?: AuditRowWatch;
 }
