@@ -600,3 +600,25 @@ async def test_two_campaigns_that_share_their_first_fifty_characters_keep_their_
     out = await _ga4_extras(Client(), "1", WEEK, WEEK, None)
     key_events = {k: v for k, v in out.items() if k.endswith("_key_events")}
     assert sorted(key_events.values()) == [1.0, 2.0] and len(key_events) == 2  # neither overwrote the other
+
+
+
+# ---- the Google card lives on Settings > Integrations: no Marketing workspace header there (train 337 lesson) --------------------------------------------
+
+
+async def test_the_google_card_routes_work_from_settings_without_the_marketing_header(api, db_session, monkeypatch):
+    ceo = token_for(await make_user(db_session, role="ceo"), "ceo")
+    admin = token_for(await make_user(db_session, role="admin"), "admin")  # an admin without the marketing_admin grant
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    plain = bearer(ceo)  # what the Settings page sends: no X-Workspace
+    for headers in (bearer(rep), bearer(admin)):
+        assert (await api.get(BASE, headers=headers)).status_code == 403
+        assert (await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=headers)).status_code == 403
+    assert (await api.get(BASE, headers=plain)).json()["enabled"] is False
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    saved = await api.put(f"{BASE}/key", json={"key": KEY_TEXT}, headers=plain)
+    assert saved.status_code == 200 and saved.json()["has_key"] is True and "SECRETSECRET" not in saved.text
+    assert (await api.put(f"{BASE}/switch", json={"enabled": True}, headers=plain)).json()["enabled"] is True
+    assert (await api.put(f"{BASE}/switch", json={"enabled": False}, headers={**plain, "X-Workspace": "sales"})).json()["enabled"] is False

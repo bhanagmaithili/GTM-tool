@@ -15,7 +15,7 @@ import { PostedDialog } from "./PostedDialog";
 import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
-import { LastSynced } from "./GoogleSyncTab";
+import { LastSynced } from "@/features/settings/integrations/GoogleSyncCard";
 import { TilesEditor } from "./TilesEditor";
 import { VerdictControl } from "./VerdictControl";
 import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";

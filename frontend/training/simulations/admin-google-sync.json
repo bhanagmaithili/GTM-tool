@@ -13,7 +13,7 @@
   "duration_min": 1,
   "sandbox": "marketing_workspace_v1",
   "routes": [
-    "/marketing/control/google-sync"
+    "/settings/integrations"
   ],
   "summary": "Where the Google key goes, how to test it, and the switch.",
   "learned": [
@@ -23,8 +23,8 @@
   "steps": [
     {
       "id": "s1",
-      "route": "/marketing/control/google-sync",
-      "text": "Control panel, Google sync. Add the service account's email as a user of Search Console (beacon.li) and GA4, paste its key (it is never shown again), press Test connection, then Dry run to see what a week would write. Only then turn the sync On. It reads Google every Tuesday and never changes anything there. Numbers someone uploaded or typed are kept.",
+      "route": "/settings/integrations",
+      "text": "Settings, Integrations, the Google (Search Console + GA4) card (marketing admins only). Add the service account's email as a user of Search Console and GA4, paste its key (it is never shown again), press Test connection, then Dry run to see what a week would write. Only then turn the sync On. It reads Google every Tuesday and never changes anything there. Numbers someone uploaded or typed are kept. The tab that used to be on the Control panel moved here.",
       "action": "next"
     }
   ]

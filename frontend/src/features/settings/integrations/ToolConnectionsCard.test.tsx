@@ -24,6 +24,8 @@ vi.mock("@/shared/api/generated/marketing-tool-connections/marketing-tool-connec
   useSwitchTool: () => ({ isPending: false, mutate: (v: { data: { enabled: boolean } }, o: { onSuccess: () => void }) => { state.calls.push(`switch:${v.data.enabled}`); o.onSuccess(); } }),
 }));
 
+vi.mock("./GoogleSyncCard", () => ({ GoogleSyncCard: () => null }));
+
 const show = () => render(<QueryClientProvider client={new QueryClient()}><ToolConnectionsCard /></QueryClientProvider>);
 
 describe("ToolConnectionsCard", () => {

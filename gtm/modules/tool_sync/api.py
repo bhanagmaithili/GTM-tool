@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from fastapi import APIRouter
 
-from fastapi import APIRouter, Depends
-
-from gtm.modules.marketing_plan.access import is_marketing_admin
+from gtm.modules.tool_sync.access import ToolAdmin
 from gtm.modules.tool_sync import service
 from gtm.modules.tool_sync.schemas import (
     RecotapFeedStatus,
@@ -18,22 +16,10 @@ from gtm.modules.tool_sync.schemas import (
     ToolTestResult,
     ToolValuesBody,
 )
-from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Forbidden
 
 router = APIRouter(prefix="/marketing/tools", tags=["marketing tool connections"])
 
-
-async def tool_admin(actor: CurrentActor) -> Actor:
-    """Marketing admins (the CEO, and anyone given it by name), in ANY workspace. Unlike the Control panel's MarketingAdmin this does not ask for the Marketing workspace: these cards live on
-    Settings > Integrations, a page that never sends the Marketing workspace header, so that check refused the CEO there and the card vanished."""
-    if not is_marketing_admin(actor):
-        raise Forbidden("Tool connections are for marketing admins.")
-    return actor
-
-
-ToolAdmin = Annotated[Actor, Depends(tool_admin)]
 
 
 @router.get("", response_model=ToolConnectionList)

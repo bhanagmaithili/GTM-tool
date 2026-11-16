@@ -1,12 +1,11 @@
 import { SlidersHorizontal } from "lucide-react";
-import { Navigate, NavLink, useParams } from "react-router-dom";
+import { Link, Navigate, NavLink, useParams } from "react-router-dom";
 
 import { useControlOverview } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import { cn } from "@/shared/lib/cn";
 import { meCan } from "@/shared/session/can";
 import { useMe } from "@/shared/session/me";
 import { Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
-import { GoogleSyncTab } from "./GoogleSyncTab";
 import { HowItFeedsTab } from "./HowItFeedsTab";
 import { MotionPage } from "./MotionPage";
 import { OverviewTab } from "./OverviewTab";
@@ -32,7 +31,6 @@ export default function ControlPanelPage() {
     { key: "overview", label: "Overview", dot: null as string | null },
     ...(data?.motions ?? []).map((m) => ({ key: m.key, label: m.letter ? `${m.letter}. ${m.name}` : m.name, dot: m.verdict ?? null })),
     { key: "how-it-feeds", label: "How it feeds", dot: null },
-    { key: "google-sync", label: "Google sync", dot: null },
   ];
   return (
     <Page>
@@ -51,7 +49,7 @@ export default function ControlPanelPage() {
             </NavLink>
           ))}
         </nav>
-        {tab === "how-it-feeds" ? <HowItFeedsTab /> : tab === "google-sync" ? <GoogleSyncTab /> : query.isPending ? <Skeleton className="h-64 w-full" /> : query.isError || !data ? (
+        {tab === "how-it-feeds" ? <HowItFeedsTab /> : tab === "google-sync" ? <p className="text-sm text-fg-muted">The Google sync moved to <Link to="/settings/integrations" className="text-accent underline">Settings &gt; Integrations</Link>, where every tool key now lives.</p> : query.isPending ? <Skeleton className="h-64 w-full" /> : query.isError || !data ? (
           <ErrorState title="The Control panel could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />
         ) : tab === "overview" ? <OverviewTab data={data} periodText={periodText} period={period} /> : motion ? <MotionPage motionKey={tab} period={period} periodText={periodText} /> : <Navigate to={`${base}/overview`} replace />}
       </div>

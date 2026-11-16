@@ -12,9 +12,11 @@ import {
   useGoogleSyncTest,
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { GoogleSyncBackfillResult, GoogleSyncTestResult, GoogleSyncWeek } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, ErrorState, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
-import { problem } from "./forms";
+
+const problem = (error: unknown, fallback: string) => (isApiError(error) ? error.message : fallback);
 
 /** One plain line: when the Google sync last ran and how it went. Shows nothing until the sync has been turned on or has run. */
 export function LastSynced() {
@@ -24,7 +26,7 @@ export function LastSynced() {
   return (
     <p className="text-xs text-fg-muted">
       Last synced from Google: {formatDateTime(data.last_synced_at)}, week of {formatDay(data.last_week_start)}.{" "}
-      {data.last_status === "ok" ? "It worked." : `It failed: ${data.last_error ?? "see the Google sync tab"}`}
+      {data.last_status === "ok" ? "It worked." : `It failed: ${data.last_error ?? "see the Google card"}`}
     </p>
   );
 }
@@ -48,8 +50,8 @@ function DryRunResult({ week }: { week: GoogleSyncWeek }) {
   );
 }
 
-/** Control panel, Google sync: the key (write-only), Test connection, Dry run, On/Off and the last runs. Google is only ever read. */
-export function GoogleSyncTab() {
+/** Settings > Integrations, Google (Search Console + GA4): the key (write-only), Test connection, Dry run, On/Off and the last runs. Google is only ever read. */
+export function GoogleSyncCard() {
   const queryClient = useQueryClient();
   const status = useGoogleSyncStatus();
   const [key, setKey] = useState("");
@@ -71,6 +73,7 @@ export function GoogleSyncTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      <h3 className="text-base font-medium text-fg">Google (Search Console + GA4)</h3>
       <Card>
         <CardHeader title={`Google sync is ${s.enabled ? "On" : "Off"}`} />
         <CardBody className="flex flex-col gap-3">
