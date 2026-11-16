@@ -138,6 +138,7 @@ async def resume_after_restart(session: AsyncSession, motion: MotionRecord, chan
     """After a restart the channel's recurring series start again; the Review log says how many items that made."""
     if not was_stopped or channel.state in NEEDS_REASON:
         return 0
+    await session.flush()  # the channel's new state must be in the database before the park gate reads it
     made = await items_mod.resume_recurring(session, motion.program_value or motion.key, channel.name)
     if made:
         trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Channel {channel.name} restarted: {made} recurring {'item' if made == 1 else 'items'} made again.")

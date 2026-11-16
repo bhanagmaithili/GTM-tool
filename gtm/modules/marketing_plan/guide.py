@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import items as items_mod, trail
+from gtm.modules.marketing_plan import items as items_mod
 from gtm.modules.marketing_plan.guide_schemas import Guide, GuideBlock
 from gtm.modules.marketing_plan.models import ChannelRecord, GuideRecord
 from gtm.platform.errors import NotFound, Unprocessable
