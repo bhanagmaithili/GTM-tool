@@ -98,7 +98,7 @@ def test_every_send_path_that_has_the_prospect_also_checks_it_is_not_a_test_lead
     assert bad == []
 
 
-async def test_chat_posts_for_a_test_lead_say_test(api, db_session, monkeypatch):
+async def test_a_test_lead_never_posts_to_a_chat(api, db_session, monkeypatch):
     lead, sdr, cfg, account, seq = await _world(api, db_session)
     posted: list[str] = []
 
@@ -117,7 +117,7 @@ async def test_chat_posts_for_a_test_lead_say_test(api, db_session, monkeypatch)
     await follow_up.chat_post(db_session, lead, sdr, cfg, NOW)
     lead.is_test = True
     await follow_up.chat_post(db_session, lead, sdr, cfg, NOW)
-    assert len(posted) == 2 and not posted[0].startswith("[TEST]") and posted[1].startswith("[TEST] Marketing lead received")
+    assert len(posted) == 1 and not posted[0].startswith("[TEST]")  # the real lead posted; the test lead did not
 
 
 async def test_a_test_lead_is_left_out_of_the_waiting_too_long_alert_and_the_sourcing_row_is_a_test(api, db_session):
