@@ -131,6 +131,7 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
         piece.chain, piece.chain_step = None, 0
         return
     held, away, chain = await holders(session), await delegate(session), []
+    wrote_it_themselves = False
     for s in steps:
         who = _stand_in(away, piece.kind, uuid.UUID(s["approver_id"])) if s.get("approver_id") else await roles.resolve(session, s["role"], account_id=piece.account_id, author_id=piece.author_id, byline_id=piece.byline_id, holders=held)
         if who is not None and await session.scalar(select(UserRecord.id).where(UserRecord.id == who, UserRecord.is_active.is_(True))) is None:
@@ -139,7 +140,12 @@ async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
             if s.get("optional"):
                 continue  # nobody behind an optional role: the step is skipped
             raise Unprocessable(_missing(s.get("role") or "named person", piece))
+        if s.get("role") == "byline" and who == piece.author_id:
+            wrote_it_themselves = True  # a founder wrote their own post: their byline step is dropped, the next step approves, nobody approves their own piece
+            continue
         chain.append({"label": s["label"], "approver_id": str(who), "role": s.get("role")})
+    if wrote_it_themselves and not any(c["approver_id"] != str(piece.author_id) for c in chain):
+        raise Unprocessable("The person this post is for wrote it themselves, so their own step is dropped, and no one else is left to approve it. Ask an admin to add another step for this kind (for example the head of marketing) in Approval settings.")
     if not chain:
         if every:  # every step of this stage was optional with nobody behind it: say so instead of skipping the stage
             raise Unprocessable("Nobody is named for this stage's approval steps yet. Ask an admin to set them in Approval settings.")
