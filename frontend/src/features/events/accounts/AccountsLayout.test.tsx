@@ -116,10 +116,15 @@ describe("the Accounts tab sections", () => {
     expect(screen.getByRole("button", { name: "Review Northwind Global Industrial Logistics and Freight Holdings" })).toBeInTheDocument();
   });
 
-  it("leaves out the Ignored section when nothing is ignored", () => {
+  it("always shows the Ignored section, with 0 and an empty state, folded at first", () => {
     api.accounts = accounts([row(1)], { ignored: 0 });
+    api.review.mockReturnValue({ event_id: "e1", state: "ignored", can_approve: false, pending: 0, ignored: 0, approved: 0, by_group: {}, items: [] });
     wrap(<AccountsTab eventId="e1" />);
-    expect(within(screen.getByRole("navigation", { name: "Accounts sections" })).queryByText("Ignored")).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Accounts sections" })).getByText("Ignored 0")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Ignored/ })).toHaveTextContent("0 ignored");
+    expect(document.getElementById("accounts-ignored-body")!.hidden).toBe(true);
+    expect(screen.getAllByText("Nothing ignored yet").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Accounts you ignore, with your comment, appear here.").length).toBeGreaterThan(0);
   });
 });
 
