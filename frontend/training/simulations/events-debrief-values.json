@@ -1,0 +1,42 @@
+{
+  "id": "events-debrief-values",
+  "title": "Debrief and lead fields show their real value",
+  "personas": [
+    "marketing",
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "5"
+  ],
+  "release": "v5.43-evdebrief",
+  "version": "v5.43-evdebrief",
+  "duration_min": 1,
+  "sandbox": "events_during_v1",
+  "routes": [
+    "/events/during"
+  ],
+  "summary": "In the debrief, the rating and outcome of each lead always show what is really stored, even an older value, and nothing is changed unless you change it. If a screen cannot load, it says so and offers Try again instead of looking empty.",
+  "learned": [
+    "Trusting the rating and outcome shown for a lead",
+    "Knowing a screen could not load, and trying again"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/during",
+      "target": "event-debrief",
+      "text": "Each lead's rating and outcome show the value that is really stored. An older value appears as readable text, never as Hot or Open by mistake, and only the field you change is saved.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/events/during",
+      "target": "event-debrief",
+      "text": "If the debrief, the expected guests or the events could not load, the screen says so with a Try again button, instead of saying there is nothing yet.",
+      "action": "next"
+    }
+  ]
+}

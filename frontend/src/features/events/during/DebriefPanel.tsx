@@ -1,16 +1,16 @@
-import { toast } from "sonner";
-
 import { isApiError } from "@/shared/api/http";
-import { Badge, Button, EmptyState, Input, Select, Spinner } from "@/shared/ui";
+import { Badge, Button, EmptyState, ErrorState, Input, Select, Spinner, toast } from "@/shared/ui";
+
+import { humanise } from "../logistics/shared";
+import { StatusOptions } from "../logistics/Section";
 
 import { useDebrief, useDecideSuggestion, useEditLead, useLogTouch, type EventLead, type LeadEdit, type Outcome, type Rating } from "./api";
 
-const OUTCOMES: { value: Outcome | ""; label: string }[] = [
-  { value: "", label: "Open" },
-  { value: "demo_scheduled", label: "Demo scheduled" },
-  { value: "cold", label: "Cold" },
-  { value: "no_show", label: "No-show" },
-];
+/** Every value the backend can store for a lead's outcome ("" is no outcome yet). A stored value outside these is still shown, humanised. */
+const OUTCOMES: Record<string, string> = { "": "Open", demo_scheduled: "Demo scheduled", cold: "Cold", no_show: "No-show" };
+/** Every value the backend can store for a rating. */
+const RATINGS: Record<string, string> = { hot: "Hot", warm: "Warm", cold: "Cold" };
+const LEAD_STATUS: Record<string, string> = { pending: "Waiting for a decision", marketing_lead: "Marketing lead", rejected: "Rejected" };
 
 /** The day's event leads in one place: set rating, status, next step and due date for each. Every change is written to the lead's history. */
 export function DebriefPanel({ eventId }: { eventId: string }) {
@@ -22,6 +22,7 @@ export function DebriefPanel({ eventId }: { eventId: string }) {
   const change = (lead: EventLead, changes: LeadEdit) => edit.mutate({ leadId: lead.lead_id, edit: changes }, { onError: fail });
 
   if (debrief.isLoading) return <Spinner />;
+  if (debrief.isError) return <ErrorState title="Couldn't load the debrief. Try again." action={<Button size="sm" variant="secondary" onClick={() => void debrief.refetch()}>Try again</Button>} />;
   const leads = debrief.data?.leads ?? [];
   if (!leads.length) return <EmptyState title="No leads from this event yet" description="Leads captured on a phone at the booth show here." />;
   const counts = debrief.data?.counts ?? {};
@@ -44,14 +45,14 @@ export function DebriefPanel({ eventId }: { eventId: string }) {
               <div className="flex items-center gap-1.5">
                 {lead.account ? <Badge tone="info">{lead.account.name}</Badge> : <Badge>No account yet</Badge>}
                 {lead.account?.open_deal_stage ? <Badge tone="warning">Open deal</Badge> : null}
-                <Badge tone={lead.status === "marketing_lead" ? "success" : "neutral"}>{lead.status === "marketing_lead" ? `With ${lead.assigned_to ?? "owner"}` : lead.status.replace("_", " ")}</Badge>
+                <Badge tone={lead.status === "marketing_lead" ? "success" : "neutral"}>{lead.status === "marketing_lead" ? `With ${lead.assigned_to ?? "owner"}` : (LEAD_STATUS[lead.status] ?? humanise(lead.status))}</Badge>
               </div>
             </div>
             {lead.note ? <p className="text-fg-muted">{lead.note}</p> : null}
             {lead.suggestion ? (
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-surface-overlay px-2 py-1.5">
                 <span>
-                  Agent proposes: {[lead.suggestion.rating, lead.suggestion.status?.replace("_", " "), lead.suggestion.next_step, lead.suggestion.persona_to_pursue && `pursue ${lead.suggestion.persona_to_pursue}`].filter(Boolean).join(" · ")}
+                  Agent proposes: {[lead.suggestion.rating && humanise(lead.suggestion.rating), lead.suggestion.status && humanise(lead.suggestion.status), lead.suggestion.next_step, lead.suggestion.persona_to_pursue && `pursue ${lead.suggestion.persona_to_pursue}`].filter(Boolean).join(" · ")}
                 </span>
                 <Button size="xs" variant="primary" onClick={() => decide.mutate({ id: lead.suggestion_id!, verb: "apply" }, { onError: fail })}>
                   Apply
@@ -63,19 +64,15 @@ export function DebriefPanel({ eventId }: { eventId: string }) {
             ) : null}
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <Select aria-label={`Rating for ${lead.name}`} value={lead.rating ?? ""} onChange={(event) => change(lead, { rating: event.target.value as Rating })}>
-                <option value="" disabled>
-                  Rating
-                </option>
-                <option value="hot">Hot</option>
-                <option value="warm">Warm</option>
-                <option value="cold">Cold</option>
-              </Select>
-              <Select aria-label={`Status for ${lead.name}`} value={lead.outcome ?? ""} onChange={(event) => change(lead, { outcome: (event.target.value || null) as Outcome | null })}>
-                {OUTCOMES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
+                {lead.rating ? null : (
+                  <option value="" disabled>
+                    Not rated
                   </option>
-                ))}
+                )}
+                <StatusOptions value={lead.rating} map={RATINGS} />
+              </Select>
+              <Select aria-label={`Outcome for ${lead.name}`} value={lead.outcome ?? ""} onChange={(event) => change(lead, { outcome: (event.target.value || null) as Outcome | null })}>
+                <StatusOptions value={lead.outcome ?? ""} map={OUTCOMES} />
               </Select>
               <Input
                 aria-label={`Next step for ${lead.name}`}
@@ -88,7 +85,7 @@ export function DebriefPanel({ eventId }: { eventId: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {lead.status === "pending" ? (
-                <Button size="sm" onClick={() => change(lead, { status: "marketing_lead" })}>
+                <Button size="sm" disabled={edit.isPending} onClick={() => change(lead, { status: "marketing_lead" })}>
                   Accept as marketing lead
                 </Button>
               ) : null}
