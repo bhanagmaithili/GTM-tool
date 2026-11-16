@@ -27,6 +27,7 @@ import type {
   AddLeadResult,
   AutomationChange,
   AutomationView,
+  BodyUploadLinkedinFormCsv,
   GetLeadInboxParams,
   GetLeadRoutingParams,
   GtmModulesIntakeSchemasDecision,
@@ -39,6 +40,7 @@ import type {
   KeyRead,
   LeadEvent,
   LeadIn,
+  LinkedinCsvResult,
   OverturnNotAFit200,
   PicklistOption,
   ReceiveLeadsBody,
@@ -47,6 +49,7 @@ import type {
   RoutingView,
   SequenceRules,
   SideChange,
+  UploadLinkedinFormCsvParams,
   WebsiteForms,
   WebsiteSecret,
   WebsiteSetup
@@ -1406,6 +1409,88 @@ export const useSetLeadSide = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSetLeadSideMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A LinkedIn lead form's CSV, downloaded from Campaign Manager, into the inbox: each row a lead under this form (also its campaign), once. Dry run first: nothing is written.
+ * @summary Upload Linkedin Form Csv
+ */
+export const getUploadLinkedinFormCsvUrl = (params: UploadLinkedinFormCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intake/linkedin-form/upload?${stringifiedParams}` : `/api/v2/intake/linkedin-form/upload`
+}
+
+export const uploadLinkedinFormCsv = async (bodyUploadLinkedinFormCsv: BodyUploadLinkedinFormCsv,
+    params: UploadLinkedinFormCsvParams, options?: RequestInit): Promise<LinkedinCsvResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadLinkedinFormCsv.file)
+
+  return apiFetch<LinkedinCsvResult>(getUploadLinkedinFormCsvUrl(params),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getUploadLinkedinFormCsvMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLinkedinFormCsv>>, TError,{data: BodyUploadLinkedinFormCsv;params: UploadLinkedinFormCsvParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadLinkedinFormCsv>>, TError,{data: BodyUploadLinkedinFormCsv;params: UploadLinkedinFormCsvParams}, TContext> => {
+
+const mutationKey = ['uploadLinkedinFormCsv'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadLinkedinFormCsv>>, {data: BodyUploadLinkedinFormCsv;params: UploadLinkedinFormCsvParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  uploadLinkedinFormCsv(data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadLinkedinFormCsvMutationResult = NonNullable<Awaited<ReturnType<typeof uploadLinkedinFormCsv>>>
+    export type UploadLinkedinFormCsvMutationBody = BodyUploadLinkedinFormCsv
+    export type UploadLinkedinFormCsvMutationError = HTTPValidationError
+
+    /**
+ * @summary Upload Linkedin Form Csv
+ */
+export const useUploadLinkedinFormCsv = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadLinkedinFormCsv>>, TError,{data: BodyUploadLinkedinFormCsv;params: UploadLinkedinFormCsvParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadLinkedinFormCsv>>,
+        TError,
+        {data: BodyUploadLinkedinFormCsv;params: UploadLinkedinFormCsvParams},
+        TContext
+      > => {
+
+      const mutationOptions = getUploadLinkedinFormCsvMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

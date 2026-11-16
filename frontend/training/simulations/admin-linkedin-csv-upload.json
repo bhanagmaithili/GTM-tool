@@ -1,0 +1,36 @@
+{
+  "id": "admin-linkedin-csv-upload",
+  "title": "Upload a LinkedIn lead form's CSV",
+  "routes": [
+    "/marketing-inbound"
+  ],
+  "summary": "The Lead inbox can take a LinkedIn lead form's CSV from Campaign Manager: check it first, then add its leads.",
+  "learned": [
+    "Where the LinkedIn form CSV button is",
+    "What the check says before anything is added"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing-inbound",
+      "text": "Lead inbox: the new LinkedIn form CSV button. Name the form as it is in Campaign Manager (it becomes the campaign), choose the downloaded CSV and press Check the file.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The check says how many leads would be added, how many are already there and which rows can't be taken, and writes nothing. Press Add leads to bring them in: they wait in the inbox, are qualified like any other lead, and nothing is sent. The same file twice adds nothing.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "R21"
+  ],
+  "release": "v5.44-licsv",
+  "version": "v5.44-licsv",
+  "duration_min": 2,
+  "sandbox": "my_day_v1"
+}
