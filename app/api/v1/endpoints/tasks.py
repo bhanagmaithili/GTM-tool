@@ -633,7 +633,7 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         setattr(task, key, value)
     task.updated_at = datetime.utcnow()
     if update_data.get("status") == "completed":
-        flow.stamp_approval(task, current_user.id, task.updated_at)
+        flow.stamp_approval(task, getattr(current_user, "id", None), task.updated_at)
     session.add(task)
     # The deal cycle's commitment behind this task stays open on the deal, the day review and the marker until it closes too.
     if task.recommended_action == "deal_commitment" and update_data.get("status") in _COMMITMENT_STATUS:
@@ -650,7 +650,7 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         await skip_cadence_step(session, task_id=task.id)
     else:
         await session.commit()
-    if update_data.get("status") == "completed" and task.recurrence:
+    if update_data.get("status") == "completed" and getattr(task, "recurrence", None):
         await flow.spawn_next(session, task.id)  # a repeating Marketing task makes its next one
         await session.commit()
     await session.refresh(task)
