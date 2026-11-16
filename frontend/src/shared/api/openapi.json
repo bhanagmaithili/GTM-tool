@@ -22718,6 +22718,12 @@
             "title": "Can Approve",
             "type": "boolean"
           },
+          "can_decline": {
+            "default": false,
+            "description": "This person may decline this pass: Marketing, or the person who nominated it, while it is not final.",
+            "title": "Can Decline",
+            "type": "boolean"
+          },
           "company_id": {
             "anyOf": [
               {
