@@ -1,13 +1,13 @@
 """A marketing signal can be marked acted on, with when and by whom (build 5 of the 33). Placeholder number: Build renumbers.
 
 Revision ID: 598
-Revises: 597
+Revises: 595
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "598"
-down_revision = "597"
+down_revision = "595"
 branch_labels = None
 depends_on = None
 
