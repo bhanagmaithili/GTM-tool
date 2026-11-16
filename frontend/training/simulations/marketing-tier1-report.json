@@ -1,0 +1,43 @@
+{
+  "id": "marketing-tier1-report",
+  "title": "The weekly Tier 1 report",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "sandbox": "marketing_workspace_v1",
+  "summary": "See each Tier 1 account's touches, replies, meetings and intent signals for a week, and export it.",
+  "learned": [
+    "Read a week's coverage",
+    "Spot a missing buyer role",
+    "Export the week"
+  ],
+  "routes": [
+    "/marketing/tier1-report"
+  ],
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.39-tier1report",
+  "version": "v5.39-tier1report",
+  "duration_min": 1,
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Tier 1 report in the Marketing menu. Each Tier 1 account is a row with the week's touches, replies, meetings and intent signals, read from the same timelines as the account page.",
+      "action": "next",
+      "route": "/marketing/tier1-report"
+    },
+    {
+      "id": "s2",
+      "text": "The Roles in touch column shows which buying roles we spoke to that week. An amber No economic buyer or No champion note means nobody did. The tiles at the top add up the week, and one counts accounts with nothing at all.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Use the arrows to move between weeks, then Export to download the week as a CSV. The report only reads: nothing is changed or sent.",
+      "action": "next"
+    }
+  ]
+}

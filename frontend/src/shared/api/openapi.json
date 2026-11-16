@@ -18786,6 +18786,127 @@
         "title": "Count",
         "type": "object"
       },
+      "CoverageReport": {
+        "properties": {
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "signals": {
+            "title": "Signals",
+            "type": "integer"
+          },
+          "touches": {
+            "title": "Touches",
+            "type": "integer"
+          },
+          "untouched": {
+            "description": "Tier 1 accounts with no touch, reply or meeting that week.",
+            "title": "Untouched",
+            "type": "integer"
+          },
+          "week": {
+            "description": "The Monday the week starts.",
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "week_end",
+          "rows",
+          "touches",
+          "replies",
+          "meetings",
+          "signals",
+          "untouched"
+        ],
+        "title": "CoverageReport",
+        "type": "object"
+      },
+      "CoverageRow": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "meetings": {
+            "description": "Meetings held that week.",
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "replies": {
+            "description": "Replies from their people that week.",
+            "title": "Replies",
+            "type": "integer"
+          },
+          "roles_missing": {
+            "description": "Required roles (economic buyer, champion) nobody was in touch with that week.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Missing",
+            "type": "array"
+          },
+          "roles_touched": {
+            "description": "Buying roles (role tag, else persona) of the people touched or replying that week.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Touched",
+            "type": "array"
+          },
+          "signals": {
+            "description": "Intent signals that reached the account's timeline that week.",
+            "title": "Signals",
+            "type": "integer"
+          },
+          "touches": {
+            "description": "Our touches that week (mail sent, calls, LinkedIn, WhatsApp), as the account timeline counts them. Meetings are counted apart.",
+            "title": "Touches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_id",
+          "name",
+          "domain",
+          "touches",
+          "replies",
+          "meetings",
+          "signals",
+          "roles_touched",
+          "roles_missing"
+        ],
+        "title": "CoverageRow",
+        "type": "object"
+      },
       "CreditedDeal": {
         "properties": {
           "arr": {
@@ -113169,6 +113290,107 @@
         "summary": "Get Team Mailboxes",
         "tags": [
           "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/coverage": {
+      "get": {
+        "description": "Weekly Tier 1 coverage: per account the week's touches, replies, meetings and intent signals. Read-only; `week` is any day in the week (Monday to Sunday).",
+        "operationId": "get_coverage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Coverage",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/coverage/export": {
+      "get": {
+        "operationId": "export_coverage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Coverage",
+        "tags": [
+          "marketing-abm"
         ]
       }
     },
