@@ -1,0 +1,31 @@
+{
+  "id": "rep-expansion-draft",
+  "title": "An expansion draft is waiting for you",
+  "personas": [
+    "ae"
+  ],
+  "feature": "outreach",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.57-mktexpand2",
+  "version": "v5.57-mktexpand2",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "When Marketing accepts an expansion play for your customer you get an expansion deal and a draft email on Review & send.",
+  "learned": [
+    "Where the expansion draft appears",
+    "That nothing is sent until you approve it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "When Marketing accepts an expansion play for one of your customers, you get an expansion deal on the account and a draft email on Review & send. Edit it or leave it: it is never sent until you approve it.",
+      "action": "next"
+    }
+  ]
+}
