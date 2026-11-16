@@ -1,4 +1,4 @@
-"""The publish step, P1: the website sections an admin allows, the details form, the allowed moves between states, and the leaks. Nothing talks to Studio or the website."""
+"""The publish step, P1 (staged flow): the website sections an admin allows, the details form, the allowed moves between states (none, publishing, staged, live, failed; no Promote), how a Studio answer is applied, Refresh status, and the leaks. Nothing talks to Studio or the website."""
 from __future__ import annotations
 
 import uuid
@@ -6,7 +6,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from gtm.modules.content import publish
+from gtm.modules.content import publish, publish_flow
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.platform import workspace
 from gtm.platform.errors import Conflict
@@ -23,54 +23,85 @@ def _piece(**kw) -> ContentPieceRecord:
 def test_the_state_only_moves_along_the_allowed_edges():
     piece = _piece()
     with pytest.raises(Conflict):
-        publish.move(piece, "preview_ready")  # nothing skips the preview request
+        publish.move(piece, "staged")  # nothing skips the request to the website
     with pytest.raises(Conflict):
         publish.move(piece, "live")
     publish.move(piece, "publishing")
-    publish.move(piece, "preview_ready")
     with pytest.raises(Conflict):
-        publish.move(piece, "promoting")  # no deployment id yet: there is nothing to put live
-    piece.deployment_id = "dep_1"
-    publish.move(piece, "promoting")
+        publish.move(piece, "live")  # nothing skips the staging copy
+    publish.move(piece, "staged")
+    publish.move(piece, "publishing")  # sending again = a fresh staging copy
+    publish.move(piece, "staged")
     publish.move(piece, "live")
-    for state in ("publishing", "promoting", "failed", "none"):
+    for state in ("publishing", "staged", "failed", "none"):
         with pytest.raises(Conflict):
             publish.move(piece, state)  # live is the end
 
 
-def test_a_failure_can_be_retried_but_a_promote_retry_needs_its_deployment():
+def test_a_failure_can_be_retried_and_there_is_no_promote_state():
     piece = _piece()
     publish.move(piece, "publishing")
     publish.move(piece, "failed")
     with pytest.raises(Conflict):
-        publish.move(piece, "promoting")
+        publish.move(piece, "live")
     publish.move(piece, "publishing")
     assert piece.publish_state == "publishing"
+    assert "promoting" not in publish.EDGES and "preview_ready" not in publish.EDGES and not hasattr(publish, "may_promote")
 
 
-def test_only_the_approver_or_an_admin_may_promote_never_the_author_and_only_after_a_preview():
-    class Who:
-        def __init__(self, user_id, is_admin=False):
-            self.user_id, self.is_admin = user_id, is_admin
-
-    author, approver, other = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    piece = _piece(author_id=author, approver_id=approver)
-    assert not publish.may_promote(Who(approver), piece)  # no preview yet
-    piece.publish_state = "preview_ready"
-    assert publish.may_promote(Who(approver), piece) and publish.may_promote(Who(other, True), piece) and publish.may_promote(Who(author, True), piece)
-    assert not publish.may_promote(Who(author), piece) and not publish.may_promote(Who(other), piece)
-    same = _piece(author_id=author, approver_id=author, publish_state="preview_ready")
-    assert not publish.may_promote(Who(author), same)  # the author is never enough
-    piece.status = "posted"
-    assert not publish.may_promote(Who(approver), piece)
+def test_the_payload_is_the_approved_text_only_and_a_status_check_carries_no_text():
+    piece = _piece(publish_meta_title="Implementation automation", publish_meta_description="What it is.", publish_target="Pillar pages", publish_key="k1")
+    stage, status = publish.payload(piece, "stage"), publish.payload(piece, "status")
+    assert stage["slug"] == "what-is-implementation-automation" and stage["body"] == "The approved text." and stage["idempotency_key"] == "k1"
+    assert status == {"piece_id": str(piece.id), "stage": "status", "idempotency_key": "k1"}
+    assert not {"account", "account_id", "account_name", "customer", "facts", "token", "secret", "key", "deployment_id", "preview_url"} & (set(stage) | set(status))
 
 
-def test_the_payload_is_the_approved_text_only_and_a_promote_carries_the_deployment_and_the_body_again():
-    piece = _piece(publish_meta_title="Implementation automation", publish_meta_description="What it is.", publish_target="Pillar pages", publish_key="k1", deployment_id="dep_1", preview_url="https://p.example.com")
-    preview, promote = publish.payload(piece, "preview"), publish.payload(piece, "promote")
-    assert preview["slug"] == "what-is-implementation-automation" and preview["body"] == "The approved text." and "deployment_id" not in preview
-    assert (promote["deployment_id"], promote["preview_url"], promote["body"], promote["idempotency_key"]) == ("dep_1", "https://p.example.com", "The approved text.", "k1")
-    assert not {"account", "account_id", "account_name", "customer", "facts", "token", "secret", "key"} & (set(preview) | set(promote))
+async def _approved_page(api, db_session):
+    pid, _, mine, _, theirs = await _approved(api, db_session, kind="page")
+    await api.post(f"{BASE}/{pid}/approve", headers=theirs)
+    row = (await db_session.scalars(select(ContentPieceRecord).where(ContentPieceRecord.id == uuid.UUID(pid)))).one()
+    return pid, mine, theirs, row
+
+
+async def test_a_studio_answer_is_applied_once_stale_keys_are_ignored_and_live_runs_mark_as_posted(api, db_session):
+    pid, mine, _, row = await _approved_page(api, db_session)
+    row.publish_state, row.publish_key = "publishing", "k1"
+    await db_session.commit()
+    assert not await publish_flow.apply_result(db_session, row, {"idempotency_key": "old", "state": "staged", "staging_url": "https://s.example.com/x"})  # a stale answer is ignored
+    assert row.publish_state == "publishing"
+    staged = {"idempotency_key": "k1", "state": "staged", "staging_url": "https://s.example.com/x"}
+    assert await publish_flow.apply_result(db_session, row, staged) and row.publish_state == "staged" and row.staging_url == "https://s.example.com/x"
+    assert not await publish_flow.apply_result(db_session, row, staged)  # the same answer twice changes nothing
+    with pytest.raises(Conflict):
+        await publish_flow.apply_result(db_session, row, {"idempotency_key": "k1", "state": "promoted"})
+    live = {"idempotency_key": "k1", "state": "live", "live_url": "https://www.example.com/what-is-it"}
+    assert await publish_flow.apply_result(db_session, row, live)
+    await db_session.commit()
+    assert not await publish_flow.apply_result(db_session, row, live)
+    detail = (await api.get(f"{BASE}/{pid}", headers=mine)).json()
+    assert (detail["status"], detail["posted_url"], detail["publish"]["state"], detail["publish"]["live_url"]) == ("posted", "https://www.example.com/what-is-it", "live", "https://www.example.com/what-is-it")
+    assert detail["events"][-1]["kind"] == "posted"
+
+
+async def test_a_failed_answer_keeps_a_plain_note_and_the_piece_can_be_sent_again(api, db_session):
+    _, _, _, row = await _approved_page(api, db_session)
+    row.publish_state, row.publish_key = "publishing", "k2"
+    await db_session.commit()
+    assert await publish_flow.apply_result(db_session, row, {"idempotency_key": "k2", "state": "failed", "note": "Framer was not reachable."})
+    assert (row.publish_state, row.publish_note) == ("failed", "Framer was not reachable.")
+    publish.move(row, "publishing")
+
+
+async def test_refresh_status_only_exists_for_a_staged_piece_and_is_inert_until_the_website_check_is_connected(api, db_session):
+    pid, mine, _, row = await _approved_page(api, db_session)
+    url = f"{BASE}/{pid}/publish-refresh"
+    assert (await api.post(url, headers=mine)).status_code == 409  # nothing staged
+    row.publish_state = "staged"
+    await db_session.commit()
+    assert (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]["can_refresh"] is True
+    refused = await api.post(url, headers=mine)
+    assert refused.status_code == 409 and "isn't connected" in refused.text
 
 
 async def _admin(db_session):
@@ -95,7 +126,7 @@ async def test_the_details_form_fills_in_the_address_meta_texts_and_section_and_
     pid, _, mine, _, theirs = await _approved(api, db_session, kind="page")
     await api.post(f"{BASE}/{pid}/approve", headers=theirs)
     block = (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]
-    assert (block["state"], block["slug"], block["can_edit_details"], block["can_promote"], block["targets"]) == ("none", "encore-launch-post", True, False, ["Pillar pages"])
+    assert (block["state"], block["slug"], block["can_edit_details"], block["can_refresh"], block["targets"]) == ("none", "encore-launch-post", True, False, ["Pillar pages"])
     assert block["missing"] == ["a meta title", "a meta description", "the website section"]
     url = f"{BASE}/{pid}/publish-details"
     assert (await api.patch(url, headers=theirs, json={"meta_title": "x"})).status_code == 403  # the approver does not fill in the author's form
@@ -127,3 +158,4 @@ async def test_nobody_outside_marketing_reaches_the_publish_endpoints_in_any_wor
             assert (await api.get(f"{BASE}/publish-targets", headers=headers)).status_code == 403
             assert (await api.put(f"{BASE}/publish-targets", headers=headers, json={"targets": ["Blog"]})).status_code == 403
             assert (await api.patch(f"{BASE}/{pid}/publish-details", headers=headers, json={"meta_title": "x"})).status_code == 403
+            assert (await api.post(f"{BASE}/{pid}/publish-refresh", headers=headers)).status_code == 403
