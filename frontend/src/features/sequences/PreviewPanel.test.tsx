@@ -11,8 +11,8 @@ vi.mock("./ProspectSearch", () => ({
 }));
 
 const item = (over: Partial<PreviewItem> = {}): PreviewItem => ({ number: 1, kind: "email", drafted: true, goal: "Say hello", written: null, summary: "Email", at: "2026-11-13T10:00:00Z", local: "Fri 13 Nov, 10:00", subject: null, body: null, skipped: null, missing: [], ...over });
-const example: Preview = { person: "Ada Example (an example)", timezone: "UTC", items: [item()], real: false, thin: [], writes_left: 0, write_blocked: null };
-const real = (over: Partial<Preview> = {}): Preview => ({ person: "Dana Lee", timezone: "UTC", items: [item(), item({ number: 2, drafted: false, goal: null, body: "Hi Dana, still worth a call?" })], real: true, thin: ["There's no research on Acme yet, so what's written will be general."], writes_left: 30, write_blocked: null, test_from: [], ...over });
+const example: Preview = { signed_as: "The Beacon team", person: "Ada Example (an example)", timezone: "UTC", items: [item()], real: false, thin: [], writes_left: 0, write_blocked: null };
+const real = (over: Partial<Preview> = {}): Preview => ({ signed_as: "Priya Nair", person: "Dana Lee", timezone: "UTC", items: [item(), item({ number: 2, drafted: false, goal: null, body: "Hi Dana, still worth a call?" })], real: true, thin: ["There's no research on Acme yet, so what's written will be general."], writes_left: 30, write_blocked: null, test_from: [], ...over });
 
 async function pickDana(found: Preview) {
   api.preview.mockResolvedValueOnce(example).mockResolvedValue(found);
@@ -27,6 +27,12 @@ describe("The sequence preview for a real prospect", () => {
     api.write.mockReset();
     api.test.mockReset();
     api.test.mockResolvedValue({ to: "ada@beacon.li", sent_from: "ada@beacon.li", sent: 1 });
+  });
+
+  it("says who the preview is signed by, never the viewer", async () => {
+    api.preview.mockResolvedValue(real());
+    render(<PreviewPanel sequenceId="s1" savedAt="t0" />);
+    expect(await screen.findByText(/Preview as Priya Nair/)).toBeTruthy();
   });
 
   it("says a written step needs a real prospect while it shows the example person", async () => {

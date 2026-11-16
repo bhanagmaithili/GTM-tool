@@ -25,7 +25,7 @@ from gtm.modules.outreach import draft_check, writing_store
 from gtm.modules.outreach.models import DraftPreviewRecord, OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import holds as account_holds
-from gtm.modules.sequences import rules
+from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.merge import marked, pieces_in, place, render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -132,7 +132,7 @@ async def _preview_words(session: AsyncSession, row: DraftPreviewRecord) -> tupl
         return None
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     rep = await session.get(UserRecord, row.user_id)
-    values = values_for(first_name=contact.first_name, last_name=contact.last_name, title=contact.title, company=account.name if account else None, sender_name=rep.name if rep else None)
+    values = values_for(first_name=contact.first_name, last_name=contact.last_name, title=contact.title, company=account.name if account else None, sender_name=await engine.assigned_sender(session, contact))  # signed as the prospect's SDR or AE, never the viewer who asked
     return making.channel_of(step), render(step.body if step.kind == "email" else step.notes, values)[0], contact, sequence.workspace or workspace.SALES, rep
 
 

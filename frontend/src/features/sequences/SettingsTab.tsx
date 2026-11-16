@@ -119,8 +119,8 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
           ) : null}
           <SettingRow label="Who it is for" description="Inbound sequences are for people who came to us (a form, an ad, an event). Only inbound ones can be picked for a marketing lead type in Settings.">
             <Select aria-label="Who it is for" className="w-64" value={s.audience ?? "outbound"} onChange={(event) => set({ audience: event.target.value as "inbound" | "outbound" })}>
-              <option value="outbound">Outbound: people we reach out to</option>
-              <option value="inbound">Inbound: people who came to us</option>
+              <option value="outbound">Outbound</option>
+              <option value="inbound">Inbound</option>
             </Select>
           </SettingRow>
           <SettingRow label="When someone replies" description="A reply always stops that person.">

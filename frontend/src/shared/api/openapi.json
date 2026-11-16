@@ -61859,6 +61859,12 @@
             "title": "Recent",
             "type": "array"
           },
+          "signed_as": {
+            "default": "The Beacon team",
+            "description": "Who the words are signed by in this preview: the prospect's assigned SDR or AE, else The Beacon team. Never the person previewing.",
+            "title": "Signed As",
+            "type": "string"
+          },
           "test_from": {
             "description": "Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.",
             "items": {
