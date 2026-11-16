@@ -11,7 +11,7 @@ export type GetTaskQueueParams = {
 scope?: GetTaskQueueScope;
 status?: GetTaskQueueStatus;
 kind?: 'task' | 'sequence' | 'suggested' | null;
-entity_type?: 'contact' | 'deal' | 'company' | null;
+entity_type?: 'contact' | 'deal' | 'company' | 'event' | null;
 /**
  * The team view, narrowed to one person.
  */

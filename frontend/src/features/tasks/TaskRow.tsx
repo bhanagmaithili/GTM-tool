@@ -1,4 +1,4 @@
-import { AlarmClock, Building2, Check, Handshake, MessageSquare, RotateCcw, Send, Sparkles, User } from "lucide-react";
+import { AlarmClock, Building2, CalendarDays, Check, Handshake, MessageSquare, RotateCcw, Send, Sparkles, User } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,7 +12,7 @@ import { DoIt } from "./DoIt";
 import { actionHref, bucketOf, CAMPAIGN_ACTIONS, dueLabel, recordHref, SNOOZES, snoozeTo } from "./taskDue";
 import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 
-const RECORD_ICON = { contact: User, deal: Handshake, company: Building2, sequence: Send } as const;
+const RECORD_ICON = { contact: User, deal: Handshake, company: Building2, sequence: Send, event: CalendarDays } as const;
 
 interface Props {
   task: TaskItem;

@@ -558,6 +558,15 @@ async def create_task(payload: TaskCreate, session: DBSession, current_user: Cur
     if payload.assigned_role:
         _validate_assigned_role(payload.assigned_role)
     title = _normalize_task_title(payload.title)
+    assignee_id = payload.assigned_to_id or current_user.id
+    workspace_for_event = None
+    if payload.entity_type == "event":
+        # A task about an event follows who it is for, as the checklist's tasks do (the helper lives with the event checklist).
+        from gtm.modules.events.checklist import workspace_for_task_about
+
+        workspace_for_event = await workspace_for_task_about(session, payload.entity_id, assignee_id)
+        if workspace_for_event is None:
+            raise ValidationError("That event doesn't exist. Pick an event from the list.")
 
     task = Task(
         entity_type=payload.entity_type,
@@ -570,7 +579,8 @@ async def create_task(payload: TaskCreate, session: DBSession, current_user: Cur
         source="manual",
         created_by_id=current_user.id,
         assigned_role=None,
-        assigned_to_id=payload.assigned_to_id or current_user.id,
+        assigned_to_id=assignee_id,
+        **({"workspace": workspace_for_event} if workspace_for_event else {}),
     )
     session.add(task)
     await session.commit()

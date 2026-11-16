@@ -1189,7 +1189,39 @@
           "note": null
         }
       ]
-    }
+    },
+    "/api/v2/tasks": [
+      {
+        "id": "12000000-0000-4000-8000-000000000801",
+        "title": "Send the booth artwork to the organiser",
+        "description": null,
+        "status": "open",
+        "priority": "medium",
+        "kind": "task",
+        "due_at": "2026-11-20T09:00:00Z",
+        "completed_at": null,
+        "created_at": "2026-11-16T09:00:00Z",
+        "updated_at": "2026-11-16T09:00:00Z",
+        "assignee": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Sam Rivera"
+        },
+        "created_by": null,
+        "record": {
+          "type": "event",
+          "id": "12000000-0000-4000-8000-000000000301",
+          "name": "Example Summit",
+          "subtitle": "Dec 1, 2026"
+        },
+        "program": null,
+        "prospect": null,
+        "step": null,
+        "comment_count": 0,
+        "recommended_action": null,
+        "can_manage": true,
+        "can_delete": false
+      }
+    ]
   },
   "writes": {
     "POST /api/v2/events/{event_id}/sequences/preview": {

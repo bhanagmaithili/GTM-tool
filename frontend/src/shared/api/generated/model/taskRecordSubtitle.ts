@@ -6,6 +6,6 @@
  */
 
 /**
- * A prospect's title and account; a deal's account; an account's domain.
+ * A prospect's title and account; a deal's account; an account's domain; an event's first day.
  */
 export type TaskRecordSubtitle = string | null;
