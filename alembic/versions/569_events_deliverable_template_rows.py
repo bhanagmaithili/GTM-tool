@@ -1,7 +1,7 @@
 """Event deliverables: add the six new template items to a tradeshow template that Settings already stores (16 Nov).
 
-Revision ID: 564
-Revises: 555
+Revision ID: 569
+Revises: 568
 Create Date: 2026-11-16
 
 Data only. The default list in code carries the items; this adds them as rows ONLY when the tradeshow type already has stored rows (stored rows
@@ -13,8 +13,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "564"
-down_revision = "555"
+revision = "569"
+down_revision = "568"
 branch_labels = None
 depends_on = None
 
