@@ -17,7 +17,7 @@ BASE = "/api/v2/content-pieces"
 
 
 def _piece(**kw) -> ContentPieceRecord:
-    return ContentPieceRecord(id=uuid.uuid4(), kind="page", title="What is implementation automation?", body="The approved text.", status="approved", publish_state="none", **kw)
+    return ContentPieceRecord(**{"id": uuid.uuid4(), "kind": "page", "title": "What is implementation automation?", "body": "The approved text.", "status": "approved", "publish_state": "none", **kw})
 
 
 def test_the_state_only_moves_along_the_allowed_edges():
