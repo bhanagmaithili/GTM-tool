@@ -13,6 +13,7 @@ const LEAD_TYPES: [string, string][] = [
   ["contact_sales", "Contact sales"],
   ["partnership", "Partnership"],
   ["content_download", "Content download"],
+  ["event", "Event"],
 ];
 
 const EMPTY: Record<string, string> = {

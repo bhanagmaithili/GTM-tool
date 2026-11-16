@@ -42,7 +42,7 @@ export function LeadSequenceRulesCard() {
   }, [loaded]);
 
   if (!loaded) return null;
-  const options = (sequences.data ?? []).filter((one) => one.reviewed);
+  const options = (sequences.data ?? []).filter((one) => one.reviewed && one.status === "active" && !one.closed_to_new);
   const kept = loaded.filter((rule) => !isPerType(rule));
   const find = (id: string) => (sequences.data ?? []).find((one) => one.id === id);
 
@@ -69,7 +69,7 @@ export function LeadSequenceRulesCard() {
     <SettingsCard
       title="Marketing sequences by lead type"
       icon={<Workflow aria-hidden className="size-4 text-fg-muted" />}
-      description="When a marketing lead is given an SDR, its person joins the sequence you pick for its type. Only Review and send sequences can be picked: every step lands in the SDR's Review as a draft, and nothing sends by itself. A draft sequence enrols nobody until it is published, and nothing starts until the sequence switch above is on."
+      description="When a marketing lead is given an SDR, its person joins the sequence you pick for its type. Only Review and send sequences can be picked: every step lands in the SDR's Review as a draft, and nothing sends by itself. Only published ones are listed, and nothing starts until the sequence switch above is on."
     >
       {TYPES.map(({ type, label, hint }) => {
         const pick = picks[type];
@@ -85,11 +85,10 @@ export function LeadSequenceRulesCard() {
                 onChange={(event) => setPicks((current) => ({ ...current, [type]: { sequence_id: event.target.value, active: current[type]?.active ?? true } }))}
               >
                 <option value="">No sequence</option>
-                {pick && chosen && !chosen.reviewed ? <option value={chosen.id}>{chosen.name} (not Review and send)</option> : null}
+                {pick && chosen && !options.some((one) => one.id === chosen.id) ? <option value={chosen.id}>{chosen.name} ({chosen.reviewed ? `${chosen.status_label}, not live` : "not Review and send"})</option> : null}
                 {options.map((one) => (
                   <option key={one.id} value={one.id}>
                     {one.name}
-                    {one.status !== "active" ? ` (${one.status_label})` : ""}
                   </option>
                 ))}
               </Select>

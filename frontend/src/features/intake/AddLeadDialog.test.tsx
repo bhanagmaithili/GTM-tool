@@ -23,6 +23,11 @@ describe("AddLeadDialog", () => {
     expect(api.addLead).toHaveBeenCalledWith(expect.objectContaining({ email: "ada@x.example", first_name: "Ada", linkedin_url: "linkedin.com/in/ada", company: null }));
   });
 
+  it("offers Event as a type of lead", () => {
+    render(<AddLeadDialog onClose={vi.fn()} onDone={vi.fn()} onExisting={vi.fn()} />);
+    expect(screen.getByRole("option", { name: "Event" })).toBeInTheDocument();
+  });
+
   it("sends the type and asset of an email-only content download", async () => {
     api.addLead.mockResolvedValue({ id: "l2", existing: false });
     render(<AddLeadDialog onClose={vi.fn()} onDone={vi.fn()} onExisting={vi.fn()} />);
