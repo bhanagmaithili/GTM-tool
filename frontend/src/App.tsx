@@ -69,6 +69,7 @@ const ContentSequencesPage = lazy(() => import("@/features/marketing/sequences/S
 const PermissionsPage = lazy(() => import("@/features/marketing/permissions/PermissionsPage"));
 const AdvocacyAsksPage = lazy(() => import("@/features/marketing/advocacy/AsksPage"));
 const CommunityPage = lazy(() => import("@/features/marketing/community/CommunityPage"));
+const ExpansionPage = lazy(() => import("@/features/marketing/expansion/ExpansionPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const SalesReviewPage = lazy(() => import("@/features/salesreview/SalesReviewPage"));
 const OwnershipHealthPage = lazy(() => import("@/features/ownershiphealth/OwnershipHealthPage"));
@@ -207,6 +208,7 @@ export default function App() {
                     <Route path="marketing/permissions" element={<WorkspacePage workspace="marketing"><PermissionsPage /></WorkspacePage>} />
                     <Route path="marketing/advocacy-asks" element={<WorkspacePage workspace="marketing"><AdvocacyAsksPage /></WorkspacePage>} />
                     <Route path="marketing/community" element={<WorkspacePage workspace="marketing"><CommunityPage /></WorkspacePage>} />
+                    <Route path="marketing/expansion" element={<WorkspacePage workspace="marketing"><ExpansionPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"

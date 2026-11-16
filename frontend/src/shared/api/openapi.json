@@ -26704,6 +26704,553 @@
         "title": "Exit",
         "type": "object"
       },
+      "ExpansionCustomer": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ExpansionCustomer",
+        "type": "object"
+      },
+      "ExpansionMilestone": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/ExpansionCustomer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "go_live",
+              "milestone",
+              "renewal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "play_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The play card a go-live raised.",
+            "title": "Play Id"
+          },
+          "source": {
+            "description": "'closed_won' when a Closed Won deal raised it.",
+            "enum": [
+              "manual",
+              "closed_won"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "kind",
+          "title",
+          "happened_on",
+          "due_on",
+          "notes",
+          "source",
+          "created_by",
+          "created_at"
+        ],
+        "title": "ExpansionMilestone",
+        "type": "object"
+      },
+      "ExpansionMilestoneChange": {
+        "description": "Only the fields sent change; an empty value clears one.",
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ExpansionMilestoneChange",
+        "type": "object"
+      },
+      "ExpansionMilestoneCreate": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A renewal's date.",
+            "title": "Due On"
+          },
+          "happened_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happened On"
+          },
+          "kind": {
+            "enum": [
+              "go_live",
+              "milestone",
+              "renewal"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "kind",
+          "title"
+        ],
+        "title": "ExpansionMilestoneCreate",
+        "type": "object"
+      },
+      "ExpansionPlay": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/ExpansionCustomer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "milestone": {
+            "$ref": "#/components/schemas/ExpansionMilestone"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "accepted",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "milestone",
+          "title",
+          "status",
+          "task_id",
+          "decided_by",
+          "decided_on",
+          "decision_note",
+          "created_at"
+        ],
+        "title": "ExpansionPlay",
+        "type": "object"
+      },
+      "ExpansionPlayDetail": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/ExpansionCustomer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionPlayEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "milestone": {
+            "$ref": "#/components/schemas/ExpansionMilestone"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "accepted",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "milestone",
+          "title",
+          "status",
+          "task_id",
+          "decided_by",
+          "decided_on",
+          "decision_note",
+          "created_at",
+          "events"
+        ],
+        "title": "ExpansionPlayDetail",
+        "type": "object"
+      },
+      "ExpansionPlayEvent": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "body",
+          "created_at"
+        ],
+        "title": "ExpansionPlayEvent",
+        "type": "object"
+      },
+      "ExpansionSettings": {
+        "properties": {
+          "auto_sync": {
+            "description": "Whether the daily sweep looks for new Closed Won customers by itself (off until an admin turns it on).",
+            "title": "Auto Sync",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto_sync"
+        ],
+        "title": "ExpansionSettings",
+        "type": "object"
+      },
+      "ExpansionSettingsChange": {
+        "properties": {
+          "auto_sync": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync"
+          }
+        },
+        "title": "ExpansionSettingsChange",
+        "type": "object"
+      },
+      "ExpansionSyncResult": {
+        "properties": {
+          "customers_seen": {
+            "title": "Customers Seen",
+            "type": "integer"
+          },
+          "milestones_added": {
+            "title": "Milestones Added",
+            "type": "integer"
+          },
+          "plays_added": {
+            "title": "Plays Added",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customers_seen",
+          "milestones_added",
+          "plays_added"
+        ],
+        "title": "ExpansionSyncResult",
+        "type": "object"
+      },
       "Expectation": {
         "properties": {
           "address": {
@@ -54547,6 +55094,25 @@
           "can_edit"
         ],
         "title": "PlanView",
+        "type": "object"
+      },
+      "PlayDecision": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why; required when declining.",
+            "title": "Note"
+          }
+        },
+        "title": "PlayDecision",
         "type": "object"
       },
       "PodMember": {
@@ -100689,6 +101255,517 @@
         "summary": "Sweep Crm Event",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v2/expansion/customers": {
+      "get": {
+        "description": "Customer accounts (a live Closed Won deal) a milestone can be recorded against, by name.",
+        "operationId": "list_expansion_customers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExpansionCustomer"
+                  },
+                  "title": "Response List Expansion Customers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Expansion Customers",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/milestones": {
+      "get": {
+        "operationId": "list_expansion_milestones",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "go_live",
+                    "milestone",
+                    "renewal"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExpansionMilestone"
+                  },
+                  "title": "Response List Expansion Milestones",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Expansion Milestones",
+        "tags": [
+          "expansion"
+        ]
+      },
+      "post": {
+        "description": "Record a go-live, a milestone or a renewal on a customer. A go-live also raises a play card and a Marketing task.",
+        "operationId": "create_expansion_milestone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpansionMilestoneCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionMilestone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Expansion Milestone",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/milestones/{milestone_id}": {
+      "patch": {
+        "description": "Change a milestone's title, dates or notes; every change is logged with what it was and what it became. Nothing is deleted.",
+        "operationId": "change_expansion_milestone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpansionMilestoneChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionMilestone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Expansion Milestone",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/plays": {
+      "get": {
+        "description": "The expansion play cards, newest first.",
+        "operationId": "list_expansion_plays",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "proposed",
+                    "accepted",
+                    "declined"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExpansionPlay"
+                  },
+                  "title": "Response List Expansion Plays",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Expansion Plays",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/plays/{play_id}": {
+      "get": {
+        "operationId": "get_expansion_play",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "play_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Play Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionPlayDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Expansion Play",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/plays/{play_id}/accept": {
+      "post": {
+        "description": "Accept a play card: it is final and closes its task. It creates no deal; handing it to the account owner is a Sales-side step that is not built yet.",
+        "operationId": "accept_expansion_play",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "play_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Play Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionPlayDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Expansion Play",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/plays/{play_id}/decline": {
+      "post": {
+        "description": "Decline a play card, with the reason: final, and closes its task.",
+        "operationId": "decline_expansion_play",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "play_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Play Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionPlayDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Expansion Play",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/settings": {
+      "get": {
+        "operationId": "get_expansion_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Expansion Settings",
+        "tags": [
+          "expansion"
+        ]
+      },
+      "put": {
+        "description": "An admin turns the daily Closed Won sweep on or off (off until turned on).",
+        "operationId": "change_expansion_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpansionSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Expansion Settings",
+        "tags": [
+          "expansion"
+        ]
+      }
+    },
+    "/api/v2/expansion/sync": {
+      "post": {
+        "description": "Look at the Closed Won deals now (read-only) and add a go-live milestone and play card for any customer that has none yet.",
+        "operationId": "sync_expansion_customers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpansionSyncResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Expansion Customers",
+        "tags": [
+          "expansion"
         ]
       }
     },
