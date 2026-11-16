@@ -6152,6 +6152,21 @@
         "title": "ApprovalAsk",
         "type": "object"
       },
+      "ApprovalComment": {
+        "properties": {
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ApprovalComment",
+        "type": "object"
+      },
       "ApprovalDecide": {
         "properties": {
           "decision": {
@@ -6284,6 +6299,11 @@
           },
           "kind": {
             "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "sequence",
+            "title": "Mode",
             "type": "string"
           },
           "note": {
@@ -21608,6 +21628,18 @@
             "title": "Approval Chain",
             "type": "object"
           },
+          "approval_mode": {
+            "additionalProperties": {
+              "enum": [
+                "sequence",
+                "all"
+              ],
+              "type": "string"
+            },
+            "default": {},
+            "title": "Approval Mode",
+            "type": "object"
+          },
           "tasks_enabled": {
             "default": false,
             "title": "Tasks Enabled",
@@ -21635,6 +21667,24 @@
               }
             ],
             "title": "Approval Chain"
+          },
+          "approval_mode": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "sequence",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Mode"
           },
           "tasks_enabled": {
             "anyOf": [
@@ -84593,6 +84643,60 @@
           }
         },
         "summary": "Answer Event Approval",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/approvals/{approval_id}/comment": {
+      "post": {
+        "description": "A note on the request by anyone who may ask for one. It is not a yes or a no and changes nothing about the status.",
+        "operationId": "comment_on_event_approval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment On Event Approval",
         "tags": [
           "events"
         ]

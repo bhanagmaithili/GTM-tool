@@ -18,7 +18,9 @@ CLOSED_ITEM = frozenset({"done", "covered_by_package"})
 # A marketing member's function, which routes a checklist item's task (owner_function).
 FUNCTIONS = ("events", "content", "seo_aeo", "demand_gen", "abm")
 PAYABLE_STATUSES = ("pending", "sent", "paid", "failed")
-SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "tasks_enabled": False}
+APPROVAL_MODES = ("sequence", "all")
+COMMENT = "comment"  # a note on an approval: never a yes or a no, never changes its status
+SETTINGS_DEFAULTS: dict[str, Any] = {"approval_chain": {}, "approval_mode": {}, "tasks_enabled": False}
 
 
 def rank(status: str) -> int:

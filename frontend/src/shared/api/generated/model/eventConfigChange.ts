@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { EventConfigChangeApprovalChain } from './eventConfigChangeApprovalChain';
+import type { EventConfigChangeApprovalMode } from './eventConfigChangeApprovalMode';
 import type { EventConfigChangeTasksEnabled } from './eventConfigChangeTasksEnabled';
 
 export interface EventConfigChange {
   approval_chain?: EventConfigChangeApprovalChain;
+  approval_mode?: EventConfigChangeApprovalMode;
   tasks_enabled?: EventConfigChangeTasksEnabled;
 }

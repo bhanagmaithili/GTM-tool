@@ -1,7 +1,7 @@
 export const TYPE_LABELS: Record<string, string> = { tradeshow: "Tradeshow", roundtable: "Roundtable", webinar: "Webinar" };
 export const APPROVAL_LABELS: Record<string, string> = { qualification: "Qualification", commercial: "Commercial", finance: "Finance", expense: "Small request" };
 export const ITEM_STATUS_LABELS: Record<string, string> = { pending: "To do", done: "Done", covered_by_package: "Covered by package", to_buy: "To buy", to_ship: "To ship" };
-export const DECISION_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", more_info: "Ask for more information", go: "Go", go_with_changes: "Go with changes", no_go: "No go" };
+export const DECISION_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", more_info: "Ask for more information", go: "Go", go_with_changes: "Go with changes", no_go: "No go", comment: "Comment" };
 export const DOC_KIND_LABELS: Record<string, string> = { quote: "Quote", agreement: "Agreement", insurance: "Insurance", manual: "Manual", floorplan: "Floor plan", order: "Order" };
 export const NEEDS_REASON = new Set(["reject", "no_go", "more_info", "go_with_changes"]);
 
