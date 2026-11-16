@@ -1,7 +1,7 @@
 """Control panel: a channel can point at another motion (Ask 25).
 
-Revision ID: 708
-Revises: 707
+Revision ID: 713
+Revises: 712
 Create Date: 2026-11-16
 
 One nullable column on mp_channel. The Be there channel named Events is pointed at the Events motion; nothing else changes (its state stays as it is). The number is a
@@ -10,8 +10,8 @@ placeholder until Build renumbers it onto its train.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "708"
-down_revision = "707"
+revision = "713"
+down_revision = "712"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Control panel: the How it feeds tab as editable data (Ask 24).
 
-Revision ID: 709
-Revises: 708
+Revision ID: 714
+Revises: 713
 Create Date: 2026-11-16
 
 One new table, mp_guide: a row appears only when an admin edits a block; until then the page reads the shipped default. No data is loaded. The number is a placeholder
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "709"
-down_revision = "708"
+revision = "714"
+down_revision = "713"
 branch_labels = None
 depends_on = None
 

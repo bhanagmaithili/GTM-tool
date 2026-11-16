@@ -1,7 +1,7 @@
 """Control panel: what each motion's report holds and who it is for (Ask 20).
 
-Revision ID: 706
-Revises: 705
+Revision ID: 711
+Revises: 710
 Create Date: 2026-11-16
 
 One new table, mp_report, one row per motion when an admin edits it. No data is loaded; a motion with no row reports every part and has no recipients. The number is a
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "706"
-down_revision = "705"
+revision = "711"
+down_revision = "710"
 branch_labels = None
 depends_on = None
 
