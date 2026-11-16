@@ -46,8 +46,8 @@ async def list_fact_customers(session: DbSession, actor: CurrentActor, q: Annota
 
 
 @router.get("/for-studio", response_model=StudioFacts)
-async def get_facts_for_studio(account_id: uuid.UUID, session: DbSession, actor: CurrentActor, confirmed_only: bool = False) -> StudioFacts:
-    """What a Studio run receives for one customer: each live fact with its confirmed flag. An unconfirmed fact is labelled UNCONFIRMED and must never be presented as approved."""
+async def get_facts_for_studio(account_id: uuid.UUID, session: DbSession, actor: CurrentActor, confirmed_only: bool = True) -> StudioFacts:
+    """What a Studio run receives for one customer: by default only approved (confirmed) facts. Pass confirmed_only=false to also get unconfirmed ones, each labelled UNCONFIRMED and never to be presented as approved."""
     service.require_marketing(actor)
     row = (await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id == account_id, companies.c.deleted_at.is_(None)))).first()
     if row is None:

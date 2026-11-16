@@ -86175,7 +86175,7 @@
             "name": "confirmed_only",
             "required": false,
             "schema": {
-              "default": false,
+              "default": true,
               "title": "Confirmed Only",
               "type": "boolean"
             }
