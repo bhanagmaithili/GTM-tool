@@ -67,6 +67,11 @@ _contacts = table("contacts", column("id", UUID), column("company_id", UUID), co
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _companies = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
+_signals = table("intent_signal", column("id", UUID), column("company_id", UUID), column("source", String), column("type", String), column("detail", Text), column("strength", String), column("source_url", Text), column("captured_at"), column("extra", JSONB))
+_SIGNAL_TITLES = {
+    "ad_engagement": "Engaged with an ad", "high_intent_page_visit": "Visited the site", "lead_form_filled": "Filled in a form", "event_attended": "Attended an event",
+    "newsletter_reply": "Replied to a newsletter", "post_reply": "Replied to a post",
+}
 
 
 class RecordRef(BaseModel):
@@ -201,6 +206,22 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
+async def _marketing_signals(session: Any, account_id: uuid.UUID) -> list[tuple[datetime, str, TimelineEvent]]:
+    """Marketing signals tied to the account (an ad engagement, a site visit, a form fill...), newest 50. They exist only while the marketing-signals switch has been on."""
+    rows = (await session.execute(select(_signals).where(_signals.c.company_id == account_id, _signals.c.source == "marketing").order_by(_signals.c.captured_at.desc()).limit(50))).all()
+    events = []
+    for row in rows:
+        at = row.captured_at.replace(tzinfo=None) if row.captured_at else None
+        if at is None:
+            continue
+        info = (row.extra or {}).get("marketing") or {}
+        events.append((at, f"sig-{row.id}", TimelineEvent(
+            id=f"signal:{row.id}", kind="marketing_signal", occurred_at=at, title=_SIGNAL_TITLES.get(row.type, "Marketing signal"), body=_preview(row.detail), actor=None, prospect=None, deal=None,
+            details={key: value for key, value in {"source": info.get("source"), "campaign": info.get("campaign"), "asset": info.get("asset"), "strength": row.strength, "url": row.source_url}.items() if value},
+        )))  # fmt: skip
+    return events
+
+
 async def _page(session, acts: Select | list[Select], meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
                 account: Account | None = None, *, viewer: uuid.UUID | None = None) -> TimelinePage:  # fmt: skip
     """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id). Only the emails and
@@ -302,7 +323,7 @@ async def get_account_timeline(
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
     cache = await session.scalar(select(_companies.c.enrichment_cache).where(_companies.c.id == account_id))
-    return await _page(session, acts, meets, cursor, limit, _account_log(cache), kinds=kind, viewer=actor.user_id)
+    return await _page(session, acts, meets, cursor, limit, _account_log(cache) + await _marketing_signals(session, account_id), kinds=kind, viewer=actor.user_id)
 
 
 @router.get("/prospects/{prospect_id}", response_model=TimelinePage)

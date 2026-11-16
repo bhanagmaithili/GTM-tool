@@ -26,6 +26,7 @@ import type {
 import type {
   AlertView,
   BodyUploadNewsletterReplies,
+  BodyUploadRecotapAccounts,
   CheckNow,
   CheckStarted,
   HTTPValidationError,
@@ -38,11 +39,13 @@ import type {
   MarketingResult,
   MarketingSignalStatsParams,
   PartnerIntentPreview200Item,
+  RecotapUploadResult,
   ReplyUploadResult,
   ResolveAlert,
   SignalStats,
   SnoozeAlert,
-  UploadNewsletterRepliesParams
+  UploadNewsletterRepliesParams,
+  UploadRecotapAccountsParams
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -649,6 +652,91 @@ export const useReceiveMarketingSignals = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getReceiveMarketingSignalsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A Recotap export of engaged (ad) or visiting (website) accounts: a domain column and, optionally, name, type, date, campaign, page, score, journey stage.
+
+Each row becomes one signal on that account, once. `kind` is what a row means when it has no type column. Dry run first: it reports what would be kept and writes nothing.
+While the marketing-signals switch is off nothing is kept.
+ * @summary Upload Recotap Accounts
+ */
+export const getUploadRecotapAccountsUrl = (params?: UploadRecotapAccountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intent/marketing-signals/recotap-upload?${stringifiedParams}` : `/api/v2/intent/marketing-signals/recotap-upload`
+}
+
+export const uploadRecotapAccounts = async (bodyUploadRecotapAccounts: BodyUploadRecotapAccounts,
+    params?: UploadRecotapAccountsParams, options?: RequestInit): Promise<RecotapUploadResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadRecotapAccounts.file)
+
+  return apiFetch<RecotapUploadResult>(getUploadRecotapAccountsUrl(params),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getUploadRecotapAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadRecotapAccounts>>, TError,{data: BodyUploadRecotapAccounts;params?: UploadRecotapAccountsParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadRecotapAccounts>>, TError,{data: BodyUploadRecotapAccounts;params?: UploadRecotapAccountsParams}, TContext> => {
+
+const mutationKey = ['uploadRecotapAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadRecotapAccounts>>, {data: BodyUploadRecotapAccounts;params?: UploadRecotapAccountsParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  uploadRecotapAccounts(data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadRecotapAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof uploadRecotapAccounts>>>
+    export type UploadRecotapAccountsMutationBody = BodyUploadRecotapAccounts
+    export type UploadRecotapAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Upload Recotap Accounts
+ */
+export const useUploadRecotapAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadRecotapAccounts>>, TError,{data: BodyUploadRecotapAccounts;params?: UploadRecotapAccountsParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadRecotapAccounts>>,
+        TError,
+        {data: BodyUploadRecotapAccounts;params?: UploadRecotapAccountsParams},
+        TContext
+      > => {
+
+      const mutationOptions = getUploadRecotapAccountsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
