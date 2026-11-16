@@ -17,6 +17,7 @@ vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel"
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Harika" }] }) }));
 
 const exp = { id: "e1", motion_key: "be-found", channel_id: null, channel: "Blog articles", hypothesis: "Shorter titles lift clicks", change: "6 word titles", starts_on: "2026-11-17", ends_on: "2026-12-01", metric: "Blog CTR", result: null, decision: null, owner: { id: "u1", name: "Harika" }, status: "running" } as unknown as PlanExperiment;
+const withGroups = { ...exp, name: "Comparison vs category pages", crm_measure: "leads_by_landing_page", groups: [{ label: "Comparison pages", pattern: "/compare/*" }, { label: "Category pages", pattern: "/category/*" }], crm_value: [{ label: "Comparison pages", leads: 12 }, { label: "Category pages", leads: 1 }] };
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
 describe("Experiments", () => {
@@ -51,5 +52,26 @@ describe("Experiments", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save experiment" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("result before deciding");
     expect(api.change).not.toHaveBeenCalled();
+  });
+
+  it("shows the name, each group and the leads it brought in, and says No source yet when the measure cannot be counted", () => {
+    api.list.mockReturnValue({ isPending: false, isError: false, data: [withGroups] });
+    const { rerender } = wrap(<ExperimentsSection motionKey="be-found" channels={[]} editing={false} />);
+    expect(screen.getByText("Comparison vs category pages")).toBeInTheDocument();
+    expect(screen.getByText("Comparison pages: 12 leads, Category pages: 1 lead")).toBeInTheDocument();
+    api.list.mockReturnValue({ isPending: false, isError: false, data: [{ ...withGroups, crm_value: null }] });
+    rerender(<QueryClientProvider client={new QueryClient()}><ExperimentsSection motionKey="be-found" channels={[]} editing={false} /></QueryClientProvider>);
+    expect(screen.getByText("Measured by the CRM: No source yet")).toBeInTheDocument();
+  });
+
+  it("refuses a group whose page path does not start with /", async () => {
+    wrap(<ExperimentDialog motionKey="be-found" channels={[]} onClose={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText("Hypothesis"), "Comparison pages bring more demos");
+    await userEvent.click(screen.getByRole("button", { name: "Add a group" }));
+    await userEvent.type(screen.getByLabelText("Group 1 label"), "Comparison pages");
+    await userEvent.type(screen.getByLabelText("Group 1 page path"), "compare");
+    await userEvent.click(screen.getByRole("button", { name: "Save experiment" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("starts with /");
+    expect(api.add).not.toHaveBeenCalled();
   });
 });

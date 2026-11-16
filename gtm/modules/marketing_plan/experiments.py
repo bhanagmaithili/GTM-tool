@@ -5,12 +5,15 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from datetime import timedelta
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import trail
+from gtm.modules.marketing_plan import crm_readers, trail
 from gtm.modules.marketing_plan.experiments_models import ExperimentRecord
-from gtm.modules.marketing_plan.experiments_schemas import PlanExperiment
+from gtm.modules.marketing_plan.conversion import Lead, _sales_side, _utc, landing_path_match
+from gtm.modules.marketing_plan.experiments_schemas import ExperimentGroup, GroupCount, PlanExperiment
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -18,7 +21,8 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
 KIND = "experiment"
-FIELDS = ("hypothesis", "change", "channel_id", "starts_on", "ends_on", "metric", "result", "decision", "owner_user_id")
+LANDING_MEASURE = "leads_by_landing_page"
+FIELDS = ("name", "groups", "crm_measure", "hypothesis", "change", "channel_id", "starts_on", "ends_on", "metric", "result", "decision", "owner_user_id")
 DECISION_WORDS = {"adopt": "Adopted", "drop": "Dropped", "extend": "Extended", "repeat": "To be repeated"}
 
 
@@ -38,6 +42,9 @@ async def _check(session: AsyncSession, motion: MotionRecord, values: dict[str, 
         raise Unprocessable("That channel belongs to another motion.")
     if channel_id and await session.get(ChannelRecord, channel_id) is None:
         raise Unprocessable("That channel isn't in the plan.")
+    measure = values.get("crm_measure")
+    if measure and measure != LANDING_MEASURE and measure not in crm_readers.LABELS:
+        raise Unprocessable("Pick a measure from the list.")
     owner = values.get("owner_user_id")
     if owner and await session.get(UserRecord, owner) is None:
         raise Unprocessable("That owner isn't on the team.")
@@ -48,6 +55,26 @@ async def _check(session: AsyncSession, motion: MotionRecord, values: dict[str, 
     result = values.get("result", record.result if record else None)
     if values.get("decision") and not (result or "").strip():
         raise Unprocessable("Write down the result before deciding.")
+
+
+async def crm_value(session: AsyncSession, record: ExperimentRecord, today: date) -> list[GroupCount] | None:
+    """Leads per group, by landing page path, from the experiment's start to its end (or today). Test and Partnerships leads are never counted. None when it cannot be counted."""
+    if record.crm_measure != LANDING_MEASURE or not record.groups or record.starts_on is None:
+        return None
+    since = _utc(datetime_of(record.starts_on))
+    until = _utc(datetime_of(min(record.ends_on or today, today)) + timedelta(days=1))
+    out = []
+    for g in record.groups:
+        group = ExperimentGroup(**g)
+        n = await session.scalar(select(func.count()).select_from(Lead).where(Lead.received_at >= since, Lead.received_at < until, _sales_side(), landing_path_match(group.pattern))) or 0
+        out.append(GroupCount(label=group.label, leads=int(n)))
+    return out
+
+
+def datetime_of(day: date):
+    from datetime import datetime
+
+    return datetime(day.year, day.month, day.day)
 
 
 async def create(session: AsyncSession, motion: MotionRecord, by: uuid.UUID, values: dict[str, Any]) -> ExperimentRecord:
@@ -84,9 +111,10 @@ async def listing(session: AsyncSession, motion: MotionRecord) -> list[PlanExper
     channels = {c.id: c.name for c in (await session.scalars(select(ChannelRecord).where(ChannelRecord.motion_id == motion.id))).all()}
     today = utc_now_naive().date()
     rows = sorted(rows, key=lambda r: (r.decision is not None, -(r.starts_on.toordinal() if r.starts_on else 0), r.created_at))  # open first, newest start first
-    return [
-        PlanExperiment(id=r.id, motion_key=motion.key, channel_id=r.channel_id, channel=channels.get(r.channel_id), hypothesis=r.hypothesis, change=r.change, starts_on=r.starts_on, ends_on=r.ends_on,
-                       metric=r.metric, result=r.result, decision=r.decision, owner=people.get(r.owner_user_id) if r.owner_user_id else None, status=status_of(r, today),
+    out = [
+        PlanExperiment(id=r.id, motion_key=motion.key, channel_id=r.channel_id, channel=channels.get(r.channel_id), name=r.name, hypothesis=r.hypothesis, change=r.change, starts_on=r.starts_on, ends_on=r.ends_on,
+                       metric=r.metric, groups=[ExperimentGroup(**g) for g in (r.groups or [])], crm_measure=r.crm_measure, crm_value=await crm_value(session, r, today), result=r.result, decision=r.decision, owner=people.get(r.owner_user_id) if r.owner_user_id else None, status=status_of(r, today),
                        created_at=r.created_at, updated_at=r.updated_at)
         for r in rows
     ]
+    return out

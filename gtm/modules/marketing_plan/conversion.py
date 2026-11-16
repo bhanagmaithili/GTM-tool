@@ -32,14 +32,19 @@ WAITING = {
 }
 
 
+def landing_path_match(value: str):
+    """A lead's landing page matched by its path: no host, no query, no fragment. A value ending in * matches by its start (/compare/*). Used by Counted by rules and experiment groups."""
+    path = func.regexp_replace(func.regexp_replace(func.coalesce(Lead.attribution["landing_page_url"].astext, ""), r"^[A-Za-z]+://[^/]+", ""), r"[?#].*$", "")
+    return path.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else path == value
+
+
 def _one(field: str, value: str):
     """channel and form are columns of the lead, lead_type is kept in what was sent (raw), and the rest are in its attribution. A value ending in * matches by its start (channel=linkedin_ads:*)."""
     if field in ("channel", "form"):
         column = getattr(Lead, field)
         return column.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else column == value
-    if field == "landing_page_url":  # matched by the page's path: no host, no query, no fragment
-        path = func.regexp_replace(func.regexp_replace(func.coalesce(Lead.attribution["landing_page_url"].astext, ""), r"^[A-Za-z]+://[^/]+", ""), r"[?#].*$", "")
-        return path.like(value[:-1].replace("%", r"\%").replace("_", r"\_") + "%", escape="\\") if value.endswith("*") else path == value
+    if field == "landing_page_url":
+        return landing_path_match(value)
     return (Lead.raw["lead_type"].astext if field == "lead_type" else Lead.attribution[field].astext) == value
 
 
