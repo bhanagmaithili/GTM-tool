@@ -8425,6 +8425,31 @@
             "description": "The Studio agent that runs this audit; empty clears it.",
             "title": "Agent Id"
           },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The channel a finding is filed under when it names none; empty clears it.",
+            "title": "Channel"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Switch this one audit on or off.",
+            "title": "Enabled"
+          },
           "mode": {
             "anyOf": [
               {
@@ -8490,6 +8515,21 @@
           },
           "can_run": {
             "title": "Can Run",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "enabled": {
+            "title": "Enabled",
             "type": "boolean"
           },
           "flagged": {
@@ -8569,6 +8609,8 @@
           "motion_name",
           "mode",
           "agent_id",
+          "channel",
+          "enabled",
           "can_run",
           "blocked_reason",
           "open_findings",
@@ -120083,7 +120125,7 @@
     },
     "/api/v2/marketing/control/audits/{key}": {
       "patch": {
-        "description": "Set the Studio agent id (and mode) an audit runs with.",
+        "description": "Set what an audit runs with: the Studio agent id, mode, channel, and whether this one audit is on.",
         "operationId": "edit_audit",
         "parameters": [
           {

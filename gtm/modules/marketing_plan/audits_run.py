@@ -42,6 +42,8 @@ def blocked(audit: AuditRecord, on: bool) -> str | None:
     """Why this audit cannot run now, in words; None when it can."""
     if not on:
         return "Audit runs are switched off (they use Studio)."
+    if not audit.enabled:
+        return "This audit is switched off."
     if audit.blocked_reason:
         return audit.blocked_reason
     if audit.kind == "studio" and not audit.agent_id:

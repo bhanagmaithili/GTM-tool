@@ -185,3 +185,19 @@ async def test_the_callback_refuses_anything_but_the_service_token_and_stores_no
     assert (await db_session.execute(text("SELECT count(*) FROM mp_finding"))).scalar() == 0
     unknown = _answer("00000000-0000-0000-0000-000000000000", [])
     assert (await api.post(f"{BASE}/audits/callback", json=unknown, headers=TOKEN)).status_code == 404
+
+
+async def test_an_admin_edits_an_audits_agent_id_mode_channel_and_turns_one_audit_off(api, db_session, studio):
+    owner, ceo = await _person(db_session, "ceo")
+    await _plan(db_session, owner)
+    await api.post(f"{BASE}/audits/load", headers=ceo)
+    await api.put(f"{BASE}/audits/switch", json={"enabled": True}, headers=ceo)
+    done = (await api.patch(f"{BASE}/audits/links", json={"agent_id": " abc123 ", "mode": "AUDIT", "channel": "Site"}, headers=ceo)).json()
+    assert (done["agent_id"], done["mode"], done["channel"], done["enabled"]) == ("abc123", "AUDIT", "Site", True)
+    off = (await api.patch(f"{BASE}/audits/links", json={"enabled": False}, headers=ceo)).json()
+    assert off["enabled"] is False and off["can_run"] is False and off["blocked_reason"] == "This audit is switched off." and off["agent_id"] == "abc123"
+    assert (await api.post(f"{BASE}/audits/links/run", headers=ceo)).status_code == 422
+    cleared = (await api.patch(f"{BASE}/audits/links", json={"channel": "", "enabled": True}, headers=ceo)).json()
+    assert cleared["channel"] is None and cleared["can_run"] is True
+    _, ae = await _person(db_session, "ae")
+    assert (await api.patch(f"{BASE}/audits/links", json={"agent_id": "x"}, headers=ae)).status_code == 403

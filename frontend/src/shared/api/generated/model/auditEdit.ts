@@ -5,10 +5,16 @@
  * OpenAPI spec version: 2
  */
 import type { AuditEditAgentId } from './auditEditAgentId';
+import type { AuditEditChannel } from './auditEditChannel';
+import type { AuditEditEnabled } from './auditEditEnabled';
 import type { AuditEditMode } from './auditEditMode';
 
 export interface AuditEdit {
   /** The Studio agent that runs this audit; empty clears it. */
   agent_id?: AuditEditAgentId;
+  /** The channel a finding is filed under when it names none; empty clears it. */
+  channel?: AuditEditChannel;
+  /** Switch this one audit on or off. */
+  enabled?: AuditEditEnabled;
   mode?: AuditEditMode;
 }

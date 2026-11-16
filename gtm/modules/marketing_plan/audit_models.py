@@ -23,6 +23,7 @@ class AuditRecord(Base):
     agent_id: Mapped[str | None] = mapped_column(String(64))
     mode: Mapped[str | None] = mapped_column(String(60))
     channel: Mapped[str | None] = mapped_column(String(200))  # the channel a finding is filed under when it names none
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")  # an admin can switch one audit off without touching the others
     blocked_reason: Mapped[str | None] = mapped_column(String(200))  # why it cannot run at all (e.g. a report that needs a log that does not exist)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
