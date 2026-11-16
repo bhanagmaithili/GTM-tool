@@ -219,8 +219,9 @@ async def sync_period(
     sites = await spec.fetch(client, period)
     nested = await session.begin_nested()
     written, skipped = await write_sites(session, spec, period, sites)
+    pulled = await spec.pull(session, client, period) if spec.pull else {}
     result = ToolDryRunResult(
-        period=period, numbers={s.key: s.value for s in sites}, written=written, skipped_manual=skipped
+        period=period, numbers={**{s.key: s.value for s in sites}, **{k: float(v) for k, v in pulled.items()}}, written=written, skipped_manual=skipped
     )
     await (nested.rollback() if dry_run else nested.commit())
     return result
@@ -323,7 +324,7 @@ async def periods_to_run(session: AsyncSession, spec: ToolSpec, today: date) -> 
     return sorted(p for p in wanted if p not in done or p in again)
 
 
-async def run_period(session: AsyncSession, spec: ToolSpec, period: date) -> str:
+async def run_period(session: AsyncSession, spec: ToolSpec, period: date, kind: str = "scheduled") -> str:
     """One period of one tool, recorded. A failure is recorded with a plain message and the tool's one task; nothing raises."""
     started = datetime.now(UTC)
     try:
@@ -340,14 +341,14 @@ async def run_period(session: AsyncSession, spec: ToolSpec, period: date) -> str
             session,
             spec,
             period,
-            "scheduled",
+            kind,
             "ok",
             started,
-            {"written": result.written, "skipped_manual": result.skipped_manual},
+            {"written": result.written, "skipped_manual": result.skipped_manual, **{k: v for k, v in result.numbers.items() if k.startswith("leads_")}},
         )
         await _close_failure_task(session, spec.tool)
         return "ok"
-    await _record(session, spec, period, "scheduled", "failed", started, error=message)
+    await _record(session, spec, period, kind, "failed", started, error=message)
     await _failure_task(session, spec, period, message)
     return "failed"
 
@@ -361,6 +362,19 @@ async def run_tool(session: AsyncSession, spec: ToolSpec, today: date) -> str:
             return "failed"
         await session.commit()
     return "ok"
+
+
+async def refresh(session: AsyncSession, tool: str) -> ToolConnectionView:
+    """The Refresh button: one run now, exactly as the schedule would run it (so only while the switch is on). A failure is recorded and shows on the card."""
+    spec = spec_of(tool)
+    row = await row_of(session, tool)
+    if not row.enabled:
+        raise Unprocessable("Turn the sync on first. Refresh runs exactly what the schedule runs.")
+    for period in await periods_to_run(session, spec, datetime.now(UTC).date()):
+        if await run_period(session, spec, period, "manual") != "ok":
+            break
+        await session.commit()
+    return await view(session, spec)
 
 
 async def scheduled(session: AsyncSession, today: date) -> dict[str, str]:

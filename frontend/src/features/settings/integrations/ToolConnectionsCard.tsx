@@ -5,6 +5,7 @@ import {
   getListToolConnectionsQueryKey,
   useDryRunTool,
   useListToolConnections,
+  useRefreshTool,
   useSaveToolValues,
   useSwitchTool,
   useTestToolConnection,
@@ -29,6 +30,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
   const test = useTestToolConnection();
   const dryRun = useDryRunTool();
   const flip = useSwitchTool();
+  const refreshNow = useRefreshTool();
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListToolConnectionsQueryKey() });
   const sent = Object.fromEntries(Object.entries(typed).filter(([, v]) => v.trim()));
   const hasSecretToSave = tool.fields.some((f) => f.secret && sent[f.name]);
@@ -71,6 +73,11 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
           <Button size="sm" variant="secondary" disabled={!tool.ready || dryRun.isPending} onClick={() => dryRun.mutate({ tool: tool.tool }, { onSuccess: setDry, onError: (e) => toast.error(problem(e, "Couldn't run the dry run.")) })}>
             Dry run
           </Button>
+          {tool.enabled ? (
+            <Button size="sm" variant="secondary" disabled={refreshNow.isPending} onClick={() => refreshNow.mutate({ tool: tool.tool }, { onSuccess: () => { toast.success("Refreshed"); void refresh(); }, onError: (e) => toast.error(problem(e, "Couldn't refresh.")) })}>
+              {refreshNow.isPending ? "Refreshing…" : "Refresh"}
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant={tool.enabled ? "secondary" : "primary"}
@@ -85,6 +92,7 @@ function Tool({ tool, canSave }: { tool: ToolConnectionView; canSave: boolean })
         {dry ? (
           <p role="status" className="text-sm">
             Dry run for {formatDay(dry.period)}: nothing was kept. It would write {formatNumber(dry.written)} numbers ({formatNumber(dry.skipped_manual)} left alone because someone entered them).
+            {Object.entries(dry.numbers).some(([k]) => k.startsWith("leads_")) ? ` People: ${formatNumber(dry.numbers.leads_new)} new event leads, ${formatNumber(dry.numbers.leads_existing)} already in the CRM, ${formatNumber(dry.numbers.webinars_unmatched)} webinars with no matching event.` : ""}
           </p>
         ) : null}
         {tool.last_synced_at ? (
