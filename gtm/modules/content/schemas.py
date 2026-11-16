@@ -61,7 +61,7 @@ class Say(BaseModel):
 
 class ContentPieceEvent(BaseModel):
     id: uuid.UUID
-    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent"]
+    kind: Literal["created", "edited", "comment", "submitted", "sent_back", "approved", "approved_by_link", "posted", "link_made", "step_approved", "publish_details", "publish_sent", "stage_approved"]
     by: PersonRef | None
     body: str | None
     created_at: datetime
@@ -75,6 +75,7 @@ class ChainStepIn(BaseModel):
     approver_id: uuid.UUID | None = Field(None, description="Who approves this step. Leave out when the step goes to a role.")
     role: Role | None = Field(None, description="Or a role, resolved when the piece is sent for review: the account's owner, the piece's author, or the person named for product, client step or named answerer.")
     optional: bool = Field(False, description="An optional step is skipped when its role has nobody behind it yet; a required one stops the piece being sent for review.")
+    stage: int = Field(1, ge=1, le=2, description="Which approval stage the step belongs to. Only a video uses a second stage: the script is approved first, then the final file goes through the steps marked 2.")
 
 
 class ChainStep(BaseModel):
@@ -82,6 +83,7 @@ class ChainStep(BaseModel):
     approver: PersonRef | None
     role: Role | None
     optional: bool
+    stage: int = 1
 
 
 class ChainState(BaseModel):
@@ -109,6 +111,7 @@ class ContentPiece(BaseModel):
     asset_id: uuid.UUID | None = Field(description="The marketing asset the posted URL was written to.")
     account: LinkedAccount | None = Field(description="The customer it is about.")
     facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
+    stage: int = Field(1, description="Which approval stage it is in. Only a video has a second one: the script first, then the final file.")
     chain: list[ChainState] = Field(description="Its approval steps, when this kind of piece has a chain: who, and which are done. Empty for a single approval.")
     created_at: datetime
     updated_at: datetime
@@ -172,6 +175,7 @@ class SuggestedChainsIn(BaseModel):
 class SuggestedStep(BaseModel):
     label: str
     who: str
+    stage: int = 1
 
 
 class SuggestedChain(BaseModel):

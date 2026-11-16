@@ -1,0 +1,30 @@
+{
+  "id": "marketing-video-stages",
+  "title": "Video in two stages",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.53-mktvideo",
+  "version": "v5.53-mktvideo",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A video is one piece with two approvals: the script first, then the final file.",
+  "learned": [
+    "That a video goes back to its author after the script is approved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "A video is now one piece with two approval stages. When the script is approved, the piece goes back to its author as a draft, who attaches the final file and sends it for review again; then the second set of steps approves it. In Approval settings, pick Video and give each step a stage. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -52,6 +52,7 @@ export const EVENT_TEXT: Record<string, string> = {
   submitted: "sent it for review",
   sent_back: "sent it back",
   step_approved: "approved a step",
+  stage_approved: "approved the first stage",
   approved: "approved it",
   approved_by_link: "approved it from a link",
   link_made: "made an approval link",

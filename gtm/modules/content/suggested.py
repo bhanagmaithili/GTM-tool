@@ -19,19 +19,19 @@ from gtm.platform.identity import UserRecord
 Seat = Literal["seo", "head"]
 SEATS: tuple[str, ...] = ("seo", "head")
 SEAT_WORDS = {"seo": "the SEO reviewer", "head": "the head of marketing"}
-# kind -> steps: (label, role or seat, optional). Product reviewer stays a required step: with nobody named it stops sending and shows on "Needs a person".
+# kind -> steps: (label, role or seat, optional, stage). Product reviewer stays a required step: with nobody named it stops sending and shows on "Needs a person".
 TEMPLATES: dict[str, list[tuple[str, str, bool, int]]] = {
-    "page": [("Writer check", "author", False), ("SEO check", "seo", False), ("Head approval", "head", False)],
-    "comparison_page": [("Writer check", "author", False), ("Product check", "product", False), ("SEO check", "seo", False), ("Head approval", "head", False)],
-    "article": [("Writer check", "author", False), ("SEO check", "seo", False), ("Head approval", "head", False)],
-    "post": [("Writer check", "author", False), ("Head approval", "head", False)],
-    "video": [("Writer check", "author", False), ("Head approval", "head", False)],
-    "listing": [("SEO check", "seo", False), ("Head approval", "head", False)],
-    "pitch": [("Writer check", "author", False), ("Head approval", "head", False)],
-    "account_page": [("Writer check", "author", False), ("Owner check", "account_owner", False), ("Head approval", "head", False)],
-    "case_study": [("Writer check", "author", False), ("Owner check", "account_owner", False), ("Client step", "client", True), ("Head approval", "head", False)],
-    "site_fix": [("SEO check", "seo", False), ("Head approval", "head", False)],
-    "review_ask": [("Owner check", "account_owner", False), ("Head approval", "head", False)],
+    "page": [("Writer check", "author", False, 1), ("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    "comparison_page": [("Writer check", "author", False, 1), ("Product check", "product", False, 1), ("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    "article": [("Writer check", "author", False, 1), ("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    "post": [("Writer check", "author", False, 1), ("Head approval", "head", False, 1)],
+    "video": [("Script check", "author", False, 1), ("Script approval", "head", False, 1), ("File check", "author", False, 2), ("Final approval", "head", False, 2)],  # ONE piece, two stages: the script, then the final file
+    "listing": [("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    "pitch": [("Writer check", "author", False, 1), ("Head approval", "head", False, 1)],
+    "account_page": [("Writer check", "author", False, 1), ("Owner check", "account_owner", False, 1), ("Head approval", "head", False, 1)],
+    "case_study": [("Writer check", "author", False, 1), ("Owner check", "account_owner", False, 1), ("Client step", "client", True, 1), ("Head approval", "head", False, 1)],
+    "site_fix": [("SEO check", "seo", False, 1), ("Head approval", "head", False, 1)],
+    "review_ask": [("Owner check", "account_owner", False, 1), ("Head approval", "head", False, 1)],
 }
 
 
@@ -48,14 +48,14 @@ async def _active(session: AsyncSession, seats: dict[str, uuid.UUID]) -> None:
 
 def _steps(kind: str, seats: dict[str, uuid.UUID]) -> tuple[list[ChainStepIn], str | None]:
     rows, missing = [], None
-    for label, who, optional in TEMPLATES[kind]:
+    for label, who, optional, stage in TEMPLATES[kind]:
         if who in SEATS:
             if who not in seats:
                 missing = missing or f"Pick {_words(who)} first."
                 continue
-            rows.append(ChainStepIn(label=label, approver_id=seats[who], role=None, optional=optional))
+            rows.append(ChainStepIn(label=label, approver_id=seats[who], role=None, optional=optional, stage=stage))
         else:
-            rows.append(ChainStepIn(label=label, approver_id=None, role=who, optional=optional))  # type: ignore[arg-type]
+            rows.append(ChainStepIn(label=label, approver_id=None, role=who, optional=optional, stage=stage))  # type: ignore[arg-type]
     return rows, missing
 
 
@@ -67,7 +67,7 @@ async def plan(session: AsyncSession, seats: dict[str, uuid.UUID]) -> list[Sugge
     for kind in TEMPLATES:
         missing = _steps(kind, seats)[1]
         state = "skip" if existing.get(kind) else ("blocked" if missing else "create")
-        shown = [SuggestedStep(label=label, who=_words(who)) for label, who, _ in TEMPLATES[kind]]
+        shown = [SuggestedStep(label=label, who=_words(who), stage=stage) for label, who, _, stage in TEMPLATES[kind]]
         out.append(SuggestedChain(kind=kind, state=state, steps=shown, reason="It already has steps; they are left as they are." if state == "skip" else missing))
     return out
 

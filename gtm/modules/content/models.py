@@ -52,6 +52,7 @@ class ContentPieceRecord(Base):
     publish_note: Mapped[str | None] = mapped_column(Text)  # why it failed, in plain words
     publish_requested_by_id: Mapped[uuid.UUID | None] = _user()
     publish_checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the website was last asked whether it is live
+    stage: Mapped[int] = mapped_column(server_default="1")  # which approval stage it is in (only a video has a second: the script, then the final file)
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

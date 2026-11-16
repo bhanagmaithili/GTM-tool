@@ -70,3 +70,24 @@ describe("ChainEditor", () => {
     expect(screen.getByRole("button", { name: "Save steps" })).toBeDisabled();
   });
 });
+
+describe("ChainEditor video stages", () => {
+  const team = [{ id: "u2", name: "Raghav" }] as never;
+
+  it("offers a stage for each step of a video only, and saves it", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ChainEditor chains={{}} holders={{}} team={team} busy={false} onSave={onSave} onHolder={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText("Kind of piece"), "page");
+    await user.click(screen.getByRole("button", { name: "Add a step" }));
+    expect(screen.queryByLabelText("Step 1 stage")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Kind of piece"), "video");
+    await user.click(screen.getByRole("button", { name: "Add a step" }));
+    await user.type(screen.getByLabelText("Step 1 name"), "File approval");
+    await user.selectOptions(screen.getByLabelText("Step 1 approver"), "Raghav");
+    await user.selectOptions(screen.getByLabelText("Step 1 stage"), "Final file (stage 2)");
+    await user.click(screen.getByRole("button", { name: "Save steps" }));
+    expect(onSave).toHaveBeenCalledWith("video", [{ label: "File approval", approver_id: "u2", role: null, optional: false, stage: 2 }]);
+  });
+});
+

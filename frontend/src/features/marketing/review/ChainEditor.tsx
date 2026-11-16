@@ -4,7 +4,7 @@ import type { ContentApprovalSettingsChains, ContentApprovalSettingsRoleHolders,
 import { Button, Input, Select } from "@/shared/ui";
 import { KINDS } from "./pieces";
 
-type Step = { label: string; who: string; optional: boolean };
+type Step = { label: string; who: string; optional: boolean; stage: number };
 export type SavedStep = ChainStepIn;
 export type RoleHolders = Record<string, string | null>;
 
@@ -19,7 +19,7 @@ const HOLDER_ROLES = ROLES.filter((role) => role.value === "product" || role.val
 const ROLE = "role:";
 
 const toSteps = (chains: ContentApprovalSettingsChains, kind: string): Step[] =>
-  (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.role ? `${ROLE}${step.role}` : (step.approver?.id ?? ""), optional: step.optional }));
+  (chains[kind] ?? []).map((step) => ({ label: step.label, who: step.role ? `${ROLE}${step.role}` : (step.approver?.id ?? ""), optional: step.optional, stage: step.stage ?? 1 }));
 
 /** Admins: give a kind of piece several approval steps, in order, each a person or a role (resolved when the piece is sent for review), and name who holds the product and named-answerer roles. */
 export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: { chains: ContentApprovalSettingsChains; holders: ContentApprovalSettingsRoleHolders; team: TeamMember[] | undefined; busy: boolean; onSave: (kind: string, steps: SavedStep[] | null) => Promise<void>; onHolder: (role: string, id: string | null) => Promise<void> }) {
@@ -37,7 +37,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
       kind,
       steps.length === 0
         ? null
-        : steps.map((step) => ({ label: step.label.trim(), approver_id: step.who.startsWith(ROLE) ? null : step.who, role: step.who.startsWith(ROLE) ? (step.who.slice(ROLE.length) as ChainStepInRole) : null, optional: step.optional })),
+        : steps.map((step) => ({ label: step.label.trim(), approver_id: step.who.startsWith(ROLE) ? null : step.who, role: step.who.startsWith(ROLE) ? (step.who.slice(ROLE.length) as ChainStepInRole) : null, optional: step.optional, ...(kind === "video" ? { stage: step.stage } : {}) })),
     );
   const people = team?.map((person) => (
     <option key={person.id} value={person.id}>
@@ -70,6 +70,12 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
             </optgroup>
             <optgroup label="People">{people}</optgroup>
           </Select>
+          {kind === "video" && (
+            <Select className="w-[9rem]" aria-label={`Step ${index + 1} stage`} value={String(step.stage)} onChange={(event) => change(index, { stage: Number(event.target.value) })}>
+              <option value="1">Script (stage 1)</option>
+              <option value="2">Final file (stage 2)</option>
+            </Select>
+          )}
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={step.optional} onChange={(event) => change(index, { optional: event.target.checked })} />
             Optional
@@ -80,7 +86,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || steps.length >= 5} onClick={() => setSteps((all) => [...all, { label: "", who: "", optional: false }])}>
+        <Button disabled={busy || steps.length >= 5} onClick={() => setSteps((all) => [...all, { label: "", who: "", optional: false, stage: 1 }])}>
           Add a step
         </Button>
         <Button variant="primary" disabled={busy || !ready} onClick={() => void save()}>

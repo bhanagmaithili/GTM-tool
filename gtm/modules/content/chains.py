@@ -72,7 +72,7 @@ async def view(session: AsyncSession) -> dict[str, list[ChainStep]]:
     for kind, steps in raw.items():
         if steps:
             who = [people.get(uuid.UUID(s["approver_id"])) if s.get("approver_id") else None for s in steps]
-            out[kind] = [ChainStep(label=s["label"], role=s.get("role"), optional=bool(s.get("optional")), approver=PersonRef(id=w.id, name=w.name) if w else None) for s, w in zip(steps, who, strict=True)]
+            out[kind] = [ChainStep(label=s["label"], role=s.get("role"), optional=bool(s.get("optional")), stage=int(s.get("stage") or 1), approver=PersonRef(id=w.id, name=w.name) if w else None) for s, w in zip(steps, who, strict=True)]
     return out
 
 
@@ -109,14 +109,14 @@ async def save(session: AsyncSession, current: dict, change: dict[str, list[Chai
                 raise Unprocessable("Each step needs either a person or a role, not both and not neither.")
             if step.approver_id and await session.scalar(select(UserRecord.id).where(UserRecord.id == step.approver_id, UserRecord.is_active.is_(True))) is None:
                 raise Unprocessable("Each approver must be an active teammate.")
-            rows.append({"label": step.label.strip(), "approver_id": str(step.approver_id) if step.approver_id else None, "role": step.role, "optional": step.optional})
+            rows.append({"label": step.label.strip(), "approver_id": str(step.approver_id) if step.approver_id else None, "role": step.role, "optional": step.optional, "stage": step.stage})
         out[kind] = rows
     return out
 
 
 async def start(session: AsyncSession, actor: Actor, piece: Piece) -> None:
     """On Send for review: copy this kind's chain onto the piece, each step resolved to a person, and point it at step one. No chain set: nothing changes."""
-    steps = (await stored(session)).get(piece.kind) or []
+    steps = [s for s in (await stored(session)).get(piece.kind) or [] if int(s.get("stage") or 1) == piece.stage]  # a video in its second stage goes through the steps marked 2
     if not steps:
         piece.chain, piece.chain_step = None, 0
         return
@@ -142,6 +142,10 @@ def _missing(role: str, piece: Piece) -> str:
     return f"This kind of piece needs {roles.WORDS[role]}, and nobody is named for that role yet. Ask an admin to set it in Approval settings."
 
 
+async def _last_stage(session: AsyncSession, kind: str) -> int:
+    return max([int(s.get("stage") or 1) for s in (await stored(session)).get(kind) or []] or [1])
+
+
 def on_author_step(piece: Piece) -> bool:
     """The current step is the author's own sign-off, so the author may approve it."""
     return bool(piece.chain) and piece.chain[piece.chain_step].get("role") == "author"
@@ -154,9 +158,14 @@ def step_text(piece: Piece) -> str | None:
 
 
 async def approve(session: AsyncSession, actor: Actor, piece: Piece) -> bool:
-    """Approve the current step. True when that was the last one (the piece is approved); False when it moved on to the next approver and is still in review."""
+    """Approve the current step. True when that was the last one (the piece is approved); False when it moved on to the next approver and is still in review, or when a first stage is done and the piece is back with its author for the second."""
     await links.need_clear_to_approve(session, piece)  # fail early: the customer's sign-off and every fact are checked before each step, and again at the last
     chain = piece.chain or []
+    if chain and piece.chain_step == len(chain) - 1 and piece.stage < await _last_stage(session, piece.kind):
+        session.add(Event(piece_id=piece.id, kind="stage_approved", by_id=actor.user_id, body=f"Stage {piece.stage}: {chain[piece.chain_step]['label']}", created_at=utc_now_naive()))
+        piece.stage, piece.chain, piece.chain_step = piece.stage + 1, None, 0  # the first stage is done: back to the author for the final file, then Send for review again
+        piece.status, piece.owner_id = "draft", piece.author_id
+        return False
     if chain and piece.chain_step < len(chain) - 1:
         done = chain[piece.chain_step]["label"]
         piece.chain_step += 1
