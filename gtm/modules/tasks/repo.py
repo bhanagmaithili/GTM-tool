@@ -179,6 +179,11 @@ async def _steps_for(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, 
     }
 
 
+def _reply_signal(row: Any) -> uuid.UUID | None:
+    payload = row.action_payload if row.source == "marketing_signal" and isinstance(row.action_payload, dict) else {}
+    return uuid.UUID(payload["signal_id"]) if payload.get("signal_id") else None
+
+
 async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list[TaskItem]:
     if not rows:
         return []
@@ -207,6 +212,7 @@ async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list
             prospect=prospects.get(row.entity_id) if row.entity_type == "contact" else None,
             step=steps.get(row.step_id) if row.step_id else None,
             comment_count=counted.get(row.id, 0),
+            reply_signal_id=_reply_signal(row),
             recommended_action=row.recommended_action if kind == "suggested" or row.recommended_action in FOR_A_PERSON else None,
             can_manage=manages and not actor.impersonated_by,
             can_delete=(actor.is_admin or row.created_by_id == actor.user_id) and not actor.impersonated_by,

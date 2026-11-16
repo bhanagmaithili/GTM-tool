@@ -69,6 +69,7 @@ class TaskItem(BaseModel):
     recurrence: str | None = Field(None, description="weekly or monthly; null for a one-off.")
     depends_on_id: uuid.UUID | None = Field(None, description="The task this one waits for (shown, not enforced).")
     approved_at: UtcDatetime | None = Field(None, description="When the approver approved it.")
+    reply_signal_id: uuid.UUID | None = Field(None, description="A newsletter reply this task follows up: the marketing signal to mark acted on.")
     prospect: TaskProspect | None
     step: TaskStep | None
     comment_count: int

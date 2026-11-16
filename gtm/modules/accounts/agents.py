@@ -37,7 +37,7 @@ _scores = table("intent_score_history", column("domain", String), column("score"
 _alerts = table("intent_alerts", column("domain", String), column("title", String), column("kind", String), column("payload", JSONB), column("status", String), column("snoozed_until"), column("created_at"))
 _signals = table(
     "intent_signal", column("id", UUID), column("domain", String), column("company_id", UUID), column("source", String), column("polarity", String), column("type", String),
-    column("detail", String), column("date", String), column("source_url", String), column("strength", String), column("triage", String), column("created_at"),
+    column("detail", String), column("date", String), column("source_url", String), column("strength", String), column("triage", String), column("created_at"), column("acted_on_at"),
 )  # fmt: skip
 
 # Only what research found: the backlog migration seeded its rows' fit from the old score and left their research empty.
@@ -167,7 +167,7 @@ async def account_intent(session: AsyncSession, account_id: uuid.UUID, domain: s
         high=bool(score and score.score >= HIGH_INTENT),
         alert=IntentAlertNote(title=alert.title, kind=alert.kind, why_now=payload.get("why_now"), next_step=payload.get("suggested_next_step")) if alert else None,
         signals=[
-            IntentSignalNote(id=row.id, polarity=row.polarity, source=row.source, type=row.type, detail=row.detail, date=row.date, url=row.source_url, strength=row.strength)
+            IntentSignalNote(id=row.id, polarity=row.polarity, source=row.source, type=row.type, detail=row.detail, date=row.date, url=row.source_url, strength=row.strength, acted_on_at=row.acted_on_at)
             for row in rows if row.detail
         ],
     )  # fmt: skip

@@ -167,8 +167,8 @@ async def list_marketing_signals(
     since: date | None = None,
     limit: int = Query(100, ge=1, le=500),
 ) -> list[dict[str, Any]]:
-    """What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only."""
-    _require_set_up(actor)
+    """What marketing pushed in, newest first: for the Partner agent's feed and the Replies page. Marketing and sourcing setup roles."""
+    _require_marketing(actor)
     s = IntentSignalRecord
     query = select(s).where(s.source == "marketing").order_by(s.created_at.desc()).limit(limit)
     if domain:

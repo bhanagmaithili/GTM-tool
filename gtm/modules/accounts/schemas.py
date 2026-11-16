@@ -250,6 +250,7 @@ class IntentSignalNote(BaseModel):
     date: str | None
     url: str | None
     strength: str | None
+    acted_on_at: UtcDatetime | None = None
 
 
 class IntentAlertNote(BaseModel):

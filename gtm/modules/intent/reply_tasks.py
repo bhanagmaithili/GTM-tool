@@ -33,6 +33,17 @@ class SignalStats(BaseModel):
     led_to_meeting: int = Field(description="The account had an outside meeting within 30 days after the reply.")
 
 
+async def _marketing_owner(session: AsyncSession, company_id: uuid.UUID, uploader_id: uuid.UUID | None) -> uuid.UUID | None:
+    """The account's owner when they work in Marketing; otherwise the uploader. A Marketing task given to a Sales owner would not show in their Sales My day."""
+    from gtm.platform.identity import UserRecord, capabilities_for
+
+    owner_id = await session.scalar(select(_companies.c.assigned_to_id).where(_companies.c.id == company_id))
+    owner = await session.get(UserRecord, owner_id) if owner_id else None
+    if owner is not None and "marketing_workspace" in await capabilities_for(session, owner.role, owner.id):
+        return owner.id
+    return uploader_id
+
+
 async def add_task(session: AsyncSession, signal: IntentSignalRecord, uploader_id: uuid.UUID | None, now: datetime) -> uuid.UUID | None:
     """One open task for this signal on its account owner's My day. None when it already has one or has no account."""
     if signal.company_id is None:
@@ -40,7 +51,7 @@ async def add_task(session: AsyncSession, signal: IntentSignalRecord, uploader_i
     key = f"signal_task:{signal.id}"
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key).limit(1)):
         return None
-    owner = await session.scalar(select(_companies.c.assigned_to_id).where(_companies.c.id == signal.company_id)) or uploader_id
+    owner = await _marketing_owner(session, signal.company_id, uploader_id)
     who = f"{signal.person} at " if signal.person else ""
     what = f"Reply to {(signal.extra or {}).get('marketing', {}).get('campaign') or 'a newsletter'}"
     task_id = uuid.uuid4()

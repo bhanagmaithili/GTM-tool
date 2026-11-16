@@ -1,7 +1,9 @@
 import { AlarmClock, Building2, CalendarDays, Check, Handshake, MessageSquare, RotateCcw, Send, Sparkles, User } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { getListMarketingSignalsQueryKey, getMarketingSignalStatsQueryKey, useMarkMarketingSignalActed } from "@/shared/api/generated/intent/intent";
 import { StepActionButton } from "@/features/sequences/StepActionButton";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import type { TaskItem } from "@/shared/api/generated/model";
@@ -30,6 +32,8 @@ interface Props {
 /** One task: what it is, what it's about, when it's due, and the action that clears it. */
 export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection, showRecord = true, showAssignee = true, morningHour = 9 }: Props) {
   const refresh = useRefreshTasks();
+  const queryClient = useQueryClient();
+  const markActed = useMarkMarketingSignalActed();
   const open = task.status === "open";
   const bucket = bucketOf(task.due_at, now);
   const late = open && bucket === "overdue";
@@ -91,6 +95,7 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
               <Sparkles className="size-3" /> Suggested
             </Tag>
           ) : null}
+          {task.reply_signal_id ? <Tag color="blue">Reply</Tag> : null}
           {task.priority === "high" && open ? <Tag color="red">High</Tag> : null}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
@@ -118,6 +123,21 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
         {open && (place || (task.kind === "suggested" && task.recommended_action && CAMPAIGN_ACTIONS.has(task.recommended_action))) ? (
           <Button size="sm" asChild>
             <Link to={place ?? "/review-send"}>Open Review & send</Link>
+          </Button>
+        ) : null}
+        {open && task.reply_signal_id && task.can_manage ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={markActed.isPending}
+            onClick={() =>
+              void markActed.mutateAsync({ signalId: task.reply_signal_id as string }).then(() => {
+                refresh(task.id);
+                for (const key of [getListMarketingSignalsQueryKey(), getMarketingSignalStatsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+              })
+            }
+          >
+            Acted on
           </Button>
         ) : null}
         {open && task.kind === "suggested" && task.recommended_action && !CAMPAIGN_ACTIONS.has(task.recommended_action) && task.can_manage ? (

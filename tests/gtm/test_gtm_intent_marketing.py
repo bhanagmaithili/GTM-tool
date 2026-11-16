@@ -132,3 +132,31 @@ async def test_reply_makes_a_task_acted_on_closes_it_and_counts(api, db_session)
     assert (await db_session.execute(select(tasks.c.status).where(tasks.c.source == "marketing_signal"))).scalar_one() == "completed"
     stats = (await api.get(f"{URL}/stats", headers=bearer(admin))).json()
     assert (stats["signals"], stats["acted_on"], stats["acted_within_2_days"], stats["led_to_meeting"]) == (1, 1, 1, 0)
+
+
+async def test_a_sales_owners_reply_task_goes_to_marketing_and_a_sales_rep_cannot_see_or_use_it(api, db_session):
+    from sqlalchemy import text
+
+    from gtm.platform import workspace
+    from tests.gtm.factories import make_account, make_prospect
+
+    marketer = await make_user(db_session, role="marketing")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": marketer})
+    rep = await make_user(db_session, role="rep")
+    account = await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=rep)
+    await make_prospect(db_session, account, email="pat@acme.com")
+    await db_session.commit()
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    await api.put("/api/v2/intent/settings", json={"marketing_signals_enabled": True}, headers=bearer(admin))
+    mine = {**bearer(token_for(marketer, "marketing")), workspace.HEADER: "marketing"}
+    body = "email,reply,date\npat@acme.com,Interested,2026-11-14\n"
+    assert (await api.post(f"{URL}/upload", files={"file": ("r.csv", body, "text/csv")}, headers=mine)).json()["tasks"] == 1
+    queue = (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"]
+    assert len(queue) == 1 and queue[0]["reply_signal_id"]  # the owner is a Sales rep, so it is the uploader's
+    rep_headers = bearer(token_for(rep, "rep"))
+    assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=rep_headers)).json()["items"] == []
+    assert (await api.get(f"{URL}/stats", headers=rep_headers)).status_code == 403
+    assert (await api.post(f"{URL}/{queue[0]['reply_signal_id']}/acted", headers=rep_headers)).status_code == 403
+    done = await api.post(f"{URL}/{queue[0]['reply_signal_id']}/acted", headers=mine)
+    assert done.status_code == 200 and done.json()["changed"] is True
+    assert (await api.get("/api/v2/tasks/queue?scope=mine&status=open", headers=mine)).json()["items"] == []
