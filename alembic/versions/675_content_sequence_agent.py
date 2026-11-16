@@ -1,7 +1,7 @@
 """Marketing content sequences, S2: the agent step. Columns for what the Studio agent did, and the two Studio job slots (both off).
 
-Revision ID: 670
-Revises: 631
+Revision ID: 675
+Revises: 674
 Create Date: 2026-11-16
 
 Marketing only. A step may name an agent (``pipeline`` = the Marketing Content Pipeline workflow, ``sequence_run`` = the content sequence agent); a run keeps the state and the
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "670"
-down_revision = "631"
+revision = "675"
+down_revision = "674"
 branch_labels = None
 depends_on = None
 

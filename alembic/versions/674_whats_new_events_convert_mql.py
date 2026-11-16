@@ -1,7 +1,7 @@
 """What's new: a lead converted to a deal starts at Marketing Lead (MQL) (Events, 16 Nov).
 
-Revision ID: 635
-Revises: 634
+Revision ID: 674
+Revises: 673
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "635"
-down_revision = "634"
+revision = "674"
+down_revision = "673"
 branch_labels = None
 depends_on = None
 
