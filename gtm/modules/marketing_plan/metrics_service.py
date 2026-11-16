@@ -8,9 +8,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import crm_event_readers, crm_readers, edit, trail
+from gtm.modules.marketing_plan import crm_event_readers, crm_lead_readers, crm_readers, edit, trail
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
-from gtm.modules.marketing_plan.metric_schemas import ENTRY_KINDS, KIND_HELP, PlanMetricBody, PlanMetricList, PlanEventChoice, PlanMetricValue, PlanTileConfig, PlanTileConfigList, PlanValueBody
+from gtm.modules.marketing_plan.metric_schemas import ENTRY_KINDS, KIND_HELP, PlanMetricBody, PlanMetricList, PlanEventChoice, PlanMetricValue, PlanSourceChoice, PlanTileConfig, PlanTileConfigList, PlanValueBody
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.tile_values import apply
 from gtm.platform.errors import NotFound, Unprocessable
@@ -29,7 +29,8 @@ def config(t: TileRecord) -> PlanTileConfig:
 async def listing(session: AsyncSession, motion: MotionRecord) -> PlanTileConfigList:
     tiles = list((await session.scalars(select(TileRecord).where(TileRecord.motion_id == motion.id).order_by(TileRecord.sort_order, TileRecord.label))).all())
     await apply(session, tiles)
-    return PlanTileConfigList(items=[config(t) for t in tiles], kinds=KIND_HELP, crm_readers=crm_readers.LABELS, event_readers=list(crm_event_readers.EVENT_READERS), events=[PlanEventChoice(**e) for e in await crm_event_readers.choices(session)])
+    return PlanTileConfigList(items=[config(t) for t in tiles], kinds=KIND_HELP, crm_readers=crm_readers.LABELS, event_readers=list(crm_event_readers.EVENT_READERS), events=[PlanEventChoice(**e) for e in await crm_event_readers.choices(session)],
+                            source_readers=list(crm_lead_readers.SOURCE_READERS), lead_sources=[PlanSourceChoice(**s) for s in await crm_lead_readers.choices(session)])
 
 
 async def tile_of(session: AsyncSession, tile_id: uuid.UUID) -> tuple[MotionRecord, TileRecord]:
