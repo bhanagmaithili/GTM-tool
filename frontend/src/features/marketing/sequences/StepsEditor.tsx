@@ -72,7 +72,7 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program, cha
                 </Field>
               ) : null}
               {channels.length > 0 ? (
-                <Field label="Channel for this step">
+                <Field label="Channel for this step" className="sm:col-span-2">
                   <Select value={row.channel ?? ""} disabled={!canEdit} onChange={(event) => set(i, { channel: event.target.value || null })}>
                     <option value="">{inheritedChannelLabel(channel)}</option>
                     {channels.map((channel) => (
@@ -83,7 +83,7 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program, cha
                   </Select>
                 </Field>
               ) : (
-                <Field label="Channel for this step">
+                <Field label="Channel for this step" className="sm:col-span-2">
                   <Input value={row.channel ?? inheritedChannelLabel(channel)} readOnly className="bg-surface-raised" />
                 </Field>
               )}
