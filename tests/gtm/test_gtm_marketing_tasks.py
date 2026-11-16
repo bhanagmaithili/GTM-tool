@@ -127,3 +127,18 @@ async def test_the_plan_fields_can_be_changed_and_cleared_by_the_owner_an_admin_
     assert (await api.patch(f"/api/v2/tasks/marketing/{task}", headers=other_headers, json={"title": "Mine now"})).status_code == 403
     assert (await api.patch(f"/api/v2/tasks/marketing/{task}", headers={**bearer(token_for(admin, "admin")), **MARKETING}, json={"title": "Draft the weekly roundup"})).status_code == 200
     assert (await api.patch(f"/api/v2/tasks/marketing/{uuid.uuid4()}", headers=headers, json={"title": "x"})).status_code == 404
+
+
+async def test_the_team_view_narrowed_to_one_person_loads_in_marketing_without_a_422(api, db_session):
+    user, headers = await _marketer(db_session)
+    other, _ = await _marketer(db_session)
+    await _programs(db_session, "abm")
+    await api.post("/api/v2/tasks/marketing", headers=headers, json={"title": "Encore artwork", "program": "abm", "assignee_id": str(other)})
+    head, head_headers = await _marketer(db_session, role="marketing_head")
+    admin = await make_user(db_session, role="admin")
+    for who in (headers, head_headers, {**bearer(token_for(admin, "admin")), **MARKETING}, bearer(token_for(admin, "admin"))):
+        got = await api.get(f"/api/v2/tasks/queue?scope=team&status=open&tz=Asia/Kolkata&assignee={other}", headers=who)
+        assert got.status_code == 200, got.text
+    for query in (f"scope=team&status=open&tz=Asia/Kolkata&assignee={other}", f"scope=team&status=open&tz=Asia/Kolkata&assignee={other}&kind=task&entity_type=event&q=art", f"scope=team&status=done&limit=100&tz=Asia/Kolkata&assignee={user}"):
+        got = await api.get(f"/api/v2/tasks/queue?{query}", headers=headers)
+        assert got.status_code == 200, got.text

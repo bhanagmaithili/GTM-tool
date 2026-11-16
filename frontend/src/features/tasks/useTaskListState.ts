@@ -17,6 +17,10 @@ export interface TaskListState {
   assignee: string;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A person in a link must be a user id: a name or an email there would make the queue answer 422 and the whole list read "Tasks didn't load". */
+const personId = (value: string | null): string => (value && UUID.test(value) ? value : "");
+
 const oneOf = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
 
 /** The Tasks page's view and filters, kept in the URL so a link opens the same list. */
@@ -29,7 +33,7 @@ export function useTaskListState() {
     entity: oneOf(params.get("entity"), ["", "contact", "deal", "company", "event"] as const, ""),
     q: params.get("q") ?? "",
     due: oneOf(params.get("due"), ["", "overdue", "today", "tomorrow", "week", "later", "none"] as const, ""),
-    assignee: params.get("assignee") ?? "",
+    assignee: personId(params.get("assignee")),
   };
   const update = (patch: Partial<TaskListState>) =>
     setParams(
