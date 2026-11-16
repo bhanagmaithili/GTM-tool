@@ -4,12 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { CustomerRef } from './customerRef';
+import type { ClientFactAccount } from './clientFactAccount';
 import type { ClientFactApprovedAt } from './clientFactApprovedAt';
 import type { ClientFactApprovedBy } from './clientFactApprovedBy';
 import type { ClientFactApprover } from './clientFactApprover';
 import type { ClientFactCreatedBy } from './clientFactCreatedBy';
 import type { ClientFactExpiresOn } from './clientFactExpiresOn';
+import type { ClientFactExternalId } from './clientFactExternalId';
 import type { ClientFactKind } from './clientFactKind';
 import type { ClientFactNotes } from './clientFactNotes';
 import type { ClientFactRecordedStatus } from './clientFactRecordedStatus';
@@ -18,16 +19,23 @@ import type { ClientFactStatus } from './clientFactStatus';
 import type { ClientFactValue } from './clientFactValue';
 
 export interface ClientFact {
-  account: CustomerRef;
+  /** The CRM account it is about; empty when the customer was only typed as a name. */
+  account: ClientFactAccount;
   approved_at: ClientFactApprovedAt;
   approved_by: ClientFactApprovedBy;
   approver: ClientFactApprover;
   claim: string;
   created_at: string;
   created_by: ClientFactCreatedBy;
+  /** The customer's name for display: the account's, else the name that was typed. */
+  customer: string;
   expires_on: ClientFactExpiresOn;
+  /** The ID the statement has in the list it was imported from. */
+  external_id?: ClientFactExternalId;
   id: string;
   kind: ClientFactKind;
+  /** False = anonymised: the customer's name is never printed in a draft or sent to Studio. */
+  named: boolean;
   notes: ClientFactNotes;
   recorded_status: ClientFactRecordedStatus;
   source_url: ClientFactSourceUrl;

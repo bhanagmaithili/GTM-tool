@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ImportRowRole = string | null;
+export type ClientFactChangeNamed = boolean | null;
