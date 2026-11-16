@@ -49,31 +49,29 @@ export default function CalendarPage() {
         }
       />
       <Card className="min-w-0">
-        <CardHeader
-          title={titleFor(view, anchor)}
-          actions={
-            <div className="flex flex-wrap items-center gap-1">
-              <Button size="sm" variant="ghost" aria-label="Previous" onClick={() => setAnchor(step(view, anchor, -1))}>
-                <ChevronLeft />
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAnchor(isoDay(new Date()))}>
-                Today
-              </Button>
-              <Button size="sm" variant="ghost" aria-label="Next" onClick={() => setAnchor(step(view, anchor, 1))}>
-                <ChevronRight />
-              </Button>
-              <Button size="sm" variant={view === "month" ? "secondary" : "ghost"} aria-pressed={view === "month"} onClick={() => setView("month")}>
-                Month
-              </Button>
-              <Button size="sm" variant={view === "week" ? "secondary" : "ghost"} aria-pressed={view === "week"} onClick={() => setView("week")}>
-                Week
-              </Button>
-            </div>
-          }
-        />
+        <CardHeader title={titleFor(view, anchor)} />
+        <div className="flex flex-wrap items-center gap-1 border-b border-line-subtle px-4 py-2">
+          <Button size="sm" variant="ghost" aria-label="Previous" onClick={() => setAnchor(step(view, anchor, -1))}>
+            <ChevronLeft />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setAnchor(isoDay(new Date()))}>
+            Today
+          </Button>
+          <Button size="sm" variant="ghost" aria-label="Next" onClick={() => setAnchor(step(view, anchor, 1))}>
+            <ChevronRight />
+          </Button>
+          <span className="ml-auto flex gap-1">
+            <Button size="sm" variant={view === "month" ? "secondary" : "ghost"} aria-pressed={view === "month"} onClick={() => setView("month")}>
+              Month
+            </Button>
+            <Button size="sm" variant={view === "week" ? "secondary" : "ghost"} aria-pressed={view === "week"} onClick={() => setView("week")}>
+              Week
+            </Button>
+          </span>
+        </div>
         {adding ? (
           <BriefForm
-            day={range.start}
+            day={anchor}
             saving={create.isPending}
             onCancel={() => setAdding(false)}
             onSave={async (body) => {
@@ -102,7 +100,7 @@ export default function CalendarPage() {
                   {items.map((item) => (
                     <li key={`${item.kind}-${item.brief_id ?? item.asset_id}`} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="rounded-full border border-line-subtle px-2 py-0.5 text-xs text-fg-muted">{KIND_LABEL[item.kind]}</span>
-                      <span className="min-w-0 flex-1 truncate text-fg" title={item.title}>
+                      <span className="min-w-[12rem] flex-1 break-words text-fg">
                         {item.url ? (
                           <a href={item.url} className="underline" target="_blank" rel="noreferrer">
                             {item.title}
@@ -111,7 +109,7 @@ export default function CalendarPage() {
                           item.title
                         )}
                       </span>
-                      <span className="text-xs text-fg-muted">{[item.program, item.channel, item.status.replace("_", " ")].filter(Boolean).join(" · ")}</span>
+                      <span className="basis-full text-xs text-fg-muted md:basis-auto">{[item.program, item.channel, item.status.replace("_", " ")].filter(Boolean).join(" · ")}</span>
                       {item.brief_id ? (
                         <Button
                           size="sm"
