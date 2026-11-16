@@ -311,7 +311,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
-                    <Route path="events/during" element={<SalesPage><EventDuringPage /></SalesPage>} />
+                    <Route path="events/during" element={<EventDuringPage />} />
                     <Route path="data-room" element={<SalesPage><DataRoomPage key="sales" /></SalesPage>} />
                     <Route path="pricing" element={<SalesPage><PricingPage key="sales" /></SalesPage>} />
                     <Route
