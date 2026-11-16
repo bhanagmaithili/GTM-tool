@@ -1,0 +1,276 @@
+"""Google sync (M2): a week from Search Console and GA4 lands on the matching assets and the site totals, a rerun changes nothing, manual numbers win, a dry run writes nothing,
+the switch off does nothing, a failure leaves one task, and the key is sealed. A fake client stands in for Google: nothing here reaches it."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import func, select
+
+from gtm.integrations.google_reporting import GoogleReportError
+from gtm.modules.google_sync import service
+from gtm.modules.google_sync.matcher import page_key
+from gtm.modules.google_sync.models import GoogleSyncRun
+from gtm.modules.marketing_assets.metrics_models import AssetMetric
+from gtm.modules.marketing_plan.metric_models import MetricValueRecord
+from gtm.modules.tasks.repo import tasks
+from tests.gtm.factories import bearer, make_user, token_for
+
+WEEK = date(2026, 11, 9)  # a Monday
+ASSETS = "/api/v2/marketing/assets"
+
+
+class Fake:
+    def __init__(self, fail: str | None = None) -> None:
+        self.calls, self.fail = 0, fail
+
+    async def search_analytics(self, site, start, end, *, dimensions, exclude_query_regex=None):
+        self.calls += 1
+        if self.fail:
+            raise GoogleReportError(self.fail, status=403, access=True)
+        assert start == WEEK and end == date(2026, 11, 15) and site == "sc-domain:beacon.li"
+        if not dimensions:
+            return [{"clicks": 50 if exclude_query_regex else 90, "impressions": 2000, "ctr": 0.045, "position": 12.0}]
+        if exclude_query_regex:
+            return [
+                {"keys": ["https://beacon.li/big-book"], "clicks": 20, "impressions": 500, "ctr": 0.04, "position": 9.0}
+            ]
+        return [
+            {"keys": ["https://beacon.li/big-book"], "clicks": 30, "impressions": 600, "ctr": 0.05, "position": 8.0},
+            {
+                "keys": ["https://www.beacon.li/big-book/?utm=x"],
+                "clicks": 10,
+                "impressions": 200,
+                "ctr": 0.05,
+                "position": 12.0,
+            },  # the same page, another spelling
+            {"keys": ["https://beacon.li/no-asset"], "clicks": 5, "impressions": 100, "ctr": 0.05, "position": 20.0},
+        ]
+
+    async def ga4_report(self, property_id, start, end, *, dimensions, metrics):
+        self.calls += 1
+        assert property_id == "485816560"
+        if not dimensions:
+            return [{"sessions": 700.0, "keyEvents": 14.0}]
+        return [
+            {"landingPage": "/big-book/", "sessions": 120.0, "keyEvents": 6.0},
+            {"landingPage": "(not set)", "sessions": 9.0, "keyEvents": 0.0},
+        ]
+
+
+async def _asset(api, db_session, url="https://beacon.li/big-book"):
+    mkt = token_for(await make_user(db_session, role="marketing"), "marketing")
+    made = await api.post(ASSETS, json={"title": "Big Book", "kind": "post", "url": url}, headers=bearer(mkt))
+    assert made.status_code == 201
+    return made.json()["id"]
+
+
+async def _rows(db_session):
+    return {(r.source, r.metric): float(r.value) for r in (await db_session.scalars(select(AssetMetric))).all()}
+
+
+async def test_week_lands_on_the_asset_and_the_site_and_a_rerun_changes_nothing(api, db_session):
+    await _asset(api, db_session)
+    first = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
+    assert (first.pages_read, first.pages_matched) == (
+        2,
+        1,
+    )  # big-book (both spellings) and no-asset; (not set) is not a page
+    assert [u.page for u in first.unmatched] == ["beacon.li/no-asset"]
+    rows = await _rows(db_session)
+    assert (
+        rows[("search_console", "clicks")] == 40
+        and rows[("search_console", "impressions")] == 800
+        and rows[("search_console", "ctr")] == 0.05
+    )
+    assert rows[("search_console", "position")] == pytest.approx(9.0)  # weighted by impressions
+    assert (
+        rows[("search_console", "nonbrand_clicks")] == 20
+        and rows[("ga4", "sessions")] == 120
+        and rows[("ga4", "key_events")] == 6
+    )  # the GA4 path matched the full URL
+    site = {
+        r.metric_key: (float(r.value), r.source) for r in (await db_session.scalars(select(MetricValueRecord))).all()
+    }
+    assert (
+        site["search_console_clicks"] == (90, "Google sync (Search Console)")
+        and site["search_console_nonbrand_clicks"][0] == 50
+    )
+    assert (
+        site["search_console_ctr"][0] == pytest.approx(4.5)
+        and site["ga4_sessions"] == (700, "Google sync (GA4)")
+        and site["ga4_key_events"][0] == 14
+    )
+    again = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
+    assert again.page_rows_written == first.page_rows_written and await _rows(db_session) == rows
+    assert (
+        await db_session.scalar(select(func.count()).select_from(MetricValueRecord)) == 7
+    )  # replaced in place, not added
+
+
+async def test_manual_numbers_win_and_a_dry_run_writes_nothing(api, db_session):
+    asset_id = await _asset(api, db_session)
+    mkt = token_for(await make_user(db_session, role="marketing"), "marketing")
+    typed = await api.post(
+        f"{ASSETS}/{asset_id}/metrics",
+        json={
+            "week_start": "2026-11-09",
+            "source": "search_console",
+            "metrics": [{"metric": "clicks", "value": "999"}],
+        },
+        headers=bearer(mkt),
+    )
+    assert typed.status_code in (200, 201)
+    db_session.add(
+        MetricValueRecord(
+            metric_key="ga4_sessions", value=1, as_of=service._as_of(WEEK), source="Typed by Anu", unit="count"
+        )
+    )
+    await db_session.commit()
+    dry = await service.sync_week(db_session, Fake(), WEEK, dry_run=True)
+    assert dry.dry_run and dry.page_rows_skipped_manual == 1 and dry.site_rows_skipped_manual == 1
+    assert await db_session.scalar(select(func.count()).select_from(AssetMetric)) == 1  # the dry run kept nothing
+    real = await service.sync_week(db_session, Fake(), WEEK, dry_run=False)
+    assert real.page_rows_skipped_manual == 1
+    assert (await _rows(db_session))[("search_console", "clicks")] == 999  # the typed number stayed
+    assert (
+        float(
+            await db_session.scalar(
+                select(MetricValueRecord.value).where(MetricValueRecord.metric_key == "ga4_sessions")
+            )
+        )
+        == 1
+    )
+
+
+async def test_off_does_nothing_and_a_failure_leaves_one_task(api, db_session, monkeypatch):
+    fake = Fake()
+    assert (await service.scheduled(db_session, lambda key: fake, date(2026, 11, 17)))[
+        "status"
+    ] == "off" and fake.calls == 0
+    assert (await db_session.scalar(select(GoogleSyncRun.status))) == "skipped"
+    monkeypatch.setattr(service, "stored_key", _key)
+    (await service.settings_row(db_session)).enabled = True
+    await db_session.commit()
+    await make_user(db_session, role="admin")
+    bad = Fake(fail="Google refused the report: add the service account's email as a user of that property.")
+    out = await service.scheduled(db_session, lambda key: bad, date(2026, 11, 17))
+    assert out["status"] == "failed"
+    await service.scheduled(db_session, lambda key: bad, date(2026, 11, 17))
+    open_tasks = (
+        await db_session.execute(
+            select(tasks.c.title, tasks.c.description).where(tasks.c.source == "google_sync", tasks.c.status == "open")
+        )
+    ).all()
+    assert len(open_tasks) == 1 and "add the service account" in open_tasks[0].description
+    assert (await service.settings_row(db_session)).last_status == "failed"
+
+
+async def _key(session):
+    return {"client_email": "sync@x.iam.gserviceaccount.com", "private_key": "unused"}
+
+
+async def test_the_key_is_refused_without_an_encryption_key_and_stored_sealed_with_one(db_session, monkeypatch):
+    text = json.dumps(
+        {
+            "type": "service_account",
+            "client_email": "sync@x.iam.gserviceaccount.com",
+            "private_key": "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
+        }
+    )
+    monkeypatch.setattr(service, "get_settings", lambda: SimpleNamespace(token_encryption_key=""))
+    with pytest.raises(Exception, match="encryption key"):
+        await service.save_key(db_session, text)
+    sealed = SimpleNamespace(token_encryption_key=Fernet.generate_key().decode())
+    monkeypatch.setattr(service, "get_settings", lambda: sealed)
+    monkeypatch.setattr("gtm.platform.secrets.get_settings", lambda: sealed)
+    assert await service.save_key(db_session, text) == "sync@x.iam.gserviceaccount.com"
+    row = await service.settings_row(db_session)
+    assert (
+        row.service_account_key.startswith("fernet:")
+        and "PRIVATE KEY" not in row.service_account_key
+        and row.enabled is False
+    )
+    assert (await service.stored_key(db_session))["client_email"] == "sync@x.iam.gserviceaccount.com"
+    with pytest.raises(Exception, match="not a service account"):
+        await service.save_key(db_session, json.dumps({"type": "authorized_user"}))
+
+
+def test_one_matcher_for_search_console_urls_and_ga4_paths():
+    assert (
+        page_key("https://www.beacon.li/Big-Book/?x=1#top", "beacon.li")
+        == page_key("/big-book", "beacon.li")
+        == "beacon.li/big-book"
+    )
+    assert page_key("/", "beacon.li") == "beacon.li" and page_key("(not set)", "beacon.li") is None
+    assert (
+        page_key("https://other.com/big-book", "beacon.li") is None
+        and page_key("https://beacon.li.evil.com/x", "beacon.li") is None
+    )
+
+
+async def test_the_real_client_only_reads_and_never_shows_the_key():
+    import httpx
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from gtm.integrations.google_reporting import GoogleReporting
+
+    pem = (
+        rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        .private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        .decode()
+    )
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url)))
+        if "oauth2" in str(request.url):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        if "analyticsdata" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "rows": [{"dimensionValues": [{"value": "/x"}], "metricValues": [{"value": "3"}, {"value": "1"}]}],
+                    "rowCount": 1,
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "rows": [{"keys": ["https://beacon.li/x"], "clicks": 1, "impressions": 2, "ctr": 0.5, "position": 3}]
+            },
+        )
+
+    client = GoogleReporting(
+        {"client_email": "s@x.iam", "private_key": pem}, httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    assert (
+        await client.search_analytics(
+            "sc-domain:beacon.li", WEEK, date(2026, 11, 15), dimensions=["page"], exclude_query_regex="a|b"
+        )
+    )[0]["clicks"] == 1
+    assert await client.ga4_report(
+        "485816560", WEEK, date(2026, 11, 15), dimensions=["landingPage"], metrics=["sessions", "keyEvents"]
+    ) == [{"landingPage": "/x", "sessions": 3.0, "keyEvents": 1.0}]
+    assert all(method == "POST" for method, _ in seen) and any(
+        "sites/sc-domain%3Abeacon.li/searchAnalytics/query" in url for _, url in seen
+    )
+
+    refused = GoogleReporting(
+        {"client_email": "s@x.iam", "private_key": pem},
+        httpx.AsyncClient(
+            transport=httpx.MockTransport(
+                lambda r: httpx.Response(200, json={"access_token": "t"})
+                if "oauth2" in str(r.url)
+                else httpx.Response(403)
+            )
+        ),
+    )
+    with pytest.raises(GoogleReportError, match="add the service account's email") as caught:
+        await refused.ga4_report("1", WEEK, WEEK, dimensions=[], metrics=["sessions"])
+    assert caught.value.access and "PRIVATE KEY" not in str(caught.value)

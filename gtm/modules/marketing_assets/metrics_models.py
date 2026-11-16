@@ -13,7 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
 
-SOURCES = ("search_console", "linkedin", "manual", "brevo", "g2", "other")
+SOURCES = ("search_console", "linkedin", "manual", "brevo", "g2", "other", "ga4")
 # The unique index uq_asset_metrics_key (asset, author, week, source, metric; NULLS NOT DISTINCT) lives in migration 577.
 
 
