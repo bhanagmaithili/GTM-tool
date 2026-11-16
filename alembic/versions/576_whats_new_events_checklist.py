@@ -1,7 +1,7 @@
 """What's new: the event checklist is easier to read, with groups that fold away (Rakesh, 16 Nov).
 
 Revision ID: 576
-Revises: 564
+Revises: 575
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "576"
-down_revision = "564"
+down_revision = "575"
 branch_labels = None
 depends_on = None
 
