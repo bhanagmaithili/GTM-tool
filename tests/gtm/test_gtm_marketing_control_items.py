@@ -79,6 +79,10 @@ async def test_a_campaign_item_can_link_read_only_to_an_outreach_campaign_or_a_m
     choices = (await api.get(f"{BASE}/campaigns", headers=ceo)).json()
     assert {(c["ref"], c["kind"], c["name"]) for c in choices} == {(f"sequence:{seq.id}", "sequence", "Tier 1 intro"), (f"content_sequence:{run.id}", "content_sequence", "Company post")}
     assert (await api.get(f"{BASE}/campaigns", headers=plain)).status_code == 403
+    partner = SequenceRecord(name="Partner intro", owner_id=harika, workspace="partner", created_at=utc_now_naive(), updated_at=utc_now_naive())
+    db_session.add(partner)
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/motions/be-found/items", json={"title": "Sneaky", "item_type": "campaign", "campaign_ref": f"sequence:{partner.id}"}, headers=ceo)).status_code == 422
     url = f"{BASE}/motions/be-found/items"
     assert (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{uuid.uuid4()}"}, headers=ceo)).status_code == 422
     made = (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{seq.id}"}, headers=ceo)).json()["item"]

@@ -56,6 +56,12 @@ async def check(session: AsyncSession, ref: str | None) -> str | None:
     if not ref:
         return None
     kind, rid = parse(ref)
-    if kind not in KINDS or await session.scalar(select(KINDS[kind][0].id).where(KINDS[kind][0].id == rid)) is None:
+    if kind not in KINDS:
+        raise Unprocessable("Pick a campaign from the list.")
+    model = KINDS[kind][0]
+    query = select(model.id).where(model.id == rid)
+    if hasattr(model, "workspace"):
+        query = query.where(model.workspace.in_(MARKETING_SEES))  # a hand-made call cannot link a Partnerships sequence either
+    if await session.scalar(query) is None:
         raise Unprocessable("Pick a campaign from the list.")
     return f"{kind}:{rid}"
