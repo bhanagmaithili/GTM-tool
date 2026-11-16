@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 
 from gtm.modules.content_sequences import runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
-from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
+from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
 from gtm.modules.content_sequences.schemas import ContentRunChange, ContentRunItem, ContentSequenceNote, ContentSeqStatus, ContentSequenceChange, ContentSequenceCreate, ContentSequenceDetail, ContentSequenceItem, ContentSequenceSettings, ContentSequenceSettingsChange, ContentStepIn
 from gtm.modules.sourcing.settings import load as load_settings
@@ -28,9 +28,9 @@ def _today():
 @router.get("", response_model=list[ContentSequenceItem])
 async def list_content_sequences(session: DbSession, actor: CurrentActor, status: Annotated[ContentSeqStatus | None, Query()] = None) -> list[ContentSequenceItem]:
     service.require_marketing(actor)
-    query = select(Sequence).order_by(Sequence.name, Sequence.id)
+    query = select(ContentSeq).order_by(ContentSeq.name, ContentSeq.id)
     if status:
-        query = query.where(Sequence.status == status)
+        query = query.where(ContentSeq.status == status)
     return await service.items(session, actor, list((await session.scalars(query)).all()), _today())
 
 
@@ -58,7 +58,7 @@ async def create_content_sequence(body: ContentSequenceCreate, session: DbSessio
     service.check_rhythm(body.rhythm, body.interval_days)
     await service.check_people(session, body.owner_id, body.approver_id)
     now = utc_now_naive()
-    seq = Sequence(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, rhythm=body.rhythm,
+    seq = ContentSeq(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, rhythm=body.rhythm,
                    interval_days=body.interval_days if body.rhythm == "custom" else None, start_date=body.start_date, status="draft", owner_id=body.owner_id or actor.user_id,
                    approver_id=body.approver_id, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     if not seq.name:
