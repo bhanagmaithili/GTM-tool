@@ -65,6 +65,7 @@ class CheckStarted(BaseModel):
 class IntentSettings(BaseModel):
     enabled: bool
     marketing_signals_enabled: bool = False
+    content_reply_owner_id: uuid.UUID | None = Field(default=None, description="Marketing setting: who gets a reply task when neither the account nor the newsletter channel has a Marketing owner. Empty by default.")
     partner_intent_enabled: bool = False
     partner_nightly_cap: int = 40
     run_time: str
@@ -84,6 +85,7 @@ class IntentSettings(BaseModel):
 class IntentSettingsChange(BaseModel):
     enabled: bool | None = None
     marketing_signals_enabled: bool | None = None
+    content_reply_owner_id: str | None = Field(default=None, description="A user id; an empty string clears it.")
     partner_intent_enabled: bool | None = None
     partner_nightly_cap: int | None = Field(default=None, ge=1, le=1000)
     run_time: str | None = None
