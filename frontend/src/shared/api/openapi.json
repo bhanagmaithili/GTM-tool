@@ -48707,6 +48707,20 @@
         "title": "MarketingSearchUpload",
         "type": "object"
       },
+      "MarketingSignalsStatus": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the marketing-signals switch (Intent settings) is on. While off, uploads and incoming events keep nothing.",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "MarketingSignalsStatus",
+        "type": "object"
+      },
       "MarketingSpendList": {
         "properties": {
           "items": {
@@ -116729,6 +116743,28 @@
           }
         },
         "summary": "Marketing Signal Stats",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/marketing-signals/status": {
+      "get": {
+        "description": "Whether marketing signals are on, for the labels on the upload cards.",
+        "operationId": "marketing_signals_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSignalsStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Marketing Signals Status",
         "tags": [
           "intent"
         ]
