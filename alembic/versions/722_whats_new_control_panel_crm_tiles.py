@@ -1,7 +1,7 @@
 """What's new: Control panel Results tiles can count CRM records (Rakesh, 17 Nov).
 
-Revision ID: 719
-Revises: 718
+Revision ID: 722
+Revises: 721
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "719"
-down_revision = "718"
+revision = "722"
+down_revision = "721"
 branch_labels = None
 depends_on = None
 
