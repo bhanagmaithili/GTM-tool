@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+
+import { TierSegmentFilter, type TierSegment } from "@/features/accounts/TierSegmentFilter";
 
 import type { SequenceDetail, StepResult } from "@/shared/api/generated/model";
 import { useGetSequenceResults } from "@/shared/api/generated/sequences/sequences";
@@ -45,7 +47,8 @@ const NUMBERS = [
 
 /** How the sequence is doing: replies, meetings and bounces overall, then step by step (and version A against B). */
 export function ResultsTab({ detail }: { detail: SequenceDetail }) {
-  const results = useGetSequenceResults(detail.id);
+  const [narrow, setNarrow] = useState<TierSegment>({ abm_tier: [], segment: [] });
+  const results = useGetSequenceResults(detail.id, { ...(narrow.abm_tier.length ? { abm_tier: narrow.abm_tier as never } : {}), ...(narrow.segment.length ? { segment: narrow.segment as never } : {}) }, { query: { placeholderData: (previous) => previous } });
   if (results.isLoading) return <Skeleton className="m-4 h-64 md:m-6" />;
   if (results.error || !results.data) {
     return <ErrorState title="Results didn't load" action={<Button onClick={() => void results.refetch()}>Try again</Button>} />;
@@ -53,6 +56,10 @@ export function ResultsTab({ detail }: { detail: SequenceDetail }) {
   const r = results.data;
   return (
     <div className="flex flex-col gap-6 px-4 py-5 md:px-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <TierSegmentFilter value={narrow} onChange={setNarrow} />
+        {narrow.abm_tier.length || narrow.segment.length ? <span className="text-xs text-fg-muted">Showing only people at the accounts you picked.</span> : null}
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         <Stat label="People added" value={r.enrolled} sub={`${formatNumber(r.people.active ?? 0)} in progress`} />
         <Stat label="Replied" value={r.replied} sub={`${rate(r.replied, r.enrolled)} of people added`} />

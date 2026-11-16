@@ -6,6 +6,8 @@
  */
 import type { ListMeetingsView } from './listMeetingsView';
 import type { ListMeetingsScope } from './listMeetingsScope';
+import type { ListMeetingsAbmTierItem } from './listMeetingsAbmTierItem';
+import type { ListMeetingsSegmentItem } from './listMeetingsSegmentItem';
 import type { ListMeetingsInternal } from './listMeetingsInternal';
 import type { ListMeetingsHidden } from './listMeetingsHidden';
 import type { ListMeetingsPlanPeriod } from './listMeetingsPlanPeriod';
@@ -35,6 +37,14 @@ prep?: 'ready' | 'missing' | 'review' | null;
  * google_calendar, tldv, fireflies or manual.
  */
 source?: string[];
+/**
+ * Only meetings with an account on this ABM tier; __empty__ = not on the hunt list.
+ */
+abm_tier?: ListMeetingsAbmTierItem[];
+/**
+ * Only meetings with an account in this segment (its Sales motion); __empty__ = not set.
+ */
+segment?: ListMeetingsSegmentItem[];
 internal?: ListMeetingsInternal;
 /**
  * only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out.

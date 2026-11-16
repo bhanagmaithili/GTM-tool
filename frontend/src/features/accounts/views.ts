@@ -66,6 +66,6 @@ export function isEdited(state: AccountListState, view: View | undefined): boole
   const want = applyView(state, view);
   const owned = Object.keys(OWNED) as (keyof typeof OWNED)[];
   const differs = owned.some((key) => JSON.stringify(state[key]) !== JSON.stringify(want[key]));
-  const extra = state.status.length + state.tier.length + state.fit.length + state.disposition.length + state.event.length + state.intent.length + state.journey.length + state.hq.length + state.channel.length + state.motion.length;
+  const extra = state.status.length + state.tier.length + state.fit.length + state.disposition.length + state.event.length + state.intent.length + state.journey.length + state.hq.length + state.channel.length + state.motion.length + state.abm_tier.length;
   return differs || extra > 0 || Boolean(state.pmin && !view.patch.pmin);
 }

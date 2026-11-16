@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from gtm.modules.accounts import segment
 from gtm.modules.sequences import actions, bulk, drafts, enroll, manage, service, template_writer, views
 from gtm.modules.sequences.template_schemas import TemplateAsk, TemplateDraft, TemplateWriterState
 from gtm.modules.sequences.bulk_schemas import PeopleBulkIn, PeopleBulkResult, PeopleMoveIn
@@ -226,8 +227,13 @@ async def move_people(sequence_id: uuid.UUID, body: PeopleMoveIn, session: DbSes
 
 
 @router.get("/{sequence_id}/results", response_model=Results)
-async def get_sequence_results(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Results:
-    return await views.results(session, actor, sequence_id)
+async def get_sequence_results(
+    sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor,
+    abm_tier: list[segment.TierValue] = Query([], description="Only people at accounts on this ABM tier; __empty__ = not on the hunt list."),
+    segment_motion: list[segment.SegmentValue] = Query([], alias="segment", description="Only people at accounts in this segment (the account's Sales motion); __empty__ = not set."),
+) -> Results:
+    """What the sequence did, optionally for the Tier 1 (or another tier) and segment accounts only. Read only."""
+    return await views.results(session, actor, sequence_id, tuple(abm_tier), tuple(segment_motion))
 
 
 @router.post("/{sequence_id}/preview", response_model=Preview)

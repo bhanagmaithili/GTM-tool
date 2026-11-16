@@ -16,6 +16,7 @@ from gtm.modules.context import service as context_service
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import attendance, notetaker, recordings, repo, vocabulary, work
 from gtm.modules.meetings.levels import suggest_level
+from gtm.modules.accounts import segment
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.plan import links as plan_links
 from gtm.modules.meetings.schemas import (
@@ -60,6 +61,8 @@ async def list_meetings(
     level: list[str] = Query([], description='L1, L2, L3 or "none".'),
     prep: Literal["ready", "missing", "review"] | None = Query(None, description="missing: a brief should come and hasn't. review: no account or no deal."),
     source: list[str] = Query([], description="google_calendar, tldv, fireflies or manual."),
+    abm_tier: list[segment.TierValue] = Query([], description="Only meetings with an account on this ABM tier; __empty__ = not on the hunt list."),
+    segment_motion: list[segment.SegmentValue] = Query([], alias="segment", description="Only meetings with an account in this segment (its Sales motion); __empty__ = not set."),
     internal: Literal["exclude", "only", "include"] = "exclude",
     hidden: Literal["exclude", "only", "needs_account"] = Query(
         "exclude", description="only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out."
@@ -118,6 +121,9 @@ async def list_meetings(
         filters.append(repo.needs_review())
     if source:
         filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
+    for clause in (segment.one_of(companies.c.abm_tier, abm_tier), segment.one_of(companies.c.motion, segment_motion)):
+        if clause is not None:
+            filters.append(clause)
     plan_points = plan_total = plan_private = None
     if plan:
         behind = await plan_links.meeting_list(session, actor, plan, plan_user, plan_period, plan_on)

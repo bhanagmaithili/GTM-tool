@@ -97,6 +97,8 @@ class EventAccount(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID | None = None
     name: str
+    abm_tier: str | None = Field(default=None, description="The account's ABM tier (tier_1, tier_2, tier_3); None when not on the hunt list or not matched yet.")
+    segment: str | None = Field(default=None, description="The account's segment: its Sales motion (M1, M2, M4); None when not set or not matched yet.")
     domain: str | None = None
     matched: bool
     match_kind: MatchKind

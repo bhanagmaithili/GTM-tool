@@ -18,6 +18,8 @@ export interface MeetingListState {
   level: string[];
   prep: PrepFilter;
   source: string[];
+  abm_tier: string[];
+  segment: string[];
   internal: InternalFilter;
   hidden: HiddenFilter;
   page: number;
@@ -25,7 +27,7 @@ export interface MeetingListState {
 }
 
 export const PAGE_SIZE = 25;
-const LISTS = ["type", "level", "source"] as const;
+const LISTS = ["type", "level", "source", "abm_tier", "segment"] as const;
 const oneOf = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
 
 /** The meetings list's view and filters, kept in the URL so a link opens the same list. */
@@ -40,6 +42,8 @@ export function useMeetingListState() {
     level: params.getAll("level"),
     prep: oneOf(params.get("prep"), ["", "ready", "missing", "review"] as const, ""),
     source: params.getAll("source"),
+    abm_tier: params.getAll("abm_tier"),
+    segment: params.getAll("segment"),
     internal: oneOf(params.get("internal"), ["exclude", "only", "include"] as const, "exclude"),
     hidden: oneOf(params.get("hidden"), ["exclude", "only", "needs_account"] as const, "exclude"),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
@@ -64,7 +68,7 @@ export function useMeetingListState() {
       { replace: true },
     );
   const hasFilters = Boolean(state.plan || state.rep || state.q || state.prep || state.internal !== "exclude" || state.hidden !== "exclude" || LISTS.some((key) => state[key].length));
-  const reset = () => update({ plan: null, rep: "", q: "", type: [], level: [], prep: "", source: [], internal: "exclude", hidden: "exclude" });
+  const reset = () => update({ plan: null, rep: "", q: "", type: [], level: [], prep: "", source: [], abm_tier: [], segment: [], internal: "exclude", hidden: "exclude" });
   const query: ListMeetingsParams = {
     view: state.view,
     scope: state.scope,
@@ -79,6 +83,8 @@ export function useMeetingListState() {
     ...(state.level.length ? { level: state.level } : {}),
     ...(state.prep ? { prep: state.prep } : {}),
     ...(state.source.length ? { source: state.source } : {}),
+    ...(state.abm_tier.length ? { abm_tier: state.abm_tier as never } : {}),
+    ...(state.segment.length ? { segment: state.segment as never } : {}),
   };
   const creating = params.get("new") === "meeting";
   const setCreating = (open: boolean) =>

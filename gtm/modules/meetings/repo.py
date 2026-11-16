@@ -32,6 +32,7 @@ meetings = table(
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("domain", String), column("assigned_to_id", UUID), column("sdr_id", UUID),
+    column("abm_tier", String), column("motion", String),
 )  # fmt: skip
 deals = workspace.table(
     "deals", column("id", UUID), column("name", String), column("stage", String), column("assigned_to_id", UUID),

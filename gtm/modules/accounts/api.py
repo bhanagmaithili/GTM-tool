@@ -93,6 +93,7 @@ async def account_filters(
     designation_contains: Annotated[str | None, Query(max_length=100, description="Accounts with a person whose title has these words; VP, SVP and EVP read as vice president.")] = None,
     outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
     motion: Annotated[list[Literal["M1", "M2", "M4", "__empty__"]], Query(description="The account's Sales motion; __empty__ = not set.")] = [],
+    abm_tier: Annotated[list[Literal["tier_1", "tier_2", "tier_3", "__empty__"]], Query(description="The account's ABM tier; __empty__ = not on the hunt list.")] = [],
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
     drill: Annotated[str | None, Query(description="A figure on My numbers: the accounts behind it (see analytics/drill.py).")] = None,
     drill_user: Annotated[uuid.UUID | None, Query(description="Whose figure; yours when empty. Someone else's needs the right to see every scorecard.")] = None,
@@ -133,7 +134,7 @@ async def account_filters(
         industries=tuple(industry), industry_contains=industry_contains, designations=tuple(designation), designation_contains=designation_contains,
         tags=tuple(tag), viewer_id=actor.user_id,
         set_aside=set_aside,
-        motions=tuple(motion),
+        motions=tuple(motion), abm_tiers=tuple(abm_tier),
     )
 
 

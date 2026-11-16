@@ -33,6 +33,7 @@ const LIST_FIELDS = [
   "channel",
   "tag",
   "motion",
+  "abm_tier",
 ] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 

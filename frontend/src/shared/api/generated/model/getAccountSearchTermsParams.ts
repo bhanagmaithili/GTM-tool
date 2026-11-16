@@ -10,6 +10,7 @@ import type { GetAccountSearchTermsIntentItem } from './getAccountSearchTermsInt
 import type { GetAccountSearchTermsHqItem } from './getAccountSearchTermsHqItem';
 import type { GetAccountSearchTermsVerdictItem } from './getAccountSearchTermsVerdictItem';
 import type { GetAccountSearchTermsMotionItem } from './getAccountSearchTermsMotionItem';
+import type { GetAccountSearchTermsAbmTierItem } from './getAccountSearchTermsAbmTierItem';
 
 export type GetAccountSearchTermsParams = {
 q?: string | null;
@@ -90,6 +91,10 @@ outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | '
  * The account's Sales motion; __empty__ = not set.
  */
 motion?: GetAccountSearchTermsMotionItem[];
+/**
+ * The account's ABM tier; __empty__ = not on the hunt list.
+ */
+abm_tier?: GetAccountSearchTermsAbmTierItem[];
 /**
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */

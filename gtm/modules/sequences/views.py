@@ -9,7 +9,7 @@ from sqlalchemy import Integer, String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import gone
+from gtm.modules.accounts import gone, segment
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import fit_hold, waiting
 from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, NOT_ACCEPTED, WAITING_ACCEPT
@@ -247,11 +247,15 @@ async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] |
     return dict((await session.execute(query.group_by(EnrollmentRecord.status))).all())
 
 
-async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> Results:
+async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, abm_tiers: tuple[str, ...] = (), segments: tuple[str, ...] = ()) -> Results:
     sequence = await get(session, actor, sequence_id)
-    enrollments = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.sequence_id == sequence.id))).all()
+    scope = [c for c in (segment.one_of(AccountRecord.abm_tier, abm_tiers), segment.one_of(AccountRecord.motion, segments)) if c is not None]
+    where = [EnrollmentRecord.sequence_id == sequence.id]
+    if scope:  # the people whose account is in the tier and segment asked for
+        where.append(EnrollmentRecord.contact_id.in_(select(ProspectRecord.id).join(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(*scope)))
+    enrollments = (await session.scalars(select(EnrollmentRecord).where(*where))).all()
     runs = (await session.execute(select(RunRecord, StepRecord.email_mode).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
-                                  .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(EnrollmentRecord.sequence_id == sequence.id))).all()  # fmt: skip
+                                  .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(*where))).all()  # fmt: skip
     side = await _side_tasks(session, [e.id for e in enrollments])
     waiting_on_them = await _waiting_on_them(session, list(enrollments))
     seen = {run.id: _as_seen(run, side.get((run.enrollment_id, run.step_id)), waiting_on_them) for run, _mode in runs}
