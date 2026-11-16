@@ -41,8 +41,8 @@ describe("NeedsAttentionCard", () => {
     render(<MemoryRouter><NeedsAttentionCard /></MemoryRouter>);
     expect(screen.getByRole("heading", { name: /Needs your attention/ })).toHaveTextContent("3");
     expect(screen.getByRole("link", { name: /Publish the Encore blog/ })).toHaveAttribute("href", "/marketing/control/be-found");
-    expect(screen.getByRole("link", { name: /Webinar deck/ })).toHaveAttribute("href", "/marketing/tasks?task=t2");
-    expect(screen.getByRole("link", { name: /Loose task/ })).toHaveAttribute("href", "/marketing/tasks?task=t3");
+    expect(screen.getByRole("link", { name: /Webinar deck/ })).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t2");
+    expect(screen.getByRole("link", { name: /Loose task/ })).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t3");
     expect(screen.getByText("Waiting 3 days")).toBeInTheDocument();
     expect(screen.getByText("Overdue today")).toBeInTheDocument();
   });
@@ -50,7 +50,7 @@ describe("NeedsAttentionCard", () => {
   it("links to the task when the viewer cannot open the Control panel", () => {
     attention = { data: { ...data, control_panel: false } };
     render(<MemoryRouter><NeedsAttentionCard /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: /Publish the Encore blog/ })).toHaveAttribute("href", "/marketing/tasks?task=t1");
+    expect(screen.getByRole("link", { name: /Publish the Encore blog/ })).toHaveAttribute("href", "/marketing/my-day?tab=my_day&task=t1");
   });
 
   it("says so when nothing needs attention, and stays out of the way on an error", () => {

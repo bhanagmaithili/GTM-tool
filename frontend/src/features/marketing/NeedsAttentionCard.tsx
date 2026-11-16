@@ -12,7 +12,7 @@ const age = (item: NeedsAttentionItem) => (item.days === 0 ? "today" : `${format
 
 /** An overdue item opens its Control panel motion (when the viewer can open the panel); an approval, and any item without a motion, opens its task. */
 const linkOf = (item: NeedsAttentionItem, panel: boolean) =>
-  item.reason === "overdue" && panel && item.motion_key ? `/marketing/control/${item.motion_key}` : `/marketing/tasks?task=${item.task_id}`;
+  item.reason === "overdue" && panel && item.motion_key ? `/marketing/control/${item.motion_key}` : `/marketing/my-day?tab=my_day&task=${item.task_id}`;
 
 /** Read-only: the marketing head's and admins' list of Control panel items past their due date and approvals waiting more than two days. Renders only for them (the page decides). */
 export function NeedsAttentionCard() {

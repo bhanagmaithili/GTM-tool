@@ -1,0 +1,52 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { apiFetch } from "@/shared/api/http";
+
+// Hand-written from the X-11 contract (GET /marketing/my-day). Swap for the generated client once it is regenerated.
+export type MyDayTab = "my_day" | "upcoming" | "done" | "team";
+
+export interface DoneItem {
+  key: string;
+  source_kind: string;
+  source_id: string;
+  title: string;
+  owner_name: string | null;
+  due_on: string | null;
+  tag: string;
+  tag_label: string;
+  event_name: string | null;
+  status: string;
+  open_as: "task" | "piece" | "event" | "finding";
+  open_id: string;
+  task_id: string | null;
+}
+
+export interface TeamRow {
+  user_id: string;
+  name: string;
+  open: number;
+  overdue: number;
+  waiting_approval: number;
+}
+
+export interface MyDayTabAnswer {
+  tab: string;
+  today: string;
+  items: DoneItem[];
+  team: TeamRow[] | null;
+}
+
+const MINUTE = 60_000;
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** One tab of the Marketing My day, for the two tabs this file's components draw (Done and Team). */
+export function useMyDayTab(tab: "done" | "team") {
+  return useQuery({
+    queryKey: ["marketing-my-day", tab, TZ],
+    staleTime: MINUTE,
+    queryFn: () => apiFetch<MyDayTabAnswer>(`/marketing/my-day?tab=${tab}&tz=${encodeURIComponent(TZ)}`),
+  });
+}
+
+/** Team table order: most overdue first, then most open, then name. */
+export const byOverdue = (rows: TeamRow[]): TeamRow[] => [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name));

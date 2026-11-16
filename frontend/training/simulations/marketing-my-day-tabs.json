@@ -1,0 +1,31 @@
+{
+  "id": "marketing-my-day-tabs",
+  "title": "My day tabs",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-11"
+  ],
+  "release": "v5.96-mydaytabs",
+  "version": "v5.96-mydaytabs",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "summary": "Where Tasks went and what each tab holds.",
+  "learned": [
+    "What each tab shows",
+    "Where Tasks moved"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "text": "Marketing, My day. The tabs are My day (overdue, today, this week), Upcoming (later) and Done (newest first). Tasks is no longer in the menu: it lives here. Each item shows once.",
+      "action": "next"
+    }
+  ]
+}
