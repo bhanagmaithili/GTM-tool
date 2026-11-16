@@ -15,6 +15,7 @@ from gtm.modules.advocacy.models import ClientPermissionRecord as Permission
 from gtm.modules.client_facts import anonymise
 from gtm.modules.client_facts import brief as brief_facts
 from gtm.modules.client_facts import service as fact_rules
+from gtm.modules.competitor_claims import brief as claim_brief
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content_sequences import studio_shapes as shapes
 from gtm.modules.marketing.tables import companies
@@ -58,7 +59,9 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     ``claims_audit_inputs`` {facts: [{fact_id, expires_on, approved_wording, display_name}], permissions: [{client, display_name, named}]} is a separate additive key for the claims-audit call; nothing in it names an anonymised customer."""
     accounts: list[dict[str, Any]] = []
     own = piece.account_id if piece is not None else None
-    chosen = await brief_facts.for_brief(session, own, " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part))
+    words = " ".join(part for part in (theme, notes, piece.title if piece is not None else None) if part)
+    chosen = await brief_facts.for_brief(session, own, words)
+    claims = await claim_brief.for_brief(session, words)
     names = {**chosen.hidden, **await anonymous_names(session, piece)}  # every customer name that must not leave, each with what replaces it
     named = dict(chosen.accounts)
     if own is not None:
@@ -85,6 +88,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     out = {
         "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": library, "approved_facts": facts, "approved_facts_truncated": chosen.truncated, "approved_facts_note": chosen.note, "client_permissions": permissions, "claims_audit_inputs": audit, "registry_overlap": [], "brief_rework": None,
+        "competitor_claims": claims.claims, "competitor_claims_expired": claims.expired, "competitor_claims_truncated": claims.truncated, "competitor_claims_note": claims.note,
     }  # fmt: skip
     return anonymise.scrub_deep(out, names) if names else out  # the theme, notes, title, brief fields and permission scope are scrubbed too
 

@@ -149,10 +149,10 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         due = run.period_start + timedelta(days=step.offset_days if step else 0)
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
                                               requested_by=(owner.name if owner else "") or "", notes=run.notes, persona=seq.persona, motion_text=seq.motion))
-        said = payload.get("approved_facts_note")
-        line = f"{said[0].upper()}{said[1:]}." if said else ""
-        if line and line not in (run.agent_message or ""):
-            run.agent_message = f"{(run.agent_message or '').rstrip()} {line}".strip()  # the run says which facts it sent
+        for said in (payload.get("approved_facts_note"), payload.get("competitor_claims_note")):
+            line = f"{said[0].upper()}{said[1:]}." if said else ""
+            if line and line not in (run.agent_message or ""):
+                run.agent_message = f"{(run.agent_message or '').rstrip()} {line}".strip()  # the run says which facts and competitor claims it sent
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
