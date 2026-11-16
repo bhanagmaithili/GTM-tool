@@ -1,7 +1,7 @@
 """What's new: Marketing menu: Sales shows only Accounts, Prospects and the marketing pages (Rakesh, 16 Nov).
 
-Revision ID: 564
-Revises: 563
+Revision ID: 574
+Revises: 573
 Create Date: 2026-11-15
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "564"
-down_revision = "563"
+revision = "574"
+down_revision = "573"
 branch_labels = None
 depends_on = None
 
