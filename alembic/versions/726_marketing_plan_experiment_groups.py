@@ -1,7 +1,7 @@
 """Control panel: an experiment can have a name, the page groups it compares and a CRM measure (A2-3).
 
-Revision ID: 725
-Revises: 724
+Revision ID: 726
+Revises: 725
 Create Date: 2026-11-17
 
 Three nullable or defaulted columns on mp_experiment, no backfill: the experiments already there keep reading as before. The number is a placeholder until Build renumbers it onto its train.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "725"
-down_revision = "724"
+revision = "726"
+down_revision = "725"
 branch_labels = None
 depends_on = None
 
