@@ -143,7 +143,11 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         payload["max_drafts"] = MAX_DRAFTS
     piece = await session.get(Piece, uuid.UUID(str(request["piece_id"]))) if request.get("piece_id") else None
     if request.get("agent") == "pipeline":
-        payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme))
+        owner = await session.get(UserRecord, seq.owner_id) if seq.owner_id else None
+        step = agent_step(await service.steps_of(session, seq.id))
+        due = run.period_start + timedelta(days=step.offset_days if step else 0)
+        payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
+                                              requested_by=(owner.name if owner else "") or "", notes=run.notes))
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
@@ -180,12 +184,14 @@ async def _fallback(session: AsyncSession, seq: Sequence, run: Run, steps: list[
         await service.make_step_task(session, seq, run, step, run.period_start, now, note=message)
 
 
-async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence) -> None:
+async def finish_draft(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, seq: Sequence, partial: bool = False) -> None:
     steps = await service.steps_of(session, seq.id)
     if status == "succeeded" and (studio.request or {}).get("agent") == "pipeline":
         parsed = pipeline.answer(output)
         found, notes = (pipeline.draft_of(parsed) if parsed is not None and pipeline.failure(parsed) is None else ([], None))
-        error = error or pipeline.failure(parsed)
+        error = error or pipeline.failure(parsed) or ("the pipeline only partly finished" if partial else None)
+        if partial:
+            found, notes = [], None  # Studio's own callback said partial: never taken as a draft
     else:
         found, notes = drafts_in(output) if status == "succeeded" else ([], None)
     if status != "succeeded" or not found:
@@ -236,11 +242,13 @@ async def start_package(session: AsyncSession, piece: Piece, now: datetime) -> N
     run.agent_message = "Approved. The pipeline is packaging it in Studio. Nothing is posted or sent."
 
 
-async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run) -> None:
+async def finish_package(session: AsyncSession, studio: StudioRunRecord, *, status: str, output: Any, error: str | None, now: datetime, run: Run, partial: bool = False) -> None:
     piece = await session.get(Piece, run.piece_id) if run.piece_id else None
     parsed = pipeline.answer(output) if status == "succeeded" else None
     if status == "succeeded" and parsed is not None and pipeline.failure(parsed) is not None:
         status, error = "failed", pipeline.failure(parsed)
+    elif status == "succeeded" and partial:
+        status, error = "failed", error or "the pipeline only partly finished"
     packaged = pipeline.package_of(parsed) if parsed is not None and ("package" in parsed or "status" in parsed) else (output if isinstance(output, dict) and output else None)
     if status == "succeeded" and packaged:
         run.package, run.agent_state = packaged, "packaged"
@@ -265,9 +273,9 @@ async def finish(session: AsyncSession, studio: StudioRunRecord, *, status: str,
     if run is None or seq is None:
         return
     if (studio.request or {}).get("stage") == "package":
-        await finish_package(session, studio, status=status, output=output, error=error, now=now, run=run)
+        await finish_package(session, studio, status=status, output=output, error=error, now=now, run=run, partial=partial)
     else:
-        await finish_draft(session, studio, status=status, output=output, error=error, now=now, run=run, seq=seq)
+        await finish_draft(session, studio, status=status, output=output, error=error, now=now, run=run, seq=seq, partial=partial)
 
 
 def task_note(step: Step) -> str | None:

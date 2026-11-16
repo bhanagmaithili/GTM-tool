@@ -21,19 +21,29 @@ PARTS = ("brief", "draft", "check", "package")
 WRAPPERS = ("data", "output", "result", "text", "answer")
 
 
-async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None) -> dict[str, Any]:
-    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender). Only approved facts and permissions that are still in force go in."""
+BRIEF_KEYS = ("request_id", "channel", "motion", "persona", "tier", "due_hint", "requested_by", "notes")  # what the Marketing Brief agent refuses to start without
+
+
+async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None) -> dict[str, Any]:
+    """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in.
+
+    The brief agent's eight required inputs are always present, inside ``request`` and at the top level: an empty string where the CRM has no value (never left out). ``motion`` is the Marketing
+    program, ``persona`` has no source in the CRM yet, and ``tier`` is the account's ABM tier when the account has one."""
     accounts: list[dict[str, Any]] = []
     facts: list[dict[str, Any]] = []
     permissions: list[dict[str, Any]] = []
+    tier = ""
     if piece is not None and piece.account_id is not None:
         name = await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id))
         accounts = [{"id": str(piece.account_id), "name": name}]
+        tier_column = companies.c.get("abm_tier")
+        tier = str(await session.scalar(select(tier_column).where(companies.c.id == piece.account_id)) or "") if tier_column is not None else ""
         facts = [f.model_dump(mode="json") for f in await fact_rules.for_studio(session, piece.account_id, True)]
         found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
         permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
+    brief = {"request_id": request_id, "channel": channel or "", "motion": program or "", "persona": "", "tier": tier, "due_hint": due_hint, "requested_by": requested_by, "notes": notes or ""}
     return {
-        "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None}, "format": asset_type, "cluster": program,
+        "request": {"asset_type": asset_type, "channel": channel, "program": program, "theme": theme, "title": piece.title if piece else None, **brief}, **brief, "format": asset_type, "cluster": program,
         "accounts": accounts, "event": None, "source_library": [], "approved_facts": facts, "client_permissions": permissions, "registry_overlap": [], "brief_rework": None,
     }  # fmt: skip
 
