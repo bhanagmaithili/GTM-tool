@@ -214,10 +214,10 @@ async def test_a_marked_test_lead_gets_the_canned_test_verdict_and_the_agent_is_
 
 
 def test_a_cut_off_long_reason_loses_its_broken_word_but_a_finished_one_never_loses_anything():
-    long = "The company is a services firm and not a software buyer, so the fit is weak and they explicitly labelled it that way in their own pages and " * 1
+    long = "The company is a services firm and not a software buyer, so the fit is weak and they say so on their own pages. " * 2
     assert len(long) >= 150
-    assert qualify_leads._whole(long + "labe") == long.rstrip() .rsplit(" ", 1)[0].rstrip(",;: ") + "…" or qualify_leads._whole(long + "labe").endswith("…")
+    assert qualify_leads._whole(long + "labe").endswith("pages. …") or qualify_leads._whole(long + "labe").endswith("…")
     assert "labe" not in qualify_leads._whole(long + "labe")
-    for finished in (long + "labelled it.", long + 'and said "no"', long + "in 2026", long + "(see page 4)", long + "worth 40%", long + "really!", long + "really?", long + "at 5pm."):
+    for finished in (long + "They labelled it.", long + 'and said "no"', long + "in 2026", long + "(see page 4)", long + "worth 40%", long + "really!", long + "really?", long + "at 5pm."):
         assert qualify_leads._whole(finished) == finished, finished
     assert qualify_leads._whole("Short reason without a stop") == "Short reason without a stop" and qualify_leads._whole(None) is None

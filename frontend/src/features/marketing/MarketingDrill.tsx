@@ -30,7 +30,7 @@ function accountsCsv(rows: MarketingAccount[]) {
       r.owner?.name,
       r.assigned_at?.slice(0, 10),
       r.first_touch_at?.slice(0, 10),
-      r.pickup.replaceAll("_", " "),
+      r.pickup.replace(/_/g, " "),
       yes(r.demo_scheduled),
       yes(r.demo_done),
       yes(r.won),
