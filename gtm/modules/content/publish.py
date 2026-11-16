@@ -122,7 +122,9 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece) -> PublishBlo
     """The piece's publish section as the screen needs it; empty for kinds that are not published from here."""
     if not eligible(piece):
         return None
+    checked = piece.publish_state in CHECKED_STATES
+    verdict = await publish_audit.gate(session, piece) if checked else None
     return PublishBlock(state=piece.publish_state, slug=address_end(piece), meta_title=piece.publish_meta_title, meta_description=piece.publish_meta_description, target=piece.publish_target,
                         targets=await targets(session), missing=missing(piece), staging_url=piece.staging_url, live_url=piece.live_url, note=piece.publish_note, checked_at=piece.publish_checked_at, by_check_only=by_check_only(piece),
                         can_edit_details=may_edit_details(actor, piece), can_refresh=may_refresh(actor, piece), can_send=may_send(actor, piece) and await slot_on(session),
-                        blocked=await publish_audit.blockers(session, piece) if piece.publish_state in CHECKED_STATES else [])  # fmt: skip
+                        blocked=verdict.blockers if verdict else [], gate=verdict.status if verdict else "none", gate_reason=verdict.reason if verdict else None)  # fmt: skip

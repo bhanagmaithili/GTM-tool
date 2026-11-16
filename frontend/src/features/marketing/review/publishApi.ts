@@ -11,4 +11,7 @@ export const useSendContentPieceToWebsite = () =>
 export interface PublishExtras {
   can_send?: boolean;
   blocked?: string[];
+  /** The claims and website audits' answer about a staged page (G10): assured, blocked, unchecked, or none (not a staged page). */
+  gate?: "assured" | "blocked" | "unchecked" | "none";
+  gate_reason?: string | null;
 }

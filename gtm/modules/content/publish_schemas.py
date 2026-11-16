@@ -34,6 +34,8 @@ class PublishBlock(BaseModel):
     can_refresh: bool = Field(description="You may ask the website now whether the staged piece is live (Refresh status).")
     can_send: bool = Field(False, description="You may send it to the website staging area now (Send to website): it is approved, its details are filled in and the website step is turned on. Nothing goes live from here.")
     blocked: list[str] = Field(default_factory=list, description="Why a staged page is not 'ready to go live': open serious findings from the claims or website audits, in plain words. Empty when none. It only shows a reason; a person can still deploy it in Framer.")
+    gate: Literal["assured", "blocked", "unchecked", "none"] = Field("none", description="The claims and website audits' answer about a staged page: assured, blocked (see `blocked`), unchecked (nobody has checked it lately: shown as 'Not yet checked', it stops nothing) or none (not a staged page).")
+    gate_reason: str | None = Field(None, description="The gate's reason in plain words (why it is unchecked or blocked).")
 
 
 class PublishTarget(BaseModel):

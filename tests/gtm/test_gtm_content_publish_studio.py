@@ -211,18 +211,22 @@ async def test_the_audit_wrapper_passes_any_moment_and_the_blockers_wrapper_is_i
 async def test_a_staged_page_with_an_open_serious_finding_shows_blocked_and_the_deploy_task_says_why(api, db_session, monkeypatch):
     pid, _, mine, row = await _sent(api, db_session, monkeypatch)
     (run,) = await _runs(db_session)
+    answers = [publish_audit.Gate("blocked", "1 serious finding(s) open.", ["A claim on the page has no source"])]
 
-    async def blockers(session, piece):
-        return ["A claim on the page has no source"]
+    async def gate(session, piece):
+        return answers[0]
 
-    monkeypatch.setattr(publish_audit, "blockers", blockers)
+    monkeypatch.setattr(publish_audit, "gate", gate)
     await results.receive(db_session, _body(run, row, "staged", staging_url="https://s.example.com/x"), NOW)
     block = (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]
-    assert (block["state"], block["blocked"]) == ("staged", ["A claim on the page has no source"])
+    assert (block["state"], block["blocked"], block["gate"]) == ("staged", ["A claim on the page has no source"], "blocked")
     text = (await db_session.scalars(select(tasks.c.description).where(tasks.c.source == publish_follow.TASK_SOURCE))).one()
     assert "Blocked: A claim on the page has no source" in text
-    monkeypatch.setattr(publish_audit, "blockers", lambda s, p: _empty())
-    assert (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]["blocked"] == []  # nothing blocks any more; the copy was never touched
+    answers[0] = publish_audit.Gate("unchecked", "The claims and website checks are not set up.", [])
+    block = (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]
+    assert (block["blocked"], block["gate"], block["gate_reason"]) == ([], "unchecked", "The claims and website checks are not set up.")  # shown as 'Not yet checked'; it stops nothing: Send again and the deploy stay as they were
+    answers[0] = publish_audit.Gate("assured", "Checked recently, nothing serious open.", [])
+    assert (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]["gate"] == "assured"  # nothing blocks any more; the copy was never touched
 
 
 async def _empty():

@@ -19,6 +19,7 @@ export function PublishPanel({ piece, busy, run }: Props) {
   if (!publish) return null;
   const extras = publish as typeof publish & PublishExtras;
   const blocked = extras.blocked ?? [];
+  const unchecked = extras.gate === "unchecked";
   const state = PUBLISH_STATE[publish.state];
   return (
     <section aria-label="Website" className="flex flex-col gap-2 rounded-lg border border-line p-3">
@@ -42,6 +43,11 @@ export function PublishPanel({ piece, busy, run }: Props) {
       {blocked.length > 0 ? (
         <p className="text-sm text-danger" role="status">
           Not ready to go live. Blocked: {blocked.join("; ")}
+        </p>
+      ) : null}
+      {unchecked && blocked.length === 0 ? (
+        <p className="text-sm text-fg-muted" role="status">
+          Not yet checked{extras.gate_reason ? `: ${extras.gate_reason}` : ""}. You can still deploy it.
         </p>
       ) : null}
       {publish.note ? <p className="text-sm text-fg-muted">{publish.note}</p> : null}
