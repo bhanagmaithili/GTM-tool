@@ -140,3 +140,15 @@ class ReportRecord(Base):
     recipients: Mapped[list] = mapped_column(JSONB, default=list)  # user ids it is for
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class GuideRecord(Base):
+    """One block of the How it feeds tab as an admin last edited it (Ask 24). A block with no row reads from the shipped default (guide.json)."""
+
+    __tablename__ = "mp_guide"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    block: Mapped[str] = mapped_column(String(20), unique=True)
+    rows: Mapped[list] = mapped_column(JSONB, default=list)
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
