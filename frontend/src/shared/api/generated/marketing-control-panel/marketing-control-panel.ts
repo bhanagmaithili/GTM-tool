@@ -30,6 +30,7 @@ import type {
   AuditRunView,
   AuditSwitch,
   BodyControlImportMetrics,
+  CampaignChoice,
   ChannelBody,
   ChannelChange,
   ChannelState,
@@ -742,6 +743,107 @@ export const useRunAudit = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Outreach campaigns and marketing runs a Campaign item can point at. Read-only.
+ * @summary Control Campaign Choices
+ */
+export const getControlCampaignChoicesUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/campaigns`
+}
+
+export const controlCampaignChoices = async ( options?: RequestInit): Promise<CampaignChoice[]> => {
+  
+  return apiFetch<CampaignChoice[]>(getControlCampaignChoicesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlCampaignChoicesQueryKey = () => {
+    return [
+    `/api/v2/marketing/control/campaigns`
+    ] as const;
+    }
+
+    
+export const getControlCampaignChoicesQueryOptions = <TData = Awaited<ReturnType<typeof controlCampaignChoices>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlCampaignChoicesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlCampaignChoices>>> = ({ signal }) => controlCampaignChoices({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlCampaignChoicesQueryResult = NonNullable<Awaited<ReturnType<typeof controlCampaignChoices>>>
+export type ControlCampaignChoicesQueryError = unknown
+
+
+export function useControlCampaignChoices<TData = Awaited<ReturnType<typeof controlCampaignChoices>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlCampaignChoices>>,
+          TError,
+          Awaited<ReturnType<typeof controlCampaignChoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlCampaignChoices<TData = Awaited<ReturnType<typeof controlCampaignChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlCampaignChoices>>,
+          TError,
+          Awaited<ReturnType<typeof controlCampaignChoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlCampaignChoices<TData = Awaited<ReturnType<typeof controlCampaignChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Campaign Choices
+ */
+
+export function useControlCampaignChoices<TData = Awaited<ReturnType<typeof controlCampaignChoices>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlCampaignChoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlCampaignChoicesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Edit a channel or reassign its owner. Only the fields sent change; the state moves through PUT .../state.
  * @summary Control Change Channel
  */

@@ -12837,6 +12837,34 @@
         "title": "CampaignBreakups",
         "type": "object"
       },
+      "CampaignChoice": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "kind",
+          "kind_label",
+          "name"
+        ],
+        "title": "CampaignChoice",
+        "type": "object"
+      },
       "CampaignDetail": {
         "properties": {
           "id": {
@@ -40567,6 +40595,19 @@
             ],
             "title": "Approver Id"
           },
+          "campaign_ref": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional, Campaign items only: sequence:<id> or content_sequence:<id>. Read-only link; nothing is written to the campaign.",
+            "title": "Campaign Ref"
+          },
           "channel": {
             "anyOf": [
               {
@@ -40703,6 +40744,18 @@
               }
             ],
             "title": "Approver Id"
+          },
+          "campaign_ref": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Ref"
           },
           "channel": {
             "anyOf": [
@@ -60935,6 +60988,29 @@
                 "type": "null"
               }
             ]
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
+          "campaign_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outreach campaign or marketing run a Campaign item points at (read-only link).",
+            "title": "Campaign Ref"
           },
           "channel": {
             "anyOf": [
@@ -120308,6 +120384,33 @@
         },
         "summary": "Run Audit",
         "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/campaigns": {
+      "get": {
+        "description": "Outreach campaigns and marketing runs a Campaign item can point at. Read-only.",
+        "operationId": "control_campaign_choices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignChoice"
+                  },
+                  "title": "Response Control Campaign Choices",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Control Campaign Choices",
+        "tags": [
+          "marketing control panel",
           "marketing control panel"
         ]
       }

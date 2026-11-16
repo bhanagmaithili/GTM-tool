@@ -1,7 +1,7 @@
 """What's new: action items on the Control panel carry a type, a source and a status (Rakesh, 16 Nov).
 
-Revision ID: 678
-Revises: 677
+Revision ID: 701
+Revises: 700
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "678"
-down_revision = "677"
+revision = "701"
+down_revision = "700"
 branch_labels = None
 depends_on = None
 
