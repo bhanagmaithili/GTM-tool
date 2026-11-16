@@ -88,10 +88,10 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   const items = owner === "all" ? page.items : page.items.filter((i) => i.owner?.id === owner);
   const itemCols: Col<PlanItemRow>[] = [
     { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.campaign_name ? <span className="block text-xs font-normal text-fg-muted">Linked: {i.campaign_name}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
-    { head: "Owner", cell: (i) => i.owner?.name ?? "—" },
+    { head: "Owner", cell: (i) => i.owner?.name ?? (i.owner_role_label ? `Unassigned (${i.owner_role_label})` : "—") },
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
-    { head: "Approver", cell: (i) => i.approver?.name ?? <span className="text-fg-subtle">None</span> },
+    { head: "Approver", cell: (i) => i.approver?.name ?? (i.approver_role_label ? `Unassigned (${i.approver_role_label})` : <span className="text-fg-subtle">None</span>) },
     ...(editing ? [{ head: "Edit plan", cell: (i: PlanItemRow) => <span className="flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("item"); }}>Edit or re-date</Button>{i.status === "done" ? null : <Button variant="ghost" size="sm" onClick={() => { setPicked(i); setDialog("posted"); }}>Mark as posted</Button>}<HistoryButton recordId={i.id} label={i.title} /></span> }] : []),
   ];
   const channelActions = (r: PlanChannelRow) => (

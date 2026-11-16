@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ChannelBodyApproverNote } from './channelBodyApproverNote';
+import type { ChannelBodyApproverRole } from './channelBodyApproverRole';
 import type { ChannelBodyApproverUserId } from './channelBodyApproverUserId';
 import type { ChannelBodyMeasuredBy } from './channelBodyMeasuredBy';
 import type { ChannelBodyOwnerNote } from './channelBodyOwnerNote';
+import type { ChannelBodyOwnerRole } from './channelBodyOwnerRole';
 import type { ChannelBodyOwnerUserId } from './channelBodyOwnerUserId';
 import type { ChannelBodyRhythm } from './channelBodyRhythm';
 import type { ChannelBodyStateReason } from './channelBodyStateReason';
@@ -16,6 +18,7 @@ import type { ChannelBodyWorksIn } from './channelBodyWorksIn';
 
 export interface ChannelBody {
   approver_note?: ChannelBodyApproverNote;
+  approver_role?: ChannelBodyApproverRole;
   approver_user_id?: ChannelBodyApproverUserId;
   measured_by?: ChannelBodyMeasuredBy;
   /**
@@ -24,6 +27,8 @@ export interface ChannelBody {
    */
   name: string;
   owner_note?: ChannelBodyOwnerNote;
+  /** A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent. */
+  owner_role?: ChannelBodyOwnerRole;
   owner_user_id?: ChannelBodyOwnerUserId;
   rhythm?: ChannelBodyRhythm;
   state?: string;

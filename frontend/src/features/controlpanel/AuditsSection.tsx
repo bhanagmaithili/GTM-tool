@@ -11,7 +11,7 @@ import {
 } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { AuditRow } from "@/shared/api/generated/model";
 import { formatDateTime } from "@/shared/lib/format";
-import { Button, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, Dialog, Skeleton, Tag, toast } from "@/shared/ui";
 import { AuditEditDialog } from "./AuditEditDialog";
 import { problem, useRefreshPlan } from "./forms";
 
@@ -75,6 +75,21 @@ function Row({ audit }: { audit: AuditRow }) {
   );
 }
 
+/** Turning audits on is a cost decision, so it says what runs and what it costs before it does anything. */
+function SwitchOnDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Turn audit runs on?" description="This applies to all five motions at once."
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={onConfirm}>Turn audit runs on</Button></>}>
+      <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+        <li>What runs: the audits filed under each motion. Most run an agent in Studio; two are CRM reports that cost nothing extra.</li>
+        <li>What it costs: every Studio audit run is billed to Studio spend. This page does not know the price of a run; it is Studio's own pricing, so check it there first.</li>
+        <li>Who starts a run: only marketing admins, one audit at a time with Run audit, or all of them with Run all audits. Nothing runs on its own.</li>
+        <li>What comes back: findings, which become Marketing tasks. Nothing is posted or sent. You can turn runs off again here at any time.</li>
+      </ul>
+    </Dialog>
+  );
+}
+
 /** Section 5: the audits that belong to this motion. Each runs a Studio agent (or a CRM report), and what it finds becomes Marketing tasks. Runs are off until an admin switches them on. */
 export function AuditsSection({ motionKey }: { motionKey: string }) {
   const query = useListAudits();
@@ -82,6 +97,7 @@ export function AuditsSection({ motionKey }: { motionKey: string }) {
   const fail = (e: unknown) => toast.error(problem(e, "That didn't work"));
   const load = useLoadAudits({ mutation: { onSuccess: () => void refresh(), onError: fail } });
   const toggle = useSetAuditSwitch({ mutation: { onSuccess: () => void refresh(), onError: fail } });
+  const [confirming, setConfirming] = useState(false);
   const all = useRunAllAudits({ mutation: { onSuccess: (r) => { toast.success(`${r.started} started, ${r.skipped} skipped`); void refresh(); }, onError: fail } });
   if (query.isPending) return <Skeleton className="h-16 w-full" />;
   if (query.isError || !query.data) return <p className="text-sm text-fg-muted">Couldn't load the audits.</p>;
@@ -91,10 +107,12 @@ export function AuditsSection({ motionKey }: { motionKey: string }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Tag color={enabled ? "green" : "gray"}>Audit runs are {enabled ? "on" : "off"}</Tag>
-        <Button size="sm" variant="secondary" disabled={toggle.isPending} onClick={() => toggle.mutate({ data: { enabled: !enabled } })}>{enabled ? "Switch off" : "Switch on"}</Button>
+        <Button size="sm" variant="secondary" disabled={toggle.isPending} onClick={() => (enabled ? toggle.mutate({ data: { enabled: false } }) : setConfirming(true))}>{enabled ? "Switch off" : "Switch on"}</Button>
         <Button size="sm" variant="secondary" disabled={!enabled || all.isPending} onClick={() => all.mutate()}>Run all audits</Button>
         {audits.length === 0 ? <Button size="sm" variant="secondary" disabled={load.isPending} onClick={() => load.mutate()}>Load audits</Button> : null}
       </div>
+      <p className="text-xs text-fg-muted">{enabled ? "Audit runs are on: each Studio audit you start is billed to Studio spend." : "Audit runs are off, so nothing here costs anything. Switching them on lets marketing admins start audits; each Studio run is billed to Studio spend."}</p>
+      {confirming ? <SwitchOnDialog busy={toggle.isPending} onClose={() => setConfirming(false)} onConfirm={() => toggle.mutate({ data: { enabled: true } }, { onSuccess: () => setConfirming(false) })} /> : null}
       {mine.length === 0 ? (
         <p className="text-sm text-fg-muted">{audits.length === 0 ? "No audits are loaded yet." : "No audits are filed under this motion."}</p>
       ) : (

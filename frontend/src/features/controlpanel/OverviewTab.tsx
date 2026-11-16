@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { PlanChannelRow, PlanItemRow, PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { Card, CardBody, CardHeader, EmptyState } from "@/shared/ui";
 import { ChannelFilter, ChannelsTable, useGroup } from "./ChannelsSection";
+import { UnassignedQueue } from "./UnassignedQueue";
 import { CountsText, DueDate, Rows, VerdictPill, type Col } from "./parts";
 
 const path = (key: string) => `/marketing/control/${key}`;
@@ -54,6 +55,7 @@ export function OverviewTab({ data, periodText }: { data: PlanOverview; periodTe
         <ItemList title="Needs approval" items={data.needs_approval} />
         <ItemList title="Overdue" items={data.overdue} late />
       </div>
+      <UnassignedQueue />
       <Card>
         <CardHeader title={`All channels across motions (${channels.length})`} />
         <CardBody className="flex flex-col gap-3">

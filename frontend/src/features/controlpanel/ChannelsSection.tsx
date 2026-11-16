@@ -14,7 +14,7 @@ export const filterOptions = (rows: PlanChannelRow[]) => [
   { value: "parked" as Group, label: `Parked or blocked (${rows.filter((r) => r.group === "parked").length})` },
 ];
 
-const Owner = ({ r }: { r: PlanChannelRow }) => <span>{r.owner?.name ?? r.owner_note ?? <span className="text-fg-subtle">Unassigned</span>}{r.owner && r.owner_note ? <span className="block text-xs text-fg-muted">{r.owner_note}</span> : null}</span>;
+const Owner = ({ r }: { r: PlanChannelRow }) => <span>{r.owner?.name ?? (r.owner_role_label ? <span>Unassigned <span className="text-fg-muted">({r.owner_role_label})</span></span> : null) ?? r.owner_note ?? <span className="text-fg-subtle">Unassigned</span>}{r.owner && r.owner_note ? <span className="block text-xs text-fg-muted">{r.owner_note}</span> : null}</span>;
 const Approver = ({ r }: { r: PlanChannelRow }) => <span>{r.approver?.name ?? r.approver_note ?? <span className="text-fg-subtle">None</span>}</span>;
 const Result = ({ r }: { r: PlanChannelRow }) => (r.result_so_far ? <span title={[r.result_source, r.result_as_of].filter(Boolean).join(", as of ")}>{r.result_so_far}</span> : <span className="text-fg-subtle">—</span>);
 

@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import make_account
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
 
@@ -79,6 +80,10 @@ async def test_a_campaign_item_can_link_read_only_to_an_outreach_campaign_or_a_m
     choices = (await api.get(f"{BASE}/campaigns", headers=ceo)).json()
     assert {(c["ref"], c["kind"], c["name"]) for c in choices} == {(f"sequence:{seq.id}", "sequence", "Tier 1 intro"), (f"content_sequence:{run.id}", "content_sequence", "Company post")}
     assert (await api.get(f"{BASE}/campaigns", headers=plain)).status_code == 403
+    partner = SequenceRecord(name="Partner intro", owner_id=harika, workspace="partner", created_at=utc_now_naive(), updated_at=utc_now_naive())
+    db_session.add(partner)
+    await db_session.commit()
+    assert (await api.post(f"{BASE}/motions/be-found/items", json={"title": "Sneaky", "item_type": "campaign", "campaign_ref": f"sequence:{partner.id}"}, headers=ceo)).status_code == 422
     url = f"{BASE}/motions/be-found/items"
     assert (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{uuid.uuid4()}"}, headers=ceo)).status_code == 422
     made = (await api.post(url, json={"title": "Launch", "item_type": "campaign", "campaign_ref": f"sequence:{seq.id}"}, headers=ceo)).json()["item"]
@@ -92,3 +97,37 @@ async def test_a_campaign_item_can_link_read_only_to_an_outreach_campaign_or_a_m
     assert seq.name == "Tier 1 intro"  # never written to
     other = (await api.post(url, json={"title": "Task", "campaign_ref": f"sequence:{seq.id}"}, headers=ceo)).json()["item"]
     assert other["campaign_ref"] is None  # only Campaign items carry the link
+
+
+async def test_an_owner_or_approver_can_be_a_role_and_unresolved_ones_wait_on_the_admin_queue(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    harika, plain = await _person(db_session, "marketing", name="Harika")
+    ae, _ = await _person(db_session, "ae", name="Priya")
+    await _plan(db_session, harika)
+    account = await make_account(db_session, name="Acme", assigned_to_id=ae)
+    await db_session.commit()
+    url = f"{BASE}/motions/be-found/items"
+    assert (await api.post(url, json={"title": "x", "owner_role": "wizard"}, headers=ceo)).status_code == 422
+    assert (await api.post(url, json={"title": "x", "approver_role": "account_owner", "account_id": str(uuid.uuid4())}, headers=ceo)).status_code == 422
+    # Account owner resolves through the linked account.
+    linked = (await api.post(url, json={"title": "Review ask", "approver_role": "account_owner", "account_id": str(account)}, headers=ceo)).json()["item"]
+    assert linked["approver"]["name"] == "Priya" and linked["approver_role"] == "account_owner" and linked["approver_role_label"] == "Account owner" and linked["unassigned"] is False
+    # No linked account: no person, so it is Unassigned and on the queue; its owner is not the admin who filed it.
+    open_ = (await api.post(url, json={"title": "Review ask 2", "approver_role": "account_owner"}, headers=ceo)).json()["item"]
+    assert open_["approver"] is None and open_["unassigned"] is True
+    product = (await api.post(url, json={"title": "Product check", "owner_role": "product"}, headers=ceo)).json()["item"]
+    assert product["owner"] is None and product["unassigned"] is True
+    assert (await db_session.execute(text("SELECT assigned_to_id FROM tasks WHERE id = :i"), {"i": product["id"]})).scalar() is None
+    queue = (await api.get(f"{BASE}/unassigned", headers=ceo)).json()
+    assert {(q["title"], q["side"], q["role_label"]) for q in queue} == {("Review ask 2", "approver", "Account owner"), ("Product check", "owner", "Product")}
+    # An admin picks a person: it leaves the queue.
+    fixed = (await api.patch(f"{url}/{product['id']}", json={"owner_id": str(harika)}, headers=ceo)).json()["item"]
+    assert fixed["owner"]["name"] == "Harika" and fixed["unassigned"] is False and fixed["owner_role"] == "product"
+    assert {q["title"] for q in (await api.get(f"{BASE}/unassigned", headers=ceo)).json()} == {"Review ask 2"}
+    # Channels carry roles too.
+    page = (await api.get(f"{BASE}/motions/be-found", headers=ceo)).json()
+    cid = page["channels"][0]["id"]
+    changed = (await api.patch(f"{BASE}/channels/{cid}", json={"owner_user_id": None, "owner_role": "demo_team"}, headers=ceo)).json()
+    assert changed["owner"] is None and changed["owner_role_label"] == "Demo team"
+    assert ("Blog articles", "owner", "Demo team") in {(q["title"], q["side"], q["role_label"]) for q in (await api.get(f"{BASE}/unassigned", headers=ceo)).json()}
+    assert (await api.get(f"{BASE}/unassigned", headers=plain)).status_code == 403

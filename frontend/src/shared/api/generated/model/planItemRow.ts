@@ -4,7 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PlanItemRowAccountId } from './planItemRowAccountId';
 import type { PlanItemRowApprover } from './planItemRowApprover';
+import type { PlanItemRowApproverRole } from './planItemRowApproverRole';
+import type { PlanItemRowApproverRoleLabel } from './planItemRowApproverRoleLabel';
 import type { PlanItemRowCampaignName } from './planItemRowCampaignName';
 import type { PlanItemRowCampaignRef } from './planItemRowCampaignRef';
 import type { PlanItemRowChannel } from './planItemRowChannel';
@@ -14,11 +17,16 @@ import type { PlanItemRowDueAt } from './planItemRowDueAt';
 import type { PlanItemRowMotionKey } from './planItemRowMotionKey';
 import type { PlanItemRowMotionName } from './planItemRowMotionName';
 import type { PlanItemRowOwner } from './planItemRowOwner';
+import type { PlanItemRowOwnerRole } from './planItemRowOwnerRole';
+import type { PlanItemRowOwnerRoleLabel } from './planItemRowOwnerRoleLabel';
 import type { PlanItemRowPublishedLink } from './planItemRowPublishedLink';
 import type { PlanItemRowSourceRef } from './planItemRowSourceRef';
 
 export interface PlanItemRow {
+  account_id?: PlanItemRowAccountId;
   approver: PlanItemRowApprover;
+  approver_role?: PlanItemRowApproverRole;
+  approver_role_label?: PlanItemRowApproverRoleLabel;
   campaign_name?: PlanItemRowCampaignName;
   /** The outreach campaign or marketing run a Campaign item points at (read-only link). */
   campaign_ref?: PlanItemRowCampaignRef;
@@ -35,6 +43,8 @@ export interface PlanItemRow {
   motion_name: PlanItemRowMotionName;
   overdue: boolean;
   owner: PlanItemRowOwner;
+  owner_role?: PlanItemRowOwnerRole;
+  owner_role_label?: PlanItemRowOwnerRoleLabel;
   published_link?: PlanItemRowPublishedLink;
   source?: string;
   source_ref?: PlanItemRowSourceRef;
@@ -42,4 +52,6 @@ export interface PlanItemRow {
   status: string;
   status_label: string;
   title: string;
+  /** A role names the owner or approver but no person is chosen yet: it waits on the admin queue. */
+  unassigned?: boolean;
 }

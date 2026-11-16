@@ -38,6 +38,8 @@ class ChannelBody(BaseModel):
     works_in: str | None = Field(None, description="One of the places the owner works in (see How it feeds).")
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
+    approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
     measured_by: str | None = Field(None, max_length=300)
     state: str = "planned"
@@ -54,6 +56,8 @@ class ChannelChange(BaseModel):
     works_in: str | None = None
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
+    approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
     measured_by: str | None = Field(None, max_length=300)
 
@@ -80,6 +84,9 @@ class ItemBody(BaseModel):
     source: ItemSource = "person"
     source_ref: str | None = Field(None, max_length=200, description="What made it: the audit finding, the sequence run or the checklist row.")
     status: ItemStatus = "todo"
+    owner_role: str | None = Field(None, max_length=24, description="Used when no owner is named: resolved to a person or left on the admin queue.")
+    approver_role: str | None = Field(None, max_length=24)
+    account_id: uuid.UUID | None = Field(None, description="The client account the item is about; Account owner resolves through it.")
     campaign_ref: str | None = Field(None, max_length=80, description="Optional, Campaign items only: sequence:<id> or content_sequence:<id>. Read-only link; nothing is written to the campaign.")
 
 
@@ -95,6 +102,9 @@ class ItemChange(BaseModel):
     recurrence: Literal["weekly", "monthly"] | None = None
     status: ItemStatus | None = None
     campaign_ref: str | None = Field(None, max_length=80)
+    owner_role: str | None = Field(None, max_length=24)
+    approver_role: str | None = Field(None, max_length=24)
+    account_id: uuid.UUID | None = None
 
 
 class CampaignChoice(BaseModel):

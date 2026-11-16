@@ -42,6 +42,12 @@ class PlanItemRow(BaseModel):
     published_link: str | None = None
     campaign_ref: str | None = Field(None, description="The outreach campaign or marketing run a Campaign item points at (read-only link).")
     campaign_name: str | None = None
+    owner_role: str | None = None
+    owner_role_label: str | None = None
+    approver_role: str | None = None
+    approver_role_label: str | None = None
+    account_id: uuid.UUID | None = None
+    unassigned: bool = Field(False, description="A role names the owner or approver but no person is chosen yet: it waits on the admin queue.")
     done_at: UtcDatetime | None = None
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
 
@@ -53,6 +59,10 @@ class PlanChannelRow(BaseModel):
     name: str
     owner: PersonRef | None
     owner_note: str | None
+    owner_role: str | None = None
+    owner_role_label: str | None = None
+    approver_role: str | None = None
+    approver_role_label: str | None = None
     rhythm: str | None
     works_in: str | None
     works_in_label: str | None
@@ -117,6 +127,19 @@ class PlanOwnerLoad(BaseModel):
     owner: PersonRef
     open: int
     overdue: int
+
+
+class PlanUnassigned(BaseModel):
+    kind: str = Field(description="item or channel")
+    id: uuid.UUID
+    title: str
+    motion_key: str
+    motion_name: str
+    channel: str | None
+    side: str = Field(description="owner or approver")
+    role: str
+    role_label: str
+    due_at: UtcDatetime | None
 
 
 class PlanOverview(BaseModel):

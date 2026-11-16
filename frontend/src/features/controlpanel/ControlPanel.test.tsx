@@ -72,6 +72,7 @@ describe("Verdict", () => {
 
 vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", async (original) => ({
   ...(await original<object>()),
+  useControlUnassigned: () => ({ data: [] }),
   useControlConversion: () => ({
     isPending: false, isError: false, refetch: () => undefined,
     data: {

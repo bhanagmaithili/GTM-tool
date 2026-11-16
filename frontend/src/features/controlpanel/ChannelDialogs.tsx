@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useControlAddChannel, useControlChangeChannel, useControlSetChannelState } from "@/shared/api/generated/marketing-control-panel/marketing-control-panel";
 import type { PlanChannelRow, PlanChoice } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
-import { Choice, PersonChoice, problem, useRefreshPlan } from "./forms";
+import { Choice, PersonChoice, ROLE_OPTIONS, problem, useRefreshPlan } from "./forms";
 
 type Common = { motionKey: string; states: PlanChoice[]; worksIn: PlanChoice[]; onClose: () => void };
 const STOPPED = ["parked", "blocked"];
@@ -11,7 +11,7 @@ const STOPPED = ["parked", "blocked"];
 /** Add a channel to the motion, or edit every field of one (the state has its own Park or restart dialog, so a park always carries its reason). */
 export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: Common & { channel?: PlanChannelRow }) {
   const [f, setF] = useState({
-    name: channel?.name ?? "", owner: channel?.owner?.id ?? "", owner_note: channel?.owner_note ?? "", rhythm: channel?.rhythm ?? "", works_in: channel?.works_in ?? "",
+    name: channel?.name ?? "", owner: channel?.owner?.id ?? "", owner_note: channel?.owner_note ?? "", owner_role: channel?.owner_role ?? "", approver_role: channel?.approver_role ?? "", rhythm: channel?.rhythm ?? "", works_in: channel?.works_in ?? "",
     approver: channel?.approver?.id ?? "", approver_note: channel?.approver_note ?? "", tool: channel?.tool ?? "", measured_by: channel?.measured_by ?? "",
     state: channel?.state ?? "planned", reason: channel?.state_reason ?? "",
   });
@@ -21,7 +21,7 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: 
   const change = useControlChangeChannel();
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const body = {
-    name: f.name, owner_user_id: f.owner || null, owner_note: f.owner_note || null, rhythm: f.rhythm || null, works_in: f.works_in || null, approver_user_id: f.approver || null,
+    name: f.name, owner_user_id: f.owner || null, owner_note: f.owner_note || null, owner_role: f.owner ? null : f.owner_role || null, approver_role: f.approver ? null : f.approver_role || null, rhythm: f.rhythm || null, works_in: f.works_in || null, approver_user_id: f.approver || null,
     approver_note: f.approver_note || null, tool: f.tool || null, measured_by: f.measured_by || null,
   };
   const done = { onSuccess: () => { toast.success(channel ? "Channel saved" : "Channel added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
@@ -36,10 +36,12 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: 
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label="Channel"><Input value={f.name} onChange={(e) => set("name")(e.target.value)} /></Field>
         <Field label="Owner"><PersonChoice label="Owner" value={f.owner} onChange={set("owner")} none="Not a user (note below)" /></Field>
+        {f.owner ? null : <Field label="Owner role"><Choice label="Owner role" value={f.owner_role} none="No role" options={ROLE_OPTIONS} onChange={set("owner_role")} /></Field>}
         <Field label="Owner note" hint="For an owner who is not a user, such as Demo team or To assign."><Input value={f.owner_note} onChange={(e) => set("owner_note")(e.target.value)} /></Field>
         <Field label="Rhythm"><Input value={f.rhythm} onChange={(e) => set("rhythm")(e.target.value)} /></Field>
         <Field label="Owner works it in"><Choice label="Owner works it in" value={f.works_in} none="Not set" options={worksIn} onChange={set("works_in")} /></Field>
         <Field label="Approver"><PersonChoice label="Approver" value={f.approver} onChange={set("approver")} none="Not a user (note below)" /></Field>
+        {f.approver ? null : <Field label="Approver role"><Choice label="Approver role" value={f.approver_role} none="No role" options={ROLE_OPTIONS} onChange={set("approver_role")} /></Field>}
         <Field label="Approver note"><Input value={f.approver_note} onChange={(e) => set("approver_note")(e.target.value)} /></Field>
         <Field label="Tool"><Input value={f.tool} onChange={(e) => set("tool")(e.target.value)} /></Field>
         <Field label="Measured by"><Input value={f.measured_by} onChange={(e) => set("measured_by")(e.target.value)} /></Field>

@@ -6,10 +6,14 @@
  */
 import type { PlanChannelRowApprover } from './planChannelRowApprover';
 import type { PlanChannelRowApproverNote } from './planChannelRowApproverNote';
+import type { PlanChannelRowApproverRole } from './planChannelRowApproverRole';
+import type { PlanChannelRowApproverRoleLabel } from './planChannelRowApproverRoleLabel';
 import type { PlanCounts } from './planCounts';
 import type { PlanChannelRowMeasuredBy } from './planChannelRowMeasuredBy';
 import type { PlanChannelRowOwner } from './planChannelRowOwner';
 import type { PlanChannelRowOwnerNote } from './planChannelRowOwnerNote';
+import type { PlanChannelRowOwnerRole } from './planChannelRowOwnerRole';
+import type { PlanChannelRowOwnerRoleLabel } from './planChannelRowOwnerRoleLabel';
 import type { PlanChannelRowResultAsOf } from './planChannelRowResultAsOf';
 import type { PlanChannelRowResultSoFar } from './planChannelRowResultSoFar';
 import type { PlanChannelRowResultSource } from './planChannelRowResultSource';
@@ -24,6 +28,8 @@ import type { PlanChannelRowWorksInStatusLabel } from './planChannelRowWorksInSt
 export interface PlanChannelRow {
   approver: PlanChannelRowApprover;
   approver_note: PlanChannelRowApproverNote;
+  approver_role?: PlanChannelRowApproverRole;
+  approver_role_label?: PlanChannelRowApproverRoleLabel;
   counts: PlanCounts;
   /** running, planned or parked: the filter group. */
   group: string;
@@ -34,6 +40,8 @@ export interface PlanChannelRow {
   name: string;
   owner: PlanChannelRowOwner;
   owner_note: PlanChannelRowOwnerNote;
+  owner_role?: PlanChannelRowOwnerRole;
+  owner_role_label?: PlanChannelRowOwnerRoleLabel;
   result_as_of: PlanChannelRowResultAsOf;
   result_so_far: PlanChannelRowResultSoFar;
   result_source: PlanChannelRowResultSource;

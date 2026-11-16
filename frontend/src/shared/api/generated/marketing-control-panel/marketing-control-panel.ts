@@ -68,6 +68,7 @@ import type {
   PlanTileConfig,
   PlanTileConfigList,
   PlanTrailEntry,
+  PlanUnassigned,
   PlanValueBody,
   RunAllResult,
   SourceBody,
@@ -3161,6 +3162,107 @@ export function useControlAuditTrail<TData = Awaited<ReturnType<typeof controlAu
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getControlAuditTrailQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Items and channels whose owner or approver is a role nobody has been chosen for yet: the admin queue.
+ * @summary Control Unassigned
+ */
+export const getControlUnassignedUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/unassigned`
+}
+
+export const controlUnassigned = async ( options?: RequestInit): Promise<PlanUnassigned[]> => {
+  
+  return apiFetch<PlanUnassigned[]>(getControlUnassignedUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlUnassignedQueryKey = () => {
+    return [
+    `/api/v2/marketing/control/unassigned`
+    ] as const;
+    }
+
+    
+export const getControlUnassignedQueryOptions = <TData = Awaited<ReturnType<typeof controlUnassigned>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlUnassignedQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlUnassigned>>> = ({ signal }) => controlUnassigned({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlUnassignedQueryResult = NonNullable<Awaited<ReturnType<typeof controlUnassigned>>>
+export type ControlUnassignedQueryError = unknown
+
+
+export function useControlUnassigned<TData = Awaited<ReturnType<typeof controlUnassigned>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlUnassigned>>,
+          TError,
+          Awaited<ReturnType<typeof controlUnassigned>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlUnassigned<TData = Awaited<ReturnType<typeof controlUnassigned>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlUnassigned>>,
+          TError,
+          Awaited<ReturnType<typeof controlUnassigned>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlUnassigned<TData = Awaited<ReturnType<typeof controlUnassigned>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Unassigned
+ */
+
+export function useControlUnassigned<TData = Awaited<ReturnType<typeof controlUnassigned>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlUnassigned>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlUnassignedQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

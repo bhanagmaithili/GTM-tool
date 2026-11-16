@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ItemChangeAccountId } from './itemChangeAccountId';
 import type { ItemChangeApproverId } from './itemChangeApproverId';
+import type { ItemChangeApproverRole } from './itemChangeApproverRole';
 import type { ItemChangeCampaignRef } from './itemChangeCampaignRef';
 import type { ItemChangeChannel } from './itemChangeChannel';
 import type { ItemChangeDoneWhen } from './itemChangeDoneWhen';
 import type { ItemChangeDueAt } from './itemChangeDueAt';
 import type { ItemChangeOwnerId } from './itemChangeOwnerId';
+import type { ItemChangeOwnerRole } from './itemChangeOwnerRole';
 import type { ItemChangeRecurrence } from './itemChangeRecurrence';
 import type { ItemChangeStatus } from './itemChangeStatus';
 import type { ItemChangeTitle } from './itemChangeTitle';
@@ -18,12 +21,15 @@ import type { ItemChangeTitle } from './itemChangeTitle';
  * Only the fields sent change. A new owner moves it to their My day and Tasks; a new due date moves it there too.
  */
 export interface ItemChange {
+  account_id?: ItemChangeAccountId;
   approver_id?: ItemChangeApproverId;
+  approver_role?: ItemChangeApproverRole;
   campaign_ref?: ItemChangeCampaignRef;
   channel?: ItemChangeChannel;
   done_when?: ItemChangeDoneWhen;
   due_at?: ItemChangeDueAt;
   owner_id?: ItemChangeOwnerId;
+  owner_role?: ItemChangeOwnerRole;
   recurrence?: ItemChangeRecurrence;
   status?: ItemChangeStatus;
   title?: ItemChangeTitle;
