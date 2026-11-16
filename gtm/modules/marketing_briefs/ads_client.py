@@ -1,7 +1,7 @@
 """The ad platform, as the CRM sees it (B15-4, B15-5, B16-2): make a DRAFT campaign, set a total budget, read a status back. This file holds the interface and an in-memory stand-in.
 
 NOTHING here reaches LinkedIn, Google or Reddit. M2's LinkedIn client (gtm/integrations/linkedin_ads.py on m2-tool-sync) is read only today and LinkedIn's Advertising API access is still to be approved; when a
-write client exists it implements ``AdsClient`` and is registered in ``CLIENTS`` for its platform. Until then every platform answers with the stand-in, so the whole flow can be tried with no outside call.
+write client exists it implements ``AdsClient`` and is registered in ``CLIENTS`` for its platform. Until then no platform has a client and each step fails in plain words; a test registers the stand-in on purpose.
 """
 from __future__ import annotations
 
@@ -28,7 +28,12 @@ class AdsClient(Protocol):
 
 
 class FakeAdsClient:
-    """Keeps campaigns in memory. A person making a draft live is not something it can do, as on the real platform, so a draft stays a draft unless a test sets ``statuses``."""
+    """Keeps campaigns in memory. A person making a draft live is not something it can do, as on the real platform, so a draft stays a draft unless a test sets ``statuses``.
+
+    ``stand_in`` says what it makes is NOT on any platform: Create as draft records a stand-in draft and never a campaign the platform has. Only a test sets it False to try the full flow.
+    """
+
+    stand_in = True
 
     def __init__(self) -> None:
         self.campaigns: dict[str, dict[str, Any]] = {}
@@ -61,5 +66,8 @@ CLIENTS: dict[str, AdsClient] = {}
 
 
 def client_for(platform: str) -> AdsClient:
-    """The write client for a platform; the stand-in while none is registered."""
-    return CLIENTS.get(platform) or FAKE
+    """The write client registered for a platform. With none registered there is no connection: the step fails in plain words, it never pretends (a stand-in only answers when it is registered on purpose)."""
+    client = CLIENTS.get(platform)
+    if client is None:
+        raise AdsError("There is no connection to this ad platform yet, so nothing was sent to it.")
+    return client

@@ -1,21 +1,37 @@
-"""The Weekly and Monthly Channel Review (G9 Learn): for marketing admins in the Marketing workspace. Looking writes nothing; notes and action items are saved by hand."""
+"""The Weekly and Monthly Channel Review (G9 Learn). Marketing admins see every channel owner and write notes and action items; a channel owner (the marketing team) opens the review their task links to,
+read-only and only their own channels. Looking writes nothing; notes and action items are saved by hand."""
 from __future__ import annotations
 
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from gtm.modules.marketing_plan.access import MarketingAdmin
+from gtm.modules.marketing_assets.service import require_marketing
+from gtm.modules.marketing_plan.access import MarketingAdmin, is_marketing_admin
 from gtm.modules.marketing_review import recurring, service, sessions
 from gtm.modules.marketing_review.schemas import ItemView, PastReview, Review
+from gtm.platform import workspace
+from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/marketing/review", tags=["marketing-review"])
 Tab = Literal["weekly", "monthly"]
+
+
+async def marketing_member(session: DbSession, actor: CurrentActor) -> Actor:
+    """Marketing admins, and the marketing team: a channel owner opens the review their task links to."""
+    require_marketing(actor)
+    if workspace.current(session) != workspace.MARKETING:
+        raise Forbidden("The channel review is in the Marketing workspace.")
+    return actor
+
+
+MarketingMember = Annotated[Actor, Depends(marketing_member)]
 Which = Literal["this", "last"]
 
 
@@ -43,9 +59,16 @@ async def start_reviews(session: DbSession, actor: MarketingAdmin) -> recurring.
 
 
 @router.get("/{tab}", response_model=Review)
-async def get_review(tab: Tab, session: DbSession, actor: MarketingAdmin, which: Which = Query("this", description="This week or month, or the last one.")) -> Review:
-    """Per channel owner: results against target with as-of, open audit findings, pieces posted, overdue tasks; the intelligence sections say "Not available yet" until they exist."""
-    return await service.build(session, tab, which)
+async def get_review(tab: Tab, session: DbSession, actor: MarketingMember, which: Which = Query("this", description="This week or month, or the last one.")) -> Review:
+    """Per channel owner: results against target with as-of, open audit findings, pieces posted, overdue tasks; the intelligence sections say "Not available yet" until they exist.
+    A channel owner who is not a marketing admin sees only their own channels, and the notes and the action items assigned to them, read-only (``can_edit`` is false)."""
+    review = await service.build(session, tab, which)
+    if is_marketing_admin(actor):
+        return review
+    review.owners = [o for o in review.owners if o.owner is not None and o.owner.id == actor.user_id]
+    review.items = [i for i in review.items if i.owner_user_id == actor.user_id]
+    review.notes, review.can_edit = "", False
+    return review
 
 
 @router.put("/{tab}/notes")

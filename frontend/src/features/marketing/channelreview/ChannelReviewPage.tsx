@@ -34,9 +34,11 @@ export default function ChannelReviewPage() {
           <CalendarCheck aria-hidden className="size-5 text-fg-muted" /> Channel review
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" disabled={start.isPending} onClick={() => start.mutate(undefined, { onSuccess: (r) => toast.success(startedText(r)) })}>
-            Start weekly reviews
-          </Button>
+          {data?.can_edit !== false ? (
+            <Button size="sm" variant="secondary" disabled={start.isPending} onClick={() => start.mutate(undefined, { onSuccess: (r) => toast.success(startedText(r)), onError: () => toast.error("The reviews were not started. Try again.") })}>
+              Start weekly reviews
+            </Button>
+          ) : null}
           <Segmented
             aria-label="Review"
             value={tab}
@@ -73,8 +75,14 @@ export default function ChannelReviewPage() {
           ) : (
             <p className="text-sm text-fg-muted">No channels are set up yet.</p>
           )}
-          <ReviewNotes review={data} tab={tab} which={which} />
-          <PastChannelReviews />
+          {data.can_edit ? (
+            <>
+              <ReviewNotes review={data} tab={tab} which={which} />
+              <PastChannelReviews />
+            </>
+          ) : (
+            <p className="text-sm text-fg-muted">This is your own channels, read-only. The notes and the other owners are for the marketing admins.</p>
+          )}
         </>
       ) : null}
     </section>

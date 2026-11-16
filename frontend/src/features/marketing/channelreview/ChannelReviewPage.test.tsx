@@ -7,7 +7,7 @@ import ChannelReviewPage from "./ChannelReviewPage";
 import type { Review } from "./api";
 
 const review: Review = {
-  period: "weekly", window_start: "2026-11-16", window_end: "2026-11-22", label: "16 Nov to 22 Nov 2026", session_id: null, notes: "", items: [],
+  period: "weekly", window_start: "2026-11-16", window_end: "2026-11-22", label: "16 Nov to 22 Nov 2026", session_id: null, notes: "", items: [], can_edit: true,
   owners: [
     {
       owner: { id: "u1", name: "Harika" },
@@ -50,6 +50,24 @@ describe("ChannelReviewPage", () => {
     expect(within(blog).getByRole("link", { name: /Shipped post/ })).toHaveAttribute("href", "https://x.example/p");
     expect(within(blog).getAllByText("Not available yet")).toHaveLength(2);
     expect(screen.getByRole("region", { name: "Review notes" })).toBeInTheDocument();
+  });
+
+  it("shows a channel owner their own channels read-only: no Start button, no notes box", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/past") ? [] : { ...review, can_edit: false, owners: [review.owners[0]] }), { status: 200, headers: { "content-type": "application/json" } })));
+    show();
+    await screen.findByRole("article", { name: "Blog articles" });
+    expect(screen.queryByRole("button", { name: "Start weekly reviews" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Review notes" })).not.toBeInTheDocument();
+    expect(screen.getByText(/your own channels, read-only/)).toBeInTheDocument();
+  });
+
+  it("does not make a link of a posted address that is not http(s)", async () => {
+    const bad = { ...review, owners: [{ ...review.owners[0], channels: [{ ...review.owners[0].channels[0], posted: [{ id: "p2", title: "Odd post", kind: "post", posted_at: "2026-11-17T10:00:00", url: "javascript:alert(1)" }] }] }] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/past") ? [] : bad), { status: 200, headers: { "content-type": "application/json" } })));
+    show();
+    const blog = await screen.findByRole("article", { name: "Blog articles" });
+    expect(within(blog).queryByRole("link", { name: /Odd post/ })).not.toBeInTheDocument();
+    expect(within(blog).getByText(/Odd post/)).toBeInTheDocument();
   });
 
   it("starts the repeating review tasks only when the button is pressed", async () => {

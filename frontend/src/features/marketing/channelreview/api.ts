@@ -22,7 +22,7 @@ export interface OwnerReview { owner: Person | null; channels: ChannelReview[] }
 export interface ItemView { id: string; channel: string | null; owner_user_id: string | null; owner_name: string | null; text: string; due_on: string | null; has_task: boolean }
 export interface Review {
   period: Tab; window_start: string; window_end: string; label: string; owners: OwnerReview[];
-  session_id: string | null; notes: string; items: ItemView[];
+  session_id: string | null; notes: string; items: ItemView[]; can_edit: boolean;
 }
 export interface PastReview { session_id: string; period: Tab; period_start: string; items: number; has_notes: boolean }
 

@@ -43,7 +43,7 @@ function show() {
 describe("draft refusal reasons", () => {
   it("lists every reason in plain words", () => {
     const reasons = draftBlockers(campaign({ ad_platform: null, ad_account_id: null, budget_cap: null, ad_copy: 0, ad_copy_approved: 0 }), undefined);
-    expect(reasons).toEqual(["Pick the ad platform for this campaign.", "Add the ad account it runs in.", "Set a budget cap.", "Link at least one Ad copy piece."]);
+    expect(reasons).toEqual(["Pick the ad platform for this campaign.", "Add the ad account it runs in.", "Set a budget cap above zero.", "Link at least one Ad copy piece."]);
   });
   it("counts the pieces still waiting", () => {
     const pieces = { items: [piece("1", "approved"), piece("2", "in_review")], all_approved: false };
@@ -51,6 +51,9 @@ describe("draft refusal reasons", () => {
   });
   it("is empty when everything is in place", () => {
     expect(draftBlockers(campaign(), { items: [piece("1", "approved"), piece("2", "posted")], all_approved: true })).toEqual([]);
+    const bare = draftBlockers(campaign({ program: null, audience_source: null, audience_rule: null, audience_size: null, budget_cap: "0" }), { items: [piece("1", "approved")], all_approved: true });
+    expect(bare).toEqual(["Give the campaign its program.", "Say who the audience is: its source, its rule or its size.", "Set a budget cap above zero."]);  // the server refuses with the same reasons
+    expect(draftBlockers(campaign({ ad_status: "stand_in" }), { items: [piece("1", "approved")], all_approved: true })).toEqual(["A draft already exists on the platform; a person makes it live there."]);
   });
 });
 
@@ -90,6 +93,12 @@ describe("Campaign detail", () => {
   it("lets a different person confirm, and tells the requester to wait", () => {
     show();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+  });
+
+  it("disables Confirm, with the reason, while writing budgets is switched off", () => {
+    api.switches.mockReturnValue({ create_draft: true, budget_write: false });
+    show();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 
   it("does not offer Confirm to the person who asked", () => {

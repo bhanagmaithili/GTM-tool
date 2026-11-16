@@ -125,6 +125,7 @@ async def approve(session: AsyncSession, actor: Actor, move_id: uuid.UUID) -> Ma
         raise Unprocessable("The first campaign has already spent more than its cap would be after this move.")
     source.budget_cap -= row.amount
     target.budget_cap += row.amount
+    row.from_cap_after, row.to_cap_after = source.budget_cap, target.budget_cap
     row.status, row.decided_by_id, row.decided_at = "approved", actor.user_id, datetime.now(UTC)
     await session.commit()
     return await _view(session, row)

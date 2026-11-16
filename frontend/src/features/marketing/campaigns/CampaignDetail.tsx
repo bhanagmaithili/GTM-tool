@@ -23,7 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="flex flex-col gap-0.5 text-sm">
       <dt className="text-fg-muted">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
 }
@@ -70,7 +70,7 @@ function Body({ campaign }: { campaign: Campaign }) {
         <span className="text-sm text-fg-muted">On the platform</span>
         {shown ? <Tag color={shown.color}>{shown.label}</Tag> : <span className="text-sm">Not read yet</span>}
         {campaign.ad_status_at ? <span className="text-xs text-fg-muted">as of {formatDate(campaign.ad_status_at)}</span> : null}
-        <Button size="sm" className="ml-auto" loading={refresh.isPending} onClick={() => void doRefresh()} disabled={!campaign.ad_platform}>
+        <Button size="sm" className="ml-auto" loading={refresh.isPending} onClick={() => void doRefresh()} disabled={!campaign.ad_platform || !campaign.ad_account_id || !campaign.ad_external_id}>
           <RefreshCw /> Refresh status
         </Button>
       </section>
@@ -120,7 +120,7 @@ function Body({ campaign }: { campaign: Campaign }) {
           <h3 className="text-sm font-medium">Budget changes waiting for a person</h3>
           <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-border bg-surface text-sm">
             {waiting.map((action) => (
-              <Waiting key={action.id} action={action} currency={campaign.currency} />
+              <Waiting key={action.id} action={action} currency={campaign.currency} budgetWrite={Boolean(switches.data?.budget_write)} />
             ))}
           </ul>
         </section>
@@ -129,7 +129,7 @@ function Body({ campaign }: { campaign: Campaign }) {
   );
 }
 
-function Waiting({ action, currency }: { action: AdAction; currency: string }) {
+function Waiting({ action, currency, budgetWrite }: { action: AdAction; currency: string; budgetWrite: boolean }) {
   const { data: me } = useMe();
   const confirm = useConfirmAdAction();
   const cancel = useCancelAdAction();
@@ -149,7 +149,7 @@ function Waiting({ action, currency }: { action: AdAction; currency: string }) {
       </span>
       <span className="ml-auto flex items-center gap-2">
         {may ? (
-          <Button size="sm" variant="primary" loading={confirm.isPending} onClick={() => void run(confirm, "Written to the platform")}>
+          <Button size="sm" variant="primary" loading={confirm.isPending} disabled={!budgetWrite} title={budgetWrite ? undefined : "Writing budgets to the platform is switched off."} onClick={() => void run(confirm, "Written to the platform")}>
             Confirm
           </Button>
         ) : (

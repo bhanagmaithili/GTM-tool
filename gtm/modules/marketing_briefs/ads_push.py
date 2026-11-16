@@ -1,7 +1,7 @@
 """Toward an ad platform (B15-4, B15-5): make an approved campaign as a DRAFT, write an approved budget cap only after a person confirms, read the status back.
 
-Both writes are OFF until an admin turns them on (the switches live in the Marketing settings map), every step is logged in ``marketing_ad_actions``, and the client behind them is the stand-in in
-``ads_client`` until a real one is registered. A person always makes a campaign live on the platform: this never does. Marketing roles and admins only.
+Both writes are OFF until an admin turns them on (the switches live in the Marketing settings map), every step is logged in ``marketing_ad_actions``, and with no client registered a step fails in plain words (the stand-in in
+``ads_client`` answers only when registered on purpose, and what it makes is recorded as a stand-in draft, never as a campaign the platform has). A person always makes a campaign live on the platform: this never does. Marketing roles and admins only.
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 KEY = "paid_media_ads"
+STAND_IN = "stand_in"
+STAND_IN_NOTE = "Stand-in only: nothing was created on the ad platform."
 
 
 async def switches(session: AsyncSession) -> MarketingAdSwitches:
@@ -72,37 +74,70 @@ def _on_platform(campaign: CampaignRecord) -> None:
         raise Unprocessable("Give the campaign its ad platform and ad account first.")
 
 
+def draft_reasons(campaign: CampaignRecord, pieces: list) -> list[str]:
+    """Why Create as draft would be refused, in plain words: the one list the server enforces (the screen shows the same reasons). Empty when nothing stands in the way."""
+    reasons: list[str] = []
+    if not campaign.ad_platform:
+        reasons.append("Pick the ad platform.")
+    if not campaign.ad_account_id:
+        reasons.append("Add the ad account.")
+    if not (campaign.program or "").strip():
+        reasons.append("Give the campaign its program.")
+    if not ((campaign.audience_source or "").strip() or (campaign.audience_rule or "").strip() or campaign.audience_size):
+        reasons.append("Say who the audience is: its source, its rule or its size.")
+    if campaign.budget_cap is None or campaign.budget_cap <= 0:
+        reasons.append("Give the campaign a budget cap above zero: the platform needs a total budget.")
+    if not pieces:
+        reasons.append("Link Ad copy and get all of it approved.")
+    else:
+        waiting = [p for p in pieces if p.status not in campaign_pieces.APPROVED]
+        if waiting:
+            reasons.append(f"{len(waiting)} of its Ad copy pieces are not approved yet.")
+    if campaign.ad_external_id or campaign.ad_status == STAND_IN:
+        reasons.append("A draft already exists for this campaign; a person makes it live on the platform.")
+    return reasons
+
+
 async def create_draft(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID) -> MarketingAdAction:
-    """Makes the campaign on the platform as a DRAFT. Needs: the step switched on, a platform and account, a budget cap, and every linked Ad copy piece approved."""
+    """Makes the campaign on the platform as a DRAFT. Needs: the step switched on and every reason in ``draft_reasons`` cleared. A stand-in client records a stand-in draft: it is never a campaign the platform has."""
     require_marketing(actor)
     if not (await switches(session)).create_draft:
         raise Conflict("Creating campaigns on the ad platform is switched off.")
-    campaign = await campaign_service.get(session, campaign_id)
-    _on_platform(campaign)
-    if campaign.ad_external_id:
-        raise Conflict("This campaign already exists on the platform.")
-    if campaign.budget_cap is None:
-        raise Unprocessable("Give the campaign a budget cap first: the platform needs a total budget.")
+    campaign = await session.get(CampaignRecord, campaign_id, with_for_update=True)  # one press at a time: a double press cannot make two drafts
+    if campaign is None:
+        raise NotFound("No such campaign.")
     pieces = await campaign_pieces.pieces_of(session, campaign.id)
-    waiting = [p for p in pieces if p.status not in campaign_pieces.APPROVED]
-    if not pieces or waiting:
-        raise Unprocessable("Link Ad copy and get all of it approved first." if not pieces else f"{len(waiting)} of its Ad copy pieces are not approved yet.")
+    reasons = draft_reasons(campaign, pieces)
+    if campaign.ad_external_id or campaign.ad_status == STAND_IN:
+        raise Conflict(reasons[-1])
+    if reasons:
+        raise Unprocessable(" ".join(reasons))
     ads = [{"title": p.title, "body": p.body, "link": p.link} for p in pieces]
     row = Action(id=uuid.uuid4(), kind="create_draft", campaign_id=campaign.id, state="requested", requested_by_id=actor.user_id, payload={"name": campaign.name, "total_budget": str(campaign.budget_cap), "currency": campaign.currency, "ads": len(ads)})
     session.add(row)
     try:
-        made = await client_for(campaign.ad_platform).create_draft_campaign(campaign.ad_account_id, campaign.name, campaign.budget_cap, campaign.currency, ads)
+        client = client_for(campaign.ad_platform)
+        made = await client.create_draft_campaign(campaign.ad_account_id, campaign.name, campaign.budget_cap, campaign.currency, ads)
     except AdsError as error:
         row.state, row.note = "failed", str(error)
     else:
         row.state, row.result = "done", {k: str(v) for k, v in made.items()}
-        campaign.ad_external_id, campaign.ad_status, campaign.ad_status_at = str(made["id"]), str(made.get("status") or "draft"), datetime.now(UTC)
+        if getattr(client, "stand_in", False):
+            row.note, row.payload = STAND_IN_NOTE, {**row.payload, "stand_in": True}
+            campaign.ad_status, campaign.ad_status_at = STAND_IN, datetime.now(UTC)  # no external id: nothing exists on the platform
+        else:
+            campaign.ad_external_id, campaign.ad_status, campaign.ad_status_at = str(made["id"]), str(made.get("status") or "draft"), datetime.now(UTC)
     await session.commit()
     return (await _view(session, [row]))[0]
 
 
+def _approved_cap(move: BudgetMoveRecord, campaign_id: uuid.UUID) -> Decimal | None:
+    """The cap this campaign got when the move was approved: the amount a person approved, kept on the move (never the campaign's live cap, which anyone in Marketing can change)."""
+    return move.from_cap_after if campaign_id == move.from_campaign_id else move.to_cap_after
+
+
 async def request_budget_cap(session: AsyncSession, actor: Actor, move_id: uuid.UUID) -> MarketingAdActionList:
-    """Asks to write an APPROVED budget move's new caps to the platform. Nothing is written until a person confirms each one."""
+    """Asks to write an APPROVED budget move's new caps to the platform. The amount asked is the one approved. Nothing is written until a person confirms each one."""
     require_marketing(actor)
     if not (await switches(session)).budget_write:
         raise Conflict("Writing budgets to the ad platform is switched off.")
@@ -114,11 +149,16 @@ async def request_budget_cap(session: AsyncSession, actor: Actor, move_id: uuid.
     made: list[Action] = []
     for campaign_id in (move.from_campaign_id, move.to_campaign_id):
         campaign = await campaign_service.get(session, campaign_id)
-        if not (campaign.ad_external_id and campaign.ad_platform and campaign.ad_account_id and campaign.budget_cap is not None):
+        if not (campaign.ad_external_id and campaign.ad_platform and campaign.ad_account_id):
             continue  # not on a platform: its CRM cap changed when the move was approved, and there is nothing to write
+        approved = _approved_cap(move, campaign.id)
+        if approved is None:
+            raise Unprocessable("This move was approved before its amounts were kept; ask an admin to approve a new move.")
+        if campaign.budget_cap != approved:
+            raise Conflict(f"{campaign.name}: its cap was changed after the move was approved. Put it back to {approved} or approve a new move.")
         if await session.scalar(select(Action.id).where(Action.kind == "budget_cap", Action.budget_move_id == move.id, Action.campaign_id == campaign.id, Action.state.in_(("requested", "done")))):
             continue
-        row = Action(id=uuid.uuid4(), kind="budget_cap", campaign_id=campaign.id, budget_move_id=move.id, new_cap=campaign.budget_cap, state="requested", requested_by_id=actor.user_id, payload={"currency": campaign.currency})
+        row = Action(id=uuid.uuid4(), kind="budget_cap", campaign_id=campaign.id, budget_move_id=move.id, new_cap=approved, state="requested", requested_by_id=actor.user_id, payload={"currency": campaign.currency})
         session.add(row)
         made.append(row)
     if not made:
@@ -128,7 +168,7 @@ async def request_budget_cap(session: AsyncSession, actor: Actor, move_id: uuid.
 
 
 async def _open_action(session: AsyncSession, action_id: uuid.UUID) -> Action:
-    row = await session.get(Action, action_id)
+    row = await session.get(Action, action_id, with_for_update=True)  # one answer at a time: two confirms cannot both write
     if row is None:
         raise NotFound("No such step.")
     if row.state != "requested":
@@ -147,9 +187,19 @@ async def confirm(session: AsyncSession, actor: Actor, action_id: uuid.UUID) -> 
     if row.requested_by_id == actor.user_id and not actor.is_admin:
         raise Forbidden("Someone else confirms a budget write you asked for.")
     campaign = await campaign_service.get(session, row.campaign_id)
+    move = await session.get(BudgetMoveRecord, row.budget_move_id) if row.budget_move_id else None
+    if move is None or move.status != "approved":
+        raise Conflict("The budget move is no longer approved, so nothing is written.")
+    approved = _approved_cap(move, campaign.id)
+    if approved is None or row.new_cap != approved:
+        raise Conflict("The approved amount does not match this step, so nothing is written.")
+    if not (campaign.ad_external_id and campaign.ad_platform and campaign.ad_account_id):
+        raise Conflict("The campaign is no longer on an ad platform, so nothing is written.")
+    if campaign.budget_cap != approved or campaign.currency != (row.payload or {}).get("currency", campaign.currency):
+        raise Conflict("The campaign's cap or currency was changed after the move was approved, so nothing is written.")
     row.confirmed_by_id, row.confirmed_at = actor.user_id, datetime.now(UTC)
     try:
-        answer = await client_for(campaign.ad_platform or "").set_total_budget(campaign.ad_account_id or "", campaign.ad_external_id or "", Decimal(row.new_cap or 0), campaign.currency)
+        answer = await client_for(campaign.ad_platform).set_total_budget(campaign.ad_account_id, campaign.ad_external_id, Decimal(approved), campaign.currency)
     except AdsError as error:
         row.state, row.note = "failed", str(error)
     else:

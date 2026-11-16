@@ -80,6 +80,7 @@ class Review(BaseModel):
     session_id: uuid.UUID | None = Field(default=None, description="Empty until the first note or action item is saved: viewing writes nothing.")
     notes: str = ""
     items: list[ItemView]
+    can_edit: bool = Field(default=True, description="False for a channel owner who is not a marketing admin: their own channels only, read-only, no notes box.")
 
 
 class ItemView(BaseModel):

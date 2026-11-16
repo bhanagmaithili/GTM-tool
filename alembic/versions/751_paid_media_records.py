@@ -22,6 +22,9 @@ def upgrade() -> None:
         ("ad_account_id", sa.String(60)), ("ad_external_id", sa.String(80)), ("ad_status", sa.String(16)), ("ad_status_at", sa.DateTime(timezone=True)),
     ):
         op.add_column("marketing_campaigns", sa.Column(name, kind, nullable=True))
+    # The caps an approved budget move set, kept so an ad platform is only written the approved amount, never a cap someone changed afterwards.
+    op.add_column("marketing_budget_moves", sa.Column("from_cap_after", sa.Numeric(14, 2), nullable=True))
+    op.add_column("marketing_budget_moves", sa.Column("to_cap_after", sa.Numeric(14, 2), nullable=True))
     op.create_table(
         "marketing_campaign_pieces",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
@@ -54,5 +57,7 @@ def downgrade() -> None:
     op.drop_index("ix_marketing_ad_actions_campaign", table_name="marketing_ad_actions")
     op.drop_table("marketing_ad_actions")
     op.drop_table("marketing_campaign_pieces")
+    op.drop_column("marketing_budget_moves", "to_cap_after")
+    op.drop_column("marketing_budget_moves", "from_cap_after")
     for name in ("ad_status_at", "ad_status", "ad_external_id", "ad_account_id", "ad_platform", "audience_size", "audience_rule", "audience_source", "program"):
         op.drop_column("marketing_campaigns", name)

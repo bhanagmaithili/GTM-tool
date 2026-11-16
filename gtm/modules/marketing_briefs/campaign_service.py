@@ -94,6 +94,12 @@ async def update(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID, bo
     require_marketing(actor)
     row = await get(session, campaign_id)
     sent = body.model_fields_set
+    if row.ad_external_id or row.ad_status == "stand_in":
+        # Once a draft exists the platform, its account and the currency are fixed: a budget would be written to the wrong account or in the wrong currency.
+        paid_now = _paid(body)
+        locked = {"ad_platform": row.ad_platform, "ad_account_id": row.ad_account_id}
+        if any(name in sent and paid_now.get(name) != value for name, value in locked.items()) or ("currency" in sent and body.currency and body.currency.upper() != row.currency):
+            raise Conflict("This campaign already has a draft on its ad platform, so its platform, account and currency can no longer change.")
     if "name" in sent and body.name is not None:
         row.name = _tidy(body.name) or row.name
     if "goal" in sent:

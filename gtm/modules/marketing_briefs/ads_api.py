@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter
 
+from gtm.modules.marketing_assets.service import require_marketing
 from gtm.modules.marketing_briefs import ads_push, campaign_pieces
 from gtm.modules.marketing_briefs.ads_schemas import (
     MarketingAdAction, MarketingAdActionList, MarketingAdStatus, MarketingAdSwitches, MarketingAdSwitchesChange, MarketingCampaignPieceLink, MarketingCampaignPieceList,
@@ -17,7 +18,8 @@ router = APIRouter(prefix="/marketing", tags=["marketing-ads"])
 
 @router.get("/ad-switches", response_model=MarketingAdSwitches)
 async def get_marketing_ad_switches(session: DbSession, actor: CurrentActor) -> MarketingAdSwitches:
-    """Whether the two ad platform steps are on. Both are off until Rakesh says."""
+    """Whether the two ad platform steps are on. Both are off until Rakesh says. For the marketing team and admins, like every other ad step."""
+    require_marketing(actor)
     return await ads_push.switches(session)
 
 

@@ -13,7 +13,7 @@ export function ChannelCard({ channel }: { channel: ChannelReview }) {
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold text-fg">{channel.name}</h3>
         <span className="text-xs text-fg-muted">
-          {channel.motion} · {channel.state.replace("_", " ")}
+          {channel.motion} · {channel.state.replaceAll("_", " ")}
           {channel.overdue_tasks ? ` · ${channel.overdue_tasks} overdue` : ""}
         </span>
       </header>
@@ -36,7 +36,7 @@ export function ChannelCard({ channel }: { channel: ChannelReview }) {
           <ul className="list-disc pl-5">
             {channel.posted.map((p) => (
               <li key={p.id}>
-                {p.url ? (
+                {p.url && /^https?:\/\//i.test(p.url) ? (
                   <a className="inline-flex items-center gap-1 text-accent underline" href={p.url} target="_blank" rel="noreferrer">
                     {p.title} <ExternalLink aria-hidden className="size-3" />
                   </a>

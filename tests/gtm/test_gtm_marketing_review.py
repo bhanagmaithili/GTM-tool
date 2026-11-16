@@ -99,11 +99,26 @@ async def test_notes_are_kept_per_period_and_an_item_with_an_owner_is_a_task_and
     assert past[0]["items"] == 2 and past[0]["has_notes"] is True
 
 
-async def test_the_page_is_for_marketing_admins_in_the_marketing_workspace(api, db_session):
-    _, _, _, owner_headers, *_ = await _world(db_session)
+async def test_an_admin_sees_every_owner_and_a_channel_owner_opens_only_their_own_review_read_only(api, db_session):
+    _, headers, owner, owner_headers, *_ = await _world(db_session)
     await db_session.commit()
-    assert (await api.get(f"{URL}/weekly", headers=owner_headers)).status_code == 403  # marketing, not a marketing admin
-    assert (await api.get(f"{URL}/monthly", headers=owner_headers)).status_code == 403
+    await api.post(f"{URL}/weekly/items", json={"text": "Fix the sitemap", "channel": "Blog articles", "owner_user_id": str(owner)}, headers=headers)
+    await api.post(f"{URL}/weekly/items", json={"text": "Decide on the podcast"}, headers=headers)
+    await api.put(f"{URL}/weekly/notes", json={"notes": "Private to admins."}, headers=headers)
+    mine = await api.get(f"{URL}/weekly", headers=owner_headers)  # the page their task links to
+    assert mine.status_code == 200
+    body = mine.json()
+    assert body["can_edit"] is False and body["notes"] == ""
+    assert [o["owner"]["name"] for o in body["owners"]] == ["Harika"]  # the "No owner yet" group and other owners are not theirs
+    assert [i["text"] for i in body["items"]] == ["Fix the sitemap"]
+    everyone = (await api.get(f"{URL}/weekly", headers=headers)).json()
+    assert everyone["can_edit"] is True and len(everyone["owners"]) == 2
+    # writing stays for marketing admins
+    assert (await api.put(f"{URL}/weekly/notes", json={"notes": "x"}, headers=owner_headers)).status_code == 403
+    assert (await api.post(f"{URL}/weekly/items", json={"text": "x"}, headers=owner_headers)).status_code == 403
+    assert (await api.post(f"{URL}/start", headers=owner_headers)).status_code == 403
+    _, ae_headers = await _person(db_session, "ae", name="An AE")
+    assert (await api.get(f"{URL}/weekly", headers=ae_headers)).status_code == 403  # not on the marketing team
 
 
 async def test_backlog_counts_and_suggestions_come_from_the_backlog_table_when_it_is_there(api, db_session):
@@ -135,3 +150,34 @@ async def test_the_recurring_reviews_start_only_when_pressed_once_per_owner_and_
     assert [(r.recurrence, r.assigned_to_id, r.link) for r in rows] == [("monthly", owner, "/marketing/review/monthly"), ("weekly", owner, "/marketing/review/weekly")]
     assert all(int(r.dow) == 5 for r in rows)  # both fall on a Friday
     assert (await api.post(f"{URL}/start", headers=owner_headers)).status_code == 403  # an admin presses it, not a channel owner
+
+
+async def test_pressing_start_again_after_a_review_was_completed_never_doubles_it(api, db_session):
+    from gtm.modules.tasks import flow
+
+    _, headers, owner, *_ = await _world(db_session)
+    await db_session.commit()
+    await api.post(f"{URL}/start", headers=headers)
+    weekly = await db_session.scalar(text("select id from tasks where source = 'marketing_review_recurring' and recurrence = 'weekly'"))
+    await db_session.execute(text("update tasks set status = 'completed', completed_at = now() where id = :id"), {"id": weekly})
+    assert await flow.spawn_next(db_session, weekly) is not None  # the usual repeat makes the next one
+    await db_session.commit()
+    again = (await api.post(f"{URL}/start", headers=headers)).json()
+    assert again["made"] == 0 and again["already_running"] == 2  # the repeat still carries the key: nothing doubles
+    open_weekly = await db_session.scalar(text("select count(*) from tasks where source = 'marketing_review_recurring' and recurrence = 'weekly' and status = 'open'"))
+    assert open_weekly == 1
+    kept = (await db_session.execute(text("select system_key, action_payload->>'link' as link from tasks where recurrence = 'weekly' and status = 'open'"))).one()
+    assert kept.system_key.endswith(str(owner)) and kept.link == "/marketing/review/weekly"
+
+
+async def test_an_inactive_owner_and_an_owner_with_only_blocked_channels_get_no_review_tasks(api, db_session):
+    _, headers, owner, _, _, owned = await _world(db_session)
+    owned.state = "blocked"
+    await db_session.commit()
+    assert (await api.post(f"{URL}/start", headers=headers)).json()["made"] == 0  # every channel they own is blocked
+    owned.state = "on_track"
+    await db_session.execute(text("update users set is_active = false where id = :id"), {"id": owner})
+    await db_session.commit()
+    assert (await api.post(f"{URL}/start", headers=headers)).json()["made"] == 0  # no longer active
+    gone = await api.post(f"{URL}/weekly/items", json={"text": "For someone who left", "owner_user_id": str(owner)}, headers=headers)
+    assert gone.status_code == 404

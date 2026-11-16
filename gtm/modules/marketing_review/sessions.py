@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import tell
@@ -29,9 +30,10 @@ async def _get_or_make(session: AsyncSession, actor: Actor, period: str, start: 
     made = await find(session, period, start)
     if made is None:
         now = utc_now_naive()
-        made = ReviewSessionRecord(id=uuid.uuid4(), period=period, period_start=start, notes="", created_by_id=actor.user_id, updated_by_id=actor.user_id, created_at=now, updated_at=now)
-        session.add(made)
-        await session.flush()
+        # Two first saves for a period at once: the second finds the first's row instead of failing on the unique (period, period_start).
+        await session.execute(pg_insert(ReviewSessionRecord).values(id=uuid.uuid4(), period=period, period_start=start, notes="", created_by_id=actor.user_id, updated_by_id=actor.user_id, created_at=now, updated_at=now)
+                              .on_conflict_do_nothing(index_elements=["period", "period_start"]))
+        made = await find(session, period, start)
     return made
 
 
@@ -59,7 +61,7 @@ async def _task(session: AsyncSession, actor: Actor, item: ReviewItemRecord, mad
         row = (await session.execute(select(MotionRecord).join(ChannelRecord, ChannelRecord.motion_id == MotionRecord.id).where(func.lower(ChannelRecord.name) == item.channel.lower()).limit(1))).scalar_one_or_none()
         program = (row.program_value or row.key) if row else None
     item.task_id = uuid.uuid4()
-    due = datetime.combine(item.due_on, datetime.min.time()) if item.due_on else now + timedelta(days=7)
+    due = datetime.combine(item.due_on, time(12, 0)) if item.due_on else now + timedelta(days=7)
     await session.execute(tasks.insert().values(
         id=item.task_id, entity_type="marketing", entity_id=item.task_id, task_type="manual", title=item.text[:500], description=f"From the {made.period} channel review of {made.period_start:%d %b %Y}.", status="open", priority="medium",
         source=SOURCE, system_key=f"{SOURCE}:{item.id}", due_at=due, assigned_to_id=item.owner_user_id, created_by_id=actor.user_id, program=program, channel=item.channel,
@@ -74,9 +76,9 @@ async def add_item(session: AsyncSession, actor: Actor, period: str, start: date
         raise Unprocessable("Write the action item.")
     made = await _get_or_make(session, actor, period, start)
     now = utc_now_naive()
-    name = await session.scalar(select(UserRecord.name).where(UserRecord.id == owner_user_id)) if owner_user_id else None
+    name = await session.scalar(select(UserRecord.name).where(UserRecord.id == owner_user_id, UserRecord.is_active.is_(True))) if owner_user_id else None
     if owner_user_id and name is None:
-        raise NotFound("That person isn't there.")
+        raise NotFound("That person isn't there, or isn't active.")
     item = ReviewItemRecord(id=uuid.uuid4(), session_id=made.id, channel=channel, owner_user_id=owner_user_id, owner_name=name, text=text.strip()[:LONGEST_ITEM], due_on=due_on, created_by_id=actor.user_id, created_at=now)
     session.add(item)
     await session.flush()
