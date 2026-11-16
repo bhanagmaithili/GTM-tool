@@ -1,7 +1,7 @@
 """A content piece keeps what the pipeline's Checker said about its draft, and What's new tells Marketing.
 
-Revision ID: 736
-Revises: 735
+Revision ID: 742
+Revises: 741
 Create Date: 2026-11-17
 
 Adds check_verdict, check_issues, check_at and check_raw to content_pieces (all nullable, nothing backfilled) and one What's new row. The number is a placeholder until Build renumbers it onto its train.
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "736"
-down_revision = "735"
+revision = "742"
+down_revision = "741"
 branch_labels = None
 depends_on = None
 
