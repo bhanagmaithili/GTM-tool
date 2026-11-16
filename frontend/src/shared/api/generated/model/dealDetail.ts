@@ -12,6 +12,8 @@ import type { DealDetailCloseReasonDetail } from './dealDetailCloseReasonDetail'
 import type { DealDetailDescription } from './dealDetailDescription';
 import type { DealDetailEngagement } from './dealDetailEngagement';
 import type { DealDetailExternalSource } from './dealDetailExternalSource';
+import type { DealDetailFirstTouchAsset } from './dealDetailFirstTouchAsset';
+import type { DealDetailFirstTouchAssetTitle } from './dealDetailFirstTouchAssetTitle';
 import type { DealDetailFirstYearAcv } from './dealDetailFirstYearAcv';
 import type { DealDetailForecastCategory } from './dealDetailForecastCategory';
 import type { DealDetailFounderRole } from './dealDetailFounderRole';
@@ -65,6 +67,10 @@ export interface DealDetail {
   /** How the deal is being worked by us and answered by them. */
   engagement: DealDetailEngagement;
   external_source: DealDetailExternalSource;
+  /** The asset key of the first marketing touch (deals.marketing_attribution.asset), read-only. Null when the deal has none. */
+  first_touch_asset?: DealDetailFirstTouchAsset;
+  /** That asset's title when it is in the asset register. */
+  first_touch_asset_title?: DealDetailFirstTouchAssetTitle;
   /** What counts toward the AE's quota when it isn't the deal value; none means the value. */
   first_year_acv: DealDetailFirstYearAcv;
   forecast_category: DealDetailForecastCategory;

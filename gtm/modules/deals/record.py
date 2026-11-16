@@ -12,6 +12,7 @@ from gtm.modules.deals import meddpicc, owners, stage_notes
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
 from gtm.platform import account_check
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
+from gtm.modules.marketing.tables import assets
 from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, StageNoteView, Stakeholder, StageVisit
 from gtm.modules.deals.stages import PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
@@ -122,8 +123,19 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
         external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
         meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
-        journey=await _journey(session, card, settings), **await _owner_sync(session, d), partner=await _partner_name(session, d),
+        journey=await _journey(session, card, settings), **await _owner_sync(session, d), partner=await _partner_name(session, d), **await _first_touch_asset(session, d),
     )  # fmt: skip
+
+
+async def _first_touch_asset(session: AsyncSession, deal: DealRecord) -> dict[str, str | None]:
+    """The asset the deal's first marketing touch came through, by id or by key; its title when the register has it."""
+    data = deal.marketing_attribution if isinstance(deal.marketing_attribution, dict) else {}
+    key, asset_id = str(data.get("asset") or "").strip(), str(data.get("asset_id") or "").strip()
+    if not key and not asset_id:
+        return {"first_touch_asset": None, "first_touch_asset_title": None}
+    rows = (await session.execute(select(assets.c.id, assets.c.asset_key, assets.c.title))).all()
+    found = next((r for r in rows if str(r.id) == asset_id), None) or next((r for r in rows if key and r.asset_key.lower() == key.lower()), None)
+    return {"first_touch_asset": key or (found.asset_key if found else None), "first_touch_asset_title": found.title if found else None}
 
 
 async def _partner_name(session: AsyncSession, deal: DealRecord) -> str | None:

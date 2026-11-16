@@ -226,3 +226,5 @@ class DealDetail(DealCard):
     owner_follows_account: bool = Field(False, description="It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5).")
     other_live_deals: int = Field(0, description="The account's other live deals, which take it as well.")
     partner: str | None = Field(None, description="The partner that sourced, influenced or co-sold it (spec 46.4). Sales sees only this name.")
+    first_touch_asset: str | None = Field(None, description="The asset key of the first marketing touch (deals.marketing_attribution.asset), read-only. Null when the deal has none.")
+    first_touch_asset_title: str | None = Field(None, description="That asset's title when it is in the asset register.")
