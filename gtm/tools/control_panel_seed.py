@@ -10,13 +10,14 @@ import asyncio
 import json
 
 import gtm.app  # noqa: F401  so every table is known
-from gtm.modules.marketing_plan import seed
+from gtm.modules.marketing_plan import seed, seed_sources
 from gtm.platform.db import get_engine, get_session_factory
 
 
 async def main(apply: bool) -> None:
     async with get_session_factory()() as session:
         print(json.dumps(await seed.apply(session, dry_run=not apply), indent=1))
+        print(json.dumps(await seed_sources.apply(session, dry_run=not apply), indent=1))
     await get_engine().dispose()
 
 

@@ -1,0 +1,78 @@
+"""Lead sources (CP1c): add, change, map to the lead fields, remove. Every write leaves a trail row and a Review log line."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing_plan import trail
+from gtm.modules.marketing_plan.models import MotionRecord, SourceRecord
+from gtm.modules.marketing_plan.vocabulary import KEY_FIELDS, REACHES
+from gtm.platform.errors import NotFound, Unprocessable
+
+LOWER = frozenset({"utm_source", "utm_medium", "utm_campaign"})
+
+
+def parse_key(key: str | None) -> tuple[str, str] | None:
+    """'utm_source=linkedin' is (utm_source, linkedin). Blank is no mapping. UTM source, medium and campaign are matched in lower case, as they are stored."""
+    key = (key or "").strip()
+    if not key:
+        return None
+    field, sep, value = key.partition("=")
+    field, value = field.strip().lower(), value.strip()
+    if not sep or not value or field not in KEY_FIELDS:
+        raise Unprocessable(f"Map a source as field=value, with the field one of: {', '.join(KEY_FIELDS)}. For example utm_source=linkedin.")
+    return field, value.lower() if field in LOWER else value
+
+
+def _clean(fields: dict[str, Any]) -> dict[str, Any]:
+    out = {k: (v.strip() or None) if isinstance(v, str) else v for k, v in fields.items()}
+    if "source" in out and out["source"] is None:
+        raise Unprocessable("A lead source needs a name.")
+    if out.get("reaches_crm") is not None and out["reaches_crm"] not in REACHES:
+        raise Unprocessable("Reaches the CRM is Yes, Partly or No.")
+    if "attribution_key" in out:
+        parsed = parse_key(out["attribution_key"])
+        out["attribution_key"] = f"{parsed[0]}={parsed[1]}" if parsed else None
+    return out
+
+
+async def one(session: AsyncSession, source_id: uuid.UUID) -> tuple[MotionRecord, SourceRecord]:
+    row = await session.get(SourceRecord, source_id)
+    if row is None:
+        raise NotFound("That lead source isn't in the plan.")
+    return await session.get(MotionRecord, row.motion_id), row
+
+
+async def add(session: AsyncSession, motion: MotionRecord, actor_id: uuid.UUID, fields: dict[str, Any]) -> SourceRecord:
+    fields = _clean(fields)
+    if await session.scalar(select(SourceRecord.id).where(SourceRecord.motion_id == motion.id, SourceRecord.source == fields["source"])) is not None:
+        raise Unprocessable("This motion already has a lead source with that name.")
+    top = await session.scalar(select(SourceRecord.sort_order).where(SourceRecord.motion_id == motion.id).order_by(SourceRecord.sort_order.desc()).limit(1))
+    row = SourceRecord(motion_id=motion.id, sort_order=(top or 0) + 1, **fields)
+    session.add(row)
+    await session.flush()
+    trail.created(session, by=actor_id, motion_id=motion.id, kind="source", record_id=row.id, name=row.source)
+    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Added the lead source {row.source} to {motion.name}.")
+    return row
+
+
+async def change(session: AsyncSession, motion: MotionRecord, row: SourceRecord, actor_id: uuid.UUID, sent: dict[str, Any]) -> None:
+    sent = _clean(sent)
+    if sent.get("source") and sent["source"] != row.source and await session.scalar(
+        select(SourceRecord.id).where(SourceRecord.motion_id == motion.id, SourceRecord.source == sent["source"])) is not None:
+        raise Unprocessable("This motion already has a lead source with that name.")
+    diffs = {field: (getattr(row, field), value) for field, value in sent.items()}
+    for field, value in sent.items():
+        setattr(row, field, value)
+    trail.changes(session, by=actor_id, motion_id=motion.id, kind="source", record_id=row.id, action="edit", diffs=diffs)
+    if "attribution_key" in sent and diffs["attribution_key"][0] != sent["attribution_key"]:
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Lead source {row.source}: " + (f"counted by {sent['attribution_key']}." if sent["attribution_key"] else "no longer counted."))
+
+
+async def remove(session: AsyncSession, motion: MotionRecord, row: SourceRecord, actor_id: uuid.UUID) -> None:
+    trail.changes(session, by=actor_id, motion_id=motion.id, kind="source", record_id=row.id, action="delete", diffs={"name": (row.source, None)})
+    trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Removed the lead source {row.source} from {motion.name}.")
+    await session.delete(row)

@@ -2,11 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MARKETING_NAV, navFor } from "@/app/shell/nav";
 import type { PlanMotionHeader, PlanOverview } from "@/shared/api/generated/model";
 import { meCan } from "@/shared/session/can";
+import { ConversionBody } from "./ConversionSection";
 import { OverviewTab } from "./OverviewTab";
 import { VerdictControl } from "./VerdictControl";
 
@@ -66,5 +67,34 @@ describe("Verdict", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Working" }));
     await userEvent.click(screen.getByRole("button", { name: "Save verdict" }));
     expect(screen.getByText("Pick a verdict and say why.")).toBeInTheDocument();
+  });
+});
+
+vi.mock("@/shared/api/generated/marketing-control-panel/marketing-control-panel", async (original) => ({
+  ...(await original<object>()),
+  useControlConversion: () => ({
+    isPending: false, isError: false, refetch: () => undefined,
+    data: {
+      period_label: "9 Nov to 15 Nov 2026", unmapped: 1,
+      sources: [
+        { id: "s1", source: "LinkedIn lead forms", capture_method: "Imported by list", reaches_crm: "partly", attribution_key: "utm_source=linkedin", note: null, leads: 12 },
+        { id: "s2", source: "Newsletter", capture_method: null, reaches_crm: "no", attribution_key: null, note: "No send since 9 Sep", leads: null },
+      ],
+      funnel: [{ label: "Leads", count: 12, note: null }, { label: "In the CRM", count: 4, note: null }, { label: "Meetings", count: null, note: "Waiting for data." }],
+    },
+  }),
+}));
+
+describe("Conversion", () => {
+  it("counts mapped sources, says 'Not counted yet' for the rest and gives the funnel; Add lead source only while editing", () => {
+    const { rerender } = render(<QueryClientProvider client={new QueryClient()}><ConversionBody motionKey="be-found" period="week" editing={false} /></QueryClientProvider>);
+    expect(screen.getAllByText("12")).toHaveLength(2); // the source row and the first funnel step
+    expect(screen.getByText("Not counted yet")).toBeInTheDocument();
+    expect(screen.getByText(/1 of 2 sources have no lead field mapped/)).toBeInTheDocument();
+    expect(screen.getByText("Funnel, 9 Nov to 15 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for data.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add lead source" })).toBeNull();
+    rerender(<QueryClientProvider client={new QueryClient()}><ConversionBody motionKey="be-found" period="week" editing /></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: "Add lead source" })).toBeInTheDocument();
   });
 });
