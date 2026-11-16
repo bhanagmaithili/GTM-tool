@@ -1,7 +1,7 @@
 """Ads export uploads: one row per uploaded LinkedIn or Reddit export (16 Nov).
 
-Revision ID: 573
-Revises: 571
+Revision ID: 609
+Revises: 608
 Create Date: 2026-11-16
 
 Additive: a new table, nothing existing is touched. The number and parent are placeholders for Build to renumber on landing.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "573"
-down_revision = "571"
+revision = "609"
+down_revision = "608"
 branch_labels = None
 depends_on = None
 
