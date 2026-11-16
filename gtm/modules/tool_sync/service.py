@@ -51,7 +51,20 @@ def spec_of(tool: str) -> ToolSpec:
     return SPECS[tool]
 
 
+SOURCE_NAMES = {
+    "linkedin_page": "LinkedIn page",
+    "linkedin_ads": "LinkedIn ads",
+    "reddit_ads": "Reddit ads",
+}  # tools whose label heads collide
+
+
 def source_text(spec: ToolSpec) -> str:
+    """The source text on this tool's own rows: distinct per tool ("LinkedIn page sync" and "LinkedIn ads sync", not both "LinkedIn sync")."""
+    return f"{SOURCE_NAMES.get(spec.tool) or spec.label.split(' (')[0]} sync"
+
+
+def old_source_text(spec: ToolSpec) -> str:
+    """What the first version wrote (the label's first words), still recognised as this job's own row."""
     return f"{spec.label.split(' (')[0]} sync"
 
 
@@ -165,7 +178,9 @@ def _as_of(spec: ToolSpec, period: date) -> datetime:
     return datetime.combine(day, datetime.min.time())
 
 
-async def write_values(session: AsyncSession, as_of: datetime, own: str, sites: list[Site]) -> tuple[int, int]:
+async def write_values(
+    session: AsyncSession, as_of: datetime, own: str, sites: list[Site], also: tuple[str, ...] = ()
+) -> tuple[int, int]:
     """Site numbers into the metric values. This job's own row (source starts with ``own``) for the same key and day is replaced; one someone else entered for it stays."""
     written, skipped = 0, 0
     for site in sites:
@@ -176,7 +191,7 @@ async def write_values(session: AsyncSession, as_of: datetime, own: str, sites: 
                 )
             )
         ).all()
-        if any(not r.source.startswith(own) for r in rows):
+        if any(not r.source.startswith((own, *also)) for r in rows):
             skipped += 1
             continue
         value = Decimal(str(round(site.value, 4)))
@@ -192,7 +207,7 @@ async def write_values(session: AsyncSession, as_of: datetime, own: str, sites: 
 
 
 async def write_sites(session: AsyncSession, spec: ToolSpec, period: date, sites: list[Site]) -> tuple[int, int]:
-    return await write_values(session, _as_of(spec, period), source_text(spec), sites)
+    return await write_values(session, _as_of(spec, period), source_text(spec), sites, (old_source_text(spec),))
 
 
 async def sync_period(
@@ -249,24 +264,55 @@ async def _record(
 
 
 async def _failure_task(session: AsyncSession, spec: ToolSpec, period: date, message: str) -> None:
-    key, now = f"tool_sync_failed:{spec.tool}:{period.isoformat()}", utc_now_naive()
-    if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key, tasks.c.status == "open").limit(1)):
+    """ONE open task per tool, however many periods fail: a later failure updates its title and text."""
+    key, now = f"tool_sync_failed:{spec.tool}", utc_now_naive()
+    title = f"{spec.label} sync failed for {period:%d %b %Y}"[:500]
+    existing = await session.scalar(
+        select(tasks.c.id).where(tasks.c.system_key == key, tasks.c.status == "open").limit(1)
+    )
+    if existing:
+        await session.execute(
+            tasks.update().where(tasks.c.id == existing).values(title=title, description=message, updated_at=now)
+        )
         return
     task_id = uuid.uuid4()
     await session.execute(tasks.insert().values(
-        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"{spec.label} sync failed for {period:%d %b %Y}"[:500], description=message, status="open",
+        id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title, description=message, status="open",
         priority="medium", source=TASK_SOURCE, system_key=key, due_at=now + timedelta(days=2), assigned_to_id=await _admin_fallback(session), created_at=now, updated_at=now,
         workspace=workspace.MARKETING,
     ))  # fmt: skip
 
 
-async def run_tool(session: AsyncSession, spec: ToolSpec, today: date) -> str:
-    """One scheduled run of one tool. Failures are recorded with a plain message and a task; nothing raises."""
-    started, period = datetime.now(UTC), period_for(spec, today)
-    row = await row_of(session, spec.tool)
-    if not row.enabled:
-        await _record(session, spec, period, "scheduled", "skipped", started, error="Switched off.")
-        return "off"
+LOOKBACK = 4  # periods before the latest that are filled in when they never succeeded
+RE_READ_WEEKS = 2  # a weekly tool re-reads its last two finished weeks every run: the first read of a week can be short while the source settles
+
+
+def _step(spec: ToolSpec) -> timedelta:
+    return timedelta(days=1) if spec.cadence == "daily" else timedelta(weeks=1)
+
+
+async def periods_to_run(session: AsyncSession, spec: ToolSpec, today: date) -> list[date]:
+    """Oldest first: the latest period, every period of the last LOOKBACK without a successful run (when the tool can be read back), and for a weekly tool the last two again."""
+    latest, step = period_for(spec, today), _step(spec)
+    if not spec.catch_up:
+        return [latest]
+    wanted = [latest - step * i for i in range(LOOKBACK + 1)]
+    done = set(
+        (
+            await session.scalars(
+                select(ToolSyncRun.period).where(
+                    ToolSyncRun.tool == spec.tool, ToolSyncRun.status == "ok", ToolSyncRun.period >= wanted[-1]
+                )
+            )
+        ).all()
+    )
+    again = {latest - step * i for i in range(RE_READ_WEEKS)} if spec.cadence == "weekly" else {latest}
+    return sorted(p for p in wanted if p not in done or p in again)
+
+
+async def run_period(session: AsyncSession, spec: ToolSpec, period: date) -> str:
+    """One period of one tool, recorded. A failure is recorded with a plain message and the tool's one task; nothing raises."""
+    started = datetime.now(UTC)
     try:
         result = await sync_period(session, spec, await _client(session, spec), period, dry_run=False)
     except (ToolError, Unprocessable) as error:
@@ -290,6 +336,17 @@ async def run_tool(session: AsyncSession, spec: ToolSpec, today: date) -> str:
     await _record(session, spec, period, "scheduled", "failed", started, error=message)
     await _failure_task(session, spec, period, message)
     return "failed"
+
+
+async def run_tool(session: AsyncSession, spec: ToolSpec, today: date) -> str:
+    """The scheduled run of one tool: its latest period plus the catch-up. Off = nothing is recorded and nothing is called. Stops at the first failure."""
+    if not (await row_of(session, spec.tool)).enabled:
+        return "off"
+    for period in await periods_to_run(session, spec, today):
+        if await run_period(session, spec, period) != "ok":
+            return "failed"
+        await session.commit()
+    return "ok"
 
 
 async def scheduled(session: AsyncSession, today: date) -> dict[str, str]:
