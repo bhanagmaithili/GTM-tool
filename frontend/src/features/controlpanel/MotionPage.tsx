@@ -12,6 +12,7 @@ import { ExperimentsSection } from "./ExperimentsSection";
 import { ItemDialog } from "./ItemDialog";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
+import { TilesEditor } from "./TilesEditor";
 import { VerdictControl } from "./VerdictControl";
 import { Bar, Chips, DueDate, ItemStatus, Rows, type Col } from "./parts";
 import { Section, sectionDomId } from "./Section";
@@ -69,6 +70,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   const [dialog, setDialog] = useState<"motion" | "channel" | "item" | null>(null);
   const [picked, setPicked] = useState<PlanChannelRow | PlanItemRow | null>(null);
   const [stateOf, setStateOf] = useState<PlanChannelRow | null>(null);
+  const [tilesOpen, setTilesOpen] = useState(false);
   useEffect(() => { setGroup("all"); setOwner("all"); setEditing(false); }, [motionKey, setGroup]);
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.isError || !query.data) return <ErrorState title="This motion could not load" action={<Button size="sm" onClick={() => void query.refetch()}>Try again</Button>} />;
@@ -109,6 +111,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
         </span>
       </div>
       <Section id="results" title="1. Results against target" count={`${page.tiles.length} tiles`} subtitle="Fed automatically from execution and connected tools." open={isOpen("results")} onToggle={() => toggle("results")}>
+        {editing ? <Button size="sm" className="self-start" onClick={() => setTilesOpen(true)}>Edit tiles and numbers</Button> : null}
         <Tiles tiles={page.tiles} />
       </Section>
       <Section id="channels" title="2. The plan, every channel in this motion" count={`${page.channels.length} channels`} subtitle="One row per channel from the Marketing Engine plan, including the ones not started or parked." open={isOpen("channels")} onToggle={() => toggle("channels")}>
@@ -133,6 +136,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
       {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}
       {dialog === "item" ? <ItemDialog motionKey={motionKey} channels={page.channels} item={(picked as PlanItemRow | null) ?? undefined} onClose={close} /> : null}
+      {tilesOpen ? <TilesEditor motionKey={motionKey} onClose={() => setTilesOpen(false)} /> : null}
       {stateOf ? <StateDialog channel={stateOf} states={page.states ?? []} onClose={() => setStateOf(null)} /> : null}
     </div>
   );

@@ -8,6 +8,7 @@ from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.edit_api import router as edit_router
 from gtm.modules.marketing_plan.sources_api import router as sources_router
 from gtm.modules.marketing_plan.experiments_api import router as experiments_router
+from gtm.modules.marketing_plan.metrics_api import router as metrics_router
 from gtm.modules.marketing_plan.schemas import PlanMotionPage, PlanOverview, Period
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/marketing/control", tags=["marketing control panel"]
 router.include_router(edit_router)
 router.include_router(sources_router)
 router.include_router(experiments_router)
+router.include_router(metrics_router)
 
 
 @router.get("/overview", response_model=PlanOverview)

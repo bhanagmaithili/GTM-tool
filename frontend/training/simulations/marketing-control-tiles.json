@@ -1,0 +1,32 @@
+{
+  "id": "marketing-control-tiles",
+  "title": "Edit Results tiles and enter outside-tool numbers",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.61-ctrltiles",
+  "version": "v5.61-ctrltiles",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Change where a tile's number comes from and type in a number with its source and date.",
+  "learned": [
+    "How a tile gets its number",
+    "Where to type an outside-tool number"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "On a motion in the Control panel, open Results tiles to change a tile's label, target and source, add one or remove one. A tile can read the latest outside-tool number, the asset metrics uploads or the ads exports' spend, or hold a number you type in. Typing a number needs its source and the date it is true for; both show when you hover the tile. Every change is in the Review log. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
