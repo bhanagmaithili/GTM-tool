@@ -1,7 +1,7 @@
 """Marketing briefs: what Marketing means to make, by when, for whom (M2, item 7; 16 Nov).
 
-Revision ID: 616
-Revises: 615
+Revision ID: 657
+Revises: 656
 Create Date: 2026-11-16
 
 Provisional number and parent: Build renumbers it onto the train. New table only, no existing row is touched.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "616"
-down_revision = "615"
+revision = "657"
+down_revision = "656"
 branch_labels = None
 depends_on = None
 
