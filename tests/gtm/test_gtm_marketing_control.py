@@ -119,3 +119,9 @@ async def test_the_plan_loads_from_its_file_once_with_people_mapped_and_roles_ke
     none = (await db_session.execute(select(ChannelRecord).where(ChannelRecord.name == "AI answers (AEO)"))).scalar_one()
     assert none.approver_user_id is None and none.approver_note == "None" and none.works_in == "outside"
     assert (await db_session.scalar(select(MotionRecord.verdict).where(MotionRecord.key == "be-found"))) is None  # verdicts are never seeded
+
+
+def test_the_plan_file_ships_inside_the_package_so_the_image_has_it():
+    from gtm.modules.marketing_plan import seed
+
+    assert seed.PLAN_FILE.is_file() and seed.PLAN_FILE.parent.name == "marketing_plan" and "docs" not in seed.PLAN_FILE.parts  # the image leaves docs/ out
