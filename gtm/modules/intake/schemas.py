@@ -113,6 +113,7 @@ class InboundLead(BaseModel):
     attribution: Attribution | None = Field(None, description="Campaign, asset and UTM fields, when the sender gave them.")
     message: str | None
     status: Status
+    is_test: bool = Field(False, description="An internal address playing a lead: it runs the whole flow, nothing is sent outside, and it is left out of every count.")
     reason: str | None
     account: LeadMatch | None = Field(description="The account it went to, or the one its domain matches while pending.")
     prospect: LeadMatch | None = Field(description="The prospect it became, or the one its email matches while pending.")

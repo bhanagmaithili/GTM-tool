@@ -9,7 +9,7 @@ import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import JSON, Integer, column, func, or_, select, table
+from sqlalchemy import JSON, Integer, case, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -129,7 +129,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         domain = fields["email"].split("@")[1] if fields["email"] else fields["domain"]
         test = bool(domain) and not is_test_prospect(fields["email"]) and any(domain == own or domain.endswith(f".{own}") for own in internal)
         waiting = fields["email"] and await session.scalar(
-            select(Lead.id).where(func.lower(Lead.email) == fields["email"], Lead.status == "pending", Lead.received_at >= since)
+            select(Lead.id).where(func.lower(Lead.email) == fields["email"], Lead.is_test.is_(False), Lead.status == "pending", Lead.received_at >= since)
         )  # fmt: skip
         if waiting and not test:
             result.duplicates += 1
@@ -143,12 +143,12 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         record = Lead(
             id=uuid.uuid4(), source="api" if key else "import", channel=serialize_channel(lead.channel, options) or channel or (key.channel if key else None),
             form=" ".join((lead.form or "").split()) or form, external_id=lead.external_id if key else None, key_id=key.id if key else None,
-            imported_by_id=imported_by, status="test" if test else "pending", raw=raw, attribution=tracked, **fields,
+            imported_by_id=imported_by, status="pending", is_test=test, raw=raw, attribution=tracked, **fields,
         )  # fmt: skip
         session.add(record)
         await session.flush()
         await activity.record(
-            session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", kept aside as a test" if test else ""),
+            session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", a test lead: it runs the whole flow and nothing is ever sent outside" if test else ""),
             detail={"source": record.source, "channel": record.channel, "form": record.form, **({"attribution": tracked} if tracked else {})}, actor_id=imported_by,
         )  # fmt: skip
         result.ids.append(record.id)
@@ -213,8 +213,9 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
     for word in (q or "").split()[:5]:
         like = f"%{word}%"
         match.append(or_(Lead.email.ilike(like), Lead.first_name.ilike(like), Lead.last_name.ilike(like), Lead.company_name.ilike(like), Lead.form.ilike(like)))
-    counts = dict((await session.execute(select(Lead.status, func.count()).where(*match).group_by(Lead.status))).all())
-    statement = select(Lead).where(*match, *([Lead.status == status] if status != "all" else []))
+    shown = case((Lead.is_test.is_(True), "test"), else_=Lead.status)  # a test lead is only ever listed, and counted, under Tests
+    counts = dict((await session.execute(select(shown, func.count()).where(*match).group_by(shown))).all())
+    statement = select(Lead).where(*match, *([shown == status] if status != "all" else [Lead.is_test.is_(False)]))
     rows = (await session.scalars(statement.order_by(Lead.received_at.desc()).limit(limit).offset(offset))).all()
     emails = {r.email for r in rows if r.email}
     domains = {r.domain for r in rows if r.domain}
@@ -248,13 +249,13 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
     items = [InboundLead(
         id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
         channel_label=channel_label(r.channel, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
-        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, reason=r.reason,
+        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, is_test=bool(r.is_test), reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
         side=r.side, motion=r.motion, also_partner=bool(r.also_partner), partner_fit=r.partner_fit, late=lead_side.is_late(r, events.get(r.id, []), now),
         side_set_by=PersonRef(id=r.side_set_by_id, name=people[r.side_set_by_id]) if r.side_set_by_id in people else None,
     ) for r in rows]  # fmt: skip
-    return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(counts.values()), counts=counts)
+    return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(n for k, n in counts.items() if k != "test"), counts=counts)
 
 
 async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: Decision) -> None:

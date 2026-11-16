@@ -4,8 +4,19 @@ from __future__ import annotations
 from gtm.platform.config import get_settings
 
 
-def may_reach(address: str | None) -> bool:
-    """In production, anyone. Elsewhere, an address in ``OUTREACH_NONPROD_RECIPIENTS``, or one at a domain listed there as ``@domain``."""
+TEST_LEAD_ORIGIN = "marketing_test"  # a prospect made from a test lead (an internal address playing a lead): it runs the whole flow and is never sent to
+TEST_LEAD_NOTE = "Not sent: this is a test lead, and nothing for a test lead ever goes outside."
+
+
+def is_test_lead(contact: object) -> bool:
+    return getattr(contact, "lead_origin", None) == TEST_LEAD_ORIGIN
+
+
+def may_reach(address: str | None, contact: object = None) -> bool:
+    """In production, anyone. Elsewhere, an address in ``OUTREACH_NONPROD_RECIPIENTS``, or one at a domain listed there as ``@domain``.
+    Whatever the environment or switches, never a test lead's person (pass the prospect to have it checked)."""
+    if is_test_lead(contact):
+        return False
     settings = get_settings()
     if settings.is_production:
         return True

@@ -235,7 +235,7 @@ async def _post(session: AsyncSession, space_key: str, lead: Lead, text: str, no
     if not url or not google_chat.allowed_here(url):
         return "not_allowed"
     try:
-        await google_chat.post(url, text)
+        await google_chat.post(url, f"[TEST] {text}" if lead.is_test else text)
     except Exception as error:  # a chat problem never undoes anything
         log.warning("%s chat post failed: %s", label, error)
         activity.add(session, lead.id, kind, f"The {label} chat post failed: {str(error)[:200]}", agent=AGENT, detail={"ok": False}, at=now.replace(tzinfo=UTC))
@@ -271,7 +271,7 @@ def acted_on(lead: Lead, events: list[Event]) -> bool:
 
 
 def is_late(lead: Lead, events: list[Event], now: datetime) -> bool:
-    return lead.side == "partnership" and lead.status in ("pending", "marketing_lead") and now.replace(tzinfo=UTC) - lead.received_at.astimezone(UTC) >= LATE_AFTER and not acted_on(lead, events)
+    return lead.side == "partnership" and not lead.is_test and lead.status in ("pending", "marketing_lead") and now.replace(tzinfo=UTC) - lead.received_at.astimezone(UTC) >= LATE_AFTER and not acted_on(lead, events)
 
 
 async def late_tags(session: AsyncSession, space: ChatSpaceRecord) -> list[str]:
@@ -296,7 +296,7 @@ async def late_alert(session: AsyncSession, now: datetime, cfg: LeadAutomationRe
         return 0
     already = select(Event.lead_id).where(Event.kind == "late_alert")
     cutoff = now.replace(tzinfo=UTC) - LATE_AFTER
-    leads = (await session.scalars(select(Lead).where(Lead.side == "partnership", Lead.status.in_(("pending", "marketing_lead")), Lead.received_at <= cutoff, Lead.id.not_in(already)).order_by(Lead.received_at).limit(batch * 3).with_for_update(skip_locked=True))).all()
+    leads = (await session.scalars(select(Lead).where(Lead.side == "partnership", Lead.is_test.is_(False), Lead.status.in_(("pending", "marketing_lead")), Lead.received_at <= cutoff, Lead.id.not_in(already)).order_by(Lead.received_at).limit(batch * 3).with_for_update(skip_locked=True))).all()
     from gtm.modules.intake.automation import events_of
 
     events = await events_of(session, [lead.id for lead in leads])

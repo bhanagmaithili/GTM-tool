@@ -98,7 +98,7 @@ async def send(session: AsyncSession, actor: Actor, gmail: Gmail, body: OneOffSe
     contact = await session.get(ProspectRecord, body.contact_id)
     if contact is None or not (contact.email or "").strip():
         raise Unprocessable("Not sent: they have no email address.")
-    if not may_reach(contact.email):
+    if not may_reach(contact.email, contact):
         raise Unprocessable(f"Not sent: {BLOCKED_NOTE}")
     if why := await _stays_own(session, contact):
         raise Unprocessable(f"Not sent: {why}")

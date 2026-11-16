@@ -348,7 +348,7 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     contact = await session.get(ProspectRecord, draft.contact_id)
     if draft.channel not in EMAIL_CHANNELS or draft.status != "approved":
         raise Unprocessable("Only an approved email can be sent by hand.")
-    if contact is None or not may_reach(contact.email):
+    if contact is None or not may_reach(contact.email, contact):
         raise Unprocessable(BLOCKED_NOTE)
     subject = draft.subject
     if draft.channel == REPLY_EMAIL:

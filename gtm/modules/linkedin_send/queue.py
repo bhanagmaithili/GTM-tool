@@ -70,7 +70,7 @@ async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approve
     if contact is None or not (contact.linkedin_url or "").strip():
         draft.send_note = NO_PROFILE_NOTE
         return
-    if not may_reach(contact.email):
+    if not may_reach(contact.email, contact):
         draft.send_note = BLOCKED_NOTE
         return
     await cancel_for_draft(session, draft.id, now)

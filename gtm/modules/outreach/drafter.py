@@ -66,6 +66,16 @@ def prompt_key(draft: OutreachDraftRecord) -> str:
     return key_for(draft.channel, draft.thread, in_a_step=draft.run_id is not None)
 
 
+TEST_LABEL = "[TEST, never sent] "
+
+
+async def _is_test_lead(session: AsyncSession, contact_id: uuid.UUID | None) -> bool:
+    from gtm.modules.prospects.models import ProspectRecord
+    from gtm.platform.outbound import is_test_lead
+
+    return contact_id is not None and is_test_lead(await session.get(ProspectRecord, contact_id))
+
+
 async def resolve_key(session: AsyncSession, key: str, contact_id: uuid.UUID | None) -> str:
     """The inbound-lead prompt in place of the usual one, only for someone who came in as a lead AND only once that prompt has been saved in Settings (a saved row is what turns it on)."""
     inbound = INBOUND_OF.get(key)
@@ -309,6 +319,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         checked = await draft_check.for_draft(session, draft, now, words=body) if body else None
         body = checked.text if checked is not None else body
         draft.body, draft.generated_body, draft.generated_at = body or "", body or "", now
+        if await _is_test_lead(session, draft.contact_id):  # a test lead's drafts say so, and are never sent (platform/outbound.may_reach)
+            draft.subject = f"{TEST_LABEL}{draft.subject}" if draft.subject else draft.subject
+            draft.body = draft.generated_body = f"{TEST_LABEL}{draft.body}" if draft.body else draft.body
         draft.edited, draft.edit_distance, draft.error = False, None, None
         draft.prompt_key = await resolve_key(session, prompt_key(draft), draft.contact_id)
         draft.prompt_version = (request.get("prompt_versions") or {}).get(draft.prompt_key)
