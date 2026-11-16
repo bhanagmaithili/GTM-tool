@@ -47,6 +47,8 @@ class ChannelRecord(Base):
     works_in: Mapped[str | None] = mapped_column(String(30))
     approver_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     approver_note: Mapped[str | None] = mapped_column(String(200))
+    owner_role: Mapped[str | None] = mapped_column(String(24))  # a role instead of a person (see roles.py); a chosen person wins
+    approver_role: Mapped[str | None] = mapped_column(String(24))
     tool: Mapped[str | None] = mapped_column(String(200))
     measured_by: Mapped[str | None] = mapped_column(String(300))
     state: Mapped[str] = mapped_column(String(20), default="planned", server_default="planned")

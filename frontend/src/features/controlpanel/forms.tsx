@@ -33,3 +33,9 @@ export const problem = (error: unknown, fallback: string) => (isApiError(error) 
 /** An ISO date from a due timestamp (for a date input), and back as the end of that day's morning in UTC. */
 export const dayOf = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 export const dueOf = (day: string) => (day ? `${day}T09:00:00Z` : null);
+
+/** Roles an owner or approver can be instead of a person (resolved per item, or left on the admin queue). */
+export const ROLE_OPTIONS = [
+  { value: "account_owner", label: "Account owner" }, { value: "product", label: "Product" }, { value: "client_step", label: "Client step" }, { value: "named_answerer", label: "Named answerer" },
+  { value: "demo_team", label: "Demo team" }, { value: "to_assign", label: "To assign" }, { value: "host_to_name", label: "Host to name" }, { value: "marketing_agent", label: "Marketing agent" },
+];

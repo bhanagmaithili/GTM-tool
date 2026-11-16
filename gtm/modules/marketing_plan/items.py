@@ -49,6 +49,9 @@ class Item:
     published_link: str | None = None
     done_at: datetime | None = None
     campaign_ref: str | None = None
+    owner_role: str | None = None
+    approver_role: str | None = None
+    account_id: str | None = None
 
 
 async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
@@ -63,7 +66,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
-    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.completed_at, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
+    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.action_payload["owner_role"].astext.label("owner_role"), t.c.action_payload["approver_role"].astext.label("approver_role"), t.c.action_payload["account_id"].astext.label("account_id"), t.c.completed_at, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
         t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
     items = []
     for r in (await session.execute(query)).all():
@@ -71,7 +74,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
                           overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type, source=r.source, source_ref=r.source_ref,
-                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref))
+                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id))
     return items
 
 
@@ -105,14 +108,14 @@ def _naive(value: datetime | None) -> datetime | None:
 
 
 async def create(session: AsyncSession, *, program: str, by: uuid.UUID, title: str, channel: str | None, owner_id: uuid.UUID | None, approver_id: uuid.UUID | None,
-                 due_at: datetime | None, done_when: str | None, recurrence: str | None, item_type: str, extra: dict | None = None) -> uuid.UUID:
+                 due_at: datetime | None, done_when: str | None, recurrence: str | None, item_type: str, extra: dict | None = None, unassigned: bool = False) -> uuid.UUID:
     extra = {k: v for k, v in (extra or {}).items() if v}
     from gtm.modules.tasks.repo import tasks
 
     task_id, now = uuid.uuid4(), utc_now_naive()
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=title, status="open", priority="medium", source="manual", due_at=_naive(due_at),
-        assigned_to_id=owner_id or by, created_by_id=by, program=program, channel=channel, approver_id=approver_id, done_when=done_when, recurrence=recurrence,
+        assigned_to_id=None if unassigned else (owner_id or by), created_by_id=by, program=program, channel=channel, approver_id=approver_id, done_when=done_when, recurrence=recurrence,
         action_payload={"item_type": item_type, **extra}, created_at=now, updated_at=now, workspace="marketing",
     ))  # fmt: skip
     return task_id

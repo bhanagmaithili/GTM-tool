@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-roles",
+  "title": "Give an item a role as its owner",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.73-ctrlroles",
+  "version": "v5.73-ctrlroles",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Pick a role as owner or approver, and find unassigned ones on the Overview queue.",
+  "learned": [
+    "How roles stand in for owners until a person is chosen"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "In Edit plan, Add action item: pick a Role for the owner or approver (for example Account owner, linked to a client account). If no one can be named yet, the item shows as Unassigned and is listed on the Overview under Needs a person. Choose a person there to assign it. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
