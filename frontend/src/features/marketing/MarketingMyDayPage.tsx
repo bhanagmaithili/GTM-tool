@@ -44,13 +44,13 @@ function DefaultApprover() {
   };
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-3 p-4">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Default approver</div>
           <div className="text-xs text-fg-muted">Offered on every new Marketing task as "Approved by". People can pick someone else.</div>
         </div>
-        <Select aria-label="Default approver" disabled={busy} value={settings.data?.chosen ? (settings.data.default_approver?.id ?? "") : ""} onChange={(event) => void change(event.target.value)} className="w-56">
-          <option value="">{settings.data?.default_approver ? `${settings.data.default_approver.name} (standing default)` : "Nobody"}</option>
+        <Select aria-label="Default approver" disabled={busy} value={settings.data?.chosen ? (settings.data.default_approver?.id ?? "") : ""} onChange={(event) => void change(event.target.value)} className="w-full sm:w-56">
+          <option value="">{settings.data?.default_approver ? `${settings.data.default_approver.name} (default)` : "Nobody"}</option>
           {team?.map((person) => (
             <option key={person.id} value={person.id}>
               {person.name}
@@ -111,10 +111,12 @@ export function MarketingMyDayPage() {
             <ul className="divide-y divide-line-subtle">
               {next.map((task) => (
                 <li key={task.id}>
-                  <Link to={`/marketing/tasks?task=${task.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm hover:bg-surface-raised">
-                    <span className="min-w-0 flex-1 font-medium">{task.title}</span>
-                    {task.program ? <Tag color="gray">{task.channel ? `${task.program} · ${task.channel}` : task.program}</Tag> : null}
-                    <span className="text-xs tabular-nums text-fg-muted">{dueLabel(task.due_at, new Date())}</span>
+                  <Link to={`/marketing/tasks?task=${task.id}`} className="flex flex-col gap-1 px-4 py-2.5 text-sm hover:bg-surface-raised sm:flex-row sm:items-center sm:gap-3">
+                    <span className="min-w-0 font-medium sm:flex-1">{task.title}</span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {task.program ? <Tag color="gray">{task.channel ? `${task.program} · ${task.channel}` : task.program}</Tag> : null}
+                      <span className="text-xs tabular-nums text-fg-muted">{dueLabel(task.due_at, new Date())}</span>
+                    </span>
                   </Link>
                 </li>
               ))}
