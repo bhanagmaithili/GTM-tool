@@ -59,6 +59,7 @@ const PartnerAccountRecordPage = lazy(() => import("@/features/partners/PartnerA
 const SequencesPage = lazy(() => import("@/features/sequences/SequencesPage"));
 const ReviewSendPage = lazy(() => import("@/features/outreach/ReviewSendPage"));
 const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
+const FactsPage = lazy(() => import("@/features/marketing/facts/FactsPage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -194,6 +195,7 @@ export default function App() {
                     {/* Events is one shared page (/events); a Marketing-style path for it lands there instead of a dead end. */}
                     <Route path="marketing/events" element={<Navigate to="/events" replace />} />
                     <Route path="marketing/events/:id" element={<EventRedirect />} />
+                    <Route path="marketing/approved-facts" element={<WorkspacePage workspace="marketing"><FactsPage /></WorkspacePage>} />
                     <Route path="marketing/inbound" element={<WorkspacePage workspace="marketing"><LeadInboxPage /></WorkspacePage>} />
                     <Route
                       path="marketing-inbound"

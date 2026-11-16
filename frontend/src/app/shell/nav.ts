@@ -169,6 +169,8 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Event spend", icon: Coins, to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
+  // Customers: the numbers and claims about each one that content may use, once approved (P-27).
+  { label: "Customers", items: [{ label: "Approved facts", icon: ClipboardCheck, to: "/marketing/approved-facts" }] },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
 ];
 
