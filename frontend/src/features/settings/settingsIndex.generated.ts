@@ -148,6 +148,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "agents", kind: "row", title: "Company", inside: true, adminOnly: true },
   { section: "agents", kind: "row", title: "Notes", inside: true, adminOnly: true },
   { section: "events", kind: "card", title: "Event approvals", anchor: "event-approvals", help: "Who answers each kind of event approval request, and whether approvers are emailed about one. Saving here never sends anything." },
+  { section: "events", kind: "row", title: "Event tasks", anchor: "event-tasks", card: "Event approvals", cardAnchor: "event-approvals" },
   { section: "events", kind: "row", title: "Email approvers about a request", anchor: "email-approvers-about-a-request", card: "Event approvals", cardAnchor: "event-approvals" },
   { section: "events", kind: "row", title: "Add replies to approval emails as notes", anchor: "add-replies-to-approval-emails-as-notes", card: "Event approvals", cardAnchor: "event-approvals" },
   { section: "events", kind: "row", title: "Copied on approval emails", anchor: "copied-on-approval-emails", card: "Event approvals", cardAnchor: "event-approvals", help: "Teammates who get a copy of every approval email. Only used when emails are on." },

@@ -32,6 +32,14 @@ beforeEach(() => {
 });
 
 describe("Settings: Event approvals", () => {
+  it("shows the Event tasks switch OFF by default and saves it by itself, with no confirmation", async () => {
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByTestId("tasks-state")).toHaveTextContent("Tasks are OFF");
+    fireEvent.click(screen.getByRole("switch", { name: "Tasks off" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ tasks_enabled: true }));
+    await waitFor(() => expect(api.toastOk).toHaveBeenCalledWith("Event tasks are on."));
+  });
+
   it("shows the email switch OFF by default with the plain words", () => {
     render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
     expect(screen.getByRole("switch", { name: "Off" })).toHaveAttribute("aria-checked", "false");

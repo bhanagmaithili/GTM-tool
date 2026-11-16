@@ -87,6 +87,7 @@ export function EventApprovalsCard() {
     const step: ApprovalStepIn = value.startsWith("u:") ? { user_id: value.slice(2) } : { role: value.slice(2) as ApprovalStepIn["role"] };
     if (!steps(kind).some((existing) => stepKey(existing) === value)) setSteps(kind, [...steps(kind), step]);
   };
+  const tasksOn = config.tasks_enabled ?? false;
   const emailOn = config.approval_email_enabled ?? false;
   const repliesOn = config.approval_email_reply_capture_enabled ?? false;
   const NEEDS_EMAIL = "Needs the email switch above to be ON first.";
@@ -119,6 +120,15 @@ export function EventApprovalsCard() {
             Not saved: {error}
           </p>
         ) : null}
+        <SettingRow label="Event tasks" description={tasksOn ? "On: an event item with an owner and a due date gets a task on the owner's My day and Tasks. Nothing is sent outside Beacon." : "Off: event items show their owner and date, but no tasks are made. When on, an item with an owner and a due date gets a task on the owner's My day. Nothing is sent outside Beacon."} stacked>
+          <div className="flex items-center gap-3" data-tour="event-settings-tasks">
+            <Switch checked={tasksOn} disabled={busy} label={tasksOn ? "Tasks on" : "Tasks off"} onChange={(next) => void persist({ tasks_enabled: next }, () => undefined, next ? "Event tasks are on." : "Event tasks are off.")} />
+            <span data-testid="tasks-state" className={tasksOn ? "text-sm font-semibold text-accent" : "text-sm font-medium text-fg-muted"}>
+              {tasksOn ? "Tasks are ON" : "Tasks are OFF"}
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-fg-muted">This switch saves by itself, right away. It is not part of the Save below.</p>
+        </SettingRow>
         <SettingRow label="Email approvers about a request" description={emailOn ? "On: approvers get an email with a link to the request. Approving is always done in the CRM." : "Nothing is emailed while this is off."} stacked>
           <div className="flex items-center gap-3" data-tour="event-settings-email">
             <Switch checked={emailOn} disabled={busy} label={emailOn ? "On" : "Off"} onChange={(next) => (next ? setConfirming(true) : void persist({ approval_email_enabled: false }, () => undefined, "Approval emails are off."))} />

@@ -1,0 +1,32 @@
+{
+  "id": "events-tasks-switch",
+  "title": "Turning on event tasks",
+  "personas": [
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-tasks-switch"
+  ],
+  "release": "v5.55-evtasksw",
+  "version": "v5.55-evtasksw",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Settings > Events has an Event tasks switch. When it is on, event items with an owner and a due date become tasks.",
+  "learned": [
+    "Finding the Event tasks switch",
+    "What turning it on does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "target": "event-settings-tasks",
+      "text": "In Settings, under Events, the Event tasks switch is off until an admin turns it on. When on, an event item with an owner and a due date gets a task on the owner's My day. Nothing is sent outside Beacon.",
+      "action": "next"
+    }
+  ]
+}
