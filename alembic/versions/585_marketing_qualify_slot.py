@@ -1,7 +1,7 @@
 """Marketing lead qualification gets its own Studio slot (Rakesh, 16 Nov 2026): marketing.qualify, seeded OFF.
 
-Revision ID: 572
-Revises: 571
+Revision ID: 585
+Revises: 584
 Create Date: 2026-11-16
 
 Lead qualification is separate from account research (sourcing.qualify, unchanged): its own Studio workflow, so spend and logic are tracked and edited
@@ -11,8 +11,8 @@ is lost. Data only, idempotent. The number is a placeholder: Build re-parents it
 import sqlalchemy as sa
 from alembic import op
 
-revision = "572"
-down_revision = "571"
+revision = "585"
+down_revision = "584"
 branch_labels = None
 depends_on = None
 
