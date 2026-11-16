@@ -32249,6 +32249,18 @@
       "IntentSignalNote": {
         "description": "One thing seen about the company: by Intent 1, or by the sweep and Sales Navigator that feed it.",
         "properties": {
+          "acted_on_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acted On At"
+          },
           "date": {
             "anyOf": [
               {
@@ -69356,6 +69368,19 @@
             "description": "weekly or monthly; null for a one-off.",
             "title": "Recurrence"
           },
+          "reply_signal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A newsletter reply this task follows up: the marketing signal to mark acted on.",
+            "title": "Reply Signal Id"
+          },
           "status": {
             "description": "open, completed or dismissed",
             "title": "Status",
@@ -69624,6 +69649,19 @@
             ],
             "description": "weekly or monthly; null for a one-off.",
             "title": "Recurrence"
+          },
+          "reply_signal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A newsletter reply this task follows up: the marketing signal to mark acted on.",
+            "title": "Reply Signal Id"
           },
           "status": {
             "description": "open, completed or dismissed",
@@ -96355,7 +96393,7 @@
     },
     "/api/v2/intent/marketing-signals": {
       "get": {
-        "description": "What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only.",
+        "description": "What marketing pushed in, newest first: for the Partner agent's feed and the Replies page. Marketing and sourcing setup roles.",
         "operationId": "list_marketing_signals",
         "parameters": [
           {

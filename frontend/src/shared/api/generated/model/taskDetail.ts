@@ -22,6 +22,7 @@ import type { TaskDetailProspect } from './taskDetailProspect';
 import type { TaskDetailRecommendedAction } from './taskDetailRecommendedAction';
 import type { TaskDetailRecord } from './taskDetailRecord';
 import type { TaskDetailRecurrence } from './taskDetailRecurrence';
+import type { TaskDetailReplySignalId } from './taskDetailReplySignalId';
 import type { TaskDetailStep } from './taskDetailStep';
 
 export interface TaskDetail {
@@ -59,6 +60,8 @@ export interface TaskDetail {
   record: TaskDetailRecord;
   /** weekly or monthly; null for a one-off. */
   recurrence?: TaskDetailRecurrence;
+  /** A newsletter reply this task follows up: the marketing signal to mark acted on. */
+  reply_signal_id?: TaskDetailReplySignalId;
   /** open, completed or dismissed */
   status: string;
   step: TaskDetailStep;

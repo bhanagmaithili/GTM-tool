@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { IntentSignalNoteActedOnAt } from './intentSignalNoteActedOnAt';
 import type { IntentSignalNoteDate } from './intentSignalNoteDate';
 import type { IntentSignalNoteDetail } from './intentSignalNoteDetail';
 import type { IntentSignalNoteStrength } from './intentSignalNoteStrength';
@@ -14,6 +15,7 @@ import type { IntentSignalNoteUrl } from './intentSignalNoteUrl';
  * One thing seen about the company: by Intent 1, or by the sweep and Sales Navigator that feed it.
  */
 export interface IntentSignalNote {
+  acted_on_at?: IntentSignalNoteActedOnAt;
   date: IntentSignalNoteDate;
   detail: IntentSignalNoteDetail;
   id: string;

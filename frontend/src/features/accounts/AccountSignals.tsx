@@ -22,6 +22,7 @@ const SIGNAL_SOURCE: Record<string, string> = {
   job_board: "Job board",
   news_feed: "News",
   events: "Events",
+  marketing: "Marketing",
 };
 
 function webUrl(value: string | null | undefined) {
@@ -65,7 +66,7 @@ function AgentRead({ intent }: { intent: AgentIntent | null }) {
                 <span className="min-w-0 flex-1 break-words">
                   {signal.detail}
                   <span className="ml-1.5 text-xs text-fg-subtle">
-                    {[SIGNAL_SOURCE[signal.source] ?? humanize(signal.source), signal.date].filter(Boolean).join(" · ")}
+                    {[SIGNAL_SOURCE[signal.source] ?? humanize(signal.source), signal.type === "newsletter_reply" ? "Newsletter reply" : null, signal.date, signal.acted_on_at ? `Acted on ${formatRelative(signal.acted_on_at)}` : null].filter(Boolean).join(" · ")}
                   </span>
                   {url ? (
                     <a href={url} target="_blank" rel="noreferrer noopener" aria-label="Open the source" className="ml-1 inline-flex align-middle text-accent hover:underline">

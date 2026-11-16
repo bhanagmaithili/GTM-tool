@@ -471,7 +471,7 @@ export function useGetDealIntentAlert<TData = Awaited<ReturnType<typeof getDealI
 
 
 /**
- * What marketing pushed in, newest first: for the Partner agent's feed and the account page. Sourcing setup roles only.
+ * What marketing pushed in, newest first: for the Partner agent's feed and the Replies page. Marketing and sourcing setup roles.
  * @summary List Marketing Signals
  */
 export const getListMarketingSignalsUrl = (params?: ListMarketingSignalsParams,) => {
