@@ -25,7 +25,7 @@ export function ReviewQueue({ eventId, state }: { eventId: string; state: "pendi
         </p>
       ) : null}
       {data.items.length === 0 ? (
-        <EmptyState title={state === "pending" ? "Nothing waiting for review" : "Nothing ignored"} description={state === "pending" ? "Companies you import wait here until an approver adds them to the event." : "Companies an approver ignores show here with the reason."} />
+        <EmptyState title={state === "pending" ? "Nothing waiting for review" : "Nothing ignored yet"} description={state === "pending" ? "Companies you import wait here until an approver adds them to the event." : "Accounts you ignore, with your comment, appear here."} />
       ) : (
         groups.map((key) => (
           <section key={key} className="flex flex-col gap-1" data-tour={`event-review-group-${key}`}>

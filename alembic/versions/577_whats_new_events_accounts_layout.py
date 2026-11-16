@@ -21,7 +21,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v5.44-evaccounts"
-_MARKETING = "The Accounts tab on an event now has sections under a jump bar: Event list, To review, Booth schedule and Passes (and Ignored when something is ignored). Each has a title and a count and can be folded away; the page remembers which you folded. Booth schedule and Passes now fit on a phone, and on a phone each company is a card with its group, CRM status, AE and SDR. Owners show with their whole name, and one who has left the team is marked. Nothing is sent and nothing is removed."
+_MARKETING = "The Accounts tab on an event now has sections under a jump bar: Event list, To review, Ignored, Booth schedule and Passes. Each has a title and a count and can be folded away; the page remembers which you folded. Booth schedule and Passes now fit on a phone, and on a phone each company is a card with its group, CRM status, AE and SDR. Owners show with their whole name, and one who has left the team is marked. Nothing is sent and nothing is removed."
 _REP = "The Accounts tab on an event now has sections under a jump bar: Event list, To review, Booth schedule and Passes. Each has a title and a count and can be folded away. On a phone each company is a card, and the AE and SDR show with their whole names. Nothing is sent and nothing is removed."
 _NOTES = {"marketing": _MARKETING, "ae": _REP, "sdr": _REP, "admin": _MARKETING}
 _SIMULATIONS = {"events-accounts-layout": ["marketing", "ae", "sdr", "admin"]}

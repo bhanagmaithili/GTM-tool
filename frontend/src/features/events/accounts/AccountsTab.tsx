@@ -22,6 +22,8 @@ interface SectionDef {
   /** The number on the jump bar chip; none for 0. */
   chip?: number;
   urgent?: boolean;
+  /** Always on the jump bar: with nothing in it the chip says 0 in its label (the bar hides a chip whose count is 0). */
+  zero?: boolean;
   tour: string;
   render: () => ReactNode;
 }
@@ -52,7 +54,7 @@ export function AccountsTab({ eventId }: { eventId: string }) {
   const sections: SectionDef[] = [
     { id: "list", title: "Event list", tour: "event-list-tab", count: data ? plural(data.total, "account") : undefined, done: data?.unowned ? `${data.unowned} with no owner` : undefined, chip: data?.total, render: () => <EventAccountsTable eventId={eventId} /> },
     { id: "pending", title: "To review", tour: "event-review-tab", count: data ? `${pending} waiting` : undefined, chip: pending, urgent: pending > 0, render: () => <ReviewQueue eventId={eventId} state="pending" /> },
-    ...(ignored ? [{ id: "ignored", title: "Ignored", tour: "event-ignored-tab", count: `${ignored} ignored`, chip: ignored, render: () => <ReviewQueue eventId={eventId} state="ignored" /> }] : []),
+    { id: "ignored", title: "Ignored", tour: "event-ignored-tab", count: data ? `${ignored} ignored` : undefined, chip: ignored, zero: true, render: () => <ReviewQueue eventId={eventId} state="ignored" /> },
     { id: "booth", title: "Booth schedule", tour: "event-booth-section", count: booth ? plural(times, "time") : undefined, done: booth?.unconfirmed ? `${booth.unconfirmed} to confirm` : undefined, chip: times, urgent: Boolean(booth?.unconfirmed), render: () => <BoothSchedule eventId={eventId} /> },
     { id: "passes", title: "Passes", tour: "event-passes-section", count: passes ? `${passes.used} of ${passes.included} used` : undefined, chip: passes?.used, render: () => <PassesPanel eventId={eventId} /> },
   ];
@@ -64,7 +66,7 @@ export function AccountsTab({ eventId }: { eventId: string }) {
   const toggle = (id: string) => remember(collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id]);
   const nav: NavSection[] = sections.map((section) => ({
     key: section.id,
-    label: section.title,
+    label: section.zero && !section.chip ? `${section.title} 0` : section.title,
     count: section.chip || undefined,
     urgent: section.urgent,
     anchor: `${PREFIX}-${section.id}`,

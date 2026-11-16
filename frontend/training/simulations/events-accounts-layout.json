@@ -36,7 +36,7 @@
     {
       "id": "s2",
       "target": "section-nav",
-      "text": "The jump bar lists the sections: Event list, To review, Booth schedule and Passes (and Ignored when something is ignored). The number on each is how many it holds. Click a name to go straight there.",
+      "text": "The jump bar lists the sections: Event list, To review, Ignored, Booth schedule and Passes. The number on each is how many it holds. Click a name to go straight there.",
       "action": "next"
     },
     {
