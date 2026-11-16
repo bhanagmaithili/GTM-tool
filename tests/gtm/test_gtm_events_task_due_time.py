@@ -61,3 +61,29 @@ async def test_the_deliverables_list_reads_the_due_day_in_the_owners_zone(db_ses
     await config.save(db_session, owner, approval_chain=None, tasks_enabled=True, now=NOW)  # 23:59:59 PST on the 20th is the 21st in UTC
     out = await deliverables.build(db_session, owner, DUE, "marketing")
     assert [(r.due, r.task_id is not None) for r in out.due_today] == [(DUE, True)] and out.overdue == []
+
+
+async def test_the_event_task_list_stays_closed_to_a_partner_workspace_viewer_and_open_to_marketing_and_sales(api, db_session):
+    owner = await make_user(db_session, role="marketing")
+    event, _ = await one_item(db_session, owner)
+    await db_session.execute(task_table.insert().values(
+        id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title="Encore: Artwork", status="open", priority="medium", source=checklist.TASK_SOURCE, system_key="task:y",
+        due_at=datetime(2026, 11, 20, 18, 29, 59), assigned_to_id=owner, created_at=NOW, updated_at=NOW, workspace="marketing"))
+    partner = await make_user(db_session, role="ae")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": partner})
+    marketer = await make_user(db_session, role="marketing")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'marketing_workspace', true)"), {"id": marketer})
+    finance = await make_user(db_session, role="finance")
+    await db_session.commit()
+    url = f"/api/v2/tasks?entity_type=event&entity_id={event.id}"
+
+    async def titles(who, role, **extra):
+        out = await api.get(url, headers={**bearer(token_for(who, role)), **extra})
+        return out.status_code, ([t["title"] for t in out.json()] if out.status_code == 200 else [])
+
+    code, seen = await titles(partner, "ae", **{"X-Workspace": "partner"})
+    assert code in (200, 403) and seen == []  # a partner-workspace viewer who knows the id gets nothing
+    code, seen = await titles(finance, "finance")
+    assert code in (200, 403) and seen == []
+    assert await titles(marketer, "marketing", **{"X-Workspace": "marketing"}) == (200, ["Encore: Artwork"])
+    assert await titles(await make_user(db_session, role="ae"), "ae") == (200, ["Encore: Artwork"])

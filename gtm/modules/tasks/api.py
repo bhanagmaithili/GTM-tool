@@ -16,6 +16,7 @@ from gtm.modules.tasks import repo
 from gtm.modules.tasks.flow import NEEDS_APPROVAL
 from gtm.modules.tasks.repo import DONE, OPEN, tasks
 from gtm.modules.tasks.schemas import EntityType, QueueCounts, TaskDetail, TaskItem, TaskKind, TaskQueue
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.clock import local_day
 from gtm.platform.db import DbSession
@@ -36,7 +37,7 @@ async def list_record_tasks(
     closed: int = Query(20, ge=0, le=100, description="How many closed tasks to include, newest first."),
 ) -> list[TaskItem]:
     """A record's open tasks by due date, then its latest closed ones."""
-    base = repo.base_query().where(repo.listed(any_workspace=entity_type == "event"), tasks.c.entity_type == entity_type, tasks.c.entity_id == entity_id)
+    base = repo.base_query().where(repo.listed(any_workspace=entity_type == "event" and workspace.current(session) in (workspace.SALES, workspace.MARKETING)), tasks.c.entity_type == entity_type, tasks.c.entity_id == entity_id)
     open_rows = (await session.execute(base.where(tasks.c.status == OPEN).order_by(*repo.open_order()))).all()
     closed_rows = (
         await session.execute(base.where(tasks.c.status.in_(DONE)).order_by(tasks.c.completed_at.desc().nullslast(), tasks.c.updated_at.desc()).limit(closed))
