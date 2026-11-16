@@ -50,7 +50,7 @@ async def test_a_brief_becomes_one_marketing_task(api, db_session):
     task = await api.post(f"{BRIEFS}/{brief['id']}/task", headers=bearer(mkt))
     assert task.status_code == 201
     row = (await db_session.execute(text("select title, workspace, program, channel, assigned_to_id, due_at::date::text as due from tasks where id = :id"), {"id": task.json()["task_id"]})).one()
-    assert (row.title, row.workspace, row.program, row.channel, row.assigned_to_id, row.due) == ("Write the Q4 post", "marketing", "A", "linkedin", user.id, "2026-12-10")
+    assert (row.title, row.workspace, row.program, row.channel, row.assigned_to_id, row.due) == ("Write the Q4 post", "marketing", "A", "linkedin", user, "2026-12-10")
     assert (await api.post(f"{BRIEFS}/{brief['id']}/task", headers=bearer(mkt))).status_code == 409
     assert (await api.get(f"{BRIEFS}/{brief['id']}", headers=bearer(mkt))).json()["task_id"] == task.json()["task_id"]
 
