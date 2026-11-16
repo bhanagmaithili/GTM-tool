@@ -28,6 +28,7 @@ from gtm.platform.workspace import ALL_WORKSPACES
 MarketingType = Literal["lead_form_filled", "event_attended", "ad_engagement", "newsletter_reply", "high_intent_page_visit", "post_reply"]
 _ONE_PER_KEY = text("source = 'marketing'")  # written out: a bound value stops matching the partial index
 _contacts = table("contacts", column("id", UUID), column("email", String))
+_companies = table("companies", column("id", UUID), column("domain", String))
 
 
 class Company(BaseModel):
@@ -131,6 +132,8 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, li
     link = link or {}
     contact_id = link.get("contact_id") or contact_id
     company_id = (watch.company_id if watch else None) or link.get("company_id")
+    if company_id is None and domain:  # a company the CRM knows by domain, though nobody watches it: the signal still belongs on its timeline
+        company_id = await session.scalar(select(_companies.c.id).where(_companies.c.domain == domain).limit(1))
     occurred = (event.occurred_at.astimezone(UTC).replace(tzinfo=None) if event.occurred_at and event.occurred_at.tzinfo else event.occurred_at) or now
     info = {
         "source": event.source, "campaign": event.campaign, "asset": event.asset, "lead_id": str(event.lead_id) if event.lead_id else None,
@@ -145,13 +148,13 @@ async def _store(session: AsyncSession, event: MarketingEvent, now: datetime, li
     )  # fmt: skip
     done = await session.execute(insert(IntentSignalRecord).values(**values).on_conflict_do_nothing(index_elements=["signal_key"], index_where=_ONE_PER_KEY))
     if not done.rowcount:
-        return False, bool(watch), False
+        return False, bool(watch or company_id), False
     flagged = False
     # A client is only checked when someone we know moves on; a strong form fill there is stored, never flagged.
     if watch is not None and strength == "strong" and watch.segment != "client" and not watch.trigger_reason:
         trigger_watch(watch, MARKETING_TRIGGER, now)
         flagged = True
-    return True, bool(watch), flagged
+    return True, bool(watch or company_id), flagged
 
 
 async def record_reply(session: AsyncSession, *, reply_id: str, domain: str | None, text: str | None, channel: str | None = None, person: Person | None = None,
