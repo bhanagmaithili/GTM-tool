@@ -718,7 +718,7 @@ export const useRevokeIntegrationKey = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it.
+ * The lead inbox, newest first (or most important first), with the account and prospect each lead matches, and whether you can work it.
  * @summary Get Lead Inbox
  */
 export const getGetLeadInboxUrl = (params?: GetLeadInboxParams,) => {

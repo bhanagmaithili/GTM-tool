@@ -16,6 +16,8 @@ import type { InboundLeadDomain } from './inboundLeadDomain';
 import type { InboundLeadEmail } from './inboundLeadEmail';
 import type { InboundLeadFirstName } from './inboundLeadFirstName';
 import type { InboundLeadForm } from './inboundLeadForm';
+import type { InboundLeadImportance } from './inboundLeadImportance';
+import type { InboundLeadImportanceReason } from './inboundLeadImportanceReason';
 import type { InboundLeadLastName } from './inboundLeadLastName';
 import type { InboundLeadLinkedinUrl } from './inboundLeadLinkedinUrl';
 import type { InboundLeadMessage } from './inboundLeadMessage';
@@ -49,6 +51,10 @@ export interface InboundLead {
   first_name: InboundLeadFirstName;
   form: InboundLeadForm;
   id: string;
+  /** How important the lead looks, from the qualifier: A, B or C (any other word it sends is kept as text). None = not said. */
+  importance?: InboundLeadImportance;
+  /** Why, in the qualifier's words. */
+  importance_reason?: InboundLeadImportanceReason;
   last_name: InboundLeadLastName;
   /** A partnership lead nobody has acted on in 24 hours: the inbox shows "Late: 24 hours, no one has acted". */
   late?: boolean;

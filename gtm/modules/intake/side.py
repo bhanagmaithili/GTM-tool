@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations import google_chat
@@ -74,6 +74,36 @@ def parse(item: dict[str, Any] | None) -> dict[str, Any] | None:
         "side_reason": _text(item.get("side_reason")), "partner_fit": fit if side == "partnership" and fit in FITS else None,
         "partner_fit_reason": _text(item.get("partner_fit_reason")) if side == "partnership" else None,
     }  # fmt: skip
+
+
+def importance_of(item: dict[str, Any] | None) -> tuple[str | None, str | None]:
+    """The qualifier's importance and why, read tolerantly: A/B/C in any case; any other word is kept as text (shortened); missing = None. Never an error."""
+    if not isinstance(item, dict):
+        return None, None
+    value = _text(item.get("importance"))
+    return ((value[:16].upper() if len(value) == 1 else value[:16]) if value else None), _text(item.get("importance_reason"))
+
+
+async def store_importance(session: AsyncSession, lead: Lead, item: dict[str, Any] | None) -> None:
+    """Keep the qualifier's importance and why on the lead, in a savepoint: a failure here never blocks the lead. Not said = left as it was."""
+    value, why = importance_of(item)
+    if value is None:
+        return
+    try:
+        async with session.begin_nested():
+            lead.importance, lead.importance_reason = value, why
+    except Exception:  # noqa: BLE001
+        log.warning("importance not stored for lead %s", lead.id)
+
+
+def importance_order() -> list[Any]:
+    """Most important first: A, B, C, then any other word, then none."""
+    return [case((func.upper(Lead.importance) == "A", 1), (func.upper(Lead.importance) == "B", 2), (func.upper(Lead.importance) == "C", 3), (Lead.importance.is_not(None), 4), else_=5)]
+
+
+def importance_line(lead: Lead) -> str:
+    """" Importance B: why." for a chat post, or nothing."""
+    return f" Importance {lead.importance}{': ' + lead.importance_reason if lead.importance_reason else ''}." if lead.importance else ""
 
 
 def headline(verdict: str, answer: dict[str, Any], reason: str | None) -> str:
@@ -256,7 +286,7 @@ async def chat_post(session: AsyncSession, lead: Lead, person: UserRecord, cfg: 
         return "off"
     settings = await session.scalar(select(NotificationSettingsRecord).limit(1))
     who = audience.mention(person.email, settings) if settings is not None and person.email else person.name
-    return await _post(session, PARTNER_SPACE, lead, f"Partnership lead received: {_who(lead)}{', ' + lead.motion if lead.motion else ''}, assigned to {who}.", now, "chat_posted", "Partner Leads", person.name)
+    return await _post(session, PARTNER_SPACE, lead, f"Partnership lead received: {_who(lead)}{', ' + lead.motion if lead.motion else ''}, assigned to {who}.{importance_line(lead)}", now, "chat_posted", "Partner Leads", person.name)
 
 
 # ---- the 24-hour alert -------------------------------------------------------------------------------------------------------------------------

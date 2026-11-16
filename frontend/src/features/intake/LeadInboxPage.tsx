@@ -8,10 +8,11 @@ import type { GetLeadInboxParams, GetLeadInboxStatus, InboundLead } from "@/shar
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
 import { useMarketingLinks } from "@/features/marketing/useMarketingLinks";
-import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Select, Skeleton, Tabs, TabsList, TabsTrigger, toast, Toolbar } from "@/shared/ui";
 import { AcceptLeadDialog } from "./AcceptLeadDialog";
 import { AddLeadDialog } from "./AddLeadDialog";
 import { ImportListDialog } from "./ImportListDialog";
+import { IMPORTANCE_FILTERS } from "./side";
 import { LeadHistoryDialog } from "./LeadHistoryDialog";
 import { PartnerAcceptDialog } from "./PartnerAcceptDialog";
 import { LeadRow, type LeadAction } from "./LeadRow";
@@ -51,10 +52,12 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
   const designation = params.get("designation") ?? "";
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
+  const importance = params.get("importance") ?? "";
+  const sort = params.get("sort") === "importance" ? "importance" : "newest";
   const queue = !partner && params.get("side") === "unclear" ? "unclear" : "sales";
   const side: InboxSide = partner ? "partnership" : queue;
   const unclear = useGetLeadInbox({ side: "unclear", status: "pending", limit: 1 } as GetLeadInboxParams, { query: { staleTime: 60_000, enabled: !partner } }).data?.counts?.pending ?? 0;
-  const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
+  const inbox = useGetLeadInbox({ side, status, q: q || undefined, company: company || undefined, designation: designation || undefined, date_from: from || undefined, date_to: to || undefined, importance: importance || undefined, sort: sort === "importance" ? "importance" : undefined, limit: 100 } as GetLeadInboxParams, { query: { placeholderData: keepPreviousData } });
   const links = useMarketingLinks();
   const access = useInboxAccess(inbox.data);
   // The Marketing workspace only looks (the server refuses its writes), so nothing here offers one; the side shows as a tag.
@@ -184,6 +187,16 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
         />
         <Input value={company} onChange={(event) => set("company", event.target.value || null)} placeholder="Company" aria-label="Filter by company" className="w-full sm:w-44" />
         <Input value={designation} onChange={(event) => set("designation", event.target.value || null)} placeholder="Designation" aria-label="Filter by designation" className="w-full sm:w-44" />
+        <Select aria-label="Filter by importance" value={importance} onChange={(event) => set("importance", event.target.value || null)} className="w-full sm:w-40">
+          <option value="">Any importance</option>
+          {IMPORTANCE_FILTERS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </Select>
+        <Select aria-label="Sort leads" value={sort} onChange={(event) => set("sort", event.target.value === "importance" ? "importance" : null)} className="w-full sm:w-44">
+          <option value="newest">Newest first</option>
+          <option value="importance">Most important first</option>
+        </Select>
         <Input type="date" value={from} onChange={(event) => set("from", event.target.value || null)} aria-label="Arrived from" className="w-full sm:w-40" />
         <Input type="date" value={to} onChange={(event) => set("to", event.target.value || null)} aria-label="Arrived until" className="w-full sm:w-40" />
       </Toolbar>
@@ -195,9 +208,9 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
         ) : !items.length ? (
           <EmptyState
             icon={Inbox}
-            title={partner && status === "pending" && !q ? "No partnership leads waiting" : q || company || designation || from || to ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
+            title={partner && status === "pending" && !q ? "No partnership leads waiting" : q || company || designation || from || to || importance ? "No leads match" : status === "pending" ? "No leads waiting" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} leads`}
             description={
-              status === "pending" && !q && !company && !designation
+              status === "pending" && !q && !company && !designation && !importance
                 ? admin
                   ? "Connect the website forms and LinkedIn lead forms with a key from Settings → Integrations, or import an event list."
                   : "New leads from the website, LinkedIn and events show up here."
@@ -232,7 +245,7 @@ export function LeadInbox({ workspace }: { workspace: "sales" | "partner" }) {
             setAdding(false);
             setParams((current) => {
               const next = new URLSearchParams(current);
-              ["company", "designation", "from", "to"].forEach((key) => next.delete(key));
+              ["company", "designation", "from", "to", "importance", "sort"].forEach((key) => next.delete(key));
               next.set("q", found.email);
               if (found.status && found.status !== "pending" && STATUSES.some((s) => s.value === found.status)) next.set("status", found.status);
               else next.delete("status");

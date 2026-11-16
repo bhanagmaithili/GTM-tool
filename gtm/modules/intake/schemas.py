@@ -122,6 +122,8 @@ class InboundLead(BaseModel):
     motion: str | None = Field(None, description="M1, M2, M4 (sales) or M3, M5 (partnership).")
     also_partner: bool = Field(False, description="A sales lead that could also be a partner (\"Could also be a partner\").")
     partner_fit: Literal["strong", "possible", "weak"] | None = Field(None, description="For a partnership lead: how good a partner it looks.")
+    importance: str | None = Field(None, description="How important the lead looks, from the qualifier: A, B or C (any other word it sends is kept as text). None = not said.")
+    importance_reason: str | None = Field(None, description="Why, in the qualifier's words.")
     side_set_by: PersonRef | None = Field(None, description="The person who chose the side, when one did (else the qualifier did).")
     late: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".")
 

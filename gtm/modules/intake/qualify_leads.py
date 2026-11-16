@@ -118,6 +118,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, output: dict[st
         reason = qualify._text(item.get("reason")) if item else None
         tier = qualify._one_of(item.get("tier"), icp_verdict.TIERS) if item else None
         answer = side.parse(item)
+        await side.store_importance(session, lead, item)
         partner = answer is not None and answer["side"] == "partnership" and lead.side_set_by_id is None
         said = f"The qualification agent says {verdict}" + (f" (tier {tier})" if tier else "") + (f": {reason}" if reason else ".") + (" It waits for Annie to decide." if verdict == "Needs review" else "")
         if partner:

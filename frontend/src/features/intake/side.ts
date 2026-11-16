@@ -18,6 +18,9 @@ export interface LeadSideFields {
   side_set_by?: { id: string; name: string } | null;
   /** A partnership lead nobody has acted on in 24 hours. */
   late?: boolean;
+  /** How important the lead looks, from the qualifier: A, B or C (any other word is shown as text); null = not said. */
+  importance?: string | null;
+  importance_reason?: string | null;
 }
 
 export type SidedLead = InboundLead & LeadSideFields;
@@ -38,6 +41,16 @@ export function sideLabel(lead: LeadSideFields): string | null {
 }
 
 export const partnerFitLabel: Record<PartnerFit, string> = { strong: "Strong partner fit", possible: "Possible partner fit", weak: "Weak partner fit" };
+
+/** The badge for an importance: always the word (A red, B amber, C grey); an unknown word is shown as it came, in grey. */
+export function importanceTag(importance: string | null | undefined): { label: string; color: "red" | "amber" | "gray" } | null {
+  const value = importance?.trim();
+  if (!value) return null;
+  const color = value.toUpperCase() === "A" ? "red" : value.toUpperCase() === "B" ? "amber" : "gray";
+  return { label: `Importance ${value.length === 1 ? value.toUpperCase() : value}`, color };
+}
+
+export const IMPORTANCE_FILTERS = [{ value: "A", label: "Importance A" }, { value: "B", label: "Importance B" }, { value: "C", label: "Importance C" }, { value: "none", label: "No importance" }] as const;
 
 /** Whether "Which side?" is offered: only on a lead still waiting, as the server only moves those. */
 export const canMoveSide = (lead: Pick<InboundLead, "status">, canTriage: boolean) => canTriage && lead.status === "pending";
