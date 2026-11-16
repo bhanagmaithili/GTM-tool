@@ -16,4 +16,8 @@ export const AuditRowSchedule = {
   monthly: 'monthly',
   before_event: 'before_event',
   before_publish: 'before_publish',
+  after_posted: 'after_posted',
+  after_import: 'after_import',
+  after_event: 'after_event',
+  after_deploy: 'after_deploy',
 } as const;

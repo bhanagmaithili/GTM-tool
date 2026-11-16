@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type AuditEditSchedule = 'manual' | 'daily' | 'weekly' | 'monthly' | 'before_event' | 'before_publish' | null;
+export type AuditEditSchedule = 'manual' | 'daily' | 'weekly' | 'monthly' | 'before_event' | 'before_publish' | 'after_posted' | 'after_import' | 'after_event' | 'after_deploy' | null;

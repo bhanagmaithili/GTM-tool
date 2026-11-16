@@ -7877,6 +7877,160 @@
         "title": "AssignmentWindow",
         "type": "object"
       },
+      "AssuranceReport": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssuranceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "rows"
+        ],
+        "title": "AssuranceReport",
+        "type": "object"
+      },
+      "AssuranceRow": {
+        "properties": {
+          "failed_in_a_row": {
+            "title": "Failed In A Row",
+            "type": "integer"
+          },
+          "fixed": {
+            "description": "Findings closed this week because a later run no longer showed them.",
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "running",
+                  "succeeded",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "late": {
+            "description": "A scheduled audit with no run since its period began, past the one-day grace.",
+            "title": "Late",
+            "type": "boolean"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new": {
+            "description": "Findings first seen this week.",
+            "title": "New",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Still open at the end of the week.",
+            "title": "Open",
+            "type": "integer"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "runs_this_week": {
+            "title": "Runs This Week",
+            "type": "integer"
+          },
+          "schedule": {
+            "title": "Schedule",
+            "type": "string"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "trend": {
+            "description": "Open now minus open at the start of the week: negative is better.",
+            "title": "Trend",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "slot",
+          "schedule",
+          "owner_name",
+          "last_run_at",
+          "last_status",
+          "runs_this_week",
+          "failed_in_a_row",
+          "late",
+          "new",
+          "fixed",
+          "open",
+          "high",
+          "medium",
+          "low",
+          "trend"
+        ],
+        "title": "AssuranceRow",
+        "type": "object"
+      },
       "Attached": {
         "description": "A new account candidate's signals, moved onto its account.",
         "properties": {
@@ -8483,7 +8637,11 @@
                   "weekly",
                   "monthly",
                   "before_event",
-                  "before_publish"
+                  "before_publish",
+                  "after_posted",
+                  "after_import",
+                  "after_event",
+                  "after_deploy"
                 ],
                 "type": "string"
               },
@@ -8689,7 +8847,11 @@
               "weekly",
               "monthly",
               "before_event",
-              "before_publish"
+              "before_publish",
+              "after_posted",
+              "after_import",
+              "after_event",
+              "after_deploy"
             ],
             "title": "Schedule",
             "type": "string"
@@ -34634,6 +34796,17 @@
       },
       "FindingRow": {
         "properties": {
+          "asset_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Ref"
+          },
           "channel": {
             "anyOf": [
               {
@@ -34674,6 +34847,17 @@
             "format": "date-time",
             "title": "Last Seen At",
             "type": "string"
+          },
+          "screenshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screenshot Url"
           },
           "severity": {
             "title": "Severity",
@@ -61744,6 +61928,12 @@
             "title": "Group",
             "type": "string"
           },
+          "high_findings": {
+            "default": 0,
+            "description": "Of those, the high-severity ones.",
+            "title": "High Findings",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -61771,6 +61961,12 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "open_findings": {
+            "default": 0,
+            "description": "Open audit findings filed under this channel.",
+            "title": "Open Findings",
+            "type": "integer"
           },
           "owner": {
             "anyOf": [
@@ -66369,6 +66565,163 @@
           "link_checked_at"
         ],
         "title": "ProofRow",
+        "type": "object"
+      },
+      "ProposalDecision": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "ProposalDecision",
+        "type": "object"
+      },
+      "ProposalList": {
+        "properties": {
+          "can_decide": {
+            "description": "This person may approve or decline (the first forty are an admin's).",
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_run": {
+            "description": "False until the Propose Tier 1 changes audit has a Studio agent id and is on.",
+            "title": "Can Run",
+            "type": "boolean"
+          },
+          "first_list": {
+            "title": "First List",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "tier1_count": {
+            "title": "Tier1 Count",
+            "type": "integer"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "rows",
+          "can_run",
+          "can_decide",
+          "tier1_count",
+          "first_list"
+        ],
+        "title": "ProposalList",
+        "type": "object"
+      },
+      "ProposalRow": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "keep",
+              "replace",
+              "add"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account it names; empty when no single account matched.",
+            "title": "Company Id"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "replaces_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replace: the Tier 1 account that makes way.",
+            "title": "Replaces Name"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "company_id",
+          "account_name",
+          "domain",
+          "replaces_name",
+          "reason",
+          "evidence_url",
+          "status"
+        ],
+        "title": "ProposalRow",
         "type": "object"
       },
       "ProspectBulkReview": {
@@ -120276,6 +120629,104 @@
         ]
       }
     },
+    "/api/v2/marketing/abm/proposals": {
+      "get": {
+        "description": "What Propose Tier 1 changes suggested and nobody has decided yet.",
+        "operationId": "get_proposals",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Proposals",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/proposals/run": {
+      "post": {
+        "description": "Ask Studio for keep, replace and add suggestions. Changes no tier; the suggestions wait for a decision.",
+        "operationId": "run_proposals",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Proposals",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
+    "/api/v2/marketing/abm/proposals/{row_id}/decision": {
+      "post": {
+        "description": "Approve (this sets the tier, with the reason in the tier log) or decline one suggestion.",
+        "operationId": "decide_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Proposal",
+        "tags": [
+          "marketing-abm"
+        ]
+      }
+    },
     "/api/v2/marketing/abm/{account_id}/approve": {
       "post": {
         "operationId": "approve_account",
@@ -122109,6 +122560,57 @@
           }
         },
         "summary": "List Audits",
+        "tags": [
+          "marketing control panel"
+        ]
+      }
+    },
+    "/api/v2/marketing/control/audits/assurance": {
+      "get": {
+        "description": "The weekly assurance report: every audit that ran, when, findings new, still open and fixed, severity and the trend since last week.",
+        "operationId": "assurance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssuranceReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assurance",
         "tags": [
           "marketing control panel"
         ]

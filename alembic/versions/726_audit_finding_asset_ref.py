@@ -1,7 +1,7 @@
 """Audit findings carry the asset they are about and a screenshot link (X-10).
 
 Revision ID: 726
-Revises: 723
+Revises: 725
 Create Date: 2026-11-17
 
 Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -9,7 +9,7 @@ Placeholder number: Build re-parents it onto its train. Idempotent.
 from alembic import op
 
 revision = "726"
-down_revision = "723"
+down_revision = "725"
 branch_labels = None
 depends_on = None
 

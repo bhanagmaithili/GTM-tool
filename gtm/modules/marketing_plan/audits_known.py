@@ -30,6 +30,7 @@ KNOWN = (
     {"key": "claims_site", "name": "Claims audit, site pages", "motion": "advocacy", "kind": "studio", "agent_id": "6afa70727a5225503b498520", "slot": "marketing.audit.claims_site", "schedule": "monthly", "off": True},
     {"key": "website_sanity", "name": "Website sanity check", "motion": "be-found", "kind": "studio", "slot": "marketing.audit.website_sanity", "schedule": "weekly", "day": 0, "off": True},  # also after every Framer deploy (the publish flow calls trigger('after_deploy'))
     {"key": "assurance_schedule", "name": "Audits that did not run on schedule", "motion": "be-found", "kind": "crm_report", "slot": "marketing.audit.assurance_schedule", "schedule": "daily", "off": True},
+    {"key": "tier1_propose", "name": "Propose Tier 1 changes", "motion": "abm", "kind": "studio", "mode": "PROPOSE", "slot": "marketing.abm.tier1_propose", "off": True},  # C25-1: run by a person from the hunt list, never on a schedule
     {"key": "abm_coverage", "name": "ABM coverage report", "motion": "abm", "kind": "crm_report"},
     {"key": "advocacy_ask_outcome", "name": "Advocacy ask outcome report", "motion": "advocacy", "kind": "crm_report", "blocked_reason": "Needs the ask log, which does not exist yet"},
 )

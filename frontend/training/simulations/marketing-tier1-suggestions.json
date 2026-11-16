@@ -1,0 +1,38 @@
+{
+  "id": "marketing-tier1-suggestions",
+  "title": "Suggested Tier 1 changes",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "C25-1"
+  ],
+  "release": "v5.76-tier1prop",
+  "version": "v5.76-tier1prop",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing"
+  ],
+  "summary": "Ask for keep, replace and add suggestions for the Tier 1 list, and decide each one.",
+  "learned": [
+    "Where suggestions appear",
+    "Who decides",
+    "What an approval does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing",
+      "text": "On Marketing, under the Tier 1 hunt list, the Suggested Tier 1 changes card shows each suggestion: keep, replace or add, with its reason. Propose Tier 1 changes asks Studio for new ones.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Nothing changes until it is approved. The CEO and anyone named under Settings, Permissions, Tier 1 approvers decide; the first forty need an admin. An approval sets the tier and is kept in the tier log. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
