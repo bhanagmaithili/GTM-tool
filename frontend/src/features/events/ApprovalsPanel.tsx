@@ -198,7 +198,7 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency
                 {kind in APPROVAL_LABELS ? null : <option value={kind}>{words(kind)}</option>}
               </Select>
             </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <Field label="Amount" error={errors.amount} hint="Whole units, for example 1200">
                 <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
               </Field>

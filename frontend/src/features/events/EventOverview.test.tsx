@@ -55,7 +55,12 @@ describe("Event overview layout", () => {
   it("wraps a long document filename", () => {
     const { container } = render(<DocumentsPanel eventId="e1" canEdit documents={[{ id: "d1", kind: "agreement", filename: LONG, url: "https://drive.example/x" } as never]} onChange={vi.fn()} />);
     const link = screen.getByRole("link", { name: LONG });
-    expect(link.parentElement).toHaveClass("min-w-0", "break-words");
+    // The link may sit in a span inside the row's text container: walk up until one ancestor carries both wrapping classes.
+    let wrapper: HTMLElement | null = link.parentElement;
+    while (wrapper && !(wrapper.classList.contains("min-w-0") && wrapper.classList.contains("break-words"))) wrapper = wrapper.parentElement;
+    expect(wrapper).not.toBeNull();
+    expect(wrapper).toHaveClass("min-w-0", "break-words");
+    expect(wrapper?.closest("[data-testid=document-row]")).not.toBeNull();
     expect(container.querySelector("button")).toHaveClass("shrink-0");
   });
 
@@ -86,7 +91,7 @@ describe("Event overview layout", () => {
     page();
     expect(screen.getByRole("button", { name: "Edit details" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Move to Confirmed" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Attach" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Attach document" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add item" })).toBeInTheDocument();
     expect(screen.getByText("Confirmed needs an agreement and a quote.")).toHaveAttribute("role", "status");
   });
