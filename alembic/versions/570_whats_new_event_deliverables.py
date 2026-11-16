@@ -1,7 +1,7 @@
 """What's new: event deliverables in the checklist, dates that follow the event, tasks only when an admin turns them on (16 Nov).
 
-Revision ID: 565
-Revises: 564
+Revision ID: 570
+Revises: 569
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. Number and parent are placeholders for Build to renumber on landing.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "565"
-down_revision = "564"
+revision = "570"
+down_revision = "569"
 branch_labels = None
 depends_on = None
 
