@@ -1,7 +1,7 @@
 """The Marketing Control panel's plan tables (CP1a): motions, channels and results tiles.
 
-Revision ID: 585
-Revises: 584
+Revision ID: 616
+Revises: 615
 Create Date: 2026-11-16
 
 Schema only, nothing seeded: an admin loads the plan (gtm/tools/control_panel_seed.py). Nothing is backfilled and no existing table changes.
@@ -9,8 +9,8 @@ The number is a placeholder until Build renumbers it onto its train. Idempotent 
 """
 from alembic import op
 
-revision = "585"
-down_revision = "584"
+revision = "616"
+down_revision = "615"
 branch_labels = None
 depends_on = None
 

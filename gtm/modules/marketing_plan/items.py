@@ -52,7 +52,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     def opt(name: str, kind=Text) -> ColumnElement:
         return column(name, kind) if name in cols else literal(None)
     program = func.coalesce(opt("program"), t.c.action_payload["program"].astext) if "program" in cols else t.c.action_payload["program"].astext
-    channel = opt("channel") if "channel" in cols else t.c.action_payload["channel"].astext
+    channel = func.coalesce(opt("channel"), t.c.action_payload["channel"].astext) if "channel" in cols else t.c.action_payload["channel"].astext
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
