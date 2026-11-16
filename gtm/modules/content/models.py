@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -36,6 +36,8 @@ class ContentPieceRecord(Base):
     posted_url: Mapped[str | None] = mapped_column(Text)  # filled by Mark as posted (R2)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime)
     asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("marketing_assets.id", ondelete="SET NULL"))  # the asset Mark as posted wrote the URL to
+    account_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"))  # the customer it is about (read-only link)
+    fact_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")  # approved facts (client_facts ids) it uses
     created_by_id: Mapped[uuid.UUID | None] = _user()
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

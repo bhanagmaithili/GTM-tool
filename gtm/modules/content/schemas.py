@@ -16,6 +16,18 @@ Status = Literal["draft", "in_review", "sent_back", "approved", "posted"]
 Scope = Literal["mine", "approving", "authored", "all"]
 
 
+class LinkedAccount(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class LinkedFact(BaseModel):
+    id: uuid.UUID
+    claim: str
+    value: str | None
+    status: Literal["draft", "approved", "retired", "expired"] = Field(description="What the fact is today; only an approved one can go into approved content.")
+
+
 class ContentPieceCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     kind: Kind = "post"
@@ -24,6 +36,8 @@ class ContentPieceCreate(BaseModel):
     channel: str | None = Field(None, max_length=120)
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = Field(None, description="Who approves it; needed before it can be sent for review.")
+    account_id: uuid.UUID | None = Field(None, description="The customer it is about. A case study, or a piece that names a customer, can't be approved without that customer's sign-off.")
+    fact_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30, description="Approved facts about that customer it uses; each must be approved and unexpired when it is approved.")
 
 
 class ContentPieceChange(BaseModel):
@@ -36,6 +50,8 @@ class ContentPieceChange(BaseModel):
     channel: str | None = Field(None, max_length=120)
     program: str | None = Field(None, max_length=80)
     approver_id: uuid.UUID | None = None
+    account_id: uuid.UUID | None = None
+    fact_ids: list[uuid.UUID] | None = Field(None, max_length=30)
 
 
 class Say(BaseModel):
@@ -66,6 +82,8 @@ class ContentPiece(BaseModel):
     posted_url: str | None
     posted_at: datetime | None
     asset_id: uuid.UUID | None = Field(description="The marketing asset the posted URL was written to.")
+    account: LinkedAccount | None = Field(description="The customer it is about.")
+    facts: list[LinkedFact] = Field(description="The facts it uses, with what each is today.")
     created_at: datetime
     updated_at: datetime
     can_edit: bool = Field(description="You may change the draft (its author or an admin, while it is a draft or sent back).")

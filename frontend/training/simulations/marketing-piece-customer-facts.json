@@ -1,0 +1,31 @@
+{
+  "id": "marketing-piece-customer-facts",
+  "title": "Piece customers",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.46-mktlinks",
+  "version": "v5.46-mktlinks",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "Say which customer a piece is about and which approved facts it uses, and see what blocks approval.",
+  "learned": [
+    "Where a piece's customer and facts are set, and why approval can be blocked"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "target": "nav-marketing-review-send",
+      "text": "Open a piece in Review & send. Pick the customer it is about and the approved facts it uses. A case study, or a piece that names a customer, can't be approved until that customer's sign-off is on record, and an expired fact blocks it too. The message says which to fix.",
+      "action": "next"
+    }
+  ]
+}

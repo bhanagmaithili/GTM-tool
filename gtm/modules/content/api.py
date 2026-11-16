@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.content import posting, service
+from gtm.modules.content import links, posting, service
 from gtm.modules.content.models import ContentPieceRecord as Record
 from gtm.modules.content.schemas import ContentPiece, ContentPieceChange, ContentPieceCounts, ContentPieceCreate, ContentPieceDetail, Say, Scope, Status
 from gtm.platform.auth import CurrentActor
@@ -35,12 +35,13 @@ async def get_content_piece_counts(session: DbSession, actor: CurrentActor) -> C
 async def create_content_piece(body: ContentPieceCreate, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
     """A manual draft: you are its author and it is waiting on you until you send it for review."""
     service.require_marketing(actor)
+    await links.check_links(session, body.account_id, body.fact_ids)
     approver_id = body.approver_id or await posting.standing_approver(session, body.kind)
     await service.check_approver(session, approver_id)
     now = utc_now_naive()
     piece = Record(id=uuid.uuid4(), kind=body.kind, title=service.need_title(body.title), body=body.body, link=service.tidy(body.link), channel=service.tidy(body.channel),
                    program=service.tidy(body.program), status="draft", author_id=actor.user_id, owner_id=actor.user_id, approver_id=approver_id,
-                   created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
+                   account_id=body.account_id, fact_ids=[str(i) for i in body.fact_ids], created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
     session.add(piece)
     await session.flush()
     service.log(session, piece, actor, "created")
@@ -65,6 +66,11 @@ async def change_content_piece(piece_id: uuid.UUID, body: ContentPieceChange, se
     if "approver_id" in sent:
         await service.check_approver(session, sent["approver_id"])
         piece.approver_id = sent["approver_id"]
+    if "account_id" in sent or "fact_ids" in sent:
+        account_id = sent["account_id"] if "account_id" in sent else piece.account_id
+        fact_ids = sent["fact_ids"] if sent.get("fact_ids") is not None else ([] if "account_id" in sent and account_id != piece.account_id else [uuid.UUID(str(i)) for i in piece.fact_ids or []])
+        await links.check_links(session, account_id, fact_ids)
+        piece.account_id, piece.fact_ids = account_id, [str(i) for i in fact_ids]
     if "title" in sent:
         piece.title = service.need_title(sent["title"] or "")
     for name in ("kind", "body"):
@@ -123,6 +129,7 @@ async def approve_content_piece(piece_id: uuid.UUID, session: DbSession, actor: 
     service.need(service.may_review(actor, piece), "Only its approver or an admin can approve it.")
     service.need_status(piece, "in_review")
     service.need_someone_else(actor, piece)
+    await links.need_clear_to_approve(session, piece)
     piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, utc_now_naive(), actor.user_id
     service.log(session, piece, actor, "approved")
     await session.commit()
