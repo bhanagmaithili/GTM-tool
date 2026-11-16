@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.events import approval_activity, config
 from gtm.modules.events import vocabulary as v
-from gtm.modules.events.models import EventApprovalDecisionRecord, EventApprovalRecord, EventRecord
+from gtm.modules.events.models import EventApprovalActivityRecord, EventApprovalDecisionRecord, EventApprovalRecord, EventRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import ADMIN_ROLES, UserRecord
@@ -93,8 +93,37 @@ def may_decide(row: EventApprovalRecord, actor: Actor, decisions: list[EventAppr
     return row.step < len(chain) and _matches(chain[row.step], actor.user_id, actor.role)
 
 
+async def live_decisions(session: AsyncSession, approval_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[EventApprovalDecisionRecord]]:
+    """Each request's answers that still count, oldest first. A "reset" activity line (see ``reset``) names the yes answers it set aside; those rows stay in
+    the table as history but are left out here, so every count (who is still needed, who may answer, the step) ignores them."""
+    if not approval_ids:
+        return {}
+    ignored: set[str] = set()
+    for ref in (await session.scalars(select(EventApprovalActivityRecord.ref).where(EventApprovalActivityRecord.approval_id.in_(approval_ids), EventApprovalActivityRecord.kind == "reset"))).all():
+        ignored |= {str(i) for i in (ref or {}).get("ignored", [])}
+    out: dict[uuid.UUID, list[EventApprovalDecisionRecord]] = {i: [] for i in approval_ids}
+    for d in (await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id.in_(approval_ids)).order_by(EventApprovalDecisionRecord.decided_at))).all():
+        if str(d.id) not in ignored:
+            out[d.approval_id].append(d)
+    return out
+
+
 async def _decisions_of(session: AsyncSession, approval_id: uuid.UUID) -> list[EventApprovalDecisionRecord]:
-    return list((await session.scalars(select(EventApprovalDecisionRecord).where(EventApprovalDecisionRecord.approval_id == approval_id).order_by(EventApprovalDecisionRecord.decided_at))).all())
+    return (await live_decisions(session, [approval_id]))[approval_id]
+
+
+async def reset_yes_answers(session: AsyncSession, row: EventApprovalRecord, actor_id: uuid.UUID | None, text: str, now: datetime) -> bool:
+    """Money-safety: the amount or currency changed after someone already said yes, so those yes answers no longer count. Nothing is deleted or edited:
+    one "reset" line in the request's history names the answers it sets aside, the status goes back to waiting and the step back to 0 (nobody satisfied).
+    Does nothing, and returns False, when there is no live yes. The caller commits."""
+    if row.status not in (WAITING, MORE_INFO):
+        return False
+    yes = _yes(await _decisions_of(session, row.id))
+    if not yes:
+        return False
+    await approval_activity.record(session, row, "reset", text, actor_id, now, {"ignored": [str(d.id) for d in yes]})
+    row.status, row.step = WAITING, 0
+    return True
 
 
 async def current_approvers(session: AsyncSession, row: EventApprovalRecord, decisions: list[EventApprovalDecisionRecord] | None = None) -> list[uuid.UUID]:

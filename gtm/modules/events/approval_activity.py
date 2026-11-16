@@ -34,7 +34,8 @@ async def history(session: AsyncSession, row: EventApprovalRecord, names: dict[u
     def person(user_id: uuid.UUID | None) -> PersonRef | None:
         return PersonRef(id=user_id, name=names.get(user_id, "Someone")) if user_id else None
 
-    items = [HistoryItem(id=a.id, kind="ask" if a.kind == "ask" else a.kind, text=a.text, by=person(a.by_id), at=a.at) for a in lines]  # type: ignore[arg-type]
+    # A "reset" line (the amount or currency changed after a yes) is shown as a change line; the answers it set aside stay in the list below.
+    items = [HistoryItem(id=a.id, kind="change" if a.kind == "reset" else a.kind, text=a.text, by=person(a.by_id), at=a.at) for a in lines]  # type: ignore[arg-type]
     if not any(i.kind == "ask" for i in items):
         items.append(HistoryItem(id=row.id, kind="ask", text=row.description, by=person(row.requested_by_id), at=row.created_at))
     for d in answers:
