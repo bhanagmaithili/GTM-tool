@@ -171,7 +171,8 @@ async def listing(session: AsyncSession, actor: Actor, event_id: uuid.UUID) -> P
     out = [
         EventPass(id=i.id, person=i.person, company_id=i.company_id, company_name=companies.get(i.company_id), prospect_id=i.prospect_id, state=i.state, sponsored=i.sponsored, nominated_by=ref(i.nominated_by), task_id=i.task_id,  # type: ignore[arg-type]
                   history=[PassHistoryLine(state=h.state, actor=ref(h.actor_id), at=h.at, note=h.note) for h in history if h.pass_id == i.id],  # type: ignore[arg-type]
-                  can_approve=i.state in NEXT and can[NEXT[i.state][0]])
+                  can_approve=i.state in NEXT and can[NEXT[i.state][0]],
+                  can_decline=i.state not in ("declined", "confirmed_attending") and (actor.can("manage_event_accounts") or i.nominated_by == actor.user_id))
         for i in items
     ]  # fmt: skip
     included = await included_for(session, event_id)

@@ -15,6 +15,8 @@ import type { EventPassTaskId } from './eventPassTaskId';
 export interface EventPass {
   /** This person may take the pass's next approval step. */
   can_approve: boolean;
+  /** This person may decline this pass: Marketing, or the person who nominated it, while it is not final. */
+  can_decline?: boolean;
   company_id?: EventPassCompanyId;
   company_name?: EventPassCompanyName;
   history: PassHistoryLine[];

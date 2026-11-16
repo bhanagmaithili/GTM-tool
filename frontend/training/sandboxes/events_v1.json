@@ -563,10 +563,89 @@
     ],
     "/api/v2/events/{event_id}/passes": {
       "event_id": "12000000-0000-4000-8000-000000000301",
-      "included": 0,
-      "used": 0,
-      "left": 0,
-      "items": [],
+      "included": 6,
+      "used": 2,
+      "left": 4,
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000b01",
+          "person": "Dana Whitfield",
+          "company_name": "Northwind",
+          "state": "approved_by_head_of_sales",
+          "sponsored": false,
+          "can_approve": true,
+          "can_decline": true,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-10T09:00:00Z"
+            },
+            {
+              "state": "approved_by_head_of_sales",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Jo Park"
+              },
+              "at": "2026-11-11T10:30:00Z"
+            }
+          ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000b02",
+          "person": "Lee Carter",
+          "company_name": "Contoso",
+          "state": "arranged",
+          "sponsored": true,
+          "can_approve": false,
+          "can_decline": true,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-10T09:00:00Z"
+            },
+            {
+              "state": "arranged",
+              "actor": null,
+              "at": "2026-11-12T08:00:00Z"
+            }
+          ]
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000b03",
+          "person": "Priya Nair",
+          "company_name": "Fabrikam",
+          "state": "declined",
+          "sponsored": false,
+          "can_approve": false,
+          "can_decline": false,
+          "history": [
+            {
+              "state": "nominated",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Sam Rivera"
+              },
+              "at": "2026-11-09T09:00:00Z"
+            },
+            {
+              "state": "declined",
+              "actor": {
+                "id": "12000000-0000-4000-8000-000000000a01",
+                "name": "Mia Chen"
+              },
+              "at": "2026-11-12T15:00:00Z"
+            }
+          ]
+        }
+      ],
       "can_nominate": true,
       "can_arrange": true,
       "can_set_included": true,
