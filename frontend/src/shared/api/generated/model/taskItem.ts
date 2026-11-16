@@ -57,7 +57,7 @@ export interface TaskItem {
   record: TaskItemRecord;
   /** weekly or monthly; null for a one-off. */
   recurrence?: TaskItemRecurrence;
-  /** open, completed or dismissed */
+  /** open, needs_approval, completed or dismissed */
   status: string;
   step: TaskItemStep;
   title: string;

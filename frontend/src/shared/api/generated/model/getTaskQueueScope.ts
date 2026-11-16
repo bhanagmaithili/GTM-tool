@@ -13,4 +13,5 @@ export const GetTaskQueueScope = {
   mine: 'mine',
   delegated: 'delegated',
   team: 'team',
+  approving: 'approving',
 } as const;

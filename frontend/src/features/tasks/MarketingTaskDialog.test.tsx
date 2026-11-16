@@ -9,6 +9,7 @@ const mutateAsync = vi.fn().mockResolvedValue({});
 let programs: { value: string; label: string; channels?: string[] }[] = [];
 vi.mock("@/shared/api/generated/tasks/tasks", () => ({
   useListPrograms: () => ({ data: programs }),
+  useGetApprovalSettings: () => ({ data: { default_approver: { id: "me", name: "Abhinav" }, chosen: false } }),
   useCreateMarketingTask: () => ({ mutateAsync, isPending: false }),
 }));
 vi.mock("./useTaskActions", () => ({ useRefreshTasks: () => vi.fn() }));
@@ -30,6 +31,7 @@ describe("MarketingTaskDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add task" }));
     expect(mutateAsync).toHaveBeenCalledWith({ data: expect.objectContaining({ title: "Send the Encore artwork", assigned_to_id: "me" }) });
     expect(mutateAsync.mock.calls[0][0].data).not.toHaveProperty("link_id");
+    expect(mutateAsync.mock.calls[0][0].data.approver_id).toBe("me"); // the default approver is filled in until the person picks another
   });
 
   it("offers the program list once it has options", () => {

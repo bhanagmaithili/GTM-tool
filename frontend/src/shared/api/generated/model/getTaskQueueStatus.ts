@@ -12,4 +12,5 @@ export type GetTaskQueueStatus = typeof GetTaskQueueStatus[keyof typeof GetTaskQ
 export const GetTaskQueueStatus = {
   open: 'open',
   done: 'done',
+  needs_approval: 'needs_approval',
 } as const;

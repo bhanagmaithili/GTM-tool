@@ -59,7 +59,7 @@ export interface TaskDetail {
   record: TaskDetailRecord;
   /** weekly or monthly; null for a one-off. */
   recurrence?: TaskDetailRecurrence;
-  /** open, completed or dismissed */
+  /** open, needs_approval, completed or dismissed */
   status: string;
   step: TaskDetailStep;
   title: string;

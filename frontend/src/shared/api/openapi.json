@@ -6541,6 +6541,50 @@
         "title": "ApprovalRequest",
         "type": "object"
       },
+      "ApprovalSettings": {
+        "properties": {
+          "chosen": {
+            "description": "True when an admin chose them; false when it is only the standing default.",
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "default_approver": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the Marketing task form offers as the approver. Null: nobody is offered."
+          }
+        },
+        "required": [
+          "chosen"
+        ],
+        "title": "ApprovalSettings",
+        "type": "object"
+      },
+      "ApprovalSettingsChange": {
+        "properties": {
+          "default_approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An active teammate, or null to go back to the standing default.",
+            "title": "Default Approver Id"
+          }
+        },
+        "title": "ApprovalSettingsChange",
+        "type": "object"
+      },
       "ApprovalStepIn": {
         "properties": {
           "role": {
@@ -53614,6 +53658,12 @@
             "title": "Done",
             "type": "integer"
           },
+          "needs_approval": {
+            "default": 0,
+            "description": "Marketing: tasks in the view that are done and waiting for their approver.",
+            "title": "Needs Approval",
+            "type": "integer"
+          },
           "no_date": {
             "title": "No Date",
             "type": "integer"
@@ -61067,6 +61117,22 @@
           }
         },
         "title": "SeenPost",
+        "type": "object"
+      },
+      "SendBack": {
+        "properties": {
+          "note": {
+            "description": "What needs changing; the owner sees it as a comment.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SendBack",
         "type": "object"
       },
       "SendBackResult": {
@@ -69357,7 +69423,7 @@
             "title": "Recurrence"
           },
           "status": {
-            "description": "open, completed or dismissed",
+            "description": "open, needs_approval, completed or dismissed",
             "title": "Status",
             "type": "string"
           },
@@ -69626,7 +69692,7 @@
             "title": "Recurrence"
           },
           "status": {
-            "description": "open, completed or dismissed",
+            "description": "open, needs_approval, completed or dismissed",
             "title": "Status",
             "type": "string"
           },
@@ -119525,6 +119591,68 @@
         ]
       }
     },
+    "/api/v2/tasks/marketing/settings": {
+      "get": {
+        "description": "Who the form offers as the approver.",
+        "operationId": "get_approval_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Approval Settings",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "put": {
+        "description": "Admins choose the default approver.",
+        "operationId": "put_approval_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Approval Settings",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/v2/tasks/marketing/{task_id}": {
       "patch": {
         "description": "Change a Marketing task's plan fields: the owner, its creator or an admin may. Only the fields sent change; an empty value clears one.",
@@ -119579,6 +119707,104 @@
         ]
       }
     },
+    "/api/v2/tasks/marketing/{task_id}/approve": {
+      "post": {
+        "description": "Approve a task that is waiting: it is completed with your name and the time, and a repeating task makes its next one.",
+        "operationId": "approve_marketing_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Marketing Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/marketing/{task_id}/send-back": {
+      "post": {
+        "description": "Send a waiting task back to its owner with what needs changing.",
+        "operationId": "send_marketing_task_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Marketing Task Back",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/v2/tasks/programs": {
       "get": {
         "description": "The programs a Marketing task can be filed under: whatever an admin has set up, possibly none.",
@@ -119619,7 +119845,8 @@
               "enum": [
                 "mine",
                 "delegated",
-                "team"
+                "team",
+                "approving"
               ],
               "title": "Scope",
               "type": "string"
@@ -119633,7 +119860,8 @@
               "default": "open",
               "enum": [
                 "open",
-                "done"
+                "done",
+                "needs_approval"
               ],
               "title": "Status",
               "type": "string"

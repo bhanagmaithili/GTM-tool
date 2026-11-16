@@ -11,7 +11,7 @@ from app.models.meeting import to_naive_utc
 
 
 TASK_ENTITY_TYPES = {"company", "contact", "deal"}
-TASK_STATUSES = {"open", "completed", "dismissed"}
+TASK_STATUSES = {"open", "needs_approval", "completed", "dismissed"}
 TASK_PRIORITIES = {"low", "medium", "high"}
 TASK_ASSIGNED_ROLES = {"admin", "ae", "sdr"}
 class TaskBase(SQLModel):

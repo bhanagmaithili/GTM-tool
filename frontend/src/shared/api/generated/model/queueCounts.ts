@@ -10,6 +10,8 @@
  */
 export interface QueueCounts {
   done: number;
+  /** Marketing: tasks in the view that are done and waiting for their approver. */
+  needs_approval?: number;
   no_date: number;
   open: number;
   overdue: number;

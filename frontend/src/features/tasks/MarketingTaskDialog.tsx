@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { toLocalInput, fromLocalInput } from "@/features/calls/callRules";
-import { useCreateMarketingTask, useListPrograms } from "@/shared/api/generated/tasks/tasks";
+import { useCreateMarketingTask, useGetApprovalSettings, useListPrograms } from "@/shared/api/generated/tasks/tasks";
 import type { TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 import { RecordPicker, type PickedRecord } from "./RecordPicker";
@@ -24,7 +24,10 @@ export function MarketingTaskDialog({ onClose, team, meId, morningHour = 9 }: Pr
   const [account, setAccount] = useState<PickedRecord | null>(null);
   const [program, setProgram] = useState("");
   const [channel, setChannel] = useState("");
-  const [approver, setApprover] = useState("");
+  // Until the person picks, the approver is the Setting's default (an admin chooses it; Raghav until then).
+  const defaultApprover = useGetApprovalSettings({ query: { staleTime: 60_000 } }).data?.default_approver?.id ?? "";
+  const [picked, setApprover] = useState<string | null>(null);
+  const approver = picked ?? defaultApprover;
   const [doneWhen, setDoneWhen] = useState("");
   const [repeats, setRepeats] = useState<"" | "weekly" | "monthly">("");
   const [due, setDue] = useState(() => toLocalInput(snoozeTo("tomorrow", new Date(), morningHour)));
