@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { askEventApproval, commentOnEventApproval, decideEventApproval, withdrawEventApproval } from "@/shared/api/generated/events/events";
@@ -49,6 +49,20 @@ function Request({ approval, canEdit, organiser, run }: { approval: ApprovalView
   const decisions = approval.decisions ?? [];
   const names = (approval.waiting_on ?? []).map((person) => person.name).join(", ");
   const trimmed = reason.trim();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [needed, setNeeded] = useState<string | null>(null);
+  // A button that needs a reason stays solid; pressed with an empty box it sends nothing, says why and moves to the box.
+  const guard = (key: string, send: () => void) => () => {
+    if (!trimmed) {
+      setNeeded(key);
+      box.current?.focus();
+      return;
+    }
+    send();
+  };
+  const hintId = (key: string) => `${approval.id}-need-${key}`;
+  const hint = (key: string) => (needed === key && !trimmed ? <p id={hintId(key)} role="alert" className="text-xs font-medium text-danger">Add a reason to use this</p> : null);
+  const aria = (key: string, required: boolean) => (required ? { "aria-disabled": !trimmed, "aria-describedby": needed === key && !trimmed ? hintId(key) : undefined } : {});
   const title = (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <span className="font-medium break-words">{kindLabel(approval.kind)}</span>
@@ -75,18 +89,29 @@ function Request({ approval, canEdit, organiser, run }: { approval: ApprovalView
           {approval.can_decide || canEdit ? (
             <div data-testid="decision-bar" className="space-y-2 rounded-md bg-surface-overlay p-2">
               <Field label="Reason or comment" hint={approval.can_decide ? "Optional when you say Go. Needed to say No go, Go with changes or More info." : undefined}>
-                <Textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+                <Textarea ref={box} rows={2} value={reason} onChange={(event) => { setReason(event.target.value); setNeeded(null); }} />
               </Field>
               <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {approval.can_decide && open
-                  ? decisionsFor(approval.kind).map((decision) => (
-                      <Button key={decision} size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} className="h-auto min-h-7 whitespace-normal py-1" disabled={NEEDS_REASON.has(decision) && !trimmed}
-                        onClick={() => run(async () => { const next = await decideEventApproval(approval.id, { decision: decision as "approve", reason: reason || null }); setReason(""); return next; })}>
-                        {BUTTON_LABELS[decision]}
-                      </Button>
-                    ))
+                  ? decisionsFor(approval.kind).map((decision) => {
+                      const required = NEEDS_REASON.has(decision);
+                      const send = () => run(async () => { const next = await decideEventApproval(approval.id, { decision: decision as "approve", reason: reason || null }); setReason(""); return next; });
+                      return (
+                        <div key={decision} className="flex flex-col gap-1">
+                          <Button size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} className="h-auto min-h-7 whitespace-normal py-1" {...aria(decision, required)} onClick={required ? guard(decision, send) : send}>
+                            {BUTTON_LABELS[decision]}
+                          </Button>
+                          {hint(decision)}
+                        </div>
+                      );
+                    })
                   : null}
-                {canEdit ? <Button size="sm" variant="secondary" disabled={!trimmed} onClick={() => run(async () => { const next = await commentOnEventApproval(approval.id, { text: trimmed }); setReason(""); return next; })}>Comment</Button> : null}
+                {canEdit ? (
+                  <div className="flex flex-col gap-1">
+                    <Button size="sm" variant="secondary" {...aria("comment", true)} onClick={guard("comment", () => run(async () => { const next = await commentOnEventApproval(approval.id, { text: trimmed }); setReason(""); return next; }))}>Comment</Button>
+                    {hint("comment")}
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

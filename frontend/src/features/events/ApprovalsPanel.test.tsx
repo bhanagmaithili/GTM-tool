@@ -118,15 +118,38 @@ describe("Approvals card", () => {
 
   it("lets an approver say Go with no reason, and still asks for one to reject", async () => {
     render(<ApprovalsPanel eventId="e1" canEdit approvals={[approval({ can_decide: true })]} onChange={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "No go" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "No go" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go" }));
     await waitFor(() => expect(api.decide).toHaveBeenCalledWith("a1", { decision: "go", reason: null }));
+  });
+
+  it("keeps reason-required buttons solid; pressed with no reason they send nothing, show a hint and focus the box", () => {
+    render(<ApprovalsPanel eventId="e1" canEdit approvals={[approval({ can_decide: true })]} onChange={vi.fn()} />);
+    for (const name of ["Go with changes", "No go", "More info", "Comment"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).not.toBeDisabled();
+      fireEvent.click(button);
+      expect(screen.getByRole("alert")).toHaveTextContent("Add a reason to use this");
+      expect(button).toHaveAttribute("aria-describedby", screen.getByRole("alert").id);
+      expect(screen.getByLabelText("Reason or comment")).toHaveFocus();
+    }
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(api.comment).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Reason or comment"), { target: { value: "x" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("sends the same answer as before once a reason is given", async () => {
+    render(<ApprovalsPanel eventId="e1" canEdit approvals={[approval({ can_decide: true })]} onChange={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Reason or comment"), { target: { value: "Cut the AV" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go with changes" }));
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("a1", { decision: "go_with_changes", reason: "Cut the AV" }));
   });
 
   it("adds a comment without answering", async () => {
     render(<ApprovalsPanel eventId="e1" canEdit approvals={[approval()]} onChange={vi.fn()} />);
     const button = screen.getByRole("button", { name: "Comment" });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Reason or comment"), { target: { value: " Please attach the quote " } });
     fireEvent.click(button);
     await waitFor(() => expect(api.comment).toHaveBeenCalledWith("a1", { text: "Please attach the quote" }));
