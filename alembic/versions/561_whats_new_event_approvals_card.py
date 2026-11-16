@@ -1,7 +1,7 @@
 """What's new: the event approvals card shows who asked and when, each answer, who is still needed, and takes a comment (Rakesh, 16 Nov).
 
-Revision ID: 560
-Revises: 559
+Revision ID: 561
+Revises: 560
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "560"
-down_revision = "559"
+revision = "561"
+down_revision = "560"
 branch_labels = None
 depends_on = None
 
