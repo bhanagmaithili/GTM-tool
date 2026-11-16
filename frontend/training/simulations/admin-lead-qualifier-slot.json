@@ -1,0 +1,37 @@
+{
+  "id": "admin-lead-qualifier-slot",
+  "title": "Lead qualifier has its own slot",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.37-leadqual",
+  "version": "v5.37-leadqual",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "Marketing lead qualification now has its own Studio slot, off until an admin sets it up.",
+  "learned": [
+    "Where the Marketing lead qualification slot is",
+    "What happens to leads until it is on"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "text": "Marketing lead qualification now has its own Studio slot, marketing.qualify, listed as Marketing lead qualification in the Studio slots. It is separate from account research (sourcing.qualify), which is unchanged. It starts off, with no agent and no webhook.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/agents",
+      "text": "Until an admin sets up the slot and turns it on, new leads are not qualified automatically: each one waits for a person, and nothing is lost. When it is on, the qualify switch in the lead automation settings decides whether leads are sent to it.",
+      "action": "next"
+    }
+  ]
+}
