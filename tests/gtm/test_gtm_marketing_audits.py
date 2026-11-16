@@ -350,10 +350,12 @@ async def test_a_high_finding_about_a_page_blocks_it_until_dismissed_and_the_ass
     await api.patch(f"{BASE}/audits/ads", json={"agent_id": "ads1", "enabled": True, "schedule": "daily"}, headers=ceo)
     ads = await db_session.scalar(text("SELECT id FROM mp_audit WHERE key = 'ads'"))
     assert ads is not None
-    from gtm.modules.marketing_plan.audit_models import AuditRecord
+    from gtm.modules.marketing_plan.audit_models import AuditRecord, AuditRunRecord
     from sqlalchemy import select
 
     audit = await db_session.scalar(select(AuditRecord).where(AuditRecord.key == "ads"))
-    late_at = utc_now_naive().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1, hours=1) - timedelta(days=1) + timedelta(hours=2)
-    assert await audits_assurance.missed(db_session, audit, late_at) is True
-    assert await audits_assurance.missed(db_session, audit, late_at.replace(hour=0, minute=30)) is False  # inside the one-day grace
+    now = utc_now_naive()
+    assert await audits_assurance.missed(db_session, audit, now) is True  # no run in the day it is owed
+    db_session.add(AuditRunRecord(audit_id=audit.id, status="succeeded", started_at=now - timedelta(hours=1)))
+    await db_session.commit()
+    assert await audits_assurance.missed(db_session, audit, now) is False

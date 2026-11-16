@@ -71,10 +71,15 @@ async def missed(session: AsyncSession, audit: AuditRecord, now: datetime | None
         return False
     if audit.kind == "studio" and not audit.agent_id:
         return False
-    since = audits_schedule.period_start(audit.schedule, audit.schedule_day, now)
-    if since is None or now < since + GRACE:
-        return False
-    return not await session.scalar(select(AuditRunRecord.id).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= since).limit(1))
+    return not await session.scalar(select(AuditRunRecord.id).where(AuditRunRecord.audit_id == audit.id, AuditRunRecord.started_at >= expected_since(audit, now)).limit(1))
+
+
+def expected_since(audit: AuditRecord, now: datetime) -> datetime:
+    """The start of the period a run is owed for: this period once the grace has passed, else the one before (a daily audit is only late after a whole day with no run)."""
+    since = audits_schedule.period_start(audit.schedule, audit.schedule_day, now) or now
+    if now >= since + GRACE:
+        return since
+    return audits_schedule.period_start(audit.schedule, audit.schedule_day, since - timedelta(seconds=1)) or since
 
 
 async def schedule_findings(session: AsyncSession) -> dict[str, Any]:
@@ -82,7 +87,7 @@ async def schedule_findings(session: AsyncSession) -> dict[str, Any]:
     now = utc_now_naive()
     rows = []
     for audit in await session.scalars(select(AuditRecord).where(AuditRecord.key != "assurance_schedule", AuditRecord.enabled.is_(True))):
-        since = audits_schedule.period_start(audit.schedule, audit.schedule_day, now)
+        since = expected_since(audit, now) if audit.schedule in audits_schedule.TIMED else now
         if await missed(session, audit, now):
             rows.append({"title": f"Did not run on schedule: {audit.name}", "detail": f"{audit.name} is set to run {audit.schedule.replace('_', ' ')} and has not run since {since:%d %b}.", "severity": "medium", "channel": audit.channel,
                          "fingerprint": f"assurance:late:{audit.key}:{since:%Y%m%d}", "owner_audit": audit.key})  # fmt: skip
