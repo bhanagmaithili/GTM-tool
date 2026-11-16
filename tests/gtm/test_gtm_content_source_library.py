@@ -53,8 +53,19 @@ async def test_the_source_library_has_the_facts_and_only_the_permissions_in_forc
     kinds = [(e["type"], e["source_id"]) for e in got["source_library"]]
     assert kinds == [("approved_fact", f"fact:{fact}"), ("client_permission", f"permission:{ok}")]
     assert got["source_library"][0]["summary"] == "Encore went live in 4 weeks (4 weeks)" and "Quote them on onboarding" in got["source_library"][1]["summary"]
-    # one entry per client, only what is in force: the quote is allowed; the requested logo and the expired reference are not
-    assert got["client_permissions"] == [{"client": "Encore Co", "name_ok": False, "quote_ok": True, "numbers_ok": False, "logo_ok": False, "notes": "Quote them on onboarding"}]
+    # one entry per client, only what is in force: the quote is allowed; the requested logo and the expired reference are not. The approved fact being sent is the number's sign-off: numbers_ok is true
+    assert got["client_permissions"] == [{"client": "Encore Co", "name_ok": False, "quote_ok": True, "numbers_ok": True, "logo_ok": False, "notes": "Quote them on onboarding"}]
+
+
+async def test_a_client_with_an_approved_fact_and_no_permission_record_has_numbers_ok(api, db_session):
+    _, mine = await _marketer(db_session)
+    _, theirs = await _marketer(db_session)
+    account = await make_account(db_session, name="Encore Co")
+    await make_deal(db_session, account, stage="closed_won")
+    fact = await _approved(api, mine, theirs, account, "Encore went live in 4 weeks")
+    piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
+    got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Pillar 1", notes=None)
+    assert got["client_permissions"] == [{"client": "Encore Co", "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}]
 
 
 async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_the_permissions(api, db_session):
@@ -69,7 +80,19 @@ async def test_an_anonymised_customer_is_never_named_in_the_source_library_or_th
     assert "keka" not in json.dumps(got).lower()
     assert [e["type"] for e in got["source_library"]] == ["approved_fact", "client_permission"]
     assert STANDS in got["source_library"][1]["summary"] and got["client_permissions"][0]["client"] == STANDS and got["accounts"][0]["name"] == STANDS
-    assert got["client_permissions"][0]["name_ok"] is False  # an anonymised client's name is never allowed
+    assert got["client_permissions"][0]["name_ok"] is False and got["client_permissions"][0]["numbers_ok"] is True  # an anonymised client's name is never allowed; its approved number is signed off
+
+
+async def test_an_anonymised_client_with_a_fact_and_no_permission_is_listed_under_its_stand_in(api, db_session):
+    _, mine = await _marketer(db_session)
+    _, theirs = await _marketer(db_session)
+    account = await make_account(db_session, name=NAME)
+    await make_deal(db_session, account, stage="closed_won")
+    fact = await _approved(api, mine, theirs, account, "A mid-size HRTech cut setup to 4 weeks", named=False, anonymised_name=STANDS)
+    piece = await db_session.get(Piece, await _piece(api, mine, account, [fact]))
+    got = await pipeline.payload(db_session, piece, asset_type="page", channel=None, program=None, theme="Keka story", notes=None)
+    assert got["client_permissions"] == [{"client": STANDS, "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}]
+    assert "keka" not in json.dumps(got).lower()
 
 
 async def test_the_tier_is_the_accounts_else_the_one_customer_the_facts_name_else_unknown(api, db_session):

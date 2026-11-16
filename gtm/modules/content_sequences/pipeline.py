@@ -68,7 +68,7 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
     tier = str(await session.scalar(select(tier_column).where(companies.c.id == on_tier)) or "") if on_tier is not None and tier_column is not None else ""
     found = (await session.scalars(select(Permission).where(Permission.account_id.in_(list(named))).order_by(Permission.updated_at.desc()))).all() if named else []
     label = lambda account_id: next((names[v.lower()] for v in anonymise.names_for(named[account_id]) if v.lower() in names), named[account_id])  # noqa: E731  (what the customer is called in anything sent)
-    permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id])  # exactly Studio's shape; a client with nothing in force is not listed
+    permissions = shapes.client_permissions(found, label, lambda account_id: label(account_id) != named[account_id], chosen.facts, lambda fact: chosen.owners.get(fact.id))  # exactly Studio's shape; a client with a fact sent has numbers_ok true; one with nothing in force and no fact is not listed
     facts = shapes.approved_facts(chosen.facts)
     library = shapes.source_library(chosen.facts, found, label)
     motion = (sales_motion or "").strip().upper()

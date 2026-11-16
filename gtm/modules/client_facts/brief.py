@@ -24,6 +24,7 @@ class BriefFacts:
     note: str | None = None  # said in the run's note when every fact was sent because no customer matched
     hidden: dict[str, str] = field(default_factory=dict)  # each way of writing (lower case) a customer whose facts here are all anonymised, and what replaces it in every text sent
     accounts: dict[uuid.UUID, str] = field(default_factory=dict)  # the CRM accounts the facts are about (id to name): their client permissions in force go with them
+    owners: dict[uuid.UUID, uuid.UUID | None] = field(default_factory=dict)  # each fact sent (id) to the CRM account it is about, None for a fact about a typed customer name
 
 
 async def for_brief(session: AsyncSession, account_id: uuid.UUID | None, words: str, cap: int = CAP) -> BriefFacts:
@@ -55,4 +56,4 @@ async def for_brief(session: AsyncSession, account_id: uuid.UUID | None, words: 
             said = {stands_in[f.id] for f in group}
             replacement = said.pop() if len(said) == 1 else anonymise.GENERIC
             hidden.update({n.lower(): replacement for n in names(group[0])})
-    return BriefFacts(facts=shown, truncated=truncated, note=note, hidden=hidden, accounts={f.account_id: accounts[f.account_id] for f in chosen if f.account_id})
+    return BriefFacts(facts=shown, truncated=truncated, note=note, hidden=hidden, accounts={f.account_id: accounts[f.account_id] for f in chosen if f.account_id}, owners={f.id: f.account_id for f in chosen})

@@ -68,3 +68,39 @@ def test_an_anonymised_client_never_has_name_ok_true():
 def test_a_fact_without_a_source_has_an_empty_url_not_a_missing_key():
     [entry] = shapes.source_library([_fact(url=None, value=None)], [], label)
     assert entry["url"] == "" and entry["summary"] == "Encore went live in 4 weeks"
+
+
+def _fact_for(customer, *, named=True):
+    return StudioFact(id=uuid.uuid4(), customer=customer, named=named, kind="number", claim="Went live in 4 weeks", value=None, source_url=None, confirmed=True, label="Confirmed", expires_on=None)  # type: ignore[arg-type]
+
+
+def test_a_named_client_with_an_approved_fact_and_no_permission_has_numbers_ok_only():
+    fact = _fact_for("Encore Co")
+    [entry] = shapes.client_permissions([], label, lambda _: False, [fact], lambda _: ACCOUNT)
+    assert entry == {"client": "Encore Co", "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}
+
+
+def test_an_anonymised_client_with_an_approved_fact_is_listed_under_its_stand_in_with_numbers_ok_and_no_name():
+    fact = _fact_for("a customer", named=False)
+    [entry] = shapes.client_permissions([_permission("case_study", account=OTHER, scope="Quote them")], label, lambda a: a == OTHER, [fact], lambda _: OTHER)
+    assert entry["client"] == "a customer" and entry["numbers_ok"] is True and entry["name_ok"] is False and entry["quote_ok"] is True
+    [typed] = shapes.client_permissions([], label, lambda _: False, [fact], None)  # a fact about a typed customer name
+    assert typed == {"client": "a customer", "name_ok": False, "quote_ok": False, "numbers_ok": True, "logo_ok": False, "notes": ""}
+    assert "Encore" not in str([entry, typed])
+
+
+def test_a_permission_without_a_fact_keeps_the_plain_mapping():
+    assert shapes.client_permissions([_permission("quote")], label, lambda _: False, [], lambda _: None) == [{"client": "Encore Co", "name_ok": False, "quote_ok": True, "numbers_ok": False, "logo_ok": False, "notes": ""}]
+    assert shapes.client_permissions([_permission("other")], label, lambda _: False, [], lambda _: None) == []
+
+
+def test_two_anonymised_clients_with_the_same_stand_in_stay_two_entries_with_their_own_flags():
+    third = uuid.uuid4()
+    owners = {}
+    one, two = _fact_for("a customer", named=False), _fact_for("a customer", named=False)
+    owners[one.id], owners[two.id] = OTHER, third
+    labels = {OTHER: "a customer", third: "a customer"}
+    found = [_permission("logo", account=third), _permission("quote", account=OTHER)]
+    got = shapes.client_permissions(found, labels.__getitem__, lambda _: True, [one, two], lambda f: owners[f.id])
+    assert len(got) == 2 and all(e["client"] == "a customer" and e["numbers_ok"] and not e["name_ok"] for e in got)
+    assert sorted((e["logo_ok"], e["quote_ok"]) for e in got) == [(False, True), (True, False)], "flags are not merged between the two"
