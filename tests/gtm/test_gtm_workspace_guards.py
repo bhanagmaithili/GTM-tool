@@ -55,6 +55,7 @@ PARTNER_TESTS = {
     "gtm/modules/dealcycle/meetings.py": 5,
     "gtm/modules/dealcycle/payload.py": 2,
     "gtm/modules/dealcycle/vocabulary.py": 1,
+    "gtm/modules/marketing_abm/service.py": 1,
     "gtm/modules/deals/owners.py": 1,
     "gtm/modules/deals/partner_filters.py": 1,
     "gtm/modules/deals/partner_stages.py": 1,

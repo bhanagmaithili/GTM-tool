@@ -18,7 +18,7 @@ down_revision = "658"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.39-tier1report"
+VERSION = "v5.39-tier1rep"
 _MARKETING = (
     "The Marketing menu has a new Tier 1 report. For each Tier 1 account it shows the week's touches, replies, meetings and intent signals, read from the same timelines as the account page, "
     "and which buying roles we were in touch with (a note shows when nobody spoke to the economic buyer or the champion). Use the arrows to move between weeks; Export downloads the week as a CSV. It only reads: nothing is changed or sent."
