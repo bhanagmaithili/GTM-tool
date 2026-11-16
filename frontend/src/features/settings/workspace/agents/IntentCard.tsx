@@ -6,7 +6,7 @@ import { getGetIntentSettingsQueryKey, saveIntentSettings, useGetIntentSettings 
 import type { IntentSettings } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { ErrorState, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { Button, Dialog, ErrorState, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
@@ -47,6 +47,7 @@ export function IntentCard() {
   const query = useGetIntentSettings();
   const { draft, patch, dirty, discard } = useDraft<IntentSettings>(query.data?.settings);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<boolean | null>(null);
   if (query.isLoading) return <Skeleton className="h-64" />;
   if (query.error || !query.data || !draft) return <ErrorState title="Intent tracking didn't load" />;
   const view = query.data;
@@ -58,6 +59,19 @@ export function IntentCard() {
       toast.success("Intent tracking saved");
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't save intent tracking");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const signalsOn = view.settings.marketing_signals_enabled;
+  const setSignals = async (on: boolean) => {
+    setSaving(true);
+    try {
+      queryClient.setQueryData(getGetIntentSettingsQueryKey(), await saveIntentSettings({ marketing_signals_enabled: on }));
+      toast.success(on ? "Marketing signals are on" : "Marketing signals are off");
+      setConfirming(null);
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't change marketing signals");
     } finally {
       setSaving(false);
     }
@@ -83,6 +97,9 @@ export function IntentCard() {
         {view.stale_flags ? <span className="ml-1">· {formatNumber(view.stale_flags)} flags older than a week, not counted</span> : null}
         {view.check_failing ? <Tag className="ml-1 tabular-nums">{formatNumber(view.check_failing)} check failing</Tag> : null}
       </div>
+      <SettingRow label="Marketing signals" description="When on: replies uploaded under Marketing > Newsletter replies become reply tasks, and Recotap rows show on the account timeline for everyone who can see the account. Nothing is sent to anyone. Off by default.">
+        <Switch checked={signalsOn} disabled={!editable || saving} label={signalsOn ? "On" : "Off"} onChange={(on) => setConfirming(on)} />
+      </SettingRow>
       <SettingRow label="Nightly run">
         <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "On" : "Off"} onChange={(enabled) => patch({ enabled })} />
       </SettingRow>
@@ -123,6 +140,13 @@ export function IntentCard() {
       <SettingRow label="Least time between checks, others" description="Triggered and manual checks ignore this.">
         <NumberField label="Least time between checks, others" value={draft.min_gap_other} min={0} max={365} unit="days" disabled={!editable} onChange={(min_gap_other) => patch({ min_gap_other })} />
       </SettingRow>
+      {confirming !== null ? (
+        <Dialog open onOpenChange={(o) => !o && setConfirming(null)} title={confirming ? "Turn marketing signals on?" : "Turn marketing signals off?"}
+          description={confirming ? "Uploaded newsletter replies will create reply tasks, and Recotap rows will appear on the account timeline for everyone who can see the account. Nothing is sent to anyone." : "New uploads and marketing events will be ignored and nothing will be stored. Tasks and rows already created stay."}
+          footer={<><Button onClick={() => setConfirming(null)}>Cancel</Button><Button variant="primary" loading={saving} onClick={() => void setSignals(confirming)}>{confirming ? "Turn on" : "Turn off"}</Button></>}>
+          <span />
+        </Dialog>
+      ) : null}
     </SettingsCard>
   );
 }
