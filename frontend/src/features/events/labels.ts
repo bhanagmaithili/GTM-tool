@@ -18,3 +18,6 @@ export function toCents(text: string): number | null | undefined {
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : undefined;
 }
 export const STAGES = ["Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done"] as const;
+/** The words an approver may answer a request with: a small request takes approve, reject or more information; a gate takes go, go with changes, no go or more information. */
+export const decisionsFor = (kind: string): string[] => (kind === "expense" ? ["approve", "reject", "more_info"] : ["go", "go_with_changes", "no_go", "more_info"]);
+export const STATUS_TONES: Record<string, "neutral" | "success" | "danger" | "warning" | "info"> = { waiting: "info", more_info: "warning", approved: "success", rejected: "danger", withdrawn: "neutral" };

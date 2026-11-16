@@ -1,5 +1,6 @@
-import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, CalendarRange, ChartColumnBig, CheckSquare, Gauge, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History, ShieldCheck, BadgeCheck } from "lucide-react";
 
+import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
 import type { Workspace } from "@/shared/session/workspace";
 
 export interface CreateAction {
@@ -33,6 +34,8 @@ export interface NavItem {
   badge?: "due" | "sales_sourcing" | "partner_sourcing" | "review";
   /** Only for admins and people with this permission. */
   capability?: string;
+  /** Only for admins and people with any one of these permissions. */
+  anyCapability?: string[];
   /** Lit only on its own path, not on the pages under it (the Marketing home sits above its inbox). */
   exact?: boolean;
 }
@@ -41,6 +44,9 @@ export interface NavGroup {
   label?: string;
   items: NavItem[];
 }
+
+/** What a Finance account sees: the Approvals page and nothing else. The server refuses every other route to it, so this is only the menu. */
+export const FINANCE_NAV: NavGroup[] = [{ items: [{ label: "Approvals", icon: BadgeCheck, to: "/approvals" }] }];
 
 export const NAV: NavGroup[] = [
   {
@@ -73,6 +79,7 @@ export const NAV: NavGroup[] = [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
       { label: "Events", icon: CalendarRange, to: "/events" },
+      { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
   {
@@ -155,6 +162,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
+      { label: "Approvals", icon: BadgeCheck, to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
     ],
   },
   { label: "Insights", items: [{ label: "Training", icon: GraduationCap, to: "/training" }] },
@@ -169,7 +177,8 @@ const PARTNER_ONLY = new Set(["/partner-sourcing"]);
 /** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
 export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales"): NavGroup[] {
   const groups = workspace !== "sales" ? WORKSPACE_NAV[workspace] : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
-  return groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
+  const allowed = (item: NavItem) => (!item.capability || can(item.capability)) && (!item.anyCapability || item.anyCapability.some((capability) => can(capability)));
+  return groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
 }
 
 /** Pages off the sidebar, opened from inside another page; search's "Go to" still offers them. */

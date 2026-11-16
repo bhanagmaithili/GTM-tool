@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MORE_PAGES, NAV, createActionsFor, isActive, navFor, preferRebuilt } from "./nav";
+import { FINANCE_NAV, MORE_PAGES, NAV, createActionsFor, isActive, navFor, preferRebuilt } from "./nav";
 
 const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
 const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
@@ -26,7 +26,7 @@ describe("shell navigation", () => {
     expect(labels.indexOf("Tools")).toBe(labels.indexOf("Engage") + 1);
     expect(labels.indexOf("Insights")).toBe(labels.indexOf("Tools") + 1);
     expect(groups.find((group) => group.label === "Tools")!.items.map((item) => item.to)).toEqual(["/data-room", "/pricing"]);
-    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events"]);
+    expect(groups.find((group) => group.label === "Engage")!.items.map((item) => item.label)).toEqual(["Review & send", "Sequences", "Marketing inbound", "Events", "Approvals"]);
   });
 
   it("gives partner reps the Tools group between Engage and Insights, while Sales keeps its own paths", () => {
@@ -106,7 +106,7 @@ describe("shell navigation", () => {
 describe("the Marketing menu", () => {
   it("lists the dashboard as home, the inbox and Training, lighting only the page on screen", () => {
     const items = navFor(() => true, "marketing").flatMap((group) => group.items);
-    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing", "/marketing/inbound", "/events", "/training"]);
+    expect(items.map((item) => item.to)).toEqual(["/marketing/my-day", "/marketing", "/marketing/inbound", "/events", "/approvals", "/training"]);
     expect(isActive(items[0], "/marketing/tasks")).toBe(true);
     expect(isActive(items[1], "/marketing")).toBe(true);
     expect(isActive(items[1], "/marketing/inbound")).toBe(false);
@@ -129,3 +129,31 @@ describe("every workspace has a menu", () => {
     expect(PARTNER_NAV.length).toBeGreaterThan(0);
   });
 });
+
+describe("the Approvals menu item", () => {
+  const items = (capabilities: string[], workspace: "sales" | "partner" | "marketing" = "sales") => navFor((capability) => capabilities.includes(capability), workspace).flatMap((group) => group.items.map((item) => item.label));
+
+  it("is offered to Finance, the people who run events and who set them up, and no one else", () => {
+    expect(items(["view_event_finance"])).toContain("Approvals");
+    expect(items(["manage_events"])).toContain("Approvals");
+    expect(items(["manage_sourcing"])).toContain("Approvals");
+    expect(items([])).not.toContain("Approvals");
+    expect(items(["review_sales_sourcing", "work_event_leads"])).not.toContain("Approvals");
+    expect(navFor(() => true).flatMap((group) => group.items.map((item) => item.to))).toContain("/approvals");
+  });
+
+  it("sits beside Events in Sales and Marketing and not in Partnerships, and takes nothing else away", () => {
+    for (const workspace of ["sales", "marketing"] as const) {
+      const labels = items(["manage_events"], workspace);
+      expect(labels.indexOf("Approvals")).toBe(labels.indexOf("Events") + 1);
+    }
+    expect(items(["manage_events"], "partner")).not.toContain("Approvals");
+    // Everything a rep saw before is still there, in the same order.
+    expect(items([])).toEqual(["My day", "Pipeline", "Meetings", "Accounts", "Prospects", "Review & send", "Sequences", "Marketing inbound", "Events", "Data room", "Pricing", "Analytics", "Sales plan", "Activity history", "Marketing dashboard"]);
+  });
+
+  it("is the only item a Finance account's menu holds", () => {
+    expect(FINANCE_NAV.flatMap((group) => group.items.map((item) => item.to))).toEqual(["/approvals"]);
+  });
+});
+

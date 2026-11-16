@@ -6,7 +6,7 @@
  */
 import { apiFetch } from "./http";
 
-export type Role = "ceo" | "superadmin" | "admin" | "sales_head" | "ae" | "sdr" | "marketing_head" | "marketing" | "agency";
+export type Role = "ceo" | "superadmin" | "admin" | "sales_head" | "ae" | "sdr" | "marketing_head" | "marketing" | "agency" | "finance";
 
 export interface TeamUser {
   id: string;

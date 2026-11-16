@@ -39,9 +39,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 # `agency` (outsourced prospecting partners) is assignable as an AE/SDR owner in
 # assignments.py / account_sourcing.py, so user management has to accept it too.
-_ROLE_ORDER = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency")
+_ROLE_ORDER = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency", "finance")
 # Admin-level roles (gtm.platform.identity.ADMIN_ROLES), and the owners among them, who hold a superadmin's powers.
 _ADMIN_ROLES = frozenset({"admin", "sales_head", *OWNER_ROLES})
+# Finance sees event approvals and nothing else (gtm.platform.finance_access); only admins give it or change it, like an admin role.
+_ADMIN_GIVEN_ROLES = frozenset({*_ADMIN_ROLES, "finance"})
 ALLOWED_USER_ROLES = set(_ROLE_ORDER)
 _ROLE_CHOICES_MESSAGE = "Role must be one of: " + ", ".join(_ROLE_ORDER)
 
@@ -542,7 +544,7 @@ async def update_user(
     # A delegated team manager can administer ordinary teammates but must not
     # be able to create or modify administrator accounts.
     if not current_user.is_admin and (
-        user.is_admin or data.role in _ADMIN_ROLES
+        user.is_admin or user.role in _ADMIN_GIVEN_ROLES or data.role in _ADMIN_GIVEN_ROLES
     ):
         raise ForbiddenError("Only admins can grant or change administrator access")
     if user.role in OWNER_ROLES and current_user.role not in OWNER_ROLES:
@@ -647,7 +649,7 @@ async def create_user(payload: SeedUserPayload, session: DBSession, current_user
     """Create a placeholder CRM user before their first Google sign-in."""
     await require_workspace_permission(session, current_user, "manage_users")
     email, name, role = _validate_seed_user(payload.email, payload.name, payload.role)
-    if not current_user.is_admin and role in _ADMIN_ROLES:
+    if not current_user.is_admin and role in _ADMIN_GIVEN_ROLES:
         raise ForbiddenError("Only admins can create administrator accounts")
     if current_user.role not in OWNER_ROLES and role in OWNER_ROLES:
         raise ForbiddenError("Only superadmins can create superadmin or CEO accounts")
@@ -687,7 +689,7 @@ async def seed_users(payload: SeedUsersRequest, session: DBSession, current_user
             email, name, role = _validate_seed_user(entry.email, entry.name, entry.role)
         except ForbiddenError:
             continue
-        if not current_user.is_admin and role in _ADMIN_ROLES:
+        if not current_user.is_admin and role in _ADMIN_GIVEN_ROLES:
             raise ForbiddenError("Only admins can create administrator accounts")
         if current_user.role not in OWNER_ROLES and role in OWNER_ROLES:
             raise ForbiddenError("Only superadmins can create superadmin or CEO accounts")

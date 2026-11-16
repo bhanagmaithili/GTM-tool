@@ -85,6 +85,13 @@ async def get_current_user(
     if getattr(user, "role", None) == "agency":
         raise UnauthorizedError("Agency accounts don't sign in to the CRM.")
 
+    # Finance only uses the approval pages: the one allow-list the /api/v2 check reads too (gtm.platform.finance_access), deny by default.
+    if (getattr(user, "role", None) or "").strip().lower() == "finance":
+        from gtm.platform.finance_access import FINANCE_REFUSAL, finance_may
+
+        if not finance_may(request.method, request.scope):
+            raise ForbiddenError(FINANCE_REFUSAL)
+
     if impersonator_id:
         # A view-as token is only as good as the admin behind it: once they are
         # demoted, deactivated or deleted it stops working, instead of living

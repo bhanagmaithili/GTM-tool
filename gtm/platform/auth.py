@@ -18,6 +18,7 @@ from gtm.platform import view_as
 from gtm.platform.config import get_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, Unauthorized
+from gtm.platform.finance_access import ALLOW_FINANCE, FINANCE_REFUSAL, finance_may  # noqa: F401  (ALLOW_FINANCE is the list this check reads; kept importable from here)
 from gtm.platform.identity import ADMIN_ROLES, UserRecord, capabilities_for
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -77,6 +78,10 @@ async def _actor_of(request: Request, session: DbSession, *, write_while_viewing
     # Agency members are tracked as owners of the prospects they work; they never sign in (owner, 2026-10-28).
     if user.role == "agency":
         raise Unauthorized("Agency accounts don't sign in to the CRM.")
+    # Finance only uses the approval pages: one allow-list, deny by default (gtm.platform.finance_access). A view-as session is judged as
+    # the person viewed, so an admin viewing as Finance sees only what Finance sees.
+    if (user.role or "").strip().lower() == "finance" and not finance_may(request.method, request.scope):
+        raise Forbidden(FINANCE_REFUSAL)
     if impersonator_id:
         impersonator = await session.get(UserRecord, impersonator_id)
         if impersonator is None or not impersonator.is_active or impersonator.role not in ADMIN_ROLES:

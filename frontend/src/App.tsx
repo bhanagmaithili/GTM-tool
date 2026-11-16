@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { AppProviders } from "@/app/providers";
 import { BootScreen } from "@/app/BootScreen";
+import { RoleShell } from "@/app/shell/RoleShell";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import ProtectedRoute from "@/app/ProtectedRoute";
 import { HomeRedirect, PartnerPage, SalesPage, WorkspacePage } from "@/app/workspaceRoutes";
@@ -31,7 +32,7 @@ const EventsPage = lazy(() => import("@/features/events/EventsPage"));
 const EventDetailPage = lazy(() => import("@/features/events/EventDetailPage"));
 const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
-const AppShell = lazy(() => import("@/app/shell/AppShell"));
+const ApprovalsPage = lazy(() => import("@/features/events/ApprovalsPage"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
 const AccountRecordPage = lazy(
   () => import("@/features/accounts/AccountRecordPage"),
@@ -126,12 +127,13 @@ export default function App() {
                   path="/"
                   element={
                     <ProtectedRoute>
-                      <AppShell />
+                      <RoleShell />
                     </ProtectedRoute>
                   }
                 >
                   <Route element={<RouteErrorBoundary />}>
                     <Route index element={<HomeRedirect />} />
+                    <Route path="approvals" element={<ApprovalsPage />} />
                     <Route path="events" element={<EventsPage />} />
                     <Route path="events/:id" element={<EventDetailPage />} />
                     <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />

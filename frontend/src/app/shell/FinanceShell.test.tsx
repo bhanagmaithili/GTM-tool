@@ -1,0 +1,40 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import FinanceShell from "./FinanceShell";
+
+vi.mock("@/shared/session/theme", () => ({ useTheme: () => ["light", vi.fn()] }));
+vi.mock("./AccountMenu", () => ({ AccountMenu: () => <div>Account menu</div> }));
+vi.mock("./ViewAs", () => ({ ViewAsChip: () => <div>View as chip</div> }));
+vi.mock("./BeaconWordmark", () => ({ BeaconWordmark: () => <div>beacon</div> }));
+
+const open = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/" element={<FinanceShell />}>
+          <Route path="approvals" element={<p>Approvals page</p>} />
+          <Route path="*" element={<p>Some other page</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+
+describe("the Finance frame", () => {
+  it("shows Approvals as the only menu item", () => {
+    open("/approvals");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav.querySelectorAll("a")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", "/approvals");
+    expect(screen.getByText("Approvals page")).toBeInTheDocument();
+    expect(screen.queryByText("Settings")).toBeNull();
+    expect(screen.queryByText("Search")).toBeNull();
+  });
+
+  it.each(["/", "/events", "/accounts", "/deals/1", "/settings/team", "/marketing", "/partners/my-day"])("sends %s to /approvals", (path) => {
+    open(path);
+    expect(screen.getByText("Approvals page")).toBeInTheDocument();
+    expect(screen.queryByText("Some other page")).toBeNull();
+  });
+});

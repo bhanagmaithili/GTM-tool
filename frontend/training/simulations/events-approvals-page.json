@@ -1,0 +1,54 @@
+{
+  "id": "events-approvals-page",
+  "title": "The Approvals page",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approvals-page"
+  ],
+  "release": "v5.37-evfinance",
+  "version": "v5.37-evfinance",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/approvals"
+  ],
+  "summary": "The Approvals page lists every event's approval requests in one place: what each is for, the amount, who asked and who has answered, and who is still needed. A Finance role can sign in and see only this page. Nothing is sent.",
+  "learned": [
+    "Finding the Approvals page",
+    "Reading who asked, who answered and who is still needed",
+    "Leaving a comment on a request"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "nav-approvals",
+      "text": "Open Approvals in the menu to see every event's approval requests in one place.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "route": "/approvals",
+      "target": "approvals-list",
+      "text": "Each request shows its event with the dates and organiser, the amount, what it is for, who asked and when, and the event's files. Waiting shows only what is still open; All shows everything, newest first.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "approval-request",
+      "text": "Under a request you see each person's answer with the time, and Still needed lists who has yet to answer. Only people named in the approval order get answer buttons; the same rule as on the event page.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "approval-request",
+      "text": "Use the Comment box to leave a note on any request. A comment is not a yes or a no and does not change the request. The Finance role sees this page and nothing else. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
