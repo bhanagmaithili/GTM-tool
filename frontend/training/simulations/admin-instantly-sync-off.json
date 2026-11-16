@@ -1,0 +1,37 @@
+{
+  "id": "admin-instantly-sync-off",
+  "title": "Instantly sync switched off",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "16 Nov"
+  ],
+  "release": "v5.37-instantly",
+  "version": "v5.37-instantly",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "The failing Instantly campaign sync no longer runs or shows in System health.",
+  "learned": [
+    "Why the Instantly row is gone from System health",
+    "What was kept"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings",
+      "text": "Instantly is no longer used, so its campaign sync has been switched off. It was failing on every run, which kept System health red.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings",
+      "text": "The sync-instantly-campaigns row is gone from Settings, System health. Its past run history is kept and nothing was deleted. Everything Instantly wrote earlier stays readable, and campaigns sent from the CRM's own outreach inboxes are not affected.",
+      "action": "next"
+    }
+  ]
+}
