@@ -655,3 +655,21 @@ async def test_a_preview_is_signed_by_the_assigned_sdr_never_the_viewer_and_by_t
     two = (await api.post(f"/api/v2/sequences/{sequence_id}/preview", json={"prospect_id": str(nobody)}, headers=admin)).json()
     assert one["signed_as"] == "Priya Nair" and one["items"][0]["body"].endswith("Priya")
     assert two["signed_as"] == "The Beacon team" and two["items"][0]["body"].endswith("The Beacon team") and "Rakesh" not in two["items"][0]["body"]
+
+
+async def test_an_admin_cannot_enrol_someone_they_dont_work_when_it_would_send_from_their_own_mailbox(api, db_session):
+    sdr_id = await make_user(db_session, role="sdr", name="Priya Nair")
+    admin_id = await make_user(db_session, role="admin", name="Rakesh Kumar")
+    await db_session.commit()
+    admin = bearer(token_for(admin_id, "admin"))
+    sequence_id = await live(api, admin, [EMAIL])
+    account = await make_account(db_session, name="Acme")
+    owned = await make_prospect(db_session, account, first_name="Ada", sdr_id=sdr_id)
+    nobody = await make_prospect(db_session, account, first_name="Bo", email="bo@acme.example")
+    await db_session.commit()
+    refused = await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(nobody)]}, headers=admin)
+    assert refused.status_code == 422 and "Assign an SDR or AE to this prospect first" in refused.text
+    checked = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": [str(nobody)]}, headers=admin)).json()
+    assert checked[0]["ok"] is False and "own mailbox" in checked[0]["reason"]
+    fine = await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(owned)]}, headers=admin)
+    assert fine.status_code == 200 and fine.json()["enrolled"] == 1  # sent as their SDR
