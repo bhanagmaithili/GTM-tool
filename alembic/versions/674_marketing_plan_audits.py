@@ -1,15 +1,15 @@
 """The Control panel's audits: the audit list, each run and what each run found (CP1d).
 
-Revision ID: 620
-Revises: 619
+Revision ID: 674
+Revises: 673
 Create Date: 2026-11-16
 
 Schema only. The number is a placeholder until Build renumbers it onto its train. Idempotent and reversible.
 """
 from alembic import op
 
-revision = "620"
-down_revision = "619"
+revision = "674"
+down_revision = "673"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: Tier 1 and segment filters on the accounts list, a sequence's results, the meetings list and an event's accounts (G-04, 16 Nov 2026).
 
-Revision ID: 618
-Revises: 617
+Revision ID: 667
+Revises: 666
 Create Date: 2026-11-16
 
 No data change: a What's new row only. Placeholder number: Build re-parents it onto its train. Idempotent.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "618"
-down_revision = "617"
+revision = "667"
+down_revision = "666"
 branch_labels = None
 depends_on = None
 

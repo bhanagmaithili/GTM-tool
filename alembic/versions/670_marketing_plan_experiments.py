@@ -1,15 +1,15 @@
 """The Control panel's experiments (CP1e).
 
-Revision ID: 620
-Revises: 619
+Revision ID: 670
+Revises: 669
 Create Date: 2026-11-16
 
 Schema only (mp_experiment). The number is a placeholder until Build renumbers it onto its train. Idempotent and reversible.
 """
 from alembic import op
 
-revision = "620"
-down_revision = "619"
+revision = "670"
+down_revision = "669"
 branch_labels = None
 depends_on = None
 

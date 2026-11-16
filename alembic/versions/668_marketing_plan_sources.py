@@ -1,15 +1,15 @@
 """The Control panel's lead sources (CP1c).
 
-Revision ID: 620
-Revises: 619
+Revision ID: 668
+Revises: 667
 Create Date: 2026-11-16
 
 Schema only. The number is a placeholder until Build renumbers it onto its train (it follows CP1b's two migrations). Idempotent and reversible.
 """
 from alembic import op
 
-revision = "620"
-down_revision = "619"
+revision = "668"
+down_revision = "667"
 branch_labels = None
 depends_on = None
 

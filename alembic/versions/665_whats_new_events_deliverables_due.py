@@ -1,7 +1,7 @@
 """What's new: Event deliverables due in My day and Tasks (Events T4, 16 Nov).
 
-Revision ID: 628
-Revises: 619
+Revision ID: 665
+Revises: 664
 Create Date: 2026-11-16
 
 No schema change and no data change: a What's new row only. The number and parent are placeholders: Build re-parents it behind the migrations before it
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "628"
-down_revision = "619"
+revision = "665"
+down_revision = "664"
 branch_labels = None
 depends_on = None
 
