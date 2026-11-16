@@ -1,7 +1,7 @@
 """Marketing content sequences: a second (optional) approver, and an approver that is a role.
 
-Revision ID: 694
-Revises: 682
+Revision ID: 707
+Revises: 706
 Create Date: 2026-11-16
 
 Additive: nullable columns and a stage that starts at 0, so every existing sequence behaves as before (one approver). No person is seeded as approver. The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Additive: nullable columns and a stage that starts at 0, so every existing seque
 import sqlalchemy as sa
 from alembic import op
 
-revision = "694"
-down_revision = "682"
+revision = "707"
+down_revision = "706"
 branch_labels = None
 depends_on = None
 

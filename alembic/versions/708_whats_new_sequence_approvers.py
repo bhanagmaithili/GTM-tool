@@ -1,7 +1,7 @@
 """What's new: a sequence can have a second approver, and its approver can be a role.
 
-Revision ID: 695
-Revises: 694
+Revision ID: 708
+Revises: 707
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "695"
-down_revision = "694"
+revision = "708"
+down_revision = "707"
 branch_labels = None
 depends_on = None
 
