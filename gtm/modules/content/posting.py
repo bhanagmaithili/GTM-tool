@@ -166,7 +166,7 @@ async def make_content_approval_link(piece_id: uuid.UUID, session: DbSession, ac
     service.log(session, piece, actor, "link_made")
     await session.commit()
     settings = get_settings()
-    token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    token = jwt.encode({"typ": TOKEN_TYPE, "jti": str(link.id), "step": piece.chain_step, "stage": piece.stage, "exp": link.expires_at}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return ApprovalLink(url=f"/marketing/review-send?approve={token}", expires_at=link.expires_at)
 
 
@@ -188,6 +188,9 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
     piece = await service.get(session, link.piece_id)
     service.need(actor.is_admin or actor.user_id == link.approver_id, "This link is for its approver: sign in as them.")
     service.need_status(piece, "in_review")
+    # A link is for ONE step of ONE stage: once the piece has moved on (another step, another stage, another approver) the old link opens nothing.
+    if claims.get("step") != piece.chain_step or claims.get("stage") != piece.stage or piece.approver_id != link.approver_id:
+        raise Conflict("This link was for an earlier step: the piece has moved on. Open the piece to approve it.")
     service.need_someone_else(actor, piece)
     link.used_at = utc_now_naive()
     if await chains.approve(session, actor, piece):
