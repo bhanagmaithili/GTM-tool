@@ -7,6 +7,8 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select, text
 
 from gtm.modules.content_sequences import measure_tasks, runner
+from gtm.modules.marketing_plan import unassigned
+from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
 from gtm.platform import workspace
 from gtm.platform.types import utc_now_naive
@@ -83,18 +85,49 @@ async def test_the_runner_off_makes_no_measure_task(api, db_session):
     assert await _measure_tasks(db_session) == []
 
 
-async def test_with_no_active_marketing_owner_the_task_waits_unassigned_and_nothing_else_is_written(api, db_session):
-    pid, done, mine = await _posted(api, db_session)
+async def _author_inactive(api, db_session, pid, mine):
     author = uuid.UUID((await api.get(f"{BASE}/{pid}", headers=mine)).json()["author"]["id"])
     await db_session.execute(text("UPDATE users SET is_active = false WHERE id = :id"), {"id": author})
     await db_session.commit()
+
+
+async def test_with_no_active_owner_and_a_known_program_the_task_is_unassigned_and_on_the_needs_a_person_queue_and_nothing_else_is_written(api, db_session):
+    pid, done, mine = await _posted(api, db_session)
+    db_session.add(MotionRecord(key="be-found", letter="A", name="Be found", sort_order=1, program_value="be-found"))
+    await db_session.execute(text("UPDATE content_pieces SET program='be-found', channel='LinkedIn' WHERE id=:i"), {"i": pid})
+    await _author_inactive(api, db_session, pid, mine)
     before = [await db_session.scalar(select(func.count()).select_from(AssetMetric.__table__)), (await db_session.execute(text("SELECT status, posted_at FROM content_pieces WHERE id=:i"), {"i": pid})).one()]
     assert await measure_tasks.make_measure_tasks(db_session, datetime.fromisoformat(done["posted_at"]) + timedelta(days=8)) == 1
     await db_session.commit()
     (row,) = await _measure_tasks(db_session)
     assert row.assigned_to_id is None and "an admin hands this task to someone" in row.description
+    (waiting,) = [r for r in await unassigned.queue(db_session) if r.title.startswith("Measure: ")]
+    assert (waiting.motion_key, waiting.role, waiting.side) == ("be-found", "to_assign", "owner")
     after = [await db_session.scalar(select(func.count()).select_from(AssetMetric.__table__)), (await db_session.execute(text("SELECT status, posted_at FROM content_pieces WHERE id=:i"), {"i": pid})).one()]
     assert before == after
+
+
+async def test_with_no_active_owner_and_no_known_program_the_task_goes_to_a_marketing_head_so_it_is_never_nobodys(api, db_session):
+    pid, done, mine = await _posted(api, db_session)
+    head, _ = await _marketer(db_session, "marketing_head")
+    await _author_inactive(api, db_session, pid, mine)
+    assert await measure_tasks.make_measure_tasks(db_session, datetime.fromisoformat(done["posted_at"]) + timedelta(days=8)) == 1
+    await db_session.commit()
+    (row,) = await _measure_tasks(db_session)
+    assert row.assigned_to_id is not None
+    assert [r for r in await unassigned.queue(db_session) if r.title.startswith("Measure: ")] == []
+
+
+async def test_a_measure_task_with_an_owner_is_not_on_the_needs_a_person_queue(api, db_session):
+    pid, done, mine = await _posted(api, db_session)
+    db_session.add(MotionRecord(key="be-found", letter="A", name="Be found", sort_order=1, program_value="be-found"))
+    await db_session.execute(text("UPDATE content_pieces SET program='be-found' WHERE id=:i"), {"i": pid})
+    await db_session.commit()
+    assert await measure_tasks.make_measure_tasks(db_session, datetime.fromisoformat(done["posted_at"]) + timedelta(days=8)) == 1
+    await db_session.commit()
+    (row,) = await _measure_tasks(db_session)
+    assert row.assigned_to_id is not None
+    assert [r for r in await unassigned.queue(db_session) if r.title.startswith("Measure: ")] == []
 
 
 async def test_nobody_outside_marketing_can_put_a_measure_step_in_any_workspace(api, db_session):

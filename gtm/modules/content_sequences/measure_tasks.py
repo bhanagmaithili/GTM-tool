@@ -4,7 +4,8 @@ Runs inside the daily content runner (OFF until an admin turns the runner on; no
 changes a switch, writes a metric or touches a piece. One task per piece and step: the key makes a second sweep a no-op.
 
 When it is due: the piece's posted_at plus the days of its sequence's Measure step (0 allowed), else the default for its kind (admin-editable, 0 = off). The task goes to the step's person,
-else the piece's author, else the asset's owner, else the sequence owner: the first who is an active Marketing user. If nobody is, it waits unassigned for an admin to hand it on.
+else the piece's author, else the asset's owner, else the sequence owner: the first who is an active Marketing user. If nobody is, it must still show somewhere: when its program is one the Marketing plan knows, it stays unassigned with owner role "To assign"
+in its payload, which is what the Control panel's "Needs a person" queue reads; when it is not, it goes to the first active Marketing head (else admin), so it is always on someone's list.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
 from gtm.modules.marketing_assets.models import AssetRecord
+from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -46,6 +48,22 @@ async def _marketer(session: AsyncSession, user_id: uuid.UUID | None) -> uuid.UU
         return None
     user = await session.get(UserRecord, user_id)
     return user.id if user is not None and user.is_active and (user.role in workspace.MARKETING_ROLES or user.role in ADMIN_ROLES) else None
+
+
+async def _admin_fallback(session: AsyncSession) -> uuid.UUID | None:
+    """The first active Marketing head, else the first active admin: generic, no name rule."""
+    for roles in (("marketing_head",), tuple(ADMIN_ROLES)):
+        found = await session.scalar(select(UserRecord.id).where(UserRecord.is_active.is_(True), UserRecord.role.in_(roles)).order_by(UserRecord.id).limit(1))
+        if found:
+            return found
+    return None
+
+
+async def _on_plan_queue(session: AsyncSession, program: str | None) -> bool:
+    """True when the Control panel's "Needs a person" queue would list a task of this program (it reads tasks whose program matches a motion)."""
+    if not program:
+        return False
+    return await session.scalar(select(MotionRecord.id).where((MotionRecord.program_value == program) | (MotionRecord.key == program)).limit(1)) is not None
 
 
 def _card_text(piece: Piece, card: measure.MeasureCard) -> str:
@@ -94,11 +112,17 @@ async def make_measure_tasks(session: AsyncSession, now: datetime) -> int:
             who = await _marketer(session, candidate)
             if who:
                 break
+        payload = None
+        if who is None:
+            if await _on_plan_queue(session, piece.program):
+                payload = {"program": piece.program, "channel": piece.channel, "owner_role": "to_assign", "source": TASK_SOURCE}
+            else:
+                who = await _admin_fallback(session)
         task_id = uuid.uuid4()
         await session.execute(tasks.insert().values(
             id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"Measure: {piece.title} (posted {piece.posted_at.date().isoformat()})"[:500],
             description=_card_text(piece, await measure.measure_card(session, piece)) + ("" if who else "\n\nNobody active owns this piece: an admin hands this task to someone."), status="open", priority="medium",
-            source=TASK_SOURCE, system_key=key, due_at=due, assigned_to_id=who, created_by_id=seq.owner_id if seq else None, program=piece.program, channel=piece.channel, created_at=now, updated_at=now,
+            source=TASK_SOURCE, system_key=key, due_at=due, assigned_to_id=who, created_by_id=seq.owner_id if seq else None, program=piece.program, channel=piece.channel, created_at=now, updated_at=now, action_payload=payload,
             workspace=workspace.MARKETING))  # fmt: skip
         made += 1
     return made
