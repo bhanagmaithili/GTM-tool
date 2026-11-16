@@ -8,7 +8,6 @@ import type { IntentSettingsChangeActiveWeekdays } from './intentSettingsChangeA
 import type { IntentSettingsChangeBatchItems } from './intentSettingsChangeBatchItems';
 import type { IntentSettingsChangeBatchSize } from './intentSettingsChangeBatchSize';
 import type { IntentSettingsChangeClientEveryDays } from './intentSettingsChangeClientEveryDays';
-import type { IntentSettingsChangeContentReplyOwnerId } from './intentSettingsChangeContentReplyOwnerId';
 import type { IntentSettingsChangeEnabled } from './intentSettingsChangeEnabled';
 import type { IntentSettingsChangeHotEveryDays } from './intentSettingsChangeHotEveryDays';
 import type { IntentSettingsChangeLongtailEveryDays } from './intentSettingsChangeLongtailEveryDays';
@@ -27,8 +26,6 @@ export interface IntentSettingsChange {
   batch_items?: IntentSettingsChangeBatchItems;
   batch_size?: IntentSettingsChangeBatchSize;
   client_every_days?: IntentSettingsChangeClientEveryDays;
-  /** A user id; an empty string clears it. */
-  content_reply_owner_id?: IntentSettingsChangeContentReplyOwnerId;
   enabled?: IntentSettingsChangeEnabled;
   hot_every_days?: IntentSettingsChangeHotEveryDays;
   longtail_every_days?: IntentSettingsChangeLongtailEveryDays;
