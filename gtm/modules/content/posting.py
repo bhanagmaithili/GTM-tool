@@ -13,7 +13,7 @@ import jwt
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from gtm.modules.content import chains, service
+from gtm.modules.content import chains, service, tool_publish_flow
 from gtm.modules.content_sequences import agent as content_agent
 from gtm.modules.content.models import ApprovalLinkRecord as Link
 from gtm.modules.content.schemas import ApprovalLink, ContentApprovalSettings, ContentApprovalSettingsChange, ApproveByLink, ContentPieceDetail, MarkPosted
@@ -89,6 +89,8 @@ async def mark_content_piece_posted(piece_id: uuid.UUID, body: MarkPosted, sessi
     piece = await service.get(session, piece_id)
     service.need(service.may_edit(actor, piece), "Only its author or an admin can mark it as posted.")
     service.need_status(piece, "approved")
+    if await tool_publish_flow.by_tool_only(session, piece):
+        raise Conflict("This one goes out through its tool, which reports back when it is posted or sent. Use the button on the piece, or Refresh status.")
     url = body.url.strip()
     parts = urlparse(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
@@ -159,5 +161,6 @@ async def approve_content_piece_by_link(body: ApproveByLink, session: DbSession,
         piece.status, piece.owner_id, piece.approved_at, piece.approved_by_id = "approved", piece.author_id, link.used_at, actor.user_id
         service.log(session, piece, actor, "approved_by_link")
         await content_agent.start_package(session, piece, link.used_at)
+        await tool_publish_flow.on_approved(session, piece, link.used_at)
     await session.commit()
     return await service.detail(session, actor, piece)

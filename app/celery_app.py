@@ -35,6 +35,7 @@ celery_app = Celery(
         "app.tasks.notifications",
         "app.tasks.event_approval_replies",
         "app.tasks.content_sequences",
+        "app.tasks.tool_publish",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
@@ -314,6 +315,11 @@ celery_app.conf.update(
         "run-content-sequences": {
             "task": "app.tasks.content_sequences.run_content_sequences",
             "schedule": crontab(hour=5, minute=0),
+        },
+        # Marketing publish slots (LinkedIn, Brevo, Gmail drafts): was a staged piece sent, is a post still up. Read-only; does nothing while every slot is off. Hourly at :23.
+        "check-tool-publish-status": {
+            "task": "app.tasks.tool_publish.check_tool_publish_status",
+            "schedule": crontab(minute=23),
         },
         # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
         "sync-expansion": {
