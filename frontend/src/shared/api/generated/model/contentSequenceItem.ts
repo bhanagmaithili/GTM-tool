@@ -52,6 +52,8 @@ export interface ContentSequenceItem {
   piece_kind: string;
   program: ContentSequenceItemProgram;
   rhythm: string;
+  /** True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used. */
+  rhythm_from_channel?: boolean;
   second_approver?: ContentSequenceItemSecondApprover;
   second_approver_role?: ContentSequenceItemSecondApproverRole;
   start_date: string;

@@ -23063,6 +23063,12 @@
             "title": "Rhythm",
             "type": "string"
           },
+          "rhythm_from_channel": {
+            "default": false,
+            "description": "True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used.",
+            "title": "Rhythm From Channel",
+            "type": "boolean"
+          },
           "runs": {
             "items": {
               "$ref": "#/components/schemas/ContentRunItem"
@@ -23374,6 +23380,12 @@
           "rhythm": {
             "title": "Rhythm",
             "type": "string"
+          },
+          "rhythm_from_channel": {
+            "default": false,
+            "description": "True while the channel has a Target output: the period comes from it, and this sequence's own Repeats is not used.",
+            "title": "Rhythm From Channel",
+            "type": "boolean"
           },
           "second_approver": {
             "anyOf": [

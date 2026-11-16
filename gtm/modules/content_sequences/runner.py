@@ -58,7 +58,7 @@ async def sweep(session: AsyncSession, today: date) -> int:
         return 0
     now, made = utc_now_naive(), 0
     for seq in (await session.scalars(select(Sequence).where(Sequence.status == "approved"))).all():
-        period = service.latest_period(seq, today)
+        period = service.latest_period(await service.cadence(session, seq), today)  # the channel's Target output when it has one
         if period is None:
             continue
         made += await _make_run(session, seq, period, now)
