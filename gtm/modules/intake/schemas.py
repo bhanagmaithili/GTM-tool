@@ -14,6 +14,11 @@ from gtm.platform.types import UtcDatetime
 Status = Literal["pending", "marketing_lead", "converted", "not_a_fit", "accepted", "rejected", "duplicate", "test"]
 
 
+class CalculatorRow(BaseModel):
+    label: str
+    value: str
+
+
 class Attribution(BaseModel):
     """Where a lead came from. Every field is optional text."""
 
@@ -135,6 +140,7 @@ class InboundLead(BaseModel):
     partner_fit: Literal["strong", "possible", "weak"] | None = Field(None, description="For a partnership lead: how good a partner it looks.")
     importance: str | None = Field(None, description="How important the lead looks, from the qualifier: A, B or C (any other word it sends is kept as text). None = not said.")
     importance_reason: str | None = Field(None, description="Why, in the qualifier's words.")
+    calculator: list[CalculatorRow] | None = Field(None, description="For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value.")
     side_set_by: PersonRef | None = Field(None, description="The person who chose the side, when one did (else the qualifier did).")
     late: bool = Field(False, description="A partnership lead nobody has acted on in 24 hours: the inbox shows \"Late: 24 hours, no one has acted\".")
 
