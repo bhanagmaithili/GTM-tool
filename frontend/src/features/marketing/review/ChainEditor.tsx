@@ -57,9 +57,9 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
         ))}
       </Select>
       {steps.map((step, index) => (
-        <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] sm:items-center">
-          <Input aria-label={`Step ${index + 1} name`} placeholder="Step name, such as Product check" maxLength={40} value={step.label} onChange={(event) => change(index, { label: event.target.value })} />
-          <Select aria-label={`Step ${index + 1} approver`} value={step.who} onChange={(event) => change(index, { who: event.target.value })}>
+        <div key={index} className="flex flex-wrap items-center gap-2">
+          <Input className="min-w-[11rem] flex-1" aria-label={`Step ${index + 1} name`} placeholder="Step name, such as Product check" maxLength={40} value={step.label} onChange={(event) => change(index, { label: event.target.value })} />
+          <Select className="min-w-[13rem] flex-1" aria-label={`Step ${index + 1} approver`} value={step.who} onChange={(event) => change(index, { who: event.target.value })}>
             <option value="">Pick who</option>
             <optgroup label="Roles">
               {ROLES.map((role) => (
@@ -89,7 +89,7 @@ export function ChainEditor({ chains, holders, team, busy, onSave, onHolder }: {
       </div>
       <p className="mt-1 text-sm font-medium">Who holds each role</p>
       {HOLDER_ROLES.map((role) => (
-        <label key={role.value} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-center gap-2 text-sm">
+        <label key={role.value} className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-center sm:gap-2">
           <span className="truncate">{role.label}</span>
           <Select aria-label={`Person for ${role.label}`} value={holders[role.value]?.id ?? ""} disabled={busy} onChange={(event) => void onHolder(role.value, event.target.value || null)}>
             <option value="">Nobody named</option>
