@@ -22749,6 +22749,18 @@
             ],
             "title": "Expected Cost Cents"
           },
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
           "location": {
             "anyOf": [
               {
@@ -23115,6 +23127,18 @@
             ],
             "title": "Expected Cost Cents"
           },
+          "format": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
           "location": {
             "anyOf": [
               {
@@ -23281,6 +23305,15 @@
                 "type": "null"
               }
             ]
+          },
+          "stage_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "The label to show for each stage on this event's type (the stage name is unchanged).",
+            "title": "Stage Labels",
+            "type": "object"
           },
           "stages": {
             "items": {
@@ -24261,6 +24294,17 @@
               }
             ],
             "title": "Expected Cost Cents"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
           },
           "id": {
             "format": "uuid",
@@ -36905,6 +36949,12 @@
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
+          },
+          "event_type": {
+            "default": "tradeshow",
+            "description": "The event's type: a roundtable or webinar has no booth, shipment, goodie or travel work.",
+            "title": "Event Type",
+            "type": "string"
           },
           "goodies": {
             "items": {

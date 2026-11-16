@@ -57,10 +57,10 @@ export default function EventDetailPage() {
   // Add a section here and it gets its jump link, header, count and fold control with no other change.
   const sections: StackSection[] = [
     { id: "fit", title: "Fit summary", tour: "event-fit", count: fitFigureCount(detail.fit_summary) ? plural(fitFigureCount(detail.fit_summary), "figure") : "Not built yet", render: () => <FitSummary summary={detail.fit_summary} /> },
-    ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} /> }] : []),
+    ...(detail.progress ? [{ id: "progress", title: "Progress", count: progressDone(detail.progress), render: () => <ProgressPanel progress={detail.progress!} stageLabels={detail.stage_labels} /> }] : []),
     { id: "approvals", title: "Approvals", count: plural((detail.approvals ?? []).length, "request"), done: (detail.approvals ?? []).length ? `${decided} of ${(detail.approvals ?? []).length} decided` : undefined, render: () => <div className={FLATTEN}><ApprovalsPanel eventId={id} currency={event.currency ?? undefined} organiser={event.organiser} canEdit={detail.can_edit} approvals={detail.approvals ?? []} onChange={put} /></div> },
     { id: "documents", title: "Documents", count: plural((detail.documents ?? []).length, "document"), render: () => <div className={FLATTEN}><DocumentsPanel eventId={id} canEdit={detail.can_edit} documents={detail.documents ?? []} onChange={refresh} /></div> },
-    { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} /></div> },
+    { id: "checklist", title: "Checklist", count: plural(items.length, "item"), done: items.length ? `${itemsDone} of ${items.length} done` : undefined, render: () => <div className={FLATTEN}><ChecklistPanel eventId={id} canEdit={detail.can_edit} items={items} onChange={refresh} stageLabels={detail.stage_labels} /></div> },
     { id: "tasks", title: "Tasks", tour: "event-tasks", render: () => <EventTasks eventId={id} name={event.name} canEdit={detail.can_edit} /> },
   ];
   return (
@@ -69,7 +69,7 @@ export default function EventDetailPage() {
         icon={<IconMark><CalendarDays /></IconMark>}
         eyebrow={<Link to="/events" className="hover:underline">Events</Link>}
         title={<span className="whitespace-normal break-words">{event.name}</span>}
-        description={[TYPE_LABELS[event.type ?? "tradeshow"] ?? humanise(event.type ?? ""), event.city ?? event.location, event.organiser, event.date_start ? formatDay(event.date_start) : null, event.expected_cost_cents != null ? money(event.expected_cost_cents, event.currency ?? "USD") : null].filter(Boolean).join(" · ")}
+        description={[TYPE_LABELS[event.type ?? "tradeshow"] ?? humanise(event.type ?? ""), event.format, event.city ?? event.location, event.organiser, event.date_start ? formatDay(event.date_start) : null, event.expected_cost_cents != null ? money(event.expected_cost_cents, event.currency ?? "USD") : null].filter(Boolean).join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
             {mayCapture ? <Button asChild size="sm" variant="secondary"><Link to="/events/during">Booth capture</Link></Button> : null}
@@ -80,7 +80,7 @@ export default function EventDetailPage() {
       />
       <div className="flex min-w-0 flex-col gap-4 px-4 py-4 md:px-6">
         <div className="space-y-2">
-          <Stepper stages={detail.stages} current={event.status ?? "Proposed"} />
+          <Stepper stages={detail.stages} labels={detail.stage_labels} current={event.status ?? "Proposed"} />
           {detail.next_status === "Confirmed" && detail.confirm_blockers?.length ? <p role="status" className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-fg">Confirmed needs {detail.confirm_blockers.join(" and ")}.</p> : null}
         </div>
         <div role="tablist" className="flex flex-wrap gap-x-1 border-b border-line-subtle">

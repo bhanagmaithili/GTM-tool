@@ -5,7 +5,7 @@ import type { EventChange, EventRow } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
-import { toCents } from "./labels";
+import { FORMAT_SUGGESTIONS, toCents } from "./labels";
 import { CURRENCIES, optionsWith } from "./logistics/shared";
 
 const CURRENCY_LABELS: Record<string, string> = Object.fromEntries(CURRENCIES.map((code) => [code, code]));
@@ -22,6 +22,7 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
   const [location, setLocation] = useState(event.location ?? "");
   const [city, setCity] = useState(event.city ?? "");
   const [organiser, setOrganiser] = useState(event.organiser ?? "");
+  const [format, setFormat] = useState(event.format ?? "");
   const [owner, setOwner] = useState(event.owner?.id ?? "");
   const [cost, setCost] = useState(event.expected_cost_cents != null ? String(event.expected_cost_cents / 100) : "");
   const [currency, setCurrency] = useState(event.currency ?? "USD");
@@ -56,6 +57,7 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
     if (text(location) !== (event.location ?? null)) body.location = text(location);
     if (text(city) !== (event.city ?? null)) body.city = text(city);
     if (text(organiser) !== (event.organiser ?? null)) body.organiser = text(organiser);
+    if (text(format) !== (event.format ?? null)) body.format = text(format);
     if ((owner || null) !== (event.owner?.id ?? null)) body.owner_id = owner || null;
     if ((cents ?? null) !== (event.expected_cost_cents ?? null)) body.expected_cost_cents = cents ?? null;
     if (currency.trim().toUpperCase() !== (event.currency ?? "USD")) body.currency = currency.trim().toUpperCase();
@@ -113,6 +115,10 @@ export function EditDetailsDialog({ eventId, event, onClose, onSaved }: { eventI
         <Field label="Location"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
         <Field label="City"><Input value={city} onChange={(e) => setCity(e.target.value)} /></Field>
         <Field label="Organiser" hint={organiser.length > 28 ? organiser : undefined}><Input value={organiser} onChange={(e) => setOrganiser(e.target.value)} /></Field>
+        <Field label="Format" hint="An optional label, like Fireside chat. It doesn't change the type or the checklist.">
+          <Input list="event-format-suggestions" maxLength={40} value={format} onChange={(e) => setFormat(e.target.value)} />
+        </Field>
+        <datalist id="event-format-suggestions">{FORMAT_SUGGESTIONS.map((name) => <option key={name} value={name} />)}</datalist>
         <Field label="Owner" hint={ownerHint}>
           <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
             {ownerOptions.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}

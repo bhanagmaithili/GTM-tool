@@ -6,6 +6,16 @@ from typing import Any
 TYPES = ("tradeshow", "roundtable", "webinar")
 STATUSES = ("Proposed", "Qualified", "Quoted", "Approved", "Confirmed", "Done")
 CONFIRMED = "Confirmed"
+# A suggestion list for the optional ``format`` label on an event (a roundtable may be a fireside chat or a dinner). The label never changes the type or its template.
+FORMAT_SUGGESTIONS = ("Roundtable", "Fireside chat", "Dinner")
+# Types that run a booth, ship materials and send travellers. The others (roundtable, webinar) have their own checklist template and no booth, shipment, goodie or travel work.
+BOOTH_TYPES = frozenset({"tradeshow"})
+# Stage names stay the CRM's. A type's label is shown only where the name misleads for it (an own event is costed, not quoted by an organiser).
+STAGE_LABELS: dict[str, dict[str, str]] = {"roundtable": {"Quoted": "Costed"}, "webinar": {"Quoted": "Costed"}}
+
+
+def stage_labels(event_type: str) -> dict[str, str]:
+    return {stage: STAGE_LABELS.get(event_type, {}).get(stage, stage) for stage in STATUSES}
 DOC_KINDS = ("quote", "agreement", "insurance", "manual", "floorplan", "order")
 APPROVAL_KINDS = ("qualification", "commercial", "finance", "expense")
 GATE_KINDS = ("qualification", "commercial", "finance")

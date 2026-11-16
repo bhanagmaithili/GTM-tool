@@ -19,6 +19,7 @@ from gtm.modules.events.logistics_schemas import (
     Shipment, ShipmentChange, ShipmentCreate, TravelItem, Traveller, TravellerChange, TravellerCreate,
 )
 from gtm.modules.events.models import EventRecord
+from gtm.modules.events.vocabulary import BOOTH_TYPES
 from gtm.platform import workspace
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -121,7 +122,9 @@ def booth_view(row: EventBoothItemRecord, found: dict[uuid.UUID, str] | None = N
 
 async def generate_booth(session: AsyncSession, event_id: uuid.UUID, now: datetime) -> int:
     """Add every item of the default list the event doesn't have yet. Items covered by the package stay in the list."""
-    await event_of(session, event_id)
+    event = await event_of(session, event_id)
+    if event.type not in BOOTH_TYPES:
+        return 0  # a roundtable or webinar has no booth
     ws = workspace.current(session)
     have = set((await session.scalars(select(EventBoothItemRecord.key).where(EventBoothItemRecord.event_id == event_id, EventBoothItemRecord.workspace == ws))).all())
     added = 0
@@ -225,7 +228,9 @@ def onsite_view(row: EventOnsiteCheckRecord, found: dict[uuid.UUID, str]) -> Ons
 
 
 async def generate_onsite(session: AsyncSession, event_id: uuid.UUID, now: datetime) -> int:
-    await event_of(session, event_id)
+    event = await event_of(session, event_id)
+    if event.type not in BOOTH_TYPES:
+        return 0  # the on-site booth tests are for a tradeshow
     ws = workspace.current(session)
     have = set((await session.scalars(select(EventOnsiteCheckRecord.key).where(EventOnsiteCheckRecord.event_id == event_id, EventOnsiteCheckRecord.workspace == ws))).all())
     added = 0

@@ -15,7 +15,7 @@ from gtm.platform import workspace
 
 
 async def overview(session: AsyncSession, event_id: uuid.UUID, can_edit: bool, now: datetime) -> Logistics:
-    await s.event_of(session, event_id)
+    event = await s.event_of(session, event_id)
     ws = workspace.current(session)
 
     async def rows(model, *order):
@@ -37,6 +37,6 @@ async def overview(session: AsyncSession, event_id: uuid.UUID, can_edit: bool, n
         promotion_total=len(promos), promotion_done=sum(p.status == "done" for p in promos), onsite_total=len(checks), onsite_done=sum(c.status == "done" for c in checks),
     )
     return Logistics(
-        can_edit=can_edit, summary=summary, travellers=views, booth=[s.booth_view(b, found) for b in booth], goodies=gifts, shipments=[s.shipment_view(x, found) for x in ships],
+        can_edit=can_edit, event_type=event.type, summary=summary, travellers=views, booth=[s.booth_view(b, found) for b in booth], goodies=gifts, shipments=[s.shipment_view(x, found) for x in ships],
         promotions=[s.promotion_view(p, found) for p in promos], onsite=[s.onsite_view(c, found) for c in checks],
     )
