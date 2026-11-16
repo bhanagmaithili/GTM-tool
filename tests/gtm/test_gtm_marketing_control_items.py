@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import make_account
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
 
@@ -103,8 +104,7 @@ async def test_an_owner_or_approver_can_be_a_role_and_unresolved_ones_wait_on_th
     harika, plain = await _person(db_session, "marketing", name="Harika")
     ae, _ = await _person(db_session, "ae", name="Priya")
     await _plan(db_session, harika)
-    account = uuid.uuid4()
-    await db_session.execute(text("INSERT INTO companies (id, name, domain, assigned_to_id) VALUES (:i, 'Acme', 'acme.example', :o)"), {"i": account, "o": ae})
+    account = await make_account(db_session, name="Acme", assigned_to_id=ae)
     await db_session.commit()
     url = f"{BASE}/motions/be-found/items"
     assert (await api.post(url, json={"title": "x", "owner_role": "wizard"}, headers=ceo)).status_code == 422
