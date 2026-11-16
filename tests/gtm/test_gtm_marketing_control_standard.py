@@ -83,3 +83,21 @@ async def test_the_build_gates_g0_to_g10_are_read_per_channel_and_unbuilt_ones_s
     assert gates["met"] == sum(1 for s in states.values() if s == "yes") and all(g["why"] for g in gates["gates"])
     overview = (await api.get(f"{BASE}/overview", headers=ceo)).json()
     assert all(c["gates"] and len(c["gates"]["gates"]) == 11 for c in overview["channels"])
+
+
+async def test_a_role_whose_holder_is_inactive_is_empty_for_the_strip_as_it_is_for_needs_a_person(api, db_session):
+    from sqlalchemy import text
+
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing")
+    holder, _ = await _person(db_session, "marketing", name="Priya Product")
+    await _plan(db_session, harika)
+    db_session.add(ContentPieceRecord(kind="page", title="A page", channel="Blog articles", program="be-found"))
+    settings = await load(db_session)
+    settings.event_sweeps = {**(settings.event_sweeps or {}), chains.CHAINS_KEY: {"page": [{"label": "Product check", "role": "product"}]}, chains.HOLDERS_KEY: {"product": str(holder)}}
+    flag_modified(settings, "event_sweeps")
+    await db_session.commit()
+    assert {p["key"]: p["state"] for p in _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]["points"]}["chain"] == "yes"
+    await db_session.execute(text("UPDATE users SET is_active = false WHERE id = :i"), {"i": holder})
+    await db_session.commit()
+    assert {p["key"]: p["state"] for p in _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]["points"]}["chain"] == "no"

@@ -17,6 +17,7 @@ from gtm.modules.marketing_plan import items as items_mod
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 from gtm.modules.marketing_plan.models import MotionRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanStandard, PlanStandardPoint
+from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 POINTS = (("start", "Explicit start and channel"), ("inputs", "Central inputs"), ("draft", "Agents draft"), ("chain", "Named review chain"),
@@ -46,6 +47,9 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
         cited |= {(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
     recurring = {(i.program, i.channel) for i in await items_mod.read(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await chains.view(session), await chains.holders_view(session)
+    if held:  # a role whose holder has left (inactive) is empty, the same rule the Needs a person queue uses (content.needs_person)
+        active = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_([p.id for p in held.values()]), UserRecord.is_active.is_(True)))).all())
+        held = {role: p for role, p in held.items() if p.id in active}
     measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
     for r in rows:
         key = (program.get(r.motion_key, r.motion_key), r.name)
