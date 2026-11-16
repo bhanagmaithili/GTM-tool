@@ -68,6 +68,11 @@ def old_source_text(spec: ToolSpec) -> str:
     return f"{spec.label.split(' (')[0]} sync"
 
 
+async def peek(session: AsyncSession, tool: str) -> ToolConnection:
+    """The tool's row for READING: the saved one, or an empty one that is never added. A list or a status must work on a database with no tool rows, and must not insert."""
+    return await session.get(ToolConnection, tool) or ToolConnection(tool=tool, enabled=False, settings={})
+
+
 async def row_of(session: AsyncSession, tool: str) -> ToolConnection:
     row = await session.get(ToolConnection, tool)
     if row is None:
@@ -100,7 +105,7 @@ def can_save_secrets() -> bool:
 
 
 async def view(session: AsyncSession, spec: ToolSpec) -> ToolConnectionView:
-    row = await row_of(session, spec.tool)
+    row = await peek(session, spec.tool)
     values = _values(spec, row)
     runs = (
         await session.scalars(
@@ -367,7 +372,7 @@ RECOTAP_TIER = "recotap_abm_tier"
 
 
 async def recotap_tier_status(session: AsyncSession) -> RecotapTierStatus:
-    row = await row_of(session, RECOTAP_TIER)
+    row = await peek(session, RECOTAP_TIER)
     count = await session.scalar(
         text("SELECT count(*) FROM companies WHERE abm_tier IS NOT NULL AND deleted_at IS NULL")
     )
@@ -387,7 +392,7 @@ RECOTAP_FEED = "recotap_feed"
 
 
 async def recotap_feed_status(session: AsyncSession) -> RecotapFeedStatus:
-    row = await row_of(session, RECOTAP_FEED)
+    row = await peek(session, RECOTAP_FEED)
     count = await session.scalar(text("SELECT count(*) FROM recotap_accounts WHERE source = 'recotap'"))
     return RecotapFeedStatus(enabled=row.enabled, accounts_pulled=int(count or 0))
 
