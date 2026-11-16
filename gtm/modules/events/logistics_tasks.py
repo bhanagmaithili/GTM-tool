@@ -42,7 +42,7 @@ def _shipment_name(row: EventShipmentRecord) -> str:
 
 async def close(session: AsyncSession, kind: str, row_id: uuid.UUID, now: datetime) -> None:
     """Close the item's open task (the item is done, or was removed)."""
-    await session.execute(update(task_table).where(task_table.c.system_key == task_key(kind, row_id), task_table.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
+    await session.execute(update(task_table).where(task_table.c.system_key == task_key(kind, row_id), task_table.c.status == "open").values(status="completed", completed_at=now, updated_at=now, system_key=task_key(kind, row_id) + checklist.CLOSED_BY_ITEM))
 
 
 async def _one(session: AsyncSession, event: EventRecord, now: datetime, kind: str, row_id: uuid.UUID, *, name: str, owner_id: uuid.UUID | None, due: date | None, is_open: bool) -> int:
@@ -59,6 +59,8 @@ async def _one(session: AsyncSession, event: EventRecord, now: datetime, kind: s
         if (existing.due_at, existing.assigned_to_id, existing.title) != (due_at, owner_id, title):
             await session.execute(update(task_table).where(task_table.c.id == existing.id).values(due_at=due_at, assigned_to_id=owner_id, title=title, updated_at=now))
         return 0
+    if await checklist.ticked_and_unchanged(session, key, due_at, owner_id):
+        return 0  # a person ticked it and nothing about the item changed
     await session.execute(task_table.insert().values(
         id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=title, description=None, status="open", priority="medium", source=checklist.TASK_SOURCE,
         recommended_action=None, action_payload={"event_id": str(event.id), "logistics": kind, "row_id": str(row_id)}, system_key=key, due_at=due_at, assigned_to_id=owner_id, created_at=now, updated_at=now,

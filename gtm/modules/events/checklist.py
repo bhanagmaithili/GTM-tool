@@ -88,6 +88,16 @@ async def workspace_for_task_about(session: AsyncSession, event_id: uuid.UUID, a
     return await task_workspace(session, assignee_id, event.workspace) if assignee_id else event.workspace
 
 
+CLOSED_BY_ITEM = ":closed"  # a task the item itself closed gives up its key, so only a task a PERSON ticked holds it
+
+
+async def ticked_and_unchanged(session: AsyncSession, key: str, due: datetime, owner_id: uuid.UUID | None) -> bool:
+    """A person ticked this item's task and the item's owner and due date are still what the task had: the task must not come back.
+    It returns once the owner or due date changes (a new task is made then)."""
+    last = (await session.execute(select(task_table.c.due_at, task_table.c.assigned_to_id).where(task_table.c.system_key == key, task_table.c.status == "completed").order_by(task_table.c.completed_at.desc().nullslast()).limit(1))).first()
+    return last is not None and last.due_at == due and last.assigned_to_id == owner_id
+
+
 async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -> int:
     """One open task per open item that has an owner AND a due date, when the switch is on. Idempotent, a no-op while the switch is off.
 
@@ -106,6 +116,8 @@ async def sync_tasks(session: AsyncSession, event: EventRecord, now: datetime) -
         if existing:
             if existing.due_at != due or existing.assigned_to_id != item.owner_id:
                 await session.execute(update(task_table).where(task_table.c.id == existing.id).values(due_at=due, assigned_to_id=item.owner_id, updated_at=now))
+            continue
+        if await ticked_and_unchanged(session, key, due, item.owner_id):
             continue
         await session.execute(task_table.insert().values(
             id=uuid.uuid4(), entity_type="event", entity_id=event.id, task_type="manual", title=f"{event.name}: {item.label}"[:500], description=None, status="open", priority="medium", source=TASK_SOURCE,
@@ -143,7 +155,7 @@ async def recompute_dues(session: AsyncSession, event: EventRecord, old_start: d
 
 
 async def _close_task(session: AsyncSession, item_id: uuid.UUID, now: datetime) -> None:
-    await session.execute(update(task_table).where(task_table.c.system_key == task_key(item_id), task_table.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
+    await session.execute(update(task_table).where(task_table.c.system_key == task_key(item_id), task_table.c.status == "open").values(status="completed", completed_at=now, updated_at=now, system_key=task_key(item_id) + CLOSED_BY_ITEM))
 
 
 async def change(
