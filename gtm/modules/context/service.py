@@ -227,7 +227,7 @@ async def _inbound_lead(session: AsyncSession, contact_id: uuid.UUID) -> dict[st
     from gtm.modules.intake.sequence_start import lead_type
 
     channel = (lead.channel or "").strip()
-    kind = lead_type(lead.channel, lead.form)
+    kind = lead_type(lead.channel, lead.form, lead.raw)
     event = channel.split(":", 1)[1].strip() if channel.lower().startswith("events:") and ":" in channel else None
     # Only what a sender says about the interest itself, by name: never contact details, and nothing the drafter could not safely quote.
     details = {key: str(value).strip()[:DETAIL_CHARS] for key, value in (lead.raw or {}).items() if key.lower() in LEAD_DETAIL_KEYS and isinstance(value, (str, int, float)) and str(value).strip()}

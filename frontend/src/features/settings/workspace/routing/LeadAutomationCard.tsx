@@ -60,6 +60,14 @@ export function LeadAutomationCard() {
       <SettingRow label="24-hour alert for partnership leads" description="Once, when no one has accepted, rejected or moved a partnership lead in 24 hours. Needs the Partnership leads space set up and enabled under Settings > Notifications; until then the lead only shows a Late tag in the inbox.">
         <Switch label="24-hour alert for partnership leads" checked={Boolean(view.partner_alert_on)} disabled={busy} onChange={(on) => void change({ partner_alert_on: on })} />
       </SettingRow>
+      <SettingRow label="Take website form submissions" description="The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret and the form keys, under Settings > Integrations > Website forms.">
+        <Switch label="Take website form submissions" checked={Boolean(view.website_webhook_on)} disabled={busy} onChange={(on) => void change({ website_webhook_on: on })} />
+      </SettingRow>
+      <SettingRow label="Post new website leads to chat" description="A chat post the moment a website lead arrives, before anyone is assigned: the Marketing leads space, or Partner Leads for a partnership form.">
+        <Switch label="Post new website leads to chat" checked={Boolean(view.arrival_alert_on)} disabled={busy} onChange={(on) => void change({ arrival_alert_on: on })} />
+      </SettingRow>
+      <SettingRow label="Accept demo requests without the qualifier" description="Demo-request and contact-sales leads with a company address are accepted and given an SDR. Free-mail and no-address leads still wait for a person. Only leads that arrive after you switch it on.">
+      </SettingRow>
       <SettingRow label="Exa lookups a day" description={`${view.exa_today} used today. Past the cap, lookups use MoltSets only. You are told at the alert level.`}>
         <div className="flex items-center gap-2">
           <Input type="number" min={1} aria-label="Exa daily cap" defaultValue={view.exa_daily_cap} className="w-24" onBlur={(event) => Number(event.target.value) !== view.exa_daily_cap && void change({ exa_daily_cap: Number(event.target.value) })} />

@@ -7453,6 +7453,17 @@
       },
       "AutomationChange": {
         "properties": {
+          "arrival_alert_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Alert On"
+          },
           "auto_accept_on": {
             "anyOf": [
               {
@@ -7566,6 +7577,17 @@
               }
             ],
             "title": "Unassigned Notice On"
+          },
+          "website_webhook_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Webhook On"
           }
         },
         "title": "AutomationChange",
@@ -7573,6 +7595,12 @@
       },
       "AutomationView": {
         "properties": {
+          "arrival_alert_on": {
+            "default": false,
+            "description": "A chat post the moment a website lead arrives, before anyone is assigned (the Marketing leads space, or Partner Leads for a partnership form).",
+            "title": "Arrival Alert On",
+            "type": "boolean"
+          },
           "auto_accept_on": {
             "description": "A fit lead is accepted and given an SDR by territory; a non-fit one is marked Not a fit.",
             "title": "Auto Accept On",
@@ -7637,6 +7665,12 @@
           "unassigned_notice_on": {
             "description": "Approvers get a daily notice of marketing accounts that still have no SDR.",
             "title": "Unassigned Notice On",
+            "type": "boolean"
+          },
+          "website_webhook_on": {
+            "default": false,
+            "description": "The website form webhook takes deliveries (it answers 404 while off). Also needs the signing secret set.",
+            "title": "Website Webhook On",
             "type": "boolean"
           }
         },
@@ -62152,6 +62186,7 @@
               {
                 "enum": [
                   "demo_request",
+                  "contact_sales",
                   "event",
                   "ad_content"
                 ],
@@ -72932,6 +72967,159 @@
           "state"
         ],
         "title": "WatchtowerTag",
+        "type": "object"
+      },
+      "WebsiteFormIn": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A marketing source, as the integration keys store it.",
+            "title": "Channel"
+          },
+          "form_key": {
+            "description": "Lower-case letters, digits, - and _: the last part of the webhook address.",
+            "maxLength": 80,
+            "title": "Form Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "The form's name as people see it on the lead.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "lead_type": {
+            "enum": [
+              "demo_request",
+              "contact_sales",
+              "content_download",
+              "event",
+              "partnership",
+              "other"
+            ],
+            "title": "Lead Type",
+            "type": "string"
+          },
+          "side": {
+            "default": "sales",
+            "enum": [
+              "sales",
+              "partnership"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_key",
+          "label",
+          "lead_type"
+        ],
+        "title": "WebsiteFormIn",
+        "type": "object"
+      },
+      "WebsiteForms": {
+        "properties": {
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/WebsiteFormIn"
+            },
+            "maxItems": 50,
+            "title": "Forms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "forms"
+        ],
+        "title": "WebsiteForms",
+        "type": "object"
+      },
+      "WebsiteSecret": {
+        "properties": {
+          "secret": {
+            "description": "The signing secret Framer shows for the webhook. Write-only.",
+            "maxLength": 200,
+            "minLength": 16,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "title": "WebsiteSecret",
+        "type": "object"
+      },
+      "WebsiteSetup": {
+        "properties": {
+          "captures_unmade": {
+            "default": 0,
+            "description": "Deliveries kept whose lead could not be made: a person looks at them.",
+            "title": "Captures Unmade",
+            "type": "integer"
+          },
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/WebsiteFormIn"
+            },
+            "title": "Forms",
+            "type": "array"
+          },
+          "last_delivery_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivery At"
+          },
+          "secret_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last four characters of the signing secret, never the secret.",
+            "title": "Secret Hint"
+          },
+          "secret_set": {
+            "title": "Secret Set",
+            "type": "boolean"
+          },
+          "webhook_path": {
+            "description": "Add the form key at the end: /api/v2/intake/webhooks/framer/<form key>.",
+            "title": "Webhook Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret_set",
+          "webhook_path",
+          "forms"
+        ],
+        "title": "WebsiteSetup",
         "type": "object"
       },
       "WeeklyLine": {
@@ -94884,6 +95072,109 @@
           }
         },
         "summary": "Get Lead Sources",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/website": {
+      "get": {
+        "operationId": "get_website_setup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Website Setup",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/website/forms": {
+      "put": {
+        "operationId": "put_website_forms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebsiteForms"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Website Forms",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/website/secret": {
+      "put": {
+        "operationId": "put_website_secret",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebsiteSecret"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Website Secret",
         "tags": [
           "intake"
         ]
