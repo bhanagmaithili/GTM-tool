@@ -18,6 +18,12 @@ vi.mock("@/shared/api/generated/press-targets/press-targets", () => ({
   getListPressTargetsQueryKey: () => ["press-targets"],
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Harika" }, { id: "u2", name: "Avinash" }] }) }));
+vi.mock("./mentionsApi", () => ({
+  useMonthlyMentions: () => ({ isLoading: false, isError: true }),
+  useSaveMentions: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useLinkMention: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTargetMentions: () => ({ data: [] }),
+}));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1" } }) }));
 
 const target = (over = {}) => ({

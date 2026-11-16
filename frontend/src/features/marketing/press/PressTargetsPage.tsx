@@ -11,6 +11,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, SearchInput, Select, Skeleton, Tag, toast } from "@/shared/ui";
 import { HistoryDialog } from "./HistoryDialog";
 import { ImportDialog } from "./ImportDialog";
+import { MentionsCard } from "./MentionsCard";
 import { TargetDialog } from "./TargetDialog";
 import { kindLabel, KINDS, STATUSES, statusInfo } from "./targets";
 
@@ -83,6 +84,7 @@ export function PressTargetsPage() {
         }
       />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
+        <MentionsCard />
         <div className="flex flex-wrap items-end gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Search name, outlet, notes" aria-label="Search targets" className="w-full sm:w-64" />
           <Select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>

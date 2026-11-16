@@ -56,3 +56,19 @@ class PressTargetEventRecord(Base):
     by_id: Mapped[uuid.UUID | None] = _user()
     body: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PressMentionRecord(Base):
+    """One analyst or press mention listed under a month's mentions entry (B21-3). The link to a target is optional and only ever set by a person, never by the match."""
+
+    __tablename__ = "press_mentions"
+    __table_args__ = (Index("uq_press_mentions_month_url", "month", text("lower(url)"), unique=True), Index("ix_press_mentions_target", "target_id"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    month: Mapped[date] = mapped_column(Date)  # the 1st of the month
+    outlet: Mapped[str] = mapped_column(String(200))
+    url: Mapped[str] = mapped_column(String(2000))
+    author: Mapped[str | None] = mapped_column(String(200))  # optional; narrows the suggested target to name + outlet
+    target_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("press_targets.id", ondelete="SET NULL"))
+    created_by_id: Mapped[uuid.UUID | None] = _user()
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

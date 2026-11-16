@@ -31,6 +31,7 @@ METRIC_KEYS = frozenset({
     *(f"linkedin_company_{k}" for k in ("followers", "impressions", "unique_visitors", "clicks", "reactions", "engagement_rate")),
     "community_answers_weekly", "community_answers_verified_weekly", "reddit_referral_sessions",  # W1 (A7-2): answered and verified counts are computed by gtm.modules.community_watch.metrics; Reddit referral sessions come from M2's CF-3 sync
     "linkedin_buyer_persona_share", "linkedin_founder_profile_views", "linkedin_founder_post_impressions", "linkedin_inbound_messages",
+    "press_mentions_analyst_monthly", "press_mentions_press_monthly",  # typed by hand on the Press targets page (B21-3)
 })  # the keys documented for the CSV import (metric-inputs README); a key outside it is refused
 ADS_PLATFORMS = frozenset({"linkedin", "reddit"})
 WAITING = "waiting: the CRM record tile kind is not built, so it is not created"
