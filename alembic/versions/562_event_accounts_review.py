@@ -1,7 +1,7 @@
 """Event accounts review (Events accounts review, phase A): a review state on each event account row, and an append-only history of every decision.
 
 Revision ID: 562
-Revises: 558
+Revises: 561
 Create Date: 2026-11-16
 
 Provisional number: Build renumbers it onto the train. Every EXISTING row becomes ``approved`` (the column's default), so no event's list changes
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "562"
-down_revision = "558"
+down_revision = "561"
 branch_labels = None
 depends_on = None
 
