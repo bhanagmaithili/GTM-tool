@@ -1,7 +1,7 @@
 """Marketing audits: slot name, schedule, named owner, community scout watch list (X-7).
 
-Revision ID: 722
-Revises: 721
+Revision ID: 732
+Revises: 731
 Create Date: 2026-11-17
 
 Placeholder number: Build re-parents it onto its train. Idempotent. Existing audits get only their slot name; their schedule stays manual until an admin sets one. Nothing is switched on.
@@ -9,8 +9,8 @@ Placeholder number: Build re-parents it onto its train. Idempotent. Existing aud
 import sqlalchemy as sa
 from alembic import op
 
-revision = "722"
-down_revision = "721"
+revision = "732"
+down_revision = "731"
 branch_labels = None
 depends_on = None
 
