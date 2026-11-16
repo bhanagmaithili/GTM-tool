@@ -63,7 +63,7 @@ export function IntentCard() {
       setSaving(false);
     }
   };
-  const signalsOn = view.settings.marketing_signals_enabled;
+  const signalsOn = view.settings.marketing_signals_enabled ?? false;
   const setSignals = async (on: boolean) => {
     setSaving(true);
     try {
@@ -97,7 +97,7 @@ export function IntentCard() {
         {view.stale_flags ? <span className="ml-1">· {formatNumber(view.stale_flags)} flags older than a week, not counted</span> : null}
         {view.check_failing ? <Tag className="ml-1 tabular-nums">{formatNumber(view.check_failing)} check failing</Tag> : null}
       </div>
-      <SettingRow label="Marketing signals" description="When on: replies uploaded under Marketing > Newsletter replies become reply tasks, and Recotap rows show on the account timeline for everyone who can see the account. Nothing is sent to anyone. Off by default.">
+      <SettingRow label="Marketing signals" description="When on: replies uploaded under Newsletter replies become reply tasks, and Recotap rows show on the account timeline for everyone who can see the account. Nothing is sent to anyone. Off by default.">
         <Switch checked={signalsOn} disabled={!editable || saving} label={signalsOn ? "On" : "Off"} onChange={(on) => setConfirming(on)} />
       </SettingRow>
       <SettingRow label="Nightly run">

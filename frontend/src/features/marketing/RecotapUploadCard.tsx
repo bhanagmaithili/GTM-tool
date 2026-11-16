@@ -10,7 +10,7 @@ import { Button, Card, CardBody, CardHeader, Select, toast } from "@/shared/ui";
 const asUpload = (file: File) => file as unknown as string;
 
 function Summary({ result }: { result: RecotapUploadResult }) {
-  if (result.disabled) return <p className="text-sm text-warning">Marketing signals are switched off, so nothing was kept. An admin turns them on in Settings > Workspace > Agents > Intent tracking > Marketing signals.</p>;
+  if (result.disabled) return <p className="text-sm text-warning">Marketing signals are switched off, so nothing was kept. An admin turns them on in Settings, Workspace, Agents, Intent tracking, Marketing signals.</p>;
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="font-medium text-fg">
