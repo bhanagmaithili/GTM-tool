@@ -41,6 +41,7 @@ celery_app = Celery(
         "app.tasks.tool_publish",
         "app.tasks.content_publish_status",
         "app.tasks.marketing_backlog",
+        "app.tasks.review_asks",
         "app.tasks.expansion_sync",
         "app.tasks.event_task_sweep",
         "app.tasks.sourcing",
@@ -350,6 +351,11 @@ celery_app.conf.update(
         "ask-backlog-ideas": {
             "task": "app.tasks.marketing_backlog.ask_for_ideas",
             "schedule": crontab(hour=4, minute=20, day_of_week=1),
+        },
+        # Marketing review asks: on the 1st at 06:00 UTC, drafts one Review ask per eligible customer for its account owner (off until an admin turns the monthly check on). It never sends.
+        "draft-review-asks": {
+            "task": "app.tasks.review_asks.draft_review_asks",
+            "schedule": crontab(hour=6, minute=0, day_of_month=1),
         },
         # Marketing expansion records: a go-live milestone and play card for each new Closed Won customer (off until an admin turns the switch on). Daily, 05:30 UTC.
         "sync-expansion": {
