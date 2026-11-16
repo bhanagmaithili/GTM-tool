@@ -1,0 +1,47 @@
+{
+  "id": "events-deliverables",
+  "title": "Event deliverables in the checklist",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-deliverables"
+  ],
+  "release": "v5.39-evtasks",
+  "version": "v5.39-evtasks",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events",
+    "/events/12000000-0000-4000-8000-000000000301"
+  ],
+  "summary": "The event checklist now lists the deliverables for artwork, booth screens, shipping cut-off, keynote details, passes and visas. Due dates follow the event's dates. Tasks reach My day only when an admin turns event tasks on. Nothing is sent.",
+  "learned": [
+    "Finding the new deliverables in the checklist",
+    "How due dates follow the event's dates",
+    "When a checklist item becomes a task in My day"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events/12000000-0000-4000-8000-000000000301",
+      "target": "event-checklist",
+      "text": "The checklist now has the deliverables for the artwork, booth screen content, shipping cut-off, keynote details, passes and visas. On an event made earlier, use Add missing items to get them. None is required.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "event-checklist",
+      "text": "Each item has an owner and a due date. When the event's start date is set or changed, the due dates that came from the template move with it. A date you typed yourself stays.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "event-checklist",
+      "text": "An item with an owner and a due date also appears as a task in My day, but only when an admin has turned event tasks on. Completing the task does not mark the item done; do that here. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}
