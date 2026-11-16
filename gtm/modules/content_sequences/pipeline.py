@@ -41,10 +41,10 @@ async def anonymous_names(session: AsyncSession, piece: Piece | None) -> dict[st
     return {name.lower(): said for name in anonymise.names_for(await session.scalar(select(companies.c.name).where(companies.c.id == piece.account_id)))}
 
 
-async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None) -> dict[str, Any]:
+async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str, channel: str | None, program: str | None, theme: str | None, request_id: str = "", due_hint: str = "", requested_by: str = "", notes: str | None = None, sales_motion: str | None = None, persona: str | None = None, motion_text: str | None = None) -> dict[str, Any]:
     """The flattened input the pipeline's Start step reads (crm_run_id is added by the sender, on every call). Only approved facts and permissions that are still in force go in.
 
-    The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else
+    The brief agent's eight required inputs are always present, inside ``request`` and at the top level, always as text. ``motion`` is the SALES motion (M1 to M5) when the CRM knows it, else the sequence's own words (a marketing motion letter and audience, also kept in ``notes``), else
     "unknown" (the agent then flags it in its open questions instead of guessing); the Marketing program goes in ``notes``. ``persona`` is the CRM's when it has one, else Studio's default (the
     partner default for M3 and M5). ``tier`` is the account's ABM tier, else "unknown". ``source_library`` is always empty today: the CRM has no source library to send yet."""
     accounts: list[dict[str, Any]] = []
@@ -60,8 +60,9 @@ async def payload(session: AsyncSession, piece: Piece | None, *, asset_type: str
         found = (await session.scalars(select(Permission).where(Permission.account_id == piece.account_id))).all()
         permissions = [{"kind": p.kind, "status": permission_rules.effective(p), "scope": p.scope, "expires_on": p.expires_on.isoformat() if p.expires_on else None} for p in found]
     motion = (sales_motion or "").strip().upper()
-    motion = motion if motion in SALES_MOTIONS else "unknown"
-    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", (notes or "").strip()) if part)
+    typed = (motion_text or "").strip()
+    motion = motion if motion in SALES_MOTIONS else typed or "unknown"  # the sales motion when known, else the sequence's own words, else unknown
+    said = " ".join(part for part in (f"Marketing program: {program}." if program else "", f"Marketing motion: {typed}." if typed and motion == typed else "", (notes or "").strip()) if part)
     brief = {"request_id": request_id, "channel": channel or "", "motion": motion, "persona": (persona or "").strip() or (PARTNER_PERSONA if motion in ("M3", "M5") else PERSONA), "tier": tier or "unknown",
              "due_hint": due_hint, "requested_by": requested_by, "notes": said}
     names = await anonymous_names(session, piece)

@@ -68,7 +68,7 @@ async def create_content_sequence(body: ContentSequenceCreate, session: DbSessio
     await service.check_people(session, body.owner_id, body.approver_id, body.second_approver_id)
     await service.check_channel(session, (body.program or "").strip() or None, (body.channel or "").strip() or None)
     now = utc_now_naive()
-    seq = ContentSeq(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, theme_request=(body.theme_request or "").strip() or None, rhythm=body.rhythm,
+    seq = ContentSeq(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, theme_request=(body.theme_request or "").strip() or None, persona=(body.persona or "").strip() or None, motion=(body.motion or "").strip() or None, rhythm=body.rhythm,
                    interval_days=body.interval_days if body.rhythm == "custom" else None, start_date=body.start_date, status="draft", owner_id=body.owner_id or actor.user_id,
                    approver_id=body.approver_id, approver_role=None if body.approver_id else body.approver_role, second_approver_id=body.second_approver_id,
                    second_approver_role=None if body.second_approver_id else body.second_approver_role, created_by_id=actor.user_id, created_at=now, updated_at=now)  # fmt: skip
@@ -133,7 +133,7 @@ async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceC
     if "program" in sent or "channel" in sent:
         await service.check_channel(session, ((sent["program"] if "program" in sent else seq.program) or "").strip() or None, ((sent["channel"] if "channel" in sent else seq.channel) or "").strip() or None)
     for field, value in sent.items():
-        if field in ("name", "channel", "program", "theme_request") and isinstance(value, str):
+        if field in ("name", "channel", "program", "theme_request", "persona", "motion") and isinstance(value, str):
             value = value.strip() or None
             if field == "name" and not value:
                 raise Unprocessable("A sequence needs a name.")

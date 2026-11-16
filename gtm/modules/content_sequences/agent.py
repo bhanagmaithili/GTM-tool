@@ -148,7 +148,7 @@ async def build(session: AsyncSession, studio: StudioRunRecord, now: datetime) -
         step = agent_step(await service.steps_of(session, seq.id))
         due = run.period_start + timedelta(days=step.offset_days if step else 0)
         payload.update(await pipeline.payload(session, piece, asset_type=seq.piece_kind, channel=seq.channel, program=seq.program, theme=run.theme, request_id=str(studio.id), due_hint=due.isoformat(),
-                                              requested_by=(owner.name if owner else "") or "", notes=run.notes))
+                                              requested_by=(owner.name if owner else "") or "", notes=run.notes, persona=seq.persona, motion_text=seq.motion))
     if request.get("stage") == "package" and piece is not None:
         who = await session.get(UserRecord, piece.approved_by_id) if piece.approved_by_id else None
         payload["piece"] = {"title": piece.title, "body": piece.body, "kind": piece.kind, "channel": piece.channel}
