@@ -1,4 +1,4 @@
-"""What's new: marketing tool connections (Brevo first) in Settings > Integrations, and the new Google numbers (switch OFF).
+"""What's new: marketing tool connections (Brevo and G2) in Settings > Integrations, and the new Google numbers (switch OFF).
 
 Revision ID: 726
 Revises: 725
@@ -22,7 +22,7 @@ depends_on = None
 
 VERSION = "v5.68-toolconn"
 _NOTES = {
-    "admin": "Settings > Integrations has a new card for Brevo: paste a read-only API key (it is never shown again), press Test connection and Dry run, then turn it on, and the CRM reads the newsletter numbers once a day with no upload. It ships OFF and only reads. The Google sync also reads more now: return visits, key events per campaign, page views of each asset's page, whether each asset's page is indexed, and (once you enter the GA4 event name on the Google sync tab) finished ROI calculators. A number someone uploaded or typed is never overwritten.",
+    "admin": "Settings > Integrations has new cards for Brevo and G2: paste a read-only API key or token (it is never shown again), press Test connection and Dry run, then turn it on, and the CRM reads the newsletter numbers once a day and the G2 review numbers every Tuesday, with no upload. It ships OFF and only reads. The Google sync also reads more now: return visits, key events per campaign, page views of each asset's page, whether each asset's page is indexed, and (once you enter the GA4 event name on the Google sync tab) finished ROI calculators. A number someone uploaded or typed is never overwritten.",
 }
 _SIMULATIONS = {"admin-tool-connections": ["admin"]}
 

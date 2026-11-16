@@ -224,3 +224,68 @@ async def test_the_real_brevo_client_only_reads_and_does_not_leak_the_key():
     with pytest.raises(ToolError, match="refused the key") as caught:
         await refused.account()
     assert caught.value.access and "KEY-123" not in str(caught.value)
+
+
+# ---- G2 (weekly) ---------------------------------------------------------------------------------------------------------------------------------------
+
+
+class FakeG2:
+    async def product(self):
+        return {"name": "Beacon", "star_rating": 4.6, "review_count": 31}
+
+    async def review_days(self):
+        return [date(2026, 11, 12), date(2026, 11, 10), date(2026, 11, 3)]  # two in the week of 9 Nov, one before it
+
+
+async def test_g2_needs_both_fields_reads_weekly_on_tuesdays_and_counts_the_new_reviews(
+    api, db_session, sealed, monkeypatch
+):
+    h = await _admin(db_session)
+    g2 = next(t for t in (await api.get(BASE, headers=h)).json()["items"] if t["tool"] == "g2")
+    assert [f["name"] for f in g2["fields"]] == ["api_token", "product_id"] and g2["cadence"] == "weekly"
+    saved = (await api.put(f"{BASE}/g2/values", json={"values": {"api_token": "g2-SECRET"}}, headers=h)).json()
+    assert saved["ready"] is False and "g2-SECRET" not in str(saved)  # the id is still missing
+    assert (await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)).status_code == 422
+    done = (await api.put(f"{BASE}/g2/values", json={"values": {"product_id": "12345"}}, headers=h)).json()
+    assert done["ready"] is True and [f["value"] for f in done["fields"]] == [
+        None,
+        "12345",
+    ]  # the id shows, the token never does
+    monkeypatch.setitem(registry.SPECS, "g2", replace(registry.SPECS["g2"], make_client=lambda values: FakeG2()))
+    await api.put(f"{BASE}/g2/switch", json={"enabled": True}, headers=h)
+    assert "g2" not in await service.scheduled(
+        db_session, date(2026, 11, 18)
+    )  # a Wednesday: weekly tools wait for Tuesday
+    assert (await service.scheduled(db_session, TODAY))["g2"] == "ok"
+    rows = {
+        r.metric_key: (float(r.value), r.as_of.date())
+        for r in (
+            await db_session.scalars(select(MetricValueRecord).where(MetricValueRecord.metric_key.like("g2_%")))
+        ).all()
+    }
+    assert rows == {
+        "g2_review_count": (31, date(2026, 11, 15)),
+        "g2_rating": (4.6, date(2026, 11, 15)),
+        "g2_new_reviews": (2, date(2026, 11, 15)),
+    }  # true for the week's Sunday
+
+
+async def test_the_real_g2_client_only_reads_and_names_a_wrong_token_or_id(db_session):
+    from gtm.integrations.g2 import G2
+
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.headers.get("authorization", "")))
+        if request.url.path.endswith("/reviews"):
+            return httpx.Response(200, json={"data": [{"attributes": {"submitted_at": "2026-11-10T08:00:00Z"}}]})
+        return httpx.Response(200, json={"data": {"attributes": {"name": "Beacon", "star_rating": 4.5}}})
+
+    client = G2("TOK-1", "99", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert (await client.product())["name"] == "Beacon" and await client.review_days() == [date(2026, 11, 10)]
+    assert {m for m, _ in seen} == {"GET"} and {a for _, a in seen} == {"Token token=TOK-1"}
+    for code, words in ((401, "refused the token"), (404, "no product with that id")):
+        bad = G2("TOK-1", "99", httpx.AsyncClient(transport=httpx.MockTransport(lambda r, c=code: httpx.Response(c))))
+        with pytest.raises(ToolError, match=words) as caught:
+            await bad.product()
+        assert "TOK-1" not in str(caught.value)
