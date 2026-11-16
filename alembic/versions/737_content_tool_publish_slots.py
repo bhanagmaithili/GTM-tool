@@ -1,7 +1,7 @@
 """Publish slots for tools other than the website (X-2): the slot switches and one row per piece that goes to a tool.
 
-Revision ID: 722
-Revises: 721
+Revision ID: 737
+Revises: 736
 Create Date: 2026-11-17
 
 Two new tables and three slot rows, every one OFF. Nothing existing changes. No What's new row: nothing people see changes until a slot's screen ships (its own release).
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "722"
-down_revision = "721"
+revision = "737"
+down_revision = "736"
 branch_labels = None
 depends_on = None
 
