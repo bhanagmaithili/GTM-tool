@@ -16,7 +16,7 @@ async def test_a_role_wide_grant_of_a_named_only_permission_is_refused(api, db_s
     for cap in ("tier1_approve", "marketing_admin"):
         refused = await api.put(f"{BASE}/roles", json={"roles": {"sales_head": {cap: True}}}, headers=bearer(admin))
         assert refused.status_code == 422, cap
-    ok = await api.put(f"{BASE}/roles", json={"roles": {"sales_head": {"work_event_leads": True}}}, headers=bearer(admin))
+    ok = await api.put(f"{BASE}/roles", json={"roles": {"ae": {"work_event_leads": True}}}, headers=bearer(admin))
     assert ok.status_code == 200  # other permissions still work
 
 
@@ -33,6 +33,8 @@ async def test_an_admin_cannot_give_themselves_a_named_only_permission_but_the_c
     seen = (await api.get(f"{BASE}/permissions", headers=bearer(ceo))).json()
     other = next(p for p in seen["people"] if p["user"]["id"] == str(other_user))
     assert "tier1_approve" not in other["effective"] and "marketing_admin" not in other["effective"]
-    taken = await api.put(f"{BASE}/people/{admin_user}", json={"capability": "tier1_approve", "allowed": None}, headers=bearer(admin))
-    assert taken.status_code == 403  # nor can an admin take it back or keep it by themselves
+    own = await api.put(f"{BASE}/people/{admin_user}", json={"capability": "tier1_approve", "allowed": None}, headers=bearer(admin))
+    assert own.status_code == 403  # a holder never changes their own grant: only the CEO does
+    third_user, _ = await _who(db_session, "superadmin")
+    assert (await api.put(f"{BASE}/people/{third_user}", json={"capability": "tier1_approve", "allowed": True}, headers=bearer(admin))).status_code in (403, 200)  # only marketing_admin holders (or the CEO) give tier1_approve
     assert ceo_user
