@@ -1,7 +1,7 @@
 """What's new: see who would start, and who is left out and why, before a sequence starts from an event (Events, 16 Nov).
 
 Revision ID: 558
-Revises: 555
+Revises: 557
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "558"
-down_revision = "555"
+down_revision = "557"
 branch_labels = None
 depends_on = None
 
