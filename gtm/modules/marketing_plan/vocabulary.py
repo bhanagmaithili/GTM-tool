@@ -52,3 +52,6 @@ ROLES = {
     "account_owner": "Account owner", "product": "Product", "client_step": "Client step", "named_answerer": "Named answerer",
     "demo_team": "Demo team", "to_assign": "To assign", "host_to_name": "Host to name", "marketing_agent": "Marketing agent",
 }
+
+REPORT_SECTIONS = {"verdict": "Verdict and when it was last reviewed", "owners": "Done, due and overdue by owner", "waiting": "Items waiting for approval", "escalations": "Escalations (overdue more than 7 days)"}
+ESCALATE_AFTER_DAYS = 7

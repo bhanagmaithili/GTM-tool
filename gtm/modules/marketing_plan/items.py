@@ -53,13 +53,14 @@ class Item:
     approver_role: str | None = None
     account_id: str | None = None
     recurrence: str | None = None
+    updated_at: datetime | None = None
 
 
 async def read(session: AsyncSession, *, now: datetime | None = None) -> list[Item]:
     """Every Marketing task that carries a program, newest due first. Dismissed ones are left out."""
     cols = await _present(session)
     now = now or utc_now_naive()
-    t = table("tasks", column("id", UUID), column("title"), column("status"), column("due_at"), column("completed_at"), column("recurrence"), column("assigned_to_id", UUID), column("action_payload", JSONB), column("workspace"))
+    t = table("tasks", column("id", UUID), column("title"), column("status"), column("due_at"), column("completed_at"), column("updated_at"), column("recurrence"), column("assigned_to_id", UUID), column("action_payload", JSONB), column("workspace"))
     def opt(name: str, kind=Text) -> ColumnElement:
         return column(name, kind) if name in cols else literal(None)
     program = func.coalesce(opt("program"), t.c.action_payload["program"].astext) if "program" in cols else t.c.action_payload["program"].astext
@@ -67,7 +68,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
     approver = column("approver_id", UUID) if "approver_id" in cols else literal(None)
     approved = column("approved_at") if "approved_at" in cols else literal(None)
     done_when = column("done_when", Text) if "done_when" in cols else literal(None)
-    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.action_payload["owner_role"].astext.label("owner_role"), t.c.action_payload["approver_role"].astext.label("approver_role"), t.c.action_payload["account_id"].astext.label("account_id"), t.c.completed_at, t.c.recurrence, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
+    query = select(t.c.id, t.c.title, t.c.action_payload["item_type"].astext.label("item_type"), t.c.action_payload["source"].astext.label("source"), t.c.action_payload["source_ref"].astext.label("source_ref"), t.c.action_payload["plan_status"].astext.label("plan_status"), t.c.action_payload["published_link"].astext.label("published_link"), t.c.action_payload["campaign_ref"].astext.label("campaign_ref"), t.c.action_payload["owner_role"].astext.label("owner_role"), t.c.action_payload["approver_role"].astext.label("approver_role"), t.c.action_payload["account_id"].astext.label("account_id"), t.c.completed_at, t.c.updated_at, t.c.recurrence, t.c.status, t.c.due_at, t.c.assigned_to_id, program.label("program"), channel.label("channel"), approver.label("approver"), approved.label("approved"), done_when.label("done_when")).where(
         t.c.workspace == "marketing", t.c.status != "dismissed", program.is_not(None))
     items = []
     for r in (await session.execute(query)).all():
@@ -75,7 +76,7 @@ async def read(session: AsyncSession, *, now: datetime | None = None) -> list[It
         waiting = completed and r.approver is not None and r.approved is None
         items.append(Item(r.id, r.title, r.program, r.channel, r.assigned_to_id, r.approver, r.due_at, completed and not waiting, waiting, r.done_when,
                           overdue=not completed and r.due_at is not None and r.due_at < now, item_type=r.item_type, source=r.source, source_ref=r.source_ref,
-                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id, recurrence=r.recurrence))
+                          plan_status=r.plan_status, published_link=r.published_link, done_at=r.completed_at if completed else None, campaign_ref=r.campaign_ref, owner_role=r.owner_role, approver_role=r.approver_role, account_id=r.account_id, recurrence=r.recurrence, updated_at=r.updated_at))
     return items
 
 
