@@ -1,8 +1,7 @@
-"""The publish step (Marketing only): after the final approval of a page, article or comparison page, a website preview and then, on one click by a person, the live page.
+"""The publish step (Marketing only): after the final approval of a page, article or comparison page, Studio's Publisher puts it on the website STAGING area; a team member deploys it in Framer; the CRM learns it is live from a check through the Studio Publisher (scheduled, plus a Refresh status button) and then runs Mark as posted.
 
-This module is the data and the rules: which kinds, the details form, who may do what, and the allowed moves between states. It sends nothing and holds no website key.
-The call to Studio (preview, then promote) is a later phase and plugs into `move` and `payload`; until it exists a piece cannot leave 'none'.
-Framer facts the later phases rely on: a preview publish makes a deployment (an id and hostnames) of the whole project; Promote deploys exactly that deployment, so the id is kept on the piece.
+This module is the data and the rules: which kinds, the details form, who may do what, and the allowed moves between states. It sends nothing and holds no website key (the Framer key lives in Studio only). There is no Promote here.
+The calls to Studio (start, status check) are a later phase (P2) and plug into `move`, `payload` and `publish_flow`; until they exist a piece cannot leave 'none'.
 """
 from __future__ import annotations
 
@@ -16,19 +15,16 @@ from gtm.modules.marketing_assets.service import slug as make_slug
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict
-from gtm.platform.identity import UserRecord
-from gtm.platform.schemas import PersonRef
 
 TARGETS_KEY = "content_publish_targets"
 KINDS = ("page", "article", "comparison_page")
-# none -> publishing -> preview_ready -> promoting -> live; a failure can be retried from where it failed. Nothing skips preview_ready; live is the end.
+# none -> publishing -> staged -> live; a failure can be retried. Nothing skips staged, and live is set only by the check (publish_flow), never by a person's click. Sending again from staged = a fresh staging copy.
 EDGES: dict[str, set[str]] = {
     "none": {"publishing"},
-    "publishing": {"preview_ready", "failed"},
-    "preview_ready": {"promoting", "publishing"},  # publishing again = a fresh preview (a new deployment), the old one is dropped
-    "promoting": {"live", "failed"},
+    "publishing": {"staged", "failed"},
+    "staged": {"live", "publishing", "failed"},
     "live": set(),
-    "failed": {"publishing", "promoting"},  # promoting again only with a deployment id
+    "failed": {"publishing"},
 }
 EDITABLE_STATES = ("none", "failed")
 
@@ -38,11 +34,9 @@ def eligible(piece: Piece) -> bool:
 
 
 def move(piece: Piece, to: str) -> None:
-    """Change the publish state along an allowed edge only; anything else is refused (nothing skips the preview, and nothing leaves live)."""
+    """Change the publish state along an allowed edge only; anything else is refused (nothing skips the staging copy, and nothing leaves live)."""
     if to not in EDGES.get(piece.publish_state, set()):
         raise Conflict(f"That can't be done while the piece is {piece.publish_state.replace('_', ' ')} on the website.")
-    if to == "promoting" and not piece.deployment_id:
-        raise Conflict("There is no preview to put live: send it to the website preview first.")
     piece.publish_state = to
 
 
@@ -50,11 +44,9 @@ def may_edit_details(actor: Actor, piece: Piece) -> bool:
     return (actor.is_admin or actor.user_id == piece.author_id) and piece.publish_state in EDITABLE_STATES and piece.status != "posted"
 
 
-def may_promote(actor: Actor, piece: Piece) -> bool:
-    """Its approver or an admin, never its author unless an admin; only once a preview is ready."""
-    if piece.status != "approved" or piece.publish_state != "preview_ready":
-        return False
-    return actor.is_admin or (actor.user_id == piece.approver_id and actor.user_id != piece.author_id)
+def may_refresh(actor: Actor, piece: Piece) -> bool:
+    """Refresh status: any Marketing user may ask whether a staged piece is live (it only reads; the website is never changed from here)."""
+    return piece.publish_state == "staged" and piece.status == "approved" and actor.can("marketing_workspace")
 
 
 def address_end(piece: Piece) -> str:
@@ -72,11 +64,12 @@ async def targets(session: AsyncSession) -> list[str]:
 
 
 def payload(piece: Piece, stage: str) -> dict:
-    """What the website step would be sent for this piece (used by the Studio call later; nothing is sent here). The approved text only: no customer or account name, no key."""
-    out = {"piece_id": str(piece.id), "stage": stage, "kind": piece.kind, "channel": piece.channel, "title": piece.title, "slug": address_end(piece), "body": piece.body,
-           "meta_title": piece.publish_meta_title, "meta_description": piece.publish_meta_description, "target": piece.publish_target, "idempotency_key": piece.publish_key}  # fmt: skip
-    if stage == "promote":  # carries the preview's deployment and the body again, so a promote still works if the website has no per-piece preview that stays valid
-        out.update(deployment_id=piece.deployment_id, preview_url=piece.preview_url)
+    """What the Studio Publisher would be sent (used by the Studio call later; nothing is sent here). stage 'stage' = put this on the staging area; 'status' = is it live yet.
+    The approved text only: no customer or account name, no key."""
+    out = {"piece_id": str(piece.id), "stage": stage, "idempotency_key": piece.publish_key}
+    if stage == "stage":
+        out.update(kind=piece.kind, channel=piece.channel, title=piece.title, slug=address_end(piece), body=piece.body, meta_title=piece.publish_meta_title,
+                   meta_description=piece.publish_meta_description, target=piece.publish_target)  # fmt: skip
     return out
 
 
@@ -88,8 +81,6 @@ async def block(session: AsyncSession, actor: Actor, piece: Piece) -> PublishBlo
     """The piece's publish section as the screen needs it; empty for kinds that are not published from here."""
     if not eligible(piece):
         return None
-    who = await session.get(UserRecord, piece.promoted_by_id) if piece.promoted_by_id else None
     return PublishBlock(state=piece.publish_state, slug=address_end(piece), meta_title=piece.publish_meta_title, meta_description=piece.publish_meta_description, target=piece.publish_target,
-                        targets=await targets(session), missing=missing(piece), preview_url=piece.preview_url, live_url=piece.live_url, note=piece.publish_note,
-                        promoted_by=PersonRef(id=who.id, name=who.name) if who else None, promoted_at=piece.promoted_at, can_edit_details=may_edit_details(actor, piece),
-                        can_promote=may_promote(actor, piece))  # fmt: skip
+                        targets=await targets(session), missing=missing(piece), staging_url=piece.staging_url, live_url=piece.live_url, note=piece.publish_note, checked_at=piece.publish_checked_at,
+                        can_edit_details=may_edit_details(actor, piece), can_refresh=may_refresh(actor, piece))  # fmt: skip

@@ -1,11 +1,11 @@
-"""The publish step, P1: the website sections an admin allows, and a piece's publish details (slug, meta texts, section). Nothing here talks to Studio or the website."""
+"""The publish step, P1: the website sections an admin allows, and a piece's publish details (slug, meta texts, section), and Refresh status (inert until P2). Nothing here talks to Studio or the website."""
 from __future__ import annotations
 
 import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.content import publish, service
+from gtm.modules.content import publish, publish_flow, service
 from gtm.modules.content.publish_schemas import PublishDetailsIn, PublishTargets, PublishTargetsChange
 from gtm.modules.content.schemas import ContentPieceDetail
 from gtm.modules.marketing_assets.service import slug as make_slug
@@ -60,5 +60,17 @@ async def change_content_piece_publish_details(piece_id: uuid.UUID, body: Publis
     for name, value in sent.items():
         setattr(piece, f"publish_{name}", service.tidy(value))
     service.log(session, piece, actor, "publish_details")
+    await session.commit()
+    return await service.detail(session, actor, piece)
+
+
+@router.post("/{piece_id}/publish-refresh", response_model=ContentPieceDetail)
+async def refresh_content_piece_publish_status(piece_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ContentPieceDetail:
+    """Refresh status: ask the website whether a staged piece is live yet (a team member deploys it in Framer). It only reads. Until the Studio check is connected (P2) it says so."""
+    service.require_marketing(actor)
+    piece = await service.get(session, piece_id)
+    if not publish.may_refresh(actor, piece):
+        raise Conflict("There is nothing staged on the website to check for this piece.")
+    await publish_flow.check_status(session, piece)
     await session.commit()
     return await service.detail(session, actor, piece)
