@@ -10,13 +10,14 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.events import proposed_auto
 from gtm.modules.events.brief import ROLE_LABELS, edition_of
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
@@ -72,7 +73,13 @@ async def plan_due(session: AsyncSession, now: datetime, *, allowed: bool) -> in
         return 0
     today = now.date()
     due = (await session.scalars(
-        select(EventRecord).where(EventRecord.date_start >= today, EventRecord.date_start <= today + UPCOMING_WITHIN, or_(EventRecord.last_swept_at.is_(None), EventRecord.last_swept_at <= now - SWEEP_EVERY))
+        select(EventRecord).where(
+            or_(
+                and_(EventRecord.date_start >= today, EventRecord.date_start <= today + UPCOMING_WITHIN),
+                and_(EventRecord.status == "Proposed", or_(EventRecord.date_start.is_(None), EventRecord.website.is_(None), EventRecord.website == "")),  # the sweep is how a Proposed event gets them
+            ),
+            or_(EventRecord.last_swept_at.is_(None), EventRecord.last_swept_at <= now - SWEEP_EVERY),
+        )
     )).all()  # fmt: skip
     queued = 0
     for event in due:
@@ -116,7 +123,7 @@ def announce(session: AsyncSession, event: EventRecord, role: str, edition_year:
 
 
 async def _apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, Any], now: datetime) -> dict[str, int]:
-    tally = {"participations": 0, "new": 0, "to_confirm": 0, "triggers": 0, "no_company": 0, "skipped": 0}
+    tally = {"participations": 0, "new": 0, "to_confirm": 0, "triggers": 0, "no_company": 0, "skipped": 0, "event_facts": 0}
     raw = output.get("participations")
     items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
     tally["participations"] = len(items)
@@ -125,6 +132,7 @@ async def _apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, 
     event = await session.get(EventRecord, uuid.UUID(str((run.request or {}).get("event_id"))))
     if event is None:
         return tally
+    tally["event_facts"] = len(proposed_auto.fill_facts(event, output.get("event"), now))  # E52-1: blank date and website of a Proposed event
     today = now.date()
     domains = await find_by_domains(session, [root_domain(item.get("domain")) for item in items])
     watch_rows = (await session.scalars(select(IntentWatchRecord))).all()
@@ -204,4 +212,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         run.ingested_at = at
         run.counts = {**(run.counts or {}), **tally, "partial": partial, "duration_sec": int((at - run.started_at).total_seconds()) if run.started_at else None}
         run.health = output.get("health") if isinstance(output.get("health"), dict) else run.health
+        if not partial and status != "failed":  # E52-2: a Proposed event with participants gets its fit score without anyone asking
+            swept = await session.get(EventRecord, uuid.UUID(str((run.request or {}).get("event_id"))))
+            if swept is not None:
+                await session.flush()
+                run.counts = {**(run.counts or {}), "fit_queued": await proposed_auto.auto_fit(session, swept, at)}
     run.status, run.ended_at, run.error = status, at, error

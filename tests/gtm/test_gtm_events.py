@@ -204,8 +204,8 @@ async def set_weekly(session, on: bool = True) -> None:
 async def test_the_weekly_sweep_is_off_by_default_and_covers_the_next_120_days(db_session):
     user = await make_user(db_session, role="admin")
     near = await event(db_session, user, "Near", date_start=TODAY + timedelta(days=30))
-    await event(db_session, user, "Far", date_start=TODAY + timedelta(days=200))
-    await event(db_session, user, "Gone", date_start=TODAY - timedelta(days=5))
+    await event(db_session, user, "Far", date_start=TODAY + timedelta(days=200), website="https://far.example")
+    await event(db_session, user, "Gone", date_start=TODAY - timedelta(days=5), website="https://gone.example")
     for row in (await db_session.scalars(select(StudioRunRecord))).all():
         row.status = "succeeded"
     await db_session.flush()
