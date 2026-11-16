@@ -261,19 +261,25 @@ async def _partner_prospect(session: AsyncSession, lead: Lead, company_id: uuid.
 
 
 async def _post(session: AsyncSession, space_key: str, lead: Lead, text: str, now: datetime, kind: str, label: str, who: str) -> str:
+    from gtm.modules.intake import follow_up
+
+    if lead.is_test and space_key != follow_up.SPACE_KEY:  # test data never reaches Partnerships or its chat; only the Marketing leads space gets a [TEST] post
+        activity.add(session, lead.id, kind, f"[TEST] A test lead: nothing was posted to the {label} chat.", agent=AGENT, detail={"ok": None, "test": True}, at=now.replace(tzinfo=UTC))
+        return "test"
     space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == space_key).limit(1))
     if notification_settings.can_post(space) is not None:
         return "no_space"
     url = notification_settings.webhook_of(space)
     if not url or not google_chat.allowed_here(url):
         return "not_allowed"
+    sent = f"[TEST] {text}" if lead.is_test else text
     try:
-        await google_chat.post(url, f"[TEST] {text}" if lead.is_test else text)
+        await google_chat.post(url, sent)
     except Exception as error:  # a chat problem never undoes anything
         log.warning("%s chat post failed: %s", label, error)
         activity.add(session, lead.id, kind, f"The {label} chat post failed: {str(error)[:200]}", agent=AGENT, detail={"ok": False}, at=now.replace(tzinfo=UTC))
         return "failed"
-    activity.add(session, lead.id, kind, f"Posted to the {label} chat, tagging {who}.", agent=AGENT, detail={"ok": True}, at=now.replace(tzinfo=UTC))
+    activity.add(session, lead.id, kind, f"Posted to the {label} chat, tagging {who}. It said: {sent}", agent=AGENT, detail={"ok": True, "text": sent}, at=now.replace(tzinfo=UTC))
     return "posted"
 
 

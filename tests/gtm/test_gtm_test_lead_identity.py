@@ -171,6 +171,8 @@ def test_a_reason_is_tidied_for_the_history_line():
     assert tidy("marked not_a_fit by the agent..") == "marked not a fit by the agent"
     assert tidy("  ") is None and tidy(None) is None
     assert tidy("keeps http://x.example/a_b") == "keeps http://x.example/a_b"
+
+
 async def test_the_ceo_is_never_the_named_sender_in_a_preview_a_draft_or_a_writer_check(db_session):
     from gtm.modules.prospects.models import ProspectRecord
     from gtm.modules.sequences import engine, merge
@@ -186,3 +188,36 @@ async def test_the_ceo_is_never_the_named_sender_in_a_preview_a_draft_or_a_write
     values = engine.merge_values(mine, None, ceo_row)
     assert values["sender_first_name"] == "The Beacon team" and merge.render("{{sender_first_name}}", values)[0] == "The Beacon team"
     assert engine.merge_values(both, None, sdr_row)["sender_first_name"] == "Priya"
+
+
+async def test_a_marked_test_lead_gets_the_canned_test_verdict_and_the_agent_is_never_asked(db_session):
+    from gtm.modules.intake import automation
+    from tests.gtm.test_gtm_lead_automation import _slot
+
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    await service.receive(db_session, [LeadIn(email="marketing+zztest-a@beacon.li", company="Quarry Advisors", name="A One", lead_type="content_download"),
+                                       LeadIn(email="marketing+zztest-b@beacon.li", company="ZZ Partner Co", name="B Two", lead_type="partnership"),
+                                       LeadIn(email="buyer@real.example", company="Real Example", name="R Three", website="https://real.example")], imported_by=admin)
+    await _slot(db_session, qualify_leads.SLOT)
+    cfg = await automation.load(db_session)
+    cfg.active_since = datetime(2020, 1, 1, tzinfo=UTC)
+    await db_session.commit()
+    sent = await qualify_leads.plan(db_session, NOW, cfg)
+    rows = {name: await db_session.scalar(select(Lead).where(Lead.company_name == name)) for name in ("Quarry Advisors", "ZZ Partner Co", "Real Example")}
+    runs = (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == qualify_leads.SLOT))).all()
+    assert sent == 3 and len(runs) == 1 and runs[0].request["lead_ids"] == [str(rows["Real Example"].id)]  # only the ordinary lead goes to the agent
+    said = {name: [e.summary for e in (await db_session.scalars(select(Event).where(Event.lead_id == x.id, Event.kind.in_(("qualification_run", "qualification_sent"))))).all()] for name, x in rows.items()}
+    assert said["Quarry Advisors"] and "[TEST] Test verdict (the agent was not called): Target" in said["Quarry Advisors"][0] and not any("sent to the qualification agent" in t.lower() for t in said["Quarry Advisors"])
+    assert any("Sent to the qualification agent" in t for t in said["Real Example"])
+    assert (rows["Quarry Advisors"].side, rows["ZZ Partner Co"].side, rows["ZZ Partner Co"].motion) == ("sales", "partnership", "M3")
+
+
+def test_a_cut_off_long_reason_loses_its_broken_word_but_a_finished_one_never_loses_anything():
+    long = "The company is a services firm and not a software buyer, so the fit is weak and they explicitly labelled it that way in their own pages and " * 1
+    assert len(long) >= 150
+    assert qualify_leads._whole(long + "labe") == long.rstrip() .rsplit(" ", 1)[0].rstrip(",;: ") + "…" or qualify_leads._whole(long + "labe").endswith("…")
+    assert "labe" not in qualify_leads._whole(long + "labe")
+    for finished in (long + "labelled it.", long + 'and said "no"', long + "in 2026", long + "(see page 4)", long + "worth 40%", long + "really!", long + "really?", long + "at 5pm."):
+        assert qualify_leads._whole(finished) == finished, finished
+    assert qualify_leads._whole("Short reason without a stop") == "Short reason without a stop" and qualify_leads._whole(None) is None
