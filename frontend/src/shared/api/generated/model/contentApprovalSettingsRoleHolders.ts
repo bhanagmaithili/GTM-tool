@@ -7,6 +7,6 @@
 import type { PersonRef } from './personRef';
 
 /**
- * The person behind the product and named-answerer roles, if an admin named them.
+ * The person behind the product, named-answerer and website-owner roles, if an admin named them.
  */
 export type ContentApprovalSettingsRoleHolders = {[key: string]: PersonRef};

@@ -16,7 +16,7 @@ const ROLES = [
   { value: "client", label: "The client step" },
   { value: "named_answerer", label: "The named answerer" },
 ] as const;
-const HOLDER_ROLES = ROLES.filter((role) => role.value === "product" || role.value === "client" || role.value === "named_answerer");
+const HOLDER_ROLES = [...ROLES.filter((role) => role.value === "product" || role.value === "client" || role.value === "named_answerer"), { value: "website_owner", label: "The website owner (deploys in Framer)" }];
 const ROLE = "role:";
 const FACT_KINDS = [
   { value: "fact_new", label: "New approved fact" },

@@ -20836,7 +20836,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/PersonRef"
             },
-            "description": "The person behind the product and named-answerer roles, if an admin named them.",
+            "description": "The person behind the product, named-answerer and website-owner roles, if an admin named them.",
             "title": "Role Holders",
             "type": "object"
           }
@@ -20941,7 +20941,8 @@
                   "enum": [
                     "product",
                     "client",
-                    "named_answerer"
+                    "named_answerer",
+                    "website_owner"
                   ]
                 },
                 "type": "object"

@@ -1,6 +1,6 @@
 """What happens when a page reaches the website staging area: a Marketing task for the person who deploys it in Framer, and the "page is on staging" notification event.
 
-- The task: one per piece and publish attempt (the key makes a second answer a no-op). It goes to the piece's author, else whoever asked for the publish, the first who is an active Marketing user. If nobody is, it must
+- The task: one per piece and publish attempt (the key makes a second answer a no-op). It goes to the website owner (the person an admin named for that role in Approval settings; the owner of Framer deploys), else the piece's author, else whoever asked for the publish, the first who is an active Marketing user. It shows in that person's My day (Marketing section) and closes itself when the website check finds the piece live (`close_task`). If nobody is, it must
   still show somewhere (the S3 rule): with a program the Marketing plan knows it stays unassigned with owner role "to_assign" for the Control panel's "Needs a person" queue, else it goes to the first active Marketing head, else admin.
 - The alert: the CRM raises the event `content.staged` through the existing notifications service, scoped to Marketing, so only Marketing's own chat space can hear it. No rule exists until an admin makes one in
   Notifications (that is the consent and the switch), and a rule has its own dry run; with no rule nothing is posted. The CRM never posts to a chat space by itself and never sends an email from here.
@@ -11,10 +11,10 @@ import logging
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import publish_audit
+from gtm.modules.content import chains, publish_audit
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -30,7 +30,8 @@ def task_key(piece: Piece) -> str:
 async def _assignee(session: AsyncSession, piece: Piece) -> uuid.UUID | None:
     from gtm.modules.content_sequences import measure_tasks as owners  # lazy: the sequences module imports this one's models
 
-    for candidate in (piece.author_id, piece.publish_requested_by_id):
+    held = (await chains.holders(session)).get("website_owner")
+    for candidate in (uuid.UUID(held) if held else None, piece.author_id, piece.publish_requested_by_id):
         if who := await owners._marketer(session, candidate):
             return who
     return None
@@ -61,6 +62,12 @@ async def make_task(session: AsyncSession, piece: Piece, now: datetime) -> bool:
         status="open", priority="medium", source=TASK_SOURCE, system_key=key, assigned_to_id=who, created_by_id=piece.publish_requested_by_id, program=piece.program, channel=piece.channel,
         created_at=now, updated_at=now, action_payload=payload, workspace=workspace.MARKETING))  # fmt: skip
     return True
+
+
+async def close_task(session: AsyncSession, piece: Piece, now: datetime) -> int:
+    """The piece went live: close its open "Deploy in Framer" task (any attempt's key) as completed. Returns how many closed; the caller commits. A task someone already closed is left alone."""
+    done = await session.execute(update(tasks).where(tasks.c.system_key.like(f"content_staged:{piece.id}:%"), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now))
+    return done.rowcount or 0
 
 
 async def alert(session: AsyncSession, piece: Piece, now: datetime) -> int:

@@ -269,3 +269,37 @@ async def test_the_edited_and_removed_states_are_shown_to_the_piece_and_refresh_
     assert (block["state"], block["can_refresh"], block["staging_url"]) == ("edited", True, "https://s.example.com/x") and "changed" in block["note"]
     await publish_flow.apply_result(db_session, row, _answer(row, "removed", stage="status"))
     assert row.publish_state == "removed" and row.publish_state not in publish.CHECKED_STATES  # removed can be sent again, and is not asked about again
+
+
+async def _staged(api, db_session, monkeypatch):
+    _count_audits(monkeypatch)
+    pid, author, mine, row = await _ready_page(api, db_session)
+    await publish_flow.begin(db_session, row, author, Starts())
+    await publish_flow.apply_result(db_session, row, _answer(row, "staged", staging_url="https://s.example.com/x"))
+    return pid, author, row
+
+
+async def test_the_deploy_task_goes_to_the_named_website_owner_before_the_author(api, db_session, monkeypatch):
+    from gtm.modules.content import chains
+    from gtm.modules.sourcing.settings import load as load_settings
+
+    owner = await make_user(db_session, role="marketing")
+    row_settings = await load_settings(db_session)
+    row_settings.event_sweeps = {**(row_settings.event_sweeps or {}), chains.HOLDERS_KEY: {"website_owner": str(owner.id)}}
+    await db_session.flush()
+    _, _, row = await _staged(api, db_session, monkeypatch)
+    task = (await db_session.execute(select(tasks).where(tasks.c.system_key.like(f"content_staged:{row.id}:%")))).one()
+    assert task.assigned_to_id == owner.id and task.status == "open" and task.workspace == "marketing" and task.title.startswith("Deploy in Framer")
+
+
+async def test_the_deploy_task_closes_itself_when_the_piece_turns_live_and_only_then(api, db_session, monkeypatch):
+    _, _, row = await _staged(api, db_session, monkeypatch)
+    like = tasks.c.system_key.like(f"content_staged:{row.id}:%")
+    assert (await db_session.execute(select(tasks.c.status).where(like))).scalar_one() == "open"
+    await publish_flow.apply_result(db_session, row, {**_answer(row, "edited", stage="status")})
+    assert (await db_session.execute(select(tasks.c.status).where(like))).scalar_one() == "open"  # an edited copy is not the end
+    await publish_flow.apply_result(db_session, row, {**_answer(row, "live", stage="status"), "live_url": "https://www.example.com/what-is-it"})
+    done = (await db_session.execute(select(tasks.c.status, tasks.c.completed_at).where(like))).one()
+    assert done.status == "completed" and done.completed_at is not None
+
+

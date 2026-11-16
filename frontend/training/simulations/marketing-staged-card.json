@@ -1,0 +1,38 @@
+{
+  "id": "marketing-staged-card",
+  "title": "The staged page card and the Deploy in Framer task",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.82-mktstaged",
+  "version": "v5.82-mktstaged",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send",
+    "/my-day"
+  ],
+  "summary": "A staged page shows a Staged - ready to go live card; the website owner deploys it in Framer from My day.",
+  "learned": [
+    "That the Staged card shows the staged page link, a Staged or Live chip and Refresh status",
+    "That the Deploy in Framer task on My day closes itself when the page is live"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open a page that is on the website staging area. The Staged - ready to go live card shows the link to the staged page, a Staged chip and a Refresh status button. Press Refresh status to ask the website if it is live yet; when it is, the chip turns Live and the page is marked posted.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/my-day",
+      "text": "The website owner has one Deploy in Framer task on My day for each staged page. They deploy the page in Framer; the task closes by itself when the CRM sees the page live. Nothing is promoted from the CRM.",
+      "action": "next"
+    }
+  ]
+}

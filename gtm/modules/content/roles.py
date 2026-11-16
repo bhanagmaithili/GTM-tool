@@ -15,8 +15,8 @@ from gtm.modules.marketing.tables import companies
 
 Role = Literal["account_owner", "author", "byline", "product", "client", "named_answerer"]
 ROLES: tuple[str, ...] = get_args(Role)
-HOLDER_ROLES = ("product", "client", "named_answerer")  # the roles an admin names a person for
-WORDS = {"account_owner": "the account owner", "author": "the piece's author", "byline": "the person the post is for", "product": "the product reviewer", "client": "the person who gets the client's sign-off", "named_answerer": "the named answerer"}
+HOLDER_ROLES = ("product", "client", "named_answerer", "website_owner")  # the roles an admin names a person for; website_owner is not an approval-chain step: it is who gets the "Deploy in Framer" task
+WORDS = {"account_owner": "the account owner", "author": "the piece's author", "byline": "the person the post is for", "product": "the product reviewer", "client": "the person who gets the client's sign-off", "named_answerer": "the named answerer", "website_owner": "the website owner"}
 
 
 async def resolve(session: AsyncSession, role: str, *, account_id: uuid.UUID | None = None, author_id: uuid.UUID | None = None, byline_id: uuid.UUID | None = None, holders: dict[str, str] | None = None) -> uuid.UUID | None:
