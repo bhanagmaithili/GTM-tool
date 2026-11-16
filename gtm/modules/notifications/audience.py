@@ -46,6 +46,12 @@ def _reach(spec: dict[str, Any], details: dict[str, Any], settings: Notification
     if spec.get("attendees"):
         for email in clean_emails(details.get("attendees")):
             found.add(email, "You're going to this event.")
+    if spec.get("approvers"):
+        for email in clean_emails(details.get("approvers")):
+            found.add(email, "You're asked to answer this approval request.")
+    if spec.get("copied"):
+        for email in clean_emails(details.get("copied")):
+            found.add(email, "You're copied on this approval request.")
     if spec.get("fallback"):
         for email in fallback:
             found.add(email, "You're on the fallback list.")

@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.events import config
+from gtm.modules.events import approval_activity, config
 from gtm.modules.events import vocabulary as v
 from gtm.modules.events.models import EventApprovalDecisionRecord, EventApprovalRecord, EventRecord
 from gtm.platform.auth import Actor
@@ -24,7 +24,7 @@ WAITING, MORE_INFO, APPROVED, REJECTED, WITHDRAWN = "waiting", "more_info", "app
 
 
 async def request(
-    session: AsyncSession, event: EventRecord, actor: Actor, *, kind: str, amount_cents: int | None, currency: str | None, description: str | None, note: str | None, now: datetime,
+    session: AsyncSession, event: EventRecord, actor: Actor, *, kind: str, amount_cents: int | None, currency: str | None, description: str | None, note: str | None, now: datetime, vendor: str | None = None,
 ) -> EventApprovalRecord:
     """The caller commits."""
     if kind not in v.APPROVAL_KINDS:
@@ -41,10 +41,11 @@ async def request(
     row = EventApprovalRecord(
         id=uuid.uuid4(), event_id=event.id, kind=kind, status=WAITING, step=0, chain=config.chain_of(settings, kind), mode=config.mode_of(settings, kind), amount_cents=amount_cents,
         currency=(currency or event.currency or "USD").upper()[:3], description=(description or "").strip() or None, note=(note or "").strip() or None,
-        requested_by_id=actor.user_id, created_at=now, workspace=event.workspace,
+        requested_by_id=actor.user_id, created_at=now, workspace=event.workspace, vendor=(vendor or "").strip() or None,
     )  # fmt: skip
     session.add(row)
     await session.flush()
+    await approval_activity.record(session, row, "ask", row.description, actor.user_id, now)
     return row
 
 

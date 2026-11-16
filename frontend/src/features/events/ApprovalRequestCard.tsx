@@ -37,11 +37,13 @@ export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }
         <div className="flex flex-wrap items-center gap-2">
           {linkEvent ? <Link to={`/events/${event.id}`} className="font-medium text-fg hover:underline">{event.name}</Link> : <span className="font-medium text-fg">{event.name}</span>}
           <Badge tone={STATUS_TONES[approval.status] ?? "neutral"}>{approval.status.replace("_", " ")}</Badge>
+          <Link to={`/approvals/${approval.id}`} className="text-xs text-accent hover:underline">Open the request</Link>
           <span className="text-fg-muted">{APPROVAL_LABELS[approval.kind] ?? approval.kind}</span>
           {approval.amount_cents != null ? <span className="font-medium">{money(approval.amount_cents, approval.currency)}</span> : <span className="text-fg-muted">{approval.currency}</span>}
         </div>
         {where ? <p className="text-xs text-fg-muted">{where}</p> : null}
         {approval.purpose ? <p><span className="text-fg-muted">For: </span>{approval.purpose}</p> : null}
+        {approval.vendor ? <p><span className="text-fg-muted">Vendor: </span>{approval.vendor}</p> : null}
         {approval.note ? <p className="whitespace-pre-line text-fg-muted">{approval.note}</p> : null}
         <p className="text-xs text-fg-muted">Asked by {approval.requested_by?.name ?? "someone"} on {formatDateTime(approval.created_at)}</p>
         {approval.documents?.length ? (

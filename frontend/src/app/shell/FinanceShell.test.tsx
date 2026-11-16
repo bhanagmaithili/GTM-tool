@@ -15,6 +15,7 @@ const open = (path: string) =>
       <Routes>
         <Route path="/" element={<FinanceShell />}>
           <Route path="approvals" element={<p>Approvals page</p>} />
+          <Route path="approvals/:id" element={<p>One request</p>} />
           <Route path="*" element={<p>Some other page</p>} />
         </Route>
       </Routes>
@@ -30,6 +31,17 @@ describe("the Finance frame", () => {
     expect(screen.getByText("Approvals page")).toBeInTheDocument();
     expect(screen.queryByText("Settings")).toBeNull();
     expect(screen.queryByText("Search")).toBeNull();
+  });
+
+  it("keeps a single request inside the frame, where an email's link opens", () => {
+    open("/approvals/abc-123");
+    expect(screen.getByText("One request")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Approvals" })).toBeInTheDocument();
+  });
+
+  it.each(["/approvals/abc/def", "/approvals-x", "/events/approvals/abc"])("still sends %s to /approvals", (path) => {
+    open(path);
+    expect(screen.getByText("Approvals page")).toBeInTheDocument();
   });
 
   it.each(["/", "/events", "/accounts", "/deals/1", "/settings/team", "/marketing", "/partners/my-day"])("sends %s to /approvals", (path) => {

@@ -28,7 +28,7 @@ def mode_of(config: dict[str, Any], kind: str) -> str:
     return mode if mode in v.APPROVAL_MODES else "sequence"
 
 
-async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, approval_mode: dict[str, str] | None = None) -> dict[str, Any]:
+async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: dict[str, list[dict[str, str]]] | None, tasks_enabled: bool | None, now, approval_mode: dict[str, str] | None = None, approval_email_enabled: bool | None = None, approval_email_cc: list[uuid.UUID] | None = None) -> dict[str, Any]:
     row = await load_settings(session)
     stored = dict(row.event_sweeps or {})
     if approval_chain is not None:
@@ -57,6 +57,13 @@ async def save(session: AsyncSession, actor_id: uuid.UUID, *, approval_chain: di
         stored["approval_mode"] = dict(approval_mode)
     if tasks_enabled is not None:
         stored["tasks_enabled"] = tasks_enabled
+    if approval_email_enabled is not None:
+        stored["approval_email_enabled"] = approval_email_enabled
+    if approval_email_cc is not None:
+        found = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(approval_email_cc), UserRecord.is_active.is_(True)))).all()) if approval_email_cc else set()
+        if len(found) != len(set(approval_email_cc)):
+            raise Unprocessable("Everyone copied on approval emails must be an active teammate.")
+        stored["approval_email_cc"] = [str(u) for u in dict.fromkeys(approval_email_cc)]
     row.event_sweeps = stored
     row.updated_by_id, row.updated_at = actor_id, now
     await session.commit()

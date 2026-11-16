@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   role: "marketing",
   decide: vi.fn(),
   comment: vi.fn(),
+  test: vi.fn(),
   params: vi.fn(),
 }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
@@ -18,6 +19,7 @@ vi.mock("@/shared/api/generated/events/events", () => ({
   getListAllEventApprovalsQueryKey: () => ["/api/v2/events/approvals"],
   decideFromTheApprovalsPage: state.decide,
   commentFromTheApprovalsPage: state.comment,
+  sendApprovalEmailTest: state.test,
 }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/shared/session/auth", () => ({ useAuth: () => ({ user: { role: state.role } }) }));
@@ -37,6 +39,7 @@ beforeEach(() => {
   state.decide.mockReset().mockResolvedValue({});
   state.comment.mockReset().mockResolvedValue({});
   state.params.mockReset();
+  state.test.mockReset().mockResolvedValue({ queued: 1, sent_to: "me@beacon.test", detail: "Test queued." });
   state.role = "marketing";
   state.me = { role: "marketing", is_admin: false, capabilities: ["manage_events"] };
   state.data = { items: [request()], waiting: 1, total: 3 };
@@ -111,5 +114,22 @@ describe("Approvals page", () => {
     state.me = { role: "ae", is_admin: false, capabilities: [] };
     open();
     expect(screen.queryByText("Example Summit")).toBeNull();
+  });
+
+  it("shows the vendor and a link to the request's own page", () => {
+    state.data = { items: [request({ vendor: "Example Organiser" })], waiting: 1, total: 1 };
+    open();
+    expect(screen.getByText("Example Organiser", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the request" })).toHaveAttribute("href", "/approvals/a1");
+  });
+
+  it("offers the email test to admins only, and it sends nothing else", async () => {
+    open();
+    expect(screen.queryByRole("button", { name: "Send a test email to me" })).toBeNull();
+    state.me = { role: "admin", is_admin: true, capabilities: [] };
+    state.role = "admin";
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Send a test email to me" }));
+    await waitFor(() => expect(state.test).toHaveBeenCalledTimes(1));
   });
 });

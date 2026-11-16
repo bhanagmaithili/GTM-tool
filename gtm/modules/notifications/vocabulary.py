@@ -11,6 +11,8 @@ RUN_ISSUES = "run.issues"
 BACKLOG_FLOOR = "backlog.below_floor"
 PRE_EVENT = "event.pre_alert"
 CALIBRATION = "salesnav.calibration"
+# An event approval request was asked, or got a note, a document, a comment or a change (gtm/modules/events/approval_email.py). Gated by the event setting approval_email_enabled (off).
+EVENT_APPROVAL = "events.approval"
 DEMOS = "demos.digest"
 CONTACTS_THIN = "contacts.thin"
 CONTACTS_REVIEW = "contacts.to_review"
@@ -66,6 +68,11 @@ EVENTS: dict[str, EventInfo] = {
     RUN_ISSUES: EventInfo("A research run had issues", "A run finished, and reported problems along the way.", ("motion", "run_id", "issues", "execution_url", "url"), sample={"motion": "M1", "run_id": "0000000000", "issues": "Round 2, research, output_cut_off, SRC-7: AI output cut off", "execution_url": "", "url": ""}),
     BACKLOG_FLOOR: EventInfo("The backlog is below its floor", "Checked weekly: unassigned sales backlog against the floor in Agents & Workflows.", ("unassigned", "floor", "url"), scheduled="weekly", sample={"unassigned": "120", "floor": "200", "url": ""}),
     PRE_EVENT: EventInfo("An event is coming up", "14 and 3 days before an event Beacon is going to.", ("event", "days", "date", "location", "count", "companies", "url"), sample={"event": "Example Summit", "days": "14", "date": "2026-11-14", "location": "Las Vegas", "count": "1", "companies": "Acme Example: Sponsor, Active, owner Dana", "url": ""}),
+    EVENT_APPROVAL: EventInfo(
+        "An event approval request", "Someone asked for an approval, or added a note, a document, a comment or a change. It goes to the approvers the request names; the link opens the request page, and nothing is decided from the email.",
+        ("headline", "what_happened", "event", "date", "for_amount", "amount", "purpose", "vendor", "latest", "still_needed", "asked_by", "url"),
+        sample={"headline": "Approval needed:", "what_happened": "Ada Marketing asked for approval of this request.", "event": "Example Summit", "date": "1 Dec 2026", "for_amount": ", 33,500 USD", "amount": "33,500 USD", "purpose": "Sponsorship package", "vendor": "Example Organiser", "latest": "Quote attached.", "still_needed": "Raghav, Rakesh", "asked_by": "Ada Marketing", "url": ""},
+    ),
     CALIBRATION: EventInfo("A Watchtower calibration arrived", "An AE's extension sent its calibration, so someone can turn their saves on.", ("person", "url"), sample={"person": "Pravalika", "url": ""}),
     CONTACTS_THIN: EventInfo("An account came up thin", "Prospecting finished, and the account doesn't have 3 ready contacts with a buyer and a champion.", ("company", "ready", "pending", "missing", "notes", "url"), sample={"company": "Acme Example", "ready": "2", "pending": "1", "missing": "a champion, 1 more ready contact", "notes": "Small services team.", "url": ""}),
     CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),

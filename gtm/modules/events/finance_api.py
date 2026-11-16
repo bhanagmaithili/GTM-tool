@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.events import approvals, finance
+from gtm.modules.events import approval_email, approvals, finance
 from gtm.modules.events.finance_schemas import FinanceApproval, FinanceApprovals, FinanceComment, FinanceFilter
 from gtm.modules.events.schemas import ApprovalDecide
 from gtm.platform.auth import CurrentActor
@@ -41,6 +41,8 @@ async def decide_from_the_approvals_page(approval_id: uuid.UUID, body: ApprovalD
 async def comment_from_the_approvals_page(approval_id: uuid.UUID, body: FinanceComment, session: DbSession, actor: CurrentActor) -> FinanceApproval:
     """A note on a request by anyone who can read the page. It is not a yes or a no."""
     finance.require_reader(actor)
-    await finance.comment(session, approval_id, actor, text=body.text, now=utc_now_naive())
+    now = utc_now_naive()
+    row = await finance.comment(session, approval_id, actor, text=body.text, now=now)
+    await approval_email.notify(session, row, "comment", actor, body.text, now)
     await session.commit()
     return await finance.one(session, approval_id, actor)

@@ -1,0 +1,55 @@
+{
+  "id": "events-approval-request",
+  "title": "An approval request page",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-approval-request"
+  ],
+  "release": "v5.40-evrequest",
+  "version": "v5.40-evrequest",
+  "duration_min": 3,
+  "sandbox": "events_v1",
+  "routes": [
+    "/approvals",
+    "/approvals/12000000-0000-4000-8000-000000000501"
+  ],
+  "summary": "Every approval request has its own page: what the money is for, the amount, the vendor, who asked, the documents linked to it and one history of every note, comment, change and answer. Emails to approvers are off until an admin switches them on, and an email only ever links to this page. Nothing is sent.",
+  "learned": [
+    "Opening a request's own page",
+    "Linking a document and adding a note",
+    "Reading the one history",
+    "Knowing the email only links here"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/approvals",
+      "target": "approval-request",
+      "text": "Each request on the Approvals page has an Open the request link. Click it to see the whole request on its own page. The event page's approvals card has the same link.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/approvals/12000000-0000-4000-8000-000000000501",
+      "target": "approval-request-header",
+      "text": "The top shows what the money is for, the amount, the vendor (the event's organiser unless someone named another), who asked and when, and who is still needed. Whoever asked can edit the amount, vendor or purpose while it waits; each change is kept in the history.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "approval-request-documents",
+      "text": "Linked documents are the files the approvers should read. Pick one of the event's documents and choose Link a document. Finance can read the list but cannot link.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "approval-request-history",
+      "text": "One history shows every note, comment, change and answer, with who and when. Add a note any time, before or after an answer; a note never changes the request. When emails are switched on, each note also emails the approvers a link back to this page. Approving is always done here, never from an email.",
+      "action": "next"
+    }
+  ]
+}

@@ -149,12 +149,17 @@ class EventConfig(BaseModel):
     approval_chain: dict[str, list[ApprovalStepIn]] = {}
     approval_mode: dict[str, Literal["sequence", "all"]] = {}
     tasks_enabled: bool = False
+    # Emailing approvers about a request: one switch (off) and who is copied.
+    approval_email_enabled: bool = False
+    approval_email_cc: list[uuid.UUID] = []
 
 
 class EventConfigChange(BaseModel):
     approval_chain: dict[str, list[ApprovalStepIn]] | None = None
     approval_mode: dict[str, Literal["sequence", "all"]] | None = None
     tasks_enabled: bool | None = None
+    approval_email_enabled: bool | None = None
+    approval_email_cc: list[uuid.UUID] | None = None
 
 
 class StatusMove(BaseModel):
@@ -192,6 +197,7 @@ class ApprovalView(BaseModel):
     currency: str
     description: str | None = None
     note: str | None = None
+    vendor: str | None = None
     outcome: str | None = None
     requested_by: PersonRef | None = None
     created_at: UtcDatetime
@@ -206,6 +212,7 @@ class ApprovalAsk(BaseModel):
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     description: str | None = Field(default=None, max_length=2000)
     note: str | None = Field(default=None, max_length=5000)
+    vendor: str | None = Field(default=None, max_length=200)  # who is paid; empty means the event's organiser
 
 
 class ApprovalDecide(BaseModel):

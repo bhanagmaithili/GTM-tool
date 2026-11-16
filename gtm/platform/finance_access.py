@@ -35,6 +35,9 @@ ALLOW_FINANCE: tuple[Allowed, ...] = (
     Allowed("GET", "/api/v2/events/approvals", "gtm.modules.events.finance_api.list_all_event_approvals"),  # the Approvals page
     Allowed("POST", "/api/v2/events/finance/approvals/{approval_id}/decide", "gtm.modules.events.finance_api.decide_from_the_approvals_page"),  # who may answer is still approvals.may_decide
     Allowed("POST", "/api/v2/events/finance/approvals/{approval_id}/comment", "gtm.modules.events.finance_api.comment_from_the_approvals_page"),
+    # Phase 3: the request page. Finance reads one request and adds a note; linking a document, correcting a request and the email test are not here.
+    Allowed("GET", "/api/v2/events/approvals/{approval_id}", "gtm.modules.events.approval_api.approval_request_detail"),
+    Allowed("POST", "/api/v2/events/approvals/{approval_id}/notes", "gtm.modules.events.approval_api.add_approval_note"),
     # Phase 4 (the event spend view, read only) is added here, one line, when it is built.
 )
 _ALLOWED = frozenset((a.method, a.endpoint) for a in ALLOW_FINANCE)

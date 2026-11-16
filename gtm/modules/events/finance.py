@@ -60,7 +60,7 @@ async def views(session: AsyncSession, rows: list[EventApprovalRecord], actor: A
             continue
         out.append(FinanceApproval(
             id=row.id, event=FinanceEventSummary(id=event.id, name=event.name, date_start=event.date_start, date_end=event.date_end, organiser=event.organiser, city=event.city, location=event.location),
-            kind=row.kind, status=row.status, amount_cents=row.amount_cents, currency=row.currency, purpose=row.description, note=row.note, requested_by=view.requested_by,
+            kind=row.kind, status=row.status, amount_cents=row.amount_cents, currency=row.currency, purpose=row.description, vendor=row.vendor or event.organiser, note=row.note, requested_by=view.requested_by,
             created_at=row.created_at, decided_at=row.decided_at, outcome=row.outcome, decisions=view.decisions, still_needed=view.waiting_on, can_decide=view.can_decide, documents=files[row.event_id],
         ))  # fmt: skip
     return out

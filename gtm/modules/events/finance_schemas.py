@@ -32,6 +32,7 @@ class FinanceApproval(BaseModel):
     amount_cents: int | None = None
     currency: str
     purpose: str | None = None
+    vendor: str | None = None  # who is paid; the event's organiser when the request names no one else
     note: str | None = None
     requested_by: PersonRef | None = None
     created_at: UtcDatetime

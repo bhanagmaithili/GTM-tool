@@ -14,6 +14,7 @@ import type { FinanceApprovalOutcome } from './financeApprovalOutcome';
 import type { FinanceApprovalPurpose } from './financeApprovalPurpose';
 import type { FinanceApprovalRequestedBy } from './financeApprovalRequestedBy';
 import type { PersonRef } from './personRef';
+import type { FinanceApprovalVendor } from './financeApprovalVendor';
 
 export interface FinanceApproval {
   amount_cents?: FinanceApprovalAmountCents;
@@ -32,4 +33,5 @@ export interface FinanceApproval {
   requested_by?: FinanceApprovalRequestedBy;
   status: string;
   still_needed?: PersonRef[];
+  vendor?: FinanceApprovalVendor;
 }

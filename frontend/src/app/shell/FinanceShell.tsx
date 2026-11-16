@@ -11,14 +11,14 @@ import { FINANCE_NAV } from "./nav";
 import { ViewAsChip } from "./ViewAs";
 
 /**
- * The frame a Finance account gets: its one menu item, Approvals, and the account menu. Every other address lands on /approvals.
+ * The frame a Finance account gets: its one menu item, Approvals, and the account menu. Every other address lands on /approvals; a single request (/approvals/:id, where an email's link opens) stays inside the frame.
  * Hiding the rest is only tidiness: the server refuses Finance everything but the approval pages (gtm/platform/finance_access.py),
  * which is also why this frame makes none of the requests the full app's frame does (search, alerts, Zippy, counts).
  */
 export default function FinanceShell() {
   const { pathname } = useLocation();
   useTheme();
-  if (pathname !== "/approvals") return <Navigate to="/approvals" replace />;
+  if (pathname !== "/approvals" && !/^\/approvals\/[^/]+\/?$/.test(pathname)) return <Navigate to="/approvals" replace />;
   const items = FINANCE_NAV.flatMap((group) => group.items);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden md:flex-row" data-workspace="sales">

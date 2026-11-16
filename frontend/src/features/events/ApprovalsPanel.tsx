@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { askEventApproval, commentOnEventApproval, decideEventApproval, withdrawEventApproval } from "@/shared/api/generated/events/events";
 import type { ApprovalView, EventDetail } from "@/shared/api/generated/model";
@@ -10,11 +11,12 @@ import { APPROVAL_LABELS, DECISION_LABELS, money, NEEDS_REASON } from "./labels"
 const TONES: Record<string, "neutral" | "success" | "danger" | "warning" | "info"> = { waiting: "info", more_info: "warning", approved: "success", rejected: "danger", withdrawn: "neutral" };
 
 /** The three gates and the small requests (booth, shipping, gifts, travel). Whose turn it is comes from Events settings. */
-export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency: eventCurrency = "USD" }: { eventId: string; canEdit: boolean; currency?: string; approvals: ApprovalView[]; onChange: (next: EventDetail) => void }) {
+export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency: eventCurrency = "USD", organiser }: { eventId: string; canEdit: boolean; currency?: string; organiser?: string | null; approvals: ApprovalView[]; onChange: (next: EventDetail) => void }) {
   const [kind, setKind] = useState("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [note, setNote] = useState("");
+  const [vendor, setVendor] = useState("");
   const [currency, setCurrency] = useState(eventCurrency);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const run = async (work: () => Promise<EventDetail>) => {
@@ -26,8 +28,9 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency
   };
   const ask = () =>
     run(async () => {
-      const next = await askEventApproval(eventId, { kind: kind as "expense", amount_cents: amount ? Math.round(Number(amount) * 100) : null, currency: currency.trim().length === 3 ? currency.trim().toUpperCase() : null, description: description || null, note: note || null });
+      const next = await askEventApproval(eventId, { kind: kind as "expense", amount_cents: amount ? Math.round(Number(amount) * 100) : null, currency: currency.trim().length === 3 ? currency.trim().toUpperCase() : null, description: description || null, note: note || null, vendor: vendor.trim() || null });
       setAmount("");
+      setVendor("");
       setDescription("");
       setNote("");
       return next;
@@ -53,6 +56,8 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency
             <p className="text-xs text-fg-muted">Asked by {approval.requested_by?.name ?? "someone"}, {formatDateTime(approval.created_at)}{approval.mode === "all" ? ". Everyone listed must say yes, in any order" : ""}</p>
             {approval.status === "waiting" && approval.waiting_on?.length ? <p data-testid="still-needed" className="text-xs font-medium">Still needed: {approval.waiting_on.map((person) => person.name).join(", ")}</p> : null}
             {approval.description ? <p>{approval.description}</p> : null}
+            <p className="text-xs text-fg-muted">Vendor: {approval.vendor || organiser || "the event's organiser"}</p>
+            <Link to={`/approvals/${approval.id}`} className="text-xs text-accent hover:underline">Open the request</Link>
             {approval.note ? <p className="whitespace-pre-line text-fg-muted">{approval.note}</p> : null}
             {approval.decisions?.map((decision, index) => (
               <p key={index} className="text-xs text-fg-muted">{decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}{decision.reason ? `. ${decision.reason}` : ""} ({formatDateTime(decision.decided_at)})</p>
@@ -84,6 +89,7 @@ export function ApprovalsPanel({ eventId, canEdit, approvals, onChange, currency
             <Input aria-label="Amount" inputMode="decimal" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} className="w-28" />
             <Input aria-label="Currency" placeholder="USD" maxLength={3} value={currency} onChange={(event) => setCurrency(event.target.value)} className="w-20" />
             <Input aria-label="What for" placeholder="What it's for" value={description} onChange={(event) => setDescription(event.target.value)} className="w-56" />
+            <Input aria-label="Vendor" placeholder={organiser ? `Vendor (default: ${organiser})` : "Vendor or organiser paid"} value={vendor} onChange={(event) => setVendor(event.target.value)} className="w-56" />
             <Input aria-label="Note" placeholder="Note" value={note} onChange={(event) => setNote(event.target.value)} className="w-56" />
             <Button size="sm" variant="primary" disabled={kind === "expense" && !description.trim()} onClick={ask}>Ask</Button>
           </div>
