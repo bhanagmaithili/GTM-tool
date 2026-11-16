@@ -27,9 +27,16 @@ KINDS = (
 )  # fmt: skip
 
 
+def _clip(text: str, limit: int = 4000) -> str:
+    """A line of history is kept whole; one longer than the limit ends at a word boundary with an ellipsis, never mid-word."""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+
+
 def add(session: AsyncSession, lead_id: uuid.UUID, kind: str, summary: str, *, actor_id: uuid.UUID | None = None, agent: str | None = None, detail: dict[str, Any] | None = None, at: datetime | None = None) -> Event:
     """One line of history. The caller commits with whatever else it changed."""
-    row = Event(id=uuid.uuid4(), lead_id=lead_id, at=at or datetime.now(UTC), kind=kind, summary=summary[:2000], actor_id=actor_id, agent=agent, detail=detail or {})
+    row = Event(id=uuid.uuid4(), lead_id=lead_id, at=at or datetime.now(UTC), kind=kind, summary=_clip(summary), actor_id=actor_id, agent=agent, detail=detail or {})
     session.add(row)
     return row
 

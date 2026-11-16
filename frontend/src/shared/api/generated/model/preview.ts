@@ -16,6 +16,8 @@ export interface Preview {
   real?: boolean;
   /** The people this rep had previews written for here in the last 14 days, newest first. */
   recent?: PreviewRecent[];
+  /** Who the words are signed by in this preview: the prospect's assigned SDR or AE, else The Beacon team. Never the person previewing. */
+  signed_as?: string;
   /** Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send. */
   test_from?: TestFrom[];
   /** What the writer has little of for this person, shown in orange. */

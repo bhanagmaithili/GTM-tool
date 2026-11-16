@@ -14,9 +14,10 @@ vi.mock("@/shared/api/generated/intake/intake", () => ({
 vi.mock("@/shared/api/generated/sequences/sequences", () => ({
   useListSequences: () => ({
     data: [
-      { id: "s-demo", name: "Demo inbound", reviewed: true, status: "active", status_label: "Published" },
-      { id: "s-draft", name: "Ebook nurture", reviewed: true, status: "draft", status_label: "Draft" },
-      { id: "s-auto", name: "Auto sender", reviewed: false, status: "active", status_label: "Published" },
+      { id: "s-demo", name: "Demo inbound", reviewed: true, audience: "inbound", status: "active", status_label: "Published" },
+      { id: "s-draft", name: "Ebook nurture", reviewed: true, audience: "inbound", status: "draft", status_label: "Draft" },
+      { id: "s-outbound", name: "Cold outreach", reviewed: true, audience: "outbound", status: "active", status_label: "Published" },
+      { id: "s-auto", name: "Auto sender", reviewed: false, audience: "inbound", status: "active", status_label: "Published" },
     ],
   }),
 }));

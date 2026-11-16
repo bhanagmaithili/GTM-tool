@@ -14,7 +14,7 @@ from gtm.integrations.gmail import Gmail
 from gtm.modules.outreach import draft_preview, pieces, preview_test
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
-from gtm.modules.sequences.merge import render, values_for
+from gtm.modules.sequences.merge import SIGN_OFF, render, values_for
 from gtm.modules.sequences.models import SequenceRecord, StepRecord
 from gtm.modules.sequences.preview_schemas import PreviewRecent
 from gtm.modules.sequences.schemas import Preview, PreviewIn, PreviewItem, PreviewTestIn, PreviewWriteIn, PreviewWritten
@@ -26,10 +26,10 @@ from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 
-def _values(contact: ProspectRecord | None, account: AccountRecord | None, actor: Actor) -> dict[str, str]:
+def _values(contact: ProspectRecord | None, account: AccountRecord | None, sender: str | None) -> dict[str, str]:
     return values_for(first_name=contact.first_name if contact else "Ada", last_name=contact.last_name if contact else "Example",
                       title=contact.title if contact else "Head of Operations", company=account.name if account else "Example Co",
-                      sender_name=actor.name)  # fmt: skip
+                      sender_name=sender)  # fmt: skip  # the assigned SDR or AE, never the person previewing
 
 
 def _version_of(sequence: SequenceRecord, draft: bool) -> uuid.UUID | None:
@@ -91,7 +91,8 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     tz_name = (contact.timezone if contact else None) or conf["workspace_timezone"]
     tz = timing.zone(tz_name, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, tz_name)
-    values = _values(contact, account, actor)
+    sender = await engine.assigned_sender(session, contact)
+    values = _values(contact, account, sender)
     base = (body.start_at.astimezone(timing.UTC).replace(tzinfo=None) if body.start_at and body.start_at.tzinfo else body.start_at) or engine.now_utc()
     # What the writer wrote for them when this rep asked, for the steps it writes.
     wrote = await draft_preview.for_steps(session, actor.user_id, contact.id, sequence.id, [(number, step.id) for number, step in enumerate(steps, start=1)], now) if real else {}
@@ -129,10 +130,10 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     person = " ".join(p for p in (values["first_name"], values["last_name"]) if p)
     recent = await _recent(session, actor, sequence, now)
     if not real:
-        return Preview(person=person + ("" if contact else " (an example)"), timezone=tz_name, items=items, recent=recent)
+        return Preview(person=person + ("" if contact else " (an example)"), timezone=tz_name, items=items, recent=recent, signed_as=sender or SIGN_OFF)
     thin = draft_preview.thin(contact, account, await context_service.for_contact(session, contact.id, now)) if any(item.drafted or item.ai_pieces for item in items) else []
     return Preview(
-        person=person, timezone=tz_name, items=items, real=True, thin=thin, recent=recent, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
+        person=person, signed_as=sender or SIGN_OFF, timezone=tz_name, items=items, real=True, thin=thin, recent=recent, writes_left=await draft_preview.writes_left(session, actor.user_id, now), write_blocked=await draft_preview.blocked(session, actor, sequence),
         test_from=await preview_test.choices(session, actor) if any(item.kind == "email" and not item.skipped for item in items) else [],
     )  # fmt: skip
 
@@ -170,7 +171,7 @@ async def test_email(session: AsyncSession, actor: Actor, gmail: Gmail, sequence
         if other:
             contact = await session.get(ProspectRecord, body.prospect_id)
             account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
-            values = _values(contact, account, actor)
+            values = _values(contact, account, await engine.assigned_sender(session, contact))
             mails.append(("Test B", render(other.get("subject"), values)[0] or subject, render(other.get("body") or step.body, values)[0]))
     about = f"This is a test of step {body.number} of {sequence.name}, as it reads for {seen.person}. Only you got it: nothing went to them."
     return await preview_test.send(session, actor, gmail, mails, from_inbox_id=body.from_inbox_id, about=about, now=utc_now_naive())

@@ -639,3 +639,19 @@ async def test_the_people_tab_pages_through_everyone_and_its_counts_agree_with_t
     # The header's count (the sequence detail) is the same as the tab's pills and total.
     detail = (await api.get(f"/api/v2/sequences/{sequence_id}", headers=rep)).json()
     assert sum(detail["people"].values()) == sum(first["counts"].values()) == 5
+
+
+async def test_a_preview_is_signed_by_the_assigned_sdr_never_the_viewer_and_by_the_beacon_team_with_none(api, db_session):
+    sdr_id = await make_user(db_session, role="sdr", name="Priya Nair")
+    admin_id = await make_user(db_session, role="admin", name="Rakesh Kumar")
+    await db_session.commit()
+    admin = bearer(token_for(admin_id, "admin"))
+    sequence_id = await live(api, admin, [EMAIL])
+    account = await make_account(db_session, name="Acme")
+    assigned = await make_prospect(db_session, account, first_name="Ada", sdr_id=sdr_id)
+    nobody = await make_prospect(db_session, account, first_name="Bo", email="bo@acme.example")
+    await db_session.commit()
+    one = (await api.post(f"/api/v2/sequences/{sequence_id}/preview", json={"prospect_id": str(assigned)}, headers=admin)).json()
+    two = (await api.post(f"/api/v2/sequences/{sequence_id}/preview", json={"prospect_id": str(nobody)}, headers=admin)).json()
+    assert one["signed_as"] == "Priya Nair" and one["items"][0]["body"].endswith("Priya")
+    assert two["signed_as"] == "The Beacon team" and two["items"][0]["body"].endswith("The Beacon team") and "Rakesh" not in two["items"][0]["body"]

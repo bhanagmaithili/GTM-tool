@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SequenceSettingsAudience } from './sequenceSettingsAudience';
 import type { SequenceSettingsDays } from './sequenceSettingsDays';
 import type { SequenceSettingsGeneralPrompt } from './sequenceSettingsGeneralPrompt';
 import type { SequenceSettingsReplyScope } from './sequenceSettingsReplyScope';
@@ -14,6 +15,8 @@ import type { SequenceSettingsWindowStart } from './sequenceSettingsWindowStart'
  * A sequence's own rules; empty ones use the workspace's (Settings → Sequences).
  */
 export interface SequenceSettings {
+  /** Inbound: for people who came to us (a form, an ad, an event); only these can be picked for a marketing lead type. Outbound: for people we reach out to. */
+  audience?: SequenceSettingsAudience;
   days?: SequenceSettingsDays;
   /** Anything this campaign's drafts should do beyond Settings → Prompts. */
   general_prompt?: SequenceSettingsGeneralPrompt;

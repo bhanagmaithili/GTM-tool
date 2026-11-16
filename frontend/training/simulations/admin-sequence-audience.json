@@ -1,0 +1,30 @@
+{
+  "id": "admin-sequence-audience",
+  "title": "Who a sequence is for",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.44-seqaud",
+  "version": "v5.44-seqaud",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Mark a sequence inbound so a marketing lead type can use it.",
+  "learned": [
+    "Only inbound, published sequences can be picked for a lead type"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Open a sequence's Settings tab. Who it is for says inbound (people who came to us) or outbound. Sequences with inbound in the name were set to inbound. In Settings, the marketing lead sequence picker lists only published inbound sequences.",
+      "action": "next"
+    }
+  ]
+}

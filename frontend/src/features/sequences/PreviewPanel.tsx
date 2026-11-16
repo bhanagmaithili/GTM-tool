@@ -200,6 +200,7 @@ export function PreviewPanel({ sequenceId, savedAt }: { sequenceId: string; save
         <p className="text-sm text-fg-muted">Add a step to see how it plays out.</p>
       ) : (
         <>
+          <p className="text-xs text-fg-muted">Preview as {data.signed_as}: that is who the words are signed by. It is the prospect's SDR or AE, never you.</p>
           {data.real && (data.items.some(writes) || senders.length) ? (
             <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2.5" data-tour="preview-write">
               <div className="flex flex-wrap items-center justify-between gap-2">

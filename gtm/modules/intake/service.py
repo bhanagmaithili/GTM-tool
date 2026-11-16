@@ -106,6 +106,14 @@ def channel_label(value: str | None, options: list[PicklistOption]) -> str | Non
     return f"{labels.get(kind, kind.title())} · {detail}" if detail else labels.get(value, value)
 
 
+def _card_label(record: Lead, options: list[PicklistOption]) -> str | None:
+    """What a lead's card says it is: a lead added by hand names the type chosen ("Added by hand · Content download"), never the generic "Other"."""
+    kind = (record.raw or {}).get("lead_type")
+    if record.form == HAND and kind and kind != "other":
+        return f"{HAND} · {kind.replace('_', ' ').capitalize()}"
+    return channel_label(record.channel, options)
+
+
 def _origin(record: Lead) -> str:
     """Where a lead came from, for its history line: never raises, whatever the lead is missing."""
     if record.form == HAND:
@@ -259,7 +267,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
 
     items = [InboundLead(
         id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
-        channel_label=channel_label(r.channel, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
+        channel_label=_card_label(r, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
         company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, is_test=bool(r.is_test), reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
         decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,

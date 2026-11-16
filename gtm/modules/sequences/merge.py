@@ -75,6 +75,9 @@ def render(text: str | None, values: dict[str, Any]) -> tuple[str, list[str]]:
     return FIELD.sub(fill, text or ""), sorted(set(missing))
 
 
+SIGN_OFF = "The Beacon team"
+
+
 def values_for(*, first_name: str | None, last_name: str | None, title: str | None, company: str | None, sender_name: str | None) -> dict[str, str]:
     sender = (sender_name or "").strip()
     return {
@@ -82,8 +85,8 @@ def values_for(*, first_name: str | None, last_name: str | None, title: str | No
         "last_name": (last_name or "").strip(),
         "title": (title or "").strip(),
         "company": (company or "").strip(),
-        "sender_name": sender,
-        "sender_first_name": sender.split(" ")[0] if sender else "",
+        "sender_name": sender or SIGN_OFF,
+        "sender_first_name": sender.split(" ")[0] if sender else SIGN_OFF,  # never a named person a prospect didn't get from the rep: "The Beacon team"
     }
 
 

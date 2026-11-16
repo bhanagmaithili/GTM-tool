@@ -62,6 +62,7 @@ class Preview(BaseModel):
     person: str
     timezone: str
     items: list[PreviewItem]
+    signed_as: str = Field("The Beacon team", description="Who the words are signed by in this preview: the prospect's assigned SDR or AE, else The Beacon team. Never the person previewing.")
     real: bool = Field(False, description="A real prospect was picked, so the writer can be asked for them.")
     thin: list[str] = Field(default_factory=list, description="What the writer has little of for this person, shown in orange.")
     writes_left: int = Field(0, description="How many more previews this rep can have written this hour.")

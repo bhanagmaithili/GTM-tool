@@ -63287,6 +63287,12 @@
             "title": "Recent",
             "type": "array"
           },
+          "signed_as": {
+            "default": "The Beacon team",
+            "description": "Who the words are signed by in this preview: the prospect's assigned SDR or AE, else The Beacon team. Never the person previewing.",
+            "title": "Signed As",
+            "type": "string"
+          },
           "test_from": {
             "description": "Where a test email of a step can go from: the rep's own mailbox, then their outreach inboxes that can send.",
             "items": {
@@ -75539,6 +75545,16 @@
       },
       "SequenceDetail": {
         "properties": {
+          "audience": {
+            "default": "outbound",
+            "description": "Inbound sequences are the ones a marketing lead type can use.",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
@@ -76173,6 +76189,16 @@
       "SequenceSettings": {
         "description": "A sequence's own rules; empty ones use the workspace's (Settings \u2192 Sequences).",
         "properties": {
+          "audience": {
+            "default": "outbound",
+            "description": "Inbound: for people who came to us (a form, an ad, an event); only these can be picked for a marketing lead type. Outbound: for people we reach out to.",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
           "days": {
             "anyOf": [
               {
@@ -76353,6 +76379,16 @@
       },
       "SequenceSummary": {
         "properties": {
+          "audience": {
+            "default": "outbound",
+            "description": "Inbound sequences are the ones a marketing lead type can use.",
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
           "closed_to_new": {
             "default": false,
             "description": "It sends on its own, so the people in it finish and nobody new joins.",

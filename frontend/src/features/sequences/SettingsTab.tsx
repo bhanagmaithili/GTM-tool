@@ -117,6 +117,12 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
               <Textarea aria-label="This campaign's own prompt" rows={3} maxLength={4000} value={s.general_prompt ?? ""} onChange={(event) => set({ general_prompt: event.target.value || null })} placeholder="Say, this one's for existing Beacon champions who changed jobs, so open with that" />
             </SettingRow>
           ) : null}
+          <SettingRow label="Who it is for" description="Inbound sequences are for people who came to us (a form, an ad, an event). Only inbound ones can be picked for a marketing lead type in Settings.">
+            <Select aria-label="Who it is for" className="w-64" value={s.audience ?? "outbound"} onChange={(event) => set({ audience: event.target.value as "inbound" | "outbound" })}>
+              <option value="outbound">Outbound</option>
+              <option value="inbound">Inbound</option>
+            </Select>
+          </SettingRow>
           <SettingRow label="When someone replies" description="A reply always stops that person.">
             <Select aria-label="When someone replies" className="w-64" value={s.reply_scope ?? ""} onChange={(event) => set({ reply_scope: (event.target.value || null) as SequenceSettings["reply_scope"] })}>
               <option value="">Workspace rule ({base.company ? "their company stops" : "only they stop"})</option>
