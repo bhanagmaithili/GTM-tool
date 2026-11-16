@@ -15,6 +15,7 @@ from sqlalchemy import column, select, table, update
 from sqlalchemy.dialects.postgresql import UUID
 
 from gtm.modules.tasks import repo
+from gtm.modules.tasks.recurrence import Recurrence
 from gtm.modules.tasks.repo import tasks
 from gtm.modules.tasks.schemas import TaskItem
 from gtm.platform import picklists, workspace
@@ -54,7 +55,7 @@ class MarketingTaskChange(BaseModel):
     channel: str | None = None
     approver_id: uuid.UUID | None = None
     done_when: str | None = Field(None, max_length=2000)
-    recurrence: Literal["weekly", "monthly"] | None = None
+    recurrence: Recurrence | None = None
     depends_on_id: uuid.UUID | None = None
 
 
@@ -67,7 +68,7 @@ class MarketingTaskCreate(BaseModel):
     channel: str | None = Field(None, description="One of that program's channels.")
     approver_id: uuid.UUID | None = Field(None, description="Who approves it once it is done.")
     done_when: str | None = Field(None, max_length=2000, description="What done means.")
-    recurrence: Literal["weekly", "monthly"] | None = Field(None, description="Repeats; null for a one-off.")
+    recurrence: Recurrence | None = Field(None, description="Repeats; null for a one-off.")
     depends_on_id: uuid.UUID | None = Field(None, description="Another Marketing task this one waits for.")
     link_type: Literal["event", "company"] | None = Field(None, description="What it is about, if anything.")
     link_id: uuid.UUID | None = None

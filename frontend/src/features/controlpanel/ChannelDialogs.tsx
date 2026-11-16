@@ -68,7 +68,7 @@ export function StateDialog({ channel, states, onClose }: { channel: PlanChannel
   const save = () => {
     if (STOPPED.includes(state) && !reason.trim()) { setError("Say why: a parked or blocked channel needs a reason."); return; }
     set.mutate({ channelId: channel.id, data: { state, reason: reason || null } }, {
-      onSuccess: (r) => { void refresh(); if (r.open_items > 0) setFlagged(r.open_items); else { toast.success("Channel updated"); onClose(); } },
+      onSuccess: (r) => { void refresh(); if (r.open_items > 0) setFlagged(r.open_items); else { toast.success(r.resumed ? `Channel restarted: ${r.resumed} recurring ${r.resumed === 1 ? "item" : "items"} made again` : "Channel updated"); onClose(); } },
       onError: (e) => setError(problem(e, "It didn't save. Try again.")),
     });
   };

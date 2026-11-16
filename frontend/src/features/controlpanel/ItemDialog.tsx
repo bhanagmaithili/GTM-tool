@@ -10,13 +10,13 @@ const TYPES = [{ value: "task", label: "Task" }, { value: "content", label: "Con
 const SOURCES = [{ value: "person", label: "Person" }, { value: "audit_finding", label: "Audit finding" }, { value: "sequence", label: "Sequence" }, { value: "checklist", label: "Checklist" }];
 const STATUSES = [{ value: "todo", label: "To do" }, { value: "in_review", label: "In review" }, { value: "blocked", label: "Blocked" }, { value: "ready_to_post", label: "Ready to post" }];
 const OPEN_STATUS = new Set(STATUSES.map((x) => x.value));
-const REPEATS = [{ value: "weekly", label: "Every week" }, { value: "monthly", label: "Every month" }];
+const REPEATS = [{ value: "weekly", label: "Every week" }, { value: "fortnightly", label: "Every fortnight" }, { value: "twice_weekly", label: "Twice a week" }, { value: "three_weekly", label: "Three times a week" }, { value: "monthly", label: "Every month" }];
 
 /** Add an action item under the motion, or edit, reassign and re-date one. It is a Marketing task, so it lands in its owner's My day and Tasks. */
 export function ItemDialog({ motionKey, channels, item, onClose }: { motionKey: string; channels: PlanChannelRow[]; item?: PlanItemRow; onClose: () => void }) {
   const [f, setF] = useState({
     title: item?.title ?? "", channel: item?.channel ?? "", owner: item?.owner?.id ?? "", approver: item?.approver?.id ?? "", due: dayOf(item?.due_at), done_when: item?.done_when ?? "",
-    type: item?.item_type ?? "task", owner_role: item?.owner_role ?? "", approver_role: item?.approver_role ?? "", campaign: item?.campaign_ref ?? "", source: "person", source_ref: "", status: item && OPEN_STATUS.has(item.status) ? item.status : "todo", repeats: "",
+    type: item?.item_type ?? "task", owner_role: item?.owner_role ?? "", approver_role: item?.approver_role ?? "", campaign: item?.campaign_ref ?? "", source: "person", source_ref: "", status: item && OPEN_STATUS.has(item.status) ? item.status : "todo", repeats: item?.recurrence ?? "",
   });
   const [account, setAccount] = useState<PickedAccount | null>(item?.account_id ? { id: item.account_id, name: "Linked account" } : null);
   const [error, setError] = useState<string | null>(null);

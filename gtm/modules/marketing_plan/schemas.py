@@ -47,6 +47,8 @@ class PlanItemRow(BaseModel):
     approver_role: str | None = None
     approver_role_label: str | None = None
     account_id: uuid.UUID | None = None
+    recurrence: str | None = None
+    recurrence_label: str | None = None
     unassigned: bool = Field(False, description="A role names the owner or approver but no person is chosen yet: it waits on the admin queue.")
     done_at: UtcDatetime | None = None
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")

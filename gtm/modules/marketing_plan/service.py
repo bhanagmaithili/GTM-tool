@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.marketing_plan import campaigns, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
+from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
 from gtm.modules.marketing_plan.vocabulary import ITEM_STATUS_LABELS, STATE_LABELS, STATES, VERDICT_LABELS, WORKS_IN, WORKS_IN_STATUS, WORKS_IN_STATUS_LABELS, group_of
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -66,6 +67,7 @@ def _item(i: items_mod.Item, motion: MotionRecord | None, people, parked: frozen
         id=i.id, title=i.title, motion_key=motion.key if motion else None, motion_name=motion.name if motion else None, channel=i.channel, owner=people.get(i.owner_id) if i.owner_id else None,
         approver=people.get(i.approver_id) if i.approver_id else None, due_at=i.due_at, status=status, status_label=labels[status], overdue=i.overdue, done_when=i.done_when,
         conversion=i.item_type == "conversion_fix", item_type=i.item_type or "task", source=i.source or "person", source_ref=i.source_ref, published_link=i.published_link, campaign_ref=i.campaign_ref, owner_role=i.owner_role, owner_role_label=roles.label(i.owner_role), approver_role=i.approver_role, approver_role_label=roles.label(i.approver_role), account_id=uuid.UUID(i.account_id) if i.account_id else None,
+        recurrence=i.recurrence, recurrence_label=RECURRENCE_LABELS.get(i.recurrence or ""),
         unassigned=not i.completed and ((i.owner_role is not None and i.owner_id is None) or (i.approver_role is not None and i.approver_id is None)), done_at=i.done_at, channel_parked=bool(i.channel) and i.channel in parked and not i.completed,
     )
 

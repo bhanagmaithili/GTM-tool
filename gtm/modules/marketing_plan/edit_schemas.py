@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanItemRow
+from gtm.modules.tasks.recurrence import Recurrence
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -70,6 +71,7 @@ class ChannelState(BaseModel):
 class ChannelStateResult(BaseModel):
     channel: PlanChannelRow
     open_items: int = Field(description="Open action items under the channel: when it is parked these are flagged for the admin to cancel or keep.")
+    resumed: int = Field(0, description="Recurring items made again because the channel restarted: one for each series left without an open item while it was stopped.")
 
 
 class ItemBody(BaseModel):
@@ -79,7 +81,7 @@ class ItemBody(BaseModel):
     approver_id: uuid.UUID | None = None
     due_at: UtcDatetime | None = None
     done_when: str | None = Field(None, max_length=2000)
-    recurrence: Literal["weekly", "monthly"] | None = None
+    recurrence: Recurrence | None = None
     item_type: ItemType = "task"
     source: ItemSource = "person"
     source_ref: str | None = Field(None, max_length=200, description="What made it: the audit finding, the sequence run or the checklist row.")
@@ -99,7 +101,7 @@ class ItemChange(BaseModel):
     approver_id: uuid.UUID | None = None
     due_at: UtcDatetime | None = None
     done_when: str | None = Field(None, max_length=2000)
-    recurrence: Literal["weekly", "monthly"] | None = None
+    recurrence: Recurrence | None = None
     status: ItemStatus | None = None
     campaign_ref: str | None = Field(None, max_length=80)
     owner_role: str | None = Field(None, max_length=24)

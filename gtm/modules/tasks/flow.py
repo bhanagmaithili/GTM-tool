@@ -1,14 +1,13 @@
 """A Marketing task's life after "done": approval, and the next one of a repeating task.
 
 A task with an approver is not finished when its owner says so: it goes to "Needs approval" and waits for that person (or an admin) to approve it or send it back.
-The owner can only approve their own task when they are the approver. A repeating task makes its next one when it is finally completed, due a week or a month after the
+The owner can only approve their own task when they are the approver. A repeating task makes its next one when it is finally completed, due its rhythm (a week, a fortnight, a month...) after the
 previous DUE date (not after the day it was finished), so a late week does not slide every later one. Nothing here sends anything.
 """
 from __future__ import annotations
 
-import calendar
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import column, insert, select, table, update
@@ -19,20 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.platform import workspace
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
+from gtm.modules.tasks.recurrence import RECURRENCES, channel_stopped, next_due
 from gtm.modules.tasks.repo import tasks
 
 NEEDS_APPROVAL = "needs_approval"
 _comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
-
-
-def next_due(due: datetime | None, recurrence: str, finished: datetime) -> datetime:
-    """A week, or a calendar month (the day clamped to the month's end), after the previous due date; after the finishing day when it had none."""
-    base = due or finished
-    if recurrence == "weekly":
-        return base + timedelta(days=7)
-    month = base.month % 12 + 1
-    year = base.year + (1 if base.month == 12 else 0)
-    return base.replace(year=year, month=month, day=min(base.day, calendar.monthrange(year, month)[1]))
 
 
 def gate(task: Any, wanted: str, actor_id: uuid.UUID) -> str:
@@ -63,8 +53,10 @@ def stamp_approval(task: Any, actor_id: uuid.UUID, now: datetime) -> None:
 async def spawn_next(session: AsyncSession, task_id: uuid.UUID) -> uuid.UUID | None:
     """Make the next task of a repeating one that was just completed. Safe to call twice: an identical open one is not made again."""
     row = (await session.execute(select(tasks).where(tasks.c.id == task_id))).first()
-    if row is None or row.workspace != workspace.MARKETING or row.status != "completed" or row.recurrence not in ("weekly", "monthly"):
+    if row is None or row.workspace != workspace.MARKETING or row.status != "completed" or row.recurrence not in RECURRENCES:
         return None
+    if await channel_stopped(session, row.program, row.channel):
+        return None  # parked or blocked: no new recurring item until the channel restarts
     due = next_due(row.due_at, row.recurrence, row.completed_at or utc_now_naive())
     same = await session.scalar(select(tasks.c.id).where(tasks.c.workspace == workspace.MARKETING, tasks.c.status == "open", tasks.c.title == row.title, tasks.c.due_at == due,
                                                            tasks.c.assigned_to_id.is_not_distinct_from(row.assigned_to_id), tasks.c.program.is_not_distinct_from(row.program)))

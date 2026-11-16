@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-rhythm",
+  "title": "Park a channel and restart its rhythm",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.74-ctrlrhythm",
+  "version": "v5.74-ctrlrhythm",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/control/be-found"
+  ],
+  "summary": "Pick a rhythm for a repeating item; park a channel to stop new ones and restart it to resume.",
+  "learned": [
+    "How channel rhythms and the park rule work"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "In Edit plan, give an action item a rhythm under Repeats (every week, fortnight, twice or three times a week, every month). Park the channel and its recurring items stop making new ones, with its open items flagged for you to keep or cancel. Restart the channel and each series gets its next item. Nothing is sent from here.",
+      "action": "next"
+    }
+  ]
+}
