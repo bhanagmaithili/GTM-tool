@@ -49,6 +49,8 @@ class ContentStepRecord(Base):
     label: Mapped[str | None] = mapped_column(String(200))
     user_id: Mapped[uuid.UUID | None] = _user()  # who does it; the sequence's owner when empty
     offset_days: Mapped[int] = mapped_column(Integer, server_default="0")  # days after the period starts
+    channel: Mapped[str | None] = mapped_column(String(120))  # the step's own channel; the sequence's when empty
+    approver_id: Mapped[uuid.UUID | None] = _user()  # an 'approve' step only: who approves; the sequence's approver when empty
     agent: Mapped[str | None] = mapped_column(String(24))  # an 'agent' step only: pipeline | sequence_run (the Studio agent that drafts it); empty = a person drafts it
 
 

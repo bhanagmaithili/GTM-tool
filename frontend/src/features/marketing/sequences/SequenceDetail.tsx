@@ -23,7 +23,7 @@ import { StepsEditor } from "./StepsEditor";
 export function SequenceDetail({ id, team, onClose }: { id: string; team: TeamMember[] | undefined; onClose: () => void }) {
   const sequence = useGetContentSequence(id);
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={sequence.data?.name ?? "Sequence"} description={sequence.data ? `Makes ${kindLabel(sequence.data.piece_kind).toLowerCase()}${sequence.data.channel ? ` · ${sequence.data.channel}` : ""}` : undefined}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} side="right" title={sequence.data?.name ?? "Sequence"} description={sequence.data ? `Makes ${kindLabel(sequence.data.piece_kind).toLowerCase()}${sequence.data.program ? ` · ${sequence.data.program}` : ""}${sequence.data.channel ? ` · ${sequence.data.channel}` : ""}` : undefined}>
       {sequence.isLoading ? <Skeleton className="h-64" /> : sequence.error || !sequence.data ? <ErrorState title="Couldn't open this sequence" /> : <Body sequence={sequence.data} team={team} />}
     </Dialog>
   );
@@ -67,6 +67,7 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         steps={sequence.step_list}
         team={team}
         canEdit={sequence.can_edit}
+        program={sequence.program}
         saving={putSteps.isPending}
         onSave={(rows) => void run(() => putSteps.mutateAsync({ sequenceId: sequence.id, data: rows }), sequence.status === "approved" ? "Saved. It needs approving again" : "Steps saved")}
       />

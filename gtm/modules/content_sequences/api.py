@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import delete, select
 
-from gtm.modules.content_sequences import agent, runner, service
+from gtm.modules.content_sequences import agent, overview, runner, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as ContentSeq
 from gtm.modules.content_sequences.models import ContentStepRecord as ContentStep
@@ -19,6 +19,7 @@ from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/content-sequences", tags=["content"])
+router.include_router(overview.router)  # fixed paths (/runs/in-progress, /by-channel) first, so /{sequence_id} never swallows them
 
 
 def _today():
@@ -64,6 +65,7 @@ async def create_content_sequence(body: ContentSequenceCreate, session: DbSessio
     service.require_marketing(actor)
     service.check_rhythm(body.rhythm, body.interval_days)
     await service.check_people(session, body.owner_id, body.approver_id)
+    await service.check_channel(session, (body.program or "").strip() or None, (body.channel or "").strip() or None)
     now = utc_now_naive()
     seq = ContentSeq(id=uuid.uuid4(), name=body.name.strip(), channel=(body.channel or "").strip() or None, program=(body.program or "").strip() or None, piece_kind=body.piece_kind, rhythm=body.rhythm,
                    interval_days=body.interval_days if body.rhythm == "custom" else None, start_date=body.start_date, status="draft", owner_id=body.owner_id or actor.user_id,
@@ -121,6 +123,8 @@ async def change_content_sequence(sequence_id: uuid.UUID, body: ContentSequenceC
     sent = body.model_dump(exclude_unset=True)
     service.check_rhythm(sent.get("rhythm", seq.rhythm), sent.get("interval_days", seq.interval_days))
     await service.check_people(session, sent.get("owner_id"), sent.get("approver_id"))
+    if "program" in sent or "channel" in sent:
+        await service.check_channel(session, ((sent["program"] if "program" in sent else seq.program) or "").strip() or None, ((sent["channel"] if "channel" in sent else seq.channel) or "").strip() or None)
     for field, value in sent.items():
         if field in ("name", "channel", "program") and isinstance(value, str):
             value = value.strip() or None
@@ -147,10 +151,21 @@ async def put_content_sequence_steps(sequence_id: uuid.UUID, body: list[ContentS
         raise Unprocessable("Measuring isn't available yet.")
     if any(step.agent and step.kind != "agent" for step in body):
         raise Unprocessable("Only a Draft step can name an agent.")
-    await service.check_people(session, *[step.user_id for step in body])
+    if any(step.approver_id and step.kind != "approve" for step in body):
+        raise Unprocessable("Only an Approve step has its own approver.")
+    await service.check_people(session, *[i for step in body for i in (step.user_id, step.approver_id)])
+    for channel in {(step.channel or "").strip() for step in body} - {""}:
+        await service.check_channel(session, seq.program, channel)
+    before = await service.steps_of(session, seq.id)
+    ids = []  # a step that is kept (same kind and title, even if moved) keeps its id, so the tasks already made for it stay attached
+    for s in body:
+        match = next((o for o in before if o.kind == s.kind and (o.label or None) == ((s.label or "").strip() or None)), None)
+        if match is not None:
+            before.remove(match)
+        ids.append(match.id if match else uuid.uuid4())
     await session.execute(delete(ContentStep).where(ContentStep.sequence_id == seq.id))
     await session.flush()
-    session.add_all(ContentStep(id=uuid.uuid4(), sequence_id=seq.id, position=i + 1, kind=s.kind, label=(s.label or "").strip() or None, user_id=s.user_id, offset_days=s.offset_days, agent=s.agent) for i, s in enumerate(body))
+    session.add_all(ContentStep(id=ids[i], sequence_id=seq.id, position=i + 1, kind=s.kind, label=(s.label or "").strip() or None, user_id=s.user_id, offset_days=s.offset_days, channel=(s.channel or "").strip() or None, approver_id=s.approver_id, agent=s.agent) for i, s in enumerate(body))
     service.reopen(seq)
     await session.commit()
     return await service.detail(session, actor, seq, _today())

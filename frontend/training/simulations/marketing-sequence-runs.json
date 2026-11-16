@@ -1,0 +1,37 @@
+{
+  "id": "marketing-sequence-runs",
+  "title": "Runs in progress and sequence steps",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.45-mktruns",
+  "version": "v5.45-mktruns",
+  "duration_min": 2,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "See which step each period is at, which are late, and how to set a step's channel and approver.",
+  "learned": [
+    "Where a late period shows",
+    "How to set a channel and an approver on a step"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "Runs in progress lists every period still waiting on a step, late ones first: \"Step 2 of 4\", who has it, the channel and where its draft piece is. A step past its day is also an overdue task in its person's My day.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/sequences",
+      "text": "Open a sequence to change its steps: add, reorder or remove them, pick a program and channel for the sequence, a channel for one step, and who approves an Approve step. A change to an approved sequence needs approving again. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

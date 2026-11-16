@@ -20,6 +20,8 @@ class ContentStepIn(BaseModel):
     label: str | None = Field(None, max_length=200)
     user_id: uuid.UUID | None = Field(None, description="Who does it; the sequence's owner when left out.")
     offset_days: int = Field(0, ge=0, le=365, description="Days after the period starts.")
+    channel: str | None = Field(None, max_length=120, description="This step's own channel, one of the sequence's program's channels; the sequence's channel when left out.")
+    approver_id: uuid.UUID | None = Field(None, description="An Approve step only: who approves it; the sequence's approver when left out.")
     agent: ContentStepAgent | None = Field(None, description="A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on.")
 
 
@@ -27,6 +29,7 @@ class ContentStep(ContentStepIn):
     id: uuid.UUID
     position: int
     user: PersonRef | None = None
+    approver: PersonRef | None = None
 
 
 class ContentRunItem(BaseModel):
@@ -115,3 +118,37 @@ class ContentSequenceSettings(BaseModel):
 class ContentSequenceSettingsChange(BaseModel):
     runner_on: bool | None = None
     agent_on: bool | None = None
+
+
+class ContentRunProgress(BaseModel):
+    """One period still in progress: which step it is at, whether that step has passed its day, and where its draft piece is."""
+
+    run_id: uuid.UUID
+    sequence_id: uuid.UUID
+    sequence_name: str
+    program: str | None = None
+    channel: str | None = None
+    period_start: date
+    step_position: int = Field(description="The step the run is at (1 = the first).")
+    step_total: int
+    step_kind: str
+    step_label: str | None = None
+    due_on: date | None = Field(None, description="The day that step is due.")
+    overdue: bool = Field(description="The step's day has passed and it is still open.")
+    days_late: int = 0
+    owner: PersonRef | None = None
+    piece_id: uuid.UUID | None = None
+    piece_status: str | None = None
+    agent_state: str | None = None
+    agent_message: str | None = None
+
+
+class ContentChannelLoad(BaseModel):
+    """What the approved sequences ask of one channel: tasks due today or earlier, how many of them are late, and the runs they belong to."""
+
+    program: str | None = None
+    channel: str | None = None
+    sequences: int
+    due_items: int
+    overdue_items: int
+    runs_in_progress: int

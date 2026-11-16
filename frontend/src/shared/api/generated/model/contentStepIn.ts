@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { ContentStepInAgent } from './contentStepInAgent';
+import type { ContentStepInApproverId } from './contentStepInApproverId';
+import type { ContentStepInChannel } from './contentStepInChannel';
 import type { ContentStepInKind } from './contentStepInKind';
 import type { ContentStepInLabel } from './contentStepInLabel';
 import type { ContentStepInUserId } from './contentStepInUserId';
@@ -12,6 +14,10 @@ import type { ContentStepInUserId } from './contentStepInUserId';
 export interface ContentStepIn {
   /** A Draft step only: who drafts it in Studio (pipeline = the Marketing Content Pipeline, sequence_run = the content sequence agent). Empty: a person drafts it. Runs only while an admin has agent drafting on. */
   agent?: ContentStepInAgent;
+  /** An Approve step only: who approves it; the sequence's approver when left out. */
+  approver_id?: ContentStepInApproverId;
+  /** This step's own channel, one of the sequence's program's channels; the sequence's channel when left out. */
+  channel?: ContentStepInChannel;
   kind: ContentStepInKind;
   label?: ContentStepInLabel;
   /**

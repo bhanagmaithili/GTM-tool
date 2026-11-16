@@ -7,7 +7,7 @@ import type { ContentSequenceItem } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { SequencesPage } from "./SequencesPage";
 
-const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn() }));
+const api = vi.hoisted(() => ({ list: { data: [] as unknown[], isLoading: false, error: null as unknown }, settings: { data: { runner_on: false, agent_on: false, agent_ready: false } }, me: { data: { is_admin: false } }, put: vi.fn(), runs: [] as unknown[], load: [] as unknown[] }));
 vi.mock("@/shared/api/generated/content/content", () => ({
   useListContentSequences: () => api.list,
   useGetContentSequenceSettings: () => api.settings,
@@ -17,7 +17,10 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   usePutContentSequenceSettings: () => ({ mutateAsync: api.put, isPending: false }),
   useCreateContentSequence: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGetContentSequence: () => ({ data: undefined, isLoading: true, error: null }),
+  useListRunsInProgress: () => ({ data: api.runs }),
+  useListContentLoadByChannel: () => ({ data: api.load }),
 }));
+vi.mock("@/shared/api/generated/tasks/tasks", () => ({ useListPrograms: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }] }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => api.me }));
 
@@ -67,5 +70,17 @@ describe("Marketing Sequences", () => {
     expect(screen.getByText(/slots .* are not both on yet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Agent drafting" }));
     expect(api.put).toHaveBeenCalledWith({ data: { agent_on: true } });
+  });
+
+  it("lists the runs in progress with the step each is at and says when one is late", async () => {
+    api.list.data = [SEQ];
+    api.runs = [{ run_id: "r1", sequence_id: "s1", sequence_name: "Company post", period_start: "2026-11-16", step_position: 2, step_total: 4, step_kind: "review", step_label: null, due_on: "2026-11-17", overdue: true, days_late: 2, owner: { id: "u1", name: "Harika" }, channel: "LinkedIn posts", piece_status: "draft" }];
+    api.load = [{ program: "Be found", channel: "LinkedIn posts", sequences: 1, due_items: 2, overdue_items: 1, runs_in_progress: 1 }];
+    show();
+    expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
+    expect(screen.getByText("2 days late")).toBeInTheDocument();
+    expect(screen.getByText(/LinkedIn posts: 2 due, 1 late/)).toBeInTheDocument();
+    api.runs = [];
+    api.load = [];
   });
 });

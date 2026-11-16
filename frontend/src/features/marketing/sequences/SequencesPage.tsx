@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { kindLabel } from "../review/pieces";
 import { NewSequenceDialog } from "./NewSequenceDialog";
 import { rhythmText, SEQ_STATUS } from "./sequences";
+import { RunsInProgress } from "./RunsInProgress";
 import { SequenceDetail } from "./SequenceDetail";
 
 const MINUTE = 60_000;
@@ -73,6 +74,7 @@ export function SequencesPage() {
             </div>
           </div>
         ) : null}
+        <RunsInProgress onOpen={setOpen} />
         {sequences.isLoading ? (
           <Skeleton className="h-48" />
         ) : sequences.error || !sequences.data ? (

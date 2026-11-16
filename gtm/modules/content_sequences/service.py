@@ -41,8 +41,8 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
     task_id = uuid.uuid4()
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=note, status="open", priority="medium", source=TASK_SOURCE,
-        system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=seq.channel,
-        approver_id=seq.approver_id if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
+        system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
+        approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
 
 
 def task_key(run_id: uuid.UUID, step_id: uuid.UUID) -> str:
@@ -139,7 +139,7 @@ def run_item(r: Run, piece_status: str | None = None, open_steps: int = 0) -> Co
 
 async def detail(session: AsyncSession, actor: Actor, seq: Sequence, today: date) -> ContentSequenceDetail:
     steps = await steps_of(session, seq.id)
-    who = await people(session, *[st.user_id for st in steps])
+    who = await people(session, *[i for st in steps for i in (st.user_id, st.approver_id)])
     runs = (await session.scalars(select(Run).where(Run.sequence_id == seq.id).order_by(Run.period_start.desc()).limit(30))).all()
     pieces = {p.id: p.status for p in (await session.scalars(select(Piece).where(Piece.id.in_([r.piece_id for r in runs if r.piece_id])))).all()} if runs else {}
     open_by_run = {}
@@ -149,7 +149,7 @@ async def detail(session: AsyncSession, actor: Actor, seq: Sequence, today: date
     base = (await items(session, actor, [seq], today))[0]
     return ContentSequenceDetail(
         **base.model_dump(),
-        step_list=[StepOut(id=st.id, position=st.position, kind=st.kind, label=st.label, user_id=st.user_id, offset_days=st.offset_days, user=_ref(who.get(st.user_id)), agent=st.agent) for st in steps],
+        step_list=[StepOut(id=st.id, position=st.position, kind=st.kind, label=st.label, user_id=st.user_id, offset_days=st.offset_days, user=_ref(who.get(st.user_id)), approver=_ref(who.get(st.approver_id)), channel=st.channel, approver_id=st.approver_id, agent=st.agent) for st in steps],
         runs=[run_item(r, pieces.get(r.piece_id), open_by_run[r.id]) for r in runs],
     )  # fmt: skip
 
@@ -168,6 +168,23 @@ async def check_people(session: AsyncSession, *ids: uuid.UUID | None) -> None:
     for i in {i for i in ids if i}:
         if await session.scalar(select(UserRecord.id).where(UserRecord.id == i, UserRecord.is_active.is_(True))) is None:
             raise NotFound("That person isn't an active teammate.")
+
+
+async def check_channel(session: AsyncSession, program: str | None, channel: str | None) -> None:
+    """A program is one an admin put on the Marketing programs list, and a channel is one of its channels (without a program: one of any program's). While nobody has set the list up
+    yet there is nothing to check against, so any text is kept, as before."""
+    from gtm.modules.tasks.marketing import ENTITY, FIELD
+    from gtm.platform import picklists
+
+    options = {o.value: o for o in await picklists.options(session, ENTITY, FIELD)}
+    if not options:
+        return
+    if program and program not in options:
+        raise Unprocessable("That program isn't on the list.")
+    if channel:
+        allowed = set(options[program].items or []) if program else {c for o in options.values() for c in (o.items or [])}
+        if allowed and channel not in allowed:
+            raise Unprocessable("That channel isn't one of the program's." if program else "That channel isn't on the list.")
 
 
 def check_rhythm(rhythm: str, interval_days: int | None) -> None:

@@ -4,6 +4,7 @@ import { useCreateContentSequence } from "@/shared/api/generated/content/content
 import type { ContentSequenceCreateRhythm, TeamMember } from "@/shared/api/generated/model";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { KINDS } from "../review/pieces";
+import { ProgramChannel } from "./ProgramChannel";
 import { RHYTHMS } from "./sequences";
 
 interface Props {
@@ -19,6 +20,7 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
   const create = useCreateContentSequence();
   const [name, setName] = useState("");
   const [channel, setChannel] = useState("");
+  const [program, setProgram] = useState("");
   const [kind, setKind] = useState("post");
   const [rhythm, setRhythm] = useState<ContentSequenceCreateRhythm>("weekly");
   const [days, setDays] = useState("7");
@@ -39,6 +41,7 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
           start_date: start,
           ...(rhythm === "custom" ? { interval_days: Number(days) } : {}),
           ...(channel.trim() ? { channel: channel.trim() } : {}),
+          ...(program ? { program } : {}),
           ...(approver ? { approver_id: approver } : {}),
         },
       });
@@ -85,9 +88,14 @@ export function NewSequenceDialog({ team, onClose, onMade }: Props) {
               ))}
             </Select>
           </Field>
-          <Field label="Channel (optional)">
-            <Input value={channel} onChange={(event) => setChannel(event.target.value)} placeholder="LinkedIn company page" />
-          </Field>
+          <ProgramChannel
+            program={program}
+            channel={channel}
+            onChange={(next) => {
+              setProgram(next.program);
+              setChannel(next.channel);
+            }}
+          />
           <Field label="Repeats">
             <Select value={rhythm} onChange={(event) => setRhythm(event.target.value as ContentSequenceCreateRhythm)}>
               {RHYTHMS.map((option) => (
