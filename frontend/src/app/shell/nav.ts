@@ -162,6 +162,7 @@ export const MARKETING_NAV: NavGroup[] = [
       { label: "My day", icon: Sun, to: "/marketing/my-day" },
       { label: "Tasks", icon: ListChecks, to: "/marketing/tasks" },
       { label: "Dashboard", icon: Gauge, to: "/marketing", exact: true },
+      { label: "Calendar", icon: CalendarDays, to: "/marketing/calendar" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing/inbound" },
       // Events is a page both workspaces share (Abhinav's team runs it); no permission is added here, the page keeps its own roles.
       { label: "Events", icon: CalendarRange, to: "/events" },
