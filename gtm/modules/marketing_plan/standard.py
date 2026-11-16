@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.content import chains
@@ -41,6 +41,9 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
     for prog, name, kind, n, cited in (await session.execute(select(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind, func.count(),
                                                                       func.bool_or(func.jsonb_array_length(ContentPieceRecord.fact_ids) > 0)).group_by(ContentPieceRecord.program, ContentPieceRecord.channel, ContentPieceRecord.kind))).all():
         pieces.setdefault((prog, name), {})[kind] = bool(cited)
+    cited = {k for k, v in pieces.items() if any(v.values())}  # facts cited
+    if await session.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'content_pieces' AND column_name = 'claim_ids')")):  # approved competitor claims, when that column exists
+        cited |= {(prog, name) for prog, name in (await session.execute(text("SELECT DISTINCT program, channel FROM content_pieces WHERE jsonb_array_length(claim_ids) > 0"))).all()}
     recurring = {(i.program, i.channel) for i in await items_mod.read(session) if i.recurrence and i.channel and not i.completed}
     chain_of, held = await chains.view(session), await chains.holders_view(session)
     measured = set((await session.scalars(select(MetricValueRecord.channel_id).where(MetricValueRecord.channel_id.is_not(None), MetricValueRecord.as_of >= utc_now_naive() - timedelta(days=MEASURE_DAYS)))).all())
@@ -54,7 +57,8 @@ async def attach(session: AsyncSession, rows: list[PlanChannelRow]) -> None:
             _p("start", "yes", "A recurring action item sets its start and channel.") if key in recurring else
             _p("start", "no", "A content sequence exists but is not approved yet." if seqs else "No content sequence or recurring action item names this channel."),
             _p("inputs", "yes", "Its pieces cite approved facts.") if any(pieces.get(key, {}).values()) else _p("inputs", "no", "No piece of this channel cites approved facts yet."),
-            _p("draft", "yes", "A content sequence of this channel has an agent drafting step (the claims check is not read separately yet).") if any(s.id in drafting for s in seqs) else
+            _p("draft", "yes", "A content sequence of this channel has an agent drafting step; " + ("its pieces cite approved facts or claims, which are checked when a piece is approved (checker flags themselves are not stored yet)." if key in cited else
+                                                                                                    "no piece of it cites approved facts or claims yet, so there is no claims-check evidence.")) if any(s.id in drafting for s in seqs) else
             _p("draft", "no", "No content sequence of this channel has an agent drafting step."),
         ]
         if not kinds:

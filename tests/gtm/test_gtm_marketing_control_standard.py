@@ -66,3 +66,20 @@ async def test_a_chain_step_with_nobody_behind_it_does_not_count(api, db_session
     await db_session.commit()
     states = {p["key"]: p["state"] for p in _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["standard"]["points"]}
     assert states["chain"] == "no"
+
+
+async def test_the_build_gates_g0_to_g10_are_read_per_channel_and_unbuilt_ones_say_so(api, db_session):
+    _, ceo = await _person(db_session, "ceo")
+    harika, _ = await _person(db_session, "marketing", name="Harika")
+    cid = await _plan(db_session, harika)
+    db_session.add(MetricValueRecord(metric_key="search_console_clicks", channel_id=cid, value=10, as_of=utc_now_naive(), source="Search Console"))
+    await db_session.commit()
+    gates = _channel((await api.get(f"{BASE}/motions/be-found", headers=ceo)).json())["gates"]
+    assert [g["key"] for g in gates["gates"]] == [f"G{i}" for i in range(11)]
+    states = {g["key"]: g["state"] for g in gates["gates"]}
+    assert states["G0"] == "no"  # the test channel has an owner but no approver and no rhythm: the reason names what is missing
+    assert "an approver" in next(g for g in gates["gates"] if g["key"] == "G0")["why"]
+    assert {states[k] for k in ("G2", "G3", "G6", "G7", "G9")} == {"not_built"} and states["G8"] == "no"  # no bound tile with a target on the motion
+    assert gates["met"] == sum(1 for s in states.values() if s == "yes") and all(g["why"] for g in gates["gates"])
+    overview = (await api.get(f"{BASE}/overview", headers=ceo)).json()
+    assert all(c["gates"] and len(c["gates"]["gates"]) == 11 for c in overview["channels"])

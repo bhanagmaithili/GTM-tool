@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.marketing_plan import campaigns, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
+from gtm.modules.marketing_plan import campaigns, gates, standard, pointer, items as items_mod, roles, period as period_mod, tile_values
 from gtm.modules.marketing_plan.models import ChannelRecord, MotionRecord, TileRecord
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanChoice, PlanCounts, PlanItemRow, PlanMotionHeader, PlanMotionPage, PlanOverview, PlanOwnerLoad, PlanTileRow
 from gtm.modules.tasks.recurrence import LABELS as RECURRENCE_LABELS
@@ -116,6 +116,7 @@ async def overview(session: AsyncSession, period: str) -> PlanOverview:
     rows = [_channel(c, by_id[c.motion_id], people, _counts([i for i in grouped[c.motion_id] if i.channel == c.name], start, end)) for c in channels]
     await _point(session, rows)
     await standard.attach(session, rows)
+    await gates.attach(session, rows)
     everything = [(i, by_id[mid]) for mid, group in grouped.items() for i in group]
     waiting = [_item(i, m, people) for i, m in everything if i.awaiting_approval]
     late = [_item(i, m, people) for i, m in everything if i.overdue]

@@ -67,6 +67,18 @@ class PlanStandard(BaseModel):
     ticks: int = Field(description="How many are met.")
 
 
+class PlanGate(BaseModel):
+    key: str = Field(description="G0 to G10.")
+    label: str
+    state: str = Field(description="yes, no or not_built.")
+    why: str
+
+
+class PlanGates(BaseModel):
+    gates: list[PlanGate] = Field(description="The 11 build gates, in order.")
+    met: int
+
+
 class PlanPointerEvent(BaseModel):
     name: str
     starts: date | None
@@ -90,6 +102,7 @@ class PlanChannelRow(BaseModel):
     owner_note: str | None
     points_to_motion: str | None = Field(None, description="Set on a channel that only points at another motion; it then reads that motion.")
     pointer: PlanPointer | None = None
+    gates: PlanGates | None = Field(None, description="The build gates G0 to G10 for the channel.")
     standard: PlanStandard | None = Field(None, description="The 7-point Standard read from the CRM, per channel.")
     owner_role: str | None = None
     owner_role_label: str | None = None
