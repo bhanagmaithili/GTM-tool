@@ -49598,6 +49598,301 @@
         "title": "Measure",
         "type": "object"
       },
+      "MeasureCard": {
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "piece_id": {
+            "format": "uuid",
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "site": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureSite"
+            },
+            "title": "Site",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the per-piece numbers come from.",
+            "title": "Source"
+          },
+          "state": {
+            "description": "not_posted | no_asset | not_measured | ready",
+            "title": "State",
+            "type": "string"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "required": [
+          "piece_id",
+          "state"
+        ],
+        "title": "MeasureCard",
+        "type": "object"
+      },
+      "MeasureDay": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "days": {
+            "description": "Days after the piece is posted that its Measure task is made; 0 = no Measure task for this kind.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "default_days": {
+            "title": "Default Days",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "days",
+          "default_days",
+          "changed"
+        ],
+        "title": "MeasureDay",
+        "type": "object"
+      },
+      "MeasureDays": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureDay"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "title": "MeasureDays",
+        "type": "object"
+      },
+      "MeasureDaysChange": {
+        "properties": {
+          "days": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Kind -> days (0 to 365). Only the kinds sent change.",
+            "title": "Days",
+            "type": "object"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "MeasureDaysChange",
+        "type": "object"
+      },
+      "MeasureMetric": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'No data yet: ...' when there is no value.",
+            "title": "Note"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null = nothing uploaded for it. Never a zero standing in for missing data.",
+            "title": "Value"
+          },
+          "weeks": {
+            "default": 0,
+            "description": "How many uploaded weeks the value covers.",
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "label"
+        ],
+        "title": "MeasureMetric",
+        "type": "object"
+      },
+      "MeasureSite": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "piece_share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This piece's number as a percentage of the site total, where the two measure the same thing.",
+            "title": "Piece Share"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Control panel tile's target for this number, when a tile with a target reads it; never invented.",
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "MeasureSite",
+        "type": "object"
+      },
       "Meddpicc": {
         "properties": {
           "blockers": {
@@ -102070,6 +102365,51 @@
         ]
       }
     },
+    "/api/v2/content-pieces/{piece_id}/measure": {
+      "get": {
+        "description": "What a posted piece has earned so far, from the numbers Marketing uploaded for its asset. 'No data yet' where nothing was uploaded; never a zero for missing data, never a verdict.",
+        "operationId": "get_content_piece_measure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasureCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Content Piece Measure",
+        "tags": [
+          "content",
+          "content"
+        ]
+      }
+    },
     "/api/v2/content-pieces/{piece_id}/send-back": {
       "post": {
         "description": "The approver sends it back to its author, with what to change.",
@@ -102288,6 +102628,69 @@
         },
         "summary": "List Content Load By Channel",
         "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-sequences/measure-days": {
+      "get": {
+        "operationId": "get_measure_days",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasureDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Measure Days",
+        "tags": [
+          "content",
+          "content"
+        ]
+      },
+      "put": {
+        "description": "Admins only. Only the kinds sent change; a kind put back to its built-in default is simply not stored.",
+        "operationId": "put_measure_days",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasureDaysChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasureDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Measure Days",
+        "tags": [
+          "content",
           "content"
         ]
       }
@@ -102716,7 +103119,7 @@
     },
     "/api/v2/content-sequences/{sequence_id}/steps": {
       "put": {
-        "description": "Replace the steps, in order. Measuring is not built yet. A change to an approved sequence sends it back to awaiting approval.",
+        "description": "Replace the steps, in order. A Measure step's days count from the day the piece is posted. A change to an approved sequence sends it back to awaiting approval.",
         "operationId": "put_content_sequence_steps",
         "parameters": [
           {

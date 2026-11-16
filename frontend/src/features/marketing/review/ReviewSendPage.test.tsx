@@ -30,6 +30,7 @@ vi.mock("@/shared/api/generated/content/content", () => ({
   useSendBackContentPiece: () => ({ mutateAsync: api.back, isPending: false }),
   useSubmitContentPiece: () => ({ mutateAsync: api.submit, isPending: false }),
   useMarkContentPiecePosted: () => ({ mutateAsync: api.mark, isPending: false }),
+  useGetContentPieceMeasure: () => ({ data: undefined, isLoading: false, error: null }),
   useMakeContentApprovalLink: () => ({ mutateAsync: api.link, isPending: false }),
   useApproveContentPieceByLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePutContentApprovalSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),

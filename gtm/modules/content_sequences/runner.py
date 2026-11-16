@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content_sequences import agent, service
+from gtm.modules.content_sequences import agent, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.sourcing.settings import load as load_settings
@@ -60,5 +60,6 @@ async def sweep(session: AsyncSession, today: date) -> int:
             continue
         made += await _make_run(session, seq, period, now)
     await agent.start_due(session, today, now)
+    await measure_tasks.make_measure_tasks(session, now)  # S3: the Measure task of each posted piece whose day has come (only its own task rows)
     await session.commit()
     return made

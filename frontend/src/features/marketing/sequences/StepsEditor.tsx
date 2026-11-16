@@ -83,7 +83,7 @@ export function StepsEditor({ steps, team, canEdit, saving, onSave, program }: {
                   </Select>
                 </Field>
               ) : null}
-              <Field label="Days after the period starts">
+              <Field label={row.kind === "measure" ? "Days after it is posted" : "Days after the period starts"}>
                 <Input type="number" min={0} max={365} value={row.offset_days ?? 0} readOnly={!canEdit} className={canEdit ? undefined : "bg-surface-raised"} onChange={(event) => set(i, { offset_days: Math.max(0, Number(event.target.value) || 0) })} />
               </Field>
               <Field label="Task title (optional)">

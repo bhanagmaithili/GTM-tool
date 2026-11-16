@@ -8,6 +8,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { kindLabel } from "../review/pieces";
+import { MeasureDays } from "./MeasureDays";
 import { NewSequenceDialog } from "./NewSequenceDialog";
 import { rhythmText, SEQ_STATUS } from "./sequences";
 import { RunsInProgress } from "./RunsInProgress";
@@ -72,6 +73,7 @@ export function SequencesPage() {
               </div>
               <Switch label="Agent drafting" checked={settings.data.agent_on ?? false} disabled={saveSettings.isPending} onChange={(on) => void toggle("agent_on", on)} />
             </div>
+            <MeasureDays />
           </div>
         ) : null}
         <RunsInProgress onOpen={setOpen} />

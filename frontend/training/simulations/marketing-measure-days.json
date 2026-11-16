@@ -1,0 +1,30 @@
+{
+  "id": "marketing-measure-days",
+  "title": "Set the days for Measure tasks",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.50-mktmsrdays",
+  "version": "v5.50-mktmsrdays",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Set how many days after posting each kind of piece gets its Measure task.",
+  "learned": [
+    "Where the Measure days live, and that 0 turns a kind off"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "At the top of Sequences, below the runner switches, Measure task: days after posting lists each kind of piece. Change a number and press Save days. 0 means no Measure task for that kind. Tasks already made keep their dates, and a Measure step on a sequence overrides these. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

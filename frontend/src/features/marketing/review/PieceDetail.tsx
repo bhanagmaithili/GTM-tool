@@ -19,6 +19,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { PieceLinks } from "./PieceLinks";
+import { MeasureCard } from "./MeasureCard";
 import { PostPanel } from "./PostPanel";
 import { ChainProgress } from "./ChainProgress";
 import { EVENT_TEXT, kindLabel, STATUS } from "./pieces";
@@ -144,6 +145,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         </p>
       ) : null}
       <PostPanel piece={piece} busy={busy} run={run} />
+      {piece.status === "posted" ? <MeasureCard pieceId={piece.id} /> : null}
       <section aria-label="History">
         <h3 className="mb-2 text-sm font-medium">History</h3>
         <ol className="flex flex-col gap-2">
