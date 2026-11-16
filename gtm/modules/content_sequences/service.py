@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import calendar
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.content import chains, roles
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.service import require_marketing  # noqa: F401  (every endpoint starts with it)
+from gtm.modules.events.checklist import due_at_for
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
@@ -48,9 +49,11 @@ async def make_step_task(session: AsyncSession, seq: Sequence, run: Run, st: Ste
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == key)) is not None:
         return
     task_id = uuid.uuid4()
+    who = st.user_id or seq.owner_id
+    due_at = await due_at_for(session, who, period + timedelta(days=st.offset_days))  # the END of the day in the assignee's own zone, not midnight UTC
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=step_title(seq, st.kind, st.label, period), description=step_description(seq, st.kind, note), status="open", priority="medium", source=TASK_SOURCE,
-        system_key=key, due_at=datetime.combine(period, time()) + timedelta(days=st.offset_days), assigned_to_id=st.user_id or seq.owner_id, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
+        system_key=key, due_at=due_at, assigned_to_id=who, created_by_id=seq.owner_id, program=seq.program, channel=st.channel or seq.channel,
         approver_id=(st.approver_id or seq.approver_id) if st.kind == "approve" else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
 
 
