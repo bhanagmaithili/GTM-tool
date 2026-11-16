@@ -221,6 +221,7 @@ GET /api/v1/personal-email-sync/callback
 GET /api/v1/zippy/documents/{token}
 GET /api/v2/outreach/inboxes/callback
 POST /api/v2/intake/leads
+POST /api/v2/intake/webhooks/framer/{form_key}
 GET /api/v2/feedback/agent/tasks
 POST /api/v2/feedback/agent/{feedback_id}/progress
 GET /api/v2/feedback/agent/built
