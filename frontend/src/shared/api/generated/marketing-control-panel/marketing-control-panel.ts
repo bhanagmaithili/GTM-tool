@@ -37,18 +37,24 @@ import type {
   ChannelStateResult,
   ControlAuditTrailParams,
   ControlConversionParams,
+  ControlFridaySummaryParams,
   ControlMetricsParams,
   ControlMotionParams,
   ControlOverviewParams,
+  ControlReportPreviewParams,
   ControlReviewLogParams,
   ExperimentBody,
   ExperimentChange,
   FindingRow,
+  FridaySummary,
   GtmModulesMarketingPlanEditSchemasMotionChange,
+  Guide,
+  GuideChange,
   HTTPValidationError,
   ItemBody,
   ItemChange,
   MetricImportResult,
+  MotionSummary,
   NeedsAttention,
   PlanChannelRow,
   PlanConversion,
@@ -70,6 +76,8 @@ import type {
   PlanTrailEntry,
   PlanUnassigned,
   PlanValueBody,
+  ReportChange,
+  ReportConfig,
   RunAllResult,
   SourceBody,
   SourceChange,
@@ -1131,6 +1139,288 @@ export const useDismissFinding = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDismissFindingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Raghav's Friday review: for each motion, done, due and overdue by owner, what waits for approval, what is more than 7 days late, and the verdict status.
+ * @summary Control Friday Summary
+ */
+export const getControlFridaySummaryUrl = (params?: ControlFridaySummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/friday-summary?${stringifiedParams}` : `/api/v2/marketing/control/friday-summary`
+}
+
+export const controlFridaySummary = async (params?: ControlFridaySummaryParams, options?: RequestInit): Promise<FridaySummary> => {
+  
+  return apiFetch<FridaySummary>(getControlFridaySummaryUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlFridaySummaryQueryKey = (params?: ControlFridaySummaryParams,) => {
+    return [
+    `/api/v2/marketing/control/friday-summary`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlFridaySummaryQueryOptions = <TData = Awaited<ReturnType<typeof controlFridaySummary>>, TError = HTTPValidationError>(params?: ControlFridaySummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlFridaySummaryQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlFridaySummary>>> = ({ signal }) => controlFridaySummary(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlFridaySummaryQueryResult = NonNullable<Awaited<ReturnType<typeof controlFridaySummary>>>
+export type ControlFridaySummaryQueryError = HTTPValidationError
+
+
+export function useControlFridaySummary<TData = Awaited<ReturnType<typeof controlFridaySummary>>, TError = HTTPValidationError>(
+ params: undefined |  ControlFridaySummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlFridaySummary>>,
+          TError,
+          Awaited<ReturnType<typeof controlFridaySummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlFridaySummary<TData = Awaited<ReturnType<typeof controlFridaySummary>>, TError = HTTPValidationError>(
+ params?: ControlFridaySummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlFridaySummary>>,
+          TError,
+          Awaited<ReturnType<typeof controlFridaySummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlFridaySummary<TData = Awaited<ReturnType<typeof controlFridaySummary>>, TError = HTTPValidationError>(
+ params?: ControlFridaySummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Friday Summary
+ */
+
+export function useControlFridaySummary<TData = Awaited<ReturnType<typeof controlFridaySummary>>, TError = HTTPValidationError>(
+ params?: ControlFridaySummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlFridaySummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlFridaySummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The How it feeds blocks (shipped defaults until edited) and who owns what, live from the plan.
+ * @summary Control Guide
+ */
+export const getControlGuideUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/control/guide`
+}
+
+export const controlGuide = async ( options?: RequestInit): Promise<Guide> => {
+  
+  return apiFetch<Guide>(getControlGuideUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlGuideQueryKey = () => {
+    return [
+    `/api/v2/marketing/control/guide`
+    ] as const;
+    }
+
+    
+export const getControlGuideQueryOptions = <TData = Awaited<ReturnType<typeof controlGuide>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlGuideQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlGuide>>> = ({ signal }) => controlGuide({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlGuideQueryResult = NonNullable<Awaited<ReturnType<typeof controlGuide>>>
+export type ControlGuideQueryError = unknown
+
+
+export function useControlGuide<TData = Awaited<ReturnType<typeof controlGuide>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlGuide>>,
+          TError,
+          Awaited<ReturnType<typeof controlGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlGuide<TData = Awaited<ReturnType<typeof controlGuide>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlGuide>>,
+          TError,
+          Awaited<ReturnType<typeof controlGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlGuide<TData = Awaited<ReturnType<typeof controlGuide>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Guide
+ */
+
+export function useControlGuide<TData = Awaited<ReturnType<typeof controlGuide>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlGuide>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlGuideQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Replace the rows of one block. Marketing admins only; the page keeps the change without a release.
+ * @summary Control Change Guide
+ */
+export const getControlChangeGuideUrl = (block: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/guide/${block}`
+}
+
+export const controlChangeGuide = async (block: string,
+    guideChange: GuideChange, options?: RequestInit): Promise<Guide> => {
+  
+  return apiFetch<Guide>(getControlChangeGuideUrl(block),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      guideChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeGuideMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeGuide>>, TError,{block: string;data: GuideChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeGuide>>, TError,{block: string;data: GuideChange}, TContext> => {
+
+const mutationKey = ['controlChangeGuide'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeGuide>>, {block: string;data: GuideChange}> = (props) => {
+          const {block,data} = props ?? {};
+
+          return  controlChangeGuide(block,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeGuideMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeGuide>>>
+    export type ControlChangeGuideMutationBody = GuideChange
+    export type ControlChangeGuideMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Guide
+ */
+export const useControlChangeGuide = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeGuide>>, TError,{block: string;data: GuideChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeGuide>>,
+        TError,
+        {block: string;data: GuideChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeGuideMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -2269,6 +2559,296 @@ export function useControlReviewLog<TData = Awaited<ReturnType<typeof controlRev
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getControlReviewLogQueryOptions(key,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * What this motion's report holds and who it is for.
+ * @summary Control Report Config
+ */
+export const getControlReportConfigUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/report`
+}
+
+export const controlReportConfig = async (key: string, options?: RequestInit): Promise<ReportConfig> => {
+  
+  return apiFetch<ReportConfig>(getControlReportConfigUrl(key),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlReportConfigQueryKey = (key?: string,) => {
+    return [
+    `/api/v2/marketing/control/motions/${key}/report`
+    ] as const;
+    }
+
+    
+export const getControlReportConfigQueryOptions = <TData = Awaited<ReturnType<typeof controlReportConfig>>, TError = HTTPValidationError>(key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlReportConfigQueryKey(key);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlReportConfig>>> = ({ signal }) => controlReportConfig(key, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlReportConfigQueryResult = NonNullable<Awaited<ReturnType<typeof controlReportConfig>>>
+export type ControlReportConfigQueryError = HTTPValidationError
+
+
+export function useControlReportConfig<TData = Awaited<ReturnType<typeof controlReportConfig>>, TError = HTTPValidationError>(
+ key: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReportConfig>>,
+          TError,
+          Awaited<ReturnType<typeof controlReportConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReportConfig<TData = Awaited<ReturnType<typeof controlReportConfig>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReportConfig>>,
+          TError,
+          Awaited<ReturnType<typeof controlReportConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReportConfig<TData = Awaited<ReturnType<typeof controlReportConfig>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Report Config
+ */
+
+export function useControlReportConfig<TData = Awaited<ReturnType<typeof controlReportConfig>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlReportConfigQueryOptions(key,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Choose the parts of the report and its recipients. Recorded in the trail and the Review log. Nothing is sent.
+ * @summary Control Change Report
+ */
+export const getControlChangeReportUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/motions/${key}/report`
+}
+
+export const controlChangeReport = async (key: string,
+    reportChange: ReportChange, options?: RequestInit): Promise<ReportConfig> => {
+  
+  return apiFetch<ReportConfig>(getControlChangeReportUrl(key),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reportChange,)
+  }
+);}
+
+
+
+
+export const getControlChangeReportMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeReport>>, TError,{key: string;data: ReportChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlChangeReport>>, TError,{key: string;data: ReportChange}, TContext> => {
+
+const mutationKey = ['controlChangeReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlChangeReport>>, {key: string;data: ReportChange}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  controlChangeReport(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlChangeReportMutationResult = NonNullable<Awaited<ReturnType<typeof controlChangeReport>>>
+    export type ControlChangeReportMutationBody = ReportChange
+    export type ControlChangeReportMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Change Report
+ */
+export const useControlChangeReport = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlChangeReport>>, TError,{key: string;data: ReportChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlChangeReport>>,
+        TError,
+        {key: string;data: ReportChange},
+        TContext
+      > => {
+
+      const mutationOptions = getControlChangeReportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The report as it reads now for the period.
+ * @summary Control Report Preview
+ */
+export const getControlReportPreviewUrl = (key: string,
+    params?: ControlReportPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/marketing/control/motions/${key}/report/preview?${stringifiedParams}` : `/api/v2/marketing/control/motions/${key}/report/preview`
+}
+
+export const controlReportPreview = async (key: string,
+    params?: ControlReportPreviewParams, options?: RequestInit): Promise<MotionSummary> => {
+  
+  return apiFetch<MotionSummary>(getControlReportPreviewUrl(key,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getControlReportPreviewQueryKey = (key?: string,
+    params?: ControlReportPreviewParams,) => {
+    return [
+    `/api/v2/marketing/control/motions/${key}/report/preview`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getControlReportPreviewQueryOptions = <TData = Awaited<ReturnType<typeof controlReportPreview>>, TError = HTTPValidationError>(key: string,
+    params?: ControlReportPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getControlReportPreviewQueryKey(key,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof controlReportPreview>>> = ({ signal }) => controlReportPreview(key,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ControlReportPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof controlReportPreview>>>
+export type ControlReportPreviewQueryError = HTTPValidationError
+
+
+export function useControlReportPreview<TData = Awaited<ReturnType<typeof controlReportPreview>>, TError = HTTPValidationError>(
+ key: string,
+    params: undefined |  ControlReportPreviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReportPreview>>,
+          TError,
+          Awaited<ReturnType<typeof controlReportPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReportPreview<TData = Awaited<ReturnType<typeof controlReportPreview>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReportPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof controlReportPreview>>,
+          TError,
+          Awaited<ReturnType<typeof controlReportPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useControlReportPreview<TData = Awaited<ReturnType<typeof controlReportPreview>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReportPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Control Report Preview
+ */
+
+export function useControlReportPreview<TData = Awaited<ReturnType<typeof controlReportPreview>>, TError = HTTPValidationError>(
+ key: string,
+    params?: ControlReportPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof controlReportPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getControlReportPreviewQueryOptions(key,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

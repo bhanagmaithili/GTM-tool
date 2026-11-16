@@ -47,6 +47,7 @@ class ChannelRecord(Base):
     works_in: Mapped[str | None] = mapped_column(String(30))
     approver_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     approver_note: Mapped[str | None] = mapped_column(String(200))
+    points_to_motion: Mapped[str | None] = mapped_column(String(40))  # a channel that only points at another motion (the Events channel on Be there reads the Events motion)
     owner_role: Mapped[str | None] = mapped_column(String(24))  # a role instead of a person (see roles.py); a chosen person wins
     approver_role: Mapped[str | None] = mapped_column(String(24))
     tool: Mapped[str | None] = mapped_column(String(200))
@@ -126,3 +127,28 @@ class SourceRecord(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     import_key: Mapped[str | None] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReportRecord(Base):
+    """What one motion's report holds and who it is for (Ask 20). Nothing is sent from it: it is read on the page."""
+
+    __tablename__ = "mp_report"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    motion_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mp_motion.id", ondelete="CASCADE"), unique=True)
+    sections: Mapped[list] = mapped_column(JSONB, default=list)  # which parts it holds (vocabulary.REPORT_SECTIONS)
+    recipients: Mapped[list] = mapped_column(JSONB, default=list)  # user ids it is for
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class GuideRecord(Base):
+    """One block of the How it feeds tab as an admin last edited it (Ask 24). A block with no row reads from the shipped default (guide.json)."""
+
+    __tablename__ = "mp_guide"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    block: Mapped[str] = mapped_column(String(20), unique=True)
+    rows: Mapped[list] = mapped_column(JSONB, default=list)
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

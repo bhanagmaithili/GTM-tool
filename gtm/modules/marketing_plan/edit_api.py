@@ -73,9 +73,11 @@ async def control_change_channel(channel_id: uuid.UUID, body: ChannelChange, ses
 async def control_set_channel_state(channel_id: uuid.UUID, body: ChannelState, session: DbSession, actor: MarketingAdmin) -> ChannelStateResult:
     """Park, block, restart or move a channel. Parking or blocking needs a reason and reports the open action items under it."""
     motion, channel = await _channel(session, channel_id)
+    was_stopped = channel.state in edit.NEEDS_REASON
     open_items = await edit.set_channel_state(session, motion, channel, actor.user_id, body.state, body.reason)
+    resumed = await edit.resume_after_restart(session, motion, channel, actor.user_id, was_stopped)
     await session.commit()
-    return ChannelStateResult(channel=next(c for c in (await _page(session, motion.key)).channels if c.id == channel_id), open_items=open_items)
+    return ChannelStateResult(channel=next(c for c in (await _page(session, motion.key)).channels if c.id == channel_id), open_items=open_items, resumed=resumed)
 
 
 @router.post("/motions/{key}/items", response_model=PlanItemResult, status_code=201)

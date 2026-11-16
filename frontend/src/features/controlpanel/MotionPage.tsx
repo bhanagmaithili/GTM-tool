@@ -12,6 +12,7 @@ import { ChannelDialog, StateDialog } from "./ChannelDialogs";
 import { ExperimentsSection } from "./ExperimentsSection";
 import { ItemDialog } from "./ItemDialog";
 import { PostedDialog } from "./PostedDialog";
+import { ReportBody } from "./ReportBody";
 import { MotionDialog } from "./MotionDialog";
 import { HistoryButton, ReviewLog } from "./ReviewLog";
 import { TilesEditor } from "./TilesEditor";
@@ -22,7 +23,7 @@ import { usePersisted, type Period } from "./useUiState";
 
 const SOURCE_LABEL: Record<string, string> = { audit_finding: "an audit finding", sequence: "a sequence", checklist: "a checklist" };
 const SECTIONS = [
-  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "audits", title: "5. Audits" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" },
+  { id: "results", title: "1. Results" }, { id: "channels", title: "2. Channels" }, { id: "items", title: "3. Action items" }, { id: "conversion", title: "4. Conversion" }, { id: "audits", title: "5. Audits" }, { id: "experiments", title: "6. Experiments" }, { id: "log", title: "7. Review log" }, { id: "report", title: "8. Report" },
 ] as const;
 
 function Tiles({ tiles }: { tiles: PlanTileRow[] }) {
@@ -87,7 +88,7 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
   };
   const items = owner === "all" ? page.items : page.items.filter((i) => i.owner?.id === owner);
   const itemCols: Col<PlanItemRow>[] = [
-    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.campaign_name ? <span className="block text-xs font-normal text-fg-muted">Linked: {i.campaign_name}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
+    { head: "Action item", cell: (i) => <span className="font-medium">{i.title}{i.channel ? <span className="block text-xs font-normal text-fg-muted">{i.channel}</span> : null}{i.source !== "person" ? <span className="block text-xs font-normal text-fg-muted">From {SOURCE_LABEL[i.source ?? ""] ?? i.source}{i.source_ref ? `: ${i.source_ref}` : ""}</span> : null}{i.recurrence_label ? <span className="block text-xs font-normal text-fg-muted">{i.recurrence_label}</span> : null}{i.campaign_name ? <span className="block text-xs font-normal text-fg-muted">Linked: {i.campaign_name}</span> : null}{i.published_link ? <a className="block text-xs font-normal text-accent underline" href={i.published_link} target="_blank" rel="noreferrer">Posted: {i.published_link}</a> : null}</span> },
     { head: "Owner", cell: (i) => i.owner?.name ?? (i.owner_role_label ? `Unassigned (${i.owner_role_label})` : "—") },
     { head: "Due", cell: (i) => <DueDate value={i.due_at} late={i.overdue} /> },
     { head: "Status", cell: (i) => <ItemStatus item={i} /> },
@@ -138,6 +139,9 @@ export function MotionPage({ motionKey, period, periodText }: { motionKey: strin
       </Section>
       <Section id="log" title="7. Review log, what we changed and why" subtitle="Verdicts and plan changes, newest first. Entries by the System are data loads." open={isOpen("log")} onToggle={() => toggle("log")}>
         <ReviewLog motionKey={motionKey} />
+      </Section>
+      <Section id="report" title="8. Report, what this motion's report says" subtitle="Choose what it holds and who it is for. It is read here; nothing is sent." open={isOpen("report")} onToggle={() => toggle("report")}>
+        <ReportBody motionKey={motionKey} period={period} editing={editing} />
       </Section>
       {dialog === "motion" ? <MotionDialog header={page.header} onClose={close} /> : null}
       {dialog === "channel" ? <ChannelDialog motionKey={motionKey} states={page.states ?? []} worksIn={page.works_in ?? []} channel={(picked as PlanChannelRow | null) ?? undefined} onClose={close} /> : null}

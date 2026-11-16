@@ -14,13 +14,12 @@ from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
-from gtm.platform.identity import ADMIN_ROLES
 
 
 def is_marketing_admin(actor: Actor) -> bool:
-    if actor.role in ADMIN_ROLES:
-        return actor.role == "ceo"
-    return CAPABILITY in actor.capabilities
+    if actor.role == "ceo":
+        return True
+    return CAPABILITY in actor.capabilities  # every other role, admins included, only by a personal grant made by name
 
 
 async def marketing_admin(session: DbSession, actor: CurrentActor) -> Actor:

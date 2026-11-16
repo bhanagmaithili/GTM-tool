@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from gtm.modules.marketing_plan.schemas import PlanChannelRow, PlanItemRow
+from gtm.modules.tasks.recurrence import Recurrence
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -38,6 +39,7 @@ class ChannelBody(BaseModel):
     works_in: str | None = Field(None, description="One of the places the owner works in (see How it feeds).")
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    points_to_motion: str | None = Field(None, max_length=40, description="Make this a channel that points at another motion (for example events), read-only.")
     owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
     approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
@@ -56,6 +58,7 @@ class ChannelChange(BaseModel):
     works_in: str | None = None
     approver_user_id: uuid.UUID | None = None
     approver_note: str | None = Field(None, max_length=200)
+    points_to_motion: str | None = Field(None, max_length=40)
     owner_role: str | None = Field(None, max_length=24, description="A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent.")
     approver_role: str | None = Field(None, max_length=24)
     tool: str | None = Field(None, max_length=200)
@@ -70,6 +73,7 @@ class ChannelState(BaseModel):
 class ChannelStateResult(BaseModel):
     channel: PlanChannelRow
     open_items: int = Field(description="Open action items under the channel: when it is parked these are flagged for the admin to cancel or keep.")
+    resumed: int = Field(0, description="Recurring items made again because the channel restarted: one for each series left without an open item while it was stopped.")
 
 
 class ItemBody(BaseModel):
@@ -79,7 +83,7 @@ class ItemBody(BaseModel):
     approver_id: uuid.UUID | None = None
     due_at: UtcDatetime | None = None
     done_when: str | None = Field(None, max_length=2000)
-    recurrence: Literal["weekly", "monthly"] | None = None
+    recurrence: Recurrence | None = None
     item_type: ItemType = "task"
     source: ItemSource = "person"
     source_ref: str | None = Field(None, max_length=200, description="What made it: the audit finding, the sequence run or the checklist row.")
@@ -99,7 +103,7 @@ class ItemChange(BaseModel):
     approver_id: uuid.UUID | None = None
     due_at: UtcDatetime | None = None
     done_when: str | None = Field(None, max_length=2000)
-    recurrence: Literal["weekly", "monthly"] | None = None
+    recurrence: Recurrence | None = None
     status: ItemStatus | None = None
     campaign_ref: str | None = Field(None, max_length=80)
     owner_role: str | None = Field(None, max_length=24)

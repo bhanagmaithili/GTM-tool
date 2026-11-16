@@ -1,0 +1,133 @@
+{
+ "cycle": [
+  [
+   "Plan here",
+   "Rakesh and Raghav set goals, channels, owners and rhythm on each motion page."
+  ],
+  [
+   "Items go to owners",
+   "Each channel produces action items that land on the owner's own CRM page."
+  ],
+  [
+   "Owners execute",
+   "They post, publish, send and tick off from My day, Tasks, Review and send, Sequences and Events."
+  ],
+  [
+   "Execution reports back",
+   "Done, late, published links, leads and meetings flow into the motion page without anyone typing a report."
+  ],
+  [
+   "Friday review",
+   "Set the verdict, close experiments, change the plan. The change reaches owners as new or moved items."
+  ]
+ ],
+ "kinds": [
+  [
+   "Recurring content (LinkedIn posts, newsletter)",
+   "Sequences tab: a content sequence, each run puts steps in Review and send",
+   "Needs build",
+   "Runs on time or late, published links, reach and leads"
+  ],
+  [
+   "One-off content (pillar page, comparison page, case study)",
+   "Review and send, in the content owner's queue",
+   "Needs build",
+   "Published link, date, then reach and leads by piece"
+  ],
+  [
+   "Task (site fix, list upkeep, set-up work)",
+   "My day and Tasks of the owner",
+   "Exists: Marketing tasks can stand alone",
+   "Done on time or late, by owner"
+  ],
+  [
+   "Outreach play",
+   "Sequences, with the account owner as sender",
+   "Exists",
+   "Replies, meetings, pipeline"
+  ],
+  [
+   "Event work",
+   "Events checklist; each item becomes a task for its owner",
+   "Partly built: items do not become tasks yet",
+   "Checklist progress, meetings, leads, spend"
+  ],
+  [
+   "Lead capture",
+   "Marketing inbound, from website and LinkedIn forms",
+   "Exists, but no form is connected",
+   "Leads with source, time to first touch"
+  ],
+  [
+   "Paid and outside tools",
+   "Run in the tool; numbers pulled into the motion page",
+   "Needs build",
+   "Spend, leads, mentions, clicks"
+  ],
+  [
+   "Approvals and overdue",
+   "Raghav's My day",
+   "Needs build",
+   "Time to approve, items escalated"
+  ]
+ ],
+ "split": [
+  [
+   "Audits and checks",
+   "The audit itself: what to look at, the rules, the report",
+   "Run audit button, schedule, findings stored as action items"
+  ],
+  [
+   "Content",
+   "Research from the theme, brief, draft, claims and naming check",
+   "Theme request task, Sequences, Review and send, approvals, mark as posted"
+  ],
+  [
+   "Plan and tasks",
+   "Proposing next week's plan and next plays",
+   "Motions, channels, action items, owners, due dates, overdue and escalation"
+  ],
+  [
+   "Results",
+   "Reading tool numbers and writing the weekly review",
+   "Lead source, funnel and pipeline numbers; the Control panel pages"
+  ],
+  [
+   "Events",
+   "Checklist proposal, account fit scoring, briefs, post-event review",
+   "Event record, checklist, documents, approvals, passes, lead capture"
+  ]
+ ],
+ "owns": [
+  [
+   "Harika",
+   "All content: company and founder posts, articles, newsletter, case studies, page copy. Also customer advocacy.",
+   "Review and send, Tasks, Sequences"
+  ],
+  [
+   "Vinay",
+   "SEO and AEO (search and AI answers), site health",
+   "Tasks"
+  ],
+  [
+   "Vaisakh",
+   "Demand generation, paid, lead capture, inbound follow-up",
+   "Marketing inbound, Sequences, Tasks"
+  ],
+  [
+   "Avinash",
+   "ABM list and account plays",
+   "Tasks, Sequences"
+  ],
+  [
+   "Abhinav",
+   "Events",
+   "Events, Tasks"
+  ],
+  [
+   "Raghav",
+   "Head of marketing: approvals, overdue items, weekly verdicts",
+   "My day, Control panel"
+  ]
+ ]
+}

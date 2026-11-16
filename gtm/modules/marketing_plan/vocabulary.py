@@ -4,10 +4,10 @@ from __future__ import annotations
 VERDICTS = ("working", "too_early", "not_working")
 VERDICT_LABELS = {"working": "Working", "too_early": "Too early to call", "not_working": "Not working yet"}
 
-STATES = ("on_track", "at_risk", "stalled", "waiting_approval", "experiment", "planned", "not_started", "blocked", "parked", "built_off", "needs_build")
+STATES = ("on_track", "at_risk", "stalled", "waiting_approval", "experiment", "planned", "not_started", "blocked", "parked", "built_off", "needs_build", "see_events")
 STATE_LABELS = {
     "on_track": "On track", "at_risk": "At risk", "stalled": "Stalled", "waiting_approval": "Waiting approval", "experiment": "Experiment", "planned": "Planned",
-    "not_started": "Not started", "blocked": "Blocked", "parked": "Parked", "built_off": "Built but off", "needs_build": "Needs build",
+    "not_started": "Not started", "blocked": "Blocked", "parked": "Parked", "built_off": "Built but off", "needs_build": "Needs build", "see_events": "See Events tab",
 }
 # The filter groups (4.3): Parked or blocked = parked, blocked, needs build; Planned = planned, not started; everything else runs.
 PARKED_OR_BLOCKED = frozenset({"parked", "blocked", "needs_build"})
@@ -52,3 +52,6 @@ ROLES = {
     "account_owner": "Account owner", "product": "Product", "client_step": "Client step", "named_answerer": "Named answerer",
     "demo_team": "Demo team", "to_assign": "To assign", "host_to_name": "Host to name", "marketing_agent": "Marketing agent",
 }
+
+REPORT_SECTIONS = {"verdict": "Verdict and when it was last reviewed", "owners": "Done, due and overdue by owner", "waiting": "Items waiting for approval", "escalations": "Escalations (overdue more than 7 days)"}
+ESCALATE_AFTER_DAYS = 7

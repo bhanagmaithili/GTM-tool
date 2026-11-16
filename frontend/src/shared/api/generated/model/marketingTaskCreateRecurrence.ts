@@ -8,4 +8,4 @@
 /**
  * Repeats; null for a one-off.
  */
-export type MarketingTaskCreateRecurrence = 'weekly' | 'monthly' | null;
+export type MarketingTaskCreateRecurrence = 'weekly' | 'fortnightly' | 'twice_weekly' | 'three_weekly' | 'monthly' | null;

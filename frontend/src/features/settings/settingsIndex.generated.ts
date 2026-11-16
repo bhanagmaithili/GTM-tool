@@ -47,6 +47,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "team", kind: "row", title: "Name", card: "Add a team member", inside: true },
   { section: "team", kind: "row", title: "Work email", card: "Add a team member", inside: true, help: "Their Google sign-in address" },
   { section: "team", kind: "row", title: "Role", card: "Add a team member", inside: true },
+  { section: "permissions", kind: "card", title: "Control panel access", anchor: "control-panel-access", help: "Who can open the Control panel in Marketing and change the plan. The CEO has it by role. Anyone else gets it only from here, and loses it the moment you remove it: the panel then answers no access." },
   { section: "permissions", kind: "card", title: "What each role can do", anchor: "what-each-role-can-do", help: "Admins can do everything. Switch on what the other roles may do as well. Every change goes in the access log." },
   { section: "permissions", kind: "card", title: "How the team works", anchor: "how-the-team-works", help: "These hold for every role and aren't switches." },
   { section: "permissions", kind: "card", title: "For one person", anchor: "for-one-person", help: "Give someone a permission their role doesn't have, or take one away. Admins can already do everything, so what to give them is a review permission (My day then leads with their review work) or Work in Partnerships, so they open there." },

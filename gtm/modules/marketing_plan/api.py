@@ -7,6 +7,8 @@ from gtm.modules.marketing_plan import service, unassigned
 from gtm.modules.marketing_plan.access import MarketingAdmin
 from gtm.modules.marketing_plan.audits_api import router as audits_router
 from gtm.modules.marketing_plan.edit_api import router as edit_router
+from gtm.modules.marketing_plan.guide_api import router as guide_router
+from gtm.modules.marketing_plan.report_api import router as report_router
 from gtm.modules.marketing_plan.sources_api import router as sources_router
 from gtm.modules.marketing_plan.experiments_api import router as experiments_router
 from gtm.modules.marketing_plan.metrics_api import router as metrics_router
@@ -18,6 +20,8 @@ from gtm.platform.errors import NotFound
 router = APIRouter(prefix="/marketing/control", tags=["marketing control panel"])
 router.include_router(edit_router)
 router.include_router(sources_router)
+router.include_router(report_router)
+router.include_router(guide_router)
 router.include_router(experiments_router)
 router.include_router(metrics_router)
 router.include_router(audits_router)

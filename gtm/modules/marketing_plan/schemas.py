@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -47,9 +48,25 @@ class PlanItemRow(BaseModel):
     approver_role: str | None = None
     approver_role_label: str | None = None
     account_id: uuid.UUID | None = None
+    recurrence: str | None = None
+    recurrence_label: str | None = None
     unassigned: bool = Field(False, description="A role names the owner or approver but no person is chosen yet: it waits on the admin queue.")
     done_at: UtcDatetime | None = None
     channel_parked: bool = Field(False, description="Its channel is parked or blocked: the admin decides whether to cancel or keep the item.")
+
+
+class PlanPointerEvent(BaseModel):
+    name: str
+    starts: date | None
+
+
+class PlanPointer(BaseModel):
+    motion_key: str
+    motion_name: str
+    events: int = Field(description="Upcoming events the Events module holds (Partnerships events are not counted).")
+    next_event: PlanPointerEvent | None
+    checklist_done: int
+    checklist_total: int
 
 
 class PlanChannelRow(BaseModel):
@@ -59,6 +76,8 @@ class PlanChannelRow(BaseModel):
     name: str
     owner: PersonRef | None
     owner_note: str | None
+    points_to_motion: str | None = Field(None, description="Set on a channel that only points at another motion; it then reads that motion.")
+    pointer: PlanPointer | None = None
     owner_role: str | None = None
     owner_role_label: str | None = None
     approver_role: str | None = None

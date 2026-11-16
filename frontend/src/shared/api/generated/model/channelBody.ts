@@ -11,6 +11,7 @@ import type { ChannelBodyMeasuredBy } from './channelBodyMeasuredBy';
 import type { ChannelBodyOwnerNote } from './channelBodyOwnerNote';
 import type { ChannelBodyOwnerRole } from './channelBodyOwnerRole';
 import type { ChannelBodyOwnerUserId } from './channelBodyOwnerUserId';
+import type { ChannelBodyPointsToMotion } from './channelBodyPointsToMotion';
 import type { ChannelBodyRhythm } from './channelBodyRhythm';
 import type { ChannelBodyStateReason } from './channelBodyStateReason';
 import type { ChannelBodyTool } from './channelBodyTool';
@@ -30,6 +31,8 @@ export interface ChannelBody {
   /** A role instead of a person: account_owner, product, client_step, named_answerer, demo_team, to_assign, host_to_name or marketing_agent. */
   owner_role?: ChannelBodyOwnerRole;
   owner_user_id?: ChannelBodyOwnerUserId;
+  /** Make this a channel that points at another motion (for example events), read-only. */
+  points_to_motion?: ChannelBodyPointsToMotion;
   rhythm?: ChannelBodyRhythm;
   state?: string;
   state_reason?: ChannelBodyStateReason;

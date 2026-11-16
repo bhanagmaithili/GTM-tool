@@ -7,11 +7,12 @@ import { Choice, PersonChoice, ROLE_OPTIONS, problem, useRefreshPlan } from "./f
 
 type Common = { motionKey: string; states: PlanChoice[]; worksIn: PlanChoice[]; onClose: () => void };
 const STOPPED = ["parked", "blocked"];
+const POINTS = [{ value: "events", label: "Events" }, { value: "be-found", label: "A. Be found" }, { value: "be-there", label: "B. Be there" }, { value: "abm", label: "C. ABM hunt list" }, { value: "advocacy", label: "D. Advocacy and upsells" }];
 
 /** Add a channel to the motion, or edit every field of one (the state has its own Park or restart dialog, so a park always carries its reason). */
 export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: Common & { channel?: PlanChannelRow }) {
   const [f, setF] = useState({
-    name: channel?.name ?? "", owner: channel?.owner?.id ?? "", owner_note: channel?.owner_note ?? "", owner_role: channel?.owner_role ?? "", approver_role: channel?.approver_role ?? "", rhythm: channel?.rhythm ?? "", works_in: channel?.works_in ?? "",
+    name: channel?.name ?? "", owner: channel?.owner?.id ?? "", owner_note: channel?.owner_note ?? "", owner_role: channel?.owner_role ?? "", points: channel?.points_to_motion ?? "", approver_role: channel?.approver_role ?? "", rhythm: channel?.rhythm ?? "", works_in: channel?.works_in ?? "",
     approver: channel?.approver?.id ?? "", approver_note: channel?.approver_note ?? "", tool: channel?.tool ?? "", measured_by: channel?.measured_by ?? "",
     state: channel?.state ?? "planned", reason: channel?.state_reason ?? "",
   });
@@ -21,7 +22,7 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: 
   const change = useControlChangeChannel();
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const body = {
-    name: f.name, owner_user_id: f.owner || null, owner_note: f.owner_note || null, owner_role: f.owner ? null : f.owner_role || null, approver_role: f.approver ? null : f.approver_role || null, rhythm: f.rhythm || null, works_in: f.works_in || null, approver_user_id: f.approver || null,
+    name: f.name, owner_user_id: f.owner || null, owner_note: f.owner_note || null, points_to_motion: f.points || null, owner_role: f.owner ? null : f.owner_role || null, approver_role: f.approver ? null : f.approver_role || null, rhythm: f.rhythm || null, works_in: f.works_in || null, approver_user_id: f.approver || null,
     approver_note: f.approver_note || null, tool: f.tool || null, measured_by: f.measured_by || null,
   };
   const done = { onSuccess: () => { toast.success(channel ? "Channel saved" : "Channel added"); void refresh(); onClose(); }, onError: (e: unknown) => setError(problem(e, "It didn't save. Try again.")) };
@@ -38,6 +39,7 @@ export function ChannelDialog({ channel, motionKey, states, worksIn, onClose }: 
         <Field label="Owner"><PersonChoice label="Owner" value={f.owner} onChange={set("owner")} none="Not a user (note below)" /></Field>
         {f.owner ? null : <Field label="Owner role"><Choice label="Owner role" value={f.owner_role} none="No role" options={ROLE_OPTIONS} onChange={set("owner_role")} /></Field>}
         <Field label="Owner note" hint="For an owner who is not a user, such as Demo team or To assign."><Input value={f.owner_note} onChange={(e) => set("owner_note")(e.target.value)} /></Field>
+        <Field label="Points at another motion" hint="Optional and read-only: the channel then shows that motion's own numbers instead of holding any (for example Events on Be there)."><Choice label="Points at another motion" value={f.points} none="Holds its own numbers" options={POINTS} onChange={set("points")} /></Field>
         <Field label="Rhythm"><Input value={f.rhythm} onChange={(e) => set("rhythm")(e.target.value)} /></Field>
         <Field label="Owner works it in"><Choice label="Owner works it in" value={f.works_in} none="Not set" options={worksIn} onChange={set("works_in")} /></Field>
         <Field label="Approver"><PersonChoice label="Approver" value={f.approver} onChange={set("approver")} none="Not a user (note below)" /></Field>
@@ -68,7 +70,7 @@ export function StateDialog({ channel, states, onClose }: { channel: PlanChannel
   const save = () => {
     if (STOPPED.includes(state) && !reason.trim()) { setError("Say why: a parked or blocked channel needs a reason."); return; }
     set.mutate({ channelId: channel.id, data: { state, reason: reason || null } }, {
-      onSuccess: (r) => { void refresh(); if (r.open_items > 0) setFlagged(r.open_items); else { toast.success("Channel updated"); onClose(); } },
+      onSuccess: (r) => { void refresh(); if (r.open_items > 0) setFlagged(r.open_items); else { toast.success(r.resumed ? `Channel restarted: ${r.resumed} recurring ${r.resumed === 1 ? "item" : "items"} made again` : "Channel updated"); onClose(); } },
       onError: (e) => setError(problem(e, "It didn't save. Try again.")),
     });
   };

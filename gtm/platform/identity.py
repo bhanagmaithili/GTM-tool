@@ -176,5 +176,8 @@ async def capabilities_for(session: AsyncSession, role: str, user_id: uuid.UUID 
     """What someone may do (see ``resolve_person``)."""
     if role in ADMIN_ROLES:
         # The marketing plan is for the CEO and whoever is named (owner, 2026-11-16), so every role but the CEO lacks it until granted by name.
-        return frozenset(CAPABILITIES if role == "ceo" else (c for c in CAPABILITIES if c != "marketing_admin"))
+        if role == "ceo":
+            return frozenset(CAPABILITIES)
+        named = user_id is not None and (await personal(session, user_id)).get("marketing_admin") is True  # an admin has it only if granted by name
+        return frozenset(c for c in CAPABILITIES if c != "marketing_admin" or named)
     return resolve_person(role, await role_permissions(session), await personal(session, user_id) if user_id is not None else {})

@@ -73,10 +73,16 @@ def _check_channel(state: str | None, reason: str | None, works_in: str | None) 
         raise Unprocessable("That isn't a place an owner works in.")
 
 
+async def _points_ok(session: AsyncSession, motion: MotionRecord, target: str | None) -> None:
+    if target and (target == motion.key or await session.scalar(select(MotionRecord.id).where(MotionRecord.key == target)) is None):
+        raise Unprocessable("A channel can only point at another motion in the plan.")
+
+
 async def add_channel(session: AsyncSession, motion: MotionRecord, actor_id: uuid.UUID, fields: dict[str, Any]) -> ChannelRecord:
     fields = {k: _clean(v) for k, v in fields.items()}
     _check_channel(fields["state"], fields.get("state_reason"), fields.get("works_in"))
     roles.check(fields.get("owner_role")), roles.check(fields.get("approver_role"))
+    await _points_ok(session, motion, fields.get("points_to_motion"))
     await require_users(session, fields.get("owner_user_id"), fields.get("approver_user_id"))
     if await session.scalar(select(ChannelRecord.id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == fields["name"])) is not None:
         raise Unprocessable("This motion already has a channel with that name.")
@@ -95,6 +101,7 @@ async def change_channel(session: AsyncSession, motion: MotionRecord, channel: C
         raise Unprocessable("A channel needs a name.")
     _check_channel(None, None, sent.get("works_in"))
     roles.check(sent.get("owner_role")), roles.check(sent.get("approver_role"))
+    await _points_ok(session, motion, sent.get("points_to_motion"))
     await require_users(session, sent.get("owner_user_id"), sent.get("approver_user_id"))
     if sent.get("name") and sent["name"] != channel.name and await session.scalar(select(ChannelRecord.id).where(ChannelRecord.motion_id == motion.id, ChannelRecord.name == sent["name"])) is not None:
         raise Unprocessable("This motion already has a channel with that name.")
@@ -125,3 +132,14 @@ async def set_channel_state(session: AsyncSession, motion: MotionRecord, channel
         verb = {"park": "Parked" if state == "parked" else "Blocked", "restart": "Restarted", "edit": "Moved"}[action]
         trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"{verb} the channel {channel.name}" + (f": {reason}." if reason and state in NEEDS_REASON else f" ({STATE_LABELS[state]})."))
     return await items_mod.open_under(session, motion.program_value or motion.key, channel.name) if state in NEEDS_REASON else 0
+
+
+async def resume_after_restart(session: AsyncSession, motion: MotionRecord, channel: ChannelRecord, actor_id: uuid.UUID, was_stopped: bool) -> int:
+    """After a restart the channel's recurring series start again; the Review log says how many items that made."""
+    if not was_stopped or channel.state in NEEDS_REASON:
+        return 0
+    await session.flush()  # the channel's new state must be in the database before the park gate reads it
+    made = await items_mod.resume_recurring(session, motion.program_value or motion.key, channel.name)
+    if made:
+        trail.log(session, by=actor_id, motion_id=motion.id, kind="plan_change", text=f"Channel {channel.name} restarted: {made} recurring {'item' if made == 1 else 'items'} made again.")
+    return made

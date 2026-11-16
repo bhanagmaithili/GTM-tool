@@ -1,0 +1,31 @@
+{
+  "id": "marketing-control-panel-access",
+  "title": "Give someone Control panel access",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "CP1"
+  ],
+  "release": "v5.75-ctrlaccess",
+  "version": "v5.75-ctrlaccess",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/settings"
+  ],
+  "summary": "Grant or remove Control panel access in Settings, Permissions.",
+  "learned": [
+    "Who can open the Control panel and how to change it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-control",
+      "text": "Open Settings, then Permissions, and find Control panel access. It lists who can open the Control panel: the CEO by role and anyone else by a personal grant. Pick a person and Give access, or Remove to close it for them at once. The change goes in the access log.",
+      "action": "next"
+    }
+  ]
+}
