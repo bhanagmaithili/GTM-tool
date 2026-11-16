@@ -24,6 +24,9 @@ import type { PlanChannelRowResultSource } from './planChannelRowResultSource';
 import type { PlanChannelRowRhythm } from './planChannelRowRhythm';
 import type { PlanChannelRowStandard } from './planChannelRowStandard';
 import type { PlanChannelRowStateReason } from './planChannelRowStateReason';
+import type { PlanChannelRowTargetCount } from './planChannelRowTargetCount';
+import type { PlanChannelRowTargetLabel } from './planChannelRowTargetLabel';
+import type { PlanChannelRowTargetPer } from './planChannelRowTargetPer';
 import type { PlanChannelRowTool } from './planChannelRowTool';
 import type { PlanChannelRowWorksIn } from './planChannelRowWorksIn';
 import type { PlanChannelRowWorksInLabel } from './planChannelRowWorksInLabel';
@@ -67,6 +70,12 @@ export interface PlanChannelRow {
   state: string;
   state_label: string;
   state_reason: PlanChannelRowStateReason;
+  /** Target output: how many pieces per period; empty while not set. */
+  target_count?: PlanChannelRowTargetCount;
+  /** The target in words: 1 per fortnight, Once. */
+  target_label?: PlanChannelRowTargetLabel;
+  /** week, fortnight, month or once. */
+  target_per?: PlanChannelRowTargetPer;
   tool: PlanChannelRowTool;
   works_in: PlanChannelRowWorksIn;
   works_in_label: PlanChannelRowWorksInLabel;

@@ -96,6 +96,7 @@ import type {
   RunAllResult,
   SourceBody,
   SourceChange,
+  TargetBody,
   VerdictBody
 } from '.././model';
 
@@ -1118,6 +1119,79 @@ export const useControlSetChannelState = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getControlSetChannelStateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Set or clear the channel's Target output (for example 1 per fortnight). The owner of the channel, Raghav and admins may; the sequences on it follow it.
+ * @summary Control Set Channel Target
+ */
+export const getControlSetChannelTargetUrl = (channelId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/control/channels/${channelId}/target`
+}
+
+export const controlSetChannelTarget = async (channelId: string,
+    targetBody: TargetBody, options?: RequestInit): Promise<PlanChannelRow> => {
+  
+  return apiFetch<PlanChannelRow>(getControlSetChannelTargetUrl(channelId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      targetBody,)
+  }
+);}
+
+
+
+
+export const getControlSetChannelTargetMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelTarget>>, TError,{channelId: string;data: TargetBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelTarget>>, TError,{channelId: string;data: TargetBody}, TContext> => {
+
+const mutationKey = ['controlSetChannelTarget'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof controlSetChannelTarget>>, {channelId: string;data: TargetBody}> = (props) => {
+          const {channelId,data} = props ?? {};
+
+          return  controlSetChannelTarget(channelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ControlSetChannelTargetMutationResult = NonNullable<Awaited<ReturnType<typeof controlSetChannelTarget>>>
+    export type ControlSetChannelTargetMutationBody = TargetBody
+    export type ControlSetChannelTargetMutationError = HTTPValidationError
+
+    /**
+ * @summary Control Set Channel Target
+ */
+export const useControlSetChannelTarget = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof controlSetChannelTarget>>, TError,{channelId: string;data: TargetBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof controlSetChannelTarget>>,
+        TError,
+        {channelId: string;data: TargetBody},
+        TContext
+      > => {
+
+      const mutationOptions = getControlSetChannelTargetMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

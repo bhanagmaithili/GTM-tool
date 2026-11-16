@@ -14,6 +14,7 @@ from gtm.modules.content.service import require_marketing  # noqa: F401  (every 
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
 from gtm.modules.content_sequences.models import ContentStepRecord as Step
+from gtm.modules.marketing_plan import target
 from gtm.modules.content_sequences.schemas import ContentRunItem, ContentSequenceDetail, ContentSequenceItem, ContentStep as StepOut
 from gtm.modules.tasks.repo import tasks
 from gtm.platform import workspace
@@ -155,14 +156,20 @@ async def items(session: AsyncSession, actor: Actor, seqs: list[Sequence], today
     ids = [s.id for s in seqs]
     counts = dict((await session.execute(select(Step.sequence_id, func.count()).where(Step.sequence_id.in_(ids)).group_by(Step.sequence_id))).all()) if ids else {}
     last = dict((await session.execute(select(Run.sequence_id, func.max(Run.period_start)).where(Run.sequence_id.in_(ids)).group_by(Run.sequence_id))).all()) if ids else {}
+    chans: dict = {}
     out = []
     for s in seqs:
         edit, submit, approve = _can(actor, s)
+        if (s.program, s.channel) not in chans:
+            chans[(s.program, s.channel)] = await target.of_channel(session, s.program, s.channel)
+        ch = chans[(s.program, s.channel)]
         out.append(ContentSequenceItem(
             id=s.id, name=s.name, channel=s.channel, program=s.program, piece_kind=s.piece_kind, theme_request=s.theme_request, persona=s.persona, motion=s.motion, rhythm=s.rhythm, interval_days=s.interval_days, start_date=s.start_date, status=s.status,
             owner=_ref(who.get(s.owner_id)), approver=_ref(who.get(s.approver_id)), approver_role=s.approver_role, second_approver=_ref(who.get(s.second_approver_id)), second_approver_role=s.second_approver_role,
             approval_stage=s.approval_stage, approved_at=s.approved_at, steps=counts.get(s.id, 0), next_due=next_due(s, today), last_run=last.get(s.id),
-            can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve))  # fmt: skip
+            can_edit=edit, can_submit=submit and counts.get(s.id, 0) > 0, can_approve=approve,
+            channel_id=ch.id if ch else None, channel_target=target.label(ch.target_count, ch.target_per) if ch else None, channel_target_count=ch.target_count if ch else None,
+            channel_target_per=ch.target_per if ch else None, target_can_edit=bool(ch) and target.may_set(actor, ch)))  # fmt: skip
     return out
 
 

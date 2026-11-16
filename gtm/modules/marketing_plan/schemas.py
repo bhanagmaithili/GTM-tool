@@ -127,6 +127,9 @@ class PlanChannelRow(BaseModel):
     approver_role: str | None = None
     approver_role_label: str | None = None
     rhythm: str | None
+    target_count: int | None = Field(None, description="Target output: how many pieces per period; empty while not set.")
+    target_per: str | None = Field(None, description="week, fortnight, month or once.")
+    target_label: str | None = Field(None, description="The target in words: 1 per fortnight, Once.")
     works_in: str | None
     works_in_label: str | None
     works_in_status: str | None = Field(description="exists, partly or needs_build: whether the place the owner works in exists in the CRM.")

@@ -8,6 +8,10 @@ import type { ContentSequenceDetailApprovedAt } from './contentSequenceDetailApp
 import type { ContentSequenceDetailApprover } from './contentSequenceDetailApprover';
 import type { ContentSequenceDetailApproverRole } from './contentSequenceDetailApproverRole';
 import type { ContentSequenceDetailChannel } from './contentSequenceDetailChannel';
+import type { ContentSequenceDetailChannelId } from './contentSequenceDetailChannelId';
+import type { ContentSequenceDetailChannelTarget } from './contentSequenceDetailChannelTarget';
+import type { ContentSequenceDetailChannelTargetCount } from './contentSequenceDetailChannelTargetCount';
+import type { ContentSequenceDetailChannelTargetPer } from './contentSequenceDetailChannelTargetPer';
 import type { ContentSequenceDetailIntervalDays } from './contentSequenceDetailIntervalDays';
 import type { ContentSequenceDetailLastRun } from './contentSequenceDetailLastRun';
 import type { ContentSequenceDetailMotion } from './contentSequenceDetailMotion';
@@ -32,6 +36,12 @@ export interface ContentSequenceDetail {
   can_edit: boolean;
   can_submit: boolean;
   channel: ContentSequenceDetailChannel;
+  /** The Control panel channel this sequence works for, when its program and channel name match one. */
+  channel_id?: ContentSequenceDetailChannelId;
+  /** That channel's Target output in words (1 per fortnight, Once); empty while not set. */
+  channel_target?: ContentSequenceDetailChannelTarget;
+  channel_target_count?: ContentSequenceDetailChannelTargetCount;
+  channel_target_per?: ContentSequenceDetailChannelTargetPer;
   id: string;
   interval_days: ContentSequenceDetailIntervalDays;
   last_run?: ContentSequenceDetailLastRun;
@@ -51,5 +61,7 @@ export interface ContentSequenceDetail {
   status: ContentSequenceDetailStatus;
   step_list: ContentStep[];
   steps: number;
+  /** Whether you may set the channel's target: its owner, Raghav and admins. */
+  target_can_edit?: boolean;
   theme_request?: ContentSequenceDetailThemeRequest;
 }
