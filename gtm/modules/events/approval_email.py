@@ -34,6 +34,11 @@ LATEST_SHOWN = 600
 _SAYS = {"ask": "{who} asked for approval of this request.", "note": "{who} added a note.", "comment": "{who} commented.", "document": "{who} linked a document.", "change": "{who} changed the request."}
 
 
+def reference(approval_id: uuid.UUID) -> str:
+    """The exact reference an emailed reply is matched by: ``[Approval #`` and the first eight characters of the request's id ``]``. It is in the subject and the footer."""
+    return f"[Approval #{str(approval_id)[:8]}]"
+
+
 def _usable(email: str | None) -> bool:
     cleaned = (email or "").strip()
     return "@" in cleaned and "." in cleaned.rsplit("@", 1)[-1] and " " not in cleaned
@@ -97,7 +102,7 @@ async def notify(session: AsyncSession, row: EventApprovalRecord, trigger: str, 
     tokens = {
         "headline": "Approval needed:" if trigger == "ask" else "Update on", "what_happened": _SAYS[trigger].format(who=actor.name), "event": event.name, "date": _day(event.date_start), "for_amount": f", {amount}" if amount else "",
         "amount": amount, "purpose": row.description or "", "vendor": row.vendor or event.organiser or "", "latest": (latest or "")[:LATEST_SHOWN], "still_needed": ", ".join(names.get(u, "Someone") for u in needed),
-        "asked_by": names.get(row.requested_by_id, "") if row.requested_by_id else "", "url": notification_events.crm_url(f"/approvals/{row.id}"),
+        "asked_by": names.get(row.requested_by_id, "") if row.requested_by_id else "", "ref": reference(row.id), "url": notification_events.crm_url(f"/approvals/{row.id}"),
     }  # fmt: skip
     key = f"approval:{row.id}:{uuid.uuid4()}"
     queued = await notification_service.emit(session, EVENT_APPROVAL, {"tokens": tokens, "approvers": [u.email for u in to], "copied": [u.email for u in cc], "button_label": BUTTON, "dedupe": key}, now)

@@ -134,9 +134,20 @@ export default function ApprovalRequestPage() {
             <ol className="space-y-2">
               {approval.history?.map((item) => (
                 <li key={`${item.kind}-${item.id}`} className="whitespace-pre-line">
-                  <span className="font-medium">{item.by?.name ?? "Someone"}</span> <span className="text-xs text-fg-subtle">{formatDateTime(item.at)}</span>
-                  <br />
-                  <span className={item.kind === "email" || item.kind === "change" ? "text-fg-muted" : undefined}>{historyWords(item)}</span>
+                  {item.kind === "email_reply" ? (
+                    <>
+                      <span className="font-medium">Note by email from {item.by?.name ?? "someone"}</span> <span className="text-xs text-fg-subtle">{formatDateTime(item.at)}</span>
+                      <br />
+                      <span>{item.text}</span>
+                      {item.hint ? <span className="mt-0.5 block text-xs text-fg-muted">{item.hint}</span> : null}
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-medium">{item.by?.name ?? "Someone"}</span> <span className="text-xs text-fg-subtle">{formatDateTime(item.at)}</span>
+                      <br />
+                      <span className={item.kind === "email" || item.kind === "change" ? "text-fg-muted" : undefined}>{historyWords(item)}</span>
+                    </>
+                  )}
                 </li>
               ))}
             </ol>

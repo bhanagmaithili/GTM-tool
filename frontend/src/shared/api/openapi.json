@@ -19631,6 +19631,107 @@
         "title": "EmailProof",
         "type": "object"
       },
+      "EmailReplyTest": {
+        "description": "A pasted sample reply for the admin's check. ``text`` may include the quoted approval email (its [Approval #...] reference); ``subject`` may carry it instead.",
+        "properties": {
+          "from_email": {
+            "maxLength": 320,
+            "title": "From Email",
+            "type": "string"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 20000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "from_email"
+        ],
+        "title": "EmailReplyTest",
+        "type": "object"
+      },
+      "EmailReplyTestResult": {
+        "description": "What would be captured, and why or why not. Nothing was read from a mailbox and nothing was written.",
+        "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "cleaned_text": {
+            "default": "",
+            "title": "Cleaned Text",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Name"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "history_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Line"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "switch_on": {
+            "title": "Switch On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outcome",
+          "detail",
+          "switch_on"
+        ],
+        "title": "EmailReplyTestResult",
+        "type": "object"
+      },
       "EmailTestResult": {
         "properties": {
           "detail": {
@@ -22088,6 +22189,11 @@
             "title": "Approval Email Enabled",
             "type": "boolean"
           },
+          "approval_email_reply_capture_enabled": {
+            "default": false,
+            "title": "Approval Email Reply Capture Enabled",
+            "type": "boolean"
+          },
           "approval_mode": {
             "additionalProperties": {
               "enum": [
@@ -22153,6 +22259,17 @@
               }
             ],
             "title": "Approval Email Enabled"
+          },
+          "approval_email_reply_capture_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Email Reply Capture Enabled"
           },
           "approval_mode": {
             "anyOf": [
@@ -28711,6 +28828,17 @@
             ],
             "title": "Decision"
           },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -28724,7 +28852,8 @@
               "document",
               "change",
               "decision",
-              "email"
+              "email",
+              "email_reply"
             ],
             "title": "Kind",
             "type": "string"
@@ -86164,6 +86293,48 @@
           }
         },
         "summary": "List All Event Approvals",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/approvals/email-reply-test": {
+      "post": {
+        "description": "An admin's check of reply capture on a PASTED sample: runs the same matching and cleaning as the real thing and says what would be captured and why or why not.\nIt reads no mailbox, writes nothing (no history line, no setting) and works with the switches off. Not on Finance's allow-list.",
+        "operationId": "try_an_email_reply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailReplyTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailReplyTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try An Email Reply",
         "tags": [
           "events"
         ]

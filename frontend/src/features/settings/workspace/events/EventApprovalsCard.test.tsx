@@ -17,7 +17,7 @@ vi.mock("@/shared/api/generated/events/events", () => ({
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Raghav" }, { id: "u2", name: "Rakesh" }] }) }));
 
-const config = (fields: object = {}) => ({ approval_chain: {}, approval_mode: {}, tasks_enabled: false, approval_email_enabled: false, approval_email_cc: [], ...fields });
+const config = (fields: object = {}) => ({ approval_chain: {}, approval_mode: {}, tasks_enabled: false, approval_email_enabled: false, approval_email_cc: [], approval_email_reply_capture_enabled: false, ...fields });
 
 beforeEach(() => {
   api.config = config();
@@ -47,6 +47,28 @@ describe("Settings: Event approvals", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Off" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, turn emails on" }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_enabled: true }));
+  });
+
+  it("shows the reply capture switch OFF by default and asks before turning it on", async () => {
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByRole("switch", { name: "Replies as notes off" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/replies to approval emails are not read/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes off" }));
+    expect(api.save).not.toHaveBeenCalled();
+    expect(await screen.findByText(/start reading replies to approval emails/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes off" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, add replies as notes" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_reply_capture_enabled: true }));
+  });
+
+  it("turns reply capture off without asking and says it does nothing while emails are off", async () => {
+    api.config = config({ approval_email_reply_capture_enabled: true });
+    render(<TooltipProvider><EventApprovalsCard /></TooltipProvider>);
+    expect(screen.getByText(/It does nothing while approval emails are off/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Replies as notes on" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ approval_email_reply_capture_enabled: false }));
   });
 
   it("turns emails off without asking", async () => {

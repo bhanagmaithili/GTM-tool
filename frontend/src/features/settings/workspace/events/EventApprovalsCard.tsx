@@ -33,6 +33,7 @@ export function EventApprovalsCard() {
   const { data: team } = useListTeamMembers();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingReplies, setConfirmingReplies] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (query.data) setDraft((current) => current ?? draftOf(query.data));
@@ -70,6 +71,7 @@ export function EventApprovalsCard() {
     if (!steps(kind).some((existing) => stepKey(existing) === value)) setSteps(kind, [...steps(kind), step]);
   };
   const emailOn = config.approval_email_enabled ?? false;
+  const repliesOn = config.approval_email_reply_capture_enabled ?? false;
   return (
     <>
       <SettingsCard
@@ -80,6 +82,9 @@ export function EventApprovalsCard() {
       >
         <SettingRow label="Email approvers about a request" description={emailOn ? "On: approvers get an email with a link to the request. Approving is always done in the CRM." : "Nothing is emailed while this is off."}>
           <Switch checked={emailOn} disabled={busy} label={emailOn ? "On" : "Off"} onChange={(next) => (next ? setConfirming(true) : void persist({ approval_email_enabled: false }, () => undefined))} />
+        </SettingRow>
+        <SettingRow label="Add email replies to the request as notes" description={repliesOn ? `On: a reply to an approval email from an approver, the person who asked or someone copied is added to the request as a note.${emailOn ? "" : " It does nothing while approval emails are off."} A reply never approves or rejects anything.` : "Off: replies to approval emails are not read. When on, only works while approval emails are on too. A reply never approves or rejects anything."}>
+          <Switch checked={repliesOn} disabled={busy} label={repliesOn ? "Replies as notes on" : "Replies as notes off"} onChange={(next) => (next ? setConfirmingReplies(true) : void persist({ approval_email_reply_capture_enabled: false }, () => undefined))} />
         </SettingRow>
         <SettingRow label="Copied on approval emails" description="Teammates who get a copy of every approval email. Only used when emails are on." stacked>
           <MultiSelect label="People" options={(team ?? []).map((person) => ({ value: person.id, label: person.name }))} value={draft.cc} onChange={(cc) => setDraft({ ...draft, cc })} />
@@ -125,6 +130,20 @@ export function EventApprovalsCard() {
           <>
             <Button variant="ghost" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void persist({ approval_email_enabled: true }, () => setConfirming(false))}>Yes, turn emails on</Button>
+          </>
+        }
+      >
+        {null}
+      </Dialog>
+      <Dialog
+        open={confirmingReplies}
+        onOpenChange={setConfirmingReplies}
+        title="Add email replies to requests?"
+        description="The CRM will start reading replies to approval emails in the mailbox they are sent from, and add each one to its request as a note: continue? A reply never approves or rejects anything; that is only done on the request page."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmingReplies(false)}>Cancel</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void persist({ approval_email_reply_capture_enabled: true }, () => setConfirmingReplies(false))}>Yes, add replies as notes</Button>
           </>
         }
       >

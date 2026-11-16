@@ -765,6 +765,17 @@
             "name": "Cy"
           },
           "at": "2026-11-11T09:30:00Z"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000804",
+          "kind": "email_reply",
+          "text": "Approved, go ahead",
+          "hint": "This reply is not a decision. Approve or reject in the CRM.",
+          "by": {
+            "id": "12000000-0000-4000-8000-000000000602",
+            "name": "Sam"
+          },
+          "at": "2026-11-11T10:15:00Z"
         }
       ],
       "can_note": true,

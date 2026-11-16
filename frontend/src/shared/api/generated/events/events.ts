@@ -39,6 +39,8 @@ import type {
   ChecklistItemView,
   DocumentLink,
   DocumentView,
+  EmailReplyTest,
+  EmailReplyTestResult,
   EmailTestResult,
   EventChange,
   EventConfig,
@@ -453,6 +455,79 @@ export function useListAllEventApprovals<TData = Awaited<ReturnType<typeof listA
 
 
 /**
+ * An admin's check of reply capture on a PASTED sample: runs the same matching and cleaning as the real thing and says what would be captured and why or why not.
+It reads no mailbox, writes nothing (no history line, no setting) and works with the switches off. Not on Finance's allow-list.
+ * @summary Try An Email Reply
+ */
+export const getTryAnEmailReplyUrl = () => {
+
+
+  
+
+  return `/api/v2/events/approvals/email-reply-test`
+}
+
+export const tryAnEmailReply = async (emailReplyTest: EmailReplyTest, options?: RequestInit): Promise<EmailReplyTestResult> => {
+  
+  return apiFetch<EmailReplyTestResult>(getTryAnEmailReplyUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      emailReplyTest,)
+  }
+);}
+
+
+
+
+export const getTryAnEmailReplyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tryAnEmailReply>>, TError,{data: EmailReplyTest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tryAnEmailReply>>, TError,{data: EmailReplyTest}, TContext> => {
+
+const mutationKey = ['tryAnEmailReply'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tryAnEmailReply>>, {data: EmailReplyTest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  tryAnEmailReply(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TryAnEmailReplyMutationResult = NonNullable<Awaited<ReturnType<typeof tryAnEmailReply>>>
+    export type TryAnEmailReplyMutationBody = EmailReplyTest
+    export type TryAnEmailReplyMutationError = HTTPValidationError
+
+    /**
+ * @summary Try An Email Reply
+ */
+export const useTryAnEmailReply = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tryAnEmailReply>>, TError,{data: EmailReplyTest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tryAnEmailReply>>,
+        TError,
+        {data: EmailReplyTest},
+        TContext
+      > => {
+
+      const mutationOptions = getTryAnEmailReplyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * An admin's check of the approval email: ONE sample email, to the admin's own address only. It works with the switch off, so it can be tried before anything is switched on.
  * @summary Send Approval Email Test
  */
