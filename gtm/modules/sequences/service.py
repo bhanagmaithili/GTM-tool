@@ -166,7 +166,7 @@ async def summaries(session: AsyncSession, actor: Actor, sequences: list[Sequenc
             id=s.id, name=s.name, description=s.description, status=s.status, status_label=SEQUENCE_STATUSES.get(s.status, s.status), shared=s.shared,
             owner=PersonRef(id=s.owner_id, name=owners.get(s.owner_id, "Former teammate")), mine=s.owner_id == actor.user_id,
             kinds=version_kinds, step_count=len(version_kinds), version=versions.get(s.current_version_id) if s.current_version_id else None,
-            has_draft=s.draft_version_id is not None, reviewed=s.reviewed, closed_to_new=closed_to_new(s, steps_by_version.get(s.current_version_id, [])), people=PeopleCounts(**{k: v for k, v in t.items() if k in PeopleCounts.model_fields}),
+            has_draft=s.draft_version_id is not None, reviewed=s.reviewed, audience="inbound" if (s.settings or {}).get("audience") == "inbound" else "outbound", closed_to_new=closed_to_new(s, steps_by_version.get(s.current_version_id, [])), people=PeopleCounts(**{k: v for k, v in t.items() if k in PeopleCounts.model_fields}),
             replied=t.get("replied", 0), meetings=t.get("meeting_booked", 0), updated_at=s.updated_at,
         ))  # fmt: skip
     return out

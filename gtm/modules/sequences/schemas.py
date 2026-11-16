@@ -60,6 +60,7 @@ class SequenceSettings(BaseModel):
     stop_on_meeting: bool = True
     stop_on_deal: bool = True
     general_prompt: str | None = Field(None, max_length=4000, description="Anything this campaign's drafts should do beyond Settings → Prompts.")
+    audience: Literal["inbound", "outbound"] = Field("outbound", description="Inbound: for people who came to us (a form, an ad, an event); only these can be picked for a marketing lead type. Outbound: for people we reach out to.")
 
 
 class PeopleCounts(BaseModel):
@@ -79,6 +80,7 @@ class SequenceSummary(BaseModel):
     status_label: str
     shared: bool
     reviewed: bool = Field(default=False, description="Nothing goes without a rep's click.")
+    audience: Literal["inbound", "outbound"] = Field(default="outbound", description="Inbound sequences are the ones a marketing lead type can use.")
     closed_to_new: bool = Field(default=False, description="It sends on its own, so the people in it finish and nobody new joins.")
     owner: PersonRef | None
     mine: bool

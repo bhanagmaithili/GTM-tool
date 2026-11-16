@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SequenceSummaryAudience } from './sequenceSummaryAudience';
 import type { SequenceSummaryDescription } from './sequenceSummaryDescription';
 import type { SequenceSummaryOwner } from './sequenceSummaryOwner';
 import type { PeopleCounts } from './peopleCounts';
 import type { SequenceSummaryVersion } from './sequenceSummaryVersion';
 
 export interface SequenceSummary {
+  /** Inbound sequences are the ones a marketing lead type can use. */
+  audience?: SequenceSummaryAudience;
   /** It sends on its own, so the people in it finish and nobody new joins. */
   closed_to_new?: boolean;
   description: SequenceSummaryDescription;

@@ -42,7 +42,7 @@ export function LeadSequenceRulesCard() {
   }, [loaded]);
 
   if (!loaded) return null;
-  const options = (sequences.data ?? []).filter((one) => one.reviewed && one.status === "active" && !one.closed_to_new);
+  const options = (sequences.data ?? []).filter((one) => one.reviewed && one.audience === "inbound" && one.status === "active" && !one.closed_to_new);
   const kept = loaded.filter((rule) => !isPerType(rule));
   const find = (id: string) => (sequences.data ?? []).find((one) => one.id === id);
 
@@ -69,7 +69,7 @@ export function LeadSequenceRulesCard() {
     <SettingsCard
       title="Marketing sequences by lead type"
       icon={<Workflow aria-hidden className="size-4 text-fg-muted" />}
-      description="When a marketing lead is given an SDR, its person joins the sequence you pick for its type. Only Review and send sequences can be picked: every step lands in the SDR's Review as a draft, and nothing sends by itself. Only published ones are listed, and nothing starts until the sequence switch above is on."
+      description="When a marketing lead is given an SDR, its person joins the sequence you pick for its type. Only Review and send sequences can be picked: every step lands in the SDR's Review as a draft, and nothing sends by itself. Only published inbound ones are listed (a sequence's Who it is for), and nothing starts until the sequence switch above is on."
     >
       {TYPES.map(({ type, label, hint }) => {
         const pick = picks[type];
