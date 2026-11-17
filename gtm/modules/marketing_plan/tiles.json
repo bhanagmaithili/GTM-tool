@@ -175,7 +175,7 @@
    "motion": "events",
    "label": "London checklist done",
    "kind": "crm_record",
-   "ref": "event_checklist",
+   "ref": "event_checklist:@London",
    "target": null,
    "window_days": null,
    "context": "Events checklist, done of total"
@@ -184,7 +184,7 @@
    "motion": "events",
    "label": "Accounts on the event list",
    "kind": "crm_record",
-   "ref": "event_accounts",
+   "ref": "event_accounts:@London",
    "target": null,
    "window_days": null,
    "context": "CRM event accounts"
@@ -193,7 +193,7 @@
    "motion": "events",
    "label": "Meetings booked",
    "kind": "crm_record",
-   "ref": "event_meetings",
+   "ref": "event_meetings:@London",
    "target": 25,
    "window_days": null,
    "context": "CRM event meetings"
@@ -202,7 +202,7 @@
    "motion": "events",
    "label": "Spend against budget, USD",
    "kind": "crm_record",
-   "ref": "event_spend",
+   "ref": "event_spend:@London",
    "target": 40000,
    "window_days": null,
    "context": "CRM event spend; budget 40,000"
@@ -283,7 +283,7 @@
    "motion": "advocacy",
    "label": "Champions attending",
    "kind": "crm_record",
-   "ref": "event_champions",
+   "ref": "event_champions:@London",
    "target": null,
    "window_days": null,
    "context": "Accounts on a fireside event's list with a champion contact (pick the event)"

@@ -38,6 +38,11 @@ async def event_of(session: AsyncSession, event_id: uuid.UUID):
     return (await session.execute(select(_events).where(_events.c.id == event_id, _events.c.workspace.in_(_SEEN)))).first()
 
 
+async def events_named(session: AsyncSession, name: str) -> list[uuid.UUID]:
+    """The ids of the events the Marketing panel may read whose name contains this text (case-insensitive); the loader binds a tile only when exactly one matches."""
+    return list((await session.scalars(select(_events.c.id).where(_events.c.workspace.in_(_SEEN), func.lower(_events.c.name).like(f"%{name.strip().lower()}%")))).all())
+
+
 async def event_checklist(session: AsyncSession, tile: TileRecord, event) -> Result:
     total, done = (await session.execute(select(func.count(), func.count().filter(_items.c.status.in_(CLOSED))).where(_items.c.event_id == event.id, _items.c.workspace.in_(_SEEN)))).one()
     if not total:
