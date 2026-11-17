@@ -1,7 +1,7 @@
 """What's new: a comparison page names its competitor before it is sent for review, behind an admin switch.
 
-Revision ID: 864
-Revises: 863
+Revision ID: 867
+Revises: 866
 Create Date: 2026-11-18
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "864"
-down_revision = "863"
+revision = "867"
+down_revision = "866"
 branch_labels = None
 depends_on = None
 
