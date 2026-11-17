@@ -23,7 +23,7 @@ def _by_label(report):
 async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_record_tiles(db_session):
     await _loaded(db_session)
     report = await seed_tiles.apply(db_session, dry_run=True)
-    assert report["dry_run"] is True and report["tile counts"] == {"to create": 27, "to create, no source yet": 6}
+    assert report["dry_run"] is True and report["tile counts"] == {"to create": 28, "to create, no source yet": 5}
     tiles = _by_label(report)
     assert tiles["AI answers naming Beacon, 30 days"]["action"] == "create" and tiles["AI answers naming Beacon, 30 days"]["source_ref"] == "beacontrack_prompts_mentioned"
     assert tiles["Newsletter sends, last 60 days"]["kind"] == "manual" and tiles["Tier 1 accounts approved"]["action"] == "create" and tiles["London checklist done"]["action"] == "create, no source yet"
@@ -36,7 +36,7 @@ async def test_the_dry_run_lists_every_tile_writes_nothing_and_holds_back_crm_re
 async def test_apply_creates_the_readable_tiles_once_journals_them_and_leaves_edits_alone(db_session):
     await _loaded(db_session)
     first = await seed_tiles.apply(db_session, dry_run=False)
-    assert first["tile counts"]["to create"] == 27 and first["tile counts"]["to create, no source yet"] == 6
+    assert first["tile counts"]["to create"] == 28 and first["tile counts"]["to create, no source yet"] == 5
     rows = (await db_session.scalars(select(TileRecord))).all()
     assert {(r.label, r.source_kind, r.source_ref) for r in rows} >= {("Non-brand search clicks, 28 days", "metric", "search_console_nonbrand_clicks"), ("Newsletter sends, last 60 days", "manual", None), ("London checklist done", "manual", None)}
     assert all(r.value is None for r in rows)  # no typed figure
