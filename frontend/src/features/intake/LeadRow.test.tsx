@@ -52,3 +52,17 @@ describe("LeadRow importance", () => {
     expect(screen.queryByText(/^Importance/)).toBeNull();
   });
 });
+
+describe("LeadRow ROI calculator", () => {
+  it("shows the calculator's inputs and result when the lead has them, and nothing otherwise", () => {
+    show({ calculator: [{ label: "Monthly invoices", value: "12000" }, { label: "Estimated saving", value: "$310,000" }] });
+    expect(screen.getByLabelText("ROI calculator")).toBeTruthy();
+    expect(screen.getByText("Estimated saving")).toBeTruthy();
+    expect(screen.getByText("$310,000")).toBeTruthy();
+  });
+
+  it("shows no calculator block on an ordinary lead", () => {
+    show({});
+    expect(screen.queryByLabelText("ROI calculator")).toBeNull();
+  });
+});

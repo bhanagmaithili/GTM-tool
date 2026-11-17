@@ -89,6 +89,16 @@ export function LeadRow({ lead: base, now, canTriage, on, partner = false }: { l
           </div>
         ) : null}
         {lead.message ? <p className="line-clamp-2 text-xs text-fg">“{lead.message}”</p> : null}
+        {lead.calculator?.length ? (
+          <dl aria-label="ROI calculator" className="grid grid-cols-[auto_1fr] gap-x-2 text-xs">
+            {lead.calculator.map((row) => (
+              <div key={row.label} className="contents">
+                <dt className="text-fg-muted">{row.label}</dt>
+                <dd className="min-w-0 break-words text-fg">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         {result ? <p className="text-xs text-fg-muted">{result}</p> : null}
         {lead.side_set_by && lead.side ? <p className="text-xs text-fg-subtle">Side chosen by {lead.side_set_by.name}</p> : null}
       </div>

@@ -6,6 +6,7 @@
  */
 import type { InboundLeadAccount } from './inboundLeadAccount';
 import type { InboundLeadAttribution } from './inboundLeadAttribution';
+import type { InboundLeadCalculator } from './inboundLeadCalculator';
 import type { InboundLeadChannel } from './inboundLeadChannel';
 import type { InboundLeadChannelLabel } from './inboundLeadChannelLabel';
 import type { InboundLeadCompanyName } from './inboundLeadCompanyName';
@@ -40,6 +41,8 @@ export interface InboundLead {
   also_partner?: boolean;
   /** Campaign, asset and UTM fields, when the sender gave them. */
   attribution?: InboundLeadAttribution;
+  /** For a lead from the ROI calculator form (Marketing side): the calculator's inputs and result, label and value. */
+  calculator?: InboundLeadCalculator;
   channel: InboundLeadChannel;
   channel_label: InboundLeadChannelLabel;
   company_name: InboundLeadCompanyName;

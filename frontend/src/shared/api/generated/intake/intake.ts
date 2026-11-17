@@ -40,6 +40,7 @@ import type {
   KeyRead,
   LeadEvent,
   LeadIn,
+  LeadsByPage,
   LinkedinCsvResult,
   OverturnNotAFit200,
   PicklistOption,
@@ -979,6 +980,107 @@ export const useAddLead = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Leads per landing page and per asset (Marketing side).
+ * @summary Leads By Page
+ */
+export const getLeadsByPageUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/leads/by-page`
+}
+
+export const leadsByPage = async ( options?: RequestInit): Promise<LeadsByPage> => {
+  
+  return apiFetch<LeadsByPage>(getLeadsByPageUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getLeadsByPageQueryKey = () => {
+    return [
+    `/api/v2/intake/leads/by-page`
+    ] as const;
+    }
+
+    
+export const getLeadsByPageQueryOptions = <TData = Awaited<ReturnType<typeof leadsByPage>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLeadsByPageQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof leadsByPage>>> = ({ signal }) => leadsByPage({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LeadsByPageQueryResult = NonNullable<Awaited<ReturnType<typeof leadsByPage>>>
+export type LeadsByPageQueryError = unknown
+
+
+export function useLeadsByPage<TData = Awaited<ReturnType<typeof leadsByPage>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leadsByPage>>,
+          TError,
+          Awaited<ReturnType<typeof leadsByPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLeadsByPage<TData = Awaited<ReturnType<typeof leadsByPage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof leadsByPage>>,
+          TError,
+          Awaited<ReturnType<typeof leadsByPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLeadsByPage<TData = Awaited<ReturnType<typeof leadsByPage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Leads By Page
+ */
+
+export function useLeadsByPage<TData = Awaited<ReturnType<typeof leadsByPage>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof leadsByPage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLeadsByPageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Record what happened to a lead: accepted (with the prospect it became), rejected with a reason, a duplicate, or back to pending.
  * @summary Decide Inbound Lead
  */
