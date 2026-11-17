@@ -71,7 +71,7 @@ async def test_with_the_switch_off_the_draft_step_stays_a_task_for_a_person_and_
 async def test_the_draft_waits_for_the_theme_then_one_studio_run_is_queued_and_the_piece_goes_to_review(api, db_session):
     sid, _, mine, theirs, admin = await _setup(api, db_session)
     await _slots(db_session)
-    assert (await _on(api, admin)).json() == {"runner_on": True, "agent_on": True, "agent_ready": True, "author_reviews_on": False}
+    assert (await _on(api, admin)).json() == {"runner_on": True, "agent_on": True, "agent_ready": True, "author_reviews_on": False, "comparison_competitor_on": False}
     assert await runner.sweep(db_session, date(2026, 11, 18)) == 1
     run = await _the_run(api, mine, sid)
     assert run["agent_state"] == "waiting"

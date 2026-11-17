@@ -1,0 +1,30 @@
+{
+  "id": "admin-comparison-competitor",
+  "title": "Comparison pages need a rival",
+  "personas": [
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.99-compcomp",
+  "version": "v5.99-compcomp",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/sequences"
+  ],
+  "summary": "Choose whether a comparison page must name its competitor.",
+  "learned": [
+    "Why a comparison page must name its competitor before review"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/sequences",
+      "text": "On Sequences, the switch Comparison pages need a competitor (admins only, off by default) makes Send for review wait until the page names the competitor it compares us with. Off, comparison pages are sent for review as before. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

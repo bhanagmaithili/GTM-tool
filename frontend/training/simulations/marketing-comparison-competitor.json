@@ -1,0 +1,30 @@
+{
+  "id": "marketing-comparison-competitor",
+  "title": "Name the competitor",
+  "personas": [
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.99-compcomp",
+  "version": "v5.99-compcomp",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A comparison page names its competitor before it is sent for review.",
+  "learned": [
+    "That a comparison page needs its competitor named before Send for review"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open a comparison page in Review & send. It has a Competitor box: type who the page compares us with and save. When your admin has turned the rule on, Send for review waits until it is filled in. The agent is told which competitor the page is about. Nothing is posted or sent.",
+      "action": "next"
+    }
+  ]
+}

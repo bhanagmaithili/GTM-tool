@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import chains, faq, links, publish, site_fix
+from gtm.modules.content import chains, competitor, faq, links, publish, site_fix
 from gtm.modules.content.models import ContentPieceEventRecord as Event
 from gtm.modules.content.models import ContentPieceRecord as Piece
 from gtm.modules.content.schemas import CheckIssue, ContentPiece, ContentPieceDetail, ContentPieceEvent, PieceFaqItem
@@ -64,6 +64,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     people = await _people(session, *[i for p in pieces for i in (p.author_id, p.owner_id, p.approver_id, p.byline_id)])
     accounts, fact_rows = await links.linked(session, pieces)
     claim_rows = await links.linked_claims(session, pieces)
+    names = await competitor.values(session, pieces)
     steps = await chains.states(session, pieces, await _people(session, *[uuid.UUID(c["approver_id"]) for p in pieces for c in p.chain or [] if c.get("approver_id")]))
     out = []
     for p in pieces:
@@ -71,7 +72,7 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
         out.append(ContentPiece(
             id=p.id, kind=p.kind, title=p.title, channel=p.channel, program=p.program, body=p.body, link=p.link, status=p.status, author=_ref(people.get(p.author_id)),
             owner=_ref(people.get(p.owner_id)), approver=_ref(people.get(p.approver_id)), approved_at=p.approved_at, posted_url=p.posted_url, posted_at=p.posted_at, asset_id=p.asset_id,
-            account=accounts.get(p.account_id), facts=[fact_rows[uuid.UUID(str(i))] for i in p.fact_ids or [] if uuid.UUID(str(i)) in fact_rows], claims=[claim_rows[uuid.UUID(str(i))] for i in p.claim_ids or [] if uuid.UUID(str(i)) in claim_rows], chain=steps.get(p.id, []), stage=p.stage, byline=_ref(people.get(p.byline_id)),
+            account=accounts.get(p.account_id), facts=[fact_rows[uuid.UUID(str(i))] for i in p.fact_ids or [] if uuid.UUID(str(i)) in fact_rows], claims=[claim_rows[uuid.UUID(str(i))] for i in p.claim_ids or [] if uuid.UUID(str(i)) in claim_rows], competitor=names.get(p.id), chain=steps.get(p.id, []), stage=p.stage, byline=_ref(people.get(p.byline_id)),
             created_at=p.created_at, updated_at=p.updated_at, can_edit=edit, can_submit=submit, can_review=review, can_post=may_post(actor, p),
             publish_state=p.publish_state if p.kind in publish.KINDS else None, check_verdict=p.check_verdict, check_issues=[CheckIssue(**i) for i in p.check_issues or []], check_at=p.check_at))  # fmt: skip
     return out
