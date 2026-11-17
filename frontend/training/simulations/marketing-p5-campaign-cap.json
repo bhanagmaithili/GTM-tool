@@ -1,0 +1,31 @@
+{
+  "id": "marketing-p5-campaign-cap",
+  "title": "See the P5 campaign limit",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "C27"
+  ],
+  "release": "v5.62-mktp5cap",
+  "version": "v5.62-mktp5cap",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/campaigns"
+  ],
+  "summary": "P5 campaigns active or paused stop at a limit.",
+  "learned": [
+    "That P5 stops at 5 active or paused campaigns and an admin can change it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/campaigns",
+      "text": "Persona ads (program P5) can have at most 5 campaigns active or paused at once. Planned and done ones do not count. Moving another into active or paused is refused with a note until one is finished or planned. An admin changes the limit with the ad switches. Nothing is published or sent.",
+      "action": "next"
+    }
+  ]
+}

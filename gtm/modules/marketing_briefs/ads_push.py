@@ -26,13 +26,15 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 KEY = "paid_media_ads"
+DEFAULT_P5_CAP = 5
 STAND_IN = "stand_in"
 STAND_IN_NOTE = "Stand-in only: nothing was created on the ad platform."
 
 
 async def switches(session: AsyncSession) -> MarketingAdSwitches:
     raw = dict(((await load_settings(session)).event_sweeps or {}).get(KEY) or {})
-    return MarketingAdSwitches(create_draft=bool(raw.get("create_draft")), budget_write=bool(raw.get("budget_write")))
+    cap = raw.get("p5_campaign_cap")
+    return MarketingAdSwitches(create_draft=bool(raw.get("create_draft")), budget_write=bool(raw.get("budget_write")), p5_campaign_cap=cap if isinstance(cap, int) and cap >= 1 else DEFAULT_P5_CAP)
 
 
 async def save_switches(session: AsyncSession, actor: Actor, change: MarketingAdSwitchesChange) -> MarketingAdSwitches:
@@ -45,6 +47,8 @@ async def save_switches(session: AsyncSession, actor: Actor, change: MarketingAd
         value = getattr(change, name)
         if value is not None:
             now[name] = bool(value)
+    if change.p5_campaign_cap is not None:
+        now["p5_campaign_cap"] = int(change.p5_campaign_cap)
     stored[KEY] = now
     row.event_sweeps = stored
     await session.commit()

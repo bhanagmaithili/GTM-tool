@@ -56,6 +56,7 @@ export interface AdAction {
 export interface AdSwitches {
   create_draft: boolean;
   budget_write: boolean;
+  p5_campaign_cap?: number;
 }
 
 const BASE = "/api/v2/marketing";

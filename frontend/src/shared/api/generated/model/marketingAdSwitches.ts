@@ -10,4 +10,6 @@ export interface MarketingAdSwitches {
   budget_write?: boolean;
   /** Whether 'Create as draft' may be pressed on a campaign. Off until Rakesh says. */
   create_draft?: boolean;
+  /** The most P5 (persona ads) campaigns that may be active or paused at once. An admin sets it; 5 until Rakesh says. */
+  p5_campaign_cap?: number;
 }

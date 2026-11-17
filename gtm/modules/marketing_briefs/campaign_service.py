@@ -70,6 +70,20 @@ async def detail(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID) ->
     return await view(session, await get(session, campaign_id))
 
 
+async def _check_p5_cap(session: AsyncSession, program: str | None, status: str | None, this_id: uuid.UUID | None) -> None:
+    """P5 (persona ads) campaigns are few on purpose: no more than the cap may be active or paused at once. Planned and done ones are not counted."""
+    if (program or "").strip().upper() != "P5" or status not in ("active", "paused"):
+        return
+    from gtm.modules.marketing_briefs import ads_push  # here: ads_push reads campaigns too
+
+    cap = (await ads_push.switches(session)).p5_campaign_cap
+    query = select(func.count()).select_from(CampaignRecord).where(func.upper(func.trim(CampaignRecord.program)) == "P5", CampaignRecord.status.in_(("active", "paused")))
+    if this_id is not None:
+        query = query.where(CampaignRecord.id != this_id)
+    if (await session.scalar(query) or 0) >= cap:
+        raise Conflict(f"P5 already has {cap} campaigns active or paused, the most it may have. Finish or plan one of them first, or an admin can raise the limit.")
+
+
 async def create(session: AsyncSession, actor: Actor, body: MarketingCampaignWrite) -> MarketingCampaign:
     require_marketing(actor)
     name = " ".join(body.name.split())
@@ -79,6 +93,7 @@ async def create(session: AsyncSession, actor: Actor, body: MarketingCampaignWri
     if await session.scalar(select(CampaignRecord.id).where(CampaignRecord.campaign_key == key)):
         raise Conflict("Another campaign already has this key.")
     _dates(body.starts_on, body.ends_on)
+    await _check_p5_cap(session, body.program, body.status, None)
     row = CampaignRecord(
         id=uuid.uuid4(), name=name, campaign_key=key, goal=(body.goal or "").strip() or None, budget_cap=body.budget_cap, currency=body.currency.upper(), starts_on=body.starts_on,
         ends_on=body.ends_on, owner_id=body.owner_id or actor.user_id, status=body.status, landing_url=_url(body.landing_url), utm_source=slug(body.utm_source) or None,
@@ -120,6 +135,8 @@ async def update(session: AsyncSession, actor: Actor, campaign_id: uuid.UUID, bo
     for name in sent & set(paid):
         setattr(row, name, paid[name])
     _dates(row.starts_on, row.ends_on)
+    if sent & {"status", "program"}:
+        await _check_p5_cap(session, row.program, row.status, row.id)
     row.updated_at = datetime.now(UTC)
     await session.commit()
     return await view(session, row)

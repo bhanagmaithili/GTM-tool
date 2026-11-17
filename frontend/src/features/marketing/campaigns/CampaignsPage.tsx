@@ -4,12 +4,15 @@ import { useState } from "react";
 import { formatMoney, formatNumber } from "@/shared/lib/format";
 import { EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tag } from "@/shared/ui";
 import { AD_STATUS, PLATFORMS } from "./campaigns";
-import { useCampaigns } from "./campaignsApi";
+import { useAdSwitches, useCampaigns } from "./campaignsApi";
 import { CampaignDetail } from "./CampaignDetail";
 
 /** Marketing > Campaigns: each campaign with its audience, program, platform and how much of its Ad copy is approved. Nothing is sent or spent from here. */
 export function CampaignsPage() {
   const campaigns = useCampaigns();
+  const switches = useAdSwitches();
+  const p5Cap = switches.data?.p5_campaign_cap;
+  const p5Used = campaigns.data?.items.filter((c) => (c.program ?? "").trim().toUpperCase() === "P5" && (c.status === "active" || c.status === "paused")).length ?? 0;
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Page>
@@ -30,6 +33,8 @@ export function CampaignsPage() {
         ) : campaigns.data.items.length === 0 ? (
           <EmptyState title="No campaigns yet" description="A campaign made through the Marketing campaigns API shows up here." />
         ) : (
+          <>
+          {p5Cap ? <p className="text-sm text-fg-muted">P5 (persona ads) campaigns active or paused: {p5Used} of {p5Cap}. An admin changes the limit with the ad switches.</p> : null}
           <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-border bg-surface">
             {campaigns.data.items.map((campaign) => {
               const shown = campaign.ad_status ? AD_STATUS[campaign.ad_status] ?? { label: campaign.ad_status, color: "gray" as const } : null;
@@ -52,6 +57,7 @@ export function CampaignsPage() {
               );
             })}
           </ul>
+          </>
         )}
       </div>
       {open ? <CampaignDetail id={open} onClose={() => setOpen(null)} /> : null}
