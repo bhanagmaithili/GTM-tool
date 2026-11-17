@@ -16,6 +16,7 @@ from gtm.modules.client_facts.models import ClientFactRecord
 from gtm.modules.content.models import ContentPieceRecord
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.directories import referrals as directory_referrals
 from gtm.modules.expansion.models import ExpansionPlayRecord
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.marketing_assets.models import AssetRecord
@@ -109,6 +110,16 @@ async def event_champions(session: AsyncSession, tile: TileRecord, event) -> Res
     return Decimal(n), f"CRM: accounts on the {event.name} list with a champion contact", utc_now_naive()
 
 
+async def referrals_by_listing(session: AsyncSession, tile: TileRecord) -> Result:
+    """Leads that came in through a directory listing's tracked link (utm_source directory) in the window, over all active listings; the per-listing split is on the Directories page."""
+    days = base._window(tile)
+    got = await directory_referrals.read(session, days)
+    total = got.total_leads + got.other_leads
+    if not got.items and not total:
+        return None  # no listing yet and no directory lead: nothing to count
+    return Decimal(total), f"CRM: leads through directory listings' tracked links, last {days} days, across {len(got.items)} listings ({got.other_leads} on a link not matched to a listing)", utc_now_naive()
+
+
 READERS = {
     "signals_acted_on": ("Tier 1 signals acted on within 2 days", signals_acted_on),
     "signals_to_meetings": ("Tier 1 signals that led to a meeting", signals_to_meetings),
@@ -117,6 +128,7 @@ READERS = {
     "stories_live": ("Case studies live (posted with a link)", stories_live),
     "reviews_published": ("Reviews published (review asks done)", reviews_published),
     "reference_calls_given": ("Reference calls given (reference asks done)", reference_calls_given),
+    "referrals_by_listing": ("Leads through directory listings (tracked links)", referrals_by_listing),
     "expansion_pipeline": ("Expansion pipeline (open deals on accounts with an accepted play)", expansion_pipeline),
 }
 EVENT_READERS = {"event_champions": ("One event: accounts with a champion contact", event_champions)}
