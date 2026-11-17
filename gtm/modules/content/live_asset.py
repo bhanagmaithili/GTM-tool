@@ -14,7 +14,6 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.content import service
 from gtm.modules.content.models import ContentPieceEventRecord as PieceEvent
 from gtm.modules.marketing_assets import links
 from gtm.modules.marketing_assets.metrics_parse import normalise_url

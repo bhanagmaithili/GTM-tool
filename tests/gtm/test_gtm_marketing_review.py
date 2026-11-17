@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import text
 
@@ -164,7 +164,7 @@ async def test_pressing_start_again_after_a_review_was_completed_never_doubles_i
     await db_session.commit()
     again = (await api.post(f"{URL}/start", headers=headers)).json()
     assert again["made"] == 0 and again["already_running"] == 2  # the repeat still carries the key: nothing doubles
-    open_weekly = await db_session.scalar(text("select count(*) from tasks where source = 'marketing_review_recurring' and recurrence = 'weekly' and status = 'open'"))
+    open_weekly = await db_session.scalar(text("select count(*) from tasks where system_key like 'marketing_review_recurring:%' and recurrence = 'weekly' and status = 'open'"))
     assert open_weekly == 1
     kept = (await db_session.execute(text("select system_key, action_payload->>'link' as link from tasks where recurrence = 'weekly' and status = 'open'"))).one()
     assert kept.system_key.endswith(str(owner)) and kept.link == "/marketing/review/weekly"
