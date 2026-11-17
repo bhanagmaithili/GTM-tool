@@ -1,0 +1,38 @@
+{
+  "id": "marketing-review-load-always",
+  "title": "Review load always shows",
+  "personas": [
+    "admin",
+    "marketing"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.9x-rl-always",
+  "version": "v5.9x-rl-always",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/my-day"
+  ],
+  "summary": "The Review load card always shows, with a plain line for an empty week.",
+  "learned": [
+    "What an empty week and a failed load say",
+    "How to use the week arrows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "text": "On My day, the Review load card is always there. In a week with nothing to review it says 'Nothing expected or waiting this week.' If it cannot load, it says 'Review load could not be loaded.' Nothing is posted or sent.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/marketing/my-day",
+      "text": "Use the arrows on the card to look at the week before or after.",
+      "action": "next"
+    }
+  ]
+}
