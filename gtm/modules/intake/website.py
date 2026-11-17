@@ -199,7 +199,7 @@ async def make_lead(session: AsyncSession, row: WebsiteCaptureRecord, cfg: LeadA
     form = await session.scalar(select(WebsiteFormRecord).where(WebsiteFormRecord.form_key == row.form_key, WebsiteFormRecord.active.is_(True)))
     lead_in = to_lead(flat, form, row.form_key, row.submission_id)
     channel = form.channel if form else None
-    result = await service.receive(session, [lead_in], form=lead_in.form, channel=channel, key=None)
+    result = await service.receive(session, [lead_in], form=lead_in.form, channel=channel, key=None, website=True)
     if result.ids:
         lead = await session.get(Lead, result.ids[0])
     elif result.errors:

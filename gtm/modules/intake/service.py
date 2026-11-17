@@ -118,17 +118,17 @@ def _card_label(record: Lead, options: list[PicklistOption]) -> str | None:
     return channel_label(record.channel, options)
 
 
-def _origin(record: Lead) -> str:
+def _origin(record: Lead, website: bool = False) -> str:
     """Where a lead came from, for its history line: never raises, whatever the lead is missing."""
     if record.form == HAND:
         return HAND
-    base = (f"the list {record.form}" if record.form else "an imported list") if record.source == "import" else (f"the form {record.form}" if record.form else "a sender")
+    base = (f"the list {record.form}" if record.form else "an imported list") if record.source == "import" and not website else (f"the form {record.form}" if record.form else "a sender")
     return base + (f" ({record.channel})" if record.channel else "")
 
 
 async def receive(session: AsyncSession, leads: list[LeadIn], *, key: IntegrationKeyRecord | None = None, form: str | None = None,
                   channel: str | None = None, imported_by: uuid.UUID | None = None,
-                  attribution: dict[str, str] | None = None) -> IntakeResult:  # fmt: skip
+                  attribution: dict[str, str] | None = None, website: bool = False) -> IntakeResult:  # fmt: skip
     options, internal = await sources(session), await internal_domains(session)
     since = datetime.now(UTC) - REPEAT_WINDOW
     result = IntakeResult(received=len(leads), pending=0, duplicates=0, tests=0)
@@ -166,7 +166,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
         session.add(record)
         await session.flush()
         await activity.record(
-            session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record)}" + (", a test lead: it runs the whole flow and nothing is ever sent outside" if test else ""),
+            session, record.id, "arrived", lambda record=record, test=test: f"Arrived from {_origin(record, website)}" + (", a test lead: it runs the whole flow and nothing is ever sent outside" if test else ""),
             detail={"source": record.source, "channel": record.channel, "form": record.form, **({"attribution": tracked} if tracked else {})}, actor_id=imported_by,
         )  # fmt: skip
         result.ids.append(record.id)
@@ -271,7 +271,7 @@ async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, o
         return LeadMatch(id=found.id, name=found.name, owner=people.get(found.assigned_to_id), marketing=found.lead_origin == "marketing") if found else None
 
     items = [InboundLead(
-        id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
+        id=r.id, received_at=r.received_at, source="website" if r.source == "import" and (r.raw or {}).get("website_capture") else r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
         channel_label=_card_label(r, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
         company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, linkedin_url=(r.raw or {}).get("linkedin_url"), attribution=Attribution(**r.attribution) if r.attribution else None, message=r.message, status=r.status, is_test=bool(r.is_test), reason=r.reason,
         account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,

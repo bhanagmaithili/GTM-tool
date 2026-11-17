@@ -54,4 +54,9 @@ describe("leads", () => {
       "Imported list",
     ]);
   });
+
+  it("says Website form, with the form name kept, for a website delivery", () => {
+    expect(leadOrigin(lead({ source: "website", channel_label: "ROI calculator", form: "Calculator form", sender: null }))).toEqual(["ROI calculator", "Calculator form", "Website form"]);
+    expect(leadOrigin(lead({ source: "website", channel_label: "ROI calculator", form: "ROI calculator", sender: null }))).toEqual(["ROI calculator", "Website form"]);
+  });
 });
