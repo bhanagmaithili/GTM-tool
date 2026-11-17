@@ -524,6 +524,30 @@ async def test_indexing_only_inspects_the_sites_own_pages_and_one_refused_url_lo
     assert second.urls[0] == "https://beacon.li/c"
 
 
+async def test_a_refused_url_is_only_its_own_skip_even_when_it_comes_first(api, db_session):
+    for name in "abc":
+        await _asset_at(api, db_session, f"https://beacon.li/{name}", name.upper())
+
+    class FirstRefused(Inspector):
+        async def inspect_url(self, site, url):
+            if not self.urls:
+                self.urls.append(url)
+                raise GoogleReportError("not in this property", status=403, access=True)
+            return await super().inspect_url(site, url)
+
+    out = await check_indexing(db_session, FirstRefused(), "sc-domain:beacon.li", WEEK, dry_run=False)
+    assert (
+        out["checked"] == 2 and out["skipped_errors"] == 1
+    )  # asset order is random: the first URL asked may be the refused one
+
+
+async def test_three_access_refusals_and_no_success_still_raise(api, db_session):
+    for name in "abcd":
+        await _asset_at(api, db_session, f"https://beacon.li/{name}", name.upper())
+    with pytest.raises(GoogleReportError):
+        await check_indexing(db_session, Inspector(access_all=True), "sc-domain:beacon.li", WEEK, dry_run=False)
+
+
 async def test_indexing_still_raises_when_the_very_first_call_is_refused(api, db_session):
     await _asset_at(api, db_session, "https://beacon.li/a", "A")
     with pytest.raises(GoogleReportError):
