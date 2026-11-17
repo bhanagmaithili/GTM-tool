@@ -171,17 +171,17 @@ async def test_the_check_flags_edited_and_removed_sees_it_staged_again_and_live_
     pid, _, mine, row = await _publishing(api, db_session, monkeypatch)
     monkeypatch.setattr(notifications, "emit", lambda *a, **k: _zero())
     await publish_flow.apply_result(db_session, row, _answer(row, "staged", staging_url="https://s.example.com/x"))
-    answers = iter([{"status": "edited"}, {"status": "staged"}, {"status": "removed"}, {"status": "staged"}, None, {"status": "live", "live_url": "https://www.example.com/what-is-it"}])
+    answers = iter([{"status": "edited"}, {"status": "staged"}, None, {"status": "live", "live_url": "https://www.example.com/what-is-it"}])  # (removed is not asked about again: see the next test)
 
     async def ask(session, payload):
         assert payload["stage"] == "status" and payload["idempotency_key"] == row.publish_key
         return next(answers)
 
     states = []
-    for _ in range(6):
+    for _ in range(4):
         await publish_flow.check_status(db_session, row, ask)
         states.append(row.publish_state)
-    assert states == ["edited", "staged", "removed", "staged", "staged", "live"]
+    assert states == ["edited", "staged", "staged", "live"]
     await db_session.commit()
     detail = (await api.get(f"{BASE}/{pid}", headers=mine)).json()
     assert (detail["status"], detail["posted_url"], detail["publish_state"], detail["publish"]["state"]) == ("posted", "https://www.example.com/what-is-it", "live", "live")

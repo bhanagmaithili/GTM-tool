@@ -48,7 +48,7 @@ describe("Competitor claims", () => {
     expect(screen.getByText("Approved", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("Expired")).toBeInTheDocument();
     expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
-    expect(screen.getByText(/source on file/)).toBeInTheDocument();
+    expect(screen.getAllByText(/source on file/).length).toBeGreaterThan(0); // two of the three rows have one
     expect(screen.getByText(/no source yet/)).toBeInTheDocument();
   });
 

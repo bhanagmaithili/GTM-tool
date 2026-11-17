@@ -33,7 +33,7 @@ EDGES: dict[str, set[str]] = {
     "failed": {"publishing"},
 }
 EDITABLE_STATES = ("none", "failed")
-CHECKED_STATES = ("staged", "edited", "removed")  # what the hourly check and Refresh status ask about
+CHECKED_STATES = ("staged", "edited")  # what the hourly check and Refresh status ask about
 
 
 def eligible(piece: Piece) -> bool:

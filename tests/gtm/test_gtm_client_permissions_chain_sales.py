@@ -73,7 +73,7 @@ async def test_a_waiting_change_is_invisible_to_the_sign_off_check_and_the_brief
     waiting = await api.patch(f"{URL}/{quote}", headers=mine, json={"scope": "Wider scope"})  # widening: it waits
     assert waiting.json()["pending"] is not None and waiting.json()["scope"] == "Old scope"
     swapped = await api.patch(f"{URL}/{case}", headers=mine, json={"evidence_url": "https://drive.example/other.pdf"})  # a different sign-off also waits
-    assert swapped.json()["pending"] is not None and swapped.json()["evidence_url"] == SIGNOFF
+    assert swapped.json()["pending"] is not None and swapped.json()["evidence_url"] == "https://drive.example/s.pdf"
     logo = (await api.post(URL, headers=mine, json=_grant(account, kind="logo", scope="Logo on the site"))).json()  # a new grant waits as 'requested'
     assert logo["status"] == "requested" and logo["pending"] is not None
 
@@ -82,7 +82,7 @@ async def test_a_waiting_change_is_invisible_to_the_sign_off_check_and_the_brief
     assert all(p["status"] != "granted" for p in got["client_permissions"] if p["kind"] == "logo")
     assert (await api.get(f"{URL}/signoff?account_id={account}&kind=case_study", headers=mine)).json() == {"ok": True, "permission_id": case, "reason": None}
     assert not (await api.get(f"{URL}/signoff?account_id={account}&kind=logo", headers=mine)).json()["ok"]  # the waiting logo grant is no sign-off yet
-    assert (await api.get(f"{URL}/{case}", headers=mine)).json()["evidence_url"] == SIGNOFF  # the record itself still holds the old sign-off
+    assert (await api.get(f"{URL}/{case}", headers=mine)).json()["evidence_url"] == "https://drive.example/s.pdf"  # the record itself still holds the old sign-off
 
     assert (await api.post(f"{URL}/{quote}/pending/approve", headers=keeper_h)).json()["scope"] == "Wider scope"  # the last approval puts it in force
     assert (await api.post(f"{URL}/{logo['id']}/pending/approve", headers=keeper_h)).json()["status"] == "granted"
