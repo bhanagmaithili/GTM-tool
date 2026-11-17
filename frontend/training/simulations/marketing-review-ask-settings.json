@@ -1,0 +1,32 @@
+{
+  "id": "marketing-review-ask-settings",
+  "title": "Review ask settings",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "W2"
+  ],
+  "release": "v5.85-reviewsets",
+  "version": "v5.85-reviewsets",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/advocacy-asks"
+  ],
+  "summary": "Set when review asks are drafted and sent, and where a customer leaves the review.",
+  "learned": [
+    "Where the review ask switches and links are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/my-day",
+      "target": "nav-marketing-advocacy-asks",
+      "text": "The Advocacy asks page now has a Review ask settings card. An admin turns on the monthly check (it only drafts, never sends), sending (held until Rakesh approves) and agent wording, and sets the review page for G2, Capterra and Gartner. Everyone in Marketing can read them.",
+      "action": "next"
+    }
+  ]
+}

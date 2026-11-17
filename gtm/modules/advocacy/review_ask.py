@@ -67,7 +67,7 @@ async def slot_ready(session: AsyncSession) -> bool:
 
 async def settings_view(session: AsyncSession) -> ReviewAskSettings:
     stored = await _stored(session)
-    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session), agent_on=bool(stored.get(AGENT_KEY)))
+    return ReviewAskSettings(monthly_on=bool(stored.get(MONTHLY_KEY)), send_on=bool(stored.get(SEND_KEY)), links=dict(stored.get(LINKS_KEY) or {}), slot_ready=await slot_ready(session), agent_on=bool(stored.get(AGENT_KEY)), standard_wording=BODY)
 
 
 async def save_settings(session: AsyncSession, change: ReviewAskSettingsChange) -> ReviewAskSettings:
