@@ -34048,6 +34048,30 @@
             ],
             "title": "Owner Id"
           },
+          "pass_offer": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Offer"
+          },
+          "stand": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stand"
+          },
           "type": {
             "anyOf": [
               {
@@ -35879,6 +35903,17 @@
               }
             ]
           },
+          "pass_offer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Offer"
+          },
           "progress_done": {
             "default": 0,
             "title": "Progress Done",
@@ -35888,6 +35923,17 @@
             "default": 0,
             "title": "Progress Total",
             "type": "integer"
+          },
+          "stand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stand"
           },
           "status": {
             "default": "Proposed",
@@ -63702,6 +63748,106 @@
           "can_edit_everyone"
         ],
         "title": "NeverLogList",
+        "type": "object"
+      },
+      "NewCompanies": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewCompany"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "no_rotation": {
+            "title": "No Rotation",
+            "type": "boolean"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "will_create": {
+            "title": "Will Create",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "will_create",
+          "skipped",
+          "no_rotation",
+          "items"
+        ],
+        "title": "NewCompanies",
+        "type": "object"
+      },
+      "NewCompaniesDone": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped"
+        ],
+        "title": "NewCompaniesDone",
+        "type": "object"
+      },
+      "NewCompany": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_id",
+          "name"
+        ],
+        "title": "NewCompany",
         "type": "object"
       },
       "NewItem": {
@@ -125659,6 +125805,104 @@
           }
         },
         "summary": "Preview Event Account Import",
+        "tags": [
+          "event accounts"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/accounts/new-companies": {
+      "get": {
+        "description": "Every approved company on the list that no account matches, and who would own it (the next person in the lead rotation). Reads only.",
+        "operationId": "preview_new_event_companies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewCompanies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview New Event Companies",
+        "tags": [
+          "event accounts"
+        ]
+      },
+      "post": {
+        "description": "Make those accounts with their rotation owners. Refused if the list is not the one that was previewed. Nothing is sent.",
+        "operationId": "create_new_event_companies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many companies the preview said it would make.",
+            "in": "query",
+            "name": "expected",
+            "required": true,
+            "schema": {
+              "description": "How many companies the preview said it would make.",
+              "minimum": 0,
+              "title": "Expected",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewCompaniesDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create New Event Companies",
         "tags": [
           "event accounts"
         ]

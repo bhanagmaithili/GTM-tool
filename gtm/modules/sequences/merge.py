@@ -31,6 +31,20 @@ def piece_problems(text: str | None) -> list[str]:
     return out
 
 
+# [Company], [pass offer], [your topic]: a gap someone meant to fill. A short bracketed phrase that starts with a letter; a link's [text](url) is not one.
+BRACKET = re.compile(r"\[[A-Za-z][^\]\n]{0,60}\](?!\()")
+
+
+def bracket_gaps(steps: list[Any]) -> list[str]:
+    """Each step's bracketed placeholders, as 'Step 2: [Company]', for the emails and notes a person would read. AI pieces and merge fields are not placeholders."""
+    out: list[str] = []
+    for number, step in enumerate(steps, start=1):
+        for text in (step.subject, step.body, step.notes, *((step.variant_b or {}).values() if isinstance(step.variant_b, dict) else ())):
+            if isinstance(text, str):
+                out += [f"Step {number}: {found}" for found in dict.fromkeys(BRACKET.findall(PIECE.sub("", FIELD.sub("", text))))]
+    return list(dict.fromkeys(out))
+
+
 def marked(text: str) -> str:
     """The text as the piece writer is shown it: each gap as {{piece:p1}}, so its instruction isn't read as the rep's words."""
     numbers = iter(range(1, 1000))
