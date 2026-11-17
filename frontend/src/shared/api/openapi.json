@@ -36607,6 +36607,30 @@
             "description": "The draft email waiting on the owner's Review & send. Never sent by itself.",
             "title": "Draft Id"
           },
+          "handed_on": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the play was handed over (the hand-over line in its log). Empty until the play is accepted.",
+            "title": "Handed On"
+          },
+          "handed_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the expansion deal was handed to: the deal's owner. Empty until the play is accepted."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -36737,6 +36761,30 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "handed_on": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the play was handed over (the hand-over line in its log). Empty until the play is accepted.",
+            "title": "Handed On"
+          },
+          "handed_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the expansion deal was handed to: the deal's owner. Empty until the play is accepted."
           },
           "id": {
             "format": "uuid",

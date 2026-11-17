@@ -10,6 +10,8 @@ import type { ExpansionPlayDecidedBy } from './expansionPlayDecidedBy';
 import type { ExpansionPlayDecidedOn } from './expansionPlayDecidedOn';
 import type { ExpansionPlayDecisionNote } from './expansionPlayDecisionNote';
 import type { ExpansionPlayDraftId } from './expansionPlayDraftId';
+import type { ExpansionPlayHandedOn } from './expansionPlayHandedOn';
+import type { ExpansionPlayHandedTo } from './expansionPlayHandedTo';
 import type { ExpansionMilestone } from './expansionMilestone';
 import type { ExpansionPlayStatus } from './expansionPlayStatus';
 import type { ExpansionPlayTaskId } from './expansionPlayTaskId';
@@ -24,6 +26,10 @@ export interface ExpansionPlay {
   decision_note: ExpansionPlayDecisionNote;
   /** The draft email waiting on the owner's Review & send. Never sent by itself. */
   draft_id?: ExpansionPlayDraftId;
+  /** When the play was handed over (the hand-over line in its log). Empty until the play is accepted. */
+  handed_on?: ExpansionPlayHandedOn;
+  /** Who the expansion deal was handed to: the deal's owner. Empty until the play is accepted. */
+  handed_to?: ExpansionPlayHandedTo;
   id: string;
   milestone: ExpansionMilestone;
   status: ExpansionPlayStatus;

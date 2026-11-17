@@ -1,7 +1,7 @@
 """What's new: an accepted expansion play card shows who got the deal and links to the deal and to Review & send.
 
-Revision ID: 810
-Revises: 807
+Revision ID: 816
+Revises: 815
 Create Date: 2026-11-17
 
 No schema change: a What's new row only (a NEW row: the 806 hand-over row already ran and is left as shipped). The number is a placeholder until Build
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "810"
-down_revision = "807"
+revision = "816"
+down_revision = "815"
 branch_labels = None
 depends_on = None
 
