@@ -1,7 +1,7 @@
 """Marketing alert rules, seeded off, and What's new (17 Nov).
 
-Revision ID: 819
-Revises: 817
+Revision ID: 827
+Revises: 826
 Create Date: 2026-11-17
 
 Two notification rules (audit findings, content backlog running low; the content-staged event already exists on main and its rule is made by an admin). All OFF, with no chat space and nobody named to email (an email rule with no recipients sends to no one; the switch is what turns it on, and a test goes only to whoever pressed it): nothing is sent until an admin
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "819"
-down_revision = "817"
+revision = "827"
+down_revision = "826"
 branch_labels = None
 depends_on = None
 

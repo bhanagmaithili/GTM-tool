@@ -1,7 +1,7 @@
 """What's new: Zoom webinars card in Settings > Integrations, with a Refresh button (switch OFF).
 
-Revision ID: 820
-Revises: 817
+Revision ID: 828
+Revises: 827
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. PLACEHOLDER number (next free after 726 on origin/m2-tool-sync); Build renumbers it onto its train.
@@ -15,8 +15,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "820"
-down_revision = "817"
+revision = "828"
+down_revision = "827"
 branch_labels = None
 depends_on = None
 
