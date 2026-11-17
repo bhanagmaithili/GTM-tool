@@ -4,6 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MarketingCampaignUpdateAdAccountId } from './marketingCampaignUpdateAdAccountId';
+import type { MarketingCampaignUpdateAdPlatform } from './marketingCampaignUpdateAdPlatform';
+import type { MarketingCampaignUpdateAudienceRule } from './marketingCampaignUpdateAudienceRule';
+import type { MarketingCampaignUpdateAudienceSize } from './marketingCampaignUpdateAudienceSize';
+import type { MarketingCampaignUpdateAudienceSource } from './marketingCampaignUpdateAudienceSource';
 import type { MarketingCampaignUpdateBudgetCap } from './marketingCampaignUpdateBudgetCap';
 import type { MarketingCampaignUpdateCurrency } from './marketingCampaignUpdateCurrency';
 import type { MarketingCampaignUpdateEndsOn } from './marketingCampaignUpdateEndsOn';
@@ -11,6 +16,7 @@ import type { MarketingCampaignUpdateGoal } from './marketingCampaignUpdateGoal'
 import type { MarketingCampaignUpdateLandingUrl } from './marketingCampaignUpdateLandingUrl';
 import type { MarketingCampaignUpdateName } from './marketingCampaignUpdateName';
 import type { MarketingCampaignUpdateOwnerId } from './marketingCampaignUpdateOwnerId';
+import type { MarketingCampaignUpdateProgram } from './marketingCampaignUpdateProgram';
 import type { MarketingCampaignUpdateStartsOn } from './marketingCampaignUpdateStartsOn';
 import type { MarketingCampaignUpdateStatus } from './marketingCampaignUpdateStatus';
 import type { MarketingCampaignUpdateUtmMedium } from './marketingCampaignUpdateUtmMedium';
@@ -20,6 +26,15 @@ import type { MarketingCampaignUpdateUtmSource } from './marketingCampaignUpdate
  * Only the fields sent change; null or empty text clears an optional one.
  */
 export interface MarketingCampaignUpdate {
+  /** The ad account the campaign runs in on that platform. */
+  ad_account_id?: MarketingCampaignUpdateAdAccountId;
+  ad_platform?: MarketingCampaignUpdateAdPlatform;
+  /** The rule that picks the audience, in words. */
+  audience_rule?: MarketingCampaignUpdateAudienceRule;
+  /** How many people or accounts the audience has, as last counted. */
+  audience_size?: MarketingCampaignUpdateAudienceSize;
+  /** A short tag for where the audience comes from. */
+  audience_source?: MarketingCampaignUpdateAudienceSource;
   budget_cap?: MarketingCampaignUpdateBudgetCap;
   currency?: MarketingCampaignUpdateCurrency;
   ends_on?: MarketingCampaignUpdateEndsOn;
@@ -27,6 +42,8 @@ export interface MarketingCampaignUpdate {
   landing_url?: MarketingCampaignUpdateLandingUrl;
   name?: MarketingCampaignUpdateName;
   owner_id?: MarketingCampaignUpdateOwnerId;
+  /** The program the campaign belongs to, e.g. P5 (persona ads to the list). */
+  program?: MarketingCampaignUpdateProgram;
   starts_on?: MarketingCampaignUpdateStartsOn;
   status?: MarketingCampaignUpdateStatus;
   utm_medium?: MarketingCampaignUpdateUtmMedium;

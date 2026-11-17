@@ -4,18 +4,41 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MarketingCampaignAdAccountId } from './marketingCampaignAdAccountId';
+import type { MarketingCampaignAdExternalId } from './marketingCampaignAdExternalId';
+import type { MarketingCampaignAdPlatform } from './marketingCampaignAdPlatform';
+import type { MarketingCampaignAdStatus } from './marketingCampaignAdStatus';
+import type { MarketingCampaignAdStatusAt } from './marketingCampaignAdStatusAt';
+import type { MarketingCampaignAudienceRule } from './marketingCampaignAudienceRule';
+import type { MarketingCampaignAudienceSize } from './marketingCampaignAudienceSize';
+import type { MarketingCampaignAudienceSource } from './marketingCampaignAudienceSource';
 import type { MarketingCampaignBudgetCap } from './marketingCampaignBudgetCap';
 import type { MarketingCampaignEndsOn } from './marketingCampaignEndsOn';
 import type { MarketingCampaignGoal } from './marketingCampaignGoal';
 import type { MarketingCampaignLandingUrl } from './marketingCampaignLandingUrl';
 import type { MarketingCampaignOwnerId } from './marketingCampaignOwnerId';
+import type { MarketingCampaignProgram } from './marketingCampaignProgram';
 import type { MarketingCampaignStartsOn } from './marketingCampaignStartsOn';
 import type { MarketingCampaignUtmMedium } from './marketingCampaignUtmMedium';
 import type { MarketingCampaignUtmSource } from './marketingCampaignUtmSource';
 
 export interface MarketingCampaign {
+  ad_account_id?: MarketingCampaignAdAccountId;
+  /** Ad copy pieces linked to this campaign. */
+  ad_copy?: number;
+  /** How many of them are approved or posted. */
+  ad_copy_approved?: number;
+  /** The platform's own id for the campaign, once a draft exists there. */
+  ad_external_id?: MarketingCampaignAdExternalId;
+  ad_platform?: MarketingCampaignAdPlatform;
+  /** draft, paused or active, as last read back from the platform; empty until it has been. */
+  ad_status?: MarketingCampaignAdStatus;
+  ad_status_at?: MarketingCampaignAdStatusAt;
   /** Assets in this campaign. */
   assets?: number;
+  audience_rule?: MarketingCampaignAudienceRule;
+  audience_size?: MarketingCampaignAudienceSize;
+  audience_source?: MarketingCampaignAudienceSource;
   /** Briefs in this campaign. */
   briefs?: number;
   budget_cap: MarketingCampaignBudgetCap;
@@ -28,6 +51,7 @@ export interface MarketingCampaign {
   landing_url: MarketingCampaignLandingUrl;
   name: string;
   owner_id: MarketingCampaignOwnerId;
+  program?: MarketingCampaignProgram;
   starts_on: MarketingCampaignStartsOn;
   status: string;
   utm_medium: MarketingCampaignUtmMedium;

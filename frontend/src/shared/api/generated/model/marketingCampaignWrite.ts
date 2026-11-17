@@ -4,18 +4,33 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MarketingCampaignWriteAdAccountId } from './marketingCampaignWriteAdAccountId';
+import type { MarketingCampaignWriteAdPlatform } from './marketingCampaignWriteAdPlatform';
+import type { MarketingCampaignWriteAudienceRule } from './marketingCampaignWriteAudienceRule';
+import type { MarketingCampaignWriteAudienceSize } from './marketingCampaignWriteAudienceSize';
+import type { MarketingCampaignWriteAudienceSource } from './marketingCampaignWriteAudienceSource';
 import type { MarketingCampaignWriteBudgetCap } from './marketingCampaignWriteBudgetCap';
 import type { MarketingCampaignWriteCampaignKey } from './marketingCampaignWriteCampaignKey';
 import type { MarketingCampaignWriteEndsOn } from './marketingCampaignWriteEndsOn';
 import type { MarketingCampaignWriteGoal } from './marketingCampaignWriteGoal';
 import type { MarketingCampaignWriteLandingUrl } from './marketingCampaignWriteLandingUrl';
 import type { MarketingCampaignWriteOwnerId } from './marketingCampaignWriteOwnerId';
+import type { MarketingCampaignWriteProgram } from './marketingCampaignWriteProgram';
 import type { MarketingCampaignWriteStartsOn } from './marketingCampaignWriteStartsOn';
 import type { MarketingCampaignWriteStatus } from './marketingCampaignWriteStatus';
 import type { MarketingCampaignWriteUtmMedium } from './marketingCampaignWriteUtmMedium';
 import type { MarketingCampaignWriteUtmSource } from './marketingCampaignWriteUtmSource';
 
 export interface MarketingCampaignWrite {
+  /** The ad account the campaign runs in on that platform. */
+  ad_account_id?: MarketingCampaignWriteAdAccountId;
+  ad_platform?: MarketingCampaignWriteAdPlatform;
+  /** The rule that picks the audience, in words. */
+  audience_rule?: MarketingCampaignWriteAudienceRule;
+  /** How many people or accounts the audience has, as last counted. */
+  audience_size?: MarketingCampaignWriteAudienceSize;
+  /** A short tag for where the audience comes from. */
+  audience_source?: MarketingCampaignWriteAudienceSource;
   /** The most this campaign may spend, in its currency. Nothing enforces it; it is shown beside spend. */
   budget_cap?: MarketingCampaignWriteBudgetCap;
   /** The utm_campaign leads carry. Made from the name when left out. */
@@ -35,6 +50,8 @@ export interface MarketingCampaignWrite {
    */
   name: string;
   owner_id?: MarketingCampaignWriteOwnerId;
+  /** The program the campaign belongs to, e.g. P5 (persona ads to the list). */
+  program?: MarketingCampaignWriteProgram;
   starts_on?: MarketingCampaignWriteStartsOn;
   status?: MarketingCampaignWriteStatus;
   utm_medium?: MarketingCampaignWriteUtmMedium;

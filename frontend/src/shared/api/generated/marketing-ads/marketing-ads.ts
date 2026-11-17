@@ -31,7 +31,14 @@ import type {
   AdsReviewSwitch,
   AdsReviewSwitchChange,
   BodyUploadAdsExport,
-  HTTPValidationError
+  HTTPValidationError,
+  MarketingAdAction,
+  MarketingAdActionList,
+  MarketingAdStatus,
+  MarketingAdSwitches,
+  MarketingAdSwitchesChange,
+  MarketingCampaignPieceLink,
+  MarketingCampaignPieceList
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -42,6 +49,319 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Cancel Marketing Ad Action
+ */
+export const getCancelMarketingAdActionUrl = (actionId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/ad-actions/${actionId}/cancel`
+}
+
+export const cancelMarketingAdAction = async (actionId: string, options?: RequestInit): Promise<MarketingAdAction> => {
+  
+  return apiFetch<MarketingAdAction>(getCancelMarketingAdActionUrl(actionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCancelMarketingAdActionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelMarketingAdAction>>, TError,{actionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelMarketingAdAction>>, TError,{actionId: string}, TContext> => {
+
+const mutationKey = ['cancelMarketingAdAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelMarketingAdAction>>, {actionId: string}> = (props) => {
+          const {actionId} = props ?? {};
+
+          return  cancelMarketingAdAction(actionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelMarketingAdActionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelMarketingAdAction>>>
+    
+    export type CancelMarketingAdActionMutationError = HTTPValidationError
+
+    /**
+ * @summary Cancel Marketing Ad Action
+ */
+export const useCancelMarketingAdAction = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelMarketingAdAction>>, TError,{actionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelMarketingAdAction>>,
+        TError,
+        {actionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCancelMarketingAdActionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A person confirms a waiting budget write; only now does it reach the platform. Someone else than the person who asked, unless an admin.
+ * @summary Confirm Marketing Ad Action
+ */
+export const getConfirmMarketingAdActionUrl = (actionId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/ad-actions/${actionId}/confirm`
+}
+
+export const confirmMarketingAdAction = async (actionId: string, options?: RequestInit): Promise<MarketingAdAction> => {
+  
+  return apiFetch<MarketingAdAction>(getConfirmMarketingAdActionUrl(actionId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getConfirmMarketingAdActionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMarketingAdAction>>, TError,{actionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmMarketingAdAction>>, TError,{actionId: string}, TContext> => {
+
+const mutationKey = ['confirmMarketingAdAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmMarketingAdAction>>, {actionId: string}> = (props) => {
+          const {actionId} = props ?? {};
+
+          return  confirmMarketingAdAction(actionId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmMarketingAdActionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmMarketingAdAction>>>
+    
+    export type ConfirmMarketingAdActionMutationError = HTTPValidationError
+
+    /**
+ * @summary Confirm Marketing Ad Action
+ */
+export const useConfirmMarketingAdAction = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMarketingAdAction>>, TError,{actionId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmMarketingAdAction>>,
+        TError,
+        {actionId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmMarketingAdActionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Whether the two ad platform steps are on. Both are off until Rakesh says. For the marketing team and admins, like every other ad step.
+ * @summary Get Marketing Ad Switches
+ */
+export const getGetMarketingAdSwitchesUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/ad-switches`
+}
+
+export const getMarketingAdSwitches = async ( options?: RequestInit): Promise<MarketingAdSwitches> => {
+  
+  return apiFetch<MarketingAdSwitches>(getGetMarketingAdSwitchesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMarketingAdSwitchesQueryKey = () => {
+    return [
+    `/api/v2/marketing/ad-switches`
+    ] as const;
+    }
+
+    
+export const getGetMarketingAdSwitchesQueryOptions = <TData = Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMarketingAdSwitchesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketingAdSwitches>>> = ({ signal }) => getMarketingAdSwitches({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMarketingAdSwitchesQueryResult = NonNullable<Awaited<ReturnType<typeof getMarketingAdSwitches>>>
+export type GetMarketingAdSwitchesQueryError = unknown
+
+
+export function useGetMarketingAdSwitches<TData = Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketingAdSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketingAdSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMarketingAdSwitches<TData = Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMarketingAdSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof getMarketingAdSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMarketingAdSwitches<TData = Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Marketing Ad Switches
+ */
+
+export function useGetMarketingAdSwitches<TData = Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMarketingAdSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMarketingAdSwitchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Set Marketing Ad Switches
+ */
+export const getSetMarketingAdSwitchesUrl = () => {
+
+
+  
+
+  return `/api/v2/marketing/ad-switches`
+}
+
+export const setMarketingAdSwitches = async (marketingAdSwitchesChange: MarketingAdSwitchesChange, options?: RequestInit): Promise<MarketingAdSwitches> => {
+  
+  return apiFetch<MarketingAdSwitches>(getSetMarketingAdSwitchesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      marketingAdSwitchesChange,)
+  }
+);}
+
+
+
+
+export const getSetMarketingAdSwitchesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMarketingAdSwitches>>, TError,{data: MarketingAdSwitchesChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMarketingAdSwitches>>, TError,{data: MarketingAdSwitchesChange}, TContext> => {
+
+const mutationKey = ['setMarketingAdSwitches'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMarketingAdSwitches>>, {data: MarketingAdSwitchesChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setMarketingAdSwitches(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMarketingAdSwitchesMutationResult = NonNullable<Awaited<ReturnType<typeof setMarketingAdSwitches>>>
+    export type SetMarketingAdSwitchesMutationBody = MarketingAdSwitchesChange
+    export type SetMarketingAdSwitchesMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Marketing Ad Switches
+ */
+export const useSetMarketingAdSwitches = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMarketingAdSwitches>>, TError,{data: MarketingAdSwitchesChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMarketingAdSwitches>>,
+        TError,
+        {data: MarketingAdSwitchesChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSetMarketingAdSwitchesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary List Ads Exports
  */
 export const getListAdsExportsUrl = () => {
@@ -560,6 +880,565 @@ export const usePostAdsExportResult = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPostAdsExportResultMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask to write an approved budget move's new caps to the platform. Each waits for a person's confirmation; nothing is written yet. Refused (409) while the step is off.
+ * @summary Request Marketing Budget Move Ad Cap
+ */
+export const getRequestMarketingBudgetMoveAdCapUrl = (moveId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/budget-moves/${moveId}/ad-cap`
+}
+
+export const requestMarketingBudgetMoveAdCap = async (moveId: string, options?: RequestInit): Promise<MarketingAdActionList> => {
+  
+  return apiFetch<MarketingAdActionList>(getRequestMarketingBudgetMoveAdCapUrl(moveId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRequestMarketingBudgetMoveAdCapMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>, TError,{moveId: string}, TContext> => {
+
+const mutationKey = ['requestMarketingBudgetMoveAdCap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>, {moveId: string}> = (props) => {
+          const {moveId} = props ?? {};
+
+          return  requestMarketingBudgetMoveAdCap(moveId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestMarketingBudgetMoveAdCapMutationResult = NonNullable<Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>>
+    
+    export type RequestMarketingBudgetMoveAdCapMutationError = HTTPValidationError
+
+    /**
+ * @summary Request Marketing Budget Move Ad Cap
+ */
+export const useRequestMarketingBudgetMoveAdCap = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestMarketingBudgetMoveAdCap>>,
+        TError,
+        {moveId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRequestMarketingBudgetMoveAdCapMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Every step taken toward the ad platform for this campaign, newest first.
+ * @summary List Marketing Campaign Ad Actions
+ */
+export const getListMarketingCampaignAdActionsUrl = (campaignId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-actions`
+}
+
+export const listMarketingCampaignAdActions = async (campaignId: string, options?: RequestInit): Promise<MarketingAdActionList> => {
+  
+  return apiFetch<MarketingAdActionList>(getListMarketingCampaignAdActionsUrl(campaignId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListMarketingCampaignAdActionsQueryKey = (campaignId?: string,) => {
+    return [
+    `/api/v2/marketing/campaigns/${campaignId}/ad-actions`
+    ] as const;
+    }
+
+    
+export const getListMarketingCampaignAdActionsQueryOptions = <TData = Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError = HTTPValidationError>(campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMarketingCampaignAdActionsQueryKey(campaignId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>> = ({ signal }) => listMarketingCampaignAdActions(campaignId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(campaignId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMarketingCampaignAdActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>>
+export type ListMarketingCampaignAdActionsQueryError = HTTPValidationError
+
+
+export function useListMarketingCampaignAdActions<TData = Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError = HTTPValidationError>(
+ campaignId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingCampaignAdActions>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingCampaignAdActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingCampaignAdActions<TData = Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingCampaignAdActions>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingCampaignAdActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingCampaignAdActions<TData = Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Marketing Campaign Ad Actions
+ */
+
+export function useListMarketingCampaignAdActions<TData = Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMarketingCampaignAdActionsQueryOptions(campaignId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary List Marketing Campaign Ad Copy
+ */
+export const getListMarketingCampaignAdCopyUrl = (campaignId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-copy`
+}
+
+export const listMarketingCampaignAdCopy = async (campaignId: string, options?: RequestInit): Promise<MarketingCampaignPieceList> => {
+  
+  return apiFetch<MarketingCampaignPieceList>(getListMarketingCampaignAdCopyUrl(campaignId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListMarketingCampaignAdCopyQueryKey = (campaignId?: string,) => {
+    return [
+    `/api/v2/marketing/campaigns/${campaignId}/ad-copy`
+    ] as const;
+    }
+
+    
+export const getListMarketingCampaignAdCopyQueryOptions = <TData = Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError = HTTPValidationError>(campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMarketingCampaignAdCopyQueryKey(campaignId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>> = ({ signal }) => listMarketingCampaignAdCopy(campaignId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(campaignId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMarketingCampaignAdCopyQueryResult = NonNullable<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>>
+export type ListMarketingCampaignAdCopyQueryError = HTTPValidationError
+
+
+export function useListMarketingCampaignAdCopy<TData = Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError = HTTPValidationError>(
+ campaignId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingCampaignAdCopy<TData = Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>,
+          TError,
+          Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMarketingCampaignAdCopy<TData = Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Marketing Campaign Ad Copy
+ */
+
+export function useListMarketingCampaignAdCopy<TData = Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError = HTTPValidationError>(
+ campaignId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMarketingCampaignAdCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMarketingCampaignAdCopyQueryOptions(campaignId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Link an Ad copy piece to the campaign. Only a piece of kind Ad copy can be linked.
+ * @summary Link Marketing Campaign Ad Copy
+ */
+export const getLinkMarketingCampaignAdCopyUrl = (campaignId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-copy`
+}
+
+export const linkMarketingCampaignAdCopy = async (campaignId: string,
+    marketingCampaignPieceLink: MarketingCampaignPieceLink, options?: RequestInit): Promise<MarketingCampaignPieceList> => {
+  
+  return apiFetch<MarketingCampaignPieceList>(getLinkMarketingCampaignAdCopyUrl(campaignId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      marketingCampaignPieceLink,)
+  }
+);}
+
+
+
+
+export const getLinkMarketingCampaignAdCopyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>, TError,{campaignId: string;data: MarketingCampaignPieceLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>, TError,{campaignId: string;data: MarketingCampaignPieceLink}, TContext> => {
+
+const mutationKey = ['linkMarketingCampaignAdCopy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>, {campaignId: string;data: MarketingCampaignPieceLink}> = (props) => {
+          const {campaignId,data} = props ?? {};
+
+          return  linkMarketingCampaignAdCopy(campaignId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkMarketingCampaignAdCopyMutationResult = NonNullable<Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>>
+    export type LinkMarketingCampaignAdCopyMutationBody = MarketingCampaignPieceLink
+    export type LinkMarketingCampaignAdCopyMutationError = HTTPValidationError
+
+    /**
+ * @summary Link Marketing Campaign Ad Copy
+ */
+export const useLinkMarketingCampaignAdCopy = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>, TError,{campaignId: string;data: MarketingCampaignPieceLink}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkMarketingCampaignAdCopy>>,
+        TError,
+        {campaignId: string;data: MarketingCampaignPieceLink},
+        TContext
+      > => {
+
+      const mutationOptions = getLinkMarketingCampaignAdCopyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Unlink Marketing Campaign Ad Copy
+ */
+export const getUnlinkMarketingCampaignAdCopyUrl = (campaignId: string,
+    pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-copy/${pieceId}`
+}
+
+export const unlinkMarketingCampaignAdCopy = async (campaignId: string,
+    pieceId: string, options?: RequestInit): Promise<MarketingCampaignPieceList> => {
+  
+  return apiFetch<MarketingCampaignPieceList>(getUnlinkMarketingCampaignAdCopyUrl(campaignId,pieceId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getUnlinkMarketingCampaignAdCopyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>, TError,{campaignId: string;pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>, TError,{campaignId: string;pieceId: string}, TContext> => {
+
+const mutationKey = ['unlinkMarketingCampaignAdCopy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>, {campaignId: string;pieceId: string}> = (props) => {
+          const {campaignId,pieceId} = props ?? {};
+
+          return  unlinkMarketingCampaignAdCopy(campaignId,pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkMarketingCampaignAdCopyMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>>
+    
+    export type UnlinkMarketingCampaignAdCopyMutationError = HTTPValidationError
+
+    /**
+ * @summary Unlink Marketing Campaign Ad Copy
+ */
+export const useUnlinkMarketingCampaignAdCopy = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>, TError,{campaignId: string;pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkMarketingCampaignAdCopy>>,
+        TError,
+        {campaignId: string;pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getUnlinkMarketingCampaignAdCopyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Create the approved campaign on its ad platform as a DRAFT. Refused (409) while the step is off, and until every linked Ad copy piece is approved. A person makes it live there.
+ * @summary Create Marketing Campaign Ad Draft
+ */
+export const getCreateMarketingCampaignAdDraftUrl = (campaignId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-draft`
+}
+
+export const createMarketingCampaignAdDraft = async (campaignId: string, options?: RequestInit): Promise<MarketingAdAction> => {
+  
+  return apiFetch<MarketingAdAction>(getCreateMarketingCampaignAdDraftUrl(campaignId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCreateMarketingCampaignAdDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>, TError,{campaignId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>, TError,{campaignId: string}, TContext> => {
+
+const mutationKey = ['createMarketingCampaignAdDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>, {campaignId: string}> = (props) => {
+          const {campaignId} = props ?? {};
+
+          return  createMarketingCampaignAdDraft(campaignId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMarketingCampaignAdDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>>
+    
+    export type CreateMarketingCampaignAdDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Marketing Campaign Ad Draft
+ */
+export const useCreateMarketingCampaignAdDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>, TError,{campaignId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMarketingCampaignAdDraft>>,
+        TError,
+        {campaignId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateMarketingCampaignAdDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Read the campaign's status (draft, paused or active) back from the platform.
+ * @summary Refresh Marketing Campaign Ad Status
+ */
+export const getRefreshMarketingCampaignAdStatusUrl = (campaignId: string,) => {
+
+
+  
+
+  return `/api/v2/marketing/campaigns/${campaignId}/ad-status/refresh`
+}
+
+export const refreshMarketingCampaignAdStatus = async (campaignId: string, options?: RequestInit): Promise<MarketingAdStatus> => {
+  
+  return apiFetch<MarketingAdStatus>(getRefreshMarketingCampaignAdStatusUrl(campaignId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshMarketingCampaignAdStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>, TError,{campaignId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>, TError,{campaignId: string}, TContext> => {
+
+const mutationKey = ['refreshMarketingCampaignAdStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>, {campaignId: string}> = (props) => {
+          const {campaignId} = props ?? {};
+
+          return  refreshMarketingCampaignAdStatus(campaignId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshMarketingCampaignAdStatusMutationResult = NonNullable<Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>>
+    
+    export type RefreshMarketingCampaignAdStatusMutationError = HTTPValidationError
+
+    /**
+ * @summary Refresh Marketing Campaign Ad Status
+ */
+export const useRefreshMarketingCampaignAdStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>, TError,{campaignId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshMarketingCampaignAdStatus>>,
+        TError,
+        {campaignId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshMarketingCampaignAdStatusMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

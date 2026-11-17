@@ -55,12 +55,17 @@ import type {
   MeasureDaysChange,
   PublishDetailsIn,
   PublishRefreshed,
+  PublishSlotChange,
+  PublishSlotView,
   PublishTargets,
   PublishTargetsChange,
   Say,
   SendBackByLink,
   SuggestedChains,
-  SuggestedChainsIn
+  SuggestedChainsIn,
+  ToolPublishDetailsIn,
+  ToolPublishRefreshed,
+  ToolPublishView
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -562,6 +567,180 @@ export const useRefreshContentPiecesPublishStatus = <TError = unknown,
       > => {
 
       const mutationOptions = getRefreshContentPiecesPublishStatusMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The publish slots, one per tool kind, and whether each is on and connected. All are off to begin with.
+ * @summary List Content Publish Slots
+ */
+export const getListContentPublishSlotsUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-slots`
+}
+
+export const listContentPublishSlots = async ( options?: RequestInit): Promise<PublishSlotView[]> => {
+  
+  return apiFetch<PublishSlotView[]>(getListContentPublishSlotsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContentPublishSlotsQueryKey = () => {
+    return [
+    `/api/v2/content-pieces/publish-slots`
+    ] as const;
+    }
+
+    
+export const getListContentPublishSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listContentPublishSlots>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContentPublishSlotsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContentPublishSlots>>> = ({ signal }) => listContentPublishSlots({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContentPublishSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listContentPublishSlots>>>
+export type ListContentPublishSlotsQueryError = unknown
+
+
+export function useListContentPublishSlots<TData = Awaited<ReturnType<typeof listContentPublishSlots>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentPublishSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listContentPublishSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentPublishSlots<TData = Awaited<ReturnType<typeof listContentPublishSlots>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContentPublishSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listContentPublishSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContentPublishSlots<TData = Awaited<ReturnType<typeof listContentPublishSlots>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Content Publish Slots
+ */
+
+export function useListContentPublishSlots<TData = Awaited<ReturnType<typeof listContentPublishSlots>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContentPublishSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContentPublishSlotsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins only: switch a slot on or off and keep its non-secret settings. Keys are never saved here; they belong to the tool's connection in Settings, Integrations.
+ * @summary Change Content Publish Slot
+ */
+export const getChangeContentPublishSlotUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/publish-slots/${key}`
+}
+
+export const changeContentPublishSlot = async (key: string,
+    publishSlotChange: PublishSlotChange, options?: RequestInit): Promise<PublishSlotView> => {
+  
+  return apiFetch<PublishSlotView>(getChangeContentPublishSlotUrl(key),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      publishSlotChange,)
+  }
+);}
+
+
+
+
+export const getChangeContentPublishSlotMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentPublishSlot>>, TError,{key: string;data: PublishSlotChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentPublishSlot>>, TError,{key: string;data: PublishSlotChange}, TContext> => {
+
+const mutationKey = ['changeContentPublishSlot'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentPublishSlot>>, {key: string;data: PublishSlotChange}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  changeContentPublishSlot(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentPublishSlotMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentPublishSlot>>>
+    export type ChangeContentPublishSlotMutationBody = PublishSlotChange
+    export type ChangeContentPublishSlotMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Publish Slot
+ */
+export const useChangeContentPublishSlot = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentPublishSlot>>, TError,{key: string;data: PublishSlotChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentPublishSlot>>,
+        TError,
+        {key: string;data: PublishSlotChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentPublishSlotMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1124,6 +1303,77 @@ export const usePreviewSuggestedChains = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPreviewSuggestedChainsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Refresh status on the list: ask every tool about its staged pieces at once. It only reads.
+ * @summary Refresh Content Pieces Tool Status
+ */
+export const getRefreshContentPiecesToolStatusUrl = () => {
+
+
+  
+
+  return `/api/v2/content-pieces/tool-publish-refresh`
+}
+
+export const refreshContentPiecesToolStatus = async ( options?: RequestInit): Promise<ToolPublishRefreshed> => {
+  
+  return apiFetch<ToolPublishRefreshed>(getRefreshContentPiecesToolStatusUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshContentPiecesToolStatusMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>, TError,void, TContext> => {
+
+const mutationKey = ['refreshContentPiecesToolStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>, void> = () => {
+          
+
+          return  refreshContentPiecesToolStatus(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshContentPiecesToolStatusMutationResult = NonNullable<Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>>
+    
+    export type RefreshContentPiecesToolStatusMutationError = unknown
+
+    /**
+ * @summary Refresh Content Pieces Tool Status
+ */
+export const useRefreshContentPiecesToolStatus = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshContentPiecesToolStatus>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshContentPiecesToolStatusMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -2045,6 +2295,324 @@ export const useSubmitContentPiece = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSubmitContentPieceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Where this piece stands in its tool (LinkedIn, Brevo, Gmail), and the buttons you may press.
+ * @summary Get Content Piece Tool Publish
+ */
+export const getGetContentPieceToolPublishUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/tool-publish`
+}
+
+export const getContentPieceToolPublish = async (pieceId: string, options?: RequestInit): Promise<ToolPublishView> => {
+  
+  return apiFetch<ToolPublishView>(getGetContentPieceToolPublishUrl(pieceId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetContentPieceToolPublishQueryKey = (pieceId?: string,) => {
+    return [
+    `/api/v2/content-pieces/${pieceId}/tool-publish`
+    ] as const;
+    }
+
+    
+export const getGetContentPieceToolPublishQueryOptions = <TData = Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError = HTTPValidationError>(pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContentPieceToolPublishQueryKey(pieceId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContentPieceToolPublish>>> = ({ signal }) => getContentPieceToolPublish(pieceId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(pieceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContentPieceToolPublishQueryResult = NonNullable<Awaited<ReturnType<typeof getContentPieceToolPublish>>>
+export type GetContentPieceToolPublishQueryError = HTTPValidationError
+
+
+export function useGetContentPieceToolPublish<TData = Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError = HTTPValidationError>(
+ pieceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentPieceToolPublish>>,
+          TError,
+          Awaited<ReturnType<typeof getContentPieceToolPublish>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentPieceToolPublish<TData = Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContentPieceToolPublish>>,
+          TError,
+          Awaited<ReturnType<typeof getContentPieceToolPublish>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetContentPieceToolPublish<TData = Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Content Piece Tool Publish
+ */
+
+export function useGetContentPieceToolPublish<TData = Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError = HTTPValidationError>(
+ pieceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContentPieceToolPublish>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContentPieceToolPublishQueryOptions(pieceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Fill in what the tool needs from the author (who a mail is to, a subject line), before the piece goes out.
+ * @summary Change Content Piece Tool Details
+ */
+export const getChangeContentPieceToolDetailsUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/tool-publish`
+}
+
+export const changeContentPieceToolDetails = async (pieceId: string,
+    toolPublishDetailsIn: ToolPublishDetailsIn, options?: RequestInit): Promise<ToolPublishView> => {
+  
+  return apiFetch<ToolPublishView>(getChangeContentPieceToolDetailsUrl(pieceId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      toolPublishDetailsIn,)
+  }
+);}
+
+
+
+
+export const getChangeContentPieceToolDetailsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentPieceToolDetails>>, TError,{pieceId: string;data: ToolPublishDetailsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeContentPieceToolDetails>>, TError,{pieceId: string;data: ToolPublishDetailsIn}, TContext> => {
+
+const mutationKey = ['changeContentPieceToolDetails'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeContentPieceToolDetails>>, {pieceId: string;data: ToolPublishDetailsIn}> = (props) => {
+          const {pieceId,data} = props ?? {};
+
+          return  changeContentPieceToolDetails(pieceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeContentPieceToolDetailsMutationResult = NonNullable<Awaited<ReturnType<typeof changeContentPieceToolDetails>>>
+    export type ChangeContentPieceToolDetailsMutationBody = ToolPublishDetailsIn
+    export type ChangeContentPieceToolDetailsMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Content Piece Tool Details
+ */
+export const useChangeContentPieceToolDetails = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeContentPieceToolDetails>>, TError,{pieceId: string;data: ToolPublishDetailsIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeContentPieceToolDetails>>,
+        TError,
+        {pieceId: string;data: ToolPublishDetailsIn},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeContentPieceToolDetailsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Refresh status: ask the tool now whether this piece was sent or is still up. It only reads.
+ * @summary Refresh Content Piece Tool Status
+ */
+export const getRefreshContentPieceToolStatusUrl = (pieceId: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/tool-publish-refresh`
+}
+
+export const refreshContentPieceToolStatus = async (pieceId: string, options?: RequestInit): Promise<ToolPublishView> => {
+  
+  return apiFetch<ToolPublishView>(getRefreshContentPieceToolStatusUrl(pieceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshContentPieceToolStatusMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPieceToolStatus>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshContentPieceToolStatus>>, TError,{pieceId: string}, TContext> => {
+
+const mutationKey = ['refreshContentPieceToolStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshContentPieceToolStatus>>, {pieceId: string}> = (props) => {
+          const {pieceId} = props ?? {};
+
+          return  refreshContentPieceToolStatus(pieceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshContentPieceToolStatusMutationResult = NonNullable<Awaited<ReturnType<typeof refreshContentPieceToolStatus>>>
+    
+    export type RefreshContentPieceToolStatusMutationError = HTTPValidationError
+
+    /**
+ * @summary Refresh Content Piece Tool Status
+ */
+export const useRefreshContentPieceToolStatus = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshContentPieceToolStatus>>, TError,{pieceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshContentPieceToolStatus>>,
+        TError,
+        {pieceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshContentPieceToolStatusMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A button on an approved piece: Post (the owner's click is the go-live), Send test (internal addresses only), or Try again after a failure.
+ * @summary Act On Content Piece Tool Publish
+ */
+export const getActOnContentPieceToolPublishUrl = (pieceId: string,
+    action: string,) => {
+
+
+  
+
+  return `/api/v2/content-pieces/${pieceId}/tool-publish/${action}`
+}
+
+export const actOnContentPieceToolPublish = async (pieceId: string,
+    action: string, options?: RequestInit): Promise<ContentPieceDetail> => {
+  
+  return apiFetch<ContentPieceDetail>(getActOnContentPieceToolPublishUrl(pieceId,action),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getActOnContentPieceToolPublishMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnContentPieceToolPublish>>, TError,{pieceId: string;action: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actOnContentPieceToolPublish>>, TError,{pieceId: string;action: string}, TContext> => {
+
+const mutationKey = ['actOnContentPieceToolPublish'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actOnContentPieceToolPublish>>, {pieceId: string;action: string}> = (props) => {
+          const {pieceId,action} = props ?? {};
+
+          return  actOnContentPieceToolPublish(pieceId,action,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActOnContentPieceToolPublishMutationResult = NonNullable<Awaited<ReturnType<typeof actOnContentPieceToolPublish>>>
+    
+    export type ActOnContentPieceToolPublishMutationError = HTTPValidationError
+
+    /**
+ * @summary Act On Content Piece Tool Publish
+ */
+export const useActOnContentPieceToolPublish = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnContentPieceToolPublish>>, TError,{pieceId: string;action: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof actOnContentPieceToolPublish>>,
+        TError,
+        {pieceId: string;action: string},
+        TContext
+      > => {
+
+      const mutationOptions = getActOnContentPieceToolPublishMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

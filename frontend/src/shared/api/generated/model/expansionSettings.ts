@@ -8,4 +8,6 @@
 export interface ExpansionSettings {
   /** Whether the daily sweep looks for new Closed Won customers by itself (off until an admin turns it on). */
   auto_sync: boolean;
+  /** Whether the daily check raises a play card for an anniversary or a coming renewal by itself (off until an admin turns it on). */
+  daily_check?: boolean;
 }
