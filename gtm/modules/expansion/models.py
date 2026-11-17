@@ -43,17 +43,21 @@ class ExpansionPlayRecord(Base):
     """The play card a go-live raises: a suggestion to look at expanding this customer, accepted or declined by the Marketing team."""
 
     __tablename__ = "expansion_plays"
-    __table_args__ = (Index("ix_expansion_plays_status", "status", "created_at"), Index("uq_expansion_plays_milestone", "milestone_id", unique=True))
+    __table_args__ = (Index("ix_expansion_plays_status", "status", "created_at"), Index("uq_expansion_plays_milestone_trigger", "milestone_id", "trigger", unique=True))
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))
     milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("expansion_milestones.id", ondelete="CASCADE"))
+    trigger: Mapped[str] = mapped_column(String(24), server_default="go_live")  # what raised it: go_live, or a later moment the daily check found (gtm.modules.expansion.triggers)
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(16), server_default="proposed")  # proposed | accepted | declined
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the Marketing task that asks someone to look at it
     decided_by_id: Mapped[uuid.UUID | None] = _user()
     decided_on: Mapped[date | None] = mapped_column(Date)
     decision_note: Mapped[str | None] = mapped_column(Text)
+    # What accepting made (D42-3): the expansion deal for the account's owner and the draft email waiting on their Review & send. Plain ids, never foreign keys into Sales.
+    deal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -80,5 +84,7 @@ class ExpansionSettingsRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     auto_sync: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # The daily expansion check (D42-1): looks for anniversaries and renewals coming up and raises a play card for each. Off until an admin turns it on.
+    daily_check: Mapped[bool] = mapped_column(Boolean, server_default="false")
     updated_by_id: Mapped[uuid.UUID | None] = _user()
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

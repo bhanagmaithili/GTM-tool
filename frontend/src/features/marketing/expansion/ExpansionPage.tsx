@@ -26,7 +26,7 @@ const FILTERS = [
   { value: "declined", label: "Declined" },
 ] as const;
 
-/** Expansion: the play card each customer go-live raises, and the milestones (go-live, milestone, renewal) kept on customer accounts. Nothing is sent and no deal changes. */
+/** Expansion: the play card each customer go-live raises, and the milestones (go-live, milestone, renewal) kept on customer accounts. Nothing is sent. */
 export function ExpansionPage() {
   const queryClient = useQueryClient();
   const { data: me } = useMe();

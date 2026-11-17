@@ -102,6 +102,8 @@ from gtm.modules.content_sequence_templates.api import router as content_sequenc
 from gtm.modules.advocacy.api import router as advocacy_router
 from gtm.modules.advocacy.api import settings_router as advocacy_settings_router
 from gtm.modules.advocacy.asks_api import router as advocacy_asks_router
+from gtm.modules.advocacy.review_ask_api import router as advocacy_review_ask_router
+from gtm.modules.advocacy.reference_api import router as advocacy_reference_router
 from gtm.modules.community_cards.api import router as community_cards_router
 from gtm.modules.community_watch.api import router as community_watch_router
 from gtm.modules.directories.api import router as directories_router
@@ -161,6 +163,8 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     advocacy_router,
     advocacy_settings_router,
     advocacy_asks_router,
+    advocacy_review_ask_router,
+    advocacy_reference_router,
     community_cards_router,
     community_watch_router,
     directories_router,

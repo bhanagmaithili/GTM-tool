@@ -1,6 +1,7 @@
 """Merge two deals at one account (Rakesh, 10 Nov): Head of Sales and admins only, nothing hard-deleted, undoable for 7 days."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta
 
 import pytest
@@ -82,6 +83,27 @@ async def test_a_merge_moves_what_hangs_on_the_other_deal_and_leaves_it_soft_del
     kept = (await db_session.execute(text("SELECT description, geography, stakeholder_count FROM deals WHERE id = :d"), {"d": survivor})).one()
     assert kept.description == "Came from the SDR" and kept.geography == "US" and kept.stakeholder_count == 2  # an empty value filled, its own kept
     assert record.undo_until == NOW + timedelta(days=7) and record.summary["moved"]["activities"] == 3 and record.journal["filled"] == {"description": None}
+
+
+async def test_an_expansion_play_follows_the_surviving_deal_and_goes_back_on_undo(db_session):
+    from gtm.modules.expansion.models import ExpansionMilestoneRecord as Milestone
+    from gtm.modules.expansion.models import ExpansionPlayRecord as Play
+
+    ae, account, survivor, other = await _scene(db_session)
+    milestone = Milestone(id=uuid.uuid4(), account_id=account, kind="go_live", title="Went live", source="manual")
+    db_session.add(milestone)
+    await db_session.flush()
+    play = Play(id=uuid.uuid4(), account_id=account, milestone_id=milestone.id, title="Expansion play", status="accepted", deal_id=other)
+    db_session.add(play)
+    await db_session.commit()
+    head = await make_user(db_session, role="sales_head", name="John")
+    record = await merge.merge(db_session, actor(head, "sales_head"), survivor, other, NOW)
+    await db_session.commit()
+    assert await _count(db_session, "expansion_plays", survivor) == 1 and await _count(db_session, "expansion_plays", other) == 0  # the play follows the deal that stays
+    assert record.summary["moved"]["expansion_plays"] == 1
+    await merge.undo(db_session, actor(head, "sales_head"), record.id, NOW + timedelta(days=1))
+    await db_session.commit()
+    assert await _count(db_session, "expansion_plays", other) == 1 and await _count(db_session, "expansion_plays", survivor) == 0
 
 
 async def test_a_merge_can_be_undone_for_seven_days_and_puts_back_exactly_what_moved(db_session):
