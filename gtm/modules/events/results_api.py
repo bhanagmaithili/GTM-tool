@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.events import accounts_service as service
-from gtm.modules.events import results, results_goals, results_review
+from gtm.modules.events import results, results_goals, results_review, webinar_results
 from gtm.modules.events.accounts_schemas import SlotRunStarted
 from gtm.modules.events.results_schemas import EventResults, GoalsChange
 from gtm.platform.auth import Actor, CurrentActor
@@ -29,7 +29,7 @@ async def _read(session: DbSession, event_id: uuid.UUID, actor: Actor) -> EventR
         event_id=event_id, can_edit_goals=_may_edit(actor), goals=goals, history=await results_goals.history(session, event_id),
         meetings=results.measure(goals.meetings, actuals.meetings), demos=results.measure(goals.demos, actuals.demos),
         pipeline=results.money_goal(goals.pipeline_amount, goals.pipeline_currency, actuals.deals.amounts), cost=results.money_goal(goals.cost_target, goals.cost_currency, actuals.spend.cost),
-        actuals=actuals, groups=groups, tier1_available=tier1, unmatched=unmatched, lessons=await results_review.lessons(session, event), counting_note=results.COUNTING_NOTE,
+        actuals=actuals, groups=groups, tier1_available=tier1, unmatched=unmatched, webinar=await webinar_results.figures(session, event, actuals.spend.cost, [(m.id, m.company_id) for m in await results._meeting_rows(session, event_id)]), lessons=await results_review.lessons(session, event), counting_note=results.COUNTING_NOTE,
     )  # fmt: skip
 
 

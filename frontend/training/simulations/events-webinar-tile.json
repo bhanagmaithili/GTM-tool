@@ -1,0 +1,33 @@
+{
+  "id": "events-webinar-tile",
+  "title": "Webinar results on the event",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "events",
+  "spec_sections": [
+    "events-webinar-tile"
+  ],
+  "release": "v5.87-webtile",
+  "version": "v5.87-webtile",
+  "duration_min": 2,
+  "sandbox": "events_v1",
+  "routes": [
+    "/events"
+  ],
+  "summary": "Open a webinar event's Results tab and read registered, attended, attendance rate, meetings from attendees and cost per attendee. Before the Zoom sync runs it says No source yet.",
+  "learned": [
+    "Reading the webinar results",
+    "What No source yet means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/events",
+      "target": "event-results-webinar",
+      "text": "On a webinar event, Results has a Webinar results section: registered, attended, the attendance rate, meetings from attendees and the cost per attendee in each currency. Until the Zoom sync has brought people in, it says No source yet instead of zeros. Nothing is sent.",
+      "action": "next"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import type { GroupRow } from './groupRow';
 import type { GoalHistoryItem } from './goalHistoryItem';
 import type { Lessons } from './lessons';
 import type { Unmatched } from './unmatched';
+import type { EventResultsWebinar } from './eventResultsWebinar';
 
 export interface EventResults {
   actuals: Actuals;
@@ -29,4 +30,6 @@ export interface EventResults {
   /** True once accounts carry an ABM tier; until then the Tier 1 column is not shown. */
   tier1_available: boolean;
   unmatched: Unmatched;
+  /** The webinar results tile (E50-2); only on a webinar event. */
+  webinar?: EventResultsWebinar;
 }

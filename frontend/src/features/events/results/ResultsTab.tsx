@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { getEventResultsQueryKey, showLastEditionsLessons, useEventResults } from "@/shared/api/generated/events/events";
-import type { Actuals, EventResults, GoalProgress, MoneyGoal } from "@/shared/api/generated/model";
+import type { Actuals, EventResults, GoalProgress, MoneyGoal, WebinarResults } from "@/shared/api/generated/model";
 import { formatDay } from "@/shared/lib/format";
 import { useCan } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
@@ -91,6 +91,20 @@ function SpendSection({ a }: { a: Actuals }) {
   );
 }
 
+function WebinarSection({ w }: { w: WebinarResults }) {
+  if (!w.has_source) return <p className="text-sm text-fg-muted">{w.note ?? "No source yet"}: the Zoom sync has not brought anyone in for this webinar.</p>;
+  return (
+    <ul className="flex min-w-0 flex-col divide-y divide-line-subtle rounded-md border border-line-subtle">
+      <Row label="Registered" goal="" actual={w.registered} />
+      <Row label="Attended" goal="" actual={w.attended} />
+      <Row label="Attendance rate" goal="" actual={w.attendance_rate_pct == null ? "Not shown" : `${w.attendance_rate_pct}%`} />
+      <Row label="Meetings from attendees" goal="" actual={w.meetings_from_attendees} note="Meetings tagged to this event with a company an attendee belongs to." />
+      <Row label="Cost per attendee" goal="" actual={w.cost_per_attendee?.length ? money(w.cost_per_attendee) : "Not shown"} note="One figure per currency, never converted." />
+      <Row label="As of" goal="" actual={w.as_of ? formatDay(w.as_of) : "No sync yet"} note="The last Zoom sync." />
+    </ul>
+  );
+}
+
 function GroupsSection({ data }: { data: EventResults }) {
   const tier = Boolean(data.tier1_available);
   return (
@@ -146,6 +160,7 @@ export function ResultsTab({ eventId }: { eventId: string }) {
     { id: "goals", title: "Goals and actuals", tour: "event-results-section-goals", count: `${a.meetings} ${a.meetings === 1 ? "meeting" : "meetings"}, ${plural(a.demos, "demo")}`, render: () => <GoalsSection eventId={eventId} data={data} /> },
     { id: "leads", title: "Leads and deals", count: plural(a.leads.total, "lead"), done: a.deals.count ? plural(a.deals.count, "deal") : undefined, render: () => <LeadsSection a={a} /> },
     { id: "spend", title: "Spend", count: totalsText(a.spend.cost) || "No cost yet", render: () => <SpendSection a={a} /> },
+    ...(data.webinar ? [{ id: "webinar", title: "Webinar results", tour: "event-results-webinar", count: data.webinar.has_source ? `${data.webinar.attended} of ${data.webinar.registered} attended` : "No source yet", render: () => <WebinarSection w={data.webinar as WebinarResults} /> }] : []),
     { id: "groups", title: "Replies and meetings by group", count: plural(data.groups.length, "group"), render: () => <GroupsSection data={data} /> },
     { id: "unmatched", title: "Scans not in the CRM", count: plural(data.unmatched.count, "scan"), render: () => <UnmatchedSection data={data} /> },
     { id: "lessons", title: "Last edition's lessons", count: data.lessons.summary ? "Ready" : data.lessons.previous ? "Not asked yet" : "No earlier edition", render: () => <LessonsSection eventId={eventId} data={data} refresh={refresh} /> },
