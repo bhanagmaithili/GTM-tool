@@ -88,6 +88,13 @@ MERGE_FIELDS: dict[str, str] = {
     "title": "Title",
     "sender_first_name": "Your first name",
     "sender_name": "Your name",
+    # Filled for a sequence started from an event page (sequences/event_merge.py); blank for anyone else, so a step using one is held back, never sent with a gap.
+    "event_name": "Event name",
+    "event_dates": "Event dates",
+    "event_stand": "Our stand at the event",
+    "event_pass_offer": "The pass offer for the event",
+    "last_touch": "Your last touch with them",
+    "deal_topic": "Their open deal's topic",
 }
 
 # The workspace's sending rules until Settings → Sequences changes them.

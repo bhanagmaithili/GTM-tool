@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts import gone
 from gtm.modules.prospects.designation import clause as designation_clause
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences.merge import piece_problems, pieces_in, unknown_fields
+from gtm.modules.sequences.merge import bracket_gaps, piece_problems, pieces_in, unknown_fields
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord, VersionRecord
 from gtm.modules.sequences.schemas import (
     PeopleCounts, SequenceDetail, SequenceSettings, SequenceSummary, Step, StepIn, Template, VersionRef,
@@ -291,6 +291,8 @@ async def publish(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, n
         raise Unprocessable("Add at least one step first.")
     if found := [f"Step {i}: {p}" for i, ps in enumerate(problems(steps), start=1) for p in ps]:
         raise Unprocessable(" ".join(found[:3]))
+    if sequence.workspace == "marketing" and (left := bracket_gaps(steps)):
+        raise Unprocessable(f"Fill in or remove the placeholders in square brackets before publishing: {left[0]}")  # E47-1: a gap like [Company] or [pass offer] must never go out
     now = utc_now_naive()
     if sequence.current_version_id:
         previous = await session.get(VersionRecord, sequence.current_version_id)

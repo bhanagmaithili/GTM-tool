@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.settings import sending_on
 from gtm.modules.outreach import linkedin_rules
+from gtm.modules.sequences import event_merge
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord as _link
@@ -125,7 +126,7 @@ async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: St
     """The task a person does for this step: the step's own title (merged), or a plain one."""
     contact, account, sender = await person(session, enrollment)
     name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else "them"
-    values = merge_values(contact, account, sender) if contact else {}
+    values = await event_merge.fill(session, enrollment, merge_values(contact, account, sender)) if contact else {}
     if run.kind == "email":
         title = f"Review and send the email to {name}" if not run.attention else f"Fix the email to {name}"
         description = run.attention
@@ -168,7 +169,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             side.task_id = await task_for(session, enrollment, step, side, now, manual_linkedin=True)
             # The note is still written for them, to copy across or approve on Review & send.
             _, account, sender = await person(session, enrollment)
-            session.add(outreach_making.blank_draft(enrollment, side, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
+            session.add(outreach_making.blank_draft(enrollment, side, step, contact.id, contact.company_id, thread=None, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
             continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
@@ -184,7 +185,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
             thread = "reply" if step.thread_reply and any(earlier.kind == "email" for earlier in steps[:index]) else "new"
-            session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=thread, values=merge_values(contact, account, sender), conf=conf, now=now))
+            session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=thread, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
         enrollment.current_step = number
         return run
     enrollment.status, enrollment.completed_at, enrollment.stop_reason = "completed", base, "out_of_steps"
@@ -333,7 +334,7 @@ async def bring_back_waiting(session: AsyncSession, enrollment: EnrollmentRecord
         run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=True)
     else:
         run.status, run.outcome, run.done_at, run.due_at, run.updated_at = "waiting", None, None, due, now
-    session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
+    session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=await event_merge.fill(session, enrollment, merge_values(contact, account, sender)), conf=conf, now=now))
     return True
 
 

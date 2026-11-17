@@ -45,6 +45,8 @@ WHEN_BLANK = "If a variable is blank for someone, their message is held for you 
 FILLS = {
     "first_name": "the prospect's first name", "last_name": "the prospect's last name", "company": "the prospect's company", "title": "the prospect's job title",
     "sender_first_name": "the first name of the rep sending it", "sender_name": "the full name of the rep sending it",
+    "event_name": "the name of the event this was started from", "event_dates": "the event's dates", "event_stand": "our stand at the event",
+    "event_pass_offer": "the pass offer for the event", "last_touch": "when we last spoke or wrote to them", "deal_topic": "what their open deal is about",
 }  # fmt: skip
 # The agent's own prompt is tighter (an email of 60 to 120 words, a connection note under 200 characters); these only bound what the CRM accepts.
 LIMITS = {"subject_max_chars": 120, "body_max_words": 150, "linkedin_connect_max_chars": 300}
@@ -56,8 +58,12 @@ _ASKING = re.compile(r"^\s*(?:please\s+)?(?:provide|add|include|share|specify|su
 NO_REASON = "It didn't say what it needs. Say more about who the template is for and what it should get across."
 
 
-def variables() -> list[TemplateVariable]:
-    return [TemplateVariable(key=key, label=label, fills=FILLS.get(key, label)) for key, label in MERGE_FIELDS.items()]
+EVENT_FIELDS = ("event_name", "event_dates", "event_stand", "event_pass_offer", "last_touch", "deal_topic")  # filled only for people started from an event (sequences/event_merge.py)
+
+
+def variables(of: str = workspace.SALES) -> list[TemplateVariable]:
+    """What a template can hold. The six event fields are offered only in the Marketing workspace, where sequences are started from events; Sales and Partnerships see what they always did."""
+    return [TemplateVariable(key=key, label=label, fills=FILLS.get(key, label)) for key, label in MERGE_FIELDS.items() if of == workspace.MARKETING or key not in EVENT_FIELDS]
 
 
 async def _slot(session: AsyncSession) -> StudioJobSlotRecord | None:
@@ -67,7 +73,7 @@ async def _slot(session: AsyncSession) -> StudioJobSlotRecord | None:
 
 async def state(session: AsyncSession, actor: Actor) -> TemplateWriterState:
     why = "Not while viewing as someone else." if actor.impersonated_by else None if await _slot(session) is not None else OFF
-    return TemplateWriterState(ready=why is None, why_not=why, variables=variables(), when_blank=WHEN_BLANK, pieces_ready=await pieces.usable_slot(session, workspace.current(session)) is not None,
+    return TemplateWriterState(ready=why is None, why_not=why, variables=variables(workspace.current(session)), when_blank=WHEN_BLANK, pieces_ready=await pieces.usable_slot(session, workspace.current(session)) is not None,
                                max_pieces=MAX_PIECES, piece_syntax=PIECE_SYNTAX, piece_help=PIECE_HELP)  # fmt: skip
 
 
@@ -121,7 +127,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "ai_piece_syntax": PIECE_SYNTAX, "max_ai_pieces": MAX_PIECES, "ai_piece_instruction_chars": list(PIECE_WORDS), "ai_pieces_on": await pieces.usable_slot(session, of) is not None,
         **await drafter.library_for(session, of), "workspace": of, "writing_rules": writing_store.for_agent(await writing_store.load(session), draft_check.kind_of(row.channel), of),
         "mode": MODE, "request_id": str(row.id), "channel": row.channel, "description": row.description, "step_number": row.step_number, "is_reply_in_thread": row.in_thread,
-        "variables": [{"key": one.key, "fills": one.fills} for one in variables()], "variable_syntax": "{{key}}", "team_prompt": prompts.compose(written[VOICE], kind), "limits": LIMITS,
+        "variables": [{"key": one.key, "fills": one.fills} for one in variables(of)], "variable_syntax": "{{key}}", "team_prompt": prompts.compose(written[VOICE], kind), "limits": LIMITS,
     }  # fmt: skip
 
 
