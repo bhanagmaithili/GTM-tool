@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 
 import { formatDay } from "@/shared/lib/format";
 import { ChainText } from "./ChainText";
+import { PagesToggle } from "./PagesTable";
 import { Chips, CountsText, Rows, StatePill, WorksIn, type Col } from "./parts";
 import { StandardStrip } from "./StandardStrip";
 import { TargetEditor } from "./TargetEditor";
@@ -57,7 +58,7 @@ export function ChannelsTable({ rows, group, period, showMotion, actions }: { ro
   const withStandard = shown.some((r) => r.standard);  // the column appears only when the server sent the Standard
   const cols: Col<PlanChannelRow>[] = [
     ...(showMotion ? [{ head: "Motion", cell: (r: PlanChannelRow) => <Link to={`/marketing/control/${r.motion_key}`} className="hover:underline">{r.motion_name}</Link> }] : []),
-    { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} /></span> },
+    { head: "Channel", cell: (r) => <span className="font-medium text-fg">{r.name}<Pointer r={r} />{/framer/i.test(r.tool ?? "") ? <PagesToggle channelId={r.id} /> : null}</span> },
     { head: "Owner", cell: (r) => <Owner r={r} /> },
     { head: "Target output", cell: (r) => <TargetCell r={r} /> },
     { head: "Owner works it in", cell: (r) => <WorksIn channel={r} /> },
