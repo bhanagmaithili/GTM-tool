@@ -36,7 +36,8 @@ describe("who sees the Control panel", () => {
     expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Control panel");
     expect(labels(() => true, "sales")).not.toContain("Control panel");
     expect(labels(() => true, "partner")).not.toContain("Control panel");
-    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin")).toHaveLength(1);
+    expect(MARKETING_NAV.flatMap((g) => g.items).filter((i) => i.capability === "marketing_admin").map((i) => i.label)).toEqual(["Control panel", "Channel review"]); // Channel review (the monthly review page) is behind the same permission
+    expect(labels((c) => c !== "marketing_admin", "marketing")).not.toContain("Channel review");
   });
 });
 
