@@ -8,6 +8,7 @@ import { EventsSection } from "./EventsSection";
 
 vi.mock("./EventApprovalsCard", () => ({ EventApprovalsCard: () => <p>Event approvals card</p> }));
 vi.mock("./OverdueEscalationCard", () => ({ OverdueEscalationCard: () => <p>Overdue escalation card</p> }));
+vi.mock("./FitThresholdsCard", () => ({ FitThresholdsCard: () => <p>Fit thresholds card</p> }));
 
 const api = vi.hoisted(() => ({
   view: null as unknown, people: [] as unknown[], sweep: vi.fn(async () => ({ run_id: "r" })), create: vi.fn(), remove: vi.fn(async () => undefined), confirm: vi.fn(async () => undefined), reject: vi.fn(async () => undefined), save: vi.fn(),

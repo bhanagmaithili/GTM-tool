@@ -60,6 +60,7 @@ import type {
   FinanceApproval,
   FinanceApprovals,
   FinanceComment,
+  FitResearch,
   GoalsChange,
   HTTPValidationError,
   ItemComment,
@@ -3621,6 +3622,178 @@ export const useRestoreEventDocument = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Ask Studio to research the event. 409 while the events.fit_research slot is off or a check is already running. Nothing changes but the stored summary.
+ * @summary Run Event Fit Check
+ */
+export const getRunEventFitCheckUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fit-check/run`
+}
+
+export const runEventFitCheck = async (eventId: string, options?: RequestInit): Promise<SlotRunStarted> => {
+  
+  return apiFetch<SlotRunStarted>(getRunEventFitCheckUrl(eventId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRunEventFitCheckMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runEventFitCheck>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runEventFitCheck>>, TError,{eventId: string}, TContext> => {
+
+const mutationKey = ['runEventFitCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runEventFitCheck>>, {eventId: string}> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  runEventFitCheck(eventId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunEventFitCheckMutationResult = NonNullable<Awaited<ReturnType<typeof runEventFitCheck>>>
+    
+    export type RunEventFitCheckMutationError = HTTPValidationError
+
+    /**
+ * @summary Run Event Fit Check
+ */
+export const useRunEventFitCheck = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runEventFitCheck>>, TError,{eventId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runEventFitCheck>>,
+        TError,
+        {eventId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRunEventFitCheckMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The event's fit summary from the research agent, with the verdict, the gates, the evidence mix and the companies. Read only.
+ * @summary Get Event Fit Research
+ */
+export const getGetEventFitResearchUrl = (eventId: string,) => {
+
+
+  
+
+  return `/api/v2/events/${eventId}/fit-research`
+}
+
+export const getEventFitResearch = async (eventId: string, options?: RequestInit): Promise<FitResearch> => {
+  
+  return apiFetch<FitResearch>(getGetEventFitResearchUrl(eventId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetEventFitResearchQueryKey = (eventId?: string,) => {
+    return [
+    `/api/v2/events/${eventId}/fit-research`
+    ] as const;
+    }
+
+    
+export const getGetEventFitResearchQueryOptions = <TData = Awaited<ReturnType<typeof getEventFitResearch>>, TError = HTTPValidationError>(eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEventFitResearchQueryKey(eventId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEventFitResearch>>> = ({ signal }) => getEventFitResearch(eventId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEventFitResearchQueryResult = NonNullable<Awaited<ReturnType<typeof getEventFitResearch>>>
+export type GetEventFitResearchQueryError = HTTPValidationError
+
+
+export function useGetEventFitResearch<TData = Awaited<ReturnType<typeof getEventFitResearch>>, TError = HTTPValidationError>(
+ eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventFitResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getEventFitResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventFitResearch<TData = Awaited<ReturnType<typeof getEventFitResearch>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEventFitResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getEventFitResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetEventFitResearch<TData = Awaited<ReturnType<typeof getEventFitResearch>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Event Fit Research
+ */
+
+export function useGetEventFitResearch<TData = Awaited<ReturnType<typeof getEventFitResearch>>, TError = HTTPValidationError>(
+ eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEventFitResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEventFitResearchQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Set the event's goals to exactly what is sent (an empty field clears that goal). The edit is written to the goals' history.
  * @summary Set Event Goals
  */

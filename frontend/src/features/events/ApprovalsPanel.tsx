@@ -7,11 +7,11 @@ import type { ApprovalView, EventDetail } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea, toast } from "@/shared/ui";
-import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, money, NEEDS_REASON, STATUS_TONES } from "./labels";
+import { APPROVAL_LABELS, decisionLabel, decisionsFor, money, needsReason, STATUS_TONES } from "./labels";
 
 const CURRENCIES = ["USD", "GBP", "INR", "EUR"];
 const OPEN = new Set(["waiting", "more_info"]);
-const BUTTON_LABELS: Record<string, string> = { ...DECISION_LABELS, more_info: "More info" };
+const buttonLabel = (kind: string, decision: string): string => (decision === "more_info" ? "More info" : decisionLabel(kind, decision));
 
 /** "some_new_kind" becomes "Some new kind", for a word the screen has no label for. */
 const words = (value: string): string => {
@@ -94,12 +94,12 @@ function Request({ approval, canEdit, organiser, run }: { approval: ApprovalView
               <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {approval.can_decide && open
                   ? decisionsFor(approval.kind).map((decision) => {
-                      const required = NEEDS_REASON.has(decision);
+                      const required = needsReason(approval.kind, decision);
                       const send = () => run(async () => { const next = await decideEventApproval(approval.id, { decision: decision as "approve", reason: reason || null }); setReason(""); return next; });
                       return (
                         <div key={decision} className="flex flex-col gap-1">
                           <Button size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} className="h-auto min-h-7 whitespace-normal py-1" {...aria(decision, required)} onClick={required ? guard(decision, send) : send}>
-                            {BUTTON_LABELS[decision]}
+                            {buttonLabel(approval.kind, decision)}
                           </Button>
                           {hint(decision)}
                         </div>
@@ -134,7 +134,7 @@ function Request({ approval, canEdit, organiser, run }: { approval: ApprovalView
                 <ul className="mt-1 space-y-1">
                   {decisions.map((decision, index) => (
                     <li key={index} className="break-words text-xs text-fg-muted">
-                      <span className="font-medium text-fg">{decision.decided_by?.name ?? "Someone"}</span>: {DECISION_LABELS[decision.decision] ?? words(decision.decision)}{decision.reason ? `. ${decision.reason}` : ""} (<When value={decision.decided_at} />)
+                      <span className="font-medium text-fg">{decision.decided_by?.name ?? "Someone"}</span>: {decisionLabel(approval.kind, decision.decision)}{decision.reason ? `. ${decision.reason}` : ""} (<When value={decision.decided_at} />)
                     </li>
                   ))}
                 </ul>

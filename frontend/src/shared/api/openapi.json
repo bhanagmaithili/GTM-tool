@@ -23352,6 +23352,73 @@
         "title": "ConvertOut",
         "type": "object"
       },
+      "CostLimit-Input": {
+        "description": "The most Beacon will pay per meeting an event is expected to book; the fit check's cost gate compares against it. No amount means not set.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per meeting, in the currency below; empty clears the limit.",
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "title": "CostLimit",
+        "type": "object"
+      },
+      "CostLimit-Output": {
+        "description": "The most Beacon will pay per meeting an event is expected to book; the fit check's cost gate compares against it. No amount means not set.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per meeting, in the currency below; empty clears the limit.",
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "title": "CostLimit",
+        "type": "object"
+      },
       "CostLine": {
         "properties": {
           "calls": {
@@ -32772,6 +32839,17 @@
             ],
             "title": "Rank Score"
           },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a company found by the fit research is on the list; None for every other row."
+          },
           "review_comment": {
             "anyOf": [
               {
@@ -33247,6 +33325,30 @@
             "title": "Approval Mode",
             "type": "object"
           },
+          "cost_per_meeting_limit": {
+            "$ref": "#/components/schemas/CostLimit-Output",
+            "default": {}
+          },
+          "fit_go_icp": {
+            "default": 15,
+            "title": "Fit Go Icp",
+            "type": "integer"
+          },
+          "fit_go_tier1": {
+            "default": 3,
+            "title": "Fit Go Tier1",
+            "type": "integer"
+          },
+          "fit_small_icp": {
+            "default": 8,
+            "title": "Fit Small Icp",
+            "type": "integer"
+          },
+          "fit_small_tier1": {
+            "default": 1,
+            "title": "Fit Small Tier1",
+            "type": "integer"
+          },
           "lead_end_statuses": {
             "default": [
               "converted to deal",
@@ -33342,6 +33444,68 @@
               }
             ],
             "title": "Approval Mode"
+          },
+          "cost_per_meeting_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostLimit-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fit_go_icp": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Go Icp"
+          },
+          "fit_go_tier1": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Go Tier1"
+          },
+          "fit_small_icp": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Small Icp"
+          },
+          "fit_small_tier1": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Small Tier1"
           },
           "lead_end_statuses": {
             "anyOf": [
@@ -39286,6 +39450,722 @@
           "steps_waiting"
         ],
         "title": "FitAccountView",
+        "type": "object"
+      },
+      "FitCompany": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "crm_abm_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Abm Tier"
+          },
+          "crm_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Account Id"
+          },
+          "crm_deal_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Deal Owner"
+          },
+          "crm_deal_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Deal Stage"
+          },
+          "crm_do_not_contact": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Do Not Contact"
+          },
+          "crm_do_not_target": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Do Not Target"
+          },
+          "crm_icp_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Icp Tier"
+          },
+          "crm_not_a_fit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Not A Fit"
+          },
+          "crm_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Owner"
+          },
+          "crm_recotap_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Recotap Score"
+          },
+          "crm_recotap_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Recotap Tier"
+          },
+          "crm_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "customer, active_deal, prospecting or none.",
+            "title": "Crm Status"
+          },
+          "crm_tier1": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Tier1"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "named_person, designation, company_only or audience_profile_only.",
+            "title": "Evidence"
+          },
+          "icp_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M1, M2, not_fit, vendor, competitor, competitor_adjacent, partner_led or unknown.",
+            "title": "Icp Verdict"
+          },
+          "in_crm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Joined by the CRM from its own data.",
+            "title": "In Crm"
+          },
+          "logo_wall": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seen only on a sponsor/partner logo wall, with no person or title.",
+            "title": "Logo Wall"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "persona_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "yes, adjacent, no or unknown.",
+            "title": "Persona Match"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ICP rule the research applied.",
+            "title": "Rule"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "titles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "title": "FitCompany",
+        "type": "object"
+      },
+      "FitConflict": {
+        "description": "The research and the CRM disagree about a company.",
+        "properties": {
+          "crm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the CRM says, in words.",
+            "title": "Crm"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "kind": {
+            "enum": [
+              "target_but_set_aside",
+              "excluded_but_in_play"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "research": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research's ICP verdict for the company.",
+            "title": "Research"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FitConflict",
+        "type": "object"
+      },
+      "FitGate": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "small_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Go small needs, where there is one.",
+            "title": "Small Target"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Go needs (the threshold, or the cost limit).",
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FitGate",
+        "type": "object"
+      },
+      "FitResearch": {
+        "properties": {
+          "audience_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Profile"
+          },
+          "companies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitCompany"
+            },
+            "title": "Companies",
+            "type": "array"
+          },
+          "competitors_present": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Competitors Present",
+            "type": "array"
+          },
+          "complete": {
+            "default": true,
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "icp_targets, icp_adjacent_persona and needs_review, as the research counted them.",
+            "title": "Counts",
+            "type": "object"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "evidence_mix": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Evidence Mix",
+            "type": "object"
+          },
+          "exists": {
+            "default": false,
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "gaps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "gates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitGate"
+            },
+            "title": "Gates",
+            "type": "array"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "own_commitment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Beacon itself is doing at the event: a note, never counted as an account.",
+            "title": "Own Commitment"
+          },
+          "research_verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "go",
+                  "go_small",
+                  "skip",
+                  "not_enough_evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the research agent said before the CRM joined its own data.",
+            "title": "Research Verdict"
+          },
+          "run_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Error"
+          },
+          "run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Status"
+          },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          },
+          "scored_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scored At"
+          },
+          "slot_ready": {
+            "default": false,
+            "title": "Slot Ready",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "themes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
+          "thresholds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The numbers the verdict was computed with: fit_go_icp, fit_go_tier1, fit_small_icp, fit_small_tier1.",
+            "title": "Thresholds",
+            "type": "object"
+          },
+          "tier1_list_loaded": {
+            "default": true,
+            "title": "Tier1 List Loaded",
+            "type": "boolean"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "go",
+                  "go_small",
+                  "skip",
+                  "not_enough_evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The FINAL verdict, computed by the CRM from the thresholds.",
+            "title": "Verdict"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "FitResearch",
+        "type": "object"
+      },
+      "FitSource": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "FitSource",
         "type": "object"
       },
       "FitSummary": {
@@ -79343,6 +80223,92 @@
           "ref"
         ],
         "title": "ResearchSource",
+        "type": "object"
+      },
+      "ResearchView": {
+        "description": "Why a company found by the fit research is on the event's list.",
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "named_person",
+                  "designation",
+                  "company_only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "icp_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Verdict"
+          },
+          "persona_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona Match"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "titles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "title": "ResearchView",
         "type": "object"
       },
       "ResolveAlert": {
@@ -119415,9 +120381,99 @@
         ]
       }
     },
+    "/api/v2/events/{event_id}/fit-check/run": {
+      "post": {
+        "description": "Ask Studio to research the event. 409 while the events.fit_research slot is off or a check is already running. Nothing changes but the stored summary.",
+        "operationId": "run_event_fit_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotRunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Event Fit Check",
+        "tags": [
+          "events",
+          "event fit research"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/fit-research": {
+      "get": {
+        "description": "The event's fit summary from the research agent, with the verdict, the gates, the evidence mix and the companies. Read only.",
+        "operationId": "get_event_fit_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitResearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Event Fit Research",
+        "tags": [
+          "events",
+          "event fit research"
+        ]
+      }
+    },
     "/api/v2/events/{event_id}/fit/run": {
       "post": {
-        "description": "Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.",
+        "description": "DEPRECATED (retired for the fit check: the UI calls POST /{event_id}/fit-check/run instead; kept until nothing else calls it). Ask Studio how well the event's participants fit. Off until the events.fit_score slot is set up.",
         "operationId": "score_event_fit",
         "parameters": [
           {

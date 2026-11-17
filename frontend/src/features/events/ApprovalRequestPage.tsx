@@ -13,7 +13,7 @@ import { useMe } from "@/shared/session/me";
 import { APPROVALS_CAPABILITIES, isFinanceRole } from "@/shared/session/roles";
 import { Badge, Button, ErrorState, Field, Input, Page, PageHeader, SectionNav, Select, Skeleton, Textarea, toast } from "@/shared/ui";
 import { amountText, currencyChoices, FoldSection, useNeedsReason, when } from "./approvalParts";
-import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, DOC_KIND_LABELS, NEEDS_REASON, STATUS_TONES } from "./labels";
+import { APPROVAL_LABELS, decisionLabel, decisionsFor, DOC_KIND_LABELS, needsReason, STATUS_TONES } from "./labels";
 
 const KIND_WORDS: Record<string, string> = { ask: "Asked", note: "Note", comment: "Comment", document: "Linked a document", change: "Changed", email: "Email queued", email_reply: "Email", decision: "Answered" };
 const DECISION_TONES: Record<string, "success" | "danger" | "warning" | "info"> = { approve: "success", go: "success", reject: "danger", no_go: "danger", more_info: "warning", go_with_changes: "warning" };
@@ -27,8 +27,8 @@ function historyWords(item: HistoryItem): string {
   return "";
 }
 
-function historyBadge(item: HistoryItem): { label: string; tone: "neutral" | "success" | "danger" | "warning" | "info" } {
-  if (item.kind === "decision") return { label: DECISION_LABELS[item.decision ?? ""] ?? item.decision ?? "Answered", tone: DECISION_TONES[item.decision ?? ""] ?? "neutral" };
+function historyBadge(item: HistoryItem, kind: string): { label: string; tone: "neutral" | "success" | "danger" | "warning" | "info" } {
+  if (item.kind === "decision") return { label: item.decision ? decisionLabel(kind, item.decision) : "Answered", tone: DECISION_TONES[item.decision ?? ""] ?? "neutral" };
   return { label: KIND_WORDS[item.kind] ?? item.kind, tone: item.kind === "ask" ? "info" : "neutral" };
 }
 
@@ -98,7 +98,7 @@ export default function ApprovalRequestPage() {
     const historyOpen = isOpen("history", history.length <= SHORT_HISTORY);
     const shown = showAll || history.length <= SHORT_HISTORY ? history : history.slice(-SHORT_HISTORY);
     const needed = approval.status === "waiting" && approval.still_needed?.length ? approval.still_needed.map((person) => person.name).join(", ") : null;
-    const reasonNeeded = decisionsFor(approval.kind).some((decision) => NEEDS_REASON.has(decision));
+    const reasonNeeded = decisionsFor(approval.kind).some((decision) => needsReason(approval.kind, decision));
     const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
     return (
       <div className="w-full min-w-0 space-y-4 px-4 py-4 md:px-6">
@@ -120,17 +120,17 @@ export default function ApprovalRequestPage() {
           )}
           {approval.can_decide ? (
             <>
-              <Field label="Reason" hint={reasonNeeded ? "Optional to approve or go. Needed to reject, ask for more information or go with changes." : "Optional."}>
+              <Field label="Reason" hint={approval.kind === "qualification" ? "Needed for every answer on a qualification: Go, Go small, Skip or more information. Only the CEO answers it; everyone else can comment." : reasonNeeded ? "Optional to approve or go. Needed to reject, ask for more information or go with changes." : "Optional."}>
                 <Textarea ref={why.box} placeholder="Why, in a few words" value={reason} onChange={(event) => { setReason(event.target.value); why.clear(); }} rows={2} />
               </Field>
               <div className="flex flex-wrap items-start gap-2">
                 {decisionsFor(approval.kind).map((decision) => {
-                  const required = NEEDS_REASON.has(decision);
+                  const required = needsReason(approval.kind, decision);
                   const send = () => run(() => decideFromTheApprovalsPage(approval.id, { decision: decision as "approve", reason: reason.trim() || null }), () => setReason(""));
                   return (
                     <div key={decision} className="flex flex-col gap-1">
                       <Button size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} disabled={busy} className="h-auto min-h-7 whitespace-normal py-1" {...why.aria(decision, required)} onClick={required ? why.guard(decision, send) : send}>
-                        {DECISION_LABELS[decision]}
+                        {decisionLabel(approval.kind, decision)}
                       </Button>
                       {why.hint(decision)}
                     </div>
@@ -203,7 +203,7 @@ export default function ApprovalRequestPage() {
           {history.length === 0 ? <p className="text-fg-muted">Nothing has happened on this request yet.</p> : null}
           <ol className="space-y-3">
             {shown.map((item) => {
-              const badge = historyBadge(item);
+              const badge = historyBadge(item, approval.kind);
               const words = historyWords(item);
               return (
                 <li key={`${item.kind}-${item.id}`} className="min-w-0 whitespace-pre-line break-words">

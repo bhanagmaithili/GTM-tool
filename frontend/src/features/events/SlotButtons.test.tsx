@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   score: vi.fn(),
   suggestions: { status: "none", items: [] } as unknown,
   fit: { scored: true, summary: { accounts: 120 }, running: false } as unknown,
+  research: { event_id: "e1", exists: true, running: false } as unknown,
   can: ["manage_sourcing"],
 }));
 vi.mock("@/shared/api/generated/events/events", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/shared/api/generated/events/events", () => ({
   getEventChecklistSuggestionsQueryKey: (id: string) => ["suggestions", id],
   useEventChecklistSuggestions: () => ({ data: api.suggestions }),
   useGetEventSlotStatus: () => ({ data: api.slots, isError: false }),
+  useGetEventFitResearch: () => ({ data: api.research, isError: false }), getGetEventFitResearchQueryKey: (id: string) => ["fit-research", id], runEventFitCheck: vi.fn(),
 }));
 vi.mock("@/shared/api/generated/event-accounts/event-accounts", () => ({ getGetEventFitQueryKey: (id: string) => ["fit", id], scoreEventFit: api.score, useGetEventFit: () => ({ data: api.fit }) }));
 vi.mock("@/shared/session/me", () => ({ useCan: (capability: string) => api.can.includes(capability), useMe: () => ({ data: null }) }));
@@ -66,19 +68,18 @@ describe("a slot button", () => {
 });
 
 describe("the fit section", () => {
-  it("shows the merged summary, the Run button and which part is being scored", () => {
-    api.slots = [{ slot: "events.fit_score", ready: true }];
-    api.fit = { scored: true, summary: { accounts: 120 }, recommendation: "Go\n\nGo with care", running: true, parts_done: 1, parts_total: 3 };
+  it("shows an earlier summary, Re-run, and is disabled while the check runs", () => {
+    api.slots = [{ slot: "events.fit_research", ready: true }];
+    api.research = { event_id: "e1", exists: true, running: true, verdict: "go", gates: [], evidence_mix: {}, companies: [], sources: [] };
     wrap(<FitSection eventId="e1" />);
-    expect(screen.getByText(/Scoring part 2 of 3, 50 participants at a time/)).toBeVisible();
     expect(screen.getByText("Accounts:")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Re-run fit score" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Re-run" })).toBeDisabled();
   });
 
   it("hides the button from someone who cannot run Studio jobs", () => {
     api.can = [];
     wrap(<FitSection eventId="e1" />);
-    expect(screen.queryByRole("button", { name: "Run fit score" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Run fit check|Re-run/ })).toBeNull();
   });
 });
 

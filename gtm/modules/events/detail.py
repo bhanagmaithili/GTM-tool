@@ -67,6 +67,7 @@ async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord],
         return []
     by_approval = await approvals.live_decisions(session, [r.id for r in rows])  # answers set aside by an amount/currency reset are history only
     decisions = [d for ds in by_approval.values() for d in ds]
+    ceo_only = await approvals.fit_check_on(session)
     waiting = {r.id: await approvals.current_approvers(session, r, by_approval.get(r.id, [])) for r in rows}
     names = await names_of(session, {r.requested_by_id for r in rows} | {d.decided_by_id for d in decisions} | {u for ids in waiting.values() for u in ids})
     out = []
@@ -74,7 +75,7 @@ async def approval_views(session: AsyncSession, rows: list[EventApprovalRecord],
         out.append(ApprovalView(
             id=row.id, event_id=row.event_id, kind=row.kind, status=row.status, step=row.step, steps=max(1, len(row.chain or [])), mode=row.mode or "sequence", waiting_on=[_person(names, u) for u in waiting[row.id] if u],  # type: ignore[misc]
             amount_cents=row.amount_cents, currency=row.currency, description=row.description, note=row.note, vendor=row.vendor, outcome=row.outcome, requested_by=_person(names, row.requested_by_id),
-            created_at=row.created_at, decided_at=row.decided_at, can_decide=approvals.may_decide(row, actor, by_approval.get(row.id, [])),
+            created_at=row.created_at, decided_at=row.decided_at, can_decide=approvals.may_decide(row, actor, by_approval.get(row.id, []), ceo_only=ceo_only),
             decisions=[DecisionView(step=d.step, decision=d.decision, reason=d.reason, decided_by=_person(names, d.decided_by_id), decided_at=d.decided_at) for d in decisions if d.approval_id == row.id],
         ))  # fmt: skip
     return out

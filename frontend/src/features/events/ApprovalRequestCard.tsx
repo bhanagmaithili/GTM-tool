@@ -6,7 +6,7 @@ import type { FinanceApproval } from "@/shared/api/generated/model";
 import { formatDay } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, Field, Input } from "@/shared/ui";
 import { amountText, useNeedsReason, when } from "./approvalParts";
-import { APPROVAL_LABELS, DECISION_LABELS, decisionsFor, NEEDS_REASON, STATUS_TONES } from "./labels";
+import { APPROVAL_LABELS, decisionLabel, decisionsFor, needsReason, STATUS_TONES } from "./labels";
 
 interface Props {
   approval: FinanceApproval;
@@ -35,7 +35,7 @@ export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }
     }
   };
   const needed = approval.status === "waiting" && approval.still_needed?.length ? approval.still_needed.map((person) => person.name).join(", ") : null;
-  const reasonNeeded = decisionsFor(approval.kind).some((decision) => NEEDS_REASON.has(decision));
+  const reasonNeeded = decisionsFor(approval.kind).some((decision) => needsReason(approval.kind, decision));
   return (
     <Card data-tour="approval-request" className="min-w-0">
       <CardBody className="min-w-0 space-y-2 text-sm">
@@ -64,7 +64,7 @@ export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }
           <ul className="space-y-0.5" aria-label="Answers so far">
             {approval.decisions.map((decision, index) => (
               <li key={index} className="text-xs break-words text-fg-muted">
-                {decision.decided_by?.name ?? "Someone"}: {DECISION_LABELS[decision.decision] ?? decision.decision}
+                {decision.decided_by?.name ?? "Someone"}: {decisionLabel(approval.kind, decision.decision)}
                 {decision.reason ? `. ${decision.reason}` : ""} <span className="text-fg-subtle">({when(decision.decided_at)})</span>
               </li>
             ))}
@@ -72,17 +72,17 @@ export function ApprovalRequestCard({ approval, linkEvent, onDecide, onComment }
         ) : null}
         {approval.can_decide ? (
           <div className="space-y-2 border-t border-line-subtle pt-2">
-            <Field label="Reason" hint={reasonNeeded ? "Optional when you approve or say Go. Needed to reject, ask for more information or go with changes." : undefined}>
+            <Field label="Reason" hint={approval.kind === "qualification" ? "Needed for every answer on a qualification: Go, Go small, Skip or more information. Only the CEO answers it; everyone else can comment." : reasonNeeded ? "Optional when you approve or say Go. Needed to reject, ask for more information or go with changes." : undefined}>
               <Input ref={why.box as never} placeholder="Why, in a few words" value={reason} onChange={(event) => { setReason(event.target.value); why.clear(); }} />
             </Field>
             <div className="flex flex-wrap items-start gap-2">
               {decisionsFor(approval.kind).map((decision) => {
-                const required = NEEDS_REASON.has(decision);
+                const required = needsReason(approval.kind, decision);
                 const send = () => run(() => onDecide(approval, decision, reason.trim() || null), () => setReason(""));
                 return (
                   <div key={decision} className="flex flex-col gap-1">
                     <Button size="sm" variant={decision === "approve" || decision === "go" ? "primary" : decision === "reject" || decision === "no_go" ? "danger" : "secondary"} disabled={busy} className="h-auto min-h-7 whitespace-normal py-1" {...why.aria(decision, required)} onClick={required ? why.guard(decision, send) : send}>
-                      {DECISION_LABELS[decision]}
+                      {decisionLabel(approval.kind, decision)}
                     </Button>
                     {why.hint(decision)}
                   </div>
