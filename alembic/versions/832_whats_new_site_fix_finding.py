@@ -1,7 +1,7 @@
 """What's new: a Website fix made from an audit finding shows the finding and closes when the audit no longer finds it.
 
-Revision ID: 819
-Revises: 818
+Revision ID: 832
+Revises: 831
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train. Idempotent: the row is skipped if the version is already there.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "819"
-down_revision = "818"
+revision = "832"
+down_revision = "831"
 branch_labels = None
 depends_on = None
 
