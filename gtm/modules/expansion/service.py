@@ -28,7 +28,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
-_deals = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"), column("stage_entered_at"))
+_deals = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"), column("stage_entered_at"), column("tags"))
 FIELDS = ("title", "happened_on", "due_on", "notes")
 LABELS = {"title": "title", "happened_on": "happened on", "due_on": "due on", "notes": "notes"}
 
@@ -86,7 +86,7 @@ async def _names(session: AsyncSession, ids: set[uuid.UUID]) -> dict:
 
 async def milestones(session: AsyncSession, rows: list[Milestone]) -> list[MilestoneOut]:
     names, people = await _names(session, {m.account_id for m in rows}), await _people(session, {m.created_by_id for m in rows})
-    plays = {p.milestone_id: p.id for p in (await session.scalars(select(Play).where(Play.milestone_id.in_({m.id for m in rows})))).all()} if rows else {}
+    plays = {p.milestone_id: p.id for p in (await session.scalars(select(Play).where(Play.milestone_id.in_({m.id for m in rows}), Play.trigger == "go_live"))).all()} if rows else {}
     return [MilestoneOut(
         id=m.id, account=CustomerRef(id=m.account_id, name=names.get(m.account_id, "An account")), kind=m.kind, title=m.title, happened_on=m.happened_on, due_on=m.due_on,
         notes=m.notes, source=m.source, play_id=plays.get(m.id), created_by=_ref(people.get(m.created_by_id)), created_at=m.created_at) for m in rows]  # fmt: skip
@@ -97,7 +97,7 @@ async def plays(session: AsyncSession, rows: list[Play]) -> list[PlayOut]:
     marks = {m.id: m for m in (await session.scalars(select(Milestone).where(Milestone.id.in_({p.milestone_id for p in rows})))).all()} if rows else {}
     shown = {m.id: m for m in await milestones(session, list(marks.values()))}
     return [PlayOut(
-        id=p.id, account=CustomerRef(id=p.account_id, name=names.get(p.account_id, "An account")), milestone=shown[p.milestone_id], title=p.title, status=p.status, task_id=p.task_id,
+        id=p.id, account=CustomerRef(id=p.account_id, name=names.get(p.account_id, "An account")), milestone=shown[p.milestone_id], title=p.title, status=p.status, task_id=p.task_id, trigger=p.trigger, deal_id=p.deal_id, draft_id=p.draft_id,
         decided_by=_ref(people.get(p.decided_by_id)), decided_on=p.decided_on, decision_note=p.decision_note, created_at=p.created_at) for p in rows]  # fmt: skip
 
 
@@ -131,20 +131,25 @@ def describe(old: dict, new: dict) -> str | None:
     return "; ".join(f"{LABELS[f]}: {shown(old[f])} -> {shown(new[f])}" for f in FIELDS if old[f] != new[f]) or None
 
 
-async def raise_play(session: AsyncSession, milestone: Milestone, actor: Actor | None) -> Play | None:
-    """A go-live raises one play card, and a Marketing task for whoever made it (nobody, when the sweep did): look at expanding this customer. Never twice for one milestone."""
-    if milestone.kind != "go_live" or await session.scalar(select(Play.id).where(Play.milestone_id == milestone.id)):
+async def raise_play(session: AsyncSession, milestone: Milestone, actor: Actor | None, trigger: str = "go_live", moment: str | None = None) -> Play | None:
+    """A go-live raises one play card, and a Marketing task for whoever made it (nobody, when the sweep did): look at expanding this customer.
+
+    The daily check passes its own ``trigger`` (an anniversary, a renewal coming up) and ``moment`` (what it is, in words). Never twice for one milestone and trigger.
+    """
+    if (trigger == "go_live" and milestone.kind != "go_live") or await session.scalar(select(Play.id).where(Play.milestone_id == milestone.id, Play.trigger == trigger)):
         return None
     name = (await _names(session, {milestone.account_id})).get(milestone.account_id, "this customer")
     now, task_id, play_id = utc_now_naive(), uuid.uuid4(), uuid.uuid4()
+    said = "went live" if trigger == "go_live" else moment or "has reached a moment worth a look"
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="marketing", entity_id=task_id, task_type="manual", title=f"Expansion play for {name}: accept or decline", status="open", priority="medium", source="expansion",
-        description=f"{name} went live. Look at the play card under Customers > Expansion and accept or decline it.", assigned_to_id=actor.user_id if actor else None,
+        description=f"{name} {said}. Look at the play card under Customers > Expansion and accept or decline it.", assigned_to_id=actor.user_id if actor else None,
         created_by_id=actor.user_id if actor else None, created_at=now, updated_at=now, workspace=workspace.MARKETING))  # fmt: skip
-    play = Play(id=play_id, account_id=milestone.account_id, milestone_id=milestone.id, title=f"Expand {name} after go-live", status="proposed", task_id=task_id, created_at=now, updated_at=now)
+    title = f"Expand {name} after go-live" if trigger == "go_live" else f"Expand {name}: {moment}"
+    play = Play(id=play_id, account_id=milestone.account_id, milestone_id=milestone.id, trigger=trigger, title=title[:300], status="proposed", task_id=task_id, created_at=now, updated_at=now)
     session.add(play)
     await session.flush()
-    log(session, "play", play.id, actor, "created", f"raised by the go-live '{milestone.title}'")
+    log(session, "play", play.id, actor, "created", f"raised by the go-live '{milestone.title}'" if trigger == "go_live" else f"raised by the daily check ({trigger}) on '{milestone.title}'")
     return play
 
 
@@ -175,8 +180,9 @@ async def sync(session: AsyncSession, actor: Actor | None) -> tuple[int, int, in
     Idempotent (one milestone per deal), and it writes only Marketing's own tables and tasks: the deal and the account are never changed.
     """
     async def deals():
-        rows = (await session.execute(select(_deals.c.id, _deals.c.company_id, _deals.c.stage_entered_at).where(_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None), _deals.c.company_id.is_not(None)).limit(2000))).all()
-        return rows
+        rows = (await session.execute(select(_deals.c.id, _deals.c.company_id, _deals.c.stage_entered_at, _deals.c.tags).where(_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None), _deals.c.company_id.is_not(None)).limit(2000))).all()
+        # A won EXPANSION deal is the play's own outcome, not a new go-live: leaving it out stops accept -> won -> new card -> accept.
+        return [r for r in rows if "expansion" not in (r.tags if isinstance(r.tags, list) else [])]
 
     won = await _as_sales(session, deals)
     have = set(await session.scalars(select(Milestone.deal_id).where(Milestone.deal_id.in_({r.id for r in won})))) if won else set()
