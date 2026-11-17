@@ -1,15 +1,15 @@
 """Propose Tier 1 changes (C25-1): the suggestions table.
 
-Revision ID: 724
-Revises: 723
+Revision ID: 766
+Revises: 765
 Create Date: 2026-11-17
 
 Placeholder number: Build re-parents it onto its train. Idempotent. No data change: suggestions change no tier.
 """
 from alembic import op
 
-revision = "724"
-down_revision = "723"
+revision = "766"
+down_revision = "765"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: Mentions this month on the Press targets page.
 
-Revision ID: 738
-Revises: 737
+Revision ID: 780
+Revises: 779
 Create Date: 2026-11-17
 
 No schema change: a What's new row only (the table is 805). The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "738"
-down_revision = "737"
+revision = "780"
+down_revision = "779"
 branch_labels = None
 depends_on = None
 

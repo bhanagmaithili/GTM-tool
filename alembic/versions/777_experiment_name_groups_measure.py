@@ -1,7 +1,7 @@
 """Experiments: a name, two comparison groups and a CRM-record measure (W9). All three nullable, additive.
 
-Revision ID: 735
-Revises: 734
+Revision ID: 777
+Revises: 776
 Create Date: 2026-11-17
 
 The numbers are placeholders until Build renumbers them onto its train.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "735"
-down_revision = "734"
+revision = "777"
+down_revision = "776"
 branch_labels = None
 depends_on = None
 
