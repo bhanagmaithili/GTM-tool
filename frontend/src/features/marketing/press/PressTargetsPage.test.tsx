@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,7 +53,9 @@ describe("Press targets", () => {
     show();
     expect(screen.getByText("Dana Lee")).toBeInTheDocument();
     expect(screen.getByText("at Gartner")).toBeInTheDocument();
-    expect(screen.getByText("Pitched")).toBeInTheDocument();
+    // "Pitched" is also an option in the status filter, so look inside the target's own row.
+    const row = screen.getByText("Dana Lee").closest("li") as HTMLElement;
+    expect(within(row).getByText("Pitched")).toBeInTheDocument();
     expect(screen.getByText(/Harika owns it/)).toBeInTheDocument();
     expect(screen.getByText(/set by Avinash/)).toBeInTheDocument();
   });
