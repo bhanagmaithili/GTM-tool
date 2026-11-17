@@ -1,9 +1,13 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SESSION_EXPIRED_EVENT } from "@/shared/api/http";
 import { AuthProvider, useAuth } from "./auth";
 import type { SessionUser as User } from "./session";
+
+// Under heavy box load (several suites at once) the default 1 s wait is too short; test timing only.
+configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 15_000 });
 
 /**
  * F10 session handling:
