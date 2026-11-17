@@ -1,11 +1,14 @@
 """X-6 (b): an approval step whose role has nobody behind it shows on the Control panel's "Needs a person" queue, once, and leaves it when someone is named."""
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
 
 from gtm.modules.marketing_plan import unassigned
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_user, token_for
+
+pytestmark = pytest.mark.usefixtures("unseeded_chains")
 
 MARKETING = {workspace.HEADER: "marketing"}
 SETTINGS, QUEUE = "/api/v2/content-pieces/settings", "/api/v2/marketing/control/unassigned"

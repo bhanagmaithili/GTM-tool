@@ -1,8 +1,11 @@
 """Content pieces: the Comparison page and Founder or leader post kinds, and that no chain is seeded for any kind."""
 from __future__ import annotations
 
+import pytest
 from gtm.modules.content.schemas import Kind
 from tests.gtm.test_gtm_content_chains import PIECES, SETTINGS, _admin, _chain, _draft, _marketer
+
+pytestmark = pytest.mark.usefixtures("unseeded_chains")
 
 
 def test_the_marketing_agents_names_all_have_a_kind():

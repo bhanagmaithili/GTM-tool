@@ -1,4 +1,4 @@
-"""Migration 920 seeds the Marketing approval chains into the existing store: two with their people, five as one step nobody holds yet; a kind that has steps is never touched."""
+"""The approval-chains seed migration seeds the Marketing approval chains into the existing store: two with their people, five as one step nobody holds yet; a kind that has steps is never touched."""
 from __future__ import annotations
 
 import importlib.util
@@ -10,8 +10,9 @@ from sqlalchemy.orm.attributes import flag_modified
 from gtm.modules.content import chains, needs_person
 from gtm.modules.sourcing.settings import load
 
-_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "920_seed_approval_chains.py"
-_SPEC = importlib.util.spec_from_file_location("migration_920", _PATH)
+# Build renumbers the migration (its revision and file name), so find it by the marker it writes, never by its number.
+_PATH = next(p for p in sorted((Path(__file__).resolve().parents[2] / "alembic" / "versions").glob("*.py")) if 'KEY, MARK = "content_approval_chains"' in p.read_text())
+_SPEC = importlib.util.spec_from_file_location("migration_seed_approval_chains", _PATH)
 migration = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(migration)
 

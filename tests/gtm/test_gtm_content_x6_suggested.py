@@ -1,11 +1,14 @@
 """X-6 (a): Suggested chains: a dry run, an apply that never overwrites, no name in the code, an admin-only button, and the stand-in for an approver who is away."""
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
 
 from gtm.modules.content import suggested
 from gtm.platform import workspace
 from tests.gtm.factories import bearer, make_user, token_for
+
+pytestmark = pytest.mark.usefixtures("unseeded_chains")
 
 MARKETING = {workspace.HEADER: "marketing"}
 PARTNER = {workspace.HEADER: "partner"}

@@ -212,3 +212,19 @@ def results_arrive_by_the_next_tick(monkeypatch):
         return await real(session, studio, now)
 
     monkeypatch.setattr(runs, "tick", tick)
+
+
+@pytest_asyncio.fixture
+async def unseeded_chains(db_session: AsyncSession) -> None:
+    """Start from no approval chains, as these tests were written: the seed migration (which fills Marketing's chains) runs with the test database, so a test about empty or its own chains clears them first."""
+    from sqlalchemy.orm.attributes import flag_modified  # noqa: PLC0415
+
+    from gtm.modules.content import chains  # noqa: PLC0415
+    from gtm.modules.sourcing.settings import load  # noqa: PLC0415
+
+    settings = await load(db_session)
+    stored = dict(settings.event_sweeps or {})
+    stored.pop(chains.CHAINS_KEY, None)
+    settings.event_sweeps = stored
+    flag_modified(settings, "event_sweeps")
+    await db_session.commit()

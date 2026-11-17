@@ -1,6 +1,7 @@
 """Action item model (Ask 1): type, source, status, Content also opens its Review and send piece, Mark as posted closes it and writes the link."""
 from __future__ import annotations
 
+import pytest
 import uuid
 from datetime import date
 
@@ -11,6 +12,8 @@ from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import make_account
 from tests.gtm.test_gtm_marketing_control import _person
 from tests.gtm.test_gtm_marketing_control_edit import BASE, _plan
+
+pytestmark = pytest.mark.usefixtures("unseeded_chains")
 
 
 async def test_a_content_item_opens_its_piece_and_mark_as_posted_closes_both(api, db_session):
