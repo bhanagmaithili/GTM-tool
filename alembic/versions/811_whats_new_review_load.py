@@ -21,8 +21,8 @@ depends_on = None
 
 VERSION = "v5.53-mktrevload"
 _NOTES = {
-    "admin": "On Marketing My day a Review load card shows, for this week, how many pieces your content sequences will start by channel and how many pieces are waiting for review now, with how many are for you. It shows only when there is something. Nothing is posted or sent.",
-    "marketing": "On Marketing My day a Review load card shows, for this week, how many pieces your content sequences will start by channel and how many pieces are waiting for review now, with how many are for you. It shows only when there is something. Nothing is posted or sent.",
+    "admin": "My day now has a Review load card: for each channel, how many pieces are due for review this week (from the channel's Target output, or the sequence's own rhythm), how many are already in review and how many wait for you. Use the arrows for the week before or after. Each channel opens its sequences. It is a read-only count: nothing is sent or posted.",
+    "marketing": "My day now has a Review load card: for each channel, how many pieces are due for review this week (from the channel's Target output, or the sequence's own rhythm), how many are already in review and how many wait for you. Use the arrows for the week before or after. Each channel opens its sequences. It is a read-only count: nothing is sent or posted.",
 }
 _SIMULATIONS = {"marketing-review-load": ["admin", "marketing"]}
 
