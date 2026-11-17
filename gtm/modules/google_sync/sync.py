@@ -23,6 +23,7 @@ from gtm.modules.google_sync.schemas import GoogleSyncUnmatched, GoogleSyncWeek
 from gtm.modules.marketing_assets import metrics_parse as mp
 from gtm.modules.marketing_assets.metrics_models import AssetMetric
 from gtm.modules.marketing_assets.metrics_service import _address_map, upsert_many
+from gtm.modules.marketing_assets.models import AssetRecord
 from gtm.modules.marketing_plan.metric_models import MetricValueRecord
 
 BRAND_REGEX = r"beacon\.li|beaconli|beacon li|rare bits"  # 'beacon' alone is NOT in it: too broad
@@ -298,9 +299,13 @@ async def sync_week(
             }
             for s, m, v in numbers
         ]
-    # An asset on the site that Google reported nothing for this week had no impressions: its numbers are 0, not missing (the Pillar pages tile reads these).
-    for key, asset_id in addresses.items():
-        if asset_id is None or key in pages or not (key == SITE_HOST or key.startswith(SITE_HOST + "/")):
+    # An asset on the site that Google reported nothing for this week had no impressions: its numbers are 0, not missing (the Pillar pages tile reads these). Only for an asset that
+    # EXISTED by that week's Sunday: a page registered later has no 0 for the weeks before it was there (a fake 0 would mislead). A real number Google did report is always written, above.
+    silent = [aid for key, aid in addresses.items() if aid is not None and key not in pages and (key == SITE_HOST or key.startswith(SITE_HOST + "/"))]
+    created = dict((await session.execute(select(AssetRecord.id, AssetRecord.created_at).where(AssetRecord.id.in_(silent)))).all()) if silent else {}
+    for asset_id in silent:
+        made = created.get(asset_id)
+        if made is not None and made.date() > end:
             continue
         entries += [
             {"asset_id": asset_id, "author_id": None, "week_start": week, "source": SC_SOURCE, "metric": m, "value": Decimal(0), "note": SYNC_NOTE}
