@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 from gtm.platform.schemas import PersonRef
 
@@ -46,8 +46,16 @@ class ClientPermission(BaseModel):
     created_at: datetime
     updated_at: datetime
     pending: PendingChange | None = Field(None, description="A change waiting for approval, when this kind has approval steps.")
-    naming: Literal["named", "anonymised", "mixed", "unknown"] = Field("unknown", description="Read from the customer's Approved facts (never stored here): whether it may be named.")
-    naming_name: str | None = Field(None, description="The name that stands in for the customer when it is anonymised, from its Approved facts.")
+    naming: Literal["named", "anonymised", "mixed", "unknown"] | None = Field(None, description="Marketing workspace only, left out of the answer otherwise: read from the customer's Approved facts (never stored here), whether it may be named.")
+    naming_name: str | None = Field(None, description="Marketing workspace only: the name that stands in for the customer when it is anonymised, from its Approved facts.")
+
+    @model_serializer(mode="wrap")
+    def _leave_out_naming_for_sales(self, handler):
+        out = handler(self)
+        if self.naming is None:  # a Sales or Partnerships caller: the answer stays exactly as it was before naming existed
+            out.pop("naming", None)
+            out.pop("naming_name", None)
+        return out
 
 
 class PermissionEvent(BaseModel):

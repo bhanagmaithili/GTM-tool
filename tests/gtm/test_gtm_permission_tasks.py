@@ -120,3 +120,13 @@ async def test_the_keeper_gets_one_review_task_per_quarter_for_in_force_permissi
     assert row.entity_id == live and row.assigned_to_id == keeper and permission_tasks.quarter(today) in row.title
     assert await permission_tasks.check(db_session) == (0, 0)  # not again inside the quarter
     assert permission_tasks.quarter(today + timedelta(days=100)) != permission_tasks.quarter(today)  # the next quarter has its own title, so its own task
+
+
+async def test_a_sales_workspace_editor_never_sees_the_naming_fields(api, db_session):
+    from tests.gtm.test_gtm_client_permissions_chain_sales import _sales_editors
+    account = await _customer(db_session)
+    for headers in await _sales_editors(db_session):
+        got = (await api.post(URL, headers=headers, json={"account_id": str(account), "kind": "logo"})).json()
+        assert "naming" not in got and "naming_name" not in got
+        listed = (await api.get(URL, headers=headers)).json()
+        assert listed and all("naming" not in row and "naming_name" not in row for row in listed)
