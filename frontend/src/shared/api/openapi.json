@@ -21876,6 +21876,17 @@
             "title": "Facts",
             "type": "array"
           },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingBlock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The audit finding a Website fix was made from; empty for every other piece."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -22103,7 +22114,8 @@
               "publish_sent",
               "stage_approved",
               "tracked_link",
-              "asset_matched"
+              "asset_matched",
+              "resolved_by_audit"
             ],
             "title": "Kind",
             "type": "string"
@@ -39831,6 +39843,80 @@
         "title": "FindStarted",
         "type": "object"
       },
+      "FindingBlock": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "resolved_by_audit": {
+            "description": "True when the audit closed this piece because the finding went away; the piece is kept, with a note in its history.",
+            "title": "Resolved By Audit",
+            "type": "boolean"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "description": "What the finding is now: open, fixed (a later audit no longer shows it), dismissed, or unknown when the audits cannot be read.",
+            "enum": [
+              "open",
+              "fixed",
+              "dismissed",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page the finding is about, when it is a web address.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "detail",
+          "url",
+          "status",
+          "severity",
+          "resolved_by_audit"
+        ],
+        "title": "FindingBlock",
+        "type": "object"
+      },
       "FindingLine": {
         "properties": {
           "first_seen_at": {
@@ -41693,6 +41779,21 @@
           "left_today"
         ],
         "title": "FromChoice",
+        "type": "object"
+      },
+      "FromFinding": {
+        "properties": {
+          "finding_id": {
+            "description": "The audit finding to make a Website fix from. Asking twice for the same open finding returns the same piece.",
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id"
+        ],
+        "title": "FromFinding",
         "type": "object"
       },
       "FunnelAnswer": {
@@ -116413,6 +116514,48 @@
           }
         },
         "summary": "Get Content Piece Counts",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v2/content-pieces/from-finding": {
+      "post": {
+        "description": "The draft Website fix for an audit finding. Asking again for the same open finding returns the same piece; a finding that is fixed or dismissed makes nothing.",
+        "operationId": "make_site_fix_from_finding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromFinding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPieceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Site Fix From Finding",
         "tags": [
           "content"
         ]

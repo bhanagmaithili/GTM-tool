@@ -18,6 +18,7 @@ import type { ContentPieceDetailCheckVerdict } from './contentPieceDetailCheckVe
 import type { LinkedClaim } from './linkedClaim';
 import type { ContentPieceEvent } from './contentPieceEvent';
 import type { LinkedFact } from './linkedFact';
+import type { ContentPieceDetailFinding } from './contentPieceDetailFinding';
 import type { ContentPieceDetailKind } from './contentPieceDetailKind';
 import type { ContentPieceDetailLink } from './contentPieceDetailLink';
 import type { ContentPieceDetailOwner } from './contentPieceDetailOwner';
@@ -62,6 +63,8 @@ export interface ContentPieceDetail {
   events: ContentPieceEvent[];
   /** The facts it uses, with what each is today. */
   facts: LinkedFact[];
+  /** The audit finding a Website fix was made from; empty for every other piece. */
+  finding?: ContentPieceDetailFinding;
   id: string;
   kind: ContentPieceDetailKind;
   link: ContentPieceDetailLink;
