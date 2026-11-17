@@ -578,6 +578,7 @@ export * from './automationChangeAutoAcceptOn';
 export * from './automationChangeChatPostOn';
 export * from './automationChangeExaAlertAt';
 export * from './automationChangeExaDailyCap';
+export * from './automationChangeLinkedinPullOn';
 export * from './automationChangeLinkedinRelayOn';
 export * from './automationChangeLocationOn';
 export * from './automationChangePartnerAlertOn';
