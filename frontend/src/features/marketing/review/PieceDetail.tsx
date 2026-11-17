@@ -22,6 +22,7 @@ import { PieceClaims } from "./PieceClaims";
 import { PieceLinks } from "./PieceLinks";
 import { MeasureCard } from "./MeasureCard";
 import { CheckerPanel } from "./CheckerPanel";
+import { FindingPanel } from "./FindingPanel";
 import { PostPanel } from "./PostPanel";
 import { ToolPublishPanel } from "../toolpublish/ToolPublishPanel";
 import { ChainProgress } from "./ChainProgress";
@@ -113,6 +114,7 @@ function Body({ piece }: { piece: ContentPieceDetail }) {
         ) : null}
         {piece.can_edit && !piece.can_submit ? <span className="self-center text-sm text-fg-muted">Pick an approver to send it for review.</span> : null}
       </div>
+      <FindingPanel piece={piece} />
       <CheckerPanel piece={piece} />
       {piece.can_review || piece.status === "in_review" || piece.status === "sent_back" || piece.status === "approved" ? (
         <Field label={piece.can_review ? "Your note (needed to send it back)" : "Add a comment"}>

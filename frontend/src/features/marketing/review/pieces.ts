@@ -60,4 +60,5 @@ export const EVENT_TEXT: Record<string, string> = {
   posted: "marked it as posted",
   publish_details: "changed the website details",
   publish_sent: "sent it to the website staging area",
+  resolved_by_audit: "closed it: the audit no longer finds the problem",
 };

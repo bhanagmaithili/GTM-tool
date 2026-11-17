@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.content import site_fix
 from gtm.modules.content_sequences import agent, backlog, measure_tasks, service
 from gtm.modules.content_sequences.models import ContentRunRecord as Run
 from gtm.modules.content_sequences.models import ContentSequenceRecord as Sequence
@@ -67,6 +68,7 @@ async def sweep(session: AsyncSession, today: date) -> int:
     await agent.start_due(session, today, now)
     await backlog_theme.sync(session, now)  # X-8: a Scheduled idea whose piece is now posted becomes Done
     await backlog.check_low(session, now)  # 'Backlog running low' tasks (none until the backlog reports a count)
+    await site_fix.sweep_closed(session)  # A4-3: a Website fix whose audit finding is fixed or dismissed is closed (kept, never published)
     await measure_tasks.make_measure_tasks(session, now)  # S3: the Measure task of each posted piece whose day has come (only its own task rows)
     await session.commit()
     return made

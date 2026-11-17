@@ -1,0 +1,32 @@
+{
+  "id": "marketing-site-fix-finding",
+  "title": "A website fix shows its finding",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "A4-3"
+  ],
+  "release": "v5.61-mktsitefix",
+  "version": "v5.61-mktsitefix",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review"
+  ],
+  "summary": "A Website fix made from an audit finding shows what the audit found and the page it is about, and closes with a note when a later audit no longer finds it. Nothing is published or sent.",
+  "learned": [
+    "Where a Website fix shows the finding it came from",
+    "That the fix closes by itself when the audit stops finding it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review",
+      "text": "Open a Website fix: it shows the audit finding it was made from, with the page it is about. When a later audit no longer finds it, the fix closes and says so in its history. Nothing is published or sent.",
+      "action": "next"
+    }
+  ]
+}
