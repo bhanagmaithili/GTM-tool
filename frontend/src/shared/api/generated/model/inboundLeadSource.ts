@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * api (a sender with a key), import (a list someone uploaded) or website (a website form delivery). The stored value for a website lead is import; it is shown as website.
+ */
 export type InboundLeadSource = typeof InboundLeadSource[keyof typeof InboundLeadSource];
 
 
@@ -12,4 +15,5 @@ export type InboundLeadSource = typeof InboundLeadSource[keyof typeof InboundLea
 export const InboundLeadSource = {
   api: 'api',
   import: 'import',
+  website: 'website',
 } as const;
