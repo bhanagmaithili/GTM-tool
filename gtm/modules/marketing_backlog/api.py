@@ -119,7 +119,10 @@ async def reject_backlog_item(item_id: uuid.UUID, body: Reject, session: DbSessi
 async def reopen_backlog_item(item_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> BacklogItemDetail:
     service.require_marketing(actor)
     item = await service.get(session, item_id, for_update=True)
-    await service.reopen(session, actor, item, utc_now_naive())
+    if item.status == "accepted":  # Up next: an Accepted idea no run has taken goes back to To review
+        await ordering.back_to_review(session, actor, item, utc_now_naive())
+    else:
+        await service.reopen(session, actor, item, utc_now_naive())
     await session.commit()
     return await _shown(session, actor, item)
 

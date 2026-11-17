@@ -132,3 +132,14 @@ async def test_the_runner_takes_the_idea_that_was_moved_to_the_top(api, db_sessi
     rows = {i.title: i.status for i in (await db_session.scalars(select(Item).where(Item.channel_id == channel.id))).all()}
     assert rows == {"Was first": "accepted", "Was second": "scheduled"}
     assert a.id and owner
+
+
+async def test_reopen_takes_an_accepted_unscheduled_idea_back_to_suggested(api, db_session):
+    owner, mine = await marketer(db_session)
+    channel = await make_channel(db_session, owner=owner)
+    (a,) = await _queue(db_session, channel, ["Reopen me"])
+    scheduled = await agent_item(db_session, channel, title="Taken already", status="scheduled", accepted_at=T0)
+    await db_session.commit()
+    back = await api.post(f"{URL}/items/{a.id}/reopen", headers=mine)
+    assert back.status_code == 200 and back.json()["status"] == "suggested" and back.json()["accepted_at"] is None
+    assert (await api.post(f"{URL}/items/{scheduled.id}/reopen", headers=mine)).status_code == 409  # a scheduled idea stays with its run
