@@ -1,0 +1,32 @@
+{
+  "id": "marketing-pages-by-check",
+  "title": "Pages are posted by the check",
+  "personas": [
+    "marketing",
+    "admin"
+  ],
+  "feature": "marketing",
+  "spec_sections": [
+    "X-10"
+  ],
+  "release": "v5.62-pagecheck",
+  "version": "v5.62-pagecheck",
+  "duration_min": 1,
+  "sandbox": "marketing_workspace_v1",
+  "routes": [
+    "/marketing/review-send"
+  ],
+  "summary": "A page is never marked as posted by hand. It goes to the website staging area, a team member takes it live, and the CRM marks it posted when it sees it live. A Framer staging preview link shows on the page when one was written.",
+  "learned": [
+    "That a page has no Mark as posted by hand",
+    "That the CRM marks a page posted when it sees it live"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/marketing/review-send",
+      "text": "Open an approved page in Review and send. There is no Mark as posted box for a page: the website check marks it posted when it sees it live. When a staging preview address was written, a Framer staging preview link shows on the page.",
+      "action": "next"
+    }
+  ]
+}

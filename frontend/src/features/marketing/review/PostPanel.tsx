@@ -33,6 +33,7 @@ export function PostPanel({ piece, busy, run }: Props) {
   if (piece.status !== "approved") return null;
   if (piece.publish?.by_check_only) return <PublishPanel piece={piece} busy={busy} run={run} />; // goes to the website: marked posted by the website check, never by hand
   if (toolView.data?.by_tool_only) return <p className="text-sm text-fg-muted">Approved. This one goes out through its tool, which reports back when it is posted or sent. Use the button on the piece, or Refresh status.</p>; // the server's own words (posting.py mark-posted)
+  if (piece.kind === "page") return <p className="text-sm text-fg-muted">Approved. A page is never marked as posted by hand: it goes to the website staging area, a team member takes it live, and the CRM marks it posted when it sees it live.</p>; // the server refuses it for every page (posting.py mark-posted)
   if (!piece.can_post) return <p className="text-sm text-fg-muted">Approved. {piece.author?.name ?? "Its author"} posts it by hand and marks it as posted; the CRM posts nothing.</p>;
   const valid = /^https?:\/\/\S+\.\S+/.test(url.trim());
   return (

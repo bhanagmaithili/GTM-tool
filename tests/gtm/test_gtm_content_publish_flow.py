@@ -234,15 +234,15 @@ async def test_refresh_status_on_the_list_says_the_check_isnt_connected_until_th
     assert refused.status_code == 409 and "isn't connected" in refused.text
 
 
-async def test_a_piece_that_goes_to_the_website_has_no_manual_mark_as_posted_until_its_section_is_cleared(api, db_session):
+async def test_a_page_that_goes_to_the_website_has_no_manual_mark_as_posted_even_when_its_section_is_cleared(api, db_session):
     pid, _, mine, row = await _ready_page(api, db_session)
     url = f"{BASE}/{pid}/mark-posted"
     blocked = await api.post(url, headers=mine, json={"url": "https://www.example.com/what-is-it"})
     assert blocked.status_code == 409 and "website check" in blocked.text
     assert (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]["by_check_only"] is True
-    assert (await api.patch(f"{BASE}/{pid}/publish-details", headers=mine, json={"target": None})).status_code == 200  # clear the section: post by hand
+    assert (await api.patch(f"{BASE}/{pid}/publish-details", headers=mine, json={"target": None})).status_code == 200
     assert (await api.get(f"{BASE}/{pid}", headers=mine)).json()["publish"]["by_check_only"] is False
-    assert (await api.post(url, headers=mine, json={"url": "https://www.example.com/what-is-it"})).status_code == 200
+    assert (await api.post(url, headers=mine, json={"url": "https://www.example.com/what-is-it"})).status_code == 409  # P4: a page is never posted by hand, cleared section or not
 
 
 async def test_the_list_shows_where_a_page_is_with_the_website_and_nothing_for_other_kinds(api, db_session, monkeypatch):

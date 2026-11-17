@@ -77,11 +77,17 @@ async def items(session: AsyncSession, actor: Actor, pieces: list[Piece]) -> lis
     return out
 
 
+def staging_link(piece: Piece) -> str | None:
+    """A page's staging preview address, whoever wrote it (the Framer route or the Studio route); http/https only. Shown on the piece whatever the publish kinds are."""
+    link = (piece.staging_url or "").strip()
+    return link if piece.kind == "page" and link.lower().startswith(("http://", "https://")) else None
+
+
 async def detail(session: AsyncSession, actor: Actor, piece: Piece) -> ContentPieceDetail:
     rows = (await session.scalars(select(Event).where(Event.piece_id == piece.id).order_by(Event.created_at, Event.id))).all()
     people = await _people(session, *[e.by_id for e in rows])
     events = [ContentPieceEvent(id=e.id, kind=e.kind, by=_ref(people.get(e.by_id)), body=e.body, created_at=e.created_at) for e in rows]
-    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece))
+    return ContentPieceDetail(**(await items(session, actor, [piece]))[0].model_dump(), events=events, publish=await publish.block(session, actor, piece), finding=await site_fix.block(session, piece), staging_link=staging_link(piece))
 
 
 async def get(session: AsyncSession, piece_id: uuid.UUID) -> Piece:
