@@ -48,7 +48,7 @@ export function SequencesPage() {
           </IconMark>
         }
         title="Sequences"
-        description="Repeating content jobs, like a weekly post: the steps, who does each, and who approves it. The CRM makes the tasks and a draft; people post by hand."
+        description="Repeating content jobs, like a weekly post: the steps, who does each, and who approves it. Where an agent is set up it drafts; a person approves each piece and makes it live."
         actions={
           <div className="flex gap-2">
             <Button size="sm" onClick={() => setFromTemplate(true)}>

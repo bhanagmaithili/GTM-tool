@@ -1,0 +1,122 @@
+import { CalendarDays, CalendarRange, Coins, Gauge, HeartHandshake, Megaphone, Repeat, ClipboardCheck, SlidersHorizontal, Sun, Table2, BadgeCheck, ScanLine, type LucideIcon } from "lucide-react";
+
+import { APPROVALS_CAPABILITIES } from "@/shared/session/roles";
+
+/**
+ * The Marketing menu (X-12): ten items, each a "hub" of pages that already have their own routes. A hub's tabs are links to those routes, so no URL
+ * changes and no old link needs a redirect. A tab for a page that ships later lists the page's file in `page`, and is shown only while that file is in
+ * the build: the stack that adds the page makes its tab appear, and nobody edits the menu. A test checks that every route here has a <Route>.
+ */
+export interface HubTab {
+  label: string;
+  to: string;
+  /** Other paths that light this tab (its records). */
+  also?: string[];
+  /** The page's file under src/features/marketing, for a page that is not on main yet: the tab is hidden while it is missing. */
+  page?: string;
+  capability?: string;
+  anyCapability?: string[];
+  /** Shown only when this feed has something in it (Replies, Community): it is hidden until the data exists. */
+  feed?: "replies" | "community";
+  /** Lit only on its own path. */
+  exact?: boolean;
+}
+
+export interface Hub {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  tabs: HubTab[];
+  /** Who sees the item at all. */
+  capability?: string;
+  anyCapability?: string[];
+  badge?: "due" | "review";
+}
+
+// The marketing pages in this build. Only the keys are read: the files are already lazy routes, so this adds no code to the page.
+const PAGE_FILES = Object.keys(import.meta.glob("/src/features/marketing/**/*Page.tsx"));
+export const pageExists = (page: string | undefined): boolean => !page || PAGE_FILES.some((file) => file.endsWith(`/features/marketing/${page}.tsx`));
+
+export const MARKETING_HUBS: Hub[] = [
+  { key: "my-day", label: "My day", icon: Sun, tabs: [{ label: "My day", to: "/marketing/my-day" }, { label: "Tasks", to: "/marketing/tasks" }] },
+  {
+    key: "plan",
+    label: "Plan",
+    icon: CalendarDays,
+    tabs: [
+      { label: "Backlog", to: "/marketing/backlog", page: "backlog/BacklogPage" },
+      { label: "Calendar", to: "/marketing/calendar" },
+      { label: "Campaigns", to: "/marketing/campaigns", page: "campaigns/CampaignsPage" },
+      { label: "Competitor claims", to: "/marketing/competitor-claims", page: "claims/ClaimsPage" },
+      { label: "Directories", to: "/marketing/directories", page: "directories/DirectoriesPage" },
+      { label: "Press targets", to: "/marketing/press-targets", page: "press/PressTargetsPage" },
+    ],
+  },
+  { key: "sequences", label: "Sequences", icon: Repeat, tabs: [{ label: "Sequences", to: "/marketing/sequences" }] },
+  { key: "review", label: "Review & send", icon: ClipboardCheck, badge: "review", tabs: [{ label: "Review & send", to: "/marketing/review-send" }] },
+  {
+    key: "leads",
+    label: "Leads",
+    icon: Megaphone,
+    tabs: [
+      { label: "Inbox", to: "/marketing/inbound" },
+      { label: "Replies", to: "/marketing/replies", feed: "replies" },
+      { label: "Community", to: "/marketing/community", feed: "community" },
+    ],
+  },
+  {
+    key: "events",
+    label: "Events",
+    icon: CalendarRange,
+    tabs: [
+      { label: "Events", to: "/events", also: ["/marketing/events"] },
+      { label: "Approvals", to: "/approvals", anyCapability: APPROVALS_CAPABILITIES },
+      { label: "Spend", to: "/events/spend", anyCapability: APPROVALS_CAPABILITIES },
+      { label: "Booth capture", to: "/events/during", capability: "work_event_leads" },
+    ],
+  },
+  { key: "abm", label: "ABM", icon: Table2, tabs: [{ label: "Tier 1", to: "/marketing/tier1-report" }] },
+  {
+    key: "customers",
+    label: "Customers & advocacy",
+    icon: HeartHandshake,
+    tabs: [
+      { label: "Approved facts", to: "/marketing/approved-facts" },
+      { label: "Permissions", to: "/marketing/permissions" },
+      { label: "Advocacy asks", to: "/marketing/advocacy-asks" },
+      { label: "Expansion", to: "/marketing/expansion" },
+    ],
+  },
+  { key: "control", label: "Control panel", icon: SlidersHorizontal, capability: "marketing_admin", tabs: [{ label: "Control panel", to: "/marketing/control" }, { label: "Channel review", to: "/marketing/review", page: "channelreview/ChannelReviewPage", capability: "marketing_admin" }] },
+  { key: "funnel", label: "Funnel & pipeline", icon: Gauge, tabs: [{ label: "Funnel & pipeline", to: "/marketing", exact: true }] },
+];
+
+/** The Finance group: Finance and admins (the Finance role's own menu is FINANCE_NAV and is untouched). */
+export const FINANCE_HUB: Hub = {
+  key: "finance",
+  label: "Finance",
+  icon: BadgeCheck,
+  capability: "view_event_finance",
+  tabs: [
+    { label: "Approvals", to: "/approvals" },
+    { label: "Event spend", to: "/events/spend" },
+  ],
+};
+export const FINANCE_ICONS: Record<string, LucideIcon> = { "/approvals": BadgeCheck, "/events/spend": Coins, "/events/during": ScanLine };
+
+/** The tabs of a hub this build has. A feed tab is kept here and hidden by the strip once it knows the feed is empty. */
+export const tabsHere = (hub: Hub): HubTab[] => hub.tabs.filter((tab) => pageExists(tab.page));
+
+/** The hub a path belongs to, for the tab strip; the longest matching tab path wins. null when it belongs to none or to a hub with a single tab. */
+export function hubFor(pathname: string, hubs: Hub[] = MARKETING_HUBS): Hub | null {
+  let best: { hub: Hub; length: number } | null = null;
+  for (const hub of hubs) {
+    for (const tab of tabsHere(hub)) {
+      for (const path of [tab.to, ...(tab.also ?? [])]) {
+        const matches = tab.exact ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
+        if (matches && (!best || path.length > best.length)) best = { hub, length: path.length };
+      }
+    }
+  }
+  return best && tabsHere(best.hub).length > 1 ? best.hub : null;
+}
