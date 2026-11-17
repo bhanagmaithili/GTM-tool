@@ -1,12 +1,12 @@
 import { Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 
-import { Button, Field, Input, Tooltip } from "@/shared/ui";
+import { Button, Field, Input } from "@/shared/ui";
 
 export const THEME_MAX = 300;
 
 /** ONE box to ask the Marketing agent for ideas: leave the theme empty for general ideas, or type a theme and every idea serves it (same slot, marketing.intel_suggest). "Already working" arrives as a banner, not an error. */
-export function GetIdeasBox({ disabled, busy, why, running, notice, canAdd, onAsk, onAdd }: { disabled: boolean; busy: boolean; why: string; running: boolean; notice: string | null; canAdd: boolean; onAsk: (theme?: string) => Promise<void>; onAdd: () => void }) {
+export function GetIdeasBox({ disabled, busy, hint, error, running, notice, canAdd, onAsk, onAdd }: { disabled: boolean; busy: boolean; hint: string; error: string | null; running: boolean; notice: string | null; canAdd: boolean; onAsk: (theme?: string) => Promise<void>; onAdd: () => void }) {
   const [theme, setTheme] = useState("");
   const typed = theme.trim();
   const blocked = disabled || running;
@@ -24,17 +24,15 @@ export function GetIdeasBox({ disabled, busy, why, running, notice, canAdd, onAs
           <Input value={theme} maxLength={THEME_MAX} disabled={disabled} onChange={(event) => setTheme(event.target.value)} placeholder="Why services teams lose margin in implementation" />
         </Field>
         <div className="flex flex-wrap items-center gap-2">
-          <Tooltip content={why}>
-            <span>
-              <Button size="sm" variant="primary" type="submit" disabled={blocked} loading={busy}>
-                <Sparkles /> Get ideas
-              </Button>
-            </span>
-          </Tooltip>
+          <Button size="sm" variant="primary" type="submit" disabled={blocked} loading={busy}>
+            <Sparkles /> Get ideas
+          </Button>
           <Button size="sm" type="button" disabled={!canAdd} onClick={onAdd}>
             <Plus /> Add my own
           </Button>
         </div>
+        <p className="text-sm text-fg-muted">{hint}</p>
+        {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       </form>
       {running || notice ? (
         <p role="status" className="rounded-md bg-surface-raised px-3 py-2 text-sm">

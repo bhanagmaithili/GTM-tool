@@ -15,7 +15,6 @@ export function ChannelHeader({ channel, actions }: { channel: BacklogChannel; a
             {channel.motion_name} · Owner: {owner}
             {channel.cadence ? ` · ${channel.cadence}` : ""} · {acceptedLine(channel.counters)}
           </p>
-          {channel.can_manage ? null : <p className="text-sm text-fg-muted">You can read this backlog; its owner decides.</p>}
         </div>
         {actions}
       </div>

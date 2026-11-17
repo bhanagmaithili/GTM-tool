@@ -8,7 +8,7 @@ import { BacklogPage } from "./BacklogPage";
 
 vi.mock("./IdeaTabs", () => ({ IdeaTabs: ({ channel, canAct }: { channel: { id: string }; canAct: boolean }) => <div data-testid="ideas" data-channel={channel.id} data-can-act={String(canAct)} /> }));
 
-const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn(), ready: vi.fn(), ask: vi.fn(), me: vi.fn(), step: vi.fn(), approve: vi.fn() }));
+const api = vi.hoisted(() => ({ channels: vi.fn(), items: vi.fn(), one: vi.fn(), accept: vi.fn(), reject: vi.fn(), add: vi.fn(), ready: vi.fn(), readyError: vi.fn(), ask: vi.fn(), me: vi.fn(), step: vi.fn(), approve: vi.fn() }));
 vi.mock("./backlogApi", () => ({
   useBacklogChannels: () => ({ data: api.channels(), isLoading: false, error: null }),
   useBacklogItems: (channelId: string | null, status: string | null) => ({ data: api.items(channelId, status), isLoading: false, error: null }),
@@ -18,7 +18,7 @@ vi.mock("./backlogApi", () => ({
   useReopenBacklogItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useChangeBacklogItem: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddBacklogItem: () => ({ mutateAsync: api.add, isPending: false }),
-  useSuggestStatus: () => ({ data: api.ready() }),
+  useSuggestStatus: () => ({ data: api.ready(), error: api.readyError() }),
   useAskForSuggestions: () => ({ mutateAsync: api.ask, isPending: false }),
   useAcceptStep: () => ({ data: api.step() }),
   useSaveAcceptStep: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -52,6 +52,7 @@ describe("Backlog page", () => {
     ]);
     api.me.mockReset().mockReturnValue({ id: "u1", is_admin: false, role: "marketing" });
     api.ready.mockReset().mockReturnValue({ ready: false, message: "Suggestions from the Marketing agent aren't switched on yet." });
+    api.readyError.mockReset().mockReturnValue(null);
     api.ask.mockReset().mockResolvedValue({ queued: true, message: "Asked the Marketing agent." });
     api.items.mockReset().mockReturnValue([]);
     api.add.mockReset();
@@ -155,5 +156,49 @@ describe("Backlog page", () => {
   it("folds the channel list behind the picked channel on a phone", () => {
     show();
     expect(screen.getByRole("button", { name: /Channel: Pillar pages/ })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("never leaves Get ideas silently grey: it says Checking, why the agent isn't ready, who decides, or what failed", async () => {
+    api.ready.mockReturnValue(undefined);
+    show();
+    expect(screen.getByText("Checking…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Get ideas/ })).toBeDisabled();
+    cleanup();
+    api.ready.mockReturnValue({ ready: false, message: "The agent slot is switched off." });
+    show();
+    expect(screen.getByText("The agent slot is switched off.")).toBeInTheDocument();
+    cleanup();
+    api.ready.mockReturnValue(undefined);
+    api.readyError.mockReturnValue(new Error("502 Bad Gateway"));
+    show();
+    expect(screen.getByText(/Couldn't check whether the Marketing agent is ready: 502 Bad Gateway/)).toBeInTheDocument();
+    cleanup();
+    api.readyError.mockReturnValue(null);
+    api.ready.mockReturnValue({ ready: true, message: null });
+    api.me.mockReturnValue({ id: "u9", is_admin: false, role: "marketing_head" });
+    show();
+    await userEvent.click(railButton(/Blog articles/));
+    expect(screen.getByText("You can read this backlog; its owner decides.")).toBeInTheDocument();
+  });
+
+  it("shows the error text next to Get ideas when the request fails", async () => {
+    api.ready.mockReturnValue({ ready: true, message: null });
+    api.ask.mockRejectedValue(new Error("The Marketing agent timed out"));
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Get ideas/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The Marketing agent timed out");
+  });
+
+  it("says so when a link names a channel that isn't there, and which channel it shows instead", () => {
+    window.history.pushState({}, "", "/marketing/backlog?channel=Nope");
+    show();
+    expect(screen.getByText("Channel not found: showing Pillar pages (5)")).toBeInTheDocument();
+  });
+
+  it("opens Channel settings from the header", async () => {
+    api.step.mockReturnValue(undefined);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Channel settings/ }));
+    expect(await screen.findByText(/Pillar pages \(5\): settings/)).toBeInTheDocument();
   });
 });
