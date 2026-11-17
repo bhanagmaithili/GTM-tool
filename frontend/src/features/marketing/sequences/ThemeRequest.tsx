@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useChangeContentSequence } from "@/shared/api/generated/content/content";
 import { Button, Field, Textarea, toast } from "@/shared/ui";
@@ -9,13 +9,19 @@ interface Props {
   canEdit: boolean;
   approved: boolean;
   onSaved: () => void;
+  /** Tells the sequence page what is typed but not saved, so "Save steps" can save it too. */
+  onDraft?: (draft: string | null) => void;
 }
 
 /** What the first (theme) task asks for. Empty means the task keeps its usual wording. A change to an approved sequence needs approving again. */
-export function ThemeRequest({ sequenceId, value, canEdit, approved, onSaved }: Props) {
+export function ThemeRequest({ sequenceId, value, canEdit, approved, onSaved, onDraft }: Props) {
   const change = useChangeContentSequence();
   const [text, setText] = useState(value ?? "");
   const dirty = text.trim() !== (value ?? "").trim();
+  useEffect(() => {
+    onDraft?.(dirty ? text.trim() : null);
+    return () => onDraft?.(null);
+  }, [dirty, text, onDraft]);
 
   const save = async () => {
     try {
@@ -40,10 +46,11 @@ export function ThemeRequest({ sequenceId, value, canEdit, approved, onSaved }: 
         <Textarea rows={3} maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} placeholder="Pick this week's customer story and the angle" />
       </Field>
       {dirty ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button loading={change.isPending} onClick={() => void save()}>
             Save theme request
           </Button>
+          <span className="text-sm text-fg-muted">Not saved yet. Saving the steps saves it too.</span>
         </div>
       ) : null}
     </div>

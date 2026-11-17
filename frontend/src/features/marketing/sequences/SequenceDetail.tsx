@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import {
   getGetContentSequenceQueryKey,
   getListContentSequencesQueryKey,
   useApproveContentSequence,
+  useChangeContentSequence,
   useGetContentSequence,
   usePauseContentSequence,
   usePutContentSequenceSteps,
@@ -16,6 +17,7 @@ import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
 import { kindLabel } from "../review/pieces";
 import { Approvers } from "./Approvers";
+import { OwnerPicker } from "./OwnerPicker";
 import { AudienceMotion } from "./AudienceMotion";
 import { RunCard } from "./RunCard";
 import { TargetEditor } from "@/features/controlpanel/TargetEditor";
@@ -39,11 +41,15 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
   const putSteps = usePutContentSequenceSteps();
+  const change = useChangeContentSequence();
+  const drafts = useRef<{ theme: string | null; audience: { persona: string; motion: string } | null }>({ theme: null, audience: null });  // typed in the boxes above the steps but not saved yet
+  const setTheme = useCallback((draft: string | null) => void (drafts.current.theme = draft), []);
+  const setAudience = useCallback((draft: { persona: string; motion: string } | null) => void (drafts.current.audience = draft), []);
   const submit = useSubmitContentSequence();
   const approve = useApproveContentSequence();
   const back = useSendBackContentSequence();
   const pause = usePauseContentSequence();
-  const busy = [putSteps, submit, approve, back, pause].some((m) => m.isPending);
+  const busy = [putSteps, change, submit, approve, back, pause].some((m) => m.isPending);
   const status = SEQ_STATUS[sequence.status] ?? { label: sequence.status, color: "gray" as const };
   const refresh = () => {
     for (const key of [getGetContentSequenceQueryKey(sequence.id), getListContentSequencesQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
@@ -68,9 +74,10 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         {sequence.channel_id ? <span>Target: <TargetEditor channelId={sequence.channel_id} label={sequence.channel_target} count={sequence.channel_target_count} per={sequence.channel_target_per} canEdit={sequence.target_can_edit ?? false} onSaved={refresh} /></span> : null}
         {sequence.next_due ? <span>Next period {formatDate(sequence.next_due)}</span> : null}
       </div>
+      <OwnerPicker key={`${sequence.id}:${sequence.owner?.id ?? ""}`} sequence={sequence} team={team} onSaved={refresh} />
       <Approvers key={`${sequence.id}:${first(sequence)}`} sequence={sequence} team={team} onSaved={refresh} />
-      <ThemeRequest key={`${sequence.id}:${sequence.theme_request ?? ""}`} sequenceId={sequence.id} value={sequence.theme_request} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
-      <AudienceMotion key={`${sequence.id}:${sequence.persona ?? ""}:${sequence.motion ?? ""}`} sequenceId={sequence.id} persona={sequence.persona} motion={sequence.motion} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} />
+      <ThemeRequest key={`${sequence.id}:${sequence.theme_request ?? ""}`} sequenceId={sequence.id} value={sequence.theme_request} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} onDraft={setTheme} />
+      <AudienceMotion key={`${sequence.id}:${sequence.persona ?? ""}:${sequence.motion ?? ""}`} sequenceId={sequence.id} persona={sequence.persona} motion={sequence.motion} canEdit={sequence.can_edit} approved={sequence.status === "approved"} onSaved={refresh} onDraft={setAudience} />
       <StepsEditor
         key={sequence.step_list.map((s) => s.id).join()}
         steps={sequence.step_list}
@@ -79,7 +86,14 @@ function Body({ sequence, team }: { sequence: ContentSequenceDetail; team: TeamM
         program={sequence.program}
         channel={sequence.channel}
         saving={putSteps.isPending}
-        onSave={(rows) => void run(() => putSteps.mutateAsync({ sequenceId: sequence.id, data: rows }), sequence.status === "approved" ? "Saved. It needs approving again" : "Steps saved")}
+        onSave={(rows) => {
+          const pending = { ...(drafts.current.theme !== null ? { theme_request: drafts.current.theme } : {}), ...(drafts.current.audience ?? {}) };  // what is typed above is saved with the steps, not lost
+          const also = Object.keys(pending).length > 0;
+          void run(async () => {
+            if (also) await change.mutateAsync({ sequenceId: sequence.id, data: pending });
+            await putSteps.mutateAsync({ sequenceId: sequence.id, data: rows });
+          }, sequence.status === "approved" ? "Saved. It needs approving again" : also ? "Steps saved, with the audience, motion and theme you typed" : "Steps saved");
+        }}
       />
       <div className="flex flex-wrap gap-2">
         {sequence.can_submit ? (
