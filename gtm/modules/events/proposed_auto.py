@@ -2,8 +2,8 @@
 
 - The sweep may report the event's own date and website (``output["event"]`` = {date_start, date_end, website}). They are written onto a Proposed event, into BLANK fields only:
   a value a person typed is never overwritten, and an event past Proposed is left alone.
-- The fit score starts by itself, once, for a Proposed event that has participants and no fit yet, when the ``events.fit_score`` slot is usable. A slot that is off or has no agent ID
-  means nothing is started and nothing is spent. The same function never flips a switch.
+- The event fit check (``events.fit_research``, the research-first one) starts by itself, once, for a Proposed event that has no fit result yet, after the sweep has had its chance to fill the event's date and website.
+  A slot that is off, set up as the wrong kind or without its webhook means nothing is started and nothing is spent. The same function never flips a switch.
 """
 
 from __future__ import annotations
@@ -53,30 +53,34 @@ def fill_facts(event: EventRecord, found: Any, now: datetime) -> list[str]:
 
 
 async def auto_fit(session: AsyncSession, event: EventRecord, now: datetime) -> bool:
-    """Start the fit score once for a Proposed event that has participants and has never been scored. True when a run was queued."""
-    from gtm.modules.events import accounts_fit as fit
-    from gtm.modules.events.accounts_models import EventFitRecord
+    """Start the event fit check once for a Proposed event that has never had one. True when a run was queued.
+
+    It uses the research-first fit check (``events.fit_research``), never the retired fit score. Nothing is queued while that slot is off, set up as the wrong kind or has no webhook.
+    """
+    from gtm.modules.events import fit_research
+    from gtm.modules.events.fit_research_models import EventFitResearchRecord
     from gtm.modules.sourcing.models import StudioRunRecord
 
     if event.status != PROPOSED:
         return False
-    if await session.scalar(select(EventFitRecord.id).where(EventFitRecord.event_id == event.id).limit(1)) is not None:
-        return False
     if (
         await session.scalar(
-            select(StudioRunRecord.id)
-            .where(
-                StudioRunRecord.job_slot == fit.FIT_SLOT, StudioRunRecord.request["event_id"].astext == str(event.id)
-            )
-            .limit(1)
+            select(EventFitResearchRecord.id).where(EventFitResearchRecord.event_id == event.id).limit(1)
         )
         is not None
     ):
+        return False  # a fit result is already stored
+    asked = (
+        select(StudioRunRecord.id)
+        .where(
+            StudioRunRecord.job_slot == fit_research.SLOT, StudioRunRecord.request["event_id"].astext == str(event.id)
+        )
+        .limit(1)
+    )
+    if await session.scalar(asked) is not None:
         return False  # one has been asked for before (by a person or by this): never again by itself
-    if not await fit.fit_chunks(session, event.id):
-        return False  # nobody to score yet
     try:
-        await fit.queue_fit(session, event, now)
-    except Conflict:  # the slot is off or has no agent ID, or a run is going
+        await fit_research.queue(session, event, now)
+    except Conflict:  # the slot is off, set up as the wrong kind or has no webhook, or a run is going
         return False
     return True
