@@ -90,7 +90,9 @@ export function BacklogPage() {
               </p>
             ) : null}
             {me?.is_admin && acceptStep.data ? <AcceptStepCard key={String(acceptStep.data.on) + (acceptStep.data.role ?? acceptStep.data.approver?.id ?? "")} step={acceptStep.data} /> : null}
-            <Segmented label="Show" options={FILTERS.map((f) => ({ ...f, label: `${f.label} (${channel?.counters[f.value] ?? 0})` }))} value={status} onChange={setStatus} className="max-w-full self-start" />
+            <div className="max-w-full min-w-0 self-start overflow-x-auto">
+              <Segmented label="Show" options={FILTERS.map((f) => ({ ...f, label: `${f.label} (${channel?.counters[f.value] ?? 0})` }))} value={status} onChange={setStatus} />
+            </div>
             {items.isLoading ? (
               <Skeleton className="h-40" />
             ) : items.error || !items.data ? (
