@@ -6,7 +6,7 @@ from datetime import timedelta
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, insert_row, make_account, make_prospect, make_user, token_for
 
-MARKETING_ONLY = {"source_kind", "source_id", "tag", "tag_label", "open_as", "open_id", "group", "counts", "tags", "team"}
+MARKETING_ONLY = {"source_kind", "source_id", "tag", "tag_label", "open_as", "open_id", "group", "tags", "team"}
 
 
 async def _rows(api, db_session):
