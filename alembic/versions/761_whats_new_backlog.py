@@ -1,7 +1,7 @@
 """What's new: the Marketing backlog.
 
-Revision ID: 755
-Revises: 754
+Revision ID: 761
+Revises: 760
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "755"
-down_revision = "754"
+revision = "761"
+down_revision = "760"
 branch_labels = None
 depends_on = None
 

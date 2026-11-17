@@ -1,10 +1,10 @@
-"""What's new: an approval step with nobody behind its role shows on Needs a person.
+"""What's new: a sequence can say who its content is for and which marketing motion it serves.
 
 Revision ID: 748
 Revises: 747
 Create Date: 2026-11-17
 
-No schema change: a What's new row only. The number is a placeholder ("renumber by Build"). Stacked on X-6 (f).
+No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
 Idempotent: the row is skipped if the version is already there.
 """
 import json
@@ -19,18 +19,18 @@ down_revision = "747"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.57-mktneedper"
+VERSION = "v5.52-mktbrief"
 _NOTES = {
-    "marketing": "When a required approval step names a role that nobody holds yet (for example Product), it now shows on Needs a person in the Control panel, once per kind and role, and leaves the list as soon as someone is named. Until then a piece of that kind cannot be sent for approval. Nothing is sent.",
+    "marketing": "On a sequence you can now write who the content is for (Audience) and its marketing motion, for example \"B - SI partner leads\". The Brief agent uses your words instead of its default audience and \"unknown\". Leave them empty and nothing changes. Changing them on an approved sequence needs approving again. Nothing is sent.",
 }
-_SIMULATIONS = {"marketing-needs-person": ["marketing"]}
+_SIMULATIONS = {"marketing-sequence-audience-motion": ["marketing"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Needs a person', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Audience, motion', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

@@ -1,7 +1,7 @@
 """Marketing content sequences: the audience (persona) and the marketing motion the Brief agent is told.
 
-Revision ID: 741
-Revises: 740
+Revision ID: 747
+Revises: 746
 Create Date: 2026-11-17
 
 Additive and nullable: a sequence without them keeps today's behaviour (the Brief agent's default audience, motion "unknown"). The number is a placeholder until Build renumbers it onto its train.
@@ -9,8 +9,8 @@ Additive and nullable: a sequence without them keeps today's behaviour (the Brie
 import sqlalchemy as sa
 from alembic import op
 
-revision = "741"
-down_revision = "740"
+revision = "747"
+down_revision = "746"
 branch_labels = None
 depends_on = None
 

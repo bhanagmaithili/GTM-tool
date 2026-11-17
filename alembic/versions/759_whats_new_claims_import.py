@@ -1,7 +1,7 @@
 """What's new: import competitor claims from a CSV.
 
-Revision ID: 753
-Revises: 752
+Revision ID: 759
+Revises: 758
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "753"
-down_revision = "752"
+revision = "759"
+down_revision = "758"
 branch_labels = None
 depends_on = None
 

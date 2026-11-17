@@ -1,7 +1,7 @@
 """What's new: an approval link opens one piece for its approver, with or without Marketing access.
 
-Revision ID: 758
-Revises: 757
+Revision ID: 764
+Revises: 763
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "758"
-down_revision = "757"
+revision = "764"
+down_revision = "763"
 branch_labels = None
 depends_on = None
 

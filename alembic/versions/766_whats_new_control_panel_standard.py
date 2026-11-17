@@ -1,7 +1,7 @@
 """What's new: the Standard strip on each channel (Rakesh, 17 Nov).
 
-Revision ID: 723
-Revises: 722
+Revision ID: 766
+Revises: 765
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "723"
-down_revision = "722"
+revision = "766"
+down_revision = "765"
 branch_labels = None
 depends_on = None
 

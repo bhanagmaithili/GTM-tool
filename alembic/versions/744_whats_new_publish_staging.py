@@ -1,7 +1,7 @@
 """What's new: a page or article goes to the website staging area; the website check marks it live. Also seeds the Studio Publisher slot, OFF.
 
-Revision ID: 738
-Revises: 737
+Revision ID: 744
+Revises: 743
 Create Date: 2026-11-17
 
 Seeds the slot marketing.content_publish (a workflow slot: an admin pastes the webhook in Settings, Agents & Workflows, once Studio has made the trigger) as OFF, and a What's new row.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "738"
-down_revision = "737"
+revision = "744"
+down_revision = "743"
 branch_labels = None
 depends_on = None
 

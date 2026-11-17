@@ -1,7 +1,7 @@
-"""What's new: a sequence can say who its content is for and which marketing motion it serves.
+"""What's new: the competitor claims library and its link to comparison pages.
 
-Revision ID: 742
-Revises: 741
+Revision ID: 758
+Revises: 757
 Create Date: 2026-11-17
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,23 +14,23 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "742"
-down_revision = "741"
+revision = "758"
+down_revision = "757"
 branch_labels = None
 depends_on = None
 
-VERSION = "v5.52-mktbrief"
+VERSION = "v5.80-mktclaims"
 _NOTES = {
-    "marketing": "On a sequence you can now write who the content is for (Audience) and its marketing motion, for example \"B - SI partner leads\". The Brief agent uses your words instead of its default audience and \"unknown\". Leave them empty and nothing changes. Changing them on an approved sequence needs approving again. Nothing is sent.",
+    "marketing": "Under Customers there is a new page, Competitor claims: what we may say about a competitor, with its source and an end date (six months after it was seen unless you set one). The product reviewer or an admin approves a claim, and changing its wording sends it back for approval. On a comparison page in Review & send you can pick the approved claims it uses, and the page can't be approved while one of them is waiting or expired. Nothing is sent.",
 }
-_SIMULATIONS = {"marketing-sequence-audience-motion": ["marketing"]}
+_SIMULATIONS = {"marketing-competitor-claims": ["marketing"]}
 
 
 def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Audience, motion', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Rival claims', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 17), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

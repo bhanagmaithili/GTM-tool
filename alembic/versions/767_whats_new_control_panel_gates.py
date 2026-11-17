@@ -1,7 +1,7 @@
 """What's new: build gates G0 to G10 behind the Standard strip (Rakesh, 17 Nov).
 
-Revision ID: 724
-Revises: 723
+Revision ID: 767
+Revises: 766
 Create Date: 2026-11-16
 
 No schema change: a What's new row only. The number is a placeholder until Build renumbers it onto its train.
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "724"
-down_revision = "723"
+revision = "767"
+down_revision = "766"
 branch_labels = None
 depends_on = None
 

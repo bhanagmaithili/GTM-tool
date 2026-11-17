@@ -1,7 +1,7 @@
 """Approved facts: what stands in for an anonymised customer ("a UK payroll and HR software provider").
 
-Revision ID: 739
-Revises: 738
+Revision ID: 745
+Revises: 744
 Create Date: 2026-11-17
 
 Additive and nullable: an anonymised fact without one keeps "a customer". The number is a placeholder until Build renumbers it onto its train (it follows 726, the tip of the facts chain).
@@ -9,8 +9,8 @@ Additive and nullable: an anonymised fact without one keeps "a customer". The nu
 import sqlalchemy as sa
 from alembic import op
 
-revision = "739"
-down_revision = "738"
+revision = "745"
+down_revision = "744"
 branch_labels = None
 depends_on = None
 
