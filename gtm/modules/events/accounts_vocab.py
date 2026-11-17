@@ -12,7 +12,7 @@ GROUP_LABELS = {NEW: "New to Beacon", PROSPECTED: "Already prospected", ACTIVE_D
 
 # How a row was tied to an account. "none" stays raw until a person decides; "near" is only ever a suggestion.
 MATCH_KINDS = ("domain", "name", "manual", "near", "none")
-SOURCES = ("import", "sweep", "not_attending", "manual")
+SOURCES = ("import", "sweep", "not_attending", "manual", "fit_research")
 
 # Kept with the other event settings (sourcing_settings.event_sweeps), so the numbers are data, not code.
 # ``task_escalation`` says who an event task goes up to when nobody acts, by role, after its owner (the owner is always first). ``pass_approvers`` is the ordered

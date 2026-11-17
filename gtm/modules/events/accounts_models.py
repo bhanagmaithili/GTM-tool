@@ -76,6 +76,8 @@ class EventAccountRecord(Base):
     # Review: imported rows wait as 'pending' until an approver adds ('approved') or ignores them. Every reader of the list reads approved rows only.
     review_state: Mapped[str] = mapped_column(String(12), server_default="approved")
     review_comment: Mapped[str | None] = mapped_column(Text)
+    # Why a company the fit research found is on the list (F6): evidence label, titles, source link, ICP verdict, persona match, role, edition. Empty for every other row.
+    research: Mapped[dict | None] = mapped_column(JSONB)
     reviewed_by_id: Mapped[uuid.UUID | None] = _fk("users", ondelete="SET NULL")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
