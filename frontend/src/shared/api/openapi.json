@@ -76353,6 +76353,16 @@
               }
             ]
           },
+          "piece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromotionPiece"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -76529,6 +76539,49 @@
           "type"
         ],
         "title": "PromotionCreate",
+        "type": "object"
+      },
+      "PromotionPiece": {
+        "description": "The Review and send piece a promotion item opened, and where it stands (draft, in review, sent back, approved, posted).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "posted_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Url"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "PromotionPiece",
         "type": "object"
       },
       "PromptChange": {
@@ -129305,6 +129358,60 @@
           }
         },
         "summary": "Event Logistics Change Promotion",
+        "tags": [
+          "event logistics"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/logistics/promotions/{promotion_id}/piece": {
+      "post": {
+        "description": "Open the Review and send piece for a promotion item (once; asking again returns the same piece). Marketing people only. Nothing is published or sent.",
+        "operationId": "event_logistics_open_promotion_piece",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "promotion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Promotion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logistics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Logistics Open Promotion Piece",
         "tags": [
           "event logistics"
         ]

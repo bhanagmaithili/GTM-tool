@@ -28,6 +28,7 @@ vi.mock("@/shared/api/generated/event-logistics/event-logistics", () => ({
   eventLogisticsAddPromotion: (...a: unknown[]) => fn("addPromotion")(...a),
   eventLogisticsChangePromotion: (...a: unknown[]) => fn("changePromotion")(...a),
   eventLogisticsRemovePromotion: (...a: unknown[]) => fn("removePromotion")(...a),
+  eventLogisticsOpenPromotionPiece: (...a: unknown[]) => fn("openPiece")(...a),
   eventLogisticsGenerateOnsite: (...a: unknown[]) => fn("generateOnsite")(...a),
   eventLogisticsChangeOnsiteCheck: (...a: unknown[]) => fn("changeOnsite")(...a),
   eventGoodsAddGoodiesItem: (...a: unknown[]) => fn("addItem", () => [])(...a),
@@ -35,6 +36,8 @@ vi.mock("@/shared/api/generated/event-logistics/event-logistics", () => ({
   eventGoodsListGoodiesInventory: vi.fn(),
   eventLogisticsAskForGoodiesSuggestion: vi.fn(), getEventLogisticsGoodiesSuggestionQueryKey: () => ["suggestion"], useEventLogisticsGoodiesSuggestion: () => ({ data: undefined }),
 }));
+vi.mock("@/shared/session/me", () => ({ useCan: () => true }));
+vi.mock("react-router-dom", async (load) => ({ ...(await load<object>()), Link: ({ to, children, ...rest }: { to: string; children: unknown }) => <a href={to} {...rest}>{children as never}</a> }));
 vi.mock("@/shared/api/generated/events/events", () => ({ useGetEventSlotStatus: () => ({ data: [], isError: false }) }));
 
 const base = (fields: object = {}) => ({
@@ -304,5 +307,21 @@ describe("A roundtable or webinar has no booth, travel, shipment or goodies work
     render(<LogisticsTab eventId="e1" />);
     expect(screen.queryByText(/Not needed for/)).toBeNull();
     expect(screen.getByRole("button", { name: "Travel" })).toBeTruthy();
+  });
+});
+
+describe("promotion items and Review and send (E46-3)", () => {
+  it("opens a piece from an item and shows where an opened piece stands", async () => {
+    render(<PromotionList eventId="e1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open in Review and send" }));
+    await waitFor(() => expect(api.calls.openPiece).toHaveBeenCalledWith("e1", "p1"));
+  });
+
+  it("shows the piece's status instead of the button, and a posted link", () => {
+    api.view = base({ promotions: [{ id: "p1", event_id: "e1", type: "post", title: "Launch", link: null, status: "in_progress", owner: null, due_at: null, piece: { id: "c1", status: "posted", posted_url: "https://example.com/post", posted_at: null } }] });
+    render(<PromotionList eventId="e1" />);
+    expect(screen.queryByRole("button", { name: "Open in Review and send" })).toBeNull();
+    expect(screen.getByTestId("promotion-piece")).toHaveTextContent("Review and send: Posted");
+    expect(screen.getByRole("link", { name: "Posted" })).toHaveAttribute("href", "https://example.com/post");
   });
 });

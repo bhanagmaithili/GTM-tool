@@ -243,6 +243,15 @@ class PromotionChange(BaseModel):
     due_at: UtcDatetime | None = None
 
 
+class PromotionPiece(BaseModel):
+    """The Review and send piece a promotion item opened, and where it stands (draft, in review, sent back, approved, posted)."""
+
+    id: uuid.UUID
+    status: str
+    posted_url: str | None = None
+    posted_at: UtcDatetime | None = None
+
+
 class Promotion(BaseModel):
     id: uuid.UUID
     event_id: uuid.UUID
@@ -252,6 +261,7 @@ class Promotion(BaseModel):
     status: str
     owner: PersonRef | None = None
     due_at: UtcDatetime | None = None
+    piece: PromotionPiece | None = None
 
 
 class OnsiteCheckChange(BaseModel):

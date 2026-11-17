@@ -133,6 +133,7 @@ class EventPromotionRecord(Base):
     status: Mapped[str] = mapped_column(String(12), default="planned", server_default="planned")  # planned|in_progress|done
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    piece_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("content_pieces.id", ondelete="SET NULL"))  # the Review and send piece opened for it (E46-3)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
