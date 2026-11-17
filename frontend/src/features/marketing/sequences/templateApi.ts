@@ -20,6 +20,8 @@ export interface ContentTemplateItem {
   steps: ContentTemplateStep[];
   note?: string | null;
   approver_ready: boolean;
+  /** The plan's own channel names this template matches (empty when the plan has no list or no match). */
+  plan_channels?: string[];
 }
 
 const BASE = "/api/v2/content-sequence-templates";

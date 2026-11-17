@@ -45,4 +45,24 @@ describe("TemplatePicker", () => {
     expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ key: "pillar_pages", channel: "Pillar pages", program: null }));
     expect(made).toHaveBeenCalledWith("s9");
   });
+  it("sends the plan channel's actual name when exactly one plan channel matches", async () => {
+    api.create.mockResolvedValue({ id: "s7" });
+    api.items.push({ key: "comparison_pages", title: "Comparison pages", channel: "Comparison pages", piece_kind: "comparison_page", rhythm: "monthly", interval_days: null, note: null, approver_ready: true, steps: [], plan_channels: ["Comparison pages (5 new)"] });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Comparison pages/ }));
+    expect(screen.getByText("Comparison pages (5 new)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ key: "comparison_pages", channel: "Comparison pages (5 new)" }));
+  });
+
+  it("asks which plan channel when several match, and makes nothing until one is picked", async () => {
+    api.create.mockResolvedValue({ id: "s8" });
+    api.items.push({ key: "review_sites", title: "Review sites", channel: "Review sites", piece_kind: "listing", rhythm: "monthly", interval_days: null, note: null, approver_ready: true, steps: [], plan_channels: ["Review sites (G2)", "Review sites (Capterra)"] });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /Review sites/ }));
+    expect(screen.getByRole("button", { name: "Make the draft" })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText("Plan channel"), "Review sites (Capterra)");
+    await userEvent.click(screen.getByRole("button", { name: "Make the draft" }));
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ key: "review_sites", channel: "Review sites (Capterra)" }));
+  });
 });
