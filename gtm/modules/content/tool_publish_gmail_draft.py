@@ -24,6 +24,7 @@ from gtm.modules.outreach import main_mailbox
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.rules import contact_stop
 from gtm.platform.identity import UserRecord
+from gtm.platform.outbound import is_test_lead
 
 SLOT = "marketing.mail_draft"
 WATCH_DAYS = 30  # how long after it was sent the thread is read for an answer
@@ -75,11 +76,17 @@ def _to(row: Row) -> str:
         raise ToolSaysNo(NEEDS_TO)
     return given
 
+_MARKED_TEST = re.compile(r"^marketing\+zztest-[a-z0-9._-]+@beacon\.li$")  # the same narrow shape intake/test_identity.py accepts
+
 
 async def must_not_contact(session: AsyncSession, address: str) -> str | None:
     """Why this address gets no mail, by the same rule campaigns stop on (contact_stop): marked do not contact, DND, or opted out of email. None when it may be written to."""
+    if _MARKED_TEST.match(address.strip().lower()):
+        return f"No draft was made: {address} is a test lead."  # the marked test address needs no prospect row to be refused
     people = (await session.scalars(select(ProspectRecord).where(func.lower(ProspectRecord.email) == address.lower()))).all()
     for person in people:
+        if is_test_lead(person):
+            return f"No draft was made: {address} is a test lead."
         if (why := _NO_MORE.get(contact_stop(person) or "")) is not None:
             return f"No draft was made: {address} {why}."
     return None
