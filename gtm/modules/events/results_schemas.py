@@ -164,6 +164,17 @@ class Actuals(BaseModel):
     spend: SpendActual
 
 
+class WebinarResults(BaseModel):
+    has_source: bool = Field(description="False until the Zoom sync has brought in at least one registrant for this webinar: the tile then says 'No source yet'.")
+    note: str | None = None
+    registered: int = 0
+    attended: int = 0
+    attendance_rate_pct: int | None = Field(default=None, description="Attended as a whole percent of registered; none while nobody registered.")
+    meetings_from_attendees: int = Field(default=0, description="Meetings tagged to the event with an account an attendee belongs to; each meeting counts once.")
+    cost_per_attendee: list[SpendAmount] = Field(default_factory=list, description="Cost per attendee, one figure per currency; empty while nobody attended.")
+    as_of: UtcDatetime | None = Field(default=None, description="When the Zoom connection last synced.")
+
+
 class EventResults(BaseModel):
     event_id: uuid.UUID
     can_edit_goals: bool
@@ -177,6 +188,7 @@ class EventResults(BaseModel):
     groups: list[GroupRow]
     tier1_available: bool = Field( description="True once accounts carry an ABM tier; until then the Tier 1 column is not shown.")
     unmatched: Unmatched
+    webinar: WebinarResults | None = Field(default=None, description="The webinar results tile (E50-2); only on a webinar event.")
     lessons: Lessons
     counting_note: str
 

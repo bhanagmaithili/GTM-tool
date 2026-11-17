@@ -35003,6 +35003,17 @@
           },
           "unmatched": {
             "$ref": "#/components/schemas/Unmatched"
+          },
+          "webinar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebinarResults"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The webinar results tile (E50-2); only on a webinar event."
           }
         },
         "required": [
@@ -103456,6 +103467,80 @@
           "state"
         ],
         "title": "WatchtowerTag",
+        "type": "object"
+      },
+      "WebinarResults": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Zoom connection last synced.",
+            "title": "As Of"
+          },
+          "attendance_rate_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attended as a whole percent of registered; none while nobody registered.",
+            "title": "Attendance Rate Pct"
+          },
+          "attended": {
+            "default": 0,
+            "title": "Attended",
+            "type": "integer"
+          },
+          "cost_per_attendee": {
+            "description": "Cost per attendee, one figure per currency; empty while nobody attended.",
+            "items": {
+              "$ref": "#/components/schemas/SpendAmount"
+            },
+            "title": "Cost Per Attendee",
+            "type": "array"
+          },
+          "has_source": {
+            "description": "False until the Zoom sync has brought in at least one registrant for this webinar: the tile then says 'No source yet'.",
+            "title": "Has Source",
+            "type": "boolean"
+          },
+          "meetings_from_attendees": {
+            "default": 0,
+            "description": "Meetings tagged to the event with an account an attendee belongs to; each meeting counts once.",
+            "title": "Meetings From Attendees",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "registered": {
+            "default": 0,
+            "title": "Registered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "has_source"
+        ],
+        "title": "WebinarResults",
         "type": "object"
       },
       "WebsiteFormIn": {

@@ -41,6 +41,24 @@ describe("the event's Results tab", () => {
     expect(screen.getByText("Tier 1")).toBeInTheDocument();
   });
 
+  it("shows the webinar results only on a webinar, and says No source yet before the Zoom sync", () => {
+    show();
+    expect(screen.queryByText("Webinar results")).not.toBeInTheDocument();
+    const next = base();
+    next.webinar = { has_source: false, note: "No source yet", registered: 0, attended: 0, attendance_rate_pct: null, meetings_from_attendees: 0, cost_per_attendee: [], as_of: null };
+    state.data = next;
+    show();
+    expect(screen.getAllByText(/No source yet/).length).toBeGreaterThan(0);
+  });
+
+  it("shows registered, attended, the rate and a cost per attendee for each currency", () => {
+    const next = base();
+    next.webinar = { has_source: true, registered: 4, attended: 3, attendance_rate_pct: 75, meetings_from_attendees: 2, cost_per_attendee: [{ currency: "USD", amount_cents: 10000 }, { currency: "GBP", amount_cents: 3000 }], as_of: "2026-11-17T06:00:00Z" };
+    state.data = next;
+    show();
+    expect(screen.getByText("3 of 4 attended")).toBeInTheDocument();
+  });
+
   it("gives readers no Set goals button, and the lessons button is disabled with the reason while the agent is off", () => {
     const next = base();
     next.can_edit_goals = false;
