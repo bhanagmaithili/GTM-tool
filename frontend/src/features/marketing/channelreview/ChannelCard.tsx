@@ -13,7 +13,7 @@ export function ChannelCard({ channel }: { channel: ChannelReview }) {
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold text-fg">{channel.name}</h3>
         <span className="text-xs text-fg-muted">
-          {channel.motion} · {channel.state.replaceAll("_", " ")}
+          {channel.motion} · {channel.state.replace(/_/g, " ")}
           {channel.overdue_tasks ? ` · ${channel.overdue_tasks} overdue` : ""}
         </span>
       </header>

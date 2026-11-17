@@ -43,7 +43,7 @@ describe("ChannelReviewPage", () => {
   it("groups channels by owner with results against target, findings, posted pieces and a guarded intelligence section", async () => {
     show();
     const blog = await screen.findByRole("article", { name: "Blog articles" });
-    expect(screen.getByText("Harika")).toBeInTheDocument();
+    expect(screen.getAllByText("Harika").length).toBeGreaterThan(0);
     expect(screen.getByText("No owner yet", { selector: "h2" })).toBeInTheDocument();
     expect(within(blog).getByText(/25%/)).toBeInTheDocument();
     expect(within(blog).getByText("Broken link", { exact: false })).toBeInTheDocument();

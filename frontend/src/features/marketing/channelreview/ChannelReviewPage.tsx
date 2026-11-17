@@ -40,20 +40,20 @@ export default function ChannelReviewPage() {
             </Button>
           ) : null}
           <Segmented
-            aria-label="Review"
+            label="Review"
             value={tab}
             onChange={(next) => navigate(`/marketing/review/${next}`)}
             options={TABS.map((t) => ({ value: t, label: t === "weekly" ? "Weekly" : "Monthly" }))}
           />
           <Segmented
-            aria-label="Period"
+            label="Period"
             value={which}
             onChange={(next) => setWhich(next as Which)}
             options={[{ value: "this", label: `This ${noun}` }, { value: "last", label: `Last ${noun}` }]}
           />
         </div>
       </header>
-      {review.isError ? <ErrorState title="The review didn't load" onRetry={() => void review.refetch()} /> : null}
+      {review.isError ? <ErrorState title="The review didn't load" action={<Button size="sm" variant="secondary" onClick={() => void review.refetch()}>Try again</Button>} /> : null}
       {review.isLoading ? <Skeleton className="h-40 w-full" /> : null}
       {data ? (
         <>
