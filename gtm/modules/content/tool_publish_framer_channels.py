@@ -80,7 +80,7 @@ def _article(title: str, slug: str, body: str, meta_title: str, meta_description
 _PAGE_REQUIRED = ("Title", "Slug", "Body", "Meta title", "Meta description", "CRM ID", "Author", "Published date")
 
 PILLAR = Channel(
-    slot="marketing.framer_publish", label="Framer (Pillar pages)", kind="page", channels=("Pillar pages",), collection="Pillar pages", live_example="https://www.beacon.li/pillar/",
+    slot="marketing.framer_publish", label="Framer (website)", kind="page", channels=("Pillar pages",), collection="Pillar pages", live_example="https://www.beacon.li/pillar/",
     required=_PAGE_REQUIRED, optional=("FAQ",), build=_web_page,
 )  # fmt: skip
 COMPARISON = Channel(

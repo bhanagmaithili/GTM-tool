@@ -9,7 +9,6 @@ import pytest
 from sqlalchemy import text
 
 from gtm.modules.content import publish
-from gtm.modules.content import tool_publish_flow as flow
 from gtm.modules.content.tool_publish_framer import ADAPTERS as FRAMER_ADAPTERS
 from gtm.modules.content.tool_publish_framer_channels import ARTICLES, CHANNELS, COMPARISON, FRAMER_SLOTS, PILLAR
 from gtm.modules.content.tool_publish_registry import ADAPTERS, for_piece

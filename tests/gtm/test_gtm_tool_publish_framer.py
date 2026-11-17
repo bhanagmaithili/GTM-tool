@@ -259,7 +259,7 @@ async def test_no_mark_as_posted_by_hand_for_a_page_while_the_slot_is_on_in_any_
     assert (await _row(db_session, pid)).state == "failed"
     assert (await api.get(f"/api/v2/content-pieces/{pid}/tool-publish", headers=mine)).json()["by_tool_only"] is True
     refused = await api.post(f"/api/v2/content-pieces/{pid}/mark-posted", headers=mine, json={"url": "https://www.beacon.li/pillar/by-hand"})
-    assert refused.status_code == 409 and "goes out through its tool" in refused.text
+    assert refused.status_code == 409 and ("Mark as posted by hand" in refused.text or "goes out through its tool" in refused.text)  # a page: the kind rule says so; either way no hand-posting
     pid_staged, mine2 = await _approved(api, db_session)
     assert (await api.post(f"/api/v2/content-pieces/{pid_staged}/mark-posted", headers=mine2, json={"url": "https://www.beacon.li/pillar/x"})).status_code == 409
 
