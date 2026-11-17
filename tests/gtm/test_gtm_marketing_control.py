@@ -64,6 +64,7 @@ async def test_overview_counts_the_period_and_names_whats_overdue_or_waiting(api
     await _plan(db_session, owner)
     now = utc_now_naive()
     monday = (now - timedelta(days=now.weekday())).replace(hour=12, minute=0, second=0, microsecond=0)
+    monday = max(monday, now.replace(day=1, hour=12, minute=0, second=0, microsecond=0))  # period=month is the calendar month: on the 1st to 6th, this week's Monday can be last month's
     await _task(db_session, owner, "Late post", monday - timedelta(days=1) if now.weekday() else monday - timedelta(days=1))
     await _task(db_session, owner, "Done post", monday + timedelta(minutes=1), status="completed")
     await _task(db_session, owner, "Next week", monday + timedelta(days=8))
